@@ -36,9 +36,26 @@ export async function saveMealsElsewhere(profileId: string, answer: NonNullable<
 /**
  * A PLAN PAUSE (his ruling 14 Nov 2026, "Add a pause"): the date it began, or null to resume. Saved on its own so a
  * failure is said; 'not-yet' is the database without the column (its migration is run by hand): nothing was written.
+ *
+ * `resumedOn` KEEPS THE PAUSE'S DATES (23 Dec 2026): the column holds only a running pause, so once it ended the coach read
+ * its days as missed sessions and quiet weeks. They go into the live settings in the same write (coach-decide.ts
+ * pausedSpans), so the two cannot half-land. Without it (a pause started by a due date typed wrong) none is kept.
  */
-export async function savePlanPause(profileId: string, since: string | null): Promise<'saved' | 'not-yet'> {
-  const { error } = await supabase.from('fitness_profiles').update({ plan_paused_since: since }).eq('id', profileId)
+export async function savePlanPause(profileId: string, since: string | null, resumedOn?: string): Promise<'saved' | 'not-yet'> {
+  const patch: Record<string, unknown> = { plan_paused_since: since }
+  if (since !== null || resumedOn) {
+    const { data, error: unread } = await supabase.from('fitness_profiles').select('*').eq('id', profileId).maybeSingle()
+    if (unread) throw unread // the dates would be lost without a word, and every day of the pause would read as missed
+    const row = data as { plan_paused_since?: string | null; notification_switches?: Record<string, unknown> | null } | null
+    const held = row?.notification_switches ?? {}
+    const { withPauseEnded, withPauseRunning } = await import('./coach-decide')
+    const next = since !== null ? withPauseRunning(held, since) : row?.plan_paused_since ? withPauseEnded(held, row.plan_paused_since, resumedOn!) : held
+    if (row && next !== held) patch.notification_switches = next
+  }
+  let { error } = await supabase.from('fitness_profiles').update(patch).eq('id', profileId)
+  if ('notification_switches' in patch && isMissingColumnError(error, 'notification_switches')) {
+    ({ error } = await supabase.from('fitness_profiles').update({ plan_paused_since: since }).eq('id', profileId))
+  }
   if (!error) return 'saved'
   if (isMissingColumnError(error, 'plan_paused_since')) return 'not-yet'
   throw error

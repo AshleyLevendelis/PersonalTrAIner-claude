@@ -19,7 +19,7 @@
  */
 import { readFileSync } from 'fs'
 import { deliverReply, preview, PREVIEW_CHARS, ROW_FRESH_MS, type ReplyPushDeps, type ReplyRow } from '../supabase/functions/chat-gemini/reply-push'
-import { REPLY_WAITING } from '../supabase/functions/_shared/coach-moments'
+import { REPLY_WAITING } from '../supabase/functions/_shared/reach-out'
 import { cleanReplyText as serverClean } from '../supabase/functions/_shared/reply-text'
 import { cleanReplyText as appClean } from '../src/lib/reply-text'
 import { addServerMessages, rowToMessage } from '../src/lib/chat-history-merge'
@@ -232,9 +232,8 @@ async function main() {
     check('its row write names the row AND the profile AND the coach', /chat_messages\?id=eq\.\$\{id\}&profile_id=eq\.\$\{profileId\}&role=eq\.assistant/.test(deps))
     check('...and its read of the row names the profile too', /chat_messages\?id=eq\.\$\{id\}&profile_id=eq\.\$\{profileId\}&select=/.test(deps))
     check('a reply never touches the reminders\' daily count', !/coach_notifications_sent/.test(strip(readFileSync('supabase/functions/chat-gemini/reply-push.ts', 'utf8'))) && !/coach_notifications_sent/.test(deps))
-    check('the frequency is said in her words: "1 a day", "up to 3 a day", "up to 5 a day"',
-      frequencyLabel('light').detail === '1 a day' && frequencyLabel('normal').detail === 'up to 3 a day' && frequencyLabel('lots').detail === 'up to 5 a day'
-        && frequencyLabel('light').name === 'Light' && frequencyLabel('normal').name === 'Normal' && frequencyLabel('lots').name === 'Lots')
+    check('how often is said in the two levels, with the number the decision obeys',
+      frequencyLabel('light').name === 'Around my sessions' && frequencyLabel('normal').name === 'Normal' && frequencyLabel('normal').detail === 'plus up to 3 a week')
   }
 
   console.log(`\ncoach-texts-you: ${ran} checks ran`)

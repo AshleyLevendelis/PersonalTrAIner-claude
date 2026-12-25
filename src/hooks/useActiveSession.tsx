@@ -25,7 +25,7 @@ import { endBudget, TimedOut } from '@/lib/time-limit'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useDeadlineTick } from './useDeadlineTick'
 import type { RestNext } from '@/lib/session-next'
-import { restForStart, WATCH_REST } from '@/lib/watch-sync'
+import { restForStart, rowTakenOff, watchPressTime, WATCH_REST } from '@/lib/watch-sync'
 import { getAppNow, getSessionDateContext } from '@/lib/dev-clock'
 import { getActiveMesocycleWeek } from '@/lib/calculations'
 import {
@@ -34,6 +34,9 @@ import {
 } from '@/lib/set-log-store'
 import { refreshPRCacheFromDB, getPRBaseline, isPRCacheLoaded, type PRRecord } from '@/lib/pr-engine'
 import { markSessionCompleted, isSessionClosedOn } from '@/lib/daily-tracking'
+import { subscribeOwnWorkouts } from '@/lib/own-workout'
+import { isPlanSet, withOwnMarks } from '@/lib/own-day'
+import { isOwnNumber } from '@/lib/circuit-sets'
 import { filterLoggableSets, trainingMinutes } from '@/lib/session-derive'
 import {
   getActiveSessionRecord,
@@ -254,6 +257,9 @@ function sameRows(a: ExerciseSetLog[], b: ExerciseSetLog[]): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
+/** The store's delete; the watch's record of where its sets are lets go of the row (WatchLink.tsx). */
+const takeOffSet: typeof deleteSet = p => { if (!p.dropIndex) rowTakenOff.tell?.(p.date, p.exerciseId, p.setNumber, p.isWarmup); deleteSet(p) }
+
 export function ActiveSessionProvider({
   profileId,
   planCreatedAt,
@@ -341,7 +347,12 @@ export function ActiveSessionProvider({
   // the "0 logged" bug: a reload drew an empty session and held it for as long
   // as the first read took — and on a dead connection the client retries a
   // read three times before it will admit failure, about seven seconds.
-  const [logs, setLogs] = useState<ExerciseSetLog[]>(() => (profileId ? getLocalSetsForDate(profileId, dayStamp.date).rows : []))
+  const [heldLogs, setLogs] = useState<ExerciseSetLog[]>(() => (profileId ? getLocalSetsForDate(profileId, dayStamp.date).rows : []))
+  // WHOSE EACH SET IS (own-day.ts), said on the row once for every reader: his own workout's are never the plan's.
+  const [ownAt, setOwnAt] = useState(0)
+  useEffect(() => subscribeOwnWorkouts(() => setOwnAt(n => n + 1)), [])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const logs = useMemo(() => withOwnMarks(profileId, heldLogs), [profileId, heldLogs, ownAt])
   const [setsKnown, setSetsKnown] = useState<boolean>(() => (profileId ? getLocalSetsForDate(profileId, dayStamp.date).lastKnown : false))
   const [loadState, setLoadState] = useState<SetsLoadState>('loading')
   const [ready, setReady] = useState(false)
@@ -523,6 +534,8 @@ export function ActiveSessionProvider({
     if (loadedGhostKeysRef.current.has(key)) return
     loadedGhostKeysRef.current.add(key)
     getLastSessionSets(identity.profileId, exerciseId, identity.date)
+      // LAST TIME ON HIS OWN WORKOUT IS SET 1, 2, 3 HERE: its numbers are its own (circuit-sets.ts), and a box looks for its own.
+      .then(rows => rows.every(r => isOwnNumber(r.set_number)) ? [...rows].sort((a, b) => a.set_number - b.set_number).map((r, i) => ({ ...r, set_number: i + 1 })) : rows)
       .then(rows => setGhostsMap(prev => ({ ...prev, [exerciseId]: rows })))
       .catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -592,7 +605,11 @@ export function ActiveSessionProvider({
     return result
   }, [refresh])
 
-  const logSet = useCallback((input: SaveSetInput): ExerciseSetLog | null => {
+  const logSet = useCallback((given: SaveSetInput): ExerciseSetLog | null => {
+    const input = { ...given, completedAtIso: given.completedAtIso ?? watchPressTime(given.exerciseName) }
+    // A SET WITH HIS OWN WORKOUT'S NUMBER IS THAT WORKOUT'S, whoever writes it back (a chat correction, its Undo): it never
+    // starts the plan's session.
+    if (isOwnNumber(input.setNumber) && !input.isWarmup) return logOwnSet(input)
     const result = saveSet(input)
     if (result && practice.current) practice.current.sets.push(input)
     // A REFUSED SET OPENS NOTHING. saveSet returns null when the weight is one
@@ -631,7 +648,7 @@ export function ActiveSessionProvider({
     refresh()
     return result
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refresh, patchRecord, identity.profileId, identity.date])
+  }, [refresh, patchRecord, logOwnSet, identity.profileId, identity.date])
 
   // --- Explicit start/finish (Part 1) -----------------------------------
   const startSession = useCallback((atIso?: string) => {
@@ -683,7 +700,8 @@ export function ActiveSessionProvider({
     const within = endBudget()
     const allSets = await getSetsForDate(identity.profileId, identity.date, { within })
     // A circuit's sets are its score's: a gym session opened and left with only those is not a session trained.
-    const workingSets = allSets.filter(s => !s.is_warmup && !s.circuit)
+    // Nor is his own workout's: the plan's session closed on a hotel workout's sets (own-day.ts).
+    const workingSets = withOwnMarks(identity.profileId, allSets).filter(isPlanSet)
     // THE REST GOES WITH THE SESSION (L16). "Rest complete — ready for set 3?"
     // stayed on every tab after Finish, for up to five minutes: nothing here
     // cleared it, and the dock does not ask whether a session is open. Cleared
@@ -779,7 +797,7 @@ export function ActiveSessionProvider({
     // abandoned with nothing logged is closed locally and never marked
     // completed on the server.
     const staleSets = await getSetsForDate(profileId, record.date)
-    const hadWork = staleSets.some(s => !s.is_warmup && !s.circuit)
+    const hadWork = withOwnMarks(profileId, staleSets).some(isPlanSet)
     if (hadWork) {
       try {
         const sessionId = await ensureSessionSynced(profileId, record.date, 'training')
@@ -1114,7 +1132,7 @@ export function ActiveSessionProvider({
     refresh,
     logSet,
     logOwnSet,
-    deleteSet,
+    deleteSet: takeOffSet,
     retrySet: retryFailedSet,
     status,
     startedAtIso,

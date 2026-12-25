@@ -2,8 +2,7 @@
  * test:unprompted-claims — AN UNPROMPTED COACH MESSAGE SAYS ONLY WHAT THE APP KNOWS (Ashley's live reports, 30 Nov -
  * 3 Dec 2026; his 6 Nov "Coach writes, app checks" ruling; reshaped on the lead's review of 3 Dec).
  *
- * Every unprompted case here goes through checkCoachLine, the check reminders and openers pass through, via
- * checkReminder and writeOpener.
+ * Every unprompted case here goes through checkCoachLine, the check written messages and openers pass through.
  *   1. Training named, against TODAY'S CARD: his squat case (with a squat best logged that week), Backpack Row, chest on
  *      a pull day, quads on a hinge day; "grab the dumbbells", "RDLs first", "rows then pulldowns", "a clean session"
  *      pass; the week review may name its best and the pattern message its lift, and nothing else.
@@ -14,8 +13,16 @@
  *   5. Wiring.
  */
 import { readFileSync } from 'node:fs'
-import { checkReminder, writeOpener, trainingFacts } from '../supabase/functions/_shared/reminder-writer'
-import { coachMessage, type CoachMoment, type MomentFacts } from '../supabase/functions/_shared/coach-moments'
+import { checkCoachLine, writeOpener } from '../supabase/functions/_shared/reminder-writer'
+// What a written line is about, as the checks are told it.
+interface MomentFacts {
+  name: string; localHour: number; loggedToday: boolean; weekSessionsDone?: number; weekSessionsPlanned?: number
+  todaySession?: { name: string; lift: string | null; weight: string | null; exercises?: ReturnType<typeof cardExercisesOf> } | null
+  clash?: { activity: string; when: 'today' | 'yesterday'; lift: string | null } | null
+  pattern?: { kind: 'stuck_lift'; lift: string; weight: string; sessions: number } | { kind: 'too_hard'; times: number } | null
+  weekBests?: { lift: string; best: string }[]
+  [key: string]: unknown
+}
 import { strayTrainingWord, unfoundedPraise, readTrainingFacts } from '../supabase/functions/_shared/plan-names-claim'
 import { namesInventedCause, withoutInventedCause, heRaisedStall } from '../supabase/functions/_shared/dose-claim'
 import { stuckLifts, heldByPlanLifts, prescriptionLookup } from '../src/lib/coach-patterns'
@@ -33,13 +40,20 @@ const base: MomentFacts = {
   localHour: 11, awaitingFeel: false, plannedToday: true, loggedToday: false, missedYesterday: false,
   daysSinceAnyLog: 1, weekday: 3, weekSessionsDone: 1, weekSessionsPlanned: 4, blockJustEnded: false, beatTargetPending: false, name: 'Ashley',
 }
-const momentOf = (key: string, f: MomentFacts): CoachMoment => ({
-  key: key as CoachMoment['key'],
-  text: coachMessage(key, { name: f.name, weekDone: f.weekSessionsDone, weekPlanned: f.weekSessionsPlanned, mealsLogged: 0, session: f.todaySession ?? null, clash: f.clash ?? null, pattern: f.pattern ?? null, weekBests: f.weekBests ?? [] }),
-  shortcut: null,
-  chips: [],
-} as CoachMoment)
-const why = (t: string, key: string, f: MomentFacts) => { const r = checkReminder(t, momentOf(key, f), f); return r.ok ? null : r.why }
+// What a line about this may name, and what it may praise: handed to the check as its rules.
+const ABOUT_TODAY = ['workout_today', 'session_not_logged', 'load_clash', 'session_feel']
+const why = (t: string, key: string, f: MomentFacts) => {
+  const p = f.pattern, lift = p && p.kind === 'stuck_lift' ? p.lift : null
+  const bests = (f.weekBests ?? []).map(b => b.lift)
+  const onPlan = (f.weekSessionsPlanned ?? 0) > 0 && (f.weekSessionsDone ?? 0) >= Math.ceil((f.weekSessionsPlanned ?? 0) * 0.75)
+  const training = ABOUT_TODAY.includes(key) ? { session: f.todaySession?.name ?? null, exercises: f.todaySession?.exercises ?? [], extra: [f.clash?.activity] }
+    : key === 'pattern_spotted' ? { extra: [lift] } : key === 'week_review' ? { extra: [...bests, lift] } : {}
+  const win = key === 'week_review' && (bests.length > 0 || onPlan) ? [...bests, ...(bests.length ? ['best'] : []), ...(onPlan ? ['week', 'session'] : [])] : null
+  // The app's own sentence the written one is held against: the facts, in plain words.
+  const fixed = [`Hey ${f.name},`, ...(ABOUT_TODAY.includes(key) ? [f.todaySession?.name, f.todaySession?.lift] : []), p && p.kind === 'stuck_lift' ? `${p.weight} ${p.sessions} sessions` : '', f.todaySession?.weight, f.clash?.activity, lift, ...(f.weekBests ?? []).map(b => `${b.lift} ${b.best}`), f.weekSessionsPlanned ? `${f.weekSessionsDone} of ${f.weekSessionsPlanned} sessions this week` : ''].filter(Boolean).join(' ')
+  const r = checkCoachLine(t, { fixed, partOfDay: f.localHour < 12 ? 'morning' : f.localHour < 17 ? 'afternoon' : 'evening', trainedToday: f.loggedToday, training, win })
+  return r.ok ? null : r.why
+}
 
 // TODAY'S CARD, as Home sends it: built by the app's own function from real catalogue names.
 const card = (names: string[]) => cardExercisesOf({ day: 'Wednesday', focus: '', exercises: names.map(name => ({ name, sets: 3, reps: '8-10' })) } as never)
@@ -91,7 +105,6 @@ async function main() {
   const stuckP: MomentFacts = { ...pullDay, localHour: 12, pattern: { kind: 'stuck_lift', lift: 'Bench Press', weight: '95kg', sessions: 3 } }
   check('the pattern message may name its own lift', why('Afternoon Ashley, Bench Press has sat at 95kg for 3 sessions. Want me to look at it?', 'pattern_spotted', stuckP) === null, why('Afternoon Ashley, Bench Press has sat at 95kg for 3 sessions. Want me to look at it?', 'pattern_spotted', stuckP))
   check('...and nothing on today\'s card', /row/.test(why('Afternoon Ashley, Bench Press has sat at 95kg for 3 sessions, rows are fine. Want me to look at it?', 'pattern_spotted', stuckP) ?? ''))
-  check('a today\'s-session reminder never gets the week\'s best or the stuck lift', JSON.stringify(trainingFacts(momentOf('workout_today', stuckP), stuckP).extra) === JSON.stringify([undefined]), trainingFacts(momentOf('workout_today', stuckP), stuckP))
   check('the opener\'s card is read from what the phone sent, malformed parts dropped', JSON.stringify(readTrainingFacts({ session: 'Upper Pull', exercises: [{ name: 'Lat Pulldown', muscles: ['lats', 5] }, { nope: 1 }] })) === JSON.stringify({ session: 'Upper Pull', exercises: [{ name: 'Lat Pulldown', pattern: null, muscles: ['lats'], kit: [] }] }))
   const op = await writeOpener({ fixed: "Morning Ashley, today's Upper Pull: Dumbbell Rows, Lat Pulldown. Feeling good for it?", partOfDay: 'morning', trainedToday: false, question: 'Feeling good for it?', training: { session: 'Upper Pull', exercises: PULL } }, async () => 'Morning Ashley, squats and rows today. Feeling good for it?')
   check('the opener refuses a lift not on the card it was sent', op.by === 'fixed' && /squat/.test(op.why ?? ''), op)
@@ -156,17 +169,14 @@ async function main() {
   console.log('\n5. Wiring')
   const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
   const rw = strip(readFileSync('supabase/functions/_shared/reminder-writer.ts', 'utf8'))
-  check('checkReminder hands the moment\'s facts and win to the check', /training: trainingFacts\(moment, f\), win: winOf\(moment, f\)/.test(rw))
   check('writeOpener hands the card and win it was sent', /training: a\.training \?\? \{\}, win: a\.win \?\? null/.test(rw))
   const idx = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
   check('a video asked for as "it" still gets the exercise named, in the first sentence (exam run of 3 Dec 2026)', /NAME IT EVEN WHEN THEY SAID "it" OR "that"[^\n]*first sentence/.test(idx) && !/NAME IT EVEN WHEN[^\n]*assault bike/i.test(idx))
   check('the opener mode reads the phone\'s card', /training: readTrainingFacts\(o\.training\)/.test(idx) && /win: openerWin\(fixed\)/.test(idx))
   const ca = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
-  check('the chat sends today\'s card with the opener, and the held lifts with a message', /opener: \{ fixed, question, training: \{ session: todayPlan\?\.focus \?\? null, exercises: \(await import\('@\/lib\/days-ahead'\)\)\.cardExercisesOf\(todayPlan\) \} \}/.test(ca) && /held_lifts: heldByPlanLifts\(/.test(ca))
+  check('the chat sends the held lifts with a message', /held_lifts: heldByPlanLifts\(/.test(ca))
   const da = strip(readFileSync('src/lib/days-ahead.ts', 'utf8'))
   check('Home sends every exercise on the card ahead', /exercises: cardExercisesOf\(day\)/.test(da))
-  const cm = strip(readFileSync('supabase/functions/_shared/coach-moments.ts', 'utf8'))
-  check('the server reads the card Home sent', /\.\.\.\(today\.exercises \? \{ exercises: today\.exercises \} : \{\}\)/.test(cm))
   const sp = strip(readFileSync('supabase/functions/chat-gemini/stock-phrases.ts', 'utf8'))
   check('the chat reply door runs the cause check with his turns and the held lifts', /withoutInventedCause\(out, \{ userTurns: \[\.\.\.\(ctx\.recentUser \?\? \[\]\), ctx\.userMessage\], heldLifts: ctx\.heldLifts \?\? \[\] \}\)/.test(sp))
   const dd = strip(readFileSync('src/lib/dashboard-data.ts', 'utf8')) + ca

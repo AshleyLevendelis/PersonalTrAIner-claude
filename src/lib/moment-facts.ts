@@ -50,6 +50,24 @@ export interface FactsAhead {
 }
 
 const SENT_KEY = 'fitplan_moment_facts_sent_v1'
+
+// `days_ahead` IS WRITTEN BY TWO SCREENS (22 Dec 2026): Home sends the days ahead, the coach screen sends its facts
+// under `coach` (coach-packet.ts). Each keeps the other's half, and they take turns, so neither write lands on a read
+// taken before the other's.
+let turn: Promise<unknown> = Promise.resolve()
+export function takeTurn<T>(write: () => Promise<T>): Promise<T> {
+  const next = turn.then(write, write)
+  turn = next.catch(() => {})
+  return next
+}
+
+/** What the column holds now, or null when it could not be read: then nothing is written over it. */
+export async function readDaysAhead(profileId: string): Promise<Record<string, unknown> | null> {
+  const { data, error } = await supabase.from('coach_moment_facts').select('*').eq('user_id', profileId).maybeSingle()
+  if (error) return null
+  const held = (data as { days_ahead?: unknown } | null)?.days_ahead
+  return held && typeof held === 'object' ? held as Record<string, unknown> : {}
+}
 /** Columns added after the table, each dropped from a write the database does not know yet. */
 const LATER_COLUMNS = ['protein_target_g', 'week_sessions_done', 'week_sessions_planned', 'week_as_of', 'days_ahead'] as const
 
@@ -63,6 +81,10 @@ const LATER_COLUMNS = ['protein_target_g', 'week_sessions_done', 'week_sessions_
  * logged: a failed write here costs a notification, never a screen.
  */
 export async function sendFactsAhead(profileId: string, facts: FactsAhead): Promise<'sent' | 'unchanged' | 'not_live_yet' | 'failed'> {
+  return takeTurn(() => writeFacts(profileId, facts))
+}
+
+async function writeFacts(profileId: string, facts: FactsAhead): Promise<'sent' | 'unchanged' | 'not_live_yet' | 'failed'> {
   const row: Record<string, unknown> = { user_id: profileId }
   if (facts.trainingWeekdays) row.training_weekdays = facts.trainingWeekdays
   if (facts.planEndsOn !== undefined) row.plan_ends_on = facts.planEndsOn
@@ -78,6 +100,12 @@ export async function sendFactsAhead(profileId: string, facts: FactsAhead): Prom
   const memoKey = `${profileId}:${Object.keys(row).sort().join(',')}`
   const fingerprint = JSON.stringify(row)
   if (remembered[memoKey] === fingerprint) return 'unchanged'
+
+  if (facts.daysAhead) {
+    const held = await readDaysAhead(profileId).catch(() => null)
+    if (held) row.days_ahead = { ...held, ...facts.daysAhead }
+    else delete row.days_ahead
+  }
 
   let { error } = await supabase.from('coach_moment_facts').upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
   // COLUMNS THAT CAME IN LATER MIGRATIONS than the table (protein, 4 Nov; the week's sessions, 13 Nov). Before one
@@ -98,6 +126,8 @@ export async function sendFactsAhead(profileId: string, facts: FactsAhead): Prom
     console.error('[reach-out] sending the facts ahead failed:', error)
     return 'failed'
   }
+  // Left out because the column could not be read: not remembered, so the next change sends it.
+  if (facts.daysAhead && !('days_ahead' in row)) return 'failed'
   try { localStorage.setItem(SENT_KEY, JSON.stringify({ ...remembered, [memoKey]: fingerprint })) } catch { /* fine */ }
   return 'sent'
 }

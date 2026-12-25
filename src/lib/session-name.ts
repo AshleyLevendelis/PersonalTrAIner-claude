@@ -30,7 +30,7 @@ function planDaysOn(date: string, { mesocycle, planCreatedAt }: SessionNameSourc
   return mesocycle.find(w => w.week_number === week)?.days ?? []
 }
 
-export function sessionName(entry: Pick<SessionHistoryEntry, 'date' | 'lifts' | 'cardio' | 'cardioOnly'>, sources: SessionNameSources): string | null {
+export function sessionName(entry: Pick<SessionHistoryEntry, 'date' | 'lifts' | 'cardio' | 'cardioOnly' | 'insteadOf'>, sources: SessionNameSources): string | null {
   if (entry.cardioOnly) return [...new Set(entry.cardio.map(l => l.split(' · ')[0]))].join(' + ') || null
   const lifts = entry.lifts ?? []
   if (lifts.length === 0) return null
@@ -44,6 +44,8 @@ export function sessionName(entry: Pick<SessionHistoryEntry, 'date' | 'lifts' | 
   // Half of what was logged, leaving out what his own workout accounts for: one shared lift is not the plan's session.
   const owed = best ? lifts.filter(l => best.shared.includes(l) || !isOwn(l)) : []
   const plan = best && best.shared.some(l => !isOwn(l)) && best.shared.length * 2 >= owed.length ? best.d.focus : null
+  // THE DAY SAYS IT WAS HIS OWN WORKOUT, on a phone that never held it too: a shared lift is not the plan's session.
+  if (entry.insteadOf) return own.length > 0 ? [...new Set(own.map(w => w.name || entry.insteadOf!))].join(' + ') : entry.insteadOf
   const names = [plan, ...own.map(w => w.name)].filter((n): n is string => !!n?.trim())
   if (names.length > 0) return [...new Set(names)].join(' + ')
   const main = lifts.find(l => getExerciseEntry(l)?.mechanics_tier === 'tier1_compound') ?? lifts[0]

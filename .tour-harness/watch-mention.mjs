@@ -32,7 +32,7 @@ const texts = await until(coachTexts, v => v.some(t => /Your watch recorded a \d
 const said = texts.find(t => /Your watch recorded a \d+ min run/.test(t)) ?? null
 check('A1. the coach\'s first message names the run the watch recorded', !!said, texts)
 check('A2. ...as a statement: it asks no second question', !!said && !/Want to log/.test(said), said)
-check('A3. ...in the same message as the day\'s greeting, not a message of its own', !!said && said.split('\n').filter(Boolean).length >= 2, said)
+check('A3. ...in the same message as what the coach had to say, not a message of its own', !!said && said.split('\n').filter(Boolean).length >= 2, said)
 const logIt = await ev(`!!document.querySelector('[data-testid="chat-watch-log"]')`)
 check('A4. a "Log it" button sits under it', logIt === true)
 await shoot('watch-mention-chat')
@@ -42,21 +42,21 @@ check('A5. "Log it" opens Home, where the run is offered', /#\/tab\/dashboard/.t
 check('A6. ...nothing was logged by the tap itself', (await ev(`(window.__fakeDb?.cardio_logs ?? []).length`)) === 0)
 
 console.log('\n  B. NEVER TWICE')
-// The day's hello is allowed again (its own store cleared), so a second hello is said: it must not name the run.
-// And the chat's own copy on the phone, so today holds no unprompted message yet: a NEW hello is said.
-await ev(`Object.keys(localStorage).filter(k => k.startsWith('coach_nudge_') || k.startsWith('chat_history_cache_')).forEach(k => localStorage.removeItem(k))`)
+// Opened again (the phone's copy of the chat cleared, so it is read from the server): the run is named in one message
+// only, however many the coach has sent.
+await ev(`Object.keys(localStorage).filter(k => k.startsWith('chat_history_cache_')).forEach(k => localStorage.removeItem(k))`)
 await openHome('&health=android&workoutson=1&chat-yesterday')
 await openChat()
-const second = await until(coachTexts, v => v.some(t => /^Hey Sam — /.test(t)), 120)
-const hellos = second.filter(t => /^Hey Sam — /.test(t))
-check('B0. a second hello is said (so the check below binds)', hellos.length >= 1, second)
-check('B1. ...and it does not name the same run again', hellos.filter(t => /Your watch recorded a/.test(t)).length === 0, { withLine: hellos.filter(t => /Your watch recorded a/.test(t)).map(t => t.slice(0, 120)), n: hellos.length })
+await wait(5000)
+const second = await coachTexts()
+check('B0. the chat is read again (so the check below binds)', second.length >= 1, second)
+check('B1. ...and no second message names the same run', second.filter(t => /Your watch recorded a/.test(t)).length <= 1, second.map(t => t.slice(0, 160)))
 console.log('\n  C. A DAY THE REMINDERS\' SERVER ALREADY WROTE ON (the lead\'s review MUST 1): the app\'s own message still carries it')
-await ev(`Object.keys(localStorage).filter(k => k.startsWith('coach_nudge_') || k.startsWith('chat_history_cache_') || k.startsWith('fitplan_watch_mentioned')).forEach(k => localStorage.removeItem(k))`)
+await ev(`Object.keys(localStorage).filter(k => k.startsWith('chat_history_cache_') || k.startsWith('fitplan_watch_mentioned') || k.startsWith('coach_packet_')).forEach(k => localStorage.removeItem(k))`)
 await openHome('&health=android&workoutson=1&chat-yesterday&reminder-today')
 await openChat()
 const withServer = await until(coachTexts, v => v.some(t => /Your watch recorded a \d+ min run/.test(t)), 120)
 check('C0. the server\'s row is there first', withServer.some(t => /water bottle and shoes ready/.test(t)), withServer)
-check('C1. ...and the app\'s own message today still names the run', withServer.some(t => /^Hey Sam — /.test(t) && /Your watch recorded a \d+ min run/.test(t)), withServer.map(t => t.slice(0, 90)))
+check('C1. ...and the app\'s own message today still names the run', withServer.some(t => !/water bottle/.test(t) && /Your watch recorded a \d+ min run/.test(t)), withServer.map(t => t.slice(0, 200)))
 check('C2. ...the server\'s own row never carries it (nothing outside the chat says it)', withServer.filter(t => /water bottle/.test(t)).every(t => !/Your watch recorded/.test(t)))
 await finish()

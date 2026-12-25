@@ -81,6 +81,7 @@ if (platform === 'ios' || platform === 'android') {
   //   short1           the same, but last night 5 h 40
   //   short2           the same, but the last TWO nights 5 h 40 and 5 h 50
   //   gap              the same, but the watch was off last night
+  //   endless          the same, but last night's record runs 22 hours (a watch left on the table)
   //   none             nothing
   adapter.requestSleepAccess = async () => { calls.push({ request: ['sleep'] }); return q.get('healthdenied') !== '1' }
   adapter.sleepSessions = async (start, end) => {
@@ -91,8 +92,8 @@ if (platform === 'ios' || platform === 'android') {
     for (let back = 0; back < 16; back++) {
       if (kind === 'gap' && back === 0) continue
       // Minutes asleep that night: a little wobble around 7 h 25, the short nights as asked.
-      const asleep = (kind === 'short1' || kind === 'short2') && back === 0 ? 340 : kind === 'short2' && back === 1 ? 350 : 445 + ((back * 7) % 5) * 4 - 8
-      const bed = new Date(end.getFullYear(), end.getMonth(), end.getDate() - back - 1, 23, 15, 0)
+      const asleep = (kind === 'short1' || kind === 'short2') && back === 0 ? 340 : kind === 'endless' && back === 0 ? 1320 : kind === 'short2' && back === 1 ? 350 : 445 + ((back * 7) % 5) * 4 - 8
+      const bed = kind === 'endless' && back === 0 ? new Date(end.getTime() - 1345 * 60000) : new Date(end.getFullYear(), end.getMonth(), end.getDate() - back - 1, 23, 15, 0)
       const t = (mins: number) => new Date(bed.getTime() + mins * 60000).toISOString()
       // light, deep, light, awake 20, REM, light: the sleep stages add up to `asleep`.
       const cuts = [0, 90, 170, asleep - 150, asleep - 130, asleep - 50, asleep + 20]

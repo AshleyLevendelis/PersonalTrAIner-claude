@@ -27,9 +27,7 @@ import { firmFoodExclusions, foodDislikesToAsk, DISLIKE_ASK } from '../src/lib/f
 import { computeMealMacros } from '../src/lib/food-db'
 import { datesFrom, buildRotation, serveMealWeek } from '../src/lib/meal-rotation'
 import { isRedFlagTurn, unpromptedAfterRedFlag, redFlagStateAt, RED_FLAG_WORDS } from '../src/lib/red-flag'
-import * as appMoments from '../src/lib/coach-moments'
-import * as serverMoments from '../supabase/functions/_shared/coach-moments'
-import { pickUnprompted, RED_FLAG_CHECKIN_MOMENT } from '../src/lib/coach-nudge'
+import { decide, type DecideState } from '../src/lib/coach-decide'
 import type { UserProfile, WorkoutDay, MesocycleWeek } from '../src/lib/types'
 
 let failures = 0
@@ -242,24 +240,22 @@ console.log('\n13. After a red flag the app parks the session and goes quiet (hi
     unpromptedAfterRedFlag(st, t0 + h) === 'quiet' && unpromptedAfterRedFlag(st, t0 + 5 * h) === 'checkin'
     && unpromptedAfterRedFlag({ ...st, checkedIn: true }, t0 + 30 * h) === 'quiet' && unpromptedAfterRedFlag({ ...st, checkedIn: true }, t0 + 49 * h) === 'normal'
     && unpromptedAfterRedFlag(null, t0) === 'normal')
-  const F = { localHour: 9, awaitingFeel: false, plannedToday: true, loggedToday: false, missedYesterday: false, daysSinceAnyLog: 0, blockJustEnded: false, beatTargetPending: false }
+  const decideFor = (o: Partial<DecideState>) => decide({
+    surface: 'chat', now: Date.parse('2026-11-14T12:00:00Z'), today: '2026-11-14', minute: 720, usual: {}, days: { '2026-11-14': { session: true, logged: true } },
+    findings: [{ id: 'protein_low', kind: 'other', subject: 'protein', state: 'w' }], sent: [], activity: { lastUserMessageAt: null, lastTrainedAt: null },
+    lastActivityDate: '2026-11-15', plannedPast: [], switches: {}, introDone: true, trainingTimeAsked: true, ...o,
+  }, f => (f.id === 'red_flag_checkin' ? String(f.data?.text) : 'A fact.'))
+  const checkIn = { id: 'red_flag_checkin' as const, kind: 'red_flag_checkin' as const, subject: 'red-flag', state: '1', data: { text: 'how are you?' } }
   const quiet = { quiet_until: new Date(t0 + 48 * h).toISOString() }
-  check('no reminder while the quiet holds, on the phone\'s server and in the app alike; one again after it',
-    [appMoments, serverMoments].every(m => m.momentsToRaise(F as never, quiet as never, t0 + h).length === 0 && m.momentsToRaise(F as never, quiet as never, t0 + 49 * h).length > 0))
-  check('...and the server and the chat both hand it the time', /momentsToRaise\(facts, profile\.settings, deps\.now\.getTime\(\)\)/.test(read('supabase/functions/_shared/reach-out.ts'))
-    && /momentsToRaise\(facts, \{ \.\.\.reminderSettings, plan_paused_since: profile\.plan_paused_since \?\? null \}, now\)/.test(read('src/components/ChatAssistant.tsx')))
-  const base = { now: t0 + h, today: '2026-11-14', cap: 3, unpromptedToday: 0, lastUnpromptedAt: 0, momentsSaidToday: [], said: [], greeting: 'Hey Priya',
-    event: { kind: 'due', text: 'Ready for your session?', chips: [], keys: ['due:x'] } as never, hello: () => ({ text: 'Hey Priya — morning!', chips: [] }), moments: [] }
-  const checkIn = { text: RED_FLAG_WORDS.checkin('Hey Priya'), chips: RED_FLAG_WORDS.checkinChips, key: 'red-flag-checkin:1' }
-  check('the chat says nothing unprompted while quiet, not even a due session or the hello', pickUnprompted({ ...base, redFlag: { mode: 'quiet', checkIn } }) === null)
-  const ci = pickUnprompted({ ...base, cap: 0, unpromptedToday: 3, redFlag: { mode: 'checkin', checkIn } })
-  check('...the check-in is said once, whatever the day\'s limit, and asks how he is', ci?.moment === RED_FLAG_CHECKIN_MOMENT && /how are you feeling today\?/.test(ci.text)
-    && pickUnprompted({ ...base, said: ['red-flag-checkin:1'], redFlag: { mode: 'checkin', checkIn } }) === null)
+  const at = (ms: number, o: Partial<DecideState> = {}) => decideFor({ now: ms, minute: 18 * 60, switches: quiet, ...o })
+  check('no message while the quiet holds; one again after it (the server: test:reach-out)', 'silent' in at(t0 + h) && 'finding' in at(t0 + 49 * h))
+  check('...the check-in is said while everything else is quiet', (at(t0 + h, { redFlagCheckIn: checkIn }) as { kind?: string }).kind === 'red_flag_checkin')
+  check('...and the words ask how they are', /how are you feeling today\?/.test(RED_FLAG_WORDS.checkin('Hey Priya')))
   const chat = read('src/components/ChatAssistant.tsx')
   const park = chat.slice(chat.indexOf('if (!failed && finalStatus === \'complete\' && isRedFlagTurn(userText, cleanedText)'), chat.indexOf('// The food backstop, after the coach'))
   check('a red flag ends an open workout where it stands (sets kept) and clears the rest banner', park.length > 0 && /if \(wasRunning\) await activeSession\.finishSession\(\)/.test(park) && /else if \(activeSession\.restEndsAt\) activeSession\.dismissRest\(\)/.test(park))
-  check('...and stores the quiet for the phone\'s reminders as well as this phone', /quiet_until: new Date\(state\.until\)\.toISOString\(\)/.test(park) && /saveSwitches\(profile\.id, next\)/.test(park) && /writeRedFlag\(profile\.id, state\)/.test(park))
-  check('...and the check-in, once said, is remembered', /if \(pick\.moment === RED_FLAG_CHECKIN_MOMENT && redFlag\) writeRedFlag\(profileId, \{ \.\.\.redFlag, checkedIn: true \}\)/.test(chat))
+  check('...and stores the quiet for the phone\'s reminders as well as this phone', /mergeSwitches\(pid, \{ quiet_until: new Date\(state\.until\)\.toISOString\(\) \}\)/.test(park) && /writeRedFlag\(profile\.id, state\)/.test(park))
+  check('...and the check-in, once said, is remembered', /if \(sent\.moment === 'red_flag_checkin' && redFlag\) writeRedFlag\(profileId, \{ \.\.\.redFlag, checkedIn: true \}\)/.test(chat))
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed.`)

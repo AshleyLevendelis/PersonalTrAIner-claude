@@ -138,6 +138,16 @@ const COLUMN_DEFAULTS: Record<string, Row> = {
 }
 
 /**
+ * COLUMNS A READER HAS ASKED FOR THAT NO MIGRATION EVER MADE (23 Dec 2026). The coach's turn filtered exercise_set_logs by
+ * `date`; a set's day is its session's. Every fixture row carried one, so every driver passed on a read the live database
+ * refuses (42703), and the coach would never have spoken in the app. Refused here, and stripped from what is read back.
+ * test:coach-app holds this list against the migrations.
+ */
+export const NOT_A_COLUMN: Record<string, readonly string[]> = {
+  exercise_set_logs: ['date'],
+}
+
+/**
  * TABLE CHECK RULES THE APP HAS ALREADY TRIPPED, refused here as Postgres
  * refuses them (23514). One so far, and it is why this exists: user_goals'
  * "an active measurable goal has a baseline, its date AND a target"
@@ -190,6 +200,11 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
   const tableMs = (name?: string) => (name ? Number((globalThis as unknown as { __slowTables?: Record<string, number> }).__slowTables?.[name] ?? 0) : 0)
   const wait = (name?: string) => { const ms = slowMs + tableMs(name); return ms > 0 ? new Promise<void>(r => setTimeout(r, ms)) : Promise.resolve() }
   const table = (name: string) => (db[name] ??= [])
+  // WHOSE PHONES (23 Dec 2026, verify:sign-out-push): on a page that says who is signed in, a row among the phones that
+  // said yes is read, changed and deleted by its profile's owner only, as the policies have it (owns_profile). Without
+  // this the next person on a phone could see the last one's row, which no real server shows them.
+  const mine = (name: string) => (r: Row) => name !== 'push_subscriptions' || opts.alwaysUp || !opts.session
+    || (db.fitness_profiles ?? []).some(p => p.id === r.user_id && p.owner_id === opts.session!.user.id)
 
   const from = (name: string) => {
     let op: 'select' | 'insert' | 'upsert' | 'update' | 'delete' = 'select'
@@ -199,11 +214,17 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
     let single = false
     let limitN: number | null = null
     let wantCount = false
-    const filters: ((r: Row) => boolean)[] = []
+    let returning = false
+    const filters: ((r: Row) => boolean)[] = [mine(name)]
     const orders: [string, boolean][] = []
+    /** The first column asked for that the table does not have. */
+    let unknown: string | null = null
+    const asks = (c: string) => { if (NOT_A_COLUMN[name]?.includes(c)) unknown ??= c }
+    const asStored = (r: Row): Row => (NOT_A_COLUMN[name] ? Object.fromEntries(Object.entries(r).filter(([k]) => !NOT_A_COLUMN[name].includes(k))) : { ...r })
 
     const exec = () => {
       if (down()) return DEAD()
+      if (unknown) return { data: null, error: { code: '42703', message: `column ${name}.${unknown} does not exist`, details: null, hint: null } }
       // ...or from a moment a driver chooses: `window.__failRead = table => boolean`, asked on every read.
       const failRead = (window as unknown as { __failRead?: (t: string) => boolean }).__failRead
       if (!opts.alwaysUp && op === 'select' && (FAIL_READ.has(name) || failRead?.(name) === true)) return DEAD()
@@ -248,6 +269,15 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
           }
         }
       }
+      // ONE MESSAGE OF A KIND A DAY (coach_notifications_sent_one_moment_a_day, 4 Nov 2026): what stops the chat and the
+      // phone both saying it (coach-app.ts reserves before it writes).
+      if (name === 'coach_notifications_sent' && op === 'insert') {
+        for (const raw of payload) {
+          if (rows0.some(r => r.user_id === raw.user_id && r.sent_on === raw.sent_on && r.moment === raw.moment)) {
+            return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "coach_notifications_sent_one_moment_a_day"', details: null, hint: null } }
+          }
+        }
+      }
       // ONE SESSION A DAY, AS POSTGRES HAS IT (unique_profile_date_session, 10 Nov 2026). Without it two writers that
       // both found no row for a date (the set queue and a finish retried as the signal came back) each inserted one,
       // and every later `.maybeSingle()` on that day failed for good: a duplicate the real database refuses.
@@ -258,6 +288,10 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
           }
         }
       }
+      if (name === 'push_subscriptions' && (op === 'insert' || op === 'upsert')) {
+        const theirs = payload.some(r => !mine(name)(r) || rows0.some(o => o.endpoint === r.endpoint && !mine(name)(o)))
+        if (theirs) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy for table "push_subscriptions"', details: null, hint: null } }
+      }
       if (op === 'insert' || op === 'upsert') {
         // RETURN THE STORED ROWS, not the payload. The payload has no `id` —
         // Postgres generates it — so returning it made `.insert().select()
@@ -267,8 +301,10 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
         // its workout_sessions id, nothing saved, and the tour sat waiting
         // for an attribute that was never going to clear.
         const stored: Row[] = []
+        // A set written without its drop marker is a set (Postgres fills in 0), so it meets the row that says 0.
+        const keyOf = (r: Row, c: string) => r[c] ?? (c === 'drop_index' ? 0 : undefined)
         for (const raw of payload) {
-          const existing = onConflict ? rows0.find(r => onConflict!.every(c => r[c] === raw[c])) : undefined
+          const existing = onConflict ? rows0.find(r => onConflict!.every(c => keyOf(r, c) === keyOf(raw, c))) : undefined
           if (existing) { Object.assign(existing, raw); stored.push(existing) }
           // AND `created_at`, which Postgres also fills in. Found 27 Sep 2026:
           // a grocery row synced here with no created_at, the store's read
@@ -316,8 +352,10 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
         return { data: single ? (out[0] ?? null) : out, error: null }
       }
       if (op === 'delete') {
+        // ...and the deleted rows, when they were asked for (`.delete().select()`), as PostgREST answers.
+        const out = returning ? rows0.filter(r => filters.every(f => f(r))).map(r => ({ ...r })) : null
         db[name] = rows0.filter(r => !filters.every(f => f(r)))
-        return { data: null, error: null }
+        return { data: single && out ? (out[0] ?? null) : out, error: null }
       }
       let rows = rows0.filter(r => filters.every(f => f(r)))
       for (const [col, asc] of [...orders].reverse()) {
@@ -332,14 +370,14 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
       const total = rows.length
       if (limitN != null) rows = rows.slice(0, limitN)
       return {
-        data: single ? (rows[0] ?? null) : rows.map(r => ({ ...r })),
+        data: single ? (rows[0] ? asStored(rows[0]) : null) : rows.map(asStored),
         error: null,
         ...(wantCount ? { count: total } : {}),
       }
     }
 
     const api: Record<string, unknown> = {
-      select: (_cols?: string, opts?: { count?: string }) => { if (opts?.count) wantCount = true; return api },
+      select: (cols?: string, opts?: { count?: string }) => { returning = true; if (cols && !/[*()]/.test(cols)) cols.split(',').forEach(c => asks(c.trim())); if (opts?.count) wantCount = true; return api },
       insert: (rows: Row | Row[]) => { op = 'insert'; payload = Array.isArray(rows) ? rows : [rows]; return api },
       upsert: (rows: Row | Row[], opts?: { onConflict?: string }) => {
         op = 'upsert'; payload = Array.isArray(rows) ? rows : [rows]
@@ -348,12 +386,12 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
       },
       update: (obj: Row) => { op = 'update'; updateObj = obj; return api },
       delete: () => { op = 'delete'; return api },
-      eq: (c: string, v: unknown) => { filters.push(r => r[c] === v); return api },
-      neq: (c: string, v: unknown) => { filters.push(r => r[c] !== v); return api },
-      gt: (c: string, v: unknown) => { filters.push(r => cmp(r[c], v) > 0); return api },
-      gte: (c: string, v: unknown) => { filters.push(r => cmp(r[c], v) >= 0); return api },
-      lt: (c: string, v: unknown) => { filters.push(r => cmp(r[c], v) < 0); return api },
-      lte: (c: string, v: unknown) => { filters.push(r => cmp(r[c], v) <= 0); return api },
+      eq: (c: string, v: unknown) => { asks(c); filters.push(r => r[c] === v); return api },
+      neq: (c: string, v: unknown) => { asks(c); filters.push(r => r[c] !== v); return api },
+      gt: (c: string, v: unknown) => { asks(c); filters.push(r => cmp(r[c], v) > 0); return api },
+      gte: (c: string, v: unknown) => { asks(c); filters.push(r => cmp(r[c], v) >= 0); return api },
+      lt: (c: string, v: unknown) => { asks(c); filters.push(r => cmp(r[c], v) < 0); return api },
+      lte: (c: string, v: unknown) => { asks(c); filters.push(r => cmp(r[c], v) <= 0); return api },
       is: (c: string, v: unknown) => { filters.push(r => (r[c] ?? null) === v); return api },
       // `.not('felt', 'is', null)` — session-feel.ts's answered-sessions query.
       // Absent until 7 Sep 2026, so that query threw, loadFeelContext's
@@ -375,7 +413,7 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
         return api
       },
       match: (obj: Row) => { for (const [c, v] of Object.entries(obj)) filters.push(r => r[c] === v); return api },
-      order: (c: string, opts?: { ascending?: boolean }) => { orders.push([c, opts?.ascending !== false]); return api },
+      order: (c: string, opts?: { ascending?: boolean }) => { asks(c); orders.push([c, opts?.ascending !== false]); return api },
       limit: (n: number) => { limitN = n; return api },
       maybeSingle: () => { single = true; return api },
       single: () => { single = true; return api },
@@ -417,6 +455,8 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
         return { data: {}, error: null }
       },
       signOut: async (args?: { scope?: string }) => {
+        // With no signal the real client keeps the login and says so.
+        if (down()) return { error: { message: 'Failed to fetch' } }
         await wait(); authCall('signOut', { scope: args?.scope ?? null })
         return { error: null }
       },

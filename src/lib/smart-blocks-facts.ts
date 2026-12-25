@@ -77,11 +77,12 @@ export async function loadSmartBlockFacts(profileId: string, req: SmartBlockFact
     for (let m = firstMonday; m <= lastMonday; m = addDays(m, 7)) {
       const week = buildTrainingWeekDays({
         monday: new Date(`${m}T12:00:00`), today: req.to, plan: req.livePlan, mesocycle: req.mesocycle,
-        planCreatedAt: req.planCreatedAt, dashboard, moves: moves.moves, loading: false, pausedSince,
+        planCreatedAt: req.planCreatedAt, dashboard, moves: moves.moves, loading: false, pausedSince, profileId,
       })
       for (const d of week) {
         const done = dayCountsAsDone(d)
-        const worked = done || d.state === 'done' || d.state === 'partial'
+        // A workout of his own beside a session he left is still a day trained (own-day.ts); the session stays not done.
+        const worked = done || d.state === 'done' || d.state === 'partial' || !!d.workingLogs?.some(l => l.own)
         const effort = (dashboard.find(x => x.date === d.date)?.session as { effort?: number | null } | null | undefined)?.effort ?? null
         days.push({ date: d.date, counts: dayCountsTowardWeek(d), done, worked, extra: worked && !dayHasSession(d.session), effort })
       }

@@ -75,7 +75,6 @@ import { stuckLifts, lowProtein, tirednessBuilding, coachPatternLines, prescript
 import { stuckLiftReads, weekKindOf } from '@/lib/progression-reads'
 import { workoutWhen } from '@/lib/workout-when'
 import { progressionFactLine } from '@/lib/progression-options'
-import { daysSinceMomentSaid } from '@/lib/chat-history-merge'
 import { loadChatSummary, saveChatSummaryLocally, messagesToSummarise, nextSummary, type ChatSummary } from '@/lib/chat-summary'
 import { isMissingColumnError } from '@/lib/missing-column'
 import { attentionReasons, nextSeenAttention, hasUnseenAttention, hasUnreadCoachMessage, waitingOnAnswer, loadSeenAttention, saveSeenAttention } from '@/lib/chat-unread'
@@ -96,7 +95,7 @@ import { undoEatenCorrection } from '@/lib/eaten-correction'
 import { isBirthday } from '@/lib/body-units'
 import { wontText, timingRuleEffect, APPLIES_AT_NEXT_REBUILD } from '@/lib/fact-display'
 import { executeExerciseSwap, executeExerciseRemove, executeExerciseReorder, executeExerciseAdd, type ExerciseAddPayload, executeExerciseBan, type ExerciseBanPayload, undoSessionEdit, type ExerciseRemovePayload, type ExerciseReorderPayload, executeMealSwap, executeMealAddition, applyMealOptionToSlot, undoMealAddition, undoExerciseSwap, executeInjuryAdaptation, executeLastingInjury, executeInjuryRecovered, bringStandInsBack, planAsSavedRead, executeEquipmentAdaptation, executeVolumeChange, volumeStepForWeek, executeSessionShorten,
-  executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeCardioDays, type CardioDaysPayload, executeEnjoyedTraining, type EnjoyedTrainingPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, planExerciseDose, executeExerciseDose, type ExerciseDosePayload, pastSessionRow, undoPastDayLog, setPastSetEffort, type PastDayLogToken, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
+  executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeCardioDays, type CardioDaysPayload, executeEnjoyedTraining, type EnjoyedTrainingPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, planExerciseDose, executeExerciseDose, type ExerciseDosePayload, pastSessionRow, undoPastDayLog, setPastSet, type PastDayLogToken, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
 import { planSessionKindToday, sessionKindFrom, buildSessionKindTodayProposal, SESSION_KINDS } from '@/lib/session-kind'
 import { STYLE_OPTIONS, OFFERED_STYLE_OPTIONS, DURATION_OPTIONS, GOAL_OPTIONS } from '@/lib/onboarding-slots'
 import { getDurationBudgetSeconds } from '@/lib/session-duration'
@@ -142,7 +141,7 @@ import { timerStartedLine, timerLineInReply, timerRunningLine, lengthLabel, type
 import { whyInYourPlanFor } from '@/lib/why-in-plan'
 import { whyCardioInPlan, whyConditioningExercise } from '@/lib/why-cardio'
 import { isStartingOut } from '@/lib/starting-out'
-import { ask, whichOne, didNotSave, EASE_OFF_HALF_SAVED, easeOffHalfSaved, STAND_INS_NOT_BACK, STAND_INS_PART_BACK, STAND_INS_PART_BACK_UNREAD, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES, READINESS_WORDS } from '@/lib/coach-voice'
+import { ask, whichOne, didNotSave, EASE_OFF_HALF_SAVED, easeOffHalfSaved, STAND_INS_NOT_BACK, STAND_INS_PART_BACK, STAND_INS_PART_BACK_UNREAD, bestReadingOf, recordPhrase, weeksOnPlanSentence, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES, READINESS_WORDS } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
 import { beltLiftNames, buildCoachLiftDoses, cardWeightsForChat, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
 import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from '@/lib/dose-ask'
@@ -182,9 +181,9 @@ import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
 import { useBottomDockHeight } from '@/hooks/useBottomDockHeight'
 import { cn } from '@/lib/utils'
 import { parseWorkoutEntries, resolveExerciseName, type ParsedSetGroup, type WorkoutEntryInput } from '@/lib/set-parse'
-import { resolveExerciseOnSession } from '@/lib/swap-target'
+import { resolveExerciseOnSession, firstDayWith } from '@/lib/swap-target'
 import { banBlastRadius, banConfirmLines } from '@/lib/screen-ban'
-import { sessionRefForDayArg, sessionRefFromCell, editTarget, sayDayIn, type SessionRef } from '@/lib/session-ref'
+import { sessionRefForDayArg, sessionRefForPlanDay, sessionRefFromCell, editTarget, sayDayIn, type SessionRef } from '@/lib/session-ref'
 import { removeExerciseFromSession, moveExerciseInSession, addExerciseToSession, isAddedSession, removeAddedSession, deleteAddedSessionQuestion, ADDED_SESSION_PREFIX } from '@/lib/session-edit'
 import { removeRoute } from '@/lib/remove-route'
 import { waterAmountIn } from '@/lib/water-units'
@@ -212,9 +211,13 @@ import { tightnessWarmup } from '@/lib/tightness'
 import { normalizeWarmup } from '@/lib/session-derive'
 import { readWatchOffers } from '@/lib/watch-workouts'
 import { withWatchMention, readWatchMentioned, rememberWatchMention, carriesWatchMention, mayMentionToday } from '@/lib/watch-mention'
-import { loadOwnWorkouts, ownWorkoutsOn, ownWorkoutSummary } from '@/lib/own-workout'
+import { loadOwnWorkouts, ownWorkoutsOn, ownWorkoutSummary, tickOwnRecord } from '@/lib/own-workout'
+import { isPlanSet } from '@/lib/own-day'
+import { followOwnCorrection, ownSetsOf, undoOwnRecord, type OwnRecordChange } from '@/lib/own-correct'
+import { isOwnNumber, saidSet } from '@/lib/circuit-sets'
 import { ownPlans, workoutFromPlan } from '@/lib/own-workout-plans'
-import { planLiftEffort } from '@/lib/coach-routes/lift-effort'
+import { oneSetCorrection, repsSaidNot } from '@/lib/one-set-correction'
+import { planLiftEffort, lastDayWithLift, readLiftEffort } from '@/lib/coach-routes/lift-effort'
 import { effortFromRpe as liftEffortFromRpe } from '@/lib/lift-effort'
 import { planOwnWorkoutOffer, applyOwnWorkout, undoOwnWorkout, ownWorkoutStopAtApply, type OwnWorkoutPayload } from '@/lib/own-workout-offer'
 import { dayLengthParts, formatDayLength } from '@/lib/session-duration'
@@ -279,22 +282,19 @@ import { CONDITIONING_BUTTONS, asksSportConditioning, isConditioningAdd } from '
 /** The app's own kind for "Add these to my plan" under its conditioning answer; built as a cardio-session card. */
 const CONDITIONING_WEEK_KIND = 'app_conditioning_week'
 import { asksWhatToday, todayAnswer, safetyAnswerWhenDown, COACH_DOWN_LINE, COACH_ERROR_LINE, COACH_OFFLINE_LINE } from '@/lib/coach-down-answer'
-import { pickOpener, sessionMovements, missedYesterdayFrom, readLastOrdinaryKind, rememberOrdinaryKind, PLAN_UNKNOWN_TEXT, type Opener } from '@/lib/coach-opener'
+import { sessionMovements, missedYesterdayFrom, emptyChatGreeting } from '@/lib/coach-opener'
 import { cleanReplyText, applyMessageBreaks, ACTION_TAG_RE, QUICK_REPLIES_RE } from '@/lib/reply-text'
 import { rowToMessage, addServerMessages } from '@/lib/chat-history-merge'
 import { historyWithReply, offerAnsweredBy, replyActionData, replyRefFor, findReplyTarget, type ReplyRef } from '@/lib/chat-reply'
 import { replyGestures } from '@/components/chat/reply-gestures'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { recordMomentSent, markMomentAnswered, type MomentLogRow } from '@/lib/moment-log'
-import {
-  pickNudge, nudgeKeys, keysCoveredByOpener, loadNudgeStore, saveNudgeStore,
-  rememberNudge, rememberWithoutSpeaking, pickUnprompted, keysSaidByMarkers, helloKey, openerSkips,
-  type NudgeInput, type NudgeStore,
-  RED_FLAG_CHECKIN_MOMENT,
-} from '@/lib/coach-nudge'
-import { momentsToRaise, dailyCap, aheadFacts, type NotificationSettings, type MomentFacts } from '@/lib/coach-moments'
-import { loadSwitches, saveSwitches, frequencyOf, frequencyLabel } from '@/lib/coach-reach-out'
-import { turnDownFor } from '@/lib/engagement'
+import { markMomentAnswered } from '@/lib/moment-log'
+import { TAP_EVENT, noteTapped, takeTapped, takeTapFromAddress } from '@/lib/notification-tap'
+import { TRAINING_TIME_CHIPS, type Finding } from '@/lib/coach-decide'
+import type { SpeakInput } from '@/lib/coach-app'
+import type { SleepFlag } from '@/lib/sleep-nights'
+import type { RecoveryFlag } from '@/lib/heart-trends'
+import { getActiveSessionRecord } from '@/lib/active-session-store'
 
 const TRAILING_BRACKET_RE = /\[(?:ACTION|QUICK_REPLIES|BREAK)[^\]]*$/i
 const PAGE_SIZE = 20
@@ -315,15 +315,12 @@ const COACH_GRADIENT = 'linear-gradient(180deg, color-mix(in oklab, var(--primar
  * accurate opener and an immediate wrong one.
  */
 const OPENER_MAX_WAIT_MS = 2500
-// How long the chat waits for the coach to write the opener in its own words
-// (her ruling 6 Nov 2026, "Coach writes, app checks") before the fixed one shows.
+// The coach's turn waits for what changed to settle: it is never on the way to the first paint.
+const COACH_TURN_DELAY_MS = 800
+const COACH_TURN_LIMIT_MS = 60_000
+// How long the chat waits for the coach to write a message in its own words
+// (her ruling 6 Nov 2026, "Coach writes, app checks") before the fact's own sentence goes.
 const OPENER_COACH_WAIT_MS = 4500
-
-/** The question a set of tap-buttons answers: the opener's last sentence, when it is a question. */
-function openerQuestion(text: string): string | null {
-  const last = text.trim().split(/(?<=[.!?])\s+/).pop() ?? ''
-  return last.endsWith('?') ? last.replace(/^.*\s—\s/, '') : null
-}
 
 // Chat round 2, item 2 — the model splits a reply into consecutive sent
 // messages with a [BREAK] line. Collapsed here into a blank-line paragraph
@@ -674,19 +671,6 @@ interface ChatAssistantProps {
   pendingLoadSuggestions?: string[]
 }
 
-/**
- * The hour past which "today's session" reads as done rather than upcoming,
- * per preferred_time. Shared by the synchronous fallback greeting and the
- * composed opener (coach-opener.ts) so the two can never disagree about
- * whether a session is behind them.
- */
-const SESSION_PASSED_CUTOFF: Record<string, number> = {
-  morning: 13, midday: 16, evening: 21, night: 23, varies: 22,
-}
-function sessionCutoffHour(preferredTime: string | undefined): number {
-  return SESSION_PASSED_CUTOFF[preferredTime || 'morning'] || 22
-}
-
 /** The coach tools that rebuild the rest of the plan; each card is finished by finishRebuildCard. */
 const REBUILD_CARD_KINDS = new Set(['propose_schedule_change', 'propose_session_length', 'propose_running_goal', 'propose_style_change', 'propose_goal_change', 'propose_concurrent_activity', 'propose_cardio_days', 'propose_enjoyed_training'])
 /** The rebuild cards whose Undo writes weeks back THEN a setting: a retry after the setting's save failed must finish. */
@@ -804,51 +788,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     return name ? `Hey ${name}` : `Hey`
   }
 
-  const initialGreetingDetail = (): string => {
-    // THE PLAN HAS NOT ARRIVED, WHICH IS NOT THE SAME AS A REST DAY. This is
-    // the distinction coach-opener.ts made on 7 Sep and this function did not,
-    // and this is the sentence Ashley actually saw: `exercisePlan` is `[]` on
-    // every cold load (App.tsx:111), so `find` returned undefined, and the
-    // fallback below announced a rest day on a training day, at 0ms, before a
-    // single read had resolved. Measured 8 Sep in .tour-harness/opener-race.mjs.
-    //
-    // An empty plan here NEVER means "no plan": App keeps a trainee without one
-    // in onboarding, so anyone rendering this screen has one.
-    if (exercisePlan.length === 0) return PLAN_UNKNOWN_TEXT
-
-    // getAppNow for the same reason as firstRunSessionBrief below: this decides
-    // which session the opener names, and the app has one notion of today.
-    const now = getAppNow(profile.id)
-    const hour = now.getHours()
-    const dayName = now.toLocaleDateString('en-US', { weekday: 'long' })
-    // THE WEEK SHE IS IN, not the plan's first (29 Oct 2026): after a change of training days the greeting named
-    // week 1's session for today, or called a training day a rest day. Worked out from the props here, because this
-    // runs while the component is still being drawn, before the live-week lookup further down exists.
-    const greetWeek = getActiveMesocycleWeek(planCreatedAt ?? profile.created_at, now, mesocycle.length > 0 ? mesocycle.length : 4)
-    const greetDays = mesocycle.find(w => w.week_number === greetWeek)?.days ?? exercisePlan
-    const todaySession = greetDays.find(d => d.day === dayName)
-    const cutoff = sessionCutoffHour(profile.preferred_time)
-
-    // A ROW WITH NO EXERCISES IS NOT A SESSION (1 Nov 2026): Home and todayPlan both ask exercises.length.
-    if (todaySession && todaySession.exercises.length > 0) {
-      const movements = sessionMovements(todaySession.exercises)
-      // PAST THE HOUR, ASK WHETHER IT HAPPENED — never "today was X. How'd it go?" (1 Nov 2026). This bubble
-      // is drawn before any log has been read, so it cannot know a session happened; the composed opener
-      // that replaces it does, and says "How'd it go?" only then.
-      if (hour >= cutoff) {
-        return `did today's ${todaySession.focus} happen?`
-      }
-      return `today's ${todaySession.focus}: ${movements}. Feeling good for it?`
-    }
-    return `it's a rest day on your plan. How's the recovery going?`
-  }
-
   /**
    * When day one actually is, for the first-run opener.
    *
-   * Separate from initialGreetingDetail because the two answer different
-   * questions. That one greets a RETURNING user, for whom "it's a rest day —
-   * how's the recovery going?" is a fair thing to say. For someone who
+   * Separate from the returning greeting because the two answer different
+   * questions. That one only says hello. For someone who
    * finished onboarding ninety seconds ago it is not: there is no recovery
    * yet, and the one thing they want to know is when they start. So a
    * brand-new user whose first training day is not today gets pointed at it
@@ -886,11 +830,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
 
     const today = sessionOn(now)
     if (today) {
-      // Same per-preference cutoff the returning-user greeting uses, for the
-      // same reason: past the hour someone trains, "starts today" is a push
-      // rather than a welcome.
-      const cutoff: Record<string, number> = { morning: 13, midday: 16, evening: 21, night: 23, varies: 22 }
-      const past = now.getHours() >= (cutoff[profile.preferred_time || 'morning'] || 22)
+      // Late at night "starts today" is a push rather than a welcome. When they train is not known on day one, and
+      // nothing is assumed about it (his 22 Dec 2026 brief).
+      const past = now.getHours() >= 22
       return { ...brief(today), when: past ? 'whenever' : 'today' }
     }
 
@@ -903,7 +845,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     return null
   }
 
-  const buildInitialGreeting = (): string => `${greetName()} — ${initialGreetingDetail()}`
+  // AN EMPTY CHAT STILL GREETS HIM, unsaved, and says nothing about today (his 22 Dec 2026 brief: what the coach
+  // has to say unprompted is a message with a fact behind it, or nothing).
+  const buildInitialGreeting = (): string => `${greetName()} — ${emptyChatGreeting(getAppNow(profile.id).getHours())}`
 
   // Lazy init: restore the last-seen conversation from the synchronous
   // localStorage mirror instantly, before the (async, fire-and-forget-backed)
@@ -1098,13 +1042,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   // HEART RATE (his "Build 1, 2 and 3 now", 25 Nov 2026; health-heart.ts readHeartPicture): what the coach is told, and
   // a raised resting heart rate for the opener. Empty with no watch or strap.
   const [heartContext, setHeartContext] = useState('')
-  const [heartRecovery, setHeartRecovery] = useState<{ line: string; since: string; kind?: 'sleep' } | null>(null)
+  // Read on the phone only, never stored or sent: what a message before today's session may be about.
+  const [sleepFlag, setSleepFlag] = useState<SleepFlag | null>(null)
+  const [restingFlag, setRestingFlag] = useState<RecoveryFlag | null>(null)
   // AN EASY SESSION THAT RAN HARD (his pick "A", 26 Nov 2026; heart-trends.ts easyRanHard): today's and yesterday's
   // cardio with a heart figure, read with the heart picture; the plan's side is asked of the week at render.
   const [heartRecentCardio, setHeartRecentCardio] = useState<{ date: string; activity_name: string; duration_minutes: number; avg_heart_rate: number; max_heart_rate: number | null }[]>([])
   // SLEEP (his pick "A", 26 Nov 2026; sleep-nights.ts): what the coach is told. Empty with no watch or the switch off.
   const [sleepContext, setSleepContext] = useState('')
-  // The daily hello waits for this read (a raised resting heart rate is its first-ranked offer on a training day).
+  // The coach's turn waits for this read (a raised resting heart rate is its first-ranked offer before a session).
   const [heartLoaded, setHeartLoaded] = useState(false)
   const [quickRepliesDismissed, setQuickRepliesDismissed] = useState(false)
 
@@ -1436,6 +1382,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   // (so the model can volunteer the one relevant unasked thing) and the
   // one-time initial-greeting upgrade below.
   const [proactiveData, setProactiveData] = useState<DashboardData | null>(null)
+  // Home's read has answered, or failed: the coach's own turn waits for it once, never for ever.
+  const [homeSettled, setHomeSettled] = useState(false)
   useEffect(() => {
     if (!profile.id) return
     let live = true
@@ -1472,8 +1420,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     return () => { cancelled = true }
   }, [activeSession.ready, activeSession.date, activeSession.logs.length, profile.id])
 
-  // THE OPENER'S INPUTS. Everything below feeds coach-opener.ts, which picks
-  // the one thing the first bubble says. The live week's days come from the
+  // WHAT TODAY HOLDS, for the coach's context and the first-run introduction. The live week's days come from the
   // same resolution buildContext uses further down; the week strip's own day
   // states supply "was yesterday missed", so the chat can never disagree with
   // the strip about that.
@@ -1508,6 +1455,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   // A WEEKLY WORKOUT'S "INSTEAD" DAYS FOLLOW THE PLAN (the lead's second review, N9): when the plan changes (a rebuild, a
   // change of training days), a future day it stood in for whose session has changed or gone gets its plan day back; his
   // workout stays on it as a workout of his own (designer-swaps.ts). Nothing happens for anyone without such a day.
+  // Changes whenever the plan does (a swap, a removal, a rebuild): the coach's turn is asked again.
+  const planRevisionRef = useRef(0)
+  const planRevision = useMemo(() => ++planRevisionRef.current, [mesocycle, exercisePlan])
   const planShape = useMemo(() => JSON.stringify(mesocycle.map(w => (w.days ?? []).map(d => [d.day, d.focus]))), [mesocycle])
   // ONLY ONCE THE MOVES ARE READ (H7, 19 Dec 2026): a day a session was moved onto reads as its plain plan day until the
   // week's moves arrive, so a recheck run before then would clear a valid mark on a moved day.
@@ -1536,7 +1486,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       todayLogs: activeSession.logs, liveWeek: activeSession.liveWeek,
       dayName: activeSession.dayName, todayStr: activeSession.date,
       now: getAppNow(profile.id),
-    }).then(d => { if (!cancelled) setProactiveData(d) }).catch(() => {})
+    }).then(d => { if (!cancelled) setProactiveData(d) }).catch(() => {}).finally(() => { if (!cancelled) setHomeSettled(true) })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSession.ready, activeSession.date, activeSession.logs.length, profile.id, dataVersion, ownWriteVersion, exercisePlan, mesocycle, planCreatedAt, chatMovesKey])
@@ -1654,18 +1604,51 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const ref = sessionRefForDayArg(dayArgInHisWords(dayArg, saidThisTurn.current, activeSession.date), { todayDate: activeSession.date, cells: dayCells, weekNumber: activeSession.liveWeek })
     return !('refusal' in ref) && ref.date === activeSession.date
   }
+  /** This weekday a week on, straight from the plan: the strip's cells stop at six days ahead, and a lift trained once a
+   *  week, its sets just done, next comes up on the seventh. */
+  const aWeekFromToday = (): Extract<EditDay, { ok: true }> | null => {
+    const d = new Date(`${activeSession.date}T12:00:00`)
+    d.setDate(d.getDate() + 7)
+    const date = getLocalDateString(d)
+    const at = planDaysForDate(date, activeSession.date, liveWeekDays, mesocycle, planCreatedAt ?? profile.created_at)
+    const inWeek = mesocycle.find(w => w.week_number === at.week)
+    const row = inWeek?.days.find(x => x.day === d.toLocaleDateString('en-US', { weekday: 'long' }))
+    // Training on after the plan's end, every week is read as its last one: the row found is today's own, so there is no next.
+    if (!inWeek || !row || inWeek.week_number === activeSession.liveWeek) return null
+    const ref = sessionRefForPlanDay({ date, planDayName: row.day, session: row, weekNumber: inWeek.week_number })
+    return { ok: true, day: row, sayDay: row.day, ref, say: text => sayDayIn(text, ref), week: inWeek, weekNumber: inWeek.week_number }
+  }
   /** The first day after today, within the coming week, whose session holds this lift: resolved as every edit is. */
   const nextDayHolding = (exerciseArg: string, week: MesocycleWeek): { on: Extract<EditDay, { ok: true }>; exIndex: number } | null => {
+    const ahead: Extract<EditDay, { ok: true }>[] = []
+    // While the plan runs, nothing past its end is ahead: such a date is still read as its last week, a day already lived.
+    const start = planCreatedAt ?? profile.created_at
+    const ends = start && mesocycle.length > 0 ? addDays(getLocalDateString(new Date(start)), mesocycle.length * 7) : null
     for (let i = 1; i <= 7; i++) {
       const d = new Date(`${activeSession.date}T12:00:00`)
       d.setDate(d.getDate() + i)
+      if (ends && activeSession.date < ends && getLocalDateString(d) >= ends) break
       const weekday = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase()
-      const on = editDayFor(i === 7 ? `next ${weekday}` : weekday, week)
-      if (!on.ok) continue
-      const t = resolveExerciseOnSession({ exerciseArg, sayDay: on.sayDay, planDayName: on.day.day, exercises: on.day.exercises })
-      if (t.ok) return { on, exIndex: t.exIndex }
+      const on = i === 7 ? aWeekFromToday() : editDayFor(weekday, week)
+      if (on?.ok) ahead.push(on)
     }
-    return null
+    const hit = firstDayWith(exerciseArg, ahead.map(on => on.day))
+    return hit && { on: ahead[hit.dayIndex], exIndex: hit.exIndex }
+  }
+  /**
+   * THE NEXT TIME THE LIFT COMES ROUND, for a swap and for a new weight alike (one rule, 24 Dec 2026: "Swap it for something
+   * easier" under the note after a session changed the session just finished). He named no day but today, and today has no
+   * such lift, or its sets are in, or the session is finished: the next day that holds it. Done today and not on the coming
+   * week, it says so. Null: the change is today's (or the day he named).
+   */
+  const nextTimeForLift = (dayArg: string, item: string, week: MesocycleWeek, on: EditDay, target: ReturnType<typeof resolveExerciseOnSession> | null): { done: boolean; next: ReturnType<typeof nextDayHolding>; refusal: string | null } | null => {
+    if (!namesToday(dayArg)) return null
+    const held = on.ok && target?.ok ? on.day.exercises[target.exIndex] : null
+    const done = !!held && (activeSession.status === 'finished' || activeSession.setsFor(held.id ?? getExerciseId(held.name), held.name).length >= (Number(held.sets) || 1))
+    if (!done && !liftMissingToday(on.ok, target)) return null
+    // Done today, the lift is known by its whole name.
+    const next = nextDayHolding(done ? held!.name : item, week)
+    return { done, next, refusal: done && !next ? `Today's ${held!.name} is already done, and it isn't on the next week of your plan. Which day did you mean?` : null }
   }
   /** Today's reference — what a logged set is checked against, and what the coach is told is on today. */
   const todayRef: SessionRef | null = (() => {
@@ -1692,126 +1675,30 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const nextSessionAfterToday = () =>
     nextSessionAfter({ date: activeSession.date, plan: liveWeekDays, moves: movesAround, mesocycle, planCreatedAt: planCreatedAt ?? profile.created_at })
 
-  const composeOpener = (skip: { feel: boolean; missed: boolean; recovery?: boolean } = { feel: false, missed: false }): Opener => {
-    // Named "tomorrow" when it is, otherwise by its day — the opener's own
-    // wording rule, applied to the shared walk above.
-    const upcoming = nextSessionAfterToday()
-    const tomorrowSession = upcoming
-      ? { dayName: upcoming.isTomorrow ? 'tomorrow' : upcoming.dayName, focus: upcoming.focus, lead: upcoming.lead }
-      : null
-    const opener = pickOpener({
-      hour: getAppNow(profile.id).getHours(),
-      cutoffHour: sessionCutoffHour(profile.preferred_time),
-      awaitingFeel: feelContext?.awaiting && !skip.feel
-        ? { date: feelContext.awaiting.date, day: feelContext.awaiting.day, isToday: feelContext.awaiting.date === activeSession.date }
-        : null,
-      missedYesterday: skip.missed ? null : missedYesterday,
-      breakDays: breakStatus.band !== 'none' ? breakStatus.daysAway : null,
-      planKnown,
-      movedTo: todayMovedTo ? { dayName: todayMovedTo.dayName } : null,
-      todaySession: todayPlan ? { focus: todayPlan.focus, movements: movementsOf(todayPlan) } : null,
-      todayLogged: activeSession.logs.some(l => !l.is_warmup) || trainedTodayFacts(activeSession.date).trainedToday,
-      tomorrowSession,
-      // ONE REAL THING WORTH NOTICING, or nothing. Built from facts the
-      // proactive read already holds, so this costs no extra query — and
-      // null when there is nothing, because a "noticed" line invented to
-      // fill a rotation slot is the app making small talk about a fact it
-      // does not have.
-      noticed: noticedFact(),
-      lastOrdinaryKind: readLastOrdinaryKind(profile.id ?? ''),
-      // RAISED ONCE PER RUN through the coach's said-once memory: the run's key, once spoken, is skipped (openerSkips).
-      recovery: heartRecovery && !skip.recovery ? { line: heartRecovery.line, kind: heartRecovery.kind } : null,
-    })
-    return opener
-  }
-
-  /**
-   * THE "SOMETHING IT NOTICED" OPENER'S SUBJECT.
-   *
-   * A personal best outranks a streak because it is the more specific fact,
-   * and specificity is the whole difference between a coach who is paying
-   * attention and one making conversation. Both are read off the same
-   * proactive data Home draws from, so the two can never disagree.
-   *
-   * THE UNIT COMES FROM THE PHRASEBOOK. Two other lines in this file printed
-   * `${pr.weightKg}kg` and would have said "0kg" for a bodyweight best — the
-   * same defect fixed on three screens on 17 Sep 2026 and still live here.
-   */
-  const noticedFact = (): { text: string; chips?: string[] } | null => {
-    const pr = proactiveData?.recentPRs[0]
-    if (pr) {
-      return {
-        // THE DAY IT HAPPENED (1 Nov 2026): a best stays in this list for a week, so undated it read as
-        // something she had just done. And the streak counts SESSIONS (her 17 Oct ruling), never days.
-        text: `nice one on ${pr.exerciseName} — ${bestFor(pr.exerciseName, bestReadingOf(pr.metric, pr.value, pr.setReps))} ${whenSaid(pr.date, activeSession.date)} is a best. How's it feeling?`,
-        chips: ['How am I doing so far?'],
-      }
-    }
-    // WEEKS ON PLAN, never a run (his 13 Nov 2026 ruling, weekly consistency in place of the streak).
-    const onPlan = proactiveData?.weeksOnPlan
-    if (onPlan && onPlan.onPlan >= 3) {
-      return {
-        text: `${weeksOnPlanSentence(onPlan)}. How are you holding up?`,
-        chips: ['How am I doing so far?'],
-      }
-    }
-    return null
-  }
-
   // ---------------------------------------------------------------------------
-  // THE COACH SPEAKING FIRST, MID-CONVERSATION (coach-nudge.ts).
-  //
-  // The opener above only ever runs on an EMPTY chat — one untouched greeting,
-  // nothing sent. Once there is a conversation, loadChatHistory restores it and
-  // until 7 Sep 2026 the coach added nothing new to it, ever. Ashley: "i want
-  // the chat to start conversation unprompted based off events such as a
-  // completed workout or upcoming workout, etc."
-  //
-  // Same inputs as the opener, deliberately: the two must never disagree about
-  // what happened. What differs is only WHERE the sentence goes.
+  // THE COACH SPEAKING FIRST (his brief of 22 Dec 2026, "Coach messages that actually coach";
+  // docs/plans/coach-messages-that-coach.md). ONE DECISION for the chat and the phone (coach-decide.ts): a real fact
+  // behind every message, at the right time, at most one waiting, or silence. The app's side of it is coach-app.ts:
+  // this screen is always mounted, so it is where the facts are worked out, sent ahead and said. Everything here runs
+  // after the chat is on screen, and nothing waits for it.
   // ---------------------------------------------------------------------------
-  // THE ONE ZONE SCALE (B5): the coach's "easy ran hard" reads the same zones as the summary and the cardio card.
-  // The hello WAITS for it (the lead's review 1b): decided mid-read it would differ by network timing. With no signal
-  // the in-memory profile's age estimate stands in, as before B5.
+  // THE ONE ZONE SCALE (B5): "easy ran hard" reads the same zones as the summary and the cardio card.
   const zoneRead = useZoneBasisRead(profile.id, activeSession.date, !zonesBarred(profile.health_conditions), profile)
   const zoneScale = zoneRead.basis
   const zonesReading = zoneRead.state === 'reading'
-  const nudgeInput: NudgeInput = {
+  // Heart rate is never judged for someone with a health condition or pregnancy ticked (no maximum is passed).
+  const effortGap = easyRanHard({
+    logs: heartRecentCardio,
+    plannedOn: date => { const a = trainingWeek.days.find(d => d.date === date)?.session?.plannedActivity; return a ? { activity: a.activity, targetRpe: a.targetRpe ?? null } : null },
+    zoneScale,
     today: activeSession.date,
-    hour: getAppNow(profile.id).getHours(),
-    cutoffHour: sessionCutoffHour(profile.preferred_time),
-    planKnown,
-    awaitingFeel: feelContext?.awaiting
-      ? { date: feelContext.awaiting.date, day: feelContext.awaiting.day, isToday: feelContext.awaiting.date === activeSession.date }
-      : null,
-    missedYesterday: missedYesterday ? { date: yesterdayDate, ...missedYesterday } : null,
-    recentPR: proactiveData?.recentPRs[0] ?? null,
-    weeksOnPlan: proactiveData?.weeksOnPlan?.onPlan ?? 0,
-    todaySession: todayPlan ? { focus: todayPlan.focus, movements: movementsOf(todayPlan) } : null,
-    todayLogged: activeSession.logs.some(l => !l.is_warmup) || trainedTodayFacts(activeSession.date).trainedToday,
-    // The birthday wish (his 9 Nov request), from the date of birth he picked; none for an age typed instead.
-    birthdayToday: isBirthday(profile.date_of_birth, activeSession.date),
-    recovery: heartRecovery,
-    // Heart rate is never judged for someone with a health condition or pregnancy ticked (no maximum is passed).
-    effortGap: easyRanHard({
-      logs: heartRecentCardio,
-      plannedOn: date => { const a = trainingWeek.days.find(d => d.date === date)?.session?.plannedActivity; return a ? { activity: a.activity, targetRpe: a.targetRpe ?? null } : null },
-      zoneScale,
-      today: activeSession.date,
-    }),
-  }
-  // A ref as well as the value, because the opener finalises from inside a
-  // setTimeout: the closure it captured could be several data arrivals old by
-  // the time it burns the keys it covered, and burning the wrong key is a
-  // message said twice or never.
-  const nudgeInputRef = useRef(nudgeInput)
-  nudgeInputRef.current = nudgeInput
+  })
 
   // THE WATCH'S ONCE-A-DAY MENTION (his ruling 28 Nov 2026, "Mention it once, in its daily message"): the workouts
-  // Home offers under "From your watch", read once a day for the day's first unprompted message (watch-mention.ts).
+  // Home offers under "From your watch", read once a day. It rides on the next message that goes, never one of its own.
   const watchOffersRef = useRef<Awaited<ReturnType<typeof readWatchOffers>>>([])
   const [watchMentionStore, setWatchMentionStore] = useState(() => readWatchMentioned(profile.id ?? ''))
-  // The day's first message waits for this read (as it waits for the heart read), so the mention is not lost to a race.
+  // The message waits for this read (as it waits for the heart read), so the mention is not lost to a race.
   const [watchRead, setWatchRead] = useState(false)
   useEffect(() => {
     if (!profile.id) return
@@ -1825,132 +1712,40 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     return () => { live = false }
   }, [profile.id, activeSession.date])
 
-  // HER REMINDER SETTINGS (Profile → Reminders): the frequency caps every unprompted message of the day, and a
-  // message she switched off there is not said in the chat either. Read again when she comes back to the app.
-  const [reminderSettings, setReminderSettings] = useState<NotificationSettings>({})
-  // THE CLOCK MOVES ON WHILE THE APP SITS OPEN: an evening moment is checked again every ten minutes and on return.
+  // THE CLOCK MOVES ON WHILE THE APP SITS OPEN: what may be said is asked again every ten minutes and on return.
   const [clockTick, setClockTick] = useState(0)
+  /** Back in front, or a setting changed: something may have been written elsewhere, so the log is read again. Time passing is not that. */
+  const [cameBack, setCameBack] = useState(0)
   useEffect(() => {
-    const bump = () => { if (document.visibilityState === 'visible') setClockTick(t => t + 1) }
-    const timer = setInterval(bump, 10 * 60 * 1000)
+    const bump = () => { if (document.visibilityState === 'visible') setCameBack(t => t + 1) }
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') setClockTick(t => t + 1) }, 10 * 60 * 1000)
     document.addEventListener('visibilitychange', bump)
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', bump) }
+    // Profile, Reminders changed what may be said (coach-reach-out.ts).
+    window.addEventListener('fitness-coach-settings', bump)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', bump); window.removeEventListener('fitness-coach-settings', bump) }
   }, [])
+  // A TAPPED NOTIFICATION IS AN ANSWER (22 Dec 2026): from the service worker, the phone app or a cold start's address.
   useEffect(() => {
     if (!profile.id) return
-    let cancelled = false
-    loadSwitches(profile.id).then(r => { if (!cancelled) setReminderSettings(r.switches) }).catch(() => {})
-    return () => { cancelled = true }
-  }, [profile.id, clockTick])
-  // THE COACH TURNS ITSELF DOWN (his strategy, 13 Nov 2026, slice 2, docs/plans/coach-rhythm.md §2e): when the same
-  // message has gone unanswered three times running, the daily limit drops a level and the coach says so, once. Read
-  // from the moment log (slice 1), so before its migration there is nothing to read and nothing changes.
-  const turnDownCheckedRef = useRef(false)
-  useEffect(() => {
-    if (!profile.id || !historyLoaded || turnDownCheckedRef.current) return
-    turnDownCheckedRef.current = true
     const profileId = profile.id
-    void (async () => {
-      try {
-        // On the app's clock (the phone's, outside a test page), so the harness's fixed day can drive it.
-        const nowMs = getAppNow(profileId).getTime()
-        const since = new Date(nowMs - 60 * 86400000).toISOString()
-        const [{ data, error }, settings] = await Promise.all([
-          supabase.from('coach_moment_log').select('*').eq('user_id', profileId).gte('sent_at', since),
-          loadSwitches(profileId).then(r => r.switches),
-        ])
-        if (error) return
-        const verdict = turnDownFor((data ?? []) as MomentLogRow[], frequencyOf(settings), settings.frequency_dropped_at, nowMs)
-        if (!verdict) return
-        const next: NotificationSettings = { ...settings, frequency: verdict.to, frequency_dropped_at: new Date(nowMs).toISOString() }
-        if (await saveSwitches(profileId, next) !== 'saved') return
-        setReminderSettings(next)
-        const text = turnedDownLine(frequencyLabel(verdict.to).name as 'Light' | 'Normal')
-        const { data: row } = await supabase.from('chat_messages')
-          .insert({ profile_id: profileId, role: 'assistant', content: text, status: 'complete', action_data: { source: 'reminder', moment: 'turned_down', shortcut: null } })
-          .select('id').maybeSingle()
-        if (!row?.id) return
-        setMessages(prev => [...prev, { id: row.id as string, role: 'assistant', content: text, status: 'complete', created_at: new Date(nowMs).toISOString(), reminder: { moment: 'turned_down', shortcut: null } }])
-      } catch { /* a check that could not run changes nothing */ }
-    })()
-  }, [profile.id, historyLoaded])
-  // WHETHER SHE LOGS MEALS AT ALL (anything in the fortnight before today), the phone's own test: the evening
-  // "nothing logged" line is never said to somebody who has never logged a meal.
-  const [logsMeals, setLogsMeals] = useState(false)
-  useEffect(() => {
-    if (!profile.id) return
-    let cancelled = false
-    const today = activeSession.date
-    void supabase.from('meal_events').select('date').eq('profile_id', profile.id)
-      .lt('date', today).gte('date', addDays(today, -14)).is('voided_at', null).limit(1)
-      .then(({ data }) => { if (!cancelled) setLogsMeals((data ?? []).length > 0) })
-    return () => { cancelled = true }
-  }, [profile.id, activeSession.date])
-  // THE PHONE'S MOMENT FACTS, from what this screen already holds, so a moment reads the same in either place.
-  // Events the chat raises itself (the feel question, a missed day, today's session) are its own; the block review
-  // and the raise-the-weights offer have their own cards; a quiet week is the opener's welcome back.
-  const momentFacts: MomentFacts | null = proactiveData && planKnown ? {
-    localHour: getAppNow(profile.id).getHours(),
-    awaitingFeel: false,
-    plannedToday: !!todayPlan && !todayMovedTo,
-    loggedToday: nudgeInput.todayLogged,
-    missedYesterday: false,
-    daysSinceAnyLog: null,
-    // The weekly rhythm (his strategy, 13 Nov 2026): the Saturday review and Sunday's plan-the-week, from the same
-    // week Home counts.
-    weekday: getAppNow(profile.id).getDay(),
-    weekSessionsDone: proactiveData.weekSessions?.done ?? 0,
-    weekSessionsPlanned: proactiveData.weekSessions?.planned ?? 0,
-    blockJustEnded: false,
-    beatTargetPending: false,
-    mealsAccountedToday: proactiveData.mealsAccountedToday ?? 0,
-    logsMeals,
-    proteinEatenToday: proactiveData.hasNutritionTargets ? proactiveData.proteinEaten : 0,
-    proteinTargetG: proactiveData.hasNutritionTargets ? proactiveData.proteinTarget : 0,
-    name: profile.display_name || null,
-    // WHAT IS COMING UP (25 Nov 2026): today's session by name, a clash with a hard class, a pattern; the same days
-    // Home sends the server (days-ahead.ts), read by the same function the server uses.
-    ...aheadFacts(proactiveData.ahead ?? null, proactiveData.today),
-    daysSincePatternSaid: daysSinceMomentSaid(messages, 'pattern_spotted', proactiveData.today),
-  } : null
-  const momentFactsInputRef = useRef(momentFacts)
-  momentFactsInputRef.current = momentFacts
-
-  const nudgeStoreRef = useRef<NudgeStore | null>(null)
-  const nudgeStore = (): NudgeStore => {
-    if (nudgeStoreRef.current == null) {
-      nudgeStoreRef.current = profile.id ? loadNudgeStore(profile.id) : { said: [], lastAt: 0 }
+    const mark = () => {
+      const id = takeTapped()
+      if (id) void markMomentAnswered(profileId, 'tapped', id, getAppNow(profileId).getTime())
     }
-    return nudgeStoreRef.current
-  }
-  const writeNudgeStore = (next: NudgeStore) => {
-    nudgeStoreRef.current = next
-    if (profile.id) saveNudgeStore(profile.id, next)
-  }
+    window.addEventListener(TAP_EVENT, mark)
+    takeTapFromAddress()
+    mark()
+    return () => window.removeEventListener(TAP_EVENT, mark)
+  }, [profile.id])
 
-  // The indicator on the chat tab. THREE reasons now, not two: the same two
-  // kinds the opener marks `attention: true` (asserted equal to pickOpener's
-  // own rule in test-coach-opener.ts, so the tab and the bubble cannot
-  // disagree), plus a coach reply the trainee has not seen yet — Ashley,
-  // 6 Sep 2026, "whenever there is a new unread message from the coach, in
-  // addition to the existing post-workout feedback and missed-training
-  // prompts".
-  //
-  // Each reason carries the identity of the thing wanting an answer, so two
-  // of them can be live at once without either hiding the other. What counts
-  // as unread, what is seen, and what survives a reload are all in
-  // chat-unread.ts; this only feeds it the three facts and reports the verdict.
-  const activeAttention = attentionReasons({
-    awaitingFeelDate: feelContext?.awaiting?.date ?? null,
-    missedYesterdayDay: missedYesterday?.dayName ?? null,
-    messages,
-  })
+  // The indicator on the chat tab: a coach message they have not seen, and nothing else (chat-unread.ts). A finished
+  // session or a missed day lights it only when there is a message about it.
+  const activeAttention = attentionReasons({ messages })
   const [seenAttention, setSeenAttention] = useState<string | null>(() => (profile.id ? loadSeenAttention(profile.id) : null))
   useEffect(() => {
     // NOT BEFORE THE HISTORY IS IN (13 Nov 2026, Ashley: "I'm not getting proactive messages"). On a phone with
     // nothing stored, the seed ("what is on screen now has been read") ran on the EMPTY transcript before the history
-    // arrived, so yesterday's reply then read as unread and the coach kept quiet until the chat was opened: the hello
-    // never lit the button. Seeding on the loaded transcript is what the seed always meant.
+    // arrived, so yesterday's reply then read as unread. Seeding on the loaded transcript is what the seed always meant.
     if (!historyLoaded) return
     setSeenAttention(prev => nextSeenAttention(prev, activeAttention, chatVisible))
   }, [activeAttention, chatVisible, historyLoaded])
@@ -1966,141 +1761,161 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasAttention])
 
-  // THE UNPROMPTED MESSAGE ITSELF.
-  //
-  // Written to chat_messages rather than composed in memory like the opener,
-  // and that is the load-bearing decision here. A row means a real id, which
-  // means chat-unread.ts counts it as an unread coach reply and lights the
-  // button — AND that the next one is blocked until she has seen it. One
-  // mechanism does both jobs, so there is no second rule about how often the
-  // coach may speak that could drift out of step with the indicator.
-  //
-  // The five guards, each for its own reason:
-  //   - a brand-new account gets the first-run introduction and nothing else;
-  //   - a reply in flight must not be interleaved with;
-  //   - unlike the opener, NOTHING IS ON SCREEN WAITING for this, so it waits
-  //     for the real data instead of guessing on a 2.5s deadline;
-  //   - a conversation that is exactly one bubble with no database id IS the
-  //     opener, which has already said its one thing;
-  //   - and never twice unanswered.
-  const nudgeInFlightRef = useRef(false)
-  // Declared here, beside the decision that reads them; refreshFromServer (below) holds the count. See its note.
+  // THE COACH DOES NOT SPEAK WHILE THE CHAT IS BEING RE-READ (his phone, 26 Nov 2026): refreshFromServer holds the count.
   const refreshingRef = useRef(0)
   const [refreshedTick, setRefreshedTick] = useState(0)
-  useEffect(() => {
-    if (!profile.id || nudgeInFlightRef.current) return
-    if (!historyLoaded || isFirstEverChat !== false || isLoading) return
-    if (!proactiveData || !feelContext || trainingWeek.loading || !planKnown || !heartLoaded || zonesReading) return
-    if (messages.length === 0) return
-    if (messages.length === 1 && !messages[0].id) return
-    if (hasUnreadCoachMessage(messages, seenAttention)) return
-    // NOT WHILE THE CHAT IS BEING RE-READ (refreshFromServer): what the phone's reminders already said is not in yet.
-    if (refreshingRef.current > 0) return
-    // NEVER OVER A QUESTION SHE IS IN THE MIDDLE OF ANSWERING. hasUnreadCoachMessage
-    // covers the case where she has not looked yet; this covers the case where she
-    // has — a proposal card open for confirmation, or a clarification waiting on a
-    // choice. Speaking under either buries the thing that needs an answer and moves
-    // the quick replies onto a different question.
-    // Only while it is still open (waitingOnAnswer): an offer left untapped days ago is no longer a question.
-    if (waitingOnAnswer(messages, nudgeInputRef.current.today, Date.now(), getLocalDateString)) return
-    if (!watchRead) return
 
-    // HELLO + MORE MOMENTS (her ruling 7 Nov 2026): one decision over the day's events, the daily hello and the
-    // phone's time-of-day moments, capped by her Light / Normal / Lots setting. Every unprompted message is a chat
-    // row carrying the reminder marker, the server's included, so today's rows are the day's count.
-    const now = getAppNow(profile.id).getTime()
-    const today = nudgeInputRef.current.today
-    const unprompted = messages.filter(m => m.role === 'assistant' && m.reminder && m.created_at
-      && getLocalDateString(new Date(m.created_at)) === today)
-    const momentsSaidToday = unprompted.map(m => m.reminder!.moment)
-    const lastRowAt = unprompted.reduce((t, m) => Math.max(t, new Date(m.created_at!).getTime()), 0)
-    const keys = nudgeKeys(nudgeInputRef.current)
-    const said = [...nudgeStore().said, ...keysSaidByMarkers(keys, momentsSaidToday)]
-    const facts = momentFactsInputRef.current
-    const redFlag = readRedFlag(profile.id)
-    const pick = pickUnprompted({
-      now, today,
-      cap: dailyCap(reminderSettings.frequency),
-      unpromptedToday: unprompted.length,
-      lastUnpromptedAt: Math.max(nudgeStore().lastAt, lastRowAt),
-      momentsSaidToday, said,
-      event: pickNudge(nudgeInputRef.current, said),
-      greeting: greetName(),
-      hello: () => {
-        // Never a question already asked today or before and left unanswered (openerSkips).
-        const opener = composeOpener(openerSkips(keys, said))
-        return { text: `${greetName()} — ${opener.text}`, chips: opener.chips, kind: opener.kind }
-      },
-      moments: facts ? momentsToRaise(facts, { ...reminderSettings, plan_paused_since: profile.plan_paused_since ?? null }, now) : [],
-      paused: !!profile.plan_paused_since,
-      redFlag: redFlag ? { mode: unpromptedAfterRedFlag(redFlag, now), checkIn: { text: RED_FLAG_WORDS.checkin(greetName()), chips: RED_FLAG_WORDS.checkinChips, key: `red-flag-checkin:${redFlag.at}` } } : undefined,
-    })
-    if (!pick) return
-
-    nudgeInFlightRef.current = true
-    const profileId = profile.id
-    void (async () => {
+  /** The coach's own words for a fact, or null with why: the fact's sentence goes then (coach-says.ts). */
+  const askCoachMoment: SpeakInput['write'] = async (finding, on) => {
+    const fixed = (why: string) => ({ text: null as unknown as string, by: 'fixed' as const, why })
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // THE WAIT IS A HARD LIMIT, not a hope that the network obeys a cancel.
+    const late = new Promise<ReturnType<typeof fixed>>(done => { timer = setTimeout(() => { controller.abort(); done(fixed('timeout')) }, OPENER_COACH_WAIT_MS) })
+    const ask = (async () => {
       try {
-        // THE HELLO IN THE COACH'S OWN WORDS when its server passes them (her 6 Nov "Coach writes, app checks"),
-        // else the app's fixed sentence. Events and moments keep their fixed words.
-        let text = pick.text
-        let watchMention: { ids: string[]; line: string } | null = null
-        if (pick.fromOpener) {
-          const chips = pick.chips.length > 0 ? pick.chips : null
-          text = (await askCoachOpener(pick.text, chips ? openerQuestion(pick.text) : null, !!chips)) ?? pick.text
-        }
-        // THE FIRST UNPROMPTED MESSAGE THE APP SAVES TODAY (the hello, an event standing in for it, or a moment; a row the
-        // reminders' server wrote does not use it up, the lead's review MUST 1): a watch workout new to the coach is said
-        // here, once, never as a message of its own.
-        if (mayMentionToday(readWatchMentioned(profileId), nudgeInputRef.current.today)) {
-          const w = withWatchMention(text, watchOffersRef.current, readWatchMentioned(profileId).ids, nudgeInputRef.current.today)
-          text = w.text
-          watchMention = w.mention
-        }
-        // The chips ride on the row (25 Nov 2026), so the easy out is still there after a reload.
-        const marker = { source: 'reminder', moment: pick.moment, shortcut: pick.shortcut, ...(pick.chips.length > 0 ? { chips: pick.chips } : {}) }
-        const { data, error } = await supabase
-          .from('chat_messages')
-          .insert({ profile_id: profileId, role: 'assistant', content: text, status: 'complete', action_data: marker })
-          .select('id')
-          .maybeSingle()
-        if (error || !data?.id) {
-          // The coach stays silent rather than showing a message that would
-          // vanish on the next reload and would never light the button. The
-          // keys stay UNBURNT, so nothing is lost — it is said next time. Only
-          // the quiet period is started, so a database refusing writes is not
-          // retried on every render.
-          console.error('coach nudge: insert failed -- staying silent rather than posting a message that would vanish on reload', error)
-          writeNudgeStore({ ...nudgeStore(), lastAt: now })
-          return
-        }
-        if (watchMention) { rememberWatchMention(profileId, watchMention.ids, watchMention.line, nudgeInputRef.current.today); setWatchMentionStore(readWatchMentioned(profileId)) }
-        // MEASUREMENT (his strategy, 13 Nov 2026, slice 1): every unprompted message is kept apart from the chat.
-        void recordMomentSent(profileId, { moment: pick.moment, surface: 'chat', chatMessageId: data.id as string, sentAt: new Date().toISOString() })
-        let store = rememberNudge(nudgeStore(), pick.keys, now)
-        if (pick.fromOpener && pick.openerKind) {
-          // The hello IS the opener: advance its rotation and burn what it spoke for, as the first bubble does.
-          rememberOrdinaryKind(profileId, pick.openerKind as Opener['kind'])
-          store = rememberWithoutSpeaking(store, keysCoveredByOpener(pick.openerKind, keys, pick.openerKind === 'noticed'))
-        }
-        writeNudgeStore(store)
-        if (pick.moment === RED_FLAG_CHECKIN_MOMENT && redFlag) writeRedFlag(profileId, { ...redFlag, checkedIn: true })
-        setMessages(prev => [...prev, {
-          id: data.id as string,
-          role: 'assistant',
-          content: text,
-          status: 'complete',
-          created_at: new Date(now).toISOString(),
-          reminder: { moment: pick.moment, shortcut: pick.shortcut },
-          quickReplies: pick.chips.length > 0 ? pick.chips : undefined,
-        }])
-        setQuickRepliesDismissed(false)
-      } finally {
-        nudgeInFlightRef.current = false
+        const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat-gemini`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'moment', moment: { finding, ...on, name: profile.display_name || null }, context: { profile_id: profile.id || '' } }),
+          signal: controller.signal,
+        })
+        // A server from before this asks for a message and refuses (400): the fact's own sentence.
+        if (!res.ok) return fixed(`http_${res.status}`)
+        const data = await res.json().catch(() => null) as { text?: unknown; by?: unknown; why?: unknown } | null
+        if (data?.by === 'coach' && typeof data.text === 'string' && data.text.trim()) return { text: data.text.trim(), by: 'coach' as const }
+        return fixed(typeof data?.why === 'string' && data.why ? data.why : 'not given')
+      } catch {
+        return fixed(controller.signal.aborted ? 'timeout' : 'error')
       }
     })()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile.id, historyLoaded, isFirstEverChat, isLoading, proactiveData, feelContext, trainingWeek.loading, planKnown, messages, seenAttention, clockTick, reminderSettings, logsMeals, heartLoaded, refreshedTick, watchRead, zonesReading])
+    const words = await Promise.race([ask, late])
+    clearTimeout(timer)
+    return words
+  }
+
+  // ONE TURN AT A TIME, and whatever changed meanwhile gets one more. One that has hung for a minute (a request the network
+  // never answers) no longer holds the rest back; if it comes round after all, its reservation keeps it from being a second.
+  const coachRunningRef = useRef<{ since: number } | null>(null)
+  const coachPendingRef = useRef(false)
+  const [coachAgain, setCoachAgain] = useState(0)
+  /** When they usually train, in words, for the coach's own context. */
+  const usualSaidRef = useRef<string | null>(null)
+  /** The last message it sent first and why nothing has gone since, for "why have you gone quiet?". */
+  const ownMessagesRef = useRef<string | null>(null)
+  // What was known about one person never speaks for the next.
+  useEffect(() => { usualSaidRef.current = null; ownMessagesRef.current = null; setSleepFlag(null); setRestingFlag(null) }, [profile.id])
+  const coachTurnRef = useRef<() => Promise<void>>(async () => {})
+  coachTurnRef.current = async () => {
+    if (!profile.id) return
+    if (coachRunningRef.current && Date.now() - coachRunningRef.current.since < COACH_TURN_LIMIT_MS) { coachPendingRef.current = true; return }
+    const run = coachRunningRef.current = { since: Date.now() }
+    const profileId = profile.id
+    try {
+      const [{ coachTurn }, { watchCaughtUp, watchHeardRevision }] = await Promise.all([import('@/lib/coach-app'), import('@/lib/watch-caught-up')])
+      const now = getAppNow(profileId)
+      const record = getActiveSessionRecord(profileId, activeSession.date)
+      const redFlag = readRedFlag(profileId)
+      const flagMode = redFlag ? unpromptedAfterRedFlag(redFlag, now.getTime()) : 'normal'
+      const paused = !!profile.plan_paused_since
+      // THE WATCH IS HEARD OUT FIRST: "yesterday isn't logged" while yesterday's sets are still on their way in is untrue, and
+      // so are the facts sent ahead for the server. Not yet: the next tick asks again. A quiet turn (paused, a red flag) works
+      // nothing out and must still reach the server with its quiet, so it never waits.
+      if (!(await watchCaughtUp(profileId)) && !(paused || flagMode === 'quiet')) return
+      const planned = proactiveData?.weekSessions ?? null
+      // NEVER WHILE: the first-run introduction is showing, a reply is on its way, or the chat is being re-read.
+      const speak: SpeakInput | null = isFirstEverChat !== false || isLoading || refreshingRef.current > 0 ? null : {
+        openOffer: waitingOnAnswer(messages, activeSession.date, now.getTime(), getLocalDateString),
+        introDone: true,
+        // The birthday wish (his 9 Nov request), from the date of birth he picked; none for an age typed instead.
+        birthdayToday: isBirthday(profile.date_of_birth, activeSession.date),
+        redFlagCheckIn: redFlag && flagMode === 'checkin' ? {
+          id: 'red_flag_checkin', kind: 'red_flag_checkin', subject: 'red-flag', state: String(redFlag.at), asks: true,
+          data: { text: RED_FLAG_WORDS.checkin(greetName()) }, chips: RED_FLAG_WORDS.checkinChips,
+        } as Finding : null,
+        write: askCoachMoment,
+        decorate: text => {
+          if (!mayMentionToday(readWatchMentioned(profileId), activeSession.date)) return { text, commit: () => {} }
+          const w = withWatchMention(text, watchOffersRef.current, readWatchMentioned(profileId).ids, activeSession.date)
+          return { text: w.text, commit: () => { if (w.mention) { rememberWatchMention(profileId, w.mention.ids, w.mention.line, activeSession.date); setWatchMentionStore(readWatchMentioned(profileId)) } } }
+        },
+      }
+      const result = await coachTurn({
+        profileId, profile: poolProfile, mesocycle, exercisePlan, planCreatedAt: planCreatedAt ?? profile.created_at!, now,
+        zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        today: { finished: activeSession.status === 'finished', finishedAtIso: record?.finishedAtIso ?? null, logs: activeSession.logs, prBaseline: record?.prSnapshotAtStart ?? null },
+        adaptationsKnown,
+        week: planned, recentBests: proactiveData?.recentPRs ?? [],
+        proteinTargetG: proactiveData?.hasNutritionTargets ? proactiveData.proteinTarget : null,
+        sleep: sleepFlag, resting: restingFlag, effortGap,
+        foodQuiet: fatLossQuietNow(profileId, now.getTime()),
+        quiet: paused || flagMode === 'quiet',
+        quietUntil: redFlag && now.getTime() < redFlag.until ? new Date(redFlag.until).toISOString() : null,
+        speak, readKey: `${coachReadKey}|${watchHeardRevision()}`,
+      })
+      // ANOTHER PERSON BY NOW (a new plan, or another account, while this was being worked out): nothing of theirs is shown.
+      if (recentLogsProfileRef.current !== profileId) return
+      if (result.usualSaid) usualSaidRef.current = result.usualSaid
+      if (result.ownMessages) ownMessagesRef.current = result.ownMessages
+      const sent = result.sent
+      if (!sent) return
+      if (sent.moment === 'red_flag_checkin' && redFlag) writeRedFlag(profileId, { ...redFlag, checkedIn: true })
+      setMessages(prev => (prev.some(m => m.id === sent.id) ? prev : [...prev, {
+        id: sent.id, role: 'assistant' as const, content: sent.content, status: 'complete' as const, created_at: sent.createdAt,
+        reminder: { moment: sent.moment, shortcut: sent.shortcut }, quickReplies: sent.chips.length > 0 ? sent.chips : undefined,
+      }]))
+      setQuickRepliesDismissed(false)
+    } catch (err) {
+      // The screen for it could not be fetched, say: nothing is said.
+      console.warn('[coach] no turn', err)
+    } finally {
+      if (coachRunningRef.current === run) coachRunningRef.current = null
+      if (!coachRunningRef.current && coachPendingRef.current) { coachPendingRef.current = false; setCoachAgain(n => n + 1) }
+    }
+  }
+  // WHEN: on opening, when a session starts, finishes or has its last set logged, when the plan changes or a day is
+  // moved or swapped, when anything is written, every ten minutes and on return. Not on every set of a running session.
+  // `coachReadKey`: the part of it that means something may have been written, so the log is read again. The clock, the plan
+  // redrawn and a reply on its way are not that: the turn then asks only what was said (coach-app.ts, one read a visit).
+  const coachReadKey = [
+    activeSession.date, activeSession.status, activeSession.status === 'running' ? '' : activeSession.logs.length,
+    todayPlan ? todayPlan.exercises.every(e => activeSession.setsFor(e.id ?? getExerciseId(e.name), e.name).length >= e.sets) : '',
+    chatMovesKey, trainingWeek.days.map(d => d.state).join(','), dataVersion, ownWriteVersion, cameBack,
+  ].join('|')
+  const coachKey = [coachReadKey, planRevision, mesocycle.length, clockTick, refreshedTick, coachAgain, isLoading].join('|')
+  // HOME'S NUMBERS ARE WAITED FOR, NEVER REQUIRED (23 Dec 2026, the hostile read): with no body weight there are no targets,
+  // so Home's read never runs, and one that failed never came back; either way the coach said nothing on this phone and
+  // sent nothing ahead for the other. Without them the week, a best and protein are left out, and the rest goes on.
+  const coachReady = !!profile.id && historyLoaded && isFirstEverChat !== null && (homeSettled || !macros)
+    && !trainingWeek.loading && planKnown && heartLoaded && !zonesReading && watchRead && activeSession.ready && mesocycle.length > 0
+  useEffect(() => {
+    if (!coachReady) return
+    const t = setTimeout(() => { void coachTurnRef.current() }, COACH_TURN_DELAY_MS)
+    return () => clearTimeout(t)
+  }, [coachReady, coachKey])
+
+  /** "Got it" and the training-time answers are taken by the app: no coach turn. */
+  const answerInApp = async (msg: ChatMessage, chip: string) => {
+    setMessages(prev => prev.map(m => (m.id === msg.id ? { ...m, quickReplies: undefined } : m)))
+    const profileId = profile.id
+    if (!profileId || !msg.id) return
+    const at = getAppNow(profileId).getTime()
+    const told = TRAINING_TIME_CHIPS.find(c => c.chip === chip)
+    if (msg.reminder?.moment === 'ask_time' && told) {
+      const { mergeSwitches } = await import('@/lib/coach-app')
+      if (!(await mergeSwitches(profileId, { training_time: { answer: told.answer, at: new Date(at).toISOString() } }))) {
+        // Not saved: the answers come back to be tapped again, and it says so.
+        setMessages(prev => [...prev.map(m => (m.id === msg.id ? { ...m, quickReplies: msg.quickReplies } : m)), { role: 'assistant' as const, content: didNotSave('That'), status: 'complete' as const, created_at: new Date(at).toISOString() }])
+        return
+      }
+      setOwnWriteVersion(v => v + 1)
+    }
+    void markMomentAnswered(profileId, 'tapped', msg.id, at)
+    // The buttons do not come back after a reload.
+    const { data } = await supabase.from('chat_messages').select('action_data').eq('id', msg.id).maybeSingle()
+    const held = (data as { action_data?: Record<string, unknown> | null } | null)?.action_data
+    if (held) await supabase.from('chat_messages').update({ action_data: { ...held, chips: [] } }).eq('id', msg.id).eq('profile_id', profileId)
+  }
 
   // One-shot finalization of the synchronous fallback greeting once we know
   // (a) whether this is a genuinely first-ever conversation (no prior
@@ -2117,18 +1932,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const openerFinalizedRef = useRef(false)
   const openerDeadlineRef = useRef<number | null>(null)
   useEffect(() => {
-    if (openerFinalizedRef.current || !historyLoaded || isFirstEverChat == null || messages.length !== 1) return
+    // ONLY THE FIRST-RUN INTRODUCTION replaces the seeded greeting: an empty chat that is not a first one keeps it.
+    if (openerFinalizedRef.current || !historyLoaded || !isFirstEverChat || messages.length !== 1) return
     if (messages[0].role !== 'assistant' || messages[0].content !== seededGreetingRef.current) return
 
     const finalize = () => {
       if (openerFinalizedRef.current) return
       openerFinalizedRef.current = true
 
-      const recentPR = proactiveData?.recentPRs[0]
-      const detail = initialGreetingDetail()
-      const scheduleLine = recentPR
-        ? `${greetName()} — nice PR on ${recentPR.exerciseName} at ${bestFor(recentPR.exerciseName, bestReadingOf(recentPR.metric, recentPR.value, recentPR.setReps))} ${whenSaid(recentPR.date, activeSession.date)}. ${detail.charAt(0).toUpperCase()}${detail.slice(1)}`
-        : buildInitialGreeting()
       // Chat round 2, item 1 — a brand-new user meets someone, rather than
       // opening a tool. Several short messages instead of one block: who this
       // is, what it'll do for them (in plain language, NOT a feature list),
@@ -2141,7 +1952,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // chips both live in first-run-intro.ts, with the reasoning for each;
       // this only turns them into ChatMsg rows. CHIPS SHOW RATHER THAN TELL,
       // which is what keeps the how-to-use-it half out of the prose.
-      if (isFirstEverChat) {
+      {
         const shape = planShapeFromMesocycle(mesocycle)
         const startDay = getLocalDateString(new Date(planCreatedAt ?? profile.created_at ?? getAppNow(profile.id)))
         const sinceStart = Math.max(0, daysBetween(startDay, activeSession.date))
@@ -2153,48 +1964,6 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         return
       }
 
-      // RETURNING USER — the one thing worth saying first (coach-opener.ts),
-      // composed from real state rather than the calendar alone: an
-      // unreviewed session outranks a missed day outranks today's session
-      // outranks a rest day. The PR line, when there is one, still leads.
-      // Chips are keyed to the kind and are SENT on tap, so each is a
-      // complete sentence; the how-did-it-feel kind carries none, per
-      // Ashley's ruling that the answer there should be a sentence, not a tap.
-      const opener = composeOpener()
-      // ONE MECHANISM FOR THE PR, NOT TWO. A recent best used to be glued in
-      // front of WHATEVER the opener said — so it stacked onto a missed-day
-      // line, and from 17 Sep 2026 it would have said the same PR twice, once
-      // as the prefix and once as the rotation's "noticed" opener. It is now
-      // one of the three things the coach may open with, and nothing else.
-      const content = `${greetName()} — ${opener.text}`
-      void scheduleLine
-      // IN THE COACH'S OWN WORDS (her ruling 6 Nov 2026, "Coach writes, app
-      // checks"): the app has chosen what to say; the coach says it, and its
-      // server checks every word. The placeholder greeting stays on screen
-      // meanwhile, so nothing is blank, and the fixed opener shows if the coach
-      // is slow or its words fail a check. Buttons keep their question: the
-      // coach must end on it word for word, or the fixed opener is used.
-      const chips = opener.chips.length > 0 ? opener.chips : undefined
-      void askCoachOpener(content, chips ? openerQuestion(content) : null, !!chips).then(coach => {
-        // NO WATCH LINE HERE (the lead's review MUST 1): this bubble is never saved, so a mention in it would be lost on
-        // reload while counted as made. The app's next saved unprompted message carries it.
-        setMessages(prev => (prev.length === 1 && prev[0].role === 'assistant' && prev[0].content === seededGreetingRef.current
-          ? [{ role: 'assistant', content: coach ?? content, status: 'complete', created_at: new Date().toISOString(), quickReplies: chips, ...(opener.kind === 'training_today' ? { opensSession: true } : {}) }]
-          : prev))
-      })
-      // ADVANCE THE ROTATION, so the next conversation opens differently.
-      // After setMessages rather than before: a bubble that never rendered
-      // should not count as something the coach said.
-      rememberOrdinaryKind(profile.id ?? '', opener.kind)
-      // The opener has now said its one thing, so coach-nudge.ts must not say
-      // it again the moment she replies. Burnt WITHOUT starting the quiet
-      // period: she opened the chat herself, so this bubble is not an
-      // interruption and must not delay one that would be.
-      // And it is today's hello (her 7 Nov "Hello + more moments"): no second greeting today.
-      writeNudgeStore(rememberWithoutSpeaking(
-        nudgeStore(),
-        [...keysCoveredByOpener(opener.kind, nudgeKeys(nudgeInputRef.current), opener.kind === 'noticed'), helloKey(nudgeInputRef.current.today)],
-      ))
     }
 
     // Wait for what the opener reads — the dashboard aggregate, the feel
@@ -2346,7 +2115,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const onFocus = () => { void refreshRef.current() }
     const onHash = () => { if (window.location.hash === '#/tab/chat') void refreshRef.current() }
     // The service worker says a coach message just arrived (public/sw.js).
-    const onWorker = (e: MessageEvent) => { if (e.data && e.data.type === 'coach-message') void refreshRef.current(true) }
+    const onWorker = (e: MessageEvent) => {
+      if (!e.data || e.data.type !== 'coach-message') return
+      if (e.data.tapped) noteTapped(e.data.messageId)
+      void refreshRef.current(true)
+    }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onFocus)
     window.addEventListener('hashchange', onHash)
@@ -2416,7 +2189,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       setHeartRecentCardio(picture.recentCardio)
       // TWO SHORT NIGHTS make the same offer (sleep-nights.ts). Read on the phone only, and only with its switch on.
       // A raised resting heart rate comes first where both are true: one offer of a lighter day, never two.
-      let sleepFlag: { line: string; since: string; kind: 'sleep' } | null = null
+      let nights: SleepFlag | null = null
       if (isPhoneApp()) {
         try {
           const { readSleepPicture } = await import('@/lib/health-sleep')
@@ -2424,10 +2197,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           const now = getAppNow(profile.id)
           const sleep = await readSleepPicture(getLocalDateString(now), now)
           setSleepContext(sleep ? sleepContextForCoach(sleep) : '')
-          if (sleep?.flag) sleepFlag = { line: sleep.flag.line, since: `sleep-${sleep.flag.since}`, kind: 'sleep' }
+          nights = sleep?.flag ?? null
         } catch { /* the coach is told nothing about sleep */ }
       }
-      setHeartRecovery(picture.recovery ? { line: picture.recovery.line, since: picture.recovery.since } : sleepFlag)
+      setRestingFlag(picture.recovery ?? null)
+      setSleepFlag(nights)
     }).catch(() => { /* the coach is told nothing about heart rate */ }).finally(() => setHeartLoaded(true))
     const pid = profile.id
     const seq = ++recentLogsSeqRef.current
@@ -2716,6 +2490,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         return f ? { ...f, clock: new Date(f.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) } : null
       })(),
       day_of_week: now.toLocaleDateString('en-US', { weekday: 'long' }),
+      // Learnt from the log or answered, never the "morning" setup wrote for everybody; null until worked out.
+      usual_training_time: usualSaidRef.current,
+      own_messages: ownMessagesRef.current,
       profile_id: profile.id || '',
       profile: {
         age: profile.age,
@@ -2727,7 +2504,6 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         weight_kg: effectiveWeightKg,
         activity_level: profile.activity_level,
         fitness_goal: profile.fitness_goal,
-        preferred_time: profile.preferred_time,
         // What the coach needs to judge equipment quality when IT picks a
         // replacement (pain swaps, "give me something different") — was
         // never sent, so a swap-preference rule referencing it would have
@@ -3186,51 +2962,6 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const turnOutcomeOf = (m: ChatMessage): TurnOutcome | null =>
     m.pendingAction ? outcomeOfCard(m.pendingAction.status, pendingWindowPassed(m.pendingAction.expiresAt)) : m.outcome ?? null
 
-  /**
-   * THE OPENER IN THE COACH'S OWN WORDS, or null (use the fixed one). Never
-   * throws and never waits past OPENER_COACH_WAIT_MS. Sends only the fixed
-   * opener and the two facts its check needs: her part of the day and whether
-   * she has trained today.
-   */
-  const askCoachOpener = async (fixed: string, question: string | null, needsQuestion: boolean): Promise<string | null> => {
-    if (needsQuestion && !question) return null
-    const controller = new AbortController()
-    let timer: ReturnType<typeof setTimeout> | undefined
-    // THE WAIT IS A HARD LIMIT, not a hope that the network obeys a cancel: an
-    // answer that lands after it is dropped whatever the request does (a run
-    // where the cancel was ignored put late words over the fixed opener).
-    const late = new Promise<null>(done => { timer = setTimeout(() => { controller.abort(); done(null) }, OPENER_COACH_WAIT_MS) })
-    const ask = (async (): Promise<string | null> => {
-      try {
-        const now = getAppNow(profile.id)
-        const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat-gemini`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            mode: 'opener',
-            // TODAY'S CARD AS SHOWN (3 Dec 2026): the only exercises, muscles and kit the opener may name.
-            opener: { fixed, question, training: { session: todayPlan?.focus ?? null, exercises: (await import('@/lib/days-ahead')).cardExercisesOf(todayPlan) } },
-            context: {
-              profile_id: profile.id || '',
-              current_part_of_day: partOfDay(now.getHours()),
-              trained_today: trainedTodayFacts(getLocalDateString(now)).trainedToday,
-            },
-          }),
-          signal: controller.signal,
-        })
-        if (!res.ok) return null
-        const data = await res.json().catch(() => null) as { opener?: unknown } | null
-        return typeof data?.opener === 'string' && data.opener.trim() ? data.opener.trim() : null
-      } catch {
-        return null
-      }
-    })()
-    const words = await Promise.race([ask, late])
-    clearTimeout(timer)
-    return words
-  }
-
-
   // THE TURN'S FACTS, READ TOGETHER (his "make it fast", 17 Nov 2026). These were four reads one after another, and the
   // reply placeholder was saved before any of them started. Now the independent ones run at once, and sendMessage
   // starts them before it saves the placeholder, so the wait is the slowest read rather than the sum.
@@ -3557,7 +3288,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const persistUserMessage = (text: string, sent: { id?: string; replyTo?: ReplyRef | null } = {}) => {
     if (!profile.id) return
     // Whatever he sends answers the coach's newest unprompted message of the last 12 hours (measurement, slice 1).
-    void markMomentAnswered(profile.id, 'replied')
+    void markMomentAnswered(profile.id, 'replied', null, getAppNow(profile.id).getTime())
     supabase.from('chat_messages').insert({
       // THE ID THE SCREEN ALREADY SHOWS, and a reply's quote with it (22 Nov 2026, chat-reply.ts), so a reply to this
       // message finds it, and the quote still reads after a reload.
@@ -3744,8 +3475,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     let aheadOn: string | null = null
     // Only when the lift is MISSING today (the lead's review of round 6, SHOULD 5): a name that fits two of today's lifts,
     // or a near-copy of one, is asked about today ("which one?"), never answered on another day.
-    if (liftMissingToday(on.ok, target) && namesToday(dayArg)) {
-      const next = nextDayHolding(oldItem, week)
+    const later = nextTimeForLift(dayArg, oldItem, week, on, target)
+    if (later) {
+      if (later.refusal) return { ok: false, reason: later.refusal }
+      const next = later.next
       if (next) {
         on = next.on
         target = { ok: true, dayName: next.on.day.day, exIndex: next.exIndex, exerciseName: next.on.day.exercises[next.exIndex].name }
@@ -3923,11 +3656,23 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     if (!item) return { ok: false, reason: whichOne('exercise', 'change') }
     const week = mesocycle.find(w => w.week_number === activeSession.liveWeek)
     if (!week) return { ok: false, reason: WEEK_NOT_LOADED }
-    const on = editDayFor(String(rawArgs.day ?? ''), week)
+    const dayArg = String(rawArgs.day ?? '')
+    let on = editDayFor(dayArg, week)
+    let target = on.ok ? resolveExerciseOnSession({ exerciseArg: item, sayDay: on.sayDay, planDayName: on.day.day, exercises: on.day.exercises }) : null
+    // THE NEXT TIME THE LIFT COMES ROUND, as a swap finds it (23 Dec 2026, "Drop it to 97.5kg" tapped under the coach's own
+    // message on a day without that lift, or once its sets were in): no other day named, so the next session holding it.
+    // More sets or other reps once today's are in is still today's: only a new weight moves on.
+    const later = nextTimeForLift(dayArg, item, week, on, target)
+    const movesOn = !!later && (!later.done || (rawArgs.weight_kg != null && rawArgs.sets == null && rawArgs.reps == null))
+    if (movesOn && later!.refusal) return { ok: false, reason: later!.refusal }
+    const next = movesOn ? later!.next : null
+    if (next) {
+      on = next.on
+      target = { ok: true, dayName: next.on.day.day, exIndex: next.exIndex, exerciseName: next.on.day.exercises[next.exIndex].name }
+    }
     if (!on.ok) return on
+    if (!target || !target.ok) return { ok: false, reason: target ? target.message : whichOne('exercise', 'change') }
     const day = on.day
-    const target = resolveExerciseOnSession({ exerciseArg: item, sayDay: on.sayDay, planDayName: day.day, exercises: day.exercises })
-    if (!target.ok) return { ok: false, reason: target.message }
     const ex = day.exercises[target.exIndex]
     const { readRepRange } = await import('@/lib/exercise-dose')
     const setsArg = Number(rawArgs.sets)
@@ -3970,6 +3715,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         if (n && (breakStatus.band !== 'none' || n.staleEased)) easedNote = `Your card had eased it after time off (${n.note}). If last time felt easy, going back is fine; if not, one session at the eased weight first is the safer step.`
       }
     }
+    // Another day is said by its date everywhere on the card: "Wednesday", said on a Wednesday, is next week's.
+    const justDay = justDayLabel(on.ref.date, activeSession.date)
     const payload: ExerciseDosePayload = { weekNumber: on.weekNumber, dayName: day.day, sayDay: on.sayDay, exIndex: target.exIndex, exerciseName: ex.name, sets, reps, kg, fromKg, easedNote, scope }
     // JUDGED AT EACH SCOPE IT OFFERS (SHOULD 7): Just today must pass its own stops; a stop that binds only later in the
     // block (from 28 weeks pregnant, say) takes Whole block off the card, with the reason, instead of refusing today.
@@ -3991,16 +3738,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       payload,
       preImage: mesocycle,
       diff: {
-        lead: ask(`change **${ex.name}** on ${on.sayDay}`),
+        lead: ask(`change **${ex.name}** on ${justDay ? dayAndDate(on.ref.date) : on.sayDay}`),
         rows,
         // THE COST FIRST (advise, then allow): the screen's own sentences, then what the scope means.
         implications: [
           ...trial.advice.map(text => ({ severity: 'warn' as const, text: on.say(text) })),
           ...(blockNote ? [{ severity: 'warn' as const, text: blockNote }] : []),
-          { severity: 'info' as const, text: blockNote ? `Just today changes ${on.sayDay}'s session only.` : `Just today changes ${on.sayDay}'s session only; whole block moves every later week of this block by the same step, so a lighter week stays lighter.` },
+          { severity: 'info' as const, text: blockNote ? `${justDay ?? 'Just today'} changes that session only.` : `${justDay ?? 'Just today'} changes that session only; whole block moves every later week of this block by the same step, so a lighter week stays lighter.` },
         ],
         reversible: true,
-        editable: [{ field: 'scope', options: blockNote ? ['today'] : ['today', 'permanent'] }],
+        editable: [{ field: 'scope', options: blockNote ? ['today'] : ['today', 'permanent'], ...(justDay ? { labels: { today: justDay } } : {}) }],
       },
     }
   }
@@ -5147,7 +4894,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       payload: { dayName: day.day, sayDay: on.sayDay, direction, weekNumbers, scope: todayOnly ? 'today' : 'ongoing', reason: typeof rawArgs.reason === 'string' ? rawArgs.reason : undefined },
       preImage: mesocycle,
       diff: {
-        lead: ask(`make ${on.sayDay} ${direction}${todayOnly ? ' just for today' : ''}`),
+        lead: ask(`make ${on.sayDay} ${direction}${!todayOnly ? '' : on.ref.date === activeSession.date ? ' just for today' : ', just this once'}`),
         rows,
         implications,
         rationale: typeof rawArgs.reason === 'string' ? rawArgs.reason : undefined,
@@ -5370,7 +5117,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const moves = Array.isArray(rawArgs.moves) ? rawArgs.moves.map(m => String(m)).filter(Boolean) : []
     const plan = await planSessionKindToday({
       mesocycle, profile: poolProfile, weekNumber: on.weekNumber, dayName: on.day.day, kind, moves,
-      exclusions: exerciseExclusions, loggedSets: activeSession.logs.filter(l => !l.is_warmup && !l.circuit).length, planCreatedAt: planCreatedAt ?? profile.created_at,
+      exclusions: exerciseExclusions, loggedSets: activeSession.logs.filter(isPlanSet).length, planCreatedAt: planCreatedAt ?? profile.created_at,
     })
     if (!plan.ok) return { refusal: on.say(plan.refusal) }
     const words = buildSessionKindTodayProposal(plan.offer, 'today')
@@ -5601,7 +5348,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     ok: true; scopeKey: string; preconditions: Record<string, unknown>; payload: LiftEffortPayload; diff: import('@/lib/pending-actions-store').ProposalDiff
   } | { ok: false; reason: string }> => {
     // AN EARLIER DAY (handover item 8, 28 Nov 2026): that day's own sets, through the same planner; only the answer is
-    // written on that set (setPastSetEffort), its time and numbers untouched.
+    // written on that set (setPastSet), its time and numbers untouched.
     if (typeof rawArgs.date === 'string' && rawArgs.date.trim() && rawArgs.date.trim() !== activeSession.date) {
       const when = chatLogDay(rawArgs.date, true)
       if (when.kind === 'refused') return { ok: false, reason: when.say }
@@ -5654,6 +5401,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       prescribedSets: name => { const e = today?.exercises.find(x => x.name === name); return e ? Number(e.sets) || null : null },
       deloadWeek: !!mesocycle.find(w => w.week_number === activeSession.liveWeek)?.is_deload,
     })
+    // NO DAY NAMED, AND NOT ONE OF TODAY'S LIFTS (23 Dec 2026): "It's felt easy" tapped under the coach's own message about
+    // a lift he last did on Monday. It goes on that lift's latest session, and the card names the day.
+    if (!plan.ok) {
+      const before = lastDayWithLift(recentLogsRef.current, String(rawArgs.lift ?? ''), activeSession.date)
+      if (before && readLiftEffort(String(rawArgs.felt ?? '')) && !lastDayWithLift(activeSession.logs, String(rawArgs.lift ?? ''))) return buildLiftEffortProposal({ ...rawArgs, date: before })
+    }
     if (!plan.ok) return { ok: false, reason: plan.choices && plan.choices.length > 0 ? `${plan.reason} ${plan.choices.join(', ')}.` : plan.reason }
     const set = plan.set
     const input: SaveSetInput = {
@@ -5677,7 +5430,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const writePastEffort = async (payload: LiftEffortPayload, rpe: number | null): Promise<boolean> => {
     if (!payload.past || !profile.id) return false
     const i = payload.input
-    return setPastSetEffort(profile.id, i.date, i.exerciseId, i.setNumber, rpe).catch(() => false)
+    return setPastSet(profile.id, i.date, i.exerciseId, i.setNumber, { rpe }).catch(() => false)
   }
 
   /**
@@ -6928,7 +6681,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     | { ok: false; refusal: string } => {
     const lastDate = breakStatus.band !== 'none' ? addDays(activeSession.date, -breakStatus.daysAway) : null
     const planStart = planCreatedAt ? getLocalDateString(new Date(planCreatedAt)) : null
-    if (!onRestartPlan || !restartStillOffered(breakStatus.band, lastDate, planStart)) {
+    // OR THE PLAN HAS RUN ITS COURSE (23 Dec 2026): its last week used to go on for ever, with nothing to say what comes next.
+    const finished = !!planStart && mesocycle.length > 0 && activeSession.date >= addDays(planStart, mesocycle.length * 7)
+    if (!onRestartPlan || (!finished && !restartStillOffered(breakStatus.band, lastDate, planStart))) {
       return { ok: false, refusal: breakStatus.band === 'restart' ? PLAN_RESTART.alreadyStarted : PLAN_RESTART.notNow(breakStatus.daysAway) }
     }
     const total = mesocycle.length > 0 ? mesocycle.length : 4
@@ -6938,8 +6693,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       preconditions: { band: breakStatus.band },
       payload: { daysAway: breakStatus.daysAway },
       diff: {
-        lead: ask(PLAN_RESTART.lead),
-        rows: [{ field: 'Plan', before: `Week ${activeSession.liveWeek} of ${total}`, after: `Week 1 of ${total}, starting today` }],
+        lead: ask(finished ? PLAN_RESTART.nextLead : PLAN_RESTART.lead),
+        rows: [{ field: 'Plan', before: finished ? `At the end of its ${total} weeks` : `Week ${activeSession.liveWeek} of ${total}`, after: `Week 1 of ${total}, starting today` }],
         unchanged: [PLAN_RESTART.unchanged],
         implications: [{ severity: 'info', text: PLAN_RESTART.calibration }],
         rationale: typeof rawArgs.origin_verbatim_quote === 'string' ? rawArgs.origin_verbatim_quote : undefined,
@@ -7169,7 +6924,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
 
     const rows = [{ field: 'Other training', before: existing ? describeActivity(existing) : 'none', after: describeActivity(activity) }]
     if (daysChange) rows.push({ field: 'Training days', before: beforeDays.join(', ') || 'none', after: wantedDays.join(', ') })
-    if (timeChange) rows.push({ field: 'Gym sessions', before: `${profile.preferred_time}s`, after: `${gymTime}s` })
+    // No "before": the stored time is setup's own default, never something he said (22 Dec 2026).
+    if (timeChange) rows.push({ field: 'Gym sessions', before: '', after: `${gymTime}s` })
 
     // THE VOLUME SENTENCE IS MEASURED, NOT ASSERTED. Ashley's ruling, 6 Sep
     // 2026: a sport that is two or more sessions a week, or one hard/combat
@@ -7226,6 +6982,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         activity, fromWeek: startWeek,
         ...(daysChange ? { trainingDays: wantedDays } : {}),
         ...(timeChange ? { gymTimeOfDay: gymTime } : {}),
+        ...(gymTime ? { statedGymTime: gymTime } : {}),
         reason: typeof rawArgs.reason === 'string' ? rawArgs.reason : undefined,
       },
       preImage: mesocycle,
@@ -7904,7 +7661,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     if (decision.kind === 'ask') return { text: decision.say }
     const userId = activeSession.profileId ?? ''
     const fromRows = activeSession.logs.filter(l => l.exercise_name === decision.fromName)
-    const plan = planMoveLoggedSets(fromRows, activeSession.setsFor(decision.toId, decision.toName), { exerciseId: decision.toId, exerciseName: decision.toName },
+    const plan = planMoveLoggedSets(fromRows, activeSession.logs.filter(l => (l.exercise_id ? l.exercise_id === decision.toId : l.exercise_name === decision.toName)), { exerciseId: decision.toId, exerciseName: decision.toName },
       { userId, date: activeSession.date, weekNumber: activeSession.liveWeek, day: activeSession.dayName })
     if (!plan) return { text: fromRows.some(l => l.circuit) ? `Your ${decision.fromName} sets today belong to a circuit's score, so they stay with it.` : `There's nothing logged under ${decision.fromName} today to move.` }
     const inPlan = (todayRef?.session?.exercises ?? []).some(e => e.name === decision.toName)
@@ -7913,7 +7670,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       deleteSet: key => activeSession.deleteSet(key),
     }, { userId, date: activeSession.date })
     if (!moved) return { text: `I couldn't move those sets just now, so ${decision.fromName} is still as you logged it. Try again in a moment.` }
-    if (!inPlan) activeSession.declareOffPlan(decision.toName)
+    if (!inPlan && !fromRows.every(l => l.own)) activeSession.declareOffPlan(decision.toName)
     activeSession.refresh()
     onLogsUpdated?.()
     const title = `Moved · ${activeSession.dayName}`
@@ -7988,12 +7745,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         .map(e => [e.name, e.suggested_load_kg as number] as const)
     )
     const written: ExerciseSetLog[] = []
-    const { rows, totalSets, loggedKeys, replacedSets, replacedLogs, cardioLogged, cardioRefused } = executeLogWorkout(parsed.groups, {
+    const { rows, totalSets, loggedKeys, replacedSets, replacedLogs, ownCorrections, cardioLogged, cardioRefused } = executeLogWorkout(parsed.groups, {
       profileId: activeSession.profileId ?? '',
       date: activeSession.date,
       weekNumber: activeSession.liveWeek,
       dayName: activeSession.dayName,
       setsFor: activeSession.setsFor,
+      ownSetsFor: (id, name) => ownSetsOf(activeSession.profileId ?? '', activeSession.date, activeSession.logs, id, name),
       // What was WRITTEN, as written (a weight he did not say is filled in by the app), so the line above the
       // receipt can ask the record engine about the very sets that were saved.
       logSet: input => { const row = activeSession.logSet(input); if (row) written.push(row); return row },
@@ -8014,6 +7772,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         dropIndex: key.dropIndex,
       }),
     })
+    const own = ownCorrections.flatMap(c => followOwnCorrection(activeSession.profileId ?? '', activeSession.date, c) ?? [])
     onLogsUpdated?.()
     const exerciseCount = parsed.groups.filter((g: ParsedSetGroup) => !g.routesToCardio).length
     // SAY WHICH IT DID. A correction and an addition write the same rows, so
@@ -8059,7 +7818,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         //
         // AND THE CARDIO, since 24 Sep 2026: Undo on a receipt that logged a
         // walk deleted the sets beside it and left the walk in place.
-        undoToken: JSON.stringify({ logged: loggedKeys, replaced: replacedLogs, cardio: cardioLogged }),
+        undoToken: JSON.stringify({ logged: loggedKeys, replaced: replacedLogs, cardio: cardioLogged, own }),
       },
     }
   }
@@ -8081,8 +7840,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const inputs: SaveSetInput[] = []
     const { rows, totalSets, cardioLogged, cardioRefused } = executeLogWorkout(groups, {
       profileId, date: day.date, weekNumber, dayName: day.dayName,
-      // Numbered after his own sets that day, never after a circuit's (as today's setsFor): else three presses became sets 104 to 106.
-      setsFor: (id, name) => existing.filter(l => !l.circuit && (l.exercise_id === id || l.exercise_name === name)),
+      // Numbered after his own sets that day, never after a circuit's or his own workout's (as today's setsFor): else three presses became sets 104 to 106.
+      setsFor: (id, name) => existing.filter(l => !l.circuit && !isOwnNumber(l.set_number) && (l.exercise_id === id || l.exercise_name === name)),
       logSet: input => {
         inputs.push(input)
         return { user_id: profileId, date: day.date, exercise_name: input.exerciseName, exercise_id: input.exerciseId, set_number: input.setNumber, weight_kg: input.weightKg, reps_completed: input.repsCompleted, is_bodyweight: input.isBodyweight ?? false }
@@ -8140,6 +7899,46 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
             cardio: cardioLogged, sessionId: setsSaved ? sessionId : null, wasDone, created,
           } satisfies PastDayLogToken,
         }) : undefined,
+      },
+    }
+  }
+
+  /**
+   * "THAT'S WRONG, I DID 8 NOT 5" (23 Dec 2026, one-set-correction.ts): the one logged set with the number he says is wrong
+   * gets the number he said, today through the screen's own save, an earlier day on that day's row. Null: not that kind of
+   * message, so the ordinary route reads it.
+   */
+  const correctOneSet = async (said: string, day: ReturnType<typeof chatLogDay>): Promise<{ text: string; receipt?: ChatReceiptView } | null> => {
+    const profileId = profile.id
+    if (!profileId || !repsSaidNot(said)) return null
+    // Said the morning after, with nothing logged today: the last day he trained is the one he means.
+    const lastDay = day.kind !== 'past' && activeSession.logs.length === 0 ? recentLogsRef.current.map(l => l.date).filter(d => d < activeSession.date).sort().pop() : undefined
+    const on = lastDay ? chatLogDay(lastDay, true) : day
+    const past = on.kind === 'past' ? on : null
+    const read = past ? await readSetsForDate(profileId, past.date, { includeRefused: false }) : null
+    if (read && read.source !== 'server') return { text: LOG_WORDS.notLoggedOn(past!.label) }
+    const found = oneSetCorrection(said, read ? read.rows : activeSession.logs, [...messages].reverse().find(m => m.role === 'assistant')?.content ?? '')
+    if (!found) return null
+    if (!found.ok) return { text: found.ask }
+    const { set, reps } = found
+    const exerciseId = set.exercise_id ?? getExerciseId(set.exercise_name)
+    const before: SaveSetInput = {
+      userId: profileId, date: activeSession.date, weekNumber: activeSession.liveWeek, day: activeSession.dayName,
+      exerciseId, exerciseName: set.exercise_name, setNumber: set.set_number, weightKg: set.weight_kg, repsCompleted: set.reps_completed,
+      unit: set.unit, isBodyweight: set.is_bodyweight, addedLoadKg: set.added_load_kg ?? null, isWarmup: false, dropIndex: 0, rpe: set.rpe ?? null,
+    }
+    const ok = past ? await setPastSet(profileId, past.date, exerciseId, set.set_number, { reps_completed: reps }).catch(() => false)
+      : !!activeSession.logSet({ ...before, repsCompleted: reps })
+    // One of his own workout's: its record says the same.
+    const own = ok && (set.own || isOwnNumber(set.set_number)) ? followOwnCorrection(profileId, past?.date ?? activeSession.date, { exerciseId, was: [set.set_number], now: [{ setNumber: set.set_number, weightKg: set.weight_kg, repsCompleted: reps }] }) : null
+    onLogsUpdated?.()
+    const title = `${ok ? 'Corrected' : 'Not logged'} · ${past ? past.label : activeSession.dayName}`
+    return {
+      text: ok ? LOG_WORDS.corrected : LOG_WORDS.notLoggedOn(past?.label ?? 'today'),
+      receipt: {
+        kind: 'log_workout', title, rows: ok ? [{ label: set.exercise_name, detail: `${saidSet(set.set_number)}: ${set.reps_completed} → ${reps} reps` }] : [], summary: '',
+        status: ok ? 'done' : 'failed', resolvedAt: new Date().toISOString(),
+        undoToken: !ok ? undefined : JSON.stringify(past ? { pastSet: { date: past.date, exerciseId, setNumber: set.set_number, reps: set.reps_completed, own } } : { logged: [], replaced: [before], cardio: [], own: own ? [own] : [] }),
       },
     }
   }
@@ -9212,6 +9011,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // to come, one before the plan, or a date that is not a date is refused.
       const day = chatLogDay(result.logWorkout.date, true)
       if (day.kind === 'refused') return { text: day.say }
+      const one = await correctOneSet(userSaid ?? '', day)
+      if (one) return one
+      // A CORRECTION TO AN EARLIER DAY NEVER ADDS SETS: that road writes new ones after the day's own.
+      if (day.kind === 'past' && result.logWorkout.corrects_previous === true) return { text: LOG_WORDS.whichSetOn(day.label) }
       const logged = resolveAndMaybeLog(entries, result.logWorkout.corrects_previous === true, userSaid, day.kind === 'past' ? day : null)
       return logged.past ? await logToPastDay(logged.past.groups, logged.past.day) : logged
     }
@@ -9744,9 +9547,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     if (!failed && finalStatus === 'complete' && isRedFlagTurn(userText, cleanedText) && profile.id) {
       const state = redFlagStateAt(getAppNow(profile.id).getTime())
       writeRedFlag(profile.id, state)
-      const next = { ...reminderSettings, quiet_until: new Date(state.until).toISOString() }
-      setReminderSettings(next)
-      void saveSwitches(profile.id, next).catch(() => {})
+      // Read fresh and merged, so no other setting is written over.
+      const pid = profile.id
+      void import('@/lib/coach-app').then(m => m.mergeSwitches(pid, { quiet_until: new Date(state.until).toISOString() }))
       const wasRunning = activeSession.status === 'running'
       if (wasRunning) await activeSession.finishSession().catch(() => null)
       else if (activeSession.restEndsAt) activeSession.dismissRest()
@@ -10016,6 +9819,21 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const handleQuickReply = (text: string) => {
     if (isLoading) return
     if (navigator.vibrate) navigator.vibrate(10)
+    // "GOT IT" AND THE TRAINING-TIME ANSWERS ARE THE APP'S (his 22 Dec 2026 brief): no coach turn, one tap clears it.
+    const newest = messages[messages.length - 1]
+    // The finished plan's one message: its yes opens the restart card here, and its no is a no.
+    if (newest?.reminder?.moment === 'plan_done' && newest.role === 'assistant') {
+      setReplyingTo(null)
+      void answerInApp(newest, text)
+      const next = text !== 'Not yet' ? buildPlanRestartProposal({}) : null
+      if (next) void (next.ok ? offerFromApp('propose_plan_restart', next) : setMessages(prev => [...prev, { role: 'assistant' as const, content: next.refusal, status: 'complete' as const }]))
+      return
+    }
+    if (newest?.reminder && newest.role === 'assistant' && (text === 'Got it' || (newest.reminder.moment === 'ask_time' && TRAINING_TIME_CHIPS.some(c => c.chip === text)))) {
+      setReplyingTo(null)
+      void answerInApp(newest, text)
+      return
+    }
     setQuickRepliesDismissed(true)
     // "FEELING GOOD" OPENS TODAY'S SESSION (his ruling 4 Dec 2026, "Four, balanced"): under the hello or the session
     // reminder it is the yes, and the yes is the button that does it. His answer is kept in the chat (so the coach
@@ -10027,7 +9845,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       const id = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined
       setMessages(prev => [...prev, { ...(id ? { id } : {}), role: 'user', content: READY_YES, status: 'complete', created_at: getAppNow(profile.id).toISOString() }])
       if (profile.id) {
-        void markMomentAnswered(profile.id, 'tapped', last.id ?? null)
+        void markMomentAnswered(profile.id, 'tapped', last.id ?? null, getAppNow(profile.id).getTime())
         supabase.from('chat_messages').insert({ ...(id ? { id } : {}), profile_id: profile.id, role: 'user', content: READY_YES, status: 'complete' })
           .then(({ error }) => { if (error) console.error('ready tap: insert failed -- this answer will not survive a reload', error) })
       }
@@ -10739,7 +10557,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       const payload = row.payload as unknown as SessionKindTodayPayload
       // Sets logged TODAY decide a started session; a later day's card has none (fix 8 (5)).
       const forToday = !payload.date || payload.date === activeSession.date
-      const result = await executeSessionKindToday(poolProfile, mesocycle, payload, forToday ? activeSession.logs.filter(l => !l.is_warmup && !l.circuit).length : 0)
+      const result = await executeSessionKindToday(poolProfile, mesocycle, payload, forToday ? activeSession.logs.filter(isPlanSet).length : 0)
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
@@ -10855,6 +10673,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         if (payload.trainingDays) patch.training_days = (profile.training_days ?? []).map(d => ({ ...d, available: payload.trainingDays!.some(w => w.toLowerCase() === d.day.toLowerCase()) }))
         if (payload.gymTimeOfDay) patch.preferred_time = payload.gymTimeOfDay
         onProfileChanged(patch)
+        if (payload.statedGymTime) await (await import('@/lib/coach-app')).noteGymTime(profile.id, payload.statedGymTime, getAppNow(profile.id).toISOString())
       }
       receipt = result.receipt
       const ok = receipt.failed.length === 0
@@ -11200,6 +11019,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       if (still && profile.id && p.key.exerciseId) {
         try {
           activeSession.deleteSet({ userId: profile.id, date: p.date, ...p.key })
+          if (isOwnNumber(p.key.setNumber)) tickOwnRecord(profile.id, p.date, p.key.exerciseId, p.key.setNumber, false)
           // AS THE GRID'S DELETE DOES (the lead's review, 5 Dec 2026): the rest under that set waited for the next one,
           // and with the set gone there is nothing to wait for.
           const { restBelongsToSet } = await import('@/components/exercise/InlineRest')
@@ -11413,6 +11233,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       let keys: { exerciseId: string; setNumber: number; isWarmup?: boolean; dropIndex?: number }[] = []
       let replaced: ReplacedSetPreImage[] = []
       let cardio: string[] = []
+      let own: OwnRecordChange[] = []
       // A PAST DAY'S LOG (28 Nov 2026): its own token, taken back on THAT day, never today's.
       try {
         const past = (JSON.parse(receipt.undoToken) as { past?: PastDayLogToken }).past
@@ -11424,13 +11245,20 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           if (!back.ok) return { refused: back.partial ? "Those sets are off your log, but that day still shows as done. Mark it missed or a rest day from its menu if it wasn't." : RECEIPTS_UNDONE.failed, keep: !back.partial }
           return 'done'
         }
+        const one = (JSON.parse(receipt.undoToken) as { pastSet?: { date: string; exerciseId: string; setNumber: number; reps: number; own?: OwnRecordChange | null } }).pastSet
+        if (one) {
+          const back = await setPastSet(profile.id, one.date, one.exerciseId, one.setNumber, { reps_completed: one.reps }).catch(() => false)
+          if (back && one.own) undoOwnRecord(profile.id, one.own)
+          onLogsUpdated?.()
+          return back ? 'done' : { refused: RECEIPTS_UNDONE.failed, keep: true }
+        }
       } catch { /* not this shape: read below */ }
       try {
         const token = JSON.parse(receipt.undoToken) as
           | { exerciseId: string; setNumber: number }[]
-          | { logged?: { exerciseId: string; setNumber: number; isWarmup?: boolean; dropIndex?: number }[]; replaced?: ReplacedSetPreImage[]; cardio?: string[] }
+          | { logged?: { exerciseId: string; setNumber: number; isWarmup?: boolean; dropIndex?: number }[]; replaced?: ReplacedSetPreImage[]; cardio?: string[]; own?: OwnRecordChange[] }
         if (Array.isArray(token)) keys = token
-        else { keys = token.logged ?? []; replaced = token.replaced ?? []; cardio = token.cardio ?? [] }
+        else { keys = token.logged ?? []; replaced = token.replaced ?? []; cardio = token.cardio ?? []; own = token.own ?? [] }
       } catch (err) {
         console.error('Undoing a chat workout log failed to read its own token:', err)
         return { refused: RECEIPTS_UNDONE.cannot, keep: false }
@@ -11450,6 +11278,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         activeSession.deleteSet({ userId: profile.id, date: activeSession.date, exerciseId: key.exerciseId, setNumber: key.setNumber, isWarmup: key.isWarmup ?? false, dropIndex: key.dropIndex ?? 0 })
       }
       for (const pre of replaced) activeSession.logSet(pre)
+      for (const c of [...own].reverse()) undoOwnRecord(profile.id, c)
       // The walk goes too. The store's own undo window is the receipt's ten
       // minutes, so inside it the delete can always be honoured; a network
       // error on a synced row is logged and the rest of the undo still runs,
@@ -11647,7 +11476,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         // logged against the new session.
         const payload = row.payload as unknown as SessionKindTodayPayload
         // Today's logged sets hold today's session; a later day's has none logged (fix 8 (5)).
-        const working = !payload.date || payload.date === activeSession.date ? activeSession.logs.filter(l => !l.is_warmup && !l.circuit) : []
+        const working = !payload.date || payload.date === activeSession.date ? activeSession.logs.filter(isPlanSet) : []
         const back = await undoSessionKindTodayWrite(profile.id, mesocycle, payload.weekNumber, payload.dayName, working.length, [...new Set(working.map(l => l.exercise_name))], row.pre_image as MesocycleWeek[] | null)
         if (!back.ok) return { refused: back.refusal, keep: false }
         onMesocycleUpdated(back.mesocycle)
@@ -11749,6 +11578,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           if (pre?.wantedTime && pre.beforeTime) patch.preferred_time = pre.beforeTime
           await updateProfileField(profile.id, patch)
           onProfileChanged(patch)
+          const said = (row.payload as unknown as ConcurrentActivityPayload).statedGymTime
+          if (said) await (await import('@/lib/coach-app')).undoGymTime(profile.id, said)
         }
         if (row.kind === 'propose_running_goal') {
           // The plan goes back, so the goal, its race date and his base go back with it.
@@ -11818,7 +11649,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       } else if (row.kind === 'propose_train_today') {
         // Back to a rest day, only while nothing has been logged on the borrowed session: logged sets stay where they are.
         const payload = row.payload as unknown as TrainTodayPayload
-        if (payload.date === activeSession.date && activeSession.logs.length > 0) return { refused: "You've logged sets on it, so it stays. Your sets are kept.", keep: false }
+        if (payload.date === activeSession.date && activeSession.logs.some(l => !l.own)) return { refused: "You've logged sets on it, so it stays. Your sets are kept.", keep: false }
         writeBorrowedDay(profile.id, payload.date, payload.previous)
         if (readBorrowedDay(profile.id, payload.date) !== payload.previous) return { refused: RECEIPTS_UNDONE.failed, keep: true }
         onLogsUpdated?.()
@@ -11950,6 +11781,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         const back = r.circuit ? putBackSetOfScore(profile.id, p.scoreId ?? null, as) : activeSession.logSet(as)
         if (!back) return { refused: SET_DELETE_WORDS.undoFailed, keep: !r.circuit }
         if (r.circuit) activeSession.refresh()
+        if (r.own) tickOwnRecord(profile.id, p.date, p.key.exerciseId, p.key.setNumber, true)
       } else if (row.kind === 'propose_cardio_remove') {
         // Puts the log back as it was. AN UNDO IS A WRITE: one that did not save says so and keeps its button.
         const back = restoreCardioLog((row.payload as unknown as CardioRemovePayload).log)
@@ -12080,7 +11912,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     setMessages(prev => prev.map((m, i) => {
       if (i !== msgIndex || !m.receipt) return m
       // ...and the line above a taken-back workout log no longer says it was logged (a tester, 18 Nov 2026).
-      if (out === 'done') return { ...m, ...(m.receipt.kind === 'log_workout' ? { content: LOG_WORDS.undone } : {}), receipt: { ...m.receipt, title: RECEIPTS_UNDONE.title, rows: [{ label: RECEIPTS_UNDONE.label, detail: m.receipt.kind === 'log_workout' ? LOG_WORDS.undoneDetail : RECEIPTS_UNDONE.detail(m.receipt.title) }], undoToken: undefined } }
+      if (out === 'done') return { ...m, ...(m.receipt.kind === 'log_workout' ? { content: LOG_WORDS.undone } : {}), receipt: { ...m.receipt, title: RECEIPTS_UNDONE.title, rows: [{ label: RECEIPTS_UNDONE.label, detail: m.receipt.kind === 'log_workout' ? (m.receipt.title.startsWith('Corrected') ? LOG_WORDS.uncorrectedDetail : LOG_WORDS.undoneDetail) : RECEIPTS_UNDONE.detail(m.receipt.title) }], undoToken: undefined } }
       return { ...m, receipt: { ...m.receipt, rows: [...m.receipt.rows.filter(r => r.label !== RECEIPTS_UNDONE.refusedLabel), { label: RECEIPTS_UNDONE.refusedLabel, detail: out.refused }], undoToken: out.keep ? m.receipt.undoToken : undefined } }
     }))
   }
@@ -12669,7 +12501,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                                 <button
                                   type="button"
                                   data-testid="chat-reminder-shortcut"
-                                  onClick={() => { if (profile.id) void markMomentAnswered(profile.id, 'tapped', msg.id ?? null); openStripLink(msg.reminder!.shortcut!) }}
+                                  onClick={() => { if (profile.id) void markMomentAnswered(profile.id, 'tapped', msg.id ?? null, getAppNow(profile.id).getTime()); openStripLink(msg.reminder!.shortcut!) }}
                                   className="mt-1 inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium"
                                   style={{ border: '1px solid var(--primary)', color: 'var(--primary)', background: 'transparent' }}
                                 >

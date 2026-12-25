@@ -12,8 +12,8 @@
 //   - A PLANNED WEIGHT is today's only, and only the weight the Exercise tab's row shows: the chat works it out each turn
 //     with the card's own calls (todaysCardWeights, then liveRowExercise with the offers he took). Not read in time: no
 //     weight, and the block says so. Never the printed plan's figure in its place; never on a past day.
-//   - His OWN WORKOUT is its own block. The session summary's count is the SCREEN'S (every set logged that day, as his
-//     summary counts it, said when it includes his own workout's); each lift's line is the plan's sets only. Where the
+//   - His OWN WORKOUT is its own block (own-day.ts says whose each set is). The session summary's count is the SCREEN'S,
+//     the plan's sets only, and so is each lift's line. Where the
 //     own-workout record is missing (it lives on one phone), sets off the plan are "unplanned sets", never extras.
 //   - A day with working sets lists them whatever its session resolves to ("no planned session; he lifted: ...").
 //   - A read that failed says "couldn't read", never "not rated" or "nothing logged".
@@ -71,7 +71,7 @@ export interface DayFacts {
   /** The session as the Exercise tab resolves it (or the strip's cell on a past day). Null when none. */
   session: WorkoutDay | null
   /** What the strip says of the day, when it says more than its session. */
-  cell?: Pick<TrainingWeekDay, 'state' | 'swappedLine' | 'swapLogged' | 'movedTo' | 'movedFrom' | 'markedMissed'> | null
+  cell?: Pick<TrainingWeekDay, 'state' | 'swappedLine' | 'swapLogged' | 'swapStarted' | 'movedTo' | 'movedFrom' | 'markedMissed'> | null
   /** "Train anyway": the weekday whose session today borrowed. */
   borrowedFrom?: string | null
   /** Every set row on that date. */
@@ -153,7 +153,7 @@ function sportsOn(sports: ConcurrentActivity[] | null | undefined, day: string):
 /** The day's sets split: his own workout's (its exercise and number are one of its saved sets) and the rest. */
 export function splitDayLogs(d: Pick<DayFacts, 'logs' | 'own'>): { plan: ExerciseSetLog[]; own: ExerciseSetLog[] } {
   const own = new Set(d.own.flatMap(w => w.lifts.flatMap(l => l.setNumbers.map(n => `${l.exerciseId}#${n}`))))
-  const isOwn = (l: ExerciseSetLog) => own.has(`${l.exercise_id ?? ''}#${l.set_number}`)
+  const isOwn = (l: ExerciseSetLog) => !!l.own || own.has(`${l.exercise_id ?? ''}#${l.set_number}`)
   return { plan: d.logs.filter(l => !isOwn(l)), own: d.logs.filter(isOwn) }
 }
 // A circuit's sets are its score's (filterLoggableSets's rule): the workout and its score are listed on their own line.
@@ -174,7 +174,7 @@ function closedDay(d: DayFacts): string | null {
   if (c?.state === 'paused') return '- his plan is PAUSED: nothing is due'
   if (c?.movedTo) return `- its session was MOVED to ${c.movedTo.dayName}: nothing is due here`
   if (c?.state === 'rest_chosen') return '- he chose to REST: nothing is due'
-  if (c?.state === 'swapped') return `- SWAPPED for ${c.swappedLine ?? 'another activity'}${c.swapLogged !== false ? '' : ', still to do: nothing logged for it yet'}: nothing else is due`
+  if (c?.state === 'swapped') return `- SWAPPED for ${c.swappedLine ?? 'another activity'}${c.swapStarted ? ', started and not finished' : c.swapLogged !== false ? '' : ', still to do: nothing logged for it yet'}: nothing else is due`
   return null
 }
 
@@ -183,7 +183,6 @@ function dayLines(d: DayFacts, today: boolean): string[] {
   const session = d.session && d.session.exercises.length > 0 ? d.session : null
   const logs = planLogsOf(d)
   const working = logs.filter(isWorking)
-  const ownWorking = d.logs.filter(l => isWorking(l) && !l.circuit).length - working.length
   const closed = closedDay(d)
   const from = d.borrowedFrom ? ` (TRAIN ANYWAY: ${d.borrowedFrom}'s session)` : d.cell?.movedFrom ? ` (moved here from ${d.cell.movedFrom.dayName})` : ''
   const title = today ? `TODAY (${d.when})` : `LAST SESSION HE TRAINED (${d.when})`
@@ -194,14 +193,15 @@ function dayLines(d: DayFacts, today: boolean): string[] {
     lines.push('- he marked it MISSED')
   } else if (session && (d.status === 'finished' || working.length > 0)) {
     const { planned, prep } = summaryRowsOf(session)
-    // THE SCREEN'S COUNT: TodayPanel's summary reads every set logged that day (useActiveSession's logs).
-    const summary = d.card ? summaryAsItStands(d.card.summary, d.logs, planned, prep) : computeSessionSummary(d.logs, planned, '', '', prep)
+    // THE SCREEN'S COUNT: his summary counts the plan's sets and leaves his own workout's out (23 Dec 2026).
+    const summary = d.card ? summaryAsItStands(d.card.summary, logs, planned, prep) : computeSessionSummary(logs, planned, '', '', prep)
     const minutes = d.card ? d.card.summary.durationMinutes : honestSessionMinutes(null, d.startedAtIso, null, logs.map(l => l.completed_at))
     const status = d.status === 'finished' ? 'finished' : d.status === 'past' ? 'trained' : 'part-done, not finished yet'
     const time = minutes != null && minutes > 0 ? `${minutes} min from his start to his last set` : 'time not known'
     const rated = d.effort === 'unread' ? "couldn't read his 1-10" : d.effort != null ? `HE RATED IT ${d.effort}/10 (${effortWord(d.effort)})` : 'not rated 1-10'
-    const counted = ownWorking > 0 ? ` (as his session summary counts it, his own workout's ${ownWorking} set${ownWorking === 1 ? '' : 's'} included)` : ''
-    lines.push(`- ${status} · ${time} · ${rated} · planned sets ${summary.setsCompleted} of ${summary.setsPrescribed} done${summary.extraSets > 0 ? `, ${summary.extraSets} more than planned` : ''}${counted}`)
+    lines.push(`- ${status} · ${time} · ${rated} · planned sets ${summary.setsCompleted} of ${summary.setsPrescribed} done${summary.extraSets > 0 ? `, ${summary.extraSets} more than planned` : ''}`)
+    // Sets of the plan's before he swapped the day: they are kept, and nothing more of it is due.
+    if (closed) lines.push(closed)
     // PLANNED WEIGHTS: today's, from the rows the Exercise tab shows, and only once they were read.
     const shown = today ? d.shownRows ?? null : null
     if (today && !shown) lines.push("- (today's card weights not read: no planned weights given; never compare a set with the plan's printed figure)")

@@ -19,8 +19,8 @@ import { quietReason, type Quiet } from './smart-blocks'
 import { CHANGED_SINCE, undoLighterToday } from './lighter-today'
 import { READINESS_WORDS } from './coach-voice'
 import {
-  planReadinessLighter, readinessCoachLine, readinessFromWords, readinessSigns, readinessVerdict, SIGNS_TO_ASK,
-  type ReadinessAnswers, type ReadinessOutcome, type ReadinessRecord, type ReadinessSign,
+  planReadinessLighter, readinessCoachLine, readinessFromWords, readinessDecision, readinessReason, readinessSigns, readinessVerdict, SIGNS_TO_ASK,
+  type ReadinessAnswers, type ReadinessFeeling, type ReadinessOutcome, type ReadinessRecord, type ReadinessSign,
 } from './readiness'
 
 const READINESS_UNDO_MS = 10 * 60 * 1000
@@ -57,7 +57,8 @@ export interface ReadinessLive {
 
 export type ReadinessDue =
   | { ask: false; reason: string }
-  | { ask: true; signs: ReadinessSign[]; intro: string }
+  /** `reason`: a few words for the sign that raised it. */
+  | { ask: true; signs: ReadinessSign[]; reason: string }
 
 export type ReadinessTrial =
   | { kind: 'offer'; key: string; saw: string; change: string; lines: string[]; yes: string; no: string; verb: string }
@@ -72,13 +73,14 @@ export type ReadinessOutcomeResult = { ok: true; text: string } | { ok: false; t
 export interface ReadinessController {
   /** Should the screen ask today? */
   due(): Promise<ReadinessDue>
-  /** His taps on the screen: the decision, and the offer when the answers call for one. */
-  answer(answers: ReadinessAnswers): Promise<ReadinessTrial>
+  /** His one tap on the screen: "flat" brings the offer. */
+  answer(feeling: ReadinessFeeling): Promise<ReadinessTrial>
   /** His message in the chat, read by the app: the same decision. */
   fromChat(message: string): Promise<ReadinessTrial>
   confirm(key: string): Promise<ReadinessOutcomeResult>
   /** "Train as planned" on the screen, or "Not now" on the chat's card: kept for today, honoured on both surfaces. */
   decline(): void
+  /** He started his session without answering. */
   skip(): void
   /** "Something hurts": recorded, nothing offered; the screen opens the one pain triage. */
   hurts(): void
@@ -125,8 +127,11 @@ export function makeReadinessController(live: ReadinessLive): ReadinessControlle
   const keep = (r: ReadinessRecord) => { live.memory.record = r; live.remember?.(r) }
   const todays = () => (live.memory.record?.date === live.today ? live.memory.record : null)
   const declinedToday = () => todays()?.outcome === 'declined'
-  const setOutcome = (outcome: ReadinessOutcome, answers?: Partial<ReadinessAnswers>, from: 'screen' | 'chat' = todays()?.from ?? 'screen') =>
-    keep({ date: live.today, answers: answers ?? todays()?.answers ?? {}, outcome, from })
+  type Said = Pick<ReadinessRecord, 'feeling' | 'answers'>
+  const setOutcome = (outcome: ReadinessOutcome, said?: Said, from: 'screen' | 'chat' = todays()?.from ?? 'screen') => {
+    const { feeling, answers } = said ?? todays() ?? { answers: {} as Partial<ReadinessAnswers> }
+    keep({ date: live.today, ...(feeling ? { feeling } : {}), answers, outcome, from })
+  }
 
   const no = (reason: string, kind: 'quiet' | 'none' | 'error', text: string): Gate => ({ ok: false, reason, kind, text })
 
@@ -168,19 +173,18 @@ export function makeReadinessController(live: ReadinessLive): ReadinessControlle
   const planFor = (t: Target) => planReadinessLighter({ mesocycle: live.mesocycle, profile: live.profile, weekNumber: t.weekNumber, dayName: t.dayName, isRehab: live.isRehab })
   const keyFor = (t: Target, fingerprint: string) => `readiness:${live.today}:${t.weekNumber}:${t.dayName}:${fingerprint}`
 
-  const trialFor = (t: Target, answers: Partial<ReadinessAnswers>, from: 'screen' | 'chat'): ReadinessTrial => {
-    const verdict = readinessVerdict(answers)
+  const trialFor = (t: Target, said: Said, from: 'screen' | 'chat'): ReadinessTrial => {
     // HIS DECLINE STANDS until a new card is built from what he says now: "train as planned" again never wipes it, or the
     // morning's card could still be applied (found by the gate's own decline case).
     const planned: ReadinessOutcome = declinedToday() ? 'declined' : 'as_planned'
-    if (verdict.kind === 'as_planned') {
-      setOutcome(planned, answers, from)
-      return { kind: 'as_planned', text: verdict.score === 0 ? W.plannedFresh : W.planned }
+    if (readinessDecision(said.feeling, said.answers) === 'as_planned') {
+      setOutcome(planned, said, from)
+      return { kind: 'as_planned', text: readinessVerdict(said.answers).score === 0 ? W.plannedFresh : W.planned }
     }
     const plan = planFor(t)
-    if (!plan.ok) { setOutcome(planned, answers, from); return { kind: 'as_planned', text: plan.refusal } }
-    setOutcome('offered', answers, from)
-    return { kind: 'offer', key: keyFor(t, plan.fingerprint), saw: from === 'chat' ? W.offerSawChat : W.offerSaw, change: W.offerChange, lines: plan.lines, yes: W.yes, no: W.no, verb: W.offerVerb }
+    if (!plan.ok) { setOutcome(planned, said, from); return { kind: 'as_planned', text: plan.refusal } }
+    setOutcome('offered', said, from)
+    return { kind: 'offer', key: keyFor(t, plan.fingerprint), saw: W.offerSawChat, change: W.offerChange, lines: plan.lines, yes: W.yes, no: W.no, verb: W.offerVerb }
   }
 
   const undoable = () => !!live.memory.landing && now() - live.memory.landing.at <= READINESS_UNDO_MS
@@ -194,17 +198,17 @@ export function makeReadinessController(live: ReadinessLive): ReadinessControlle
         if (!g.ok) return { ask: false, reason: g.reason }
         const signs = readinessSigns({ today: live.today, days: g.facts.days, lifts: g.facts.lifts, restingHrRaised: g.facts.restingHrRaised, shortSleepRun: g.facts.shortSleepRun })
         if (signs.length < SIGNS_TO_ASK) return { ask: false, reason: 'no signs' }
-        return { ask: true, signs, intro: W.intro(signs.map(s => W.why[s])) }
+        return { ask: true, signs, reason: readinessReason(signs, g.facts.days, live.today) }
       } catch (err) {
         console.error('Readiness check failed:', err)
         return { ask: false, reason: 'error' }
       }
     },
-    async answer(answers) {
+    async answer(feeling) {
       try {
         const g = await gate()
         if (!g.ok) return { kind: g.kind, text: g.text }
-        return trialFor(g.t, answers, 'screen')
+        return trialFor(g.t, { feeling, answers: {} }, 'screen')
       } catch (err) {
         console.error('Readiness answer failed:', err)
         return { kind: 'error', text: W.couldNotCheck }
@@ -213,17 +217,18 @@ export function makeReadinessController(live: ReadinessLive): ReadinessControlle
     async fromChat(message) {
       if (quietReason(quiet)) return { kind: 'quiet', text: W.quiet }
       const read = readinessFromWords(message)
-      // AFTER "TRAIN AS PLANNED" (screen) OR "NOT NOW" (chat) TODAY, this morning's taps are his answer and are never
+      // AFTER "KEEP IT AS PLANNED" (screen) OR "NOT NOW" (chat) TODAY, this morning's tap is his answer and is never
       // read again (item 7): only what he says now can build a card.
-      const base = declinedToday() ? {} : todays()?.answers
+      const morning = declinedToday() ? null : todays()
+      const said: Said = { feeling: morning?.feeling, answers: { ...morning?.answers, ...read.answers } }
       // A PAIN WORD NEVER CLEARS A DECLINE (the lead's re-review, 15 Dec 2026): the triage question is asked, and a card from
       // before "Train as planned" stays unapplied.
-      if (read.pain) { if (!declinedToday()) setOutcome('hurts', { ...base, ...read.answers }, 'chat'); return { kind: 'hurts', text: W.hurtsQuestion } }
+      if (read.pain) { if (!declinedToday()) setOutcome('hurts', said, 'chat'); return { kind: 'hurts', text: W.hurtsQuestion } }
       let g: Gate
       try { g = await gate() } catch { g = no('error', 'error', W.couldNotCheck) }
       if (!g.ok) return { kind: g.kind, text: g.text }
-      // HIS WORDS WIN over this morning's taps where they say something; the taps fill the rest.
-      return trialFor(g.t, { ...base, ...read.answers }, 'chat')
+      // HIS WORDS WIN over this morning's tap where they say something; "a bit flat" stands behind the rest.
+      return trialFor(g.t, said, 'chat')
     },
     async confirm(key) {
       try {
@@ -249,7 +254,7 @@ export function makeReadinessController(live: ReadinessLive): ReadinessControlle
       }
     },
     decline() { if (!todays() || ACTIVE_OUTCOMES.includes(todays()!.outcome)) setOutcome('declined') },
-    skip() { if (!todays()) setOutcome('skipped', {}) },
+    skip() { if (!todays()) setOutcome('skipped', { answers: {} }) },
     hurts() { if (!declinedToday()) setOutcome('hurts') },
     canUndo: undoable,
     async undo() {

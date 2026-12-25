@@ -526,120 +526,8 @@ export const REBALANCE = {
       : "Your meals already add up to your targets, near enough — nothing to resize. If a particular meal feels off, tell me which and I'll look at that one.",
 } as const
 
-/**
- * WHAT THE COACH TEXTS YOU, and it is the coach saying it.
- *
- * Ashley chose notifications on 17 Sep 2026, and on 6 Nov 2026 asked for them
- * to read like a message from your coach on WhatsApp: "Hey Ashley, are you
- * ready for your session today?", "Hey Ashley, how was the workout this
- * morning?". The SAME sentence is the notification and the coach's message in
- * the chat (her ruling "Chat, with a shortcut"), so it is written once, here,
- * where `test:coach-moments` and the coach exam can grade it.
- *
- * A TEXT, NOT A LOCK-SCREEN LABEL: sentence case, her name first when the app
- * knows it, a question where one is natural. Never an exclamation mark — a
- * coach checking in, not an app shouting.
- *
- * NO NUMBERS EXCEPT THE WEEK'S SESSIONS, deliberately. The message may be read
- * hours late; a figure quoted in it is one the app cannot promise is still true.
- * The weekly review is the exception because the count IS its subject ("3 of 4
- * sessions done"), and it is said on the Saturday it is read. The streak line
- * went with the streak (his 13 Nov 2026 ruling, weekly consistency instead).
- *
- * No grams and no named food on the protein line: it cannot see her diet or
- * her allergies, and "a protein-rich snack" is true for every one of them.
- */
-export interface CoachMessageDetail {
-  /** The name the coach uses for her (the profile's display name). Blank means no name: "Hey, …". */
-  name?: string | null
-  /** This week's sessions so far, Monday to Sunday, for the weekly review (his strategy, 13 Nov 2026). */
-  weekDone?: number
-  weekPlanned?: number
-  /** Meals accounted for today, for the meal line's two wordings. */
-  mealsLogged?: number
-  /** When the session being asked about finished, in her words. Absent reads as "earlier". */
-  finishedWhen?: 'this morning' | 'this afternoon' | 'this evening' | 'yesterday' | null
-  /** What is coming up (25 Nov 2026): today's session, a clash, a pattern. Absent reads as the plain sentence. */
-  session?: { name: string; lift: string | null; weight: string | null } | null
-  clash?: { activity: string; when: 'today' | 'yesterday'; lift: string | null } | null
-  pattern?: { kind: 'stuck_lift'; lift: string; weight: string; sessions: number; option?: OptionKey; repsTop?: number; lighter?: string; easy?: 'step' | 'reps_first' | 'hold' } | { kind: 'too_hard'; times: number } | { kind: 'low_protein'; days: number } | null
-  /** This week's bests, named with their numbers (25 Nov 2026, the review that says what moved). */
-  weekBests?: { lift: string; best: string }[]
-}
 
-export function coachMessage(key: string, d: CoachMessageDetail = {}): string {
-  const name = (d.name ?? '').trim()
-  const hey = name ? `Hey ${name}, ` : 'Hey, '
-  switch (key) {
-    case 'session_feel': return `${hey}how was the workout ${d.finishedWhen ?? 'earlier'}?`
-    case 'workout_today': {
-      // THE SESSION BY NAME (25 Nov 2026, his "not proactive enough"): which session, and the lift it is built around.
-      const s = d.session
-      if (!s) return `${hey}are you ready for your session today?`
-      return `${hey}${s.name} today${s.lift && s.weight ? `, with ${s.lift} at ${s.weight}` : ''}. Ready for it?`
-    }
-    case 'load_clash': {
-      const c = d.clash
-      const session = d.session?.name ?? "today's session"
-      if (!c) return ''
-      return c.when === 'today'
-        ? `${hey}${session} and ${c.activity} on the same day. Lift first, and want me to trim the extras so your legs have something left?`
-        : `${hey}${c.activity} yesterday and ${session} today, so your legs may be tired. Want me to trim the extras and keep ${c.lift ?? 'the main lift'} as planned?`
-    }
-    case 'pattern_spotted': {
-      const p = d.pattern
-      if (!p) return ''
-      // THE FINDING AND THE ONE BEST OPTION, never "there's a fix, want it?" (Builder E15, progression-options.ts).
-      if (p.kind === 'stuck_lift') return stallMessage(hey, p) ?? ''
-      if (p.kind === 'too_hard') return `${hey}you've marked ${p.times} lifts as too hard this week. Want your next session lighter so you recover?`
-      return `${hey}protein's come in under your target ${p.days} days running. A protein snack in the evening would close most of the gap. Want one added to your day?`
-    }
-    case 'session_not_logged': return `${hey}today's session is still waiting. Even a short one keeps you moving forward. Got twenty minutes?`
-    case 'missed_yesterday': return `${hey}yesterday's session got away from you, and that's fine. Want to move it or let it go?`
-    case 'comeback': return `${hey}how about a ten-minute walk today? Small still counts.`
-    case 'door_open': return `${hey}no pressure at all. Whenever you want to pick things back up, I'm here, and we'll start gently.`
-    case 'week_review': {
-      const done = Math.max(0, d.weekDone ?? 0)
-      const planned = Math.max(0, d.weekPlanned ?? 0)
-      // WHAT MOVED AND WHAT DRAGGED (25 Nov 2026, his "build the weekly review that says what moved"): a best set this
-      // week, named with its number, and the one thing to change, said as an offer. Without either, the plain review.
-      const bests = d.weekBests ?? []
-      const moved = bests.length === 0 ? ''
-        : bests.length === 1 ? `, and a new best on ${bests[0].lift}: ${bests[0].best}`
-          : `, and new bests on ${bests[0].lift} (${bests[0].best}) and ${bests[1].lift} (${bests[1].best})`
-      const p = d.pattern
-      const drag = !p ? null
-        : p.kind === 'stuck_lift' ? stallDrag(p)
-          : p.kind === 'too_hard' ? `You've marked ${p.times} lifts too hard though. Want your next session lighter?`
-            : `Protein came in under target ${p.days} days running though: a protein snack in the evening would close most of it. Want one added?`
-      if (planned > 0 && done >= planned) return `${hey}your week so far: all ${planned} sessions done${moved}. ${drag ?? (moved ? "That's real progress. Anything you'd change for next week?" : "That's the part most people find hardest. Anything you'd change for next week?")}`
-      if (done > 0) return `${hey}your week so far: ${done} of ${planned} sessions done${moved}. ${drag ?? 'Want a quick look at what worked, and what to change for next week?'}`
-      return `${hey}this week didn't go to plan, and that's fine. ${drag ?? 'Want to make next week easier to fit in?'}`
-    }
-    case 'plan_week': return `${hey}shall we plan next week? Which days suit training, and any meals out I should know about?`
-    case 'meal_not_logged': return (d.mealsLogged ?? 0) >= 1
-      ? `${hey}just one meal logged today. Add the rest so your numbers add up?`
-      : `${hey}nothing logged on Nutrition yet today. Got a minute to add what you've eaten?`
-    case 'protein_short': return `${hey}you're behind on protein today. It's what rebuilds the muscle you train, so a protein-rich snack this evening would help close the gap.`
-    case 'block_review': return `${hey}that's a block done, well done. Want to see what moved?`
-    case 'beat_target': return `${hey}you're beating the weights I set you, which means you're getting stronger. Want them raised?`
-    // A KEY WITH NO SENTENCE IS NOT A SENTENCE. Returning something generic
-    // here would let a new moment ship with placeholder words nobody wrote,
-    // which is exactly how a screen ends up speaking in a voice no one chose.
-    default: return ''
-  }
-}
 
-/**
- * THE SHORTCUT UNDER A MESSAGE (her ruling 6 Nov 2026, "Chat, with a
- * shortcut"): a reminder opens the chat, and one about the session or food
- * carries a small button to it, so the one tap she liked is still there.
- */
-export function coachMessageShortcut(key: string): 'exercise' | 'nutrition' | null {
-  if (key === 'workout_today' || key === 'session_not_logged' || key === 'load_clash') return 'exercise'
-  if (key === 'meal_not_logged' || key === 'protein_short') return 'nutrition'
-  return null
-}
 
 /** The shortcut's words, the same on every message that carries it. */
 export function coachShortcutLabel(to: 'exercise' | 'nutrition'): string {
@@ -1022,19 +910,6 @@ export function recordPhrase(pr: RecordFact): string {
   return `${pr.exerciseName} at ${personalBest(reading.kind === 'load' || reading.kind === 'best_set' ? { ...reading, unit: pr.unit } : reading)}`
 }
 
-/**
- * WHEN SOMETHING HAPPENED, said so it cannot be heard as "just now" (1 Nov 2026). A best is shown for
- * seven days, and "That's a PR — bench at 80 kg" on a Sunday about Thursday's set reads as a session
- * she just finished, on a day she trained nothing: the same untruth as the coach's "you've just
- * wrapped up your workout". "today", "yesterday", else "on Thursday". `today` is the app's date.
- */
-export function whenSaid(date: string, today: string): string {
-  if (date === today) return 'today'
-  const d = new Date(`${date}T12:00:00`)
-  const t = new Date(`${today}T12:00:00`)
-  if (Math.round((t.getTime() - d.getTime()) / 86_400_000) === 1) return 'yesterday'
-  return `on ${d.toLocaleDateString('en-US', { weekday: 'long' })}`
-}
 
 export function ask(verbPhrase: string): string {
   // ALREADY A QUESTION (18 Nov 2026, read off a screenshot: "Want me to Shall I record your tree-nut allergy...?", and
@@ -1262,13 +1137,6 @@ export const SET_WAITING_TO_SEND = 'on this phone, waiting to send'
  * pill). Home's pill says "9 of 12 weeks"; a screen reader and the coach hear the whole sentence. A run, and a broken
  * run, is never said (docs/plans/coach-rhythm.md §2a). Null when there is no finished week to count yet.
  */
-/**
- * THE COACH TURNS ITSELF DOWN, AND SAYS SO (his strategy, 13 Nov 2026, slice 2): said once, in the chat, when the
- * same message has gone unanswered three times running. Names the new level and where to change it back.
- */
-export function turnedDownLine(level: 'Light' | 'Normal'): string {
-  return `I've turned my messages down to ${level}, because the last few went unanswered. You can change it any time in Profile, Reminders.`
-}
 
 export function weeksOnPlanPill(w: { onPlan: number; of: number } | null): string | null {
   return w && w.of > 0 ? `${w.onPlan} of ${w.of} ${w.of === 1 ? 'week' : 'weeks'}` : null
@@ -1443,12 +1311,16 @@ export const LOG_WORDS = {
   /** A session told to the chat about an earlier day: said with the day, so nobody thinks it landed on today. */
   loggedOn: (day: string) => `Got it, that's logged on ${day}.`,
   notLoggedOn: (day: string) => `That didn't save, so nothing was added to ${day}. Try again in a moment.`,
+  /** A correction to an earlier day that names no one set: that day is never added to by it. */
+  whichSetOn: (day: string) => `Which set was wrong? Tell me the lift, what I have and what it was ("last bench set was 8, not 5") and I'll put ${day} right.`,
   /** One detail short, for an earlier day: asked in one go (the follow-up card is today's). */
   pastTitle: (day: string, saved: boolean) => `${saved ? 'Logged' : 'Not logged'} · ${day}`,
   /** What that line becomes once the log is taken back with Undo. */
   undone: "That's taken back.",
   /** ...and what its card says ("Logged · Wednesday was taken back" read as a sentence about a title). */
   undoneDetail: 'Those sets are off your log. Everything is as it was before.',
+  /** ...and a correction's: the sets are still there, as they were first logged. */
+  uncorrectedDetail: 'Your sets are back as they were first logged.',
 } as const
 
 /**
@@ -1682,14 +1554,12 @@ export function layoffRestartOffer(daysAway: number): string {
   return `It's been ${breakLength(daysAway)}. Want to start your plan again from week 1, with a calibration week to find your weights? Today is eased either way.`
 }
 
-/** The coach's opener after a break — warm, one question that earns its place. */
-export function welcomeBackOpener(daysAway: number): string {
-  return `good to see you — it's been ${breakLength(daysAway)}. how did the break go?`
-}
 
 /** The restart card (the coach's half of the offer). */
 export const PLAN_RESTART = {
   lead: 'start your plan again from week 1, with a calibration week to find your weights',
+  /** The plan has run its course: the next one. */
+  nextLead: 'start your next plan today, with a calibration week to find your weights',
   unchanged: 'Your history, meals and settings stay exactly as they are.',
   calibration: 'Week 1 is a calibration week: you find your working weights again before the ramp starts.',
   /** The plan has already been started again since the break. */
@@ -1846,7 +1716,6 @@ export function effortLine(effort: 'easy' | 'right' | 'hard',
 // four, the yes first. "Feeling good" OPENS TODAY'S SESSION (opensTodaysSession below), so the separate "Open today's
 // session" button no longer sits over them; the other three are sent as his answer and the coach takes each down the
 // road it already has (a lighter session, the pain questions, moving the day). Short on time is said by typing.
-export const SESSION_READY_CHIPS: readonly string[] = READY_ANSWERS
 
 /** The yes among the four. */
 export const READY_YES = READY_ANSWERS[0]
@@ -1861,29 +1730,6 @@ export function opensTodaysSession(tap: string, msg: { role: string; quickReplie
     && (msg.quickReplies ?? []).includes(READY_YES)
 }
 
-export function coachMessageChips(key: string, d: { pattern?: { kind: string } | null } = {}): string[] {
-  switch (key) {
-    case 'workout_today': return [...SESSION_READY_CHIPS]
-    case 'load_clash': return ["Trim today's session", 'Keep it as is']
-    case 'pattern_spotted': {
-      const k = d.pattern?.kind
-      if (k === 'stuck_lift') return stallChips((d.pattern as { option?: OptionKey }).option, (d.pattern as { lighter?: string }).lighter)
-      if (k === 'too_hard') return ['Lighten my next session', "I'm fine"]
-      if (k === 'low_protein') return ['Add a protein snack', 'Leave it']
-      return []
-    }
-    case 'missed_yesterday': return ['Move it', 'Let it go']
-    // The review's easy out (25 Nov 2026): the yes to its one change, else a look back at the week.
-    case 'week_review': {
-      const k = d.pattern?.kind
-      if (k === 'stuck_lift') return stallChips((d.pattern as { option?: OptionKey }).option, (d.pattern as { lighter?: string }).lighter)
-      if (k === 'too_hard') return ['Lighten my next session', "I'm fine"]
-      if (k === 'low_protein') return ['Add a protein snack', 'Leave it']
-      return ['Look back at my week', 'All good']
-    }
-    default: return []
-  }
-}
 
 /** The receipt title when the different kind went on AFTER a started session (fix 8): nothing was swapped. */
 export const SESSION_KIND_BLOCK_ADDED = 'Block added'
@@ -1923,27 +1769,29 @@ export const RAMP_PRICE_BASIS = 'Where we expect you to land: build up to it, an
 // EVERY SENTENCE HERE IS NEW WORDING FOR HIS REVIEW (wording is his). The Exercise card and the coach's card say these.
 // ---------------------------------------------------------------------------
 export const READINESS_WORDS = {
-  title: 'Quick check before you start',
-  /** Why it is asked today: the signs, in his terms (one line, first). */
+  /** The strip under Start session (24 Dec 2026): why it is asked today, in a few kind words, then the one question. */
   why: {
-    short_sleep: "you've had a run of short nights",
-    resting_hr: 'your resting heart rate has been up for three mornings',
-    missed_or_hard: 'your last few sessions were missed or felt like a 9 or 10',
-    reps_falling: 'your reps have dropped on a main lift',
+    short_sleep: 'A couple of short nights.',
+    resting_hr: 'Your resting heart rate is up a bit.',
+    reps_falling: 'Your reps have dipped lately.',
+    /** The sign counts very hard sessions and missed ones together, so the words go by which it was. A missed one is
+     *  never said: a week that did not go to plan is "stop-start". */
+    tough_sessions: 'Tough few sessions.',
+    tough_and_stop_start: 'A tough, stop-start week.',
+    stop_start: 'A stop-start week.',
   },
-  intro: (reasons: string[]) => `I noticed ${reasons.join(' and ')}. Ten seconds: how are you today?`,
-  questions: {
-    sleep: { label: 'Sleep', options: { good: 'Good', ok: 'OK', poor: 'Poor' } },
-    energy: { label: 'Energy', options: { good: 'Good', ok: 'OK', low: 'Low' } },
-    soreness: { label: 'Soreness', options: { none: 'None', some: 'Some', very: 'Very sore' } },
-    stress: { label: 'Stress', options: { low: 'Low', some: 'Some', high: 'High' } },
-  },
+  ask: 'How are you feeling today?',
+  good: 'Good',
+  flat: 'A bit flat',
   hurts: 'Something hurts',
-  skip: 'Skip',
-  done: 'Done',
-  /** The offer: what the answers said, then the change, then the two buttons. */
-  offerSaw: 'Your answers say today is a lower day.',
-  /** The chat's card: he said it in words, not taps. */
+  /** What "A bit flat" is answered with, the list behind Details. */
+  stripOffer: 'Want an easier version? Same weights, fewer sets, and stop with 3 reps in the tank. Just today.',
+  details: 'Details',
+  hideDetails: 'Hide details',
+  stripYes: 'Make it lighter',
+  stripNo: 'Keep it as planned',
+  stripApplied: 'Done, today is lighter.',
+  /** The chat's card: what he said, then the change, then the two buttons. */
   offerSawChat: "From what you've said, today is a lower day.",
   offerChange: "I'd keep your main lift at its weight and make the rest of today lighter: fewer sets, same weights, stopping with 3 reps in the tank. Only today changes.",
   offerVerb: 'make today lighter',

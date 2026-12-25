@@ -101,6 +101,25 @@ final class ZoneClock {
         return all;
     }
 
+    /** Everything counted so far as one line, for a watch app closed mid-workout (23 Dec 2026), and read back. */
+    String text() {
+        StringBuilder b = new StringBuilder();
+        for (long m : ms) b.append(m).append(',');
+        b.append(lastZone).append(',').append(lastAt).append(',').append(pausedAt).append(',').append(sum).append(',').append(count).append(',').append(max);
+        for (long[] p : pauses) b.append(',').append(p[0]).append(',').append(p[1]);
+        return b.toString();
+    }
+
+    void restore(String text) {
+        reset();
+        if (text == null || text.isEmpty()) return;
+        String[] v = text.split(",");
+        for (int i = 0; i < 5; i++) ms[i] = Long.parseLong(v[i]);
+        lastZone = Integer.parseInt(v[5]); lastAt = Long.parseLong(v[6]); pausedAt = Long.parseLong(v[7]);
+        sum = Long.parseLong(v[8]); count = Integer.parseInt(v[9]); max = Integer.parseInt(v[10]);
+        for (int i = 11; i + 1 < v.length; i += 2) pauses.add(new long[] { Long.parseLong(v[i]), Long.parseLong(v[i + 1]) });
+    }
+
     int readings() { return count; }
     int maxBpm() { return max; }
     /** The average of the readings that counted, or 0 with none. */

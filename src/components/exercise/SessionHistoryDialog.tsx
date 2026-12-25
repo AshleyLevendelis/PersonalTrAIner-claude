@@ -178,7 +178,11 @@ export function SessionHistoryDialog({
         ) : loadFailed ? (
           <p className="text-sm text-destructive">Couldn't load session history — try again.</p>
         ) : entries.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No completed sessions yet.</p>
+          <div className="space-y-2">
+            {/* The only session deleted leaves an empty list, and its Undo with it unless it is drawn here too (23 Dec 2026). */}
+            {noteLine}
+            <p className="text-sm text-muted-foreground">No completed sessions yet.</p>
+          </div>
         ) : (
           <div className="space-y-2">
             {note && !entries.some(e => e.sessionId === note.sessionId) && noteLine}

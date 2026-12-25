@@ -385,9 +385,9 @@ console.log('\n7. WHICH DAY IT IS')
     check('...from the same clock every write uses', /hour: nowForToday\.getHours\(\)/.test(chat))
     check('...and "done" is the session status, not the set count',
       /finished: activeSession\.status === 'finished'/.test(chat))
-    check('one walk of the week finds the next session, shared with the opener',
+    check('one walk of the week finds the next session',
       (chat.match(/const nextSessionAfterToday =/g) ?? []).length === 1 &&
-      (chat.match(/nextSessionAfterToday\(\)/g) ?? []).length >= 2)
+      (chat.match(/nextSessionAfterToday\(\)/g) ?? []).length >= 1)
   }
 }
 

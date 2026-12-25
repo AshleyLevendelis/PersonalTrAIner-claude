@@ -529,6 +529,40 @@ export async function saveAllOrNothing(profileId: string, weeks: readonly Mesocy
 }
 
 /**
+ * THE WEEKS AHEAD AS THE SWEEP BELOW WILL WRITE THEM, nothing saved. One reader for the sweep and for the coach's note after
+ * a session (coach-app.ts): "87.5kg next time" was said a moment before the sweep made the next card 90.
+ */
+export async function forecastFrom(params: {
+  profileId: string; profile: UserProfile; mesocycle: MesocycleWeek[]; planCreatedAt: string; today: string; throughDate: string; now: Date
+  redFlagDates?: readonly string[]
+  /** A lift's sessions, on his own dates, circuits out: it must THROW on a failed read. */
+  historyOf: (name: string) => Promise<ExerciseHistorySession[]>
+}): Promise<ReforecastPlan> {
+  const { profileId, profile, mesocycle, planCreatedAt, today, throughDate, now, redFlagDates } = params
+  const { getActiveMesocycleWeek } = await import('./calculations')
+  const liveWeek = getActiveMesocycleWeek(planCreatedAt, now, mesocycle.length)
+  const histories = new Map<string, ExerciseHistorySession[]>()
+  for (const name of liftsAhead(mesocycle, liveWeek)) {
+    histories.set(name, await params.historyOf(name))
+  }
+  // A MAIN LIFT WITH THE BLOCK'S BUILD-UP IS RE-ANCHORED BY ITS OWN SESSION (his 12 Dec "Go with the build-up in the
+  // session"; calibration-ramp.ts), so it is left to that road, read as the block-start offer read it (ramp-done.ts): a
+  // lift the build-up stands down for (a break, a joint flagged since, pregnancy, a profile not read) follows the log here.
+  const owned = new Set<string>()
+  const live = mesocycle.find(w => w.week_number === liveWeek)
+  const blockStart = live ? mesocycle.find(w => w.block_number === live.block_number && w.week_in_block === 1) : undefined
+  if (blockStart && blockStart.days.some(d => d.exercises.some(e => e.calibration_ramp === 'block'))) {
+    const { realRampDayReads, readBlockRampDays, blockRampTakesOffersPlace } = await import('./ramp-done')
+    const reads = realRampDayReads(profileId)
+    const rampDays = await readBlockRampDays(profileId, mesocycle, planCreatedAt, today, { throughToday: true })
+    for (const day of blockStart.days) for (const ex of day.exercises) {
+      if (ex.calibration_ramp === 'block' && await blockRampTakesOffersPlace(reads, profile, ex, day.day, rampDays, today)) owned.add(ex.name)
+    }
+  }
+  return planReforecast({ mesocycle, profile, planCreatedAt, liveWeek, today, throughDate, historyFor: n => histories.get(n) ?? [], skip: n => owned.has(n), redFlagDates })
+}
+
+/**
  * THE SWEEP (App, after a log lands, the day turns or the plan is read): reads each lift's log (strictly: a failed read
  * writes nothing), plans the re-forecast, saves the weeks it wrote ALL OR NOTHING, and hands back the line. Nothing when
  * nothing moved, or when the plan moved under it while reading. A save that fails is said (FailedReforecast).
@@ -558,28 +592,11 @@ export async function applyReforecast(params: {
   // The day before, as a LOCAL calendar date (test:local-dates): today is the app's local date.
   const throughDate = params.todayFinished || await finishedToday(profileId, today) ? today : addDays(today, -1)
   const { getActiveMesocycleWeek } = await import('./calculations')
+  const liveWeek = getActiveMesocycleWeek(planCreatedAt, now, mesocycle.length)
   const { getExerciseHistory } = await import('./exercise-history')
   const { getExerciseId } = await import('./exercise-db')
-  const liveWeek = getActiveMesocycleWeek(planCreatedAt, now, mesocycle.length)
-  const histories = new Map<string, ExerciseHistorySession[]>()
-  for (const name of liftsAhead(mesocycle, liveWeek)) {
-    histories.set(name, await getExerciseHistory(profileId, getExerciseId(name), 60, { strict: true, localDates: true, progression: true }))
-  }
-  // A MAIN LIFT WITH THE BLOCK'S BUILD-UP IS RE-ANCHORED BY ITS OWN SESSION (his 12 Dec "Go with the build-up in the
-  // session"; calibration-ramp.ts), so it is left to that road, read as the block-start offer read it (ramp-done.ts): a
-  // lift the build-up stands down for (a break, a joint flagged since, pregnancy, a profile not read) follows the log here.
-  const owned = new Set<string>()
-  const live = mesocycle.find(w => w.week_number === liveWeek)
-  const blockStart = live ? mesocycle.find(w => w.block_number === live.block_number && w.week_in_block === 1) : undefined
-  if (blockStart && blockStart.days.some(d => d.exercises.some(e => e.calibration_ramp === 'block'))) {
-    const { realRampDayReads, readBlockRampDays, blockRampTakesOffersPlace } = await import('./ramp-done')
-    const reads = realRampDayReads(profileId)
-    const rampDays = await readBlockRampDays(profileId, mesocycle, planCreatedAt, today, { throughToday: true })
-    for (const day of blockStart.days) for (const ex of day.exercises) {
-      if (ex.calibration_ramp === 'block' && await blockRampTakesOffersPlace(reads, profile, ex, day.day, rampDays, today)) owned.add(ex.name)
-    }
-  }
-  const plan = await planReforecast({ mesocycle, profile, planCreatedAt, liveWeek, today, throughDate, historyFor: n => histories.get(n) ?? [], skip: n => owned.has(n), redFlagDates })
+  const plan = await forecastFrom({ profileId, profile, mesocycle, planCreatedAt, today, throughDate, now, redFlagDates,
+    historyOf: name => getExerciseHistory(profileId, getExerciseId(name), 60, { strict: true, localDates: true, progression: true }) })
   const line = reforecastLine(plan.moves)
   if (!line || plan.changedWeeks.length === 0) return null
   // The plan as read is the plan written over: an edit landed while the log was read is never overwritten.

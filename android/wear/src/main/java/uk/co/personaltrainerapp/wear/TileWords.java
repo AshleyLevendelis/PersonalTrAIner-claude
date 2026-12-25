@@ -16,6 +16,18 @@ final class TileWords {
         return new String[] { "TODAY", "Rest day", "Nothing planned" };
     }
 
+    /**
+     * ...as the day really stands (23 Dec 2026): a workout in progress first (a tap goes back to it, never a second
+     * start), a session already done never "Tap to start", and his circuit named on a day that is only that.
+     */
+    static String[] today(String sessionDate, String today, String title, int exercises, String cardio, String circuit, boolean done, String inProgress) {
+        if (inProgress != null) return new String[] { "IN PROGRESS", inProgress.isEmpty() ? "Your session" : inProgress, "Tap to open" };
+        String[] w = today(sessionDate, today, title, exercises, cardio);
+        if (sessionDate == null || !sessionDate.equals(today)) return w;
+        if (exercises > 0) return done ? new String[] { w[0], w[1], "Session done" } : w;
+        return circuit != null ? new String[] { "TODAY", circuit, "Tap to open" } : w;
+    }
+
     /** The timer tile: the phone's timer as it stands ("WORK", "Round 3 of 8"), else "Timers" and how to start one. */
     static String[] timer(PhoneTimer.State s, long now) {
         if (!PhoneTimer.live(s)) return new String[] { "TIMERS", "Start a timer", "Rounds, countdowns, stopwatch" };

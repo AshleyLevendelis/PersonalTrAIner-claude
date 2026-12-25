@@ -218,7 +218,7 @@ async function main() {
 
     const auth = strip(read('src/lib/auth.ts'))
     const signOut = auth.slice(auth.indexOf('export async function signOutOfThisPhone'), auth.indexOf('export async function signOutOfThisPhone') + 900)
-    const cleared = signOut.indexOf('clearThisPhone()'), told = signOut.indexOf('await tellWatchSignedOut()'), refused = signOut.indexOf('if (error) return')
+    const cleared = signOut.indexOf('clearThisPhone()'), told = signOut.indexOf('await tellWatchSignedOut()'), refused = signOut.search(/if \(error\) \{[^}]*return \{ ok: false/)
     check('a sign-out that went through tells the watch, awaited, after this phone is cleared; a refused one does not', refused > 0 && cleared > refused && told > cleared, { refused, cleared, told })
     check('...told within 1.5 s at most, never failing the sign-out', /export async function tellWatchSignedOut\(waitMs = 1500\)[\s\S]*?clearWatchOnSignOut\(\)\)\.catch\(\(\) => false\)[\s\S]*?Promise\.race\(\[told, new Promise\(r => setTimeout\(r, waitMs\)\)\]\)/.test(auth))
     const sw = auth.slice(auth.indexOf('export async function switchAccountOnThisPhone'), auth.indexOf('export async function switchAccountOnThisPhone') + 300)
@@ -235,14 +235,14 @@ async function main() {
     check('the watch reads a note, on either road, before it would save it as a plan', wipe > 0 && save > wipe && /Protocol\.ACCOUNT_PATH\.equals\(path\)/.test(listener))
     const branch = listener.slice(wipe, save)
     check('...a sign-out wipes the plan, and ends a running workout only when nobody is signed in after it',
-      /boolean nobody = PhoneLink\.onAccountNote\(this, json\);/.test(branch) && /if \(nobody && WorkoutService\.LIVE\.running\) WorkoutService\.end\(this\);/.test(branch) && /TodayStore\.clearAll\(this\);(?:\s*TimerService\.resync\(\);)?\s*continue;/.test(branch), branch)
+      /boolean nobody = PhoneLink\.onAccountNote\(this, json\);/.test(branch) && /if \(nobody && WorkoutService\.LIVE\.running\) \{[^}]*WorkoutService\.end\(this\); \}/.test(branch) && /TodayStore\.clearAll\(this\);(?:\s*TimerService\.resync\(\);)?\s*continue;/.test(branch), branch)
     check('...a sign-in note on the account road is taken, never saved as a plan', (() => { const b = listener.slice(listener.indexOf('if (!today) {'), listener.indexOf('TodayStore.save(this, json);')); return /PhoneLink\.onSignedInNote\(this, json\)/.test(b) && /continue;\s*\}\s*$/.test(b) && !/TodayStore\.save\(/.test(b) })())
     check('...and a plan alone no longer means someone is signed in', !/PhoneLink\.signedIn\(this\);\s*TodayStore\.save/.test(listener))
     const store = strip(read(W + 'TodayStore.java'))
     check('wiping the plan clears everything the watch kept for him, at once', /static void clearAll\(Context c\) \{ prefs\(c\)\.edit\(\)\.clear\(\)\.commit\(\); \}/.test(store))
     const link = strip(read(W + 'PhoneLink.java'))
     check('every event is stamped with the account, and nothing is kept (send says no) when nobody is signed in',
-      /static boolean send\(Context c, JSONObject event\) \{\s*Context app = c\.getApplicationContext\(\);\s*String tag = account\(app\)\.tag;\s*if \(tag == null\) return false;/.test(link) && /event\.put\("account", WatchSync\.stampFor\(event\.optString\("account", null\), event\.optString\("type"\), event\.optString\("date", null\),\s*WatchSync\.stampOf\(today\), TodayStore\.dateOf\(today\), tag\)\);/.test(link))
+      /static boolean send\(Context c, JSONObject event, boolean kept\) \{\s*Context app = c\.getApplicationContext\(\);\s*String tag = account\(app\)\.tag;\s*if \(tag == null\) return false;/.test(link) && /event\.put\("account", WatchSync\.stampFor\(event\.optString\("account", null\), event\.optString\("type"\), event\.optString\("date", null\),\s*WatchSync\.stampOf\(today\), TodayStore\.dateOf\(today\), tag\)\);/.test(link))
     check('...and after a sign-out, what waited goes unless it is stamped with whoever is signed in now, or is one of his sets stamped with its own profile (W9)',
       /if \(Protocol\.signedOut\(json\)\) keepOnly\(app, next\.tag\);/.test(link) && /if \(WatchSync\.keepAfterSignOut\(o\.optString\("type"\), o\.optString\("account", null\), tag\)\) kept\.put\(raw\);/.test(link))
   }

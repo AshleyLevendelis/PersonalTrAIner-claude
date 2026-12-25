@@ -80,6 +80,8 @@
             <intent-filter>
                 <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
             </intent-filter>
+            <!-- What the watch shows while he chooses tiles: the tile itself, drawn. -->
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tile_today_preview" />
         </service>
         <service
             android:name=".TimerTile"
@@ -89,6 +91,8 @@
             <intent-filter>
                 <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
             </intent-filter>
+            <!-- What the watch shows while he chooses tiles: the tile itself, drawn. -->
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/tile_timer_preview" />
         </service>
 
         <!-- Today's session, written by the phone app (path /pt/today). -->

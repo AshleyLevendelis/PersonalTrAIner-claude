@@ -21,7 +21,6 @@ import { readProgression, progressionFactLine, bestOption, type LiftSession, typ
 import { stallMessage, stallChips, stallDrag, stallBrief, type OptionKey as WordsOptionKey } from '../src/lib/stall-words'
 import { stuckLiftReads, weekKindOf } from '../src/lib/progression-reads'
 import { patternAheadOf } from '../src/lib/days-ahead'
-import { coachMessage, coachMessageChips } from '../src/lib/coach-voice'
 import { planPromiseReason, detectFuturePlanPromise, detectInventedScheme, detectPlanPromise } from '../supabase/functions/_shared/plan-promise'
 import { withoutBroScience, broScienceIn, unaskedMainLiftSwap, withoutSettingOffer, offeredSettingThatIsOnOrAbsent } from '../supabase/functions/chat-gemini/bro-science'
 import { checkCoachLine } from '../supabase/functions/_shared/reminder-writer'
@@ -98,16 +97,8 @@ console.log('\n1. What the app can do about a lift that has not moved')
   const loadingReads = stuckLiftReads({ sets: logs, prescribed, today: '2026-12-01', weekKind: 'loading', mainLift: () => true, lifter: { experience: 'intermediate', flaggedJoints: [], otherInjury: false, pregnant: false } })
   const pat = patternAheadOf({ stuck: [{ name: 'Trap Bar Deadlift', weightKg: 95, reps: 8, sessions: 3 }], reads: loadingReads, tooHard: null, protein: null })
   check('a loading week: the stuck lift, carrying its option and the plan\'s own top of range (12)', pat?.kind === 'stuck_lift' && pat.option === 'tell_effort' && pat.lighter === '92.5kg' && pat.repsTop === 12, pat)
-  check('...and the About right message names that 12', /reaches 12 reps/.test(coachMessage('pattern_spotted', { name: 'Ashley', pattern: { ...(pat as object), option: 'add_a_rep' } as never })))
-  const msg = coachMessage('pattern_spotted', { name: 'Ashley', pattern: pat as never })
-  check('the message says the finding and the option, and ends on its question', /^Hey Ashley, Trap Bar Deadlift has been at 95kg for 3 sessions\. If it's felt easy, tell me and the next session starts about 10% heavier to find your real weight\. How has it felt\?$/.test(msg), msg)
   const TEASER = /there's a fix|want (?:a|the) fix|want it\?|want a hand/i
-  const allMsgs = (['tell_effort', 'add_a_rep', 'step_down'] as const).map(option => coachMessage('pattern_spotted', { name: 'Ashley', pattern: { kind: 'stuck_lift', lift: 'Trap Bar Deadlift', weight: '95kg', sessions: 3, option, repsTop: 10, lighter: '92.5kg' } }))
-  check('no option\'s message is a teaser, and each names what to do', allMsgs.every(m => !TEASER.test(m)) && /10% heavier/.test(allMsgs[0]) && /reaches 10 reps/.test(allMsgs[1]) && /Dropping to 92\.5kg/.test(allMsgs[2]), allMsgs)
-  check('every option\'s message ends on a question its buttons answer', allMsgs.every(m => m.endsWith('?')))
-  check('the buttons are answers, each reaching a real tool', JSON.stringify(coachMessageChips('pattern_spotted', { pattern: { kind: 'stuck_lift', option: 'step_down', lighter: '92.5kg' } as never })) === '["Drop it to 92.5kg","Keep it as it is"]'
-    && JSON.stringify(stallChips('tell_effort')) === '["It\'s felt easy","About right","It\'s been hard"]')
-  check('the low-protein message says the fix too', !TEASER.test(coachMessage('pattern_spotted', { name: 'A', pattern: { kind: 'low_protein', days: 3 } })) && /protein snack/.test(coachMessage('pattern_spotted', { name: 'A', pattern: { kind: 'low_protein', days: 3 } })))
+  check('the buttons are answers, each reaching a real tool', JSON.stringify(stallChips('tell_effort')) === '["It\'s felt easy","About right","It\'s been hard"]')
   check('the week review\'s drag says its fix', !TEASER.test(stallDrag({ lift: 'X', weight: '95kg' })) && /10% heavier/.test(stallDrag({ lift: 'X', weight: '95kg' })))
   check('the server\'s copies say the same, word for word', read('supabase/functions/_shared/progression-options.ts').includes(read('src/lib/progression-options.ts')) && read('supabase/functions/_shared/stall-words.ts').includes(read('src/lib/stall-words.ts')))
   // The two OptionKey unions are one: each must accept the other's every key (a compile error here otherwise).
@@ -115,7 +106,8 @@ console.log('\n1. What the app can do about a lift that has not moved')
   check('the options and the messages name the same four options', back.length === 4 && read('src/lib/stall-words.ts').includes("export type OptionKey = 'tell_effort' | 'add_a_rep' | 'step_down' | 'swap'") && read('src/lib/progression-options.ts').includes("export type OptionKey = 'tell_effort' | 'add_a_rep' | 'step_down' | 'swap'"))
   const brief = stallBrief({ lift: 'Trap Bar Deadlift', weight: '95kg', sessions: 3, option: 'tell_effort' })
   check('the coach writing the reach-out is told the fix and that nothing else exists', /in the SAME message/.test(brief) && /no rep cycle/.test(brief) && /Never hold the fix back/.test(brief))
-  const rules = { fixed: msg, partOfDay: 'afternoon' as const, trainedToday: false, mustOpenHey: true, training: { extra: ['Trap Bar Deadlift'] } }
+  const msg = 'Trap Bar Deadlift has been at 95kg for 3 sessions. If it has felt easy, tell me and the next session starts about 10% heavier to find your real weight.'
+  const rules = { fixed: msg, partOfDay: 'afternoon' as const, trainedToday: false, training: { extra: ['Trap Bar Deadlift'] } }
   check('a coach-written teaser is refused', !checkCoachLine("Hey Ashley, Trap Bar Deadlift has sat at 95kg for 3 sessions. Normal, and there's a fix. Want it?", rules).ok)
   check('...and so is a promise for next week (numbers it was given, so only the promise can refuse it)', !checkCoachLine("Hey Ashley, Trap Bar Deadlift has held at 95kg for 3 sessions, so next week we'll lock it in and run a new cycle.", rules).ok)
   check('...while the finding with its option passes', checkCoachLine("Hey Ashley, Trap Bar Deadlift has held at 95kg for 3 sessions. If it's felt easy, tell me and the next one starts 10% heavier. How has it felt?", rules).ok)
@@ -188,7 +180,6 @@ console.log('\n5. Wired where it speaks')
   const chat = strip('src/components/ChatAssistant.tsx')
   check('the chat sends the stuck lift read against the plan, and his main lifts', /progression: stuckReads\.map\(progressionFactLine\)/.test(chat) && /main_lifts:/.test(chat))
   check('Home sends the reach-out the read, with the plan week\'s kind', /reads: stuckLiftReads\(\{/.test(strip('src/lib/dashboard-data.ts')) && /weekKind: weekKindOf\(liveWeekData\)/.test(strip('src/lib/dashboard-data.ts')))
-  check('the reach-out\'s fixed sentence is the options\' own', /if \(p\.kind === 'stuck_lift'\) return stallMessage\(hey, p\)/.test(strip('src/lib/coach-voice.ts')) && /if \(p\.kind === 'stuck_lift'\) return stallMessage\(hey, p\)/.test(strip('supabase/functions/_shared/coach-moments.ts')))
 }
 
 console.log('\n6. When he means: "tomorrow morning" is never "start now"')

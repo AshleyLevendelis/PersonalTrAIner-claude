@@ -187,8 +187,8 @@ async function appWindows() {
   return all.filter(w => { try { return new URL(w.url).origin === self.location.origin } catch { return false } })
 }
 
-function tellWindows(windows, messageId) {
-  for (const w of windows) { try { w.postMessage({ type: 'coach-message', messageId: messageId || null }) } catch { /* gone */ } }
+function tellWindows(windows, messageId, tapped) {
+  for (const w of windows) { try { w.postMessage({ type: 'coach-message', messageId: messageId || null, ...(tapped ? { tapped: true } : {}) }) } catch { /* gone */ } }
 }
 
 self.addEventListener('push', event => {
@@ -227,9 +227,11 @@ self.addEventListener('notificationclick', event => {
       if ('navigate' in w) await w.navigate(target).catch(() => {})
       // The window was open in the background: tell it to read the chat again,
       // so the message she tapped is there when it comes forward.
-      tellWindows([w], d.messageId)
+      // A tap is an answer (22 Dec 2026): the app marks the message tapped.
+      tellWindows([w], d.messageId, true)
       return
     }
-    await self.clients.openWindow(target)
+    // A cold start has nobody to tell yet, so the message rides on the address (notification-tap.ts).
+    await self.clients.openWindow(d.messageId ? target.replace('/#', `/?coach_tap=${encodeURIComponent(d.messageId)}#`) : target)
   })())
 })

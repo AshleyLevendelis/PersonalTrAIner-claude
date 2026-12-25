@@ -139,9 +139,9 @@ const resolvedCell = resolveTodaysWorkout({ movedTo: null, session: borrowedDay 
 check('2j. MUST 3: the tab\'s resolution: a borrowed day, nothing on a move\'s origin, the cell\'s session over the plan', resolvedBorrow === borrowedDay && resolvedMove === undefined && resolvedCell === borrowedDay)
 const ownLogs = [...LOGS, set('Dumbbell Shrug', 4, 40, 10), set('Hammer Curl', 1, 14, 12)]
 const own = withToday({ logs: ownLogs, own: [{ name: 'Arms finisher', summary: '2 exercises · 2 sets', lifts: [{ exerciseId: idOf('Dumbbell Shrug'), name: 'Dumbbell Shrug', setNumbers: [4] }, { exerciseId: idOf('Hammer Curl'), name: 'Hammer Curl', setNumbers: [1] }], cardio: [] }] })
-check('2k. MUST 4 / S6: each lift line is the plan\'s sets; the summary count is the SCREEN\'s and says it includes his own workout\'s; own block apart',
+check('2k. MUST 4 / S6: each lift line is the plan\'s sets; the summary count is the SCREEN\'s, the plan\'s sets only (23 Dec 2026); own block apart',
   lineOf(own, '- Dumbbell Shrug').includes('done 3:') && / · 1 more than planned$/.test(lineOf(own, '- Dumbbell Shrug')) && !/Hammer Curl: unplanned/.test(own)
-  && /planned sets 16 of 16 done, 6 more than planned \(as his session summary counts it, his own workout's 2 sets included\)$/.test(lineOf(own, '- finished'))
+  && /planned sets 16 of 16 done, 4 more than planned$/.test(lineOf(own, '- finished'))
   && /- HIS OWN WORKOUT "Arms finisher" \(not the plan's\): 2 exercises · 2 sets/.test(own), own.slice(0, 900))
 const ownTime = withToday({ card: null, logs: [...LOGS, set('Hammer Curl', 1, 14, 12, { completed_at: new Date(Date.UTC(2026, 11, 4, 12, 0)).toISOString() })], own: [{ name: '', summary: '1 exercise · 1 set', lifts: [{ exerciseId: idOf('Hammer Curl'), name: 'Hammer Curl', setNumbers: [1] }], cardio: [] }] })
 check('2l. MUST 4: an own-workout set two hours later is not in the session\'s time', /· 60 min from his start to his last set ·/.test(ownTime), lineOf(ownTime, '- finished'))
@@ -205,7 +205,7 @@ const review = strip(readFileSync(join(ROOT, 'src/lib/session-review.ts'), 'utf8
 const chat = strip(readFileSync(join(ROOT, 'src/components/ChatAssistant.tsx'), 'utf8'))
 const panel = strip(readFileSync(join(ROOT, 'src/components/exercise/TodayPanel.tsx'), 'utf8'))
 const fn = readFileSync(join(ROOT, 'supabase/functions/chat-gemini/index.ts'), 'utf8')
-check('4a. counts: the SCREEN\'s input (every set that day, as TodayPanel\'s shownSummary reads them): the card re-read, else computeSessionSummary', /summaryAsItStands\(d\.card\.summary, d\.logs, planned, prep\)/.test(review) && /computeSessionSummary\(d\.logs, planned, '', '', prep\)/.test(review))
+check('4a. counts: the SCREEN\'s input (the plan\'s sets, as TodayPanel\'s summary reads them): the card re-read, else computeSessionSummary', /summaryAsItStands\(d\.card\.summary, logs, planned, prep\)/.test(review) && /computeSessionSummary\(logs, planned, '', '', prep\)/.test(review))
 check('4b. time: the card\'s, else honestSessionMinutes over the plan sets (never a message time)', /d\.card\.summary\.durationMinutes/.test(review) && /honestSessionMinutes\(null, d\.startedAtIso, null, logs\.map\(l => l\.completed_at\)\)/.test(review))
 check('4c. bests in the phrasebook\'s units, from his logs (getPRBaseline + computeSessionPRs)', /bestFor\(p\.exerciseName, readingFor\(p\.result\)\)/.test(review) && /isPRCacheLoaded\(id\) \? computeSessionPRs\(getPRBaseline\(id, date\), logs\) : null/.test(chat))
 check('4d. ONE resolution of today\'s workout and ONE summary-rows rule: the Exercise tab calls both from here',

@@ -66,7 +66,8 @@ let loads = 0
 const db = expr => ev(`(() => { const d = window.__fakeDb; return ${expr} })()`)
 // Every column as stored, but created_at: the harness's fake database fills it on insert (the real one does too), and
 // the fixture's seeded row was written without one. Every other value must come back exactly.
-const stored = id => db(`(() => { const canon = r => Object.fromEntries(Object.keys(r).filter(k => k !== 'created_at').sort().map(k => [k, r[k]])); return JSON.stringify({ s: (d.workout_sessions ?? []).filter(r => r.id === ${J(id)}).map(canon), x: (d.exercise_set_logs ?? []).filter(r => r.session_id === ${J(id)}).sort((a, b) => String(a.id).localeCompare(String(b.id))).map(canon) }) })()`)
+// A set has no `date` of its own in the real table (its day is its session's), so the page's own rows' copy is left out.
+const stored = id => db(`(() => { const canon = r => Object.fromEntries(Object.keys(r).filter(k => k !== 'created_at').sort().filter(k => k !== 'date' || !('session_id' in r)).map(k => [k, r[k]])); return JSON.stringify({ s: (d.workout_sessions ?? []).filter(r => r.id === ${J(id)}).map(canon), x: (d.exercise_set_logs ?? []).filter(r => r.session_id === ${J(id)}).sort((a, b) => String(a.id).localeCompare(String(b.id))).map(canon) }) })()`)
 const sessionRows = id => db(`(d.workout_sessions ?? []).filter(r => r.id === ${J(id)}).length`)
 const setRows = id => db(`(d.exercise_set_logs ?? []).filter(r => r.session_id === ${J(id)}).length`)
 const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

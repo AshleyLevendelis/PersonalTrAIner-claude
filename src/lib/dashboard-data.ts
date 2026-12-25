@@ -16,7 +16,7 @@ import { getRecentLogs, getRecentCardioLogs } from './daily-tracking'
 import { effortForRpe, effortLabel } from './cardio-effort'
 import { getCardioLogsForDateMerged } from './cardio-log-store'
 import { sessionSetCount } from './session-count'
-import { ownSetsOn } from './own-workout'
+import { isPlanSet, withOwnMarks } from './own-day'
 import { getWeighInPicture, getEarliestWeightKg } from './nutrition-targets'
 import { getTotalForDate as getWaterTotalForDate } from './water-store'
 import { getPRCache, getRecordsBeaten, refreshPRCacheFromDB, type PRMetric, type RecordBeaten } from './pr-engine'
@@ -221,6 +221,8 @@ export interface RecentPR {
   hold?: true
   /** How its kilos are counted (" per hand"), when not a whole load: the unit travels with the number (22 Dec 2026). */
   unit?: string
+  /** The record it beat, in the same units (for `setReps`, the heaviest weight before it). */
+  previous?: number
   date: string
 }
 
@@ -251,7 +253,7 @@ export function pickRecentPRs(beaten: RecordBeaten[], todayStr: string): RecentP
       Number(b.metric !== 'reps') - Number(a.metric !== 'reps')
       || gain(b) - gain(a)
       || b.date.localeCompare(a.date))
-    .map(r => ({ exerciseName: r.exerciseName, metric: r.metric, value: r.value, ...(r.setReps ? { setReps: r.setReps } : {}), ...(r.metric === 'reps' && isTimedHold(r.exerciseName) ? { hold: true as const } : {}), ...(r.metric === 'load' && loadUnitWords(r.exerciseName) ? { unit: loadUnitWords(r.exerciseName) } : {}), date: r.date }))
+    .map(r => ({ exerciseName: r.exerciseName, metric: r.metric, value: r.value, previous: r.previous, ...(r.setReps ? { setReps: r.setReps } : {}), ...(r.metric === 'reps' && isTimedHold(r.exerciseName) ? { hold: true as const } : {}), ...(r.metric === 'load' && loadUnitWords(r.exerciseName) ? { unit: loadUnitWords(r.exerciseName) } : {}), date: r.date }))
 }
 
 export interface WeightSeriesPoint {
@@ -464,11 +466,10 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
 
   // ---- Today's session status --------------------------------------------
   // A circuit's weighted stations are its score's, never the plan's session (daily-tracking.ts workingLogs, the same rule).
-  const nonWarmupToday = todayLogs.filter(l => !l.is_warmup && !l.circuit)
+  const nonWarmupToday = withOwnMarks(profileId, todayLogs).filter(l => !l.is_warmup && !l.circuit)
   // HIS OWN WORKOUT IS NOT THE PLAN'S SESSION (22 Dec 2026): one set of it turned Home's "Start" into "Continue session ·
   // 0 of 20 sets" while Exercise still said Start. On a rest day it stays a session trained (nonWarmupToday, below).
-  const ownSets = ownSetsOn(profileId, todayStr)
-  const planToday = nonWarmupToday.filter(l => !ownSets.has(`${l.exercise_id ?? ''}#${l.set_number}`))
+  const planToday = nonWarmupToday.filter(isPlanSet)
   // ONE COUNT, movement prep out (sessionSetCount): with it in, 20 of 20 sets never read as every set done.
   const planCount = sessionSetCount(todayWorkoutDay, planToday)
   // A day with no exercises but a PRESCRIBED ACTIVITY (the starting-out walk) is a session.

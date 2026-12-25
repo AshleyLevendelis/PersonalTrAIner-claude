@@ -2,10 +2,11 @@
 // THE READINESS CHECK-IN ON THE REAL APP (his 15 Dec 2026 "When signs look off"; docs/plans/readiness-checkin.md).
 //
 // Boots the whole app (app-boot.html) with ?session-day (today, the anchor's Wednesday, is a training day, week 2) and
-// ?run-down (four sessions in the last seven days, the last two rated 9 and 10). At 390x844:
-//   A. Exercise asks: why, four one-tap questions, Something hurts, Skip; nothing saved
-//   B. two worst answers: the offer, Apply saves today lighter (main lift kept, RPE 7), Undo puts it back
-//   C. answered today: not asked again;  D. one bad answer: train as planned, nothing saved
+// ?run-down (four sessions in the last seven days, the last two rated 9 and 10). At 390x844 unless said:
+//   A. one line and three buttons under Start session (his 24 Dec 2026 "I dont like this big wall of questioning"), also at
+//      360 px and with 20 px text;  B. "A bit flat": the offer in its place, the list behind Details, Apply saves today
+//      lighter (main lift kept, RPE 7), Undo puts it back
+//   C. answered today: not asked again;  D. "Good", "Keep it as planned" and starting without answering
 //   E. "Something hurts" opens the app's one pain triage; sharp names a professional and changes nothing
 //   F. no signs: never asked;  G. paused: never asked
 //   H. the coach's propose_readiness_lighter (the model's turn stubbed at the fetch boundary): the same words, Apply
@@ -77,80 +78,120 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     return realFetch(url, init)
   }
 ` })
-const tapAnswer = (q, v) => tap(`[data-testid="readiness-q-${q}"] [data-answer="${v}"]`)
+const STRIP = '[data-testid="readiness-strip"]', OFFER = '[data-testid="readiness-offer"]'
+const record = () => ev(`(() => { const k = Object.keys(localStorage).find(k => k.startsWith('fitplan_readiness_today')); return k ? JSON.parse(localStorage.getItem(k)) : null })()`)
+let font = 0
+const size = async (w, h, f) => {
+  font = f
+  await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true })
+  await ev(`document.documentElement.style.fontSize = '${f ? `${f}px` : ''}'`); await wait(400)
+}
+/** Every button of a row: its words, whether they are whole, its box. */
+const buttonsIn = sel => ev(`(() => { const start = document.querySelector('[data-testid="hero-start"]')?.getBoundingClientRect() ?? { left: 0, right: 0 }; return [...document.querySelectorAll(${JSON.stringify(sel)} + ' button')].filter(b => b.getClientRects().length).map(b => { const r = b.getBoundingClientRect(); const s = document.createRange(); s.selectNodeContents(b); const t = s.getBoundingClientRect(); return { words: b.innerText.trim(), top: Math.round(r.top), h: Math.round(r.height), whole: t.left >= r.left && t.right <= r.right && t.bottom <= r.bottom + 1, inside: r.left >= start.left - 1 && r.right <= start.right + 1, lines: s.getClientRects().length } }) })()`)
+const place = () => ev(`(() => { const s = document.querySelector('${STRIP}, ${OFFER}'), b = document.querySelector('[data-testid="hero-start"]'); if (!s || !b) return null; const r = s.getBoundingClientRect(), t = b.getBoundingClientRect(); let boxed = 0; for (let e = s; e && !e.contains(b); e = e.parentElement) { const c = getComputedStyle(e); if (parseFloat(c.borderTopWidth) > 0 || (c.backgroundColor !== 'rgba(0, 0, 0, 0)' && c.backgroundColor !== 'transparent')) boxed++ } return { gap: Math.round(r.top - t.bottom), h: Math.round(r.height), left: Math.round(r.left - t.left), boxed } })()`)
 
-console.log('\nA. Signs look off (two recent sessions rated 9 and 10): the check-in on Exercise')
+console.log('\nA. Signs look off (two recent sessions rated 9 and 10): one line and three buttons under Start session')
 await send('Page.navigate', { url: `http://127.0.0.1:${port}/.tour-harness/app-boot.html` }); await wait(500)
 await clearPhone()
 await open('&run-down')
-check('A1. the check-in is drawn', await until(() => has('[data-testid="readiness-card"]'), 20000))
-const intro = await text('[data-testid="readiness-intro"]')
-check('A2. it says why it is asking, in his terms', /your last few sessions were missed or felt like a 9 or 10/.test(intro), intro)
-check('A3. four questions, three one-tap answers each', await ev(`['sleep','energy','soreness','stress'].every(q => document.querySelectorAll('[data-testid="readiness-q-' + q + '"] [data-answer]').length === 3)`))
-check('A4. every answer is a 44px tap target', await ev(`[...document.querySelectorAll('[data-testid="readiness-card"] button')].every(b => b.getBoundingClientRect().height >= 44)`))
-check('A5. "Something hurts" and "Skip" are there', (await has('[data-testid="readiness-hurts"]')) && (await has('[data-testid="readiness-skip"]')))
-check('A6. nothing is saved by asking', (await savedToday())?.lightened !== true)
-await shoot('readiness-ask')
+check('A1. the strip is drawn', await until(() => has(STRIP), 20000))
+const line = await text('[data-testid="readiness-line"]')
+check('A2. a few kind words true to the sign, then the one question', line === 'Tough few sessions. How are you feeling today?', line)
+check('A3. nothing on Exercise asks about sleep, energy, soreness and stress in rows any more', !(await ev(`/soreness|very sore/i.test(document.body.innerText)`)))
+const asked = await place()
+check('A4. right under Start session, inside the session\'s card, in no box of its own', !!asked && asked.gap >= 4 && asked.gap <= 24 && asked.left === 0 && asked.boxed === 0, asked)
+for (const [w, h, f] of [[390, 844, 0], [360, 740, 0], [360, 740, 20]]) {
+  await size(w, h, f)
+  const row = await buttonsIn(STRIP), at = `${w} px${f ? `, ${f} px text` : ''}`
+  check(`A5. ${at}: Good, A bit flat, Something hurts, whole and on ONE row, each 44 px tall, and no Skip`, row.map(b => b.words).join() === 'Good,A bit flat,Something hurts' && row.every(b => b.whole && b.inside && b.h >= 44 && b.lines === 1 && b.top === row[0].top), row)
+  const p = await place()
+  check(`A6. ...and slim: under ${f ? 150 : 110} px`, !!p && p.h > 0 && p.h < (f ? 150 : 110), p)
+  await rectOf('[data-testid="hero-start"]'); await wait(200)
+  await shoot(`readiness-strip-${w}${f ? `-f${f}` : ''}`)
+}
+check('A7. nothing is saved by asking', (await savedToday())?.lightened !== true)
 
-console.log('\nB. Two worst answers: the offer, Apply, Undo')
-await tapAnswer('sleep', 'poor'); await tapAnswer('energy', 'low'); await tapAnswer('soreness', 'some'); await tapAnswer('stress', 'some')
-check('B1. the offer is drawn', await until(() => has('[data-testid="readiness-offer"]'), 15000))
-const offer = await text('[data-testid="readiness-offer"]')
-check('B2. it says what it saw and the change: main lift kept, fewer sets, 3 in the tank', /lower day/.test(offer) && /keep your main lift at its weight/.test(offer) && /3 reps in the tank/.test(offer), offer)
-check('B3. it lists the set changes and the effort cap', /→/.test(offer) && /RPE 7/.test(offer), offer)
-check('B4. two buttons: Lighter session / Train as planned', (await text('[data-testid="readiness-apply"]')) === 'Lighter session' && (await text('[data-testid="readiness-decline"]')) === 'Train as planned')
-check('B5. still nothing saved before the tap', (await savedToday())?.lightened !== true)
-await shoot('readiness-offer')
+console.log('\nB. "A bit flat": the offer in the same place, Apply, Undo')
+await tap('[data-testid="readiness-flat"]')
+check('B1. the offer is drawn, where the question was', await until(() => has(OFFER), 15000) && !(await has(STRIP)) && (await place())?.boxed === 0, await place())
+const offer = await text(OFFER)
+check('B2. what changes, in one plain line: same weights, fewer sets, 3 in the tank, today only', /Same weights, fewer sets, and stop with 3 reps in the tank\. Just today\./.test(offer), offer)
+check('B3. the list is behind Details', !(await has('[data-testid="readiness-lines"]')) && !/→/.test(offer), offer)
+for (const [w, h, f] of [[390, 844, 0], [360, 740, 0], [360, 740, 20]]) {
+  await size(w, h, f)
+  const row = (await buttonsIn(OFFER)).filter(b => b.words !== 'Details')
+  check(`B4. ${w} px${f ? `, ${f} px text` : ''}: Make it lighter and Keep it as planned, whole, 44 px tall`, row.map(b => b.words).join() === 'Make it lighter,Keep it as planned' && row.every(b => b.whole && b.inside && b.h >= 44), row)
+  await rectOf('[data-testid="hero-start"]'); await wait(200)
+  await shoot(`readiness-offer-${w}${f ? `-f${f}` : ''}`)
+}
+await tap('[data-testid="readiness-details"]')
+const list = await until(() => has('[data-testid="readiness-lines"]'), 5000) ? await text('[data-testid="readiness-lines"]') : ''
+check('B5. Details lists each lift\'s sets and the effort', /→/.test(list) && /RPE 7/.test(list), list)
+await shoot('readiness-offer-details')
+await size(390, 844, 0)
+check('B6. still nothing saved before the tap', (await savedToday())?.lightened !== true)
 const beforeApply = await savedToday()
 await tap('[data-testid="readiness-apply"]')
-check('B6. one line says so, with Undo', await until(async () => /lighter/i.test(await text('[data-testid="readiness-landed"]')) && has('[data-testid="readiness-undo"]'), 15000), await text('[data-testid="readiness-landed"]'))
+check('B7. one line says so, with Undo', await until(async () => /lighter/i.test(await text('[data-testid="readiness-landed"]')) && has('[data-testid="readiness-undo"]'), 15000), await text('[data-testid="readiness-landed"]'))
 const after = await savedToday()
-check("B7. today's saved session is lighter", after?.lightened === true, after)
+check("B8. today's saved session is lighter", after?.lightened === true, after)
 const main = after?.sets.find(s => s[0] === 'tier_1_primary')
 const before = beforeApply?.sets.find(s => s[0] === 'tier_1_primary')
 const rpeTop = x => Math.max(...[...String(x ?? '').matchAll(/\d+/g)].map(m => Number(m[0])), 0)
-check('B8. the main lift loses at most one set (never under 2), effort at RPE 7 or under', !!main && !!before && main[1] >= Math.min(2, before[1]) && main[1] >= before[1] - 1 && rpeTop(main[2]) <= 7, { before: beforeApply, after })
-check('B8b. every working exercise is at RPE 7 or under', (after?.sets ?? []).filter(s => s[0] !== 'tier_0_primer').every(s => rpeTop(s[2]) <= 7), after)
-check('B9. the session card says it was made lighter (its own Put the full session back)', await until(() => has('[data-testid="lighter-today-undo"]'), 8000))
+check('B9. the main lift loses at most one set (never under 2), effort at RPE 7 or under', !!main && !!before && main[1] >= Math.min(2, before[1]) && main[1] >= before[1] - 1 && rpeTop(main[2]) <= 7, { before: beforeApply, after })
+check('B9b. every working exercise is at RPE 7 or under', (after?.sets ?? []).filter(s => s[0] !== 'tier_0_primer').every(s => rpeTop(s[2]) <= 7), after)
+check('B10. the session card says it was made lighter (its own Put the full session back)', await until(() => has('[data-testid="lighter-today-undo"]'), 8000))
+await rectOf('[data-testid="hero-start"]'); await wait(200)
 await shoot('readiness-applied')
 await tap('[data-testid="readiness-undo"]')
-check('B10. Undo puts the full session back', await until(async () => (await savedToday())?.lightened === false, 15000), await savedToday())
+check('B11. Undo puts the full session back', await until(async () => (await savedToday())?.lightened === false, 15000), await savedToday())
 
 console.log('\nC. Answered today: not asked again')
 await open('&run-down')
-check('C1. the check-in is not drawn again today', !(await has('[data-testid="readiness-card"]')) && (await ev(`Object.keys(localStorage).some(k => k.startsWith('fitplan_readiness_today'))`)))
+const kept = await record()
+check('C1. the strip is not drawn again today, and the one answer is kept', !(await has(STRIP)) && kept?.feeling === 'flat' && kept?.outcome === 'undone', kept)
 
-console.log('\nD. One bad answer: train as planned')
+console.log('\nD. "Good", "Keep it as planned", and starting without answering')
 await clearPhone()
 await open('&run-down')
-await until(() => has('[data-testid="readiness-card"]'), 20000)
-await tapAnswer('sleep', 'poor'); await tapAnswer('energy', 'good'); await tapAnswer('soreness', 'none'); await tapAnswer('stress', 'low')
-check('D1. the answer is train as planned, with no offer', await until(async () => /Train as planned/.test(await text('[data-testid="readiness-answer"]')), 10000) && !(await has('[data-testid="readiness-offer"]')), await text('[data-testid="readiness-answer"]'))
-check('D2. nothing is saved', (await savedToday())?.lightened !== true)
+await until(() => has(STRIP), 20000)
+await tap('[data-testid="readiness-good"]')
+check('D1. Good: the strip goes, with nothing left to read or dismiss', await until(async () => (await record())?.feeling === 'good', 8000) && !(await ev(`!!document.querySelector('[data-testid^="readiness-"]')`)), await record())
+check('D2. nothing is saved to the plan', (await savedToday())?.lightened !== true)
+await clearPhone()
+await open('&run-down')
+await until(() => has(STRIP), 20000)
+await tap('[data-testid="readiness-flat"]'); await until(() => has(OFFER), 15000); await tap('[data-testid="readiness-decline"]')
+check('D3. Keep it as planned: the offer goes, the plan is untouched, and that is his answer', await until(async () => (await record())?.outcome === 'declined', 8000) && !(await has(OFFER)) && (await savedToday())?.lightened !== true, await record())
+await clearPhone()
+await open('&run-down')
+await until(() => has(STRIP), 20000)
+await tap('[data-testid="hero-start"]')
+check('D4. Start session without answering: the strip goes, and he is not asked again today', await until(async () => (await record())?.outcome === 'skipped', 10000) && !(await has(STRIP)), await record())
 
 console.log('\nE. "Something hurts" goes to the one pain triage')
 await clearPhone()
 await open('&run-down')
-await until(() => has('[data-testid="readiness-card"]'), 20000)
+await until(() => has(STRIP), 20000)
 await tap('[data-testid="readiness-hurts"]')
 check('E1. the pain questions open (niggle / a while / sharp)', await until(() => has('[data-testid="tight-hurt-kind"]'), 10000))
 await tap('[data-hurt="red_flag"]')
 check('E2. sharp, one-sided or worse names a professional', await until(async () => /physio/.test(await text('[data-testid="tight-red-flag"]')), 8000))
 await tap('[data-testid="tight-red-flag-ack"]')
 await wait(500)
-check('E3. ...and changes nothing', (await savedToday())?.lightened !== true && !(await has('[data-testid="readiness-card"]')))
+check('E3. ...and changes nothing', (await savedToday())?.lightened !== true && !(await has(STRIP)))
 
 console.log('\nF. No signs: never asked (not a daily question)')
 await clearPhone()
 await open('&all-trained')
 await wait(2000)
-check('F1. no check-in without a sign', !(await has('[data-testid="readiness-card"]')))
+check('F1. no check-in without a sign', !(await has(STRIP)))
 
 console.log('\nG. A paused plan is asked nothing')
 await clearPhone()
 await open('&run-down&paused-days-ago=1')
 await wait(2000)
-check('G1. no check-in while paused', !(await has('[data-testid="readiness-card"]')))
+check('G1. no check-in while paused', !(await has(STRIP)))
 
 console.log('\nH. The coach: his words, the same offer, the same controller')
 await clearPhone()

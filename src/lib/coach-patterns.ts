@@ -120,10 +120,16 @@ export function lowProtein(byDate: Record<string, EatenProteinDay> | null, today
  * sets near the limit, so its Hard (9.5) is the week working, not a lift marked too hard (22 Dec 2026).
  */
 export function tirednessBuilding(sets: readonly (PatternSet & { rpe?: number | null })[], today: string): number | null {
+  const hard = hardMarks(sets, today)
+  return hard.length >= 3 ? hard.length : null
+}
+
+/** Each lift marked too hard on each day of the seven to today, once, newest first. */
+export function hardMarks(sets: readonly (PatternSet & { rpe?: number | null })[], today: string): { lift: string; date: string }[] {
   const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() - 6)
   const from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  const hard = new Set(sets.filter(s => !s.is_warmup && s.date >= from && s.date <= today && Number(s.rpe) >= EFFORT_RPE.hard).map(s => `${s.exercise_name}|${s.date}`))
-  return hard.size >= 3 ? hard.size : null
+  const hard = new Map(sets.filter(s => !s.is_warmup && s.date >= from && s.date <= today && Number(s.rpe) >= EFFORT_RPE.hard).map(s => [`${s.exercise_name}|${s.date}`, { lift: s.exercise_name, date: s.date }]))
+  return [...hard.values()].sort((a, b) => b.date.localeCompare(a.date))
 }
 
 /** The lines the coach is given, plain facts, at most one of each kind. */

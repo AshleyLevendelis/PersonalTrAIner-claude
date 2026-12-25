@@ -770,7 +770,10 @@ menu" stays true when a copy is also left outside it.
 **Your own workout, on any day — his request 25 Nov 2026** ("on a blank day ... just be able to start exercising"; "a
 separate workout", not sets added to the plan's): Start it today (rest day, or "a separate workout" beside the plan's) or
 log one on a past day; add exercises as you go, tick sets, your own rest by hand, cardio, Finish. Its sets are ordinary
-sets numbered after the day's (never over the plan's); a plan day stays the plan's. **"Both"** (his, for step 2): saved
+sets in numbers of their own, 51 to 100 (circuits from 101; since 23 Dec 2026, never the plan's); a plan day stays the
+plan's. **A day swapped for one belongs to it from its first set on every reader, and counts once finished (his 8 Nov
+"Count it as a session")**: one place says so (`own-day.ts`); the plan's session counts only its own sets. `test:own-day`,
+`verify:own-day`. **"Both"** (his, for step 2): saved
 workouts in a list AND optionally on a day; BUILT (Start opens Empty or a saved one; "Plan a workout" a day ahead; phone
 first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workout`, `test:rls-local` §11,
 `docs/plans/own-workouts.md`. Needs the `own_workouts` migration
@@ -1346,7 +1349,7 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   by `coach-rules-sync`; whether it HAPPENS is `UNGUARDED`
 - It notices patterns and coaches to them — `block-review`,
   `beat-target`, `session-feel`, `coach-opener` (missed yesterday —
-  and it stops asking once a miss is declared), `coach-nudge`,
+  and it stops asking once a miss is declared), `coach-decide`,
   `coach-rhythm` (weeks on plan, which replaced the streak 13 Nov 2026); a missed WEEK gets a chat prefill, not a follow-up
 - It holds its scope — doctor, physio, dietitian at the right moment —
   `starting-out` for the first-timer note; otherwise `UNGUARDED`
@@ -1642,37 +1645,39 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   `personalBest(metric, value)` in the phrasebook, one place, so the exam and
   the gates can grade it. Any field that can hold two kinds of quantity needs
   the same treatment
-- **The coach speaks first every day: his ruling 7 Nov 2026, "Hello + more moments"** (over a daily hello alone and
+- **REPLACED 22 Dec 2026 (his "Coach messages that actually coach", below): no hello, and one limit for both surfaces).** The coach speaks first every day: his ruling 7 Nov 2026, "Hello + more moments" (over a daily hello alone and
   over more moments alone; it REVERSES his 7 Sep "training and wins" in-app scope). The day's first unprompted
   message greets him (an event due IS the hello, else the opener's pick), kept in the chat; the phone's time-of-day
   moments are said in the chat too, same words and shortcut; his Light/Normal/Lots caps every unprompted message,
-  chat and phone together (each is a chat row with the reminder marker, which the phone reads). `test:coach-nudge` §9,
-  `test:reach-out` §5c, `verify:coach-hello`. Needs the `coach-reach-out` deploy for the phone half
+  chat and phone together (each is a chat row with the reminder marker, which the phone reads).
+  `test:reach-out`, `test:coach-decide`
 - **The coach wishes him happy birthday: his request 9 Nov 2026** — on the day the age goes up (from the date of birth
-  he picked), the day's first unprompted message is the wish, ranked first, said once, within his Light / Normal /
-  Lots limit. Chat only (no phone notification yet). `test:coach-nudge` §10, `verify:coach-hello` BD1-BD3
-- Accountability is active — the coach opens, asks how it went, follows up
-  — `coach-opener`, `coach-nudge`, `session-feel`, `verify:coach-speaks-first`.
+  he picked), the day's first unprompted message is the wish, said once. Chat only. Since 22 Dec 2026 it waits while another message is
+  unanswered and lapses with the day. `test:coach-decide`
+- Accountability is active — the coach speaks when it has something to say (22 Dec 2026, below)
+  — `coach-decide`, `coach-opener`, `session-feel`, `verify:coach-messages`.
   **And from outside the app: BUILT 24 Sep 2026, NOT LIVE.** Seven switchable
   phone notifications (his 17 Sep ruling), at most one a day, 8am-9pm on his
   clock, the permission asked only from his own tap — `reach-out`,
   `verify:reminders`, `verify:reach-out-function`. Live only once the
   migration, the function deploy and the keys are done on his machine; until
   then Profile says "Not live yet" and offers no switch.
-  **Up to 3 a day, at least 3 hours apart — his ruling 4 Nov 2026, "Up to 3,
-  spaced"** (over one a day and over no limit), REPLACING the one-a-day cap
+  **REPLACED 22 Dec 2026 (his "Coach messages that actually coach", below): one waiting at a
+  time; the meals and protein evening nudges end, three low days running stay).**
+  Up to 3 a day, at least 3 hours apart — his ruling 4 Nov 2026, "Up to 3,
+  spaced" (over one a day and over no limit), REPLACING the one-a-day cap
   above, with three more of the ten switches: a training-day morning reminder,
   a "log your meals" nudge (only for someone who logs) and a "behind on
-  protein" nudge, both from 7pm. `test:coach-moments` §4b, `test:reach-out` §4,
-  §5b, `verify:reach-out-function` 13-16, `verify:reminders` 2a-2c. Needs the
-  new migration and the `coach-reach-out` deploy.
+  protein" nudge, both from 7pm. `test:reach-out`,
+  `verify:reach-out-function`, `verify:reminders` 2a-2c.
   **The coach TEXTS you — his rulings 6 Nov 2026, "Chat, with a shortcut" and
   "Three levels".** A reminder is a real coach message in the chat ("Hey Ashley,
   are you ready for your session today?"), titled "Trainer", and a tap opens the
   chat where it sits, session and food ones with a small shortcut button. A coach
   REPLY pings like a text when he has left the app and is saved in the chat; it
-  never counts against the reminders and has its own switch. How often: Light 1,
-  Normal up to 3 (default), Lots up to 5 a day. The coach's server writes only
+  never counts against the reminders and has its own switch. How often:
+  "Three levels" and the "Hey" opening were REPLACED 22 Dec 2026 (two levels, a
+  greeting optional). The coach's server writes only
   into a fresh coach row the app made (it cannot see who is asking).
   `test:coach-texts-you`, `verify:coach-texts-you`, `test:reach-out`,
   `verify:reminders` 2j-2o. Needs the `coach-reach-out` and `chat-gemini` deploys
@@ -1781,8 +1786,10 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   `verify:coach-hello-boot`, `test:reach-out` §5. Needs the moment-log migration and the `coach-reach-out` deploy
 - **Weeks on plan in place of the streak: his ruling 13 Nov 2026, "Replace"** (from three options, told it REVERSES his
   17 Oct "12 in a row" pill; his 8 Nov "count it as a session" kept). Home says "9 of 12 weeks"; a week is on plan at three
-  quarters of its sessions rounded up; a run, broken or not, is never shown and no message stakes one. `test:coach-rhythm`
-- **The coach's rhythm** (slice 2): a comeback at 3 quiet days with no word of what was missed and no session reminders
+  quarters of its sessions rounded up; a run, broken or not, is never shown and no message stakes one. (The weekly message about it is part of Saturday's since 22 Dec 2026.) `test:coach-rhythm`
+- **The coach's rhythm** (slice 2; REPLACED 22 Dec 2026 (his "Coach messages that actually coach", below): the three
+  quiet days run from the first planned session missed, Saturday's week goes only when something moved, and "plan the
+  week" and the three-ignores turn-down are gone): a comeback at 3 quiet days with no word of what was missed and no session reminders
   through the lapse, one "door is open" at 14, then silence; a review on Saturday and plan the week on Sunday, from noon,
   switchable, inside his daily limit; a "Shortest version" of any session that counts; the same message ignored three
   times running turns the limit down a level and the coach says so. `test:coach-rhythm`, `verify:short-version`,
@@ -1926,6 +1933,41 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
 - **Setup asks male or female BEFORE injuries: "Yes, ask it first"**, so the Pregnant tick never shows to a man. NOT
   BUILT yet (BACKLOG).
 
+### His ruling of 22 Dec 2026, "Coach messages that actually coach" (`docs/plans/coach-messages-that-coach.md`)
+His words: the messages feel preset and repeat, the next comes when the last was not answered, and they ask about a workout
+that has not happened. "I want it to give real coaching and real value."
+- **A message has a real fact behind it, or it is not sent.** What the coach noticed, what it means, one thing to do, in two
+  or three short sentences. The app's own sentence, sent when the coach's fails a check, carries the same fact. Order:
+  safety, recovery, missed reps or a stall, progress. **No daily hello.**
+- **One unanswered message stops the rest**, on the chat and the phone together, until he replies, taps or trains. Only the
+  comeback (3 quiet days) and "the door is open" (14) still go, once each, counted from the first planned session that
+  went by unlogged. Then silence. A failed read is never "he didn't train": it is silence.
+- **At most one before and one after a session, and three others in any seven days** (Normal), or none of the others
+  (Around my sessions); "Lots" is gone and reads as Normal. Every limit is a constant in `coach-decide.ts`, and Profile's
+  sentence is written from them. Never on the phone before 8am or after 9pm.
+- **Timed by the usual training time learnt from his logs** (the middle of 3 or more, by weekday), else his answer to one
+  question, asked once by the coach. **The newest word wins** (the lead's review, 23 Dec 2026): an answer beats every older
+  session; two sessions at a new hour make the time unsettled, three make it the new one. Not known is never assumed: no "how was it", no "you missed it". **Setup's
+  `preferred_time: 'morning'` was never asked and nothing reads it**, the coach's own facts included.
+- **The same point about the same lift is not made twice in 14 days** unless it changed (`pointSaid`), nor the same shape of
+  sentence twice running.
+- **One session is stated; only a pattern makes an offer**, and any change to the plan is a tap. Never a comment on form in a
+  session, a diagnosis, or guilt. Sleep and heart rate stay on the phone: such a message comes in the open app only.
+- **After the independent review, 23 Dec 2026 (CSCS mine; basis in BACKLOG)**: a point's STATE is the thing itself, never the
+  calendar (a new finding's state must be the same on two days with the same log); a note after a session and the next
+  heads-up share one point, so the heads-up leads with another lift or stays quiet; a set is judged on the card he was
+  shown; no set in the range is answered with a lighter weight or an easier version, never "one more rep"; pregnant or
+  health not read, no shortfall is mentioned; a pause he chose keeps its dates and is no lapse. **THE LOG IS READ OFF COLUMNS
+  THE MIGRATIONS MADE**: `exercise_set_logs` has no `date`; the fakes now refuse a column nobody made (`schema-columns.ts`).
+- **ONE DECISION FOR BOTH SURFACES** (`coach-decide.ts`, words `coach-says.ts`, both synced): never a second copy. The app
+  works out the facts (`coach-findings.ts`, the screens' own readers) and sends them ahead (`coach-packet.ts`).
+- **The coach knows what was said for it**: it answers from the message's fact with its own tools, never says it back, and
+  never promises a message. "I did 8, not 5" changes that one set and nothing else, with an Undo (`one-set-correction.ts`).
+`test:coach-decide`, `test:usual-time`, `test:coach-findings`, `test:coach-says`, `test:coach-app`, `test:coach-answers`,
+`test:reach-out`, `test:reminder-writer`, `test:coach-month` (his eleven checks over four simulated weeks; read them:
+`npm run sim:coach-messages`), `test:coach-people` (ten invented people, every message held against the log and the cards), `verify:coach-messages`, `verify:coach-answers`, `verify:chat-own-messages`. Needs migration
+20261222120000 and the `coach-reach-out` and `chat-gemini` deploys, in that order after the app, and an exam run.
+
 ### His ruling of 20 Dec 2026, sport classes
 - **Heavy on class days: his ruling 20 Dec 2026, "Heavy on class days"** (over keeping his 6 Sep "lighter sessions on class
   days" and over asking each user). It REVERSES the 6 Sep rule for a HARD sport (stated effort 0.7+, or combat more than
@@ -2015,13 +2057,18 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   fewer-sets return on the card (reader only, `layoff.ts returnSetsFactor`)
 
 - **A readiness check-in, only when signs look off: his ruling 15 Dec 2026, "When signs look off"** (phase 2, over
-  "before every session" and "once a week"; `docs/plans/readiness-checkin.md`). On Exercise before today's session, four
-  one-tap questions (sleep, energy, soreness, stress), drawn only on a sign (short nights, resting heart rate up, 2+ of
-  the last 7 days' sessions missed or rated 9-10, reps falling); two worst answers or 5 of 8 OFFERS a lighter session
-  today (main lift one set fewer at most, never under 2; the rest about 40% fewer; same weights; RPE 7), Undo; one bad
-  answer is train as planned (CSCS mine). "Something hurts" is the one pain triage. Quiet as phase 1, plus a deload, a
+  "before every session" and "once a week"; `docs/plans/readiness-checkin.md`). **ONE TAP, since 24 Dec 2026, his words of
+  the four-question card: "Checking in with a user on how they are feeling is a good idea but I dont like this big wall of
+  questioning. On the workout screen."** (the design is the lead's): one line and three buttons under Start session, in the
+  session's own card, drawn only on a sign (short nights, resting heart rate up, 2+ of the last 7 days' sessions missed or
+  rated 9-10, reps falling): a few kind words true to that sign (never "missed"), "How are you feeling today?", Good / A
+  bit flat / Something hurts. No Skip: starting is an answer. Good goes with no reply; **A bit flat OFFERS a lighter
+  session** (one line, the list behind Details, Make it lighter / Keep it as planned, then one line with Undo: main lift
+  one set fewer at most, never under 2; the rest about 40% fewer; same weights; RPE 7). One answer is enough because a sign
+  asked and he can refuse (CSCS mine); in the chat, with no sign, it still takes two bad things in his own words, or 5 of
+  8. "Something hurts" is the one pain triage. Quiet as phase 1, plus a deload, a
   started or already-lighter day, once a day. One controller (`readiness-controller.ts`) for the card and the coach's
-  `propose_readiness_lighter`, which reads HIS words; the coach is told the answers and gets the app's NEXT DAYS line
+  `propose_readiness_lighter`, which reads HIS words; the coach is told the answer and gets the app's NEXT DAYS line
   with its clashes (`days-around.ts`). `test:readiness`, `verify:readiness`. Needs the `chat-gemini` deploy for the coach
 
 ### Builder B5, 12 Dec 2026 (CSCS, mine; BACKLOG has the basis)
@@ -2263,7 +2310,8 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   change from the week before, tap for the days), from the readings the calorie targets trust only.
   `test:weight-weeks`, `verify:weight-history`
 - **How hard was it, 1 to 10, on the session summary: his ruling 18 Nov 2026, "Build the 1–10"** (over the three words
-  and a dial): one tap, saved with the day; it replaces the chat's "how did it feel" for a session he rated. Per lift
+  and a dial): one tap, saved with the day; it replaces the chat's "how did it feel" for a session he rated (and since
+  22 Dec 2026 the chat never asks it unprompted at all). Per lift
   stays Too easy / About right / Too hard (his question, my recommendation). Mine (CSCS): 1-3 easy, 4-8 good, 9-10 hard
   for the coach's ease-off rule. `test:session-effort`, `verify:session-effort`. Needs migration 20261118140000
 - **OPEN, HIS**: whether protein a little over or fat a little under with calories on target is a miss on a muscle-gain
@@ -2413,9 +2461,46 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   Threshold, Peak (zone 1 from the recommendation he took). The phone keeps its effort words. `test:watch-flow`,
   `test:watch-app`. Needs a watch rebuild
 - **The watch screen stays on while it is used, and only then: his report 4 Dec 2026, "keep it awake"** (and "make sure it
-  doesn't drain the battery"): a rest, a hold and a running timer to their end; a set or live cardio 2 minutes after the
-  last touch (mine), then ambient; never Home or a list. Portrait, never rotated. `test:watch-flow`, `test:watch-app` §15.
+  doesn't drain the battery"): a rest, a hold and a running timer to their end; a set, live cardio or a timer paused or
+  finished 2 minutes after the last touch (mine), then ambient; a stopwatch, which has no end, half an hour after it
+  (23 Dec 2026); never Home or a list. Portrait, never rotated. `test:watch-flow`, `test:watch-app` §15.
   Needs a watch rebuild
+- **A workout in progress on the watch is never lost or replaced by a tap (the lead's rulings, 23 Dec 2026, from the first
+  run of the real watch app)**: Home leads with it (IN PROGRESS, its name, its clock, Continue) and nothing there or on a
+  tile starts a second one; cardio with a lift open offers Finish workout or Keep going. It is kept on the watch, so an app
+  closed mid-workout comes back to it with its real start and figures; a run the watch stopped recording ends at its last
+  reading, says when, and is offered to save; nothing records with nothing on screen. A session past midnight stays, dated
+  the day it began (`TodayStore.sessionDay`), and its sets are saved to that day. A second tap
+  within 0.4 s of the screen changing does nothing. **Every main button is whole at 44 mm, 40 mm and the largest text
+  setting, and answers to 48 dp mid-workout (`TouchLayout`)**; where two cannot both, the main action keeps it: with "How
+  did that feel?" up, the answers have about 35 dp and -15s / +15s about 31, and answered, the next set's line is back. `test:watch-real` RUNS AND DRAWS the real app
+  (it says INCONCLUSIVE with no Android SDK): a change under `android/wear` runs it. Needs a watch rebuild only
+- **EVERY SET LOGGED ON THE WATCH ENDS UP SAVED ONCE, ON THE LIFT, THE DAY AND THE WEIGHT HE SAW (the lead's rulings, 23 Dec
+  2026, from two testers of the first run)**: the watch's count is the phone's plus only its own sets still waiting (the
+  phone names each it has saved, `acks`); a watch set is saved under its own id, in its lift's first open row, at the
+  numbers that were on the watch (`saw`), and an Undo names its set; one the lift has no row for is kept and said ("Add
+  a set to save it"), never dropped as "already saved". A note from the phone clears a lift's typed numbers only when that
+  lift's sets or next numbers changed there, and his pick only when the session did. **Sets from an earlier day are saved
+  to THAT day by themselves, once, wherever he opens the app** ("3 sets from your watch saved to Monday", Undo), in that
+  day's plan week, after what is logged there, never over it; a lift that day no longer holds, or already finished, is
+  kept and said, with why, until he dismisses it (REPLACES W9's "add it by hand"; W9's own profile and one-person rules
+  stand). A weights workout untouched for 90 minutes ends at his last action whoever looks (the app, a phone note, the
+  tile); a finished one with Save not tapped tells the phone after 3 minutes and lets the sensors go; another login
+  signing in stops a recording for neither person. The watch never says "on your phone" of what the phone has not saved.
+  **And the third round, the same day**: the plan's list, a workout of his own and an earlier day place a set by ONE rule
+  (`watch-placed.ts` `rowForWatchSet`, `heldAlready`, `takenBack`); a late set the day's own tick would have asked about is
+  kept and asked ("145 kg × 8 on Monday. Is that right?", Save it / Dismiss), the rest saved; Undo leaves the day, and his
+  own workout, as they stood; the line sits IN the page (the last row of the chat's and the list's top bar), and what was
+  saved leaves after ten minutes; every watch set is stamped with the moment he tapped the watch, so a phone that lost its
+  own record doubles nothing; the phone goes on confirming for the watch's own 14 days; one more set after a session ended
+  by itself goes on with THAT session, its day and its buzz (`WorkoutService.again`, 3 hours); signing out and a new plan
+  say what of the watch's would be lost. A row he deletes on the phone is the watch's no longer (`letGoOfRow`), and a change on
+  his open workout sheet is made to the copy kept, never the one drawn. **ANYTHING THAT SPEAKS OF AN EARLIER DAY ASKS `watchCaughtUp(profileId)` FIRST**
+  (`watch-caught-up.ts`): the watch's sets may still be on their way in.
+  A NEW WAY TO SAVE OR SEND A WATCH SET goes through `SetLog.java`, `watch-placed.ts` and `watch-late.ts`.
+  `test:watch-late` (the rules by name, seconds), `test:watch-real` (QaReviewTest), `verify:watch-joined` (the watch's own
+  classes against the whole phone app, with ten random sessions of both held to an account of their own). Needs a phone and
+  watch rebuild; either may be older
 - **Planned cardio runs on the watch** (his "plans integrate well", UX mine): today's and the week ahead's planned cardio
   are sent to the watch; Start runs the rounds (WORK / REST, the round, buzzes at each change, 3-2-1 before work, screen
   off) or the minutes, and End logs it under the plan's name so the day reads done. `IntervalFlow.java`,
@@ -2620,7 +2705,7 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   better option if there is one), never a telling-off. (3) **pregnancy week: "Say the week, plainly"**: the week explains
   a plan change, nothing medical beyond it, the midwife or GP for health questions. (4) **an unlogged watch workout:
   "Mention it once, in its daily message"**: folded into the day's first unprompted message, within his limit, with a
-  one-tap Log; never its own notification, never twice.
+  one-tap Log; never its own notification, never twice. (Since 22 Dec 2026 it rides on the next message that goes.)
 - **His three answers of 28 Nov 2026, afternoon**: (1) **merging: "Yes, merge without asking"**: the lead merges a
   reviewed branch to `main` after a full sweep and tells him what changed on his phone; deploys and migrations stay
   his. (2) **his own workout's typed weights: "Same hard stop as the plan"** (over warn-then-allow, my recommendation,
@@ -2726,11 +2811,11 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   says what was seen and asks "Want the next one slower, or was that on purpose?", once, today's or yesterday's only.
   Mine (CSCS): only this gap is raised; a yes gets the talk test, never a number to hold. `test:heart-trends` §6,
   `verify:heart-uses` D. Needs the `chat-gemini` deploy
-- **A question never has just one button: his words 26 Nov 2026, "Quick reply buttons dont give enough choice"**: "Ready
+- **("Ready for it?" itself was REPLACED 22 Dec 2026: a question with no fact is not sent; its three honest outs stay as
+  buttons.) A question never has just one button: his words 26 Nov 2026, "Quick reply buttons dont give enough choice"**: "Ready
   for it?" carries four real answers (short on time, tired, something hurts, can't train) and "Open today's session" as
   the yes, on the phone's reminder, the chat's event and the hello; a yes-or-no question has its answers; the coach is
-  told the same for its own replies. Four is the most the chat draws. `test:coach-opener` §11, `test:coach-nudge`,
-  `test:coach-moments`. Needs the `chat-gemini` and `coach-reach-out` deploys
+  told the same for its own replies. Four is the most the chat draws. `test:coach-opener`, `test:coach-says`. Needs the `chat-gemini` and `coach-reach-out` deploys
 - **Any question about his training is answered from his sessions AS PLANNED AND AS DONE: his words 4 Dec 2026, "any
   question relating to the user's session"** (from "Rate todays completed workout"): every turn the coach gets today's
   session (planned against done per lift, swaps, extras and shorts, the summary's time, his 1-10, the phase, bests with
@@ -2765,7 +2850,8 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   recommended count first. A tapped count builds the card; Profile's picker marks the same number.
   `test:cardio-days-advice`, `verify:chat-routes` 4q-4t, `verify:cardio-days` D1b. Needs the `chat-gemini` deploy and an
   exam run
-- **The answers to "Feeling good for it?" are four, balanced: his ruling 4 Dec 2026, "Four, balanced"** (over "lead with
+- **(That question was REPLACED 22 Dec 2026: it is no longer sent. The rest of this line stands.) The answers to "Feeling
+  good for it?" are four, balanced: his ruling 4 Dec 2026, "Four, balanced"** (over "lead with
   a yes" and "two positives"; it narrows the 26 Nov line above): Feeling good · A bit tired · Something hurts · Can't
   today, on the hello, the chat's event and the phone's reminder; "Feeling good" opens today's session (no separate
   button over them), short on time is said by typing. And (the lead's rules, same report) a video button only under a
@@ -2777,7 +2863,7 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   stopwatch, never over a running timer; anything not a bare command is the coach's, which never claims to start one). `test:coach-hello-dec4`, `verify:coach-hello-dec4`, `verify:chat-hello-dec4`. Needs the `chat-gemini` and `coach-reach-out` deploys
 - **The coach does not speak while the chat is being re-read** (26 Nov 2026, his screenshot: the 8:00 reminder and the
   same question at 8:05): coming back to the app, the decision waits for the server's rows. Held by source checks; the
-  driver could not reproduce the double message on the old code (BACKLOG). `test:coach-nudge` §9, `verify:coach-reopen`
+  driver could not reproduce the double message on the old code (BACKLOG). `test:coach-app`, `verify:coach-reopen`
 - **Sleep: his pick 26 Nov 2026, "A"** (from three options: read it, show it on Home against his usual, tell the coach;
   after two or more short nights the coach OFFERS a lighter session, main lift kept; never changes the plan unasked, no
   score). Its own Profile switch, read only; Home's row in sight without a tap; NOTHING about his sleep is saved (read
@@ -2806,7 +2892,8 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   `coach-reach-out` and `chat-gemini` deploys and the `FCM_SERVICE_ACCOUNT` secret
 
 - **The coach is a sharp, upbeat, grounded training partner who makes the call, and speaks first with a reason: his
-  brief 25 Nov 2026** ("still robotic, no personality, not enthusiastic, not proactive enough"): WHO YOU ARE first in
+  brief 25 Nov 2026** (its reminders were REPLACED 22 Dec 2026: the clash and the pattern stay, inside the new limits;
+  "still robotic, no personality, not enthusiastic, not proactive enough"): WHO YOU ARE first in
   its instructions, two gears (gym floor on a part-done session), an editor that shortens and never flattens; reminders
   name the session and lift; a CLASH (hard class next to heavy legs: trim the extras, keep the main lift) and a PATTERN
   (afternoon, weekly) moment, each switchable inside his limit; one-tap answers under any offer. A reminder may greet by

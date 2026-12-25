@@ -36,10 +36,14 @@ final class PhoneLink {
     /** About three hours of heart rate in five-second batches, plus the rest: a full outbox drops its oldest. */
     private static final int MAX_WAITING = 3000;
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
-    private static final Object LOCK = new Object();
+    /** Held while what waits and the phone's count change together (TodayStore.save, done), so no screen counts a set twice. */
+    static final Object LOCK = new Object();
     /** Heart rate readings one waiting message may hold before a new one starts (about 15 minutes at one a second). */
     static final int MAX_SAMPLES_PER_MESSAGE = 900;
-    private static final java.util.concurrent.atomic.AtomicBoolean SENDING = new java.util.concurrent.atomic.AtomicBoolean(false);
+    private static final java.util.concurrent.atomic.AtomicBoolean SENDING = new java.util.concurrent.atomic.AtomicBoolean(false), ASKED = new java.util.concurrent.atomic.AtomicBoolean(false);
+
+    /** The last try found no phone: heart rate is then written down less often (WorkoutService.sendBatch). */
+    static volatile boolean away;
 
     private static final String ACCOUNT_PREFS = "pt_account";
 
@@ -84,11 +88,22 @@ final class PhoneLink {
             String owner = next != before && next.tag != null ? Protocol.owner(json) : null;
             String was = owner(app);
             if (owner != null) e.putString("owner", owner);
+            // WHAT THE PHONE HAS LOGGED OF THE WATCH'S CARDIO (23 Dec 2026), from a phone that says so.
+            if (next != before && next.tag != null) try {
+                JSONObject o = new JSONObject(json);
+                e.putBoolean("acks", o.optInt("acks", 0) > 0).putString("logged", o.optJSONArray("logged") == null ? "[]" : o.optJSONArray("logged").toString());
+            } catch (Exception ignored) { /* an older phone */ }
             e.commit();
             if (Protocol.signedOut(json)) keepOnly(app, next.tag);
             if (owner != null) dropOtherLogins(app, owner);
             return new boolean[] { next.tag == null, owner != null && was != null && !was.equals(owner) };
         }
+    }
+
+    /** Whether the phone has logged this cardio workout: true from a phone too old to say. */
+    static boolean cardioLogged(Context c, String id) {
+        SharedPreferences p = c.getApplicationContext().getSharedPreferences(ACCOUNT_PREFS, Context.MODE_PRIVATE);
+        return id == null || !p.getBoolean("acks", false) || p.getString("logged", "[]").contains("\"" + id + "\"");
     }
 
     /** Everything waiting, and every set sent and not yet saved, that names a login other than `owner`: thrown away. */
@@ -137,7 +152,10 @@ final class PhoneLink {
         } catch (Exception ignored) { return false; }
     }
 
-    static boolean send(Context c, JSONObject event) {
+    static boolean send(Context c, JSONObject event) { return send(c, event, false); }
+
+    /** ...and, `kept`, written down in the same breath as waiting to be saved (a set, a build-up row, an Undo). */
+    private static boolean send(Context c, JSONObject event, boolean kept) {
         Context app = c.getApplicationContext();
         String tag = account(app).tag;
         if (tag == null) return false; // nobody to send it to
@@ -173,6 +191,13 @@ final class PhoneLink {
             if (!folded) box.put(event.toString());
             while (box.length() > MAX_WAITING) box.remove(0);
             write(app, box);
+            if (kept) {
+                java.util.List<WatchSync.Sent> sent = readSent(app);
+                sent.add(new WatchSync.Sent(event.optString("id"), event.optString("date"), event.optString("exerciseId"), event.optInt("setNumber"),
+                        event.optBoolean("warmup"), event.toString(), System.currentTimeMillis()));
+                while (sent.size() > 200) sent.remove(0);
+                writeSent(app, sent);
+            }
         }
         flush(app);
         return true;
@@ -200,16 +225,19 @@ final class PhoneLink {
     /** Sends whatever is waiting, oldest first, stopping at the first failure so the order holds. One send at a time. */
     static void flush(Context c) {
         Context app = c.getApplicationContext();
-        if (!SENDING.compareAndSet(false, true)) return; // the running send carries on through everything waiting
+        // The running send carries on through everything waiting; one that has just found no phone is followed by another, or
+        // what is told "the phone is back" at that moment would wait for his next tap.
+        if (!SENDING.compareAndSet(false, true)) { ASKED.set(true); return; }
         IO.execute(() -> {
             boolean sentAll = false;
+            ASKED.set(false);
             try {
                 List<Node> nodes = Tasks.await(Wearable.getNodeClient(app).getConnectedNodes(), 10, TimeUnit.SECONDS);
                 Node phone = null;
                 for (Node n : nodes) if (n.isNearby()) { phone = n; break; }
                 if (phone == null && !nodes.isEmpty()) phone = nodes.get(0);
-                if (phone == null) return; // no phone in reach: everything waits
-                while (true) {
+                away = phone == null;
+                while (phone != null) { // none in reach: everything waits
                     String next = null;
                     synchronized (LOCK) {
                         JSONArray box = read(app);
@@ -234,13 +262,14 @@ final class PhoneLink {
                     }
                 }
             } catch (Exception e) {
+                away = true;
                 Log.w(TAG, "send waits for the phone: " + e.getMessage());
             } finally {
                 SENDING.set(false);
             }
             // An event queued while the last send was finishing would wait for the next one: send it now. (When the
             // phone is out of reach this returns at once: the node lookup finds no phone and nothing is sent.)
-            if (sentAll && waiting(app) > 0) flush(app);
+            if ((ASKED.get() || sentAll) && waiting(app) > 0) flush(app);
             // ...and once it is empty, an End still saying "Saved on watch" says it reached the phone (the lead's review
             // of W8, item 7: it waited for the phone's next today, which may never come).
             else if (sentAll) MainActivity.outboxDrained();
@@ -349,37 +378,32 @@ final class PhoneLink {
     }
 
     /**
-     * A set (or build-up row) for the phone: sent like any event, and kept as pending until the phone's today says it
-     * is saved. Returns what send returns.
+     * A set, a build-up row or an Undo for the phone: sent like any event, and kept as pending until the phone's today says
+     * it is done. Returns what send returns.
      */
-    static boolean sendSet(Context c, JSONObject set) {
-        Context app = c.getApplicationContext();
-        if (!send(app, set)) return false;
-        synchronized (LOCK) {
-            java.util.List<WatchSync.Sent> sent = readSent(app);
-            sent.add(new WatchSync.Sent(set.optString("id"), set.optString("date"), set.optString("exerciseId"), set.optInt("setNumber"),
-                    set.optBoolean("warmup"), set.toString(), System.currentTimeMillis()));
-            while (sent.size() > 200) sent.remove(0);
-            writeSent(app, sent);
-        }
-        return true;
-    }
+    static boolean sendSet(Context c, JSONObject set) { return send(c, set, true); }
 
-    /** An undo: the set it takes back stops waiting (the undo itself goes as its own event). */
-    static void untrackSet(Context c, String date, String exerciseId, int setNumber, boolean warmup) {
+    /** Sets of a lift on a day that the phone's count does not hold yet (WatchSync.uncounted). Read under LOCK. */
+    static int uncounted(Context c, String date, String exerciseId) {
         Context app = c.getApplicationContext();
-        synchronized (LOCK) { writeSent(app, WatchSync.undo(readSent(app), date, exerciseId, setNumber, warmup)); }
+        synchronized (LOCK) {
+            String raw = app.getSharedPreferences(SETS_PREFS, Context.MODE_PRIVATE).getString("sent", "[]");
+            // Asked for every lift on every redraw: read out of storage only when it has changed.
+            if (!raw.equals(countedFrom)) { counted = readSent(app); countedFrom = raw; }
+            return WatchSync.uncounted(counted, date, exerciseId, WatchSync.stampOf(TodayStore.rawFor(app, date)));
+        }
     }
+    private static String countedFrom;
+    private static java.util.List<WatchSync.Sent> counted = new java.util.ArrayList<>();
 
     /**
-     * THE PHONE'S TODAY ARRIVED: the sets it names as saved, or covers by its count, stop waiting; the rest that have
-     * waited long enough are sent again under their own ids.
+     * THE PHONE'S TODAY, what it says of the watch's sets: those it names as saved (or, an older phone, covers by its
+     * count) stop waiting. Returns them. Called by TodayStore.save under LOCK, with the count they are now part of.
      */
-    static void afterToday(Context c, String todayJson) {
+    static java.util.List<WatchSync.Sent> confirm(Context c, String todayJson) {
         Context app = c.getApplicationContext();
         try {
             JSONObject o = new JSONObject(todayJson);
-            String date = o.optString("date", "");
             java.util.Set<String> acked = new java.util.HashSet<>();
             JSONArray a = o.optJSONArray("acked");
             if (a != null) for (int i = 0; i < a.length(); i++) acked.add(a.optString(i));
@@ -392,14 +416,31 @@ final class PhoneLink {
                 JSONArray w = x.optJSONArray("warmups");
                 if (w != null) for (int j = 0; j < w.length(); j++) { JSONObject r = w.getJSONObject(j); if (r.optBoolean("done")) warm.add(x.optString("id") + ":" + r.optInt("n")); }
             }
+            synchronized (LOCK) {
+                java.util.List<WatchSync.Sent> sent = readSent(app);
+                java.util.List<WatchSync.Sent> left = WatchSync.confirm(sent, acked, done, warm, o.optString("date", ""), WatchSync.stampOf(todayJson), o.optInt("acks", 0) > 0);
+                java.util.Set<String> still = new java.util.HashSet<>();
+                for (WatchSync.Sent s : left) still.add(s.id);
+                java.util.List<WatchSync.Sent> landed = new java.util.ArrayList<>();
+                for (WatchSync.Sent s : sent) if (!still.contains(s.id)) landed.add(s);
+                writeSent(app, WatchSync.keepSent(left, System.currentTimeMillis()));
+                return landed;
+            }
+        } catch (Exception ignored) { return new java.util.ArrayList<>(); /* not a today we can read */ }
+    }
+
+    /** After the phone's today is kept: the sets that have waited long enough are sent again under their own ids. */
+    static void afterToday(Context c, String todayJson) {
+        Context app = c.getApplicationContext();
+        try {
             java.util.List<WatchSync.Sent> again;
             synchronized (LOCK) {
-                java.util.List<WatchSync.Sent> left = WatchSync.confirm(readSent(app), acked, done, warm, date, WatchSync.stampOf(todayJson));
-                again = WatchSync.due(left, date, System.currentTimeMillis());
+                java.util.List<WatchSync.Sent> left = readSent(app);
+                again = WatchSync.due(left, TodayStore.dateOf(todayJson), System.currentTimeMillis());
                 writeSent(app, left);
             }
             for (WatchSync.Sent s : again) send(app, new JSONObject(s.json));
-        } catch (Exception ignored) { /* not a today we can read */ }
+        } catch (Exception ignored) { /* our own objects */ }
     }
 
     /** "Saving 2 sets on your phone", or after a while to open the app; "" when nothing waits. */
@@ -408,6 +449,9 @@ final class PhoneLink {
         String told = account(app).tag;
         synchronized (LOCK) { return WatchSync.pendingLine(readSent(app), today, System.currentTimeMillis(), told); }
     }
+
+    /** ...and of every day: what End says while the phone has not saved them all. */
+    static String pendingLine(Context c) { return pendingLine(c, null); }
 
     /** When a timer command was last dropped as too old (M1), for the screen to say so once; 0 if never. */
     static long timerDropped(Context c) { return prefs(c.getApplicationContext()).getLong("timerDropped", 0); }

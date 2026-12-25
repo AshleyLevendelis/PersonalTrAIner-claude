@@ -676,9 +676,34 @@ export async function nextSessionLines(
   input: CardWeightsInput & { doneToday: ReadonlySet<string> },
   reads: CardWeightsReads = REAL_READS,
 ): Promise<(readonly [string, { note: string; didProgress: boolean }])[]> {
-  const { workout, today, liveWeekPlan, mesocycle, planCreatedAt, doneToday } = input
+  const { workout, doneToday } = input
   if (!workout) return []
   const names = workout.exercises.map(e => e.name).filter(n => doneToday.has(n) && getExerciseEntry(n)?.mechanics_tier !== 'primer')
+  const cards = await nextCards(input, names, reads)
+  const out = [...cards].flatMap(([n, c]) => {
+    const kg = c.kg ?? c.slot.suggested_load_kg ?? null
+    const note = c.note ? fromFinishCard(c.note.note) : kg != null ? `The plan's ${kg}kg.` : null
+    return note ? [[n, { note, didProgress: c.note?.didProgress ?? false }] as const] : []
+  })
+  // The finish card's order is the session's.
+  return names.flatMap(n => out.filter(([m]) => m === n))
+}
+
+/** A lift's next card: the day it comes up, the plan's slot, and the row that day's card will show. */
+export interface NextCard {
+  date: string
+  week: MesocycleWeek | undefined
+  slot: Exercise
+  row: Exercise
+  /** The working weight the log gives that card, where it gives one. */
+  kg: number | null
+  note: CardNote | undefined
+}
+
+/** EACH LIFT'S NEXT CARD, asked of todaysCardWeights itself: one reader for the finish card and for the coach's message about
+ *  the same session (coach-findings.ts), so the two cannot name different numbers. A lift whose card fails is left out. */
+export async function nextCards(input: CardWeightsInput, names: readonly string[], reads: CardWeightsReads = REAL_READS): Promise<Map<string, NextCard>> {
+  const { today, liveWeekPlan, mesocycle, planCreatedAt } = input
   // The date each lift next comes up, and that date's day as the plan holds it.
   const nextOf = new Map<string, { date: string; week: number | undefined; day: WorkoutDay; days: WorkoutDay[] }>()
   for (let i = 1; i <= 28 && nextOf.size < names.length; i++) {
@@ -688,7 +713,7 @@ export async function nextSessionLines(
     if (!day) continue
     for (const n of names) if (!nextOf.has(n) && day.exercises.some(e => e.name === n)) nextOf.set(n, { date, week: at.week, day, days: at.days })
   }
-  const out: (readonly [string, { note: string; didProgress: boolean }])[] = []
+  const out = new Map<string, NextCard>()
   const byDate = new Map<string, string[]>()
   for (const [n, v] of nextOf) byDate.set(v.date, [...(byDate.get(v.date) ?? []), n])
   for (const [date, group] of byDate) {
@@ -701,14 +726,11 @@ export async function nextSessionLines(
     if (!card) continue
     for (const n of group) {
       const slot = v.day.exercises.find(e => e.name === n)!
-      const kg = card.loads[n] ?? slot.suggested_load_kg ?? null
-      const said = card.notes[n]?.note
-      const note = said ? fromFinishCard(said) : kg != null ? `The plan's ${kg}kg.` : null
-      if (note) out.push([n, { note, didProgress: card.notes[n]?.didProgress ?? false }] as const)
+      const { rowEx } = liveRowExercise(slot, { progressedLoads: card.loads, progressedAddedLoads: card.added, layoff: NO_LAYOFF_STATUS, profile: input.profile ?? undefined, notes: card.notes })
+      out.set(n, { date, week, slot, row: rowEx, kg: card.loads[n] ?? null, note: card.notes[n] })
     }
   }
-  // The finish card's order is the session's.
-  return names.flatMap(n => out.filter(([m]) => m === n))
+  return out
 }
 
 /**

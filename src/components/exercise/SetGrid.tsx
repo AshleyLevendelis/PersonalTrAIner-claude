@@ -1114,8 +1114,11 @@ export function SetGrid({
   const showColumnLabels = onCard || !!unitQualifier || logColumnLabel !== 'Reps'
   // THE WEIGHT TAKES MORE OF THE ROW THAN THE REPS (22 Dec 2026): "102.5" read "102." on a 360-wide phone. The reps
   // column is in rem, so it grows with the phone's text.
+  // WITH LARGE TEXT the reps column gives up its unit (the heading says it) and the tick stays 44 px, and the weight takes
+  // what they leave (23 Dec 2026): its box was 82 px, half of it the plate button's reach, so a tap on the number opened the
+  // plates and "72.5" read "72.".
   const GRID = onCard
-    ? 'grid grid-cols-[28px_minmax(0,1fr)_4.5rem_2.75rem] gap-x-1.5 gap-y-2 items-center'
+    ? 'grid grid-cols-[28px_minmax(0,1fr)_4.5rem_2.75rem] @max-[16.5rem]/sets:grid-cols-[18px_minmax(0,1fr)_3rem_44px] gap-x-1.5 gap-y-2 items-center'
     : 'grid grid-cols-[24px_minmax(80px,1fr)_28px_56px_auto] gap-1.5 items-center'
   // THE PLATE BUTTON SITS IN THE BOX (2a): it works out the plates for
   // whatever this row would log. Not on a cable — the pin is the weight
@@ -1153,7 +1156,7 @@ export function SetGrid({
   ) : null
 
   return (
-    <div className="pb-1 space-y-1">
+    <div className={`pb-1 space-y-1 ${onCard ? '@container/sets' : ''}`}>
       {hasFold && (
         <button
           type="button"
@@ -1182,7 +1185,7 @@ export function SetGrid({
       {logAllWarmupsButton}
       {showColumnLabels && (
         <div className={`${GRID} px-0.5 text-[0.625rem] ${onCard ? 'font-semibold uppercase tracking-[.12em]' : ''} text-muted-foreground`} data-testid="set-columns">
-          <span>{onCard ? 'Set' : ''}</span>
+          <span className={onCard ? '@max-[16.5rem]/sets:invisible' : undefined}>{onCard ? 'Set' : ''}</span>
           {/* Where the box is too narrow for its "kg", the heading over it says it: same width, same rule. */}
           <span className={onCard ? '@container text-base' : undefined}>
             <span className={onCard ? 'block text-[0.625rem]' : undefined}>
@@ -1414,7 +1417,7 @@ export function SetGrid({
                 value={isBW ? '' : input.weight}
                 onChange={e => updateInput(ref, 'weight', e.target.value)}
                 onFocus={e => { e.currentTarget.select(); scrollRowIntoView(e) }}
-                className={`h-11 rounded-[8px] border-0 bg-[color:var(--surface-raised)] shadow-none ${!isBW && !/^[\d.]+$/.test(weightPlaceholderFor(ref)) ? 'placeholder:font-sans placeholder:text-xs placeholder:font-normal' : ''} ${onCard ? `pl-2 font-mono text-[1.0625rem] font-bold ${beltBox ? 'peer pr-[70px] @max-[8.5em]:[&:not(:placeholder-shown)]:pr-[36px]' : plateButton || isBodyweightCapable ? 'pr-[calc(38px+0.95rem)] @max-[7.1em]:pr-[36px]' : 'pr-[1.6rem]'}` : `text-sm ${plateButton ? 'pr-10' : ''}`} ${isSaved ? 'text-foreground' : 'text-[color:var(--role-ai-text)]'} ${isBW ? 'text-muted-foreground' : ''} ${rowErrors[k] ? 'ring-1 ring-destructive' : rowWarnings[k] ? 'ring-1 ring-amber-500' : ''}`}
+                className={`h-11 rounded-[8px] border-0 bg-[color:var(--surface-raised)] shadow-none ${!isBW && !/^[\d.]+$/.test(weightPlaceholderFor(ref)) ? 'placeholder:font-sans placeholder:text-xs placeholder:font-normal' : ''} ${onCard ? `pl-2 font-mono text-[1.0625rem] font-bold ${beltBox ? 'peer pr-[70px] @max-[8.5em]:[&:not(:placeholder-shown)]:pr-[36px]' : plateButton || isBodyweightCapable ? 'pr-[calc(38px+0.95rem)] @max-[7.1em]:pr-[42px]' : 'pr-[1.6rem]'}` : `text-sm ${plateButton ? 'pr-10' : ''}`} ${isSaved ? 'text-foreground' : 'text-[color:var(--role-ai-text)]'} ${isBW ? 'text-muted-foreground' : ''} ${rowErrors[k] ? 'ring-1 ring-destructive' : rowWarnings[k] ? 'ring-1 ring-amber-500' : ''}`}
                 disabled={isBW}
               />
               {/* THE UNIT IN THE BOX (X1b): a number never reaches a screen without its unit. */}
@@ -1478,10 +1481,10 @@ export function SetGrid({
               value={input.reps}
               onChange={e => updateInput(ref, 'reps', e.target.value)}
               onFocus={e => { e.currentTarget.select(); scrollRowIntoView(e) }}
-              className={`h-11 rounded-[8px] border-0 bg-[color:var(--surface-raised)] shadow-none ${onCard ? `font-mono text-[1.0625rem] font-bold pl-2 ${logColumnLabel === 'Reps' ? 'pr-[2rem]' : 'pr-1'}` : 'text-sm'} ${isSaved ? 'text-foreground' : 'text-[color:var(--role-ai-text)]'} ${rowErrors[k] ? 'ring-1 ring-destructive' : ''}`}
+              className={`h-11 rounded-[8px] border-0 bg-[color:var(--surface-raised)] shadow-none ${onCard ? `font-mono text-[1.0625rem] font-bold pl-2 ${logColumnLabel === 'Reps' ? 'pr-[2rem] @max-[16.5rem]/sets:pr-1' : 'pr-1'}` : 'text-sm'} ${isSaved ? 'text-foreground' : 'text-[color:var(--role-ai-text)]'} ${rowErrors[k] ? 'ring-1 ring-destructive' : ''}`}
             />
             {onCard && logColumnLabel === 'Reps' && (
-              <span aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[0.6875rem] text-muted-foreground" data-unit="reps">reps</span>
+              <span aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[0.6875rem] text-muted-foreground @max-[16.5rem]/sets:hidden" data-unit="reps">reps</span>
             )}
             </div>
             <div className="flex items-center justify-end gap-1">
@@ -1500,7 +1503,7 @@ export function SetGrid({
                 data-tour={isSaved || offersNoWeight(ref) ? undefined : 'setrow'}
                 variant="ghost"
                 size="icon"
-                className={`hit-slop-44 shrink-0 ${onCard ? 'size-11 rounded-[12px]' : 'size-[30px] rounded-[10px]'} ${isActive ? 'glow-pulse' : ''}`}
+                className={`hit-slop-44 shrink-0 ${onCard ? 'size-11 @max-[16.5rem]/sets:size-[44px] rounded-[12px]' : 'size-[30px] rounded-[10px]'} ${isActive ? 'glow-pulse' : ''}`}
                 style={isSaved ? {
                   background: warm ? 'var(--ramp-button)' : 'linear-gradient(180deg, color-mix(in oklab, var(--primary) 84%, white), var(--primary-2))',
                   color: warm ? 'var(--ramp-on)' : 'var(--primary-foreground)',

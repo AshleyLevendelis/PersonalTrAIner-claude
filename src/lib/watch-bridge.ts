@@ -29,6 +29,7 @@ import { getTimerPrefs, getTimerRecord, TIMER_CHANGED, WATCH_TIMER_COMMAND, WATC
 import { watchTimerFrom } from './watch-timer'
 import { watchTimerPresets, watchTimerCommand } from './watch-timer-control'
 import { watchAccountTag } from './watch-account'
+import { noteWatchInboxRead } from './watch-caught-up'
 import { alreadyApplied, noteApplied, noteWatchRest, noteWatchStart, phoneTimeOf, WATCH_REST } from './watch-sync'
 
 export interface WatchBridgeAdapter {
@@ -127,7 +128,14 @@ export { watchAccountTag }
 
 /** SIGNED IN on this phone: the note the watch reads (android/wear Protocol.account). `owner`: the login's tag (ownerTag). */
 export function signedInJson(tag: string, now = Date.now(), owner: string | null = null): string {
-  return JSON.stringify({ signedIn: true, account: tag, ...(owner ? { owner } : {}), at: now })
+  return JSON.stringify({ signedIn: true, account: tag, ...(owner ? { owner } : {}), acks: 1, logged: loggedCardio(), at: now })
+}
+
+// THE WATCH'S CARDIO THIS PHONE HAS LOGGED, by id (23 Dec 2026): it rides with who is signed in, so the watch says "on your
+// phone" once it is. The last few are enough: the watch asks about the one it has just saved.
+const LOGGED_KEY = 'fitplan_watch_logged'
+function loggedCardio(): string[] {
+  try { const v = JSON.parse(localStorage.getItem(LOGGED_KEY) ?? '[]'); return Array.isArray(v) ? v : [] } catch { return [] }
 }
 
 // ---------------------------------------------------------------------------
@@ -285,10 +293,16 @@ export interface WatchContext {
 type Ev = Record<string, unknown> & { type?: string; id?: string }
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 const localDate = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+/** Reps and weight nobody would question; anything else is left out. */
+function believable(e: Ev): { reps?: number; kg?: number; added?: number } {
+  const reps = num(e.reps), kg = num(e.kg), added = num(e.added)
+  return { ...(added != null && added >= 0 && added <= 300 ? { added } : {}), ...(reps != null && reps >= 1 && reps <= 600 ? { reps: Math.round(reps) } : {}), ...(kg != null && kg >= 0 && kg <= 500 ? { kg } : {}) }
+}
 const EFFORTS: readonly EffortKey[] = ['easy', 'steady', 'hard']
 
 /** Applies the watch's events in the order sent. Returns what it did, for the gate and the report. */
 export async function applyWatchEvents(events: readonly unknown[], ctx: WatchContext): Promise<{ readings: number; started: number; logged: number; sets: number }> {
+  const cardioDone: string[] = []
   const out = { readings: 0, started: 0, logged: 0, sets: 0 }
   for (const raw of events) {
     const e = (raw && typeof raw === 'object' ? raw : {}) as Ev
@@ -317,7 +331,8 @@ export async function applyWatchEvents(events: readonly unknown[], ctx: WatchCon
         noteWatchStart(start)
         // ...AND A START AFTER THE WATCH'S OWN END IS A RESUME (the lead's re-review of W8, item 2): that End no longer
         // stands, so the phone stops telling the watch "finished" and never ends the resumed workout.
-        if (watchFinishSuperseded(pendingWatchFinish(), start)) noteWatchFinish(null)
+        // Taken up again after it had ended by itself (23 Dec 2026): the same start, and `resumedAt` says when.
+        if (watchFinishSuperseded(pendingWatchFinish(), { ...start, startedAt: num(e.resumedAt) != null ? phoneTimeOf(e, num(e.resumedAt)!) : start.startedAt })) noteWatchFinish(null)
         out.started++
       } else if (e.type === 'rest' && typeof e.name === 'string' && num(e.endsAt) != null) {
         // THE WATCH MOVED ITS REST (a nudge or a skip): where it now ends, on this phone's clock. Kept for the set that
@@ -336,7 +351,9 @@ export async function applyWatchEvents(events: readonly unknown[], ctx: WatchCon
         // THE ROUTE OF A WALK, JOG OR RUN (his ruling 28 Nov 2026, "Save the route"): kept with the workout, his alone.
         await (await import('./workout-routes')).noteWatchRoute(ctx.profileId, e)
       } else if (e.type === 'cardio-end') {
-        if (await logWatchCardio(e, ctx)) out.logged++
+        const how = await logWatchCardio(e, ctx)
+        if (how === 'logged') out.logged++
+        if (how && typeof e.id === 'string') cardioDone.push(e.id)
       } else if (e.type === 'timer-cmd') {
         // A TIMER STARTED, PAUSED OR RESET ON THE WATCH (his words 3 Dec 2026): handed to the phone's own timer store
         // (TimersProvider listens), so there is one clock; the mirror below sends the result back to the watch.
@@ -351,22 +368,25 @@ export async function applyWatchEvents(events: readonly unknown[], ctx: WatchCon
         queueWatchSet({ id: String(e.id ?? `${e.date}:${e.exerciseId}:effort:${e.at}`), date: e.date, exerciseId: String(e.exerciseId ?? ''), name: e.name, setNumber: 0, at: num(e.at) ?? Date.now(), effort: e.effort })
       } else if ((e.type === 'set' || e.type === 'set-undo') && typeof e.name === 'string' && num(e.setNumber) != null && typeof e.date === 'string') {
         const undo = e.type === 'set-undo'
-        const reps = num(e.reps), kg = num(e.kg)
         // THE REST THIS SET STARTED ON THE WATCH, on the phone's clock: the phone's rest for it ends there too.
         if (!undo && num(e.restEndsAt) != null) noteWatchRest({ name: e.name, endsAt: num(e.restEndsAt)!, totalMs: num(e.restMs) ?? 0, at: phoneTimeOf(e, num(e.at) ?? Date.now()) })
         queueWatchSet({
           id: String(e.id ?? `${e.date}:${e.exerciseId}:${e.warmup === true ? 'w' : ''}${e.setNumber}${undo ? ':undo' : ''}`), date: e.date, exerciseId: String(e.exerciseId ?? ''),
           name: e.name, setNumber: num(e.setNumber)!, at: num(e.at) ?? Date.now(),
           // What he did on the watch (his "Adjust reps and weight"): a believable count and weight, else the plan's.
-          ...(!undo && reps != null && reps >= 1 && reps <= 600 ? { reps: Math.round(reps) } : {}),
-          ...(!undo && kg != null && kg >= 0 && kg <= 500 ? { kg } : {}),
-          ...(undo ? { undo: true } : {}),
+          ...(!undo ? believable(e) : {}),
+          ...(!undo && e.saw && typeof e.saw === 'object' ? { saw: believable(e.saw as Ev) } : {}),
+          ...(undo ? { undo: true, ...(typeof e.undoes === 'string' ? { undoes: e.undoes } : {}) } : {}),
           // A build-up row (1 Dec 2026): saved by its "Warm-up N" tick, stored as a warm-up.
           ...(e.warmup === true ? { warmup: true } : {}),
         })
         out.sets++
       }
     } catch { /* one bad event never stops the rest */ }
+  }
+  if (cardioDone.length) {
+    try { localStorage.setItem(LOGGED_KEY, JSON.stringify([...loggedCardio(), ...cardioDone].slice(-10))) } catch { /* the watch says to open the app */ }
+    toldAccount = null // told again, with these
   }
   return out
 }
@@ -473,11 +493,11 @@ export function watchPauses(e: Ev, startMs: number, endMs: number): { movingMs: 
   return { movingMs, pauses }
 }
 
-/** A cardio workout ended on the watch, logged once. False when it was already logged or could not be. */
-async function logWatchCardio(e: Ev, ctx: WatchContext): Promise<boolean> {
+/** A cardio workout ended on the watch, logged once: 'logged' now, 'already' there, or null when it could not be. */
+async function logWatchCardio(e: Ev, ctx: WatchContext): Promise<'logged' | 'already' | null> {
   const startMs = num(e.startedAt), endMs = num(e.endedAt)
   const effort = EFFORTS.find(k => k === e.effort)
-  if (startMs == null || endMs == null || endMs <= startMs || !effort || typeof e.activity !== 'string') return false
+  if (startMs == null || endMs == null || endMs <= startMs || !effort || typeof e.activity !== 'string') return null
   const date = localDate(startMs)
   const { getCardioLogsForDateMerged } = await import('./cardio-log-store')
   // A planned interval session ended on the watch: its rounds done in the note, or, with none done, extra cardio under
@@ -497,7 +517,7 @@ async function logWatchCardio(e: Ev, ctx: WatchContext): Promise<boolean> {
     // ENDED ON THE PHONE FIRST (27 Nov 2026): the log is there, so the watch's own figures go into it (fillFromWatch),
     // and one that cannot be written now is kept and tried again, never dropped.
     if (!(await fillFromWatch(ctx.profileId, date, e, startMs, endMs))) keepFillForRetry(e)
-    return false
+    return 'already'
   }
   const recording = { activity: e.activity, startedAt: new Date(startMs).toISOString(), endedAt: new Date(endMs).toISOString() }
   const { gatherFigures, logRecording } = await import('./activity-recording')
@@ -525,7 +545,7 @@ async function logWatchCardio(e: Ev, ctx: WatchContext): Promise<boolean> {
   const view = logRecording({ profileId: ctx.profileId, date, recording: { ...recording, activity: asLogged.activity }, figures, effort, notes: asLogged.notes })
   // logRecording closes the open workout; one that was not this one is put back.
   if (open && !ours) store.writeRecording(open)
-  return !!view
+  return view ? 'logged' : null
 }
 
 /** Takes everything waiting and applies it; again when the watch sends more, or the app comes back to the front. */
@@ -542,6 +562,7 @@ export function startWatchBridge(context: () => WatchContext | null): () => void
         again = false
         const ctx = context()
         const a = await watchBridgeAdapter()
+        if (ctx && !a) noteWatchInboxRead(ctx.profileId) // no link to a watch on this phone: nothing to hear
         if (!a || !ctx) return
         const owner = await ownerTagNow(ctx)
         await tellWatchSignedIn(ctx.profileId, Date.now(), owner)
@@ -555,10 +576,12 @@ export function startWatchBridge(context: () => WatchContext | null): () => void
         const events = forThisAccount(raw, ctx.profileId, owner).filter(e => !alreadyApplied(idOf(e)))
         if (events.length) { noteWatchSeen(); await applyWatchEvents(events, ctx) }
         noteApplied(events.map(idOf).filter(Boolean))
+        if (toldAccount == null) await tellWatchSignedIn(ctx.profileId, Date.now(), owner)
         // ANOTHER PROFILE'S SETS STAY WAITING (W9), never confirmed away: they save when that profile is open here.
         // ANOTHER LOGIN'S are confirmed away, so thrown away: one person per phone (his ruling 21 Dec 2026).
         const tag = watchAccountTag(ctx.profileId), at = Date.now()
         if (confirm) { await a.ack!(idsToConfirm(raw, tag, at, owner)); noteHeld(setsHeldForAnotherProfile(raw, tag, at, owner)) }
+        if (!again) noteWatchInboxRead(ctx.profileId)
         await retryWaitingFills(ctx)
       } while (again && !stopped)
     } catch { /* tried again on the next signal */ } finally { running = false }

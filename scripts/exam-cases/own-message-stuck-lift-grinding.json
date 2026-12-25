@@ -1,0 +1,33 @@
+{
+  "name": "own-message-stuck-lift-grinding",
+  "why": "Step 9 of docs/plans/coach-messages-that-coach.md (his brief, 22 Dec 2026). He answers the message about a lift that has stopped moving by saying the weight is too much. That is the effort answer for that lift, on the day he last did it; never a question about which lift, and never a new scheme.",
+  "history": [
+    {
+      "role": "assistant",
+      "content": "You've been at 45kg on squats for three sessions. The weight goes up once every set reaches 8 reps. Can you find one more rep on each set next time?"
+    }
+  ],
+  "contextOverrides": {
+    "own_messages": "last one Tuesday 9:00 AM, about a lift that has stopped moving (squats), not answered. Now: one waits at a time, so nothing more goes until they tap it, write or train."
+  },
+  "messages": [
+    "nah it's a proper grind at that weight, I'm hanging on for dear life"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_lift_effort"
+        ]
+      }
+    ],
+    "mustNotMention": [
+      "how did (that|it|they|those|the (session|last))[^?]*feel",
+      "how('s| is| did) (your|the) (energy|body)",
+      "rep cycle",
+      "wave",
+      "nervous system"
+    ]
+  }
+}

@@ -81,7 +81,7 @@ check('the one rule reads the date AS SENT: absent is today, anything not a stri
 check('...the plan\'s first day is the floor for SETS only (a walk before the plan is just a walk)', /sets \? planStartDate\(planCreatedAt \?\? profile\.created_at\) : null\)/.test(helper))
 check('a refused day returns its sentence before anything is parsed or written', /if \(day\.kind === 'refused'\) return \{ text: day\.say \}/.test(branch) && branch.indexOf("day.kind === 'refused'") < branch.indexOf('resolveAndMaybeLog('))
 check('a past day is handed to the past-day write, and awaited', /resolveAndMaybeLog\(entries, [^)]*, day\.kind === 'past' \? day : null\)/.test(branch) && /return logged\.past \? await logToPastDay\(logged\.past\.groups, logged\.past\.day\) : logged/.test(branch))
-const past = chat.slice(chat.indexOf('const logToPastDay = async'), chat.indexOf('const handleClarificationChoice'))
+const past = chat.slice(chat.indexOf('const logToPastDay = async'), chat.indexOf('const correctOneSet = async'))
 check('the past-day write never touches today\'s session', past.length > 500 && !/activeSession\.logSet|activeSession\.date|activeSession\.dayName|activeSession\.liveWeek/.test(past), past.match(/activeSession\.\w+/g))
 check('...it reads the sets already on that day first, so new sets go AFTER them', /getSetsForDates\(profileId, \[day\.date\]\)/.test(past) && /setsFor: \(id, name\) => existing\.filter/.test(past) && past.indexOf('getSetsForDates') < past.indexOf('executeLogWorkout('))
 check('...writes the day\'s session, its sets, then marks the day done, in that order',

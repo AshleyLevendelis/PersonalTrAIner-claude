@@ -2,6 +2,316 @@
 
 Newest first. One line each.
 
+- [ ] **THE COACH MESSAGES, THE WATCH'S THIRD ROUND AND THE PHONE FAULTS JOINED (24 DEC 2026).**
+  Three branches made apart, joined on `claude/join-dec24`. What only showed once they were together, all decided by the lead:
+  - **His own workout's sets are numbered from 51 (the phone branch); the watch and the coach did not know.** A late plan set from
+    the watch went on a "set 4" the card never had, "too hard" on the plan's squats was written on his own, and one planned set
+    plus two of his own of that lift read as the plan's session done. `watch-placed.ts liftRows` and the coach's turn now keep to the plan's.
+  - **The coach asks whether the watch has been heard out before it works anything out** (`watchCaughtUp`), and reads the log
+    again after late sets land. A paused or red-flag turn never waits: its quiet still has to reach the server.
+  - **Runs hold back for a sore leg or lower back, "Other", or a list not read**: no word of the next step up or the longest run.
+  - Size limits raised to the join as measured: 632 / 788 / 2095 / 4713.
+  - **What the join's own review found, fixed 25 Dec, each reproduced first**: two workouts of his with one lift wrote over each other (a
+    set's number is asked again as it is ticked); a request that never answers stopped late saving and the coach until a restart (8 s, then
+    tried again); his own workout's sets closed the plan's session, or counted it as done for the coach; the watch's Undo after Dismiss, and
+    the late line's Undo, could take off one of the phone's own; an exercise removed above another lost the watch's place; a watch app closed
+    after the automatic end began a second session. "No, 3x10" of his own workout corrected nothing and ticked the plan (`own-correct.ts`: the
+    later logged of the two is meant, Undo included), and "set 51" is said as "Set 1 of your own workout" (`saidSet`).
+    STILL OPEN: a SEND that never answers holds the phone's own set queue until the app is reopened (the sets are safe on the phone).
+  Checks: `test:watch-late` (100), `test:coach-app` (62), `test:coach-findings` (231); 15 deliberate breaks, all caught, one after its case was
+  changed to one that bites. Full sweep: see the pull request.
+- [ ] **COACH MESSAGES, WHAT THE INDEPENDENT REVIEW FOUND, FIXED 23-24 Dec 2026 on `claude/coach-messages`. NOT merged, not
+  deployed.** A reviewer ran 29 invented people for weeks through the real code and said "not good to merge".
+  THE WORST ONE NOBODY HAD SEEN: the app's half asked the set log for a `date` column that no migration ever made. The live
+  database refuses that read, a refused read is silence, so in the open app the coach would never have spoken nor sent a
+  fact ahead. Every fake carried the column, 41 checks and four simulated weeks passed on it. **A fake must refuse what the
+  database refuses, columns included**: both fakes now do, off the migrations themselves.
+  FIXED, his complaints first. *The same point twice*: 111 of 340 heads-ups led with the number the last note gave; the two
+  share a point now, and the heads-up leads with another lift on the move or stays quiet: 0 of 304. *Word-for-word repeats
+  in a fortnight*: 9, now 0 ("too hard" and a raised resting heart rate had a state read off the calendar; every state is the
+  thing itself, held by a check that asks each on several days). *The same shape*: the twelve commonest covered 39% of
+  messages, now 27%, and a third of that in one person's own weeks. *A new training time*: the newest word wins. *A pause*:
+  its dates are kept. *Judged on the card he was shown*, never the print. *A weight too heavy*: a lighter one or an easier
+  version, never "one more rep". *Pregnant*: no shortfall is mentioned. *Heard too little*: no notifications, late trainers,
+  a finished plan, runners.
+  WHY FIVE "NEXT TIME" WEIGHTS DISAGREED: three asked the plan as it stood before the forecast that the same session
+  triggers; it now asks the plan that will be there. Two were the reviewer's own copy of that forecast, short of one rule.
+  What is left (5 of 723) follows weeks away, a moved or a deleted session, which nobody could know.
+  READS: 68 an open and 251 at most, again every ten minutes; now 11, 34 at most (a session finished in a block with a
+  build-up, asked lift by lift), and 3 for the same visit later.
+  CSCS BASIS (mine). *A lighter weight* is the app's own reading of his best set in today's reps, offered only under what the
+  next card would already give: load is set by the reps it allows, and repeating a set at 1 of 8 trains neither. *An easier
+  version* where even his best set was two thirds of the reps or less (half, on a belt, where taking weight off is the easier
+  version): 9 of 10 is one rep to find, 2 of 10 is the wrong lift for now. *"Too hard"* needs three marks over two sessions:
+  one bad day is a bad day. *Before a lighter week* nothing says "and the weight goes up". *Runs*: minutes, rounds and the
+  longest in thirty days only, no pace; the first run with no walking is the milestone the plan builds to.
+  THE CHECKS: `test:coach-people` (new, ten of those people, about 40 seconds): every message held against the log and the
+  cards. 54 deliberate breaks, one at a time: all caught, seven only after a check was sharpened. Two of those seven are
+  worth keeping: a filter the reader had already applied could be removed and nothing noticed, until the check handed the
+  code a reader that does not; and six weeks of the heavy lifter never met the week the forecast matters in, eight do.
+  413 `test:` gates that read a touched file, nine deno smokes, all 69 whole-app drivers, the three message drivers and 20
+  more chat and set screens run on the branch. Two drivers pinned the dates that made a message repeat; re-anchored. RED,
+  NAMED: `test:bundle` "everything together" 4,676 kB of 4,586 (4,642 before this); `test:coach-exam-fresh` until the exam
+  is run. NOT DONE: a runner hears nothing after an ordinary run (the log holds nothing new about one); the box beside a set
+  that fell still shows the card's full range.
+- [ ] **COACH MESSAGES THAT COACH, BUILT 22-23 Dec 2026 on `claude/coach-messages` (all nine steps of
+  `docs/plans/coach-messages-that-coach.md`). NOT merged, not deployed.** His brief of 22 Dec: the messages feel preset and
+  repeat, the next comes when the last was not answered, they ask about a workout that has not happened. "I want it to
+  give real coaching and real value."
+  WHAT WAS WRONG. Two hand-kept copies of the rules decided when to speak (the chat and the hourly run), neither knew the
+  session's facts, and most lines were fixed sentences. Everyone was stored as a morning trainer: setup wrote it and asked
+  nobody. The same message had to be ignored three times before anything slowed.
+  WHAT IT DOES NOW. One decision for both surfaces (`coach-decide.ts`): one finding, in his order (safety, recovery, misses
+  or a stall, progress), at the right time, at most one waiting, or silence. The facts are the screens' own numbers
+  (`coach-findings.ts`); the sentences carry them, so the fallback does too (`coach-says.ts`); the coach writes from the
+  fact and is checked against it (`reminder-writer.ts`). The app sends its facts ahead (`coach-packet.ts`), so a shut app
+  still gets a true message; sleep and heart rate never travel. The usual training time is learnt, or asked once. The
+  coach answers its own messages from their fact and with its tools, says why it wrote and why it is quiet, and never
+  promises a message. "I did 8, not 5" changes that one set, with Undo. Profile, Reminders: two levels, the usual time, and
+  a sentence written from the limits themselves.
+  DECIDED BY HIM: the brief, confirmed 22 Dec. DECIDED BY THE LEAD: question 1 as his rule is written (nothing until he
+  taps, replies or trains, a note that asks nothing included); the eleven changes after reading the first simulated month
+  (listed in the plan before section 3). BUILT AS RECOMMENDED, his to change: no daily hello; the evening "log your meals"
+  and "behind on protein" nudges end, three low days running stays.
+  CSCS BASIS (mine). *A last set* is worth a word at 2+ reps under its range on a compound: beyond ordinary set-to-set
+  noise, and the app's own line for taking weight off the next set. *Rest* is advised only where the log shows it was 15+
+  seconds short, never off a gap under 45 (late ticking). *One more rep* after a set that fell far: the next reachable
+  target. *A best* is news past the card or two ordinary steps over the record: a planned step done as planned is the
+  programme. *Stuck* only if the next card holds too, trained in the last 14 days, at like reps in loading weeks. *A block*
+  is judged on its main lifts' loading weeks. In a testing week, a deload or the first session back: no fact about sets.
+  Nothing asks for more from someone the app holds back, and no best or climb while pregnant or not read. *A usual time* is
+  four sessions in five within an hour of the middle one: on 4,000 made-up people, somebody training at any hour passes 0
+  to 2 times in 100, somebody within 25 minutes of their hour 94 to 100.
+  FOUND BY WALKING EVERY BUTTON through the real function and the real chat, and fixed: "Can't tomorrow" was read as a
+  question; a lift said in the plural, or not done today, was not found; "Drop it to X" dead-ended once its sets were in,
+  and for a lift trained once a week offered to change the session just done; a snack was offered on a plan with no snack in
+  it, then refused; "8 not 5" asked which exercise and would have
+  replaced the lift's whole session (on an earlier day, added sets to it); Friday's session was offered "just for today".
+  FOUND BY THE HOSTILE READ, and fixed: nobody without a body weight ever got a message or sent facts ahead; after a chest
+  pain the phone's 48 hours of quiet rested on one write with no second try; one hung request silenced the chat for the
+  visit; one person's usual time could be told to the next person on the phone; the sport card named "mornings" nobody
+  had said; an old phone still sends "morning", so the new time has its own name and the old one is never read.
+  MEASURED: 40 made-up people, 1,670 sessions, every sentence in every shape: none malformed; 607 "next time" weights
+  against the card that came, 10 differ, each after two or three weeks away. The coach's fixed instructions 84,005 -> 84,538
+  tokens (ceiling 87,230), a heavy turn's facts 5,781 -> 5,839 (5,973).
+  VERIFIED: 354 `test:` gates that read a file touched since step 8, two red (below); `test:coach-month` (43: his eleven checks), `test:coach-decide`
+  (158), `test:coach-findings` (175), `test:coach-says` (61), `test:reach-out` (90), `test:coach-app` (41), `test:coach-answers`
+  (18), `verify:chat-own-messages` (18, the real function), `verify:coach-messages` (38), `verify:coach-answers` (31),
+  `verify:reminders` (52) and twelve more chat drivers. Step 9's new checks: 55 deliberate breaks, all caught (a few only
+  after a check was sharpened); steps 3 to 6: 205, all caught.
+  NOT VERIFIED: what the live model writes or answers (the seventeen `own-message-*` and `usual-time-*` exam cases say, once
+  run on his machine), a real person's log, a real phone.
+  RED, NAMED: `test:bundle` "everything together", 4,642 kB of 4,586 (main 4,566). No module is in two chunks and the plan engine is in once: the
+  difference is this feature's own code, 58 kB of it a chunk fetched after the app has started. `test:coach-exam-fresh`, until the exam is run.
+  ODD, NOT FIXED: after a set that fell far the message says one more rep while the box beside that set shows the card's
+  full range; nothing contradicts, but they are two targets. The old `days_ahead` facts Home sends can go a release after
+  the new function is live.
+  **SEVEN MORE, 24 Dec 2026 (a second review; each reproduced on invented people first; five of them joined
+  `test:coach-people`, which fails nine ways on the code before).** (1) "Swap X for something easier" after a session changed
+  the session just finished: a swap and a new weight now ask one rule (`nextTimeForLift`), so either lands on the lift's next
+  session once today's sets are in or the session is finished, or says the coming week has none. Which lift is asked of the
+  coming week together (`firstDayWith`): day by day, "squats" had found Thursday's front squat and "bench" a dumbbell press.
+  Past the plan's end every date is read as its last week, so "next Wednesday" was today's own row: nothing past the end is
+  offered. The driver had passed on a question back. (2) A
+  heads-up, a best, a small win, a bodyweight step or a new block's number could ask for more on a lift the app holds back:
+  all ask `heldBack` now, and say the card's own number and a comfortable effort, or nothing. (3) "Last week you ran" needs
+  that walk-run in last week's log; without it, the plan's step up is named. (4) "All 16 weeks done" needs three quarters of
+  the sessions (the app's "on plan" line), counted week by week; else "has come to its end", and somebody two weeks quiet
+  hears nothing. (5) The comeback has five wordings and the welcome back three, the one used longest ago first. (6) A new
+  block's starting weight waits for anything still to do before that card: the lift, or its close variation. (7) A block was
+  read off the plan's slot for the weekday, by UTC: false for 5am in Sydney, and for anybody who had moved a session. It is
+  the date's now, on their own clock (`dayOfSet`), and a block he has trained in no longer "starts". The card's reads and
+  block dates stay in UTC by convention. THE COACH'S OWN WORDS are held to the same (`reminder-writer.ts`): no push on a lift
+  held back, no plan called done that was not, no run last week the log does not hold.
+  NOT FIXED, NAMED: far east of UTC the note after a session can read today's own sets as the lift's last session (the card's
+  UTC reads); somebody back after days away can get "Good to see you" minutes after the message that brought them back;
+  a run's message does not ask `heldBack` (it asks for no reps or weight); a swap the coach sends with no reason is still
+  asked "What's going on with it?" first (his 15 Sep ruling).
+  VERIFIED: 46 deliberate breaks, all caught (39 by the gates, 7 in the browser); `verify:coach-answers` (50), eleven more chat
+  drivers, the two function smokes, `test:coach-people` (28), `test:coach-month` (44), and the 306 `test:` gates that read a
+  file touched, red only on the two named above ("everything together" 4,676 -> 4,679 kB).
+  LIVE NEEDS: migration `20261222120000` (any time; before it only Clear chat forgets what was said), then the app, then
+  `coach-reach-out`, then `chat-gemini`, and a phone rebuild for a tapped notification to count. A new app beside the old
+  `coach-reach-out` is the bad pair: the old one goes on sending up to three a day over an unanswered message.
+- [ ] **HIS OWN WORKOUTS, LATE SETS AND THE AUTOMATIC END, BY ONE RULE, 24 Dec 2026 on `claude/watch-real-tests-fixes` (the
+  third round). A phone AND a watch rebuild; either may be older than the other. NOT merged.** The second review held the
+  round below back; each fault was reproduced first. The decisions are the lead's.
+  - **A set of a workout of his own was thrown away as "already saved"**: its half still went by the set's number. The plan's
+    list, his own workout and an earlier day now ask the same three functions (`watch-placed.ts`). Found on the way: with that
+    workout OPEN on the phone, his next tick there wrote the watch's set back to not done and logged over it; the sheet now
+    follows the record.
+  - **`watchCaughtUp(profileId)`** (`watch-caught-up.ts`): true once the watch's inbox is read for this profile and every late
+    set is saved or said; at once on the website or with nothing waiting; false after four seconds. The coach's unprompted
+    messages are to ask it before they speak of an earlier day (the lead wires it in).
+  - **Late sets**: asked once as on the day, then saved on his word; the belt's weight he saw; confirmed for the watch's own
+    14 days; "already logged" only when that is why; a count that is what was saved; the day closed though the signal goes
+    half-way, End or none. **Undo** leaves the day (finished or not, its minutes, how a lift felt) and his own workout as they
+    stood. Every watch set keeps the moment he tapped it, so a phone that lost its own record knows it again and doubles nothing.
+  - **The line is in the page**, over nothing; in the chat and the shopping list it is the last row of the top bar. "Saved"
+    leaves after ten minutes with its Undo; what was not saved stays until he answers.
+  - **One more set after a session ended by itself** ran in no workout, with no buzz and, past midnight, on no session. It now
+    goes on with that session: its day, its start, its rest, for three hours; the phone is told its End no longer stands.
+  - **Signing out and a new plan** count the watch's sets still waiting, and say where to save them.
+  - **Found by the random session**, each mended: a set he deleted on the phone and ticked again there was taken off by the
+    watch's Undo of the OLD set (a deleted row is the watch's no longer, `letGoOfRow`); two sets alike after midnight read as
+    one, and one was lost; the late line's Undo did not bring back a set the watch had taken off among them. With his own workout
+    open on the phone, a tap there a moment after the watch's Undo ticked that set again, off the copy it had drawn; every
+    change is now made to the copy kept.
+  - **The phone back in reach just as the watch was looking for it**: that ask was dropped, and the sets waited for his next tap.
+    It now looks once more.
+  - Also found: `test:no-forked-state` had been red since the round below (the late saver writes a set outside the session
+    hook, on purpose): it now names that one exception and holds it to earlier days.
+  CSCS REVIEW: nothing prescribed changes. Progression reads the sets he lifted, at his numbers, on the day and moment he
+  lifted them; a set far off his weight is asked about before it can move the next one.
+  VERIFIED (nothing here on a real watch or phone): `verify:watch-joined`, the watch's own classes against the whole phone app,
+  now ten random sessions (six of the plan's, four of his own; half found the next day) held to an account of their own
+  whenever both sides are quiet, and named parts, about a minute and a half with its build. 42 deliberate breaks on both
+  sides: the random sessions alone catch 30 (one of nine before; one of the 30 is a race they catch in most runs, and a named part
+  in every one), the named parts 10, `test:watch-sync` 2. `test:watch-late`
+  (new, 71 checks in seconds; 64 breaks, all caught), `test:watch-real` (243; 20 breaks, all caught), the 173 gates that read
+  a changed file, 77 drivers that draw a changed screen or start the whole app, the pictures read at 390 and 360 px and at
+  20px text; both `assembleDebug` tasks. BUNDLE: re-download 630 of 631 kB, first paint 786 of 787, app chunk 2089 of 2089;
+  everything together 4607 against 4586, over by 21 (it was 11 over before this round); not raised.
+  LEFT, named: the coach does not ask `watchCaughtUp` yet (the lead's wiring); a set the phone asks about on the day itself is
+  timed when he says yes, not when he did it; what is kept back after "New plan" or a sign-out is said, not carried over.
+  NEW WORDS for him: "From your watch: Barbell Squats, 145 kg × 8 on Monday. Is that right?" (Save it / Dismiss); "1 set from your
+  watch wasn't saved (Barbell Squats): more sets than Monday's session had. Tell the coach what you did and it can log it.";
+  "1 warm-up from your watch saved to Monday"; "2 sets from your watch aren't saved yet, and signing out would lose them. Open
+  Exercise and save or dismiss them first, then sign out." (and "a new plan would lose them ... then start again").
+
+- [ ] **EVERY SET LOGGED ON THE WATCH ENDS UP SAVED ONCE, ON THE LIFT, THE DAY AND THE WEIGHT HE SAW, 23 Dec 2026 on
+  `claude/watch-real-tests-fixes` (the second round). A phone AND a watch rebuild; either may be older than the other. NOT
+  merged.** Two testers read and ran the first round, one with the whole phone app joined to the watch's own classes; every
+  fault below was reproduced first (11 of the reviewer's 36 tests failed). The decisions are the lead's.
+  - **A phone note no longer undoes what he has just done on the watch.** Any note cleared the exercise he picked, "Next
+    exercise" and a changed weight, even mid-edit, so the next set went to the wrong lift or weight. Now a lift's typed
+    numbers go only when that lift's sets or next numbers changed on the phone, the pick only when the session did. A tap
+    that lands as the screen moves on under his finger logs nothing.
+  - **No set is thrown away as "already saved".** The watch's count is the phone's plus its own still waiting; the phone
+    names each set it has saved, by id (`watch-placed.ts`), puts a watch set in the first open row, and an Undo takes back
+    the set it names. Saved at the numbers that were on the watch: the phone had filled in its own when the two had drifted.
+    A lift with no row left keeps the set and says "Add a set to save it".
+  - **A workout done with the phone app closed saves itself to its own day** (`watch-late.ts`, `WatchLate.tsx`): "3 sets from
+    your watch saved to Monday", Undo, on every tab. It reads the day from the server first, writes after what is there, in
+    that day's plan week, once however often it runs, and finishes the day at the watch's end. It keeps what W9's "add it by hand" protected:
+    another login or profile, a changed plan (a lift that day no longer holds is kept and said), a day already logged.
+    Past midnight, the session's own day. With no signal it waits, and says so.
+  - **A lift another app cut off** held the watch on that day for good. It ends at his last action whenever the app, a phone
+    note or the tile looks. A finished session with Save untapped tells the phone after 3 minutes and frees the sensors.
+  - Also: finished or signed out on the phone with Home on "Continue"; a killed lift opened the next day; a run after a lift
+    that ended itself; another person signing in mid-run (it goes to neither); Undo then log again with the phone away; the
+    set line back once "How did that feel?" is answered; an ended lift returning after a second kill; calories after two
+    kills; - and + exempt from the double-tap guard; no route where Android refuses location, never no workout. "On your
+    phone" only once the phone has said so.
+  FOUND BY THE RANDOM SESSION, not by either tester: a set the phone asks about ("are you sure?", far over his last weight)
+  was taken as saved once another set used its row, and lost. **A row claimed before a save is a claim, not a save.** And
+  by the screenshot: the new line was see-through over Home's title.
+  CSCS REVIEW: nothing prescribed changes. The watch now shows the TOP of a range, as the phone's box does (his 11 Dec
+  rule); progression reads the numbers he lifted, on the day he lifted them.
+  VERIFIED: `test:watch-real` 228 checks, the reviewer's tests and their six gaps among them, with four random runs of 40
+  sessions each; `verify:watch-joined` (new, 34 checks, a random session with undos, both ends logging and deleting, the phone out
+  of reach and its app closed); 96 mutations, all caught
+  (31 of the watch app, 40 of what the source checks read, 25 of the phone through the joined check; eight only after a
+  check was tightened). 179 checks that read a changed file, every driver that boots the whole app, both builds, lint 0 errors.
+  LEFT, named: `test:bundle`'s "everything together" is 4,597 kB against 4,586 and was not raised, so it FAILS until the lead does; the
+  other three hold with 1 kB each (the late saver is a 10 kB download of
+  its own, phone app only); a weight the phone asks about still needs his tap there; an answered "How did that feel?" is
+  changed on the phone, not the watch; a phone session left running past midnight keeps the late sets on that session,
+  without the line. NOT PROVEN, his watch only: Android restarting the service with the screen off, a refused location,
+  another app's workout taking over, real heart rate and GPS after a kill, vibration, ambient.
+  NEW WORDS for him: "3 sets from your watch saved to Monday"; "1 set from your watch wasn't saved (Zercher Squat): not in
+  Monday's session any more. Tell the coach what you did and it can log it."; the same with "every set was already logged on
+  Monday.", "no weight came through. Tell the coach what you lifted on Monday." or "that isn't a weight anyone lifts.";
+  "2 sets from your watch are waiting"; "Couldn't take all of that back. Check Monday in your session history."; on
+  Exercise "didn't save: every set of it is already logged here. Add a set to save it."; on the watch "Open the app on your
+  phone to log it."
+
+- [ ] **THE WATCH APP RUN FOR REAL, AND EVERY FAULT IT SHOWED FIXED, 23 Dec 2026 on `claude/watch-real-tests-fixes`. A WATCH
+  rebuild; the phone app and the messages between them are unchanged, so either can be older. NOT merged.** The real
+  screens and services were run and drawn for the first time (135 tests, 29 failing on faults); the choices are the lead's.
+  - **Nothing in progress is lost.** Back from a run landed on "Start run", and a tap restarted its clock; cardio started
+    over an open lift became a run recorded as weights. Home now leads with the workout (name, clock, Continue); with a
+    lift open, cardio asks first; the service itself refuses a second start.
+  - **An app closed mid-workout** (Android, a crash, an update) loses nothing: kept on the watch every 10 s
+    (`WorkoutService.keep / restore / pickUp`), taken up again by the service (or by Android itself, `START_STICKY`) with
+    its real start, figures, zones, rounds, rest and pause. A run the watch has stopped recording ends at its last reading
+    and says so on Save; a lift carries on. An exercise left recording by nobody is ended when the app opens.
+  - **Past midnight** the session stays and is dated the day it began, whatever the phone sends. **Two workouts close
+    together**: the first's closing-down no longer closes the second, nor do its last readings count in it.
+  - **Whole buttons, at 44 mm, 40 mm and the largest text**: Skip rest and Finish workout with the question up, Start on
+    Home, the round timer's three controls (two over one). Words close up, then shrink, then take two lines; the watch's text
+    size is followed where a line has room. Touches go to the nearest control's 48 dp (`TouchLayout`), the look kept.
+  - **A second tap is the same tap**; a circuit-only day opens on it and a rest day is a day; a session arriving takes the
+    cardio screen's place; a paused or finished timer lets the screen sleep; the timer's buzz is an alarm; a session that
+    ended itself is there to save and tells the phone; "Not saved" looks it and keeps the workout; rounds ended early
+    survive a redraw; a hidden screen no longer redraws; the phone's reason for a refusal is said; messages show whole;
+    ambient is let go; heart rate is written every 30 s, not every second, with the phone away; help on an assisted
+    machine is not weight lifted; the route is recorded with the screen off on older watches; tiles in the app's colours,
+    saying the day as it is, with previews.
+  CSCS REVIEW: nothing prescribed changes. The summary's kilograms no longer count an assisted machine's help.
+  VERIFIED: `test:watch-real` (new, one command, about a minute; every screen measured, a cut or too-small control fails),
+  177 checks, and 74 mutations of the app all caught (ten only after a check was tightened); `test:watch-*`, `test:native-shell`, `test:phone-app`, `verify:watch-sets`, `verify:watch-own`, both builds, lint
+  0 errors. A STALE NOTE OF A GATE: a source check pinned to one line of a screen could not see any of these faults; the
+  run could see them all.
+  LEFT, named: (after midnight the watch's later sets were listed for adding by hand: they save themselves since the entry
+  above); with "How did that feel?" up the answers and -15s / +15s share the room (about 35 and 31 dp); Cardio, Timers
+  and Discard are 32 dp or more, never mid-workout; tiles use the watch's own font. NOT PROVEN, his watch only: real heart rate and
+  GPS after a kill, whether Android restarts the service with the screen off, vibration, ambient on Samsung's own build.
+  NEW WORDS for him to sign off: "Finish it before your cardio?" and "Recording stopped at 20:13".
+- [ ] **THE READINESS CHECK-IN IS ONE LINE AND ONE TAP, 24 Dec 2026, on `claude/phone-qa-fixes`. NOT merged.** His words, with
+  a screenshot of the four-question card: "Checking in with a user on how they are feeling is a good idea but I dont like
+  this big wall of questioning. On the workout screen." The design is the lead's.
+  - Under Start session, inside the session's card: a few words for why, "How are you feeling today?", Good / A bit flat /
+    Something hurts on one row (360 px and 20 px text too). Good: gone. A bit flat: "Want an easier version? Same weights,
+    fewer sets, and stop with 3 reps in the tank. Just today." with Details, Make it lighter / Keep it as planned, then one
+    line with Undo. Something hurts: the pain triage, unchanged. No Skip: he starts, and it is not asked again that day.
+    Left alone before he starts, it stays where it is and nothing follows it up.
+  - THE SIGN READS TRUE. It said "your last few sessions were missed or felt like a 9 or 10" whichever it was; that sign
+    counts both. Now: "Tough few sessions." (rated 9-10), "A stop-start week." (missed), "A tough, stop-start week." (one of
+    each). One reason only, sleep first, then heart rate. Never "missed".
+  - CSCS BASIS (mine): one answer is enough to OFFER something he can refuse. The app has already seen a sign, so his tap is
+    the second reading; a single question on how he feels tracks training load about as well as a longer questionnaire, and
+    is one people go on answering; a wrong offer costs a tap. "Good" is believed. When it asks, the quiet rules, the lighter
+    session itself and once a day are as they were.
+  - THE CHAT KEEPS ITS READING: no sign has asked him there, so his message still needs two bad things, or 5 of 8, for the
+    card ("A bit flat" tapped that morning stands behind one). `readinessVerdict` stays for that road only. A day stored
+    before this still reads. The coach is told the one answer.
+  - `test:readiness`, `verify:readiness`. The why-sheet's two lines and one phrase of the coach's tool changed: they need the
+    `chat-gemini` deploy (the screen does not wait for it).
+
+- [ ] **THE PHONE TESTER'S FAULTS FIXED, 23 Dec 2026, on `claude/phone-qa-fixes`. Frontend only: no edge function, no
+  migration. NOT merged.** Each reproduced on live main with the tester's own driver first; the drivers are now permanent.
+  - **A workout done "instead of" the plan's session holds the day** from its first set to next month: Home, Exercise, the
+    strip and its count, history, weeks on plan, the coach's facts, Undo. Home had gone back to "Start Squat & Legs, 0 of 4",
+    and after Finish it read "not finished" for good; one done "as well as" the plan's read so too. The cause: his own sets
+    took the plan's numbers, so every reader decided for itself whose a set was. Now a set says so ON THE ROW (his own are
+    numbered 51 to 100, as a circuit's are from 101), so another phone and next month agree, and `own-day.ts` is the one
+    place that reads it. Sets logged on the plan's session before he swapped stay the plan's; a swap taken back leaves
+    exactly those; the summary counts the plan's sets only (it had added his own workout's). Older rows are known by this
+    phone's record of the workout. `test:own-day`, `verify:own-day`. Closes "his own workout's sets take the plan's set
+    numbers" (22 Dec).
+  - **Signing out takes this phone's notifications with it.** The phone's row on the server outlived the login, so the next
+    person got the first one's reminders by name. The row goes while its owner is still signed in, 1.5 s at most; what could
+    not be removed is remembered through the clearing and settled when the app is next open with a signal, whoever is signed
+    in: the phone gives up its address (a new Firebase token, or the browser's subscription dropped), and the server drops
+    the dead row on its next send. Signing in over an account does the same; a wrong password puts it back. THE SERVER, READ
+    AND NOT CHANGED: one row per address (`endpoint` is unique) and only its owner may change it, so a phone never has two
+    owners: the first keeps it, and the second person's "turn on" is refused until the address is given up. `verify:sign-out-push`,
+    `test:native-push` 3b. Not on a real phone: a stand-in for Firebase.
+  - **Back** in the tour goes back one stop and closes it on the first card (it left the app); on the full-screen timer it
+    leaves the full screen first. **A finished round** says "Round timer finished, not logged" with "Log it" and ×, and goes
+    after half an hour (mine), the round still on Tools (it floated "Work · 0:00" for good).
+  - **Steps with no signal** are shown as the phone counted them ("saves when you have signal") and sent when it returns, app
+    open included, an earlier day's too; "Couldn't read your steps" only when the reading failed.
+  - **Setup opened again after a failed send** has his words in the box; with the box emptied the line says "Say it again
+    when you're ready."
+  - **Large text and small screens** (390 px, and 360 px with 20 px text): a tap on the weight box types (half of it opened
+    the plate calculator); Easy / Steady / Hard are whole words; "Ask the coach to estimate it" stays in its card; the
+    full-screen round fits, and on its side the controls stand beside the clock; "Log walk" has no Start floating over it.
+  - **A night of more than 14 hours is not a night** (CSCS, mine; Home said 22 h): long sleepers sleep 10 to 11 hours and a
+    recovery sleep tops out near 14; past that it is a watch left on the table. Not measured, never cut to a likelier figure.
+  - All in `verify:phone-faults`. LEFT: the app is over its size ceilings (nothing raised; the figures are in the handback).
+
 - [x] **THE WEIGHTS, REST TIMER, CIRCUITS AND SCREENS BATCH JOINED AND CHECKED, 22 Dec 2026** (the four entries below).
   Four reviews of the join found faults (a failed weight coming back every session, an unfinished workout of his own
   cutting the weeks ahead, a circuit's score able to delete real sets, a swap's weight unlike the card's); each was fixed
@@ -28861,6 +29171,18 @@ effect the answered-question guard also prevents (the logic check catches it).
 
 **Not done.** Prompt 1's other gaps (reworded notes, the chat's own cleaner, counted strips, duplicate memories, Forget)
 wait for his "build it". Needs the `onboarding-chat` and `chat-gemini` deploys and a phone rebuild.
+
+**25 Dec 2026, queued from the last review of this join (none blocks; first is live today):** (1) one lift logged in two
+parts in one chat message can overwrite its own sets while the receipt claims them all (`executeLogWorkout`); (2) one
+saved workout started twice in a day: the watch's sets go to the finished one (`watch-own-sets.ts`); (3) `saveAfter` can
+overwrite another own workout's sets; (4) deleting "set 1" when the plan and an own workout both hold the lift asks for
+ever; (5) `undoOwnRecord` leaves an added row ticked; (6) a one-set correction silently picks the plan's set. Also: a
+send that never answers holds the phone's set queue until a restart.
+
+**25 Dec 2026, from sweep 6:** `verify:meal-regenerate-one` failed under load because section 1 compared against the
+FIRST drawing of the week; it now waits for a steady week, as section 4 has since 26 Nov (25 of 25 pass). Lead, not
+measured in the app: on a slow phone Nutrition may draw a week and change some dishes a moment later, once picks and likes
+are read. Queue: hold the first drawing until they are.
 
 ## CIRCUIT SCORING: HIS REQUEST 19 DEC 2026, "build the circuit scoring after the current work"
 

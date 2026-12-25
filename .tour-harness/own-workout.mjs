@@ -102,7 +102,7 @@ check('A4. picking one adds it with one empty set', (await ev(`document.querySel
 await type('[data-testid="own-weight"]', '60'); await type('[data-testid="own-reps"]', '8')
 await tap('[data-testid="own-tick"]'); await wait(1500)
 const a5 = await sets(rest?.date)
-check('A5. ticking the set saves it, on that day, as set 1: 60 kg x 8', a5?.length === 1 && a5[0].n === first && a5[0].s === 1 && a5[0].kg === 60 && a5[0].r === 8, a5)
+check('A5. ticking the set saves it, on that day, as his own first set (51, 23 Dec 2026): 60 kg x 8', a5?.length === 1 && a5[0].n === first && a5[0].s === 51 && a5[0].kg === 60 && a5[0].r === 8, a5)
 check('A6. ...and the tick shows it done', (await ev(`${q('[data-testid="own-set"]')}?.getAttribute('data-done')`)) === 'true')
 
 // YOUR OWN REST: the length is his, Start runs it, Done ends it.
@@ -121,9 +121,9 @@ await tap('[data-testid="own-add-set"]'); await wait(300)
 const prefill = await ev(`[...document.querySelectorAll('[data-testid="own-set"]')].map(r => [...r.querySelectorAll('input')].map(i => i.value).join('x'))`)
 check('A11. Add set gives set 2, filled with set 1\'s numbers', JSON.stringify(prefill) === JSON.stringify(['60x8', '60x8']), prefill)
 await tapNth('[data-testid="own-tick"]', 1); await wait(1500)
-check('A12. ticked, it is set 2 in the log', (await sets(rest?.date))?.map(s => s.s).join() === '1,2', await sets(rest?.date))
+check('A12. ticked, it is set 2 in the log', (await sets(rest?.date))?.map(s => s.s).join() === '51,52', await sets(rest?.date))
 await tapNth('[data-testid="own-tick"]', 1); await wait(1500)
-check('A13. tapping the tick again takes set 2 back off the log', (await sets(rest?.date))?.map(s => s.s).join() === '1', await sets(rest?.date))
+check('A13. tapping the tick again takes set 2 back off the log', (await sets(rest?.date))?.map(s => s.s).join() === '51', await sets(rest?.date))
 
 await tap('[data-testid="own-add-cardio"]'); await wait(300)
 // THE APP'S ONE SHARED CARDIO ROW (his 24 Sep ruling): a chip, the effort, its own log button.
@@ -152,7 +152,7 @@ await ev(`[...document.querySelectorAll('[data-testid="own-search-result"]')].fi
 await type('[data-testid="own-weight"]', '70'); await type('[data-testid="own-reps"]', '5')
 await tap('[data-testid="own-tick"]'); await wait(1500)
 const b1 = await sets(rest?.date)
-check('B1. the same lift in a second workout is set 2; set 1 (60 x 8) is untouched', b1?.length === 2 && b1.find(s => s.s === 1)?.kg === 60 && b1.find(s => s.s === 2)?.kg === 70, b1)
+check('B1. the same lift in a second workout is his next set (52); the first (60 x 8) is untouched', b1?.length === 2 && b1.find(s => s.s === 51)?.kg === 60 && b1.find(s => s.s === 52)?.kg === 70, b1)
 await tap('[data-testid="own-finish"]'); await until(q('[data-testid="own-done"]'))
 await tap('[data-testid="own-done-close"]'); await wait(600)
 check('B2. the day lists both workouts', (await ev(`document.querySelectorAll('[data-testid="own-day-workout"]').length`)) === 2)

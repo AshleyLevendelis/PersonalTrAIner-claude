@@ -308,11 +308,11 @@ check('...and offers nothing to start', movedUi.length > 0 && !/Start session|Co
 check('...and the old "still here if you want it today" is gone from Home too',
   !/still here if you want it today/.test(homeUi))
 
-const opener = strip(src('src/lib/coach-opener.ts'))
-check('the opener has a branch for a moved session',
-  /kind: 'session_moved'/.test(opener))
-check("...ranked above the rest-day fallback, so it never says \"it's a rest day\" about a day she moved",
-  opener.indexOf("kind: 'session_moved'") < opener.indexOf("kind: 'rest_day'"))
+// The coach's own days go through the one reader, with the moves as saved (coach-app.ts): a moved session's message
+// follows it (test:coach-month "moved-follows-the-day" asks what is then said).
+const coachApp = strip(src('src/lib/coach-app.ts'))
+check('the coach reads each day through the moves as saved',
+  /sessionRows\.filter\(r => r\.moved_to_date\)\.map\(r => \(\{ fromDate: r\.date, toDate: r\.moved_to_date! \}\)\)/.test(coachApp) && /sessionForDate\(\{ date, plan: planDaysForDate\(date, today, liveWeekPlan, mesocycle, planCreatedAt\)\.days, moves \}\)/.test(coachApp))
 
 const ctx = strip(src('src/lib/chat-plan-context.ts'))
 check('the coach is TOLD about a move rather than left to infer it',

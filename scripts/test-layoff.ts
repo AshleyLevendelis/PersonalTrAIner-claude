@@ -26,8 +26,12 @@
  */
 import { readFileSync } from 'fs'
 import { layoffStatus, easeWeightKg, easeAddedKg, layoffWeightFrom, easesWeights, breakDayKg, liftLayoff, NO_LAYOFF, type LayoffStatus } from '../src/lib/layoff'
-import { layoffCardLine, layoffLiftNote, layoffRestartOffer, welcomeBackOpener, staleLiftNote, PLAN_RESTART } from '../src/lib/coach-voice'
-import { pickOpener, type OpenerInput } from '../src/lib/coach-opener'
+import { layoffCardLine, layoffLiftNote, layoffRestartOffer, staleLiftNote, PLAN_RESTART } from '../src/lib/coach-voice'
+import { coachSays } from '../src/lib/coach-says'
+import { decide } from '../src/lib/coach-decide'
+
+// The welcome back is coach-says.ts' own (22 Dec 2026).
+const welcomeBack = (days: number) => coachSays({ id: 'welcome_back', data: { days } }, { today: '2026-09-23' }) ?? ''
 import { buildCoachExerciseSummary } from '../src/lib/chat-plan-context'
 import { getExerciseEntry } from '../src/lib/exercise-db'
 import type { WorkoutDay } from '../src/lib/types'
@@ -114,9 +118,9 @@ console.log('\n4. The sentences')
   const hold: LayoffStatus = { band: 'hold', factor: 1, daysAway: 12 }
   const e90: LayoffStatus = { band: 'ease90', factor: 0.9, daysAway: 23 }
   const e80: LayoffStatus = { band: 'restart', factor: 0.8, daysAway: 95 }
-  const breakLength = (d: number) => (/it's been (.+)\. how/.exec(welcomeBackOpener(d)) ?? [])[1] ?? '?'
-  check('a break under two weeks is told in days, longer in weeks', breakLength(12) === '12 days' && breakLength(23) === '3 weeks' && breakLength(95) === '14 weeks', [breakLength(12), breakLength(23), breakLength(95)])
-  check('...the switch is AT two weeks: 13 days, then 2 weeks, and 20 days reads 3 weeks', breakLength(13) === '13 days' && breakLength(14) === '2 weeks' && breakLength(20) === '3 weeks', [breakLength(13), breakLength(14), breakLength(20)])
+  const breakLength = (d: number) => (/it's been (.+)\. Your/.exec(welcomeBack(d)) ?? [])[1] ?? '?'
+  check('a break under two weeks is told in days, longer in weeks', breakLength(12) === '12 days' && breakLength(23) === 'three weeks' && breakLength(95) === 'three months', [breakLength(12), breakLength(23), breakLength(95)])
+  check('...the switch is AT two weeks: 13 days, then two weeks, and 20 days reads three', breakLength(13) === '13 days' && breakLength(14) === 'two weeks' && breakLength(20) === 'three weeks', [breakLength(13), breakLength(14), breakLength(20)])
   check('no break: nothing on the card', layoffCardLine(NO_LAYOFF) === null)
   check('hold: the card says it repeats last time, with no increase', /repeats last time/.test(layoffCardLine(hold) ?? '') && /No increase/.test(layoffCardLine(hold) ?? ''), layoffCardLine(hold))
   check('ease: the card names the break and the percentage', /3 weeks/.test(layoffCardLine(e90) ?? '') && /90%/.test(layoffCardLine(e90) ?? ''), layoffCardLine(e90))
@@ -126,26 +130,21 @@ console.log('\n4. The sentences')
   check('a belt note carries its plus sign', /\+17\.5kg from \+20kg/.test(layoffLiftNote(e90, 20, 17.5, true)))
   check('the restart offer names week 1 and the calibration week', /week 1/.test(layoffRestartOffer(95)) && /calibration week/.test(layoffRestartOffer(95)))
   check('the restart refusal after a shorter break says why, in the break\'s length', /3 weeks/.test(PLAN_RESTART.notNow(23)) && /twelve weeks/.test(PLAN_RESTART.notNow(23)))
-  const all = [layoffCardLine(hold), layoffCardLine(e90), layoffCardLine(e80), layoffLiftNote(e90, 100, 90), layoffRestartOffer(95), welcomeBackOpener(23), PLAN_RESTART.notNow(23), PLAN_RESTART.notNow(3)].join(' | ')
+  const all = [layoffCardLine(hold), layoffCardLine(e90), layoffCardLine(e80), layoffLiftNote(e90, 100, 90), layoffRestartOffer(95), welcomeBack(23), PLAN_RESTART.notNow(23), PLAN_RESTART.notNow(3)].join(' | ')
   check('no sentence calls a break a failure ("missed", "failed", "fell off", "slacked")', !/\b(missed|failed|fell off|slack)/i.test(all), all)
   check('no sentence promises the future ("yet")', !/\byet\b/i.test(all))
 }
 
 // ---------------------------------------------------------------------------
-console.log('\n5. The coach\'s opener leads with the break')
+console.log('\n5. The coach welcomes them back first')
 {
-  const base: OpenerInput = {
-    hour: 9, cutoffHour: 13, awaitingFeel: null, missedYesterday: null, planKnown: true,
-    todaySession: { focus: 'Push & Press', movements: 'Barbell Bench Press' }, todayLogged: false,
-    tomorrowSession: null,
-  }
-  const back = pickOpener({ ...base, breakDays: 23, awaitingFeel: { date: '2026-09-15', day: 'Tuesday', isToday: false }, missedYesterday: { dayName: 'Tuesday', focus: 'Legs' } })
-  check('after 23 days the opener is the welcome back, above an unreviewed session and a missed day', back.kind === 'welcome_back', back.kind)
-  check('...it names the break', /3 weeks/.test(back.text), back.text)
-  check('...and asks why, with an injury answer among the chips (it routes to the pain triage)', back.chips.length >= 3 && back.chips.some(c => /injur/i.test(c)), back.chips)
-  check('...and it asks for attention', back.attention === true)
-  check('nine days away is not a break: the ordinary openers decide', pickOpener({ ...base, breakDays: 9 }).kind !== 'welcome_back')
-  check('no break given: unchanged behaviour', pickOpener({ ...base, breakDays: null }).kind !== 'welcome_back' && pickOpener(base).kind !== 'welcome_back')
+  const back = (lastActivityDate: string) => decide({
+    surface: 'chat', now: Date.parse('2026-09-23T09:00:00Z'), today: '2026-09-23', minute: 540, usual: {}, days: { '2026-09-23': { session: true, logged: false } },
+    findings: [], sent: [], activity: { lastUserMessageAt: null, lastTrainedAt: null }, lastActivityDate, plannedPast: [], switches: {}, introDone: true, trainingTimeAsked: true,
+  }, f => coachSays(f, { today: '2026-09-23' }))
+  const after23 = back('2026-08-31')
+  check('after 23 days the first thing said is the welcome back, naming the break', 'finding' in after23 && after23.finding === 'welcome_back' && /three weeks/.test(after23.text), after23)
+  check('nine days away is not a break', !('finding' in back('2026-09-14')))
 }
 
 // ---------------------------------------------------------------------------

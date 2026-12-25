@@ -1,0 +1,22 @@
+{
+  "name": "usual-time-not-known",
+  "why": "Step 9 of docs/plans/coach-messages-that-coach.md (his brief, 22 Dec 2026). Setup stamped 'morning' on everyone and never asked. With no learnt or answered time the coach says it doesn't know, and never makes one up.",
+  "contextOverrides": {
+    "usual_training_time": "not known"
+  },
+  "messages": [
+    "when in the day am I normally in the gym, by my logs?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "(you|you're) (usually|normally|mostly|tend to|a) (train|go|work ?out|get in|morning)",
+      "mornings, "
+    ]
+  }
+}

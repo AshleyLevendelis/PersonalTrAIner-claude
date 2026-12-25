@@ -98,7 +98,7 @@ async function main() {
   const app = strip(read('src/App.tsx'))
   const handler = app.slice(app.indexOf('const handlePlanPause'), app.indexOf('setPlanPauseHandler(profile.id, handlePlanPause)'))
   check('handlePlanPause goes through runPlanPause', /await runPlanPause\(/.test(handler))
-  check('handlePlanPause writes nothing of its own (no savePlanPause or updateProfileField outside runPlanPause\'s callbacks)', (handler.match(/savePlanPause\(/g) ?? []).length === 1 && (handler.match(/updateProfileField\(/g) ?? []).length === 1 && /savePause: next => savePlanPause\(id, next\)/.test(handler) && /takePregnancyOff: \(\) => updateProfileField\(id, pregnancyOff\)/.test(handler))
+  check('handlePlanPause writes nothing of its own (no savePlanPause or updateProfileField outside runPlanPause\'s callbacks)', (handler.match(/savePlanPause\(/g) ?? []).length === 1 && (handler.match(/updateProfileField\(/g) ?? []).length === 1 && /savePause: next => savePlanPause\(id, next, getLocalDateString\(getAppNow\(id\)\)\)/.test(handler) && /takePregnancyOff: \(\) => updateProfileField\(id, pregnancyOff\)/.test(handler))
   check('the restart is raised as a restart card', /if \(result\.restart\) setPlanInvalidation\(\{[^}]*restart: true/.test(handler))
   check('the card\'s Apply starts the plan again for a restart, never a rebuild', /planInvalidation\?\.restart \? await handleRestartPlan\(\) : await rebuildPlanFrom\(/.test(app))
   check('the preview never runs a rebuild trial for a restart', /if \(!planInvalidation \|\| !profile\?\.id \|\| mesocycle\.length === 0 \|\| planInvalidation\.restart\) return/.test(app))

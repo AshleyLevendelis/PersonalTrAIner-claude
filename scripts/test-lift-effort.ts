@@ -440,14 +440,13 @@ console.log('\n[B5b] Too easy, barred, on a small weight: reps first, and every 
     && reads({ experience: 'intermediate', flaggedJoints: [], otherInjury: false, pregnant: false })[0]?.easyMove === 'search', reads(null).map(r => r.easyMove))
   const { patternAheadOf } = await import('../src/lib/days-ahead')
   const ahead = patternAheadOf({ stuck: [], reads: reads({ experience: 'beginner', flaggedJoints: [], otherInjury: false, pregnant: false }), tooHard: null, protein: null })
-  check('B5n. the reach-out\'s pattern carries it to the server, which keeps it', (ahead as { easy?: string } | null)?.easy === 'step'
-    && /p\.easy === 'step' \|\| p\.easy === 'reps_first'/.test(readFileSync('supabase/functions/_shared/coach-moments.ts', 'utf8')), ahead)
+  check('B5n. the reach-out\'s pattern carries it, and the coach\'s stuck-lift fact keeps it', (ahead as { easy?: string } | null)?.easy === 'step'
+    && /easy: r\.easyMove/.test(readFileSync('src/lib/coach-findings.ts', 'utf8')), ahead)
   const shared = readFileSync('supabase/functions/_shared/plan-promise.ts', 'utf8') + readFileSync('supabase/functions/_shared/app-decisions.ts', 'utf8')
   check('B5o. no fixed sentence promises "about 10% heavier" on Too easy without the barred lifter\'s step', !/starts? about 10% heavier[^(]{0,3}[.)'"]/.test(shared) && /one step, or more reps first/.test(shared))
   const lateAhead = patternAheadOf({ stuck: [], reads: reads({ experience: 'intermediate', flaggedJoints: [], otherInjury: false, pregnant: true, latePregnant: true }), tooHard: null, protein: null })
-  const srcMoments = readFileSync('src/lib/coach-moments.ts', 'utf8'), fnMoments = readFileSync('supabase/functions/_shared/coach-moments.ts', 'utf8')
-  check('B5v. R5a: from 28 weeks the reach-out\'s pattern carries "hold", and BOTH parsers (app and server) keep it',
-    (lateAhead as { easy?: string } | null)?.easy === 'hold' && [srcMoments, fnMoments].every(t => /p\.easy === 'hold'/.test(t)), lateAhead)
+  check('B5v. R5a: from 28 weeks the reach-out\'s pattern carries "hold", and the reader keeps it',
+    (lateAhead as { easy?: string } | null)?.easy === 'hold' && /if \(move === 'hold'\) return 'the next session stays at this weight/.test(readFileSync('src/lib/coach-says.ts', 'utf8')), lateAhead)
   check('B5w. R5a: the why-sheet and the coach\'s scheme line name the hold from 28 weeks', /From 28 weeks pregnant "Too easy" keeps the weight/.test(shared) && /from 28 weeks pregnant it keeps the weight/.test(shared))
 }
 

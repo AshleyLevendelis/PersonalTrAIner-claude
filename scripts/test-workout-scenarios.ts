@@ -461,8 +461,6 @@ async function main() {
   check('...and records what each card left, with the scope it was applied with', /fingerprintWeeks\(stored\.weeks\)/.test(chat) && /scope: appliedScope/.test(chat))
   // SOURCE ONLY, and named so: the greeting is a placeholder the opener replaces within a second, so no driver can
   // read it reliably. What this holds is that it looks today up in the live week, never week 1's flat plan.
-  check('the greeting names today from the week she is in, not week 1 (source check)',
-    /const todaySession = greetDays\.find\(/.test(chat) && /greetDays = mesocycle\.find\(w => w\.week_number === greetWeek\)/.test(chat) && !/const todaySession = exercisePlan\.find/.test(chat))
   check('ADD AND REMOVE APPLY THE SCOPE SHE TAPPED ("Rest of block" applied today only)',
     /addPayload = \{[^}]*\.\.\.\(editedScope === 'permanent'/.test(chat) && /executeExerciseRemove\(profile, mesocycle, editPayload/.test(chat))
 

@@ -48,7 +48,7 @@ export function makeLazyReadiness(a: ReadinessAppInput): ReadinessController {
   const sync = <T,>(fn: (c: ReadinessController) => T) => { void real().then(fn) }
   return {
     due: async () => (await real()).due(),
-    answer: async x => (await real()).answer(x),
+    answer: async f => (await real()).answer(f),
     fromChat: async m => (await real()).fromChat(m),
     confirm: async k => (await real()).confirm(k),
     decline: () => sync(c => c.decline()),

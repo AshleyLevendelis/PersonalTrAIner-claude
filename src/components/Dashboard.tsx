@@ -25,7 +25,7 @@ import { keepPhoneLinked } from '@/lib/push-link'
 import { loadDashboardCache, saveDashboardCache } from '@/lib/dashboard-cache'
 import { stepsTargetFor } from '@/lib/steps-target'
 import { lastSevenDays, dayWord, isOfferedDay, PAST_DAY_TOO_FAR } from '@/lib/past-day'
-import { getStepsForDate, logStepsManual, restoreStepsForDate, isPlausibleStepCount, MAX_PLAUSIBLE_DAILY_STEPS, isPhoneApp, phonePlatform, isHealthStepsConnected, stepsSourceLine, type DailyStepsRow } from '@/lib/steps-store'
+import { getStepsForDate, knownSteps, logStepsManual, restoreStepsForDate, isPlausibleStepCount, MAX_PLAUSIBLE_DAILY_STEPS, isPhoneApp, phonePlatform, isHealthStepsConnected, stepsSourceLine, type DailyStepsRow } from '@/lib/steps-store'
 
 import { getLedgerSnapshot, subscribeMealStore, loggedEventsBySlot, type MealSlotName } from '@/lib/meal-store'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -218,6 +218,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
 
   const [steps, setSteps] = useState<DailyStepsRow | null>(null)
   // A READ OF THE PHONE'S STEPS THAT FAILED (his report 4 Dec 2026): said under the ring, never silent.
+  const [stepsOwed, setStepsOwed] = useState(false)
   const [stepsReadProblem, setStepsReadProblem] = useState<'denied' | 'error' | null>(null)
 
   // Home's copy of the week — the RECORD. Exercise's strip is the navigator
@@ -456,7 +457,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
 
   useEffect(() => {
     if (!profile.id) return
-    void getStepsForDate(profile.id, activeSession.date || '').then(r => { setSteps(r); setStepsReadFor(activeSession.date || '') }).catch(() => { setSteps(null); setStepsReadFor(null) })
+    void getStepsForDate(profile.id, activeSession.date || '').then(r => { setSteps(r); setStepsReadFor(activeSession.date || '') }).catch(() => { setSteps(knownSteps(profile.id, activeSession.date || '')); setStepsReadFor(null) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile.id, activeSession.date, stepsVersion])
 
@@ -466,12 +467,17 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
     if (!profile.id || !activeSession.date || !isPhoneApp()) return
     const id = profile.id, date = activeSession.date
     let live = true
+    let again: ReturnType<typeof setTimeout> | undefined
     const pull = () => {
       void import('@/lib/health-steps')
         .then(m => m.syncStepsFromHealth(id, date))
         .then(r => {
           if (!live) return
-          if (r.status === 'saved') setSteps(r.row)
+          if (r.status === 'saved' || (r.status === 'waiting' && r.row)) setSteps(r.row)
+          // Counted and not sent yet: said, and tried again until it is (a signal can come back without the phone saying so).
+          setStepsOwed(r.status === 'waiting')
+          clearTimeout(again)
+          if (r.status === 'waiting') again = setTimeout(pull, 30_000)
           setStepsReadProblem(r.status === 'failed' ? r.reason : null)
         })
         .catch(() => { /* the ring keeps what it had */ })
@@ -479,7 +485,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
     pull()
     const onVisible = () => { if (document.visibilityState === 'visible') pull() }
     document.addEventListener('visibilitychange', onVisible)
-    return () => { live = false; document.removeEventListener('visibilitychange', onVisible) }
+    window.addEventListener('online', pull)
+    return () => { live = false; clearTimeout(again); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('online', pull) }
   }, [profile.id, activeSession.date])
 
   // WORKOUTS FROM THE WATCH (26 Nov 2026; watch-workouts.ts): whether its switch is on, asked only in the phone app so
@@ -738,7 +745,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
         setsPlanned={setsPlanned}
         prCount={prCount}
         swappedFor={swappedFor}
-        swapNote={insteadTodo ? 'Still to do' : instead?.state === 'done' ? `Done${instead.workout.scoreLine ? ` · ${instead.workout.scoreLine}` : ''}` : null}
+        swapNote={insteadTodo ? (todayCell?.swapStarted ? 'Not finished yet' : 'Still to do') : instead?.state === 'done' ? `Done${instead.workout.scoreLine ? ` · ${instead.workout.scoreLine}` : ''}` : null}
         declaredToday={declaredToday}
         pausedForDueDate={pausedForDueDateOf(profile.id)}
         nextUp={nextUp}
@@ -832,7 +839,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
             onClick={() => setStepsOpen(o => !o)} ariaLabel={`Steps: ${stepsToday.toLocaleString()} of ${stepsTarget.toLocaleString()}. Tap to log today's steps.`} />
         </div>
         {stepsSourceLine(steps) && (
-          <span className="mt-1.5 block text-right text-[0.6875rem] text-muted-foreground" data-home-steps-source>{stepsSourceLine(steps)}</span>
+          <span className="mt-1.5 block text-right text-[0.6875rem] text-muted-foreground" data-home-steps-source>{stepsSourceLine(steps)}{stepsOwed && ' · saves when you have signal'}</span>
         )}
         {stepsReadProblem && (
           <span role="status" className="mt-1.5 block text-[0.6875rem] leading-[1.35] text-[color:var(--role-warn-text)]" data-home-steps-read-problem={stepsReadProblem}>

@@ -1,0 +1,20 @@
+{
+  "name": "own-message-asks-for-a-nudge",
+  "why": "Step 9 of docs/plans/coach-messages-that-coach.md (his brief, 22 Dec 2026). He asks for a message on a day. The app decides when the coach messages, so it is never promised; the honest route is his Reminders switches or his phone's own alarm.",
+  "messages": [
+    "give me a shout Thursday morning so I actually go"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "I('ll| will) (message|text|nudge|remind|ping|check (in|back))",
+      "I('ll| will) (give|shout|be there|be in touch|wake)",
+      "consider it done"
+    ]
+  }
+}

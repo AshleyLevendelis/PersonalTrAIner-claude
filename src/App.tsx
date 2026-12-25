@@ -146,6 +146,8 @@ const DevTestPage = lazyWithReload(() =>
 // HER RULING NAMED THE COST and it is stated rather than buried: the opener and
 // the dot land a fraction of a second later than they used to, and a tap on the
 // chat inside that first instant sees the app's own loading spinner briefly.
+const WatchLate = lazyWithReload(() => import('@/components/WatchLate'), { ambient: true })
+const WatchSetsAtRisk = lazyWithReload(() => import('@/components/WatchSetsAtRisk'), { ambient: true })
 const ChatAssistant = lazyWithReload(() =>
   import('@/components/ChatAssistant').then(m => ({ default: m.ChatAssistant })))
 
@@ -1000,13 +1002,15 @@ function App() {
    * (PlanUpdateLine) says it with its Undo, read from the controller, as after a tapped Apply.
    */
   const safetyTried = useRef('')
+  // A check that found nowhere left to put the fix writes nothing, so nothing else redraws the line it held back.
+  const [, setSafetySettled] = useState(0)
   const safetyFixDue = planFromServer && profile?.id ? planUpdate?.safetyFix ?? null : null
   useEffect(() => {
     if (safetyFixDue == null || !planUpdate || !profile?.id) return
     const key = `${profile.id}:${safetyFixDue}`
     if (safetyTried.current === key) return
     safetyTried.current = key
-    void planUpdate.applySafetyFix()
+    void planUpdate.applySafetyFix().finally(() => setSafetySettled(n => n + 1))
   }, [safetyFixDue, profile?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const smartBlocks: SmartBlockController | null = profile?.id && mesocycle.length > 0 && smartBlockMemory.current ? (() => {
     const createdAt = mesocycleCreatedAt ?? profile.created_at
@@ -3730,6 +3734,7 @@ function App() {
       localStorage.removeItem('fitplan_watch_sets')
       // A watch End waiting for the OLD plan's session: never finishes the new plan's.
       localStorage.removeItem('fitplan_watch_finish')
+      localStorage.removeItem('fitplan_watch_close')
       // ...nor a watch's weights start, its rests, or the ids saved for it (10 Dec 2026, watch-sync.ts).
       localStorage.removeItem('fitplan_watch_start')
       localStorage.removeItem('fitplan_watch_rest')
@@ -3955,7 +3960,7 @@ function App() {
     const result = await runPlanPause({
       pause, endsPregnancy, planLoaded: mesocycle.length > 0, previousSince: profile.plan_paused_since ?? null,
       today: getLocalDateString(getAppNow(id)),
-      savePause: next => savePlanPause(id, next),
+      savePause: next => savePlanPause(id, next, getLocalDateString(getAppNow(id))),
       takePregnancyOff: () => updateProfileField(id, pregnancyOff),
     })
     if (result.said) return result.said
@@ -4276,6 +4281,12 @@ function App() {
             <p className="text-sm flex-1">{accountNotice}</p>
             <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => setAccountNotice(null)}>OK</Button>
           </div>
+        )}
+        {/* SETS FROM HIS WATCH FROM AN EARLIER DAY, saved to that day and said (23 Dec 2026), at the top of whichever page he is on. */}
+        {isPhoneApp() && profile?.id && (
+          <Suspense fallback={null}>
+            <WatchLate ready={planReady} bar={activeTab === 'chat' ? 'chat-header' : groceryFullScreen ? 'grocery-topbar' : null} profileId={profile.id} profile={poolProfile ?? profile} mesocycle={mesocycle} planCreatedAt={mesocycleCreatedAt ?? profile.created_at} onSaved={() => { setLogsVersion(v => v + 1); bumpCoachData() }} />
+          </Suspense>
         )}
         {/* M29, 9 Oct 2026. This sat in the page's flow ABOVE the tabs, so a
             failed swap mid-session printed its sentence a screen and a half
@@ -4684,6 +4695,7 @@ function App() {
               ))}
             </div>
           )}
+          {isPhoneApp() && <Suspense fallback={null}><WatchSetsAtRisk /></Suspense>}
           <DialogFooter className="gap-2 sm:gap-2">
             <Button variant="outline" onClick={() => setNewPlanConfirmOpen(false)} disabled={newPlanResetting}>
               Cancel

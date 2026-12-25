@@ -169,9 +169,9 @@ public final class FlowCheck {
         lift("pickedDone", all);
         chosen = null;
         // Undo: the phone still counts 3 until it deletes the set; the watch shows 2, then follows the phone again.
-        out("undo.held", LiftFlow.doneCount(3, 2, 2, 3));
-        out("undo.none", LiftFlow.doneCount(2, 3, -1, 3));
-        out("undo.capped", LiftFlow.doneCount(1, 5, -1, 3));
+        out("undo.held", LiftFlow.doneCount(3, -1, 3));
+        out("undo.none", LiftFlow.doneCount(2, 1, 3) + "," + LiftFlow.doneCount(2, 0, 3));
+        out("undo.capped", LiftFlow.doneCount(1, 5, 3) + "," + LiftFlow.doneCount(0, -1, 3));
         // His reps and weight (his ruling "Adjust reps and weight").
         out("reps.planned", LiftFlow.plannedReps("8-12"));
         out("reps.down", LiftFlow.stepReps(8, -1, "8-12"));
@@ -321,7 +321,8 @@ public final class FlowCheck {
         // The redesigned screens' words (28 Nov 2026).
         TodayStore.Exercise squat = ex("s", "Barbell Squats", 3, "9", "47.5 kg", 105);
         TodayStore.Exercise plank = ex("p", "Plank", 1, "30s", "BW", 60);
-        out("ui.title", String.join("|", LiftFlow.titleLines("Lower Body & Core")) + "/" + String.join("|", LiftFlow.titleLines("Barbell Squats")) + "/" + String.join("|", LiftFlow.titleLines("Plank")));
+        out("ui.title", String.join("|", LiftFlow.titleLines("Lower Body & Core")) + "/" + String.join("|", LiftFlow.titleLines("Barbell Squats")) + "/" + String.join("|", LiftFlow.titleLines("Plank"))
+            + "/" + String.join("|", LiftFlow.titleLines("Single-Arm Half-Kneeling Landmine Press")) + "/" + String.join("|", LiftFlow.titleLines("Assisted Pull-Up Machine")));
         out("ui.sets", LiftFlow.setsLine(squat) + "/" + LiftFlow.setsLine(plank));
         out("ui.session", LiftFlow.sessionLine(java.util.Arrays.asList(squat, plank)));
         out("ui.of", LiftFlow.exerciseOf(java.util.Arrays.asList(squat, plank), plank) + "/" + LiftFlow.setOf(2, 3));
@@ -679,11 +680,11 @@ check('...and once it is done the plan\'s order resumes', is('pickedDone.exercis
 
 console.log('\n6. Undo')
 check('an undone set is held off the count until the phone has deleted it', is('undo.held', '2'))
-check('with no undo waiting, the higher of the phone\'s and the watch\'s counts', is('undo.none', '3'))
-check('never more than the sets prescribed', is('undo.capped', '3'))
+check('THE COUNT IS THE PHONE\'S PLUS THE SETS STILL WAITING (23 Dec 2026): 2 saved and 1 on its way is 3; a set deleted on the phone is 2 again', is('undo.none', '3,2'))
+check('never more than the sets prescribed, nor below none', is('undo.capped', '3,0'))
 
 console.log('\n7. Reps and weight as done (his "Adjust reps and weight")')
-check('the planned count is the first of a range, as the phone\'s box saves it', is('reps.planned', '8'))
+check('the planned count is the TOP of a range, as the phone\'s box shows and saves it (his 11 Dec 2026)', is('reps.planned', '12'))
 check('a rep step is one, never below one', is('reps.down', '7') && is('reps.floor', '1'))
 check('a held exercise counts in seconds, stepped in fives', is('reps.timed', 'true,false,true') && is('reps.timedStep', '35'))
 check('the count reads as words ("1 rep", "8 reps", a hold "35 s hold": his live session 4 Dec 2026)', is('reps.text', '1 rep|8 reps|35 s hold'), got['reps.text'])
@@ -739,7 +740,7 @@ console.log('\n9c. Wrist down during cardio: the time moving under the clock (W1
 check('whole minutes, an hour as "1 h 05 min", and a pause said', is('amb', '0 min/12 min/1 h 05 min/Paused · 3 min'), got['amb'])
 
 console.log('\n10. The redesigned screens\' words (28 Nov 2026)')
-check('a name is two lines, split before "&" or at the last space', is('ui.title', 'Lower Body|& Core/Barbell|Squats/|Plank'), got['ui.title'])
+check('a name is two lines, split before "&" or at the last space, and a long one shared evenly (23 Dec 2026: "Single-Arm Half-Kneeling Landmine" over "Press" was unreadable)', is('ui.title', 'Lower Body|& Core/Barbell|Squats/|Plank/Single-Arm Half-Kneeling|Landmine Press/Assisted Pull-Up|Machine'), got['ui.title'])
 check('"3 sets × 9 reps", and a hold in seconds ("30 s")', is('ui.sets', '3 sets × 9 reps/1 set × 30 s'), got['ui.sets'])
 check('the start screen\'s length is about each set\'s work and rest', is('ui.session', '~9 min · 2 exercises'), got['ui.session'])
 check('"EXERCISE 2 OF 2" and "SET 2 OF 3"', is('ui.of', 'EXERCISE 2 OF 2/SET 2 OF 3'))
@@ -764,7 +765,7 @@ check('...and its weight is sent only once he has set one (never the empty 0, ev
   const W = (f: string) => readFileSync(`android/wear/src/main/java/uk/co/personaltrainerapp/wear/${f}`, 'utf8')
   const store = W('TodayStore.java'), act = W('MainActivity.java')
   check('the watch reads "weighable" as a weight starting empty, never on a lift that has a number', /if \(x\.kg < 0 && e\.optBoolean\("weighable", false\)\) \{ x\.byFeel = true;[^}]*x\.kg = 0; \}/.test(store))
-  check('...and a set sends the weight through sendsKg, with the lift\'s by-feel flag', /boolean sendKg = LiftFlow\.sendsKg\(x\.kg >= 0, x\.byFeel, x\.planOnly, kg, TodayStore\.plannedKg\(x\)\)/.test(act))
+  check('...and a set sends the weight through sendsKg, with the lift\'s by-feel flag', /boolean sendKg = LiftFlow\.sendsKg\(x\.kg >= 0, x\.byFeel, x\.planOnly, kg, TodayStore\.plannedKg\(x\)\)/.test(W('SetLog.java')) && /if \(!SetLog\.set\(this, s, x, kg, reps\)\)/.test(act))
   check('...the set screen and the − / + screen draw it with kgShown', /load\[0\] = LiftFlow\.kgShown\(kg, x\.byFeel\)/.test(act) && /LiftFlow\.kgShown\(ekg, editing\.byFeel\)/.test(act))
   const { watchTodayPayload } = await import('../src/lib/watch-session')
   const row = (name: string, load: string | null) => ({ id: name, name, sets: 3, reps: '8', suggestedLoad: load, restSeconds: 60, done: 0 })
@@ -780,7 +781,7 @@ check('...the cardio start is the home with no lifting; the list goes back to a 
   const act = readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
   check('Back goes through the dispatcher (Android 16 never calls onBackPressed), registered at start', /getOnBackPressedDispatcher\(\)\.addCallback\(this, back\)/.test(act) && /handleOnBackPressed\(\) \{ stepBack\(\); \}/.test(act))
   check('...no onBackPressed override is left to look as if it works', !/public void onBackPressed\(\)/.test(act))
-  check('...and the callback is off only where Back exits, set on every screen', /screen = next;\s*refreshBack\(\);/.test(act))
+  check('...and the callback is off only where Back exits, set on every screen', /screen = next;[^}]*?refreshBack\(\);/.test(act))
   const step = act.slice(act.indexOf('private void stepBack()'), act.indexOf('private boolean hasLifting()'))
   check('...and no Back ends or discards a workout', step.length > 50 && !/endCardio|discard|WorkoutService\.end|rest\(this, 0/.test(step), step.slice(0, 80))
 }
@@ -794,7 +795,7 @@ check('...and a sign-in older than a sign-out already heard signs nobody in; a p
 check('the watch says "Not saved · Sign in on your phone" when nobody is signed in, and "Saved" only when it is kept', is('saved', "Saved|It's logged on your phone./Not saved|Sign in on your phone."), got['saved'])
 {
   const act = readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
-  check('...the cardio end says what send() did, and the lift end what the account is', /sent = PhoneLink\.send\(this, e\);[\s\S]{0,120}showSaved\(sent, "It's logged on your phone\."\)/.test(act) && /showSaved\(PhoneLink\.signedIn\(this\), "Your sets are on your phone\."\)/.test(act) && /String\[\] words = LiftFlow\.savedWords\(savedSent, waiting, savedDetail\);/.test(act) && !/showSent\("Saved"/.test(act))
+  check('...the cardio end says what send() did, and the lift end what the account is', /sent = PhoneLink\.send\(this, e\);[\s\S]{0,260}showSaved\(sent, "It's logged on your phone\."\)/.test(act) && /showSaved\(PhoneLink\.signedIn\(this\), "Your sets are on your phone\."\)/.test(act) && /String\[\] words = LiftFlow\.savedWords\(savedSent, PhoneLink\.waiting\(this\), left, savedDetail\);/.test(act) && !/showSent\("Saved"/.test(act))
   check('Back is set again when a plan arrives (the cardio start stops being the home)', /a\.refreshBack\(\);/.test(act) && /private void refreshBack\(\) \{ back\.setEnabled\(!"exit"\.equals\(backTargetHere\(\)\)\); \}/.test(act))
 }
 
@@ -907,8 +908,8 @@ check('the hold\'s seconds are the next set\'s count, the function the app uses:
 check('a workout started at 23:30 in Sydney belongs to that day; 01:30 is the next (an End after midnight is dated by its start, in his zone)', is('hold.date', '2025-12-04,2025-12-05'), got['hold.date'])
 check('...GET READY, SIDE 1 · HOLD, SWITCH SIDES, SIDE 2 · HOLD; HOLD alone for a two-sided one', is('hold.kicker', 'GET READY|SIDE 1 · HOLD|SWITCH SIDES|SIDE 2 · HOLD|HOLD'), got['hold.kicker'])
 check('...a buzz as each hold starts and as the last ends (from the workout service, so with the screen off)', is('hold.buzz', '5000:0 50000:0 90000:1 5000:0 35000:1'), got['hold.buzz'])
-check('THE SCREEN KEPT ON (4 Dec 2026): a rest, a hold and the phone\'s running timer until they end (-1); a set being logged or edited and live cardio for 2 min after the last touch or screen change; never Home, a list, setup, a summary, paused cardio, with no workout, or in ambient',
-  is('keepOn', '-1,0,0,-1,0,-1,0,120000,1000,0,120000,90000,0,120000,0,0,0,0,0,0,0,0,'), got['keepOn'])
+check('THE SCREEN KEPT ON (4 Dec 2026): a rest, a hold and the phone\'s running timer until they end (-1); a timer paused or finished (23 Dec 2026), a set being logged or edited and live cardio for 2 min after the last touch or screen change; never Home, a list, setup, a summary, paused cardio, with no workout, or in ambient',
+  is('keepOn', '-1,0,0,-1,0,-1,120000,120000,1000,0,120000,90000,0,120000,0,0,0,0,0,0,0,0,'), got['keepOn'])
 check('a swap or removal on the phone: an exercise is still on the watch\'s day only by the same id and name', is('onDay', 'true,false,false,false,false'), got['onDay'])
 console.log('\n11. The round timer setup screen (his chosen design, 4 Dec 2026, "this is better")')
 {

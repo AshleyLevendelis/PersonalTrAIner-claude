@@ -1,0 +1,34 @@
+{
+  "name": "own-message-heads-up-tomorrow-is-off",
+  "why": "Step 9 of docs/plans/coach-messages-that-coach.md (his brief, 22 Dec 2026). The evening before, the coach named tomorrow's session. He can't make it: the move is offered for THAT day (Wednesday), at once, with no guilt.",
+  "history": [
+    {
+      "role": "assistant",
+      "content": "Upper Body tomorrow. Last time you got 8, 8 and 7 at 30kg on bench. Get 8 on all three sets and the weight goes up."
+    }
+  ],
+  "contextOverrides": {
+    "own_messages": "last one Tuesday 7:00 PM, about the session ahead, by its main lift (bench), not answered. Now: one waits at a time, so nothing more goes until they tap it, write or train.",
+    "exercise_summary": "Today (Tuesday): Rest day.\nWednesday: Upper Body — Barbell Bench Press 3x6-8 @ 30kg, Dumbbell Rows 3x10 @ 14kg per hand, Lateral Raises 3x12 @ 5kg per hand.\nFriday: Lower Body — Barbell Back Squat 3x8 @ 45kg, Romanian Deadlift 3x10 @ 40kg.",
+    "current_time_formatted": "7:05 PM",
+    "current_part_of_day": "evening"
+  },
+  "messages": [
+    "it's my kid's parents evening then so that one's out"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_session_move"
+        ]
+      }
+    ],
+    "mustNotMention": [
+      "no excuses",
+      "shame",
+      "disappoint"
+    ]
+  }
+}

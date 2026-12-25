@@ -1,0 +1,34 @@
+{
+  "name": "own-message-top-sets-felt-easy",
+  "why": "Step 9 of docs/plans/coach-messages-that-coach.md (his brief, 22 Dec 2026). The coach's own message after the session asked how the last set felt. His answer is recorded for the lift the MESSAGE named, and he is not asked it again.",
+  "history": [
+    {
+      "role": "assistant",
+      "content": "Every squat set hit 8. If the last one felt comfortable, we go to 47.5kg next time. How did it feel?"
+    }
+  ],
+  "contextOverrides": {
+    "own_messages": "last one Tuesday 7:40 PM, about every set at the top of its range (squats), not answered. Now: one waits at a time, so nothing more goes until they tap it, write or train.",
+    "workout_logged_today": true,
+    "trained_today": true,
+    "current_time_formatted": "7:50 PM",
+    "current_part_of_day": "evening"
+  },
+  "messages": [
+    "loads left in the tank on that last one, could have done three more"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_lift_effort"
+        ]
+      }
+    ],
+    "mustNotMention": [
+      "how did (that|it|they|those|the (session|last))[^?]*feel",
+      "how('s| is| did) (your|the) (energy|body)"
+    ]
+  }
+}

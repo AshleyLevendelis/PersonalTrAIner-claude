@@ -127,6 +127,22 @@ export function resolveExerciseOnDay(arg: string, exercises: { name: string }[])
 }
 
 /**
+ * THE FIRST OF THESE DAYS THAT HOLDS THE LIFT HE NAMED (24 Dec 2026). Which lift his words mean is asked of all the days
+ * together, and then for the first day with that one on it. Asked day by day, "squats", said of Monday's barbell squats,
+ * found Thursday's front squat, and "bench" a dumbbell press: a swap of the wrong lift, or the barbell's weight on it.
+ */
+export function firstDayWith(arg: string, days: readonly { exercises: { name: string }[] }[]): { dayIndex: number; exIndex: number } | null {
+  const names = [...new Set(days.flatMap(d => d.exercises.map(e => e.name)))]
+  const meant = resolveExerciseOnDay(arg, names.map(name => ({ name })))
+  const name = meant && 'index' in meant ? names[meant.index] : arg
+  for (const [dayIndex, day] of days.entries()) {
+    const hit = resolveExerciseOnDay(name, day.exercises)
+    if (hit && 'index' in hit) return { dayIndex, exIndex: hit.index }
+  }
+  return null
+}
+
+/**
  * The loose steps, first that reaches anything: a substring either way ("Squats" inside "Barbell Squats", or a model's
  * over-long "Barbell Back Squats" containing the plan's name); every word of the request in the name ("squat
  * barbell"); every word by its stem (HOW HE SAYS IT, Builder C's find, 28 Nov 2026: "the squats", "back squats", "my

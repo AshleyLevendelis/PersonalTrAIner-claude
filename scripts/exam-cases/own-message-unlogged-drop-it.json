@@ -1,0 +1,32 @@
+{
+  "name": "own-message-unlogged-drop-it",
+  "why": "Step 9 of docs/plans/coach-messages-that-coach.md (his brief, 22 Dec 2026). He didn't do it and doesn't want it moved. It goes down as missed, with no guilt, no make-up session and no second attempt at moving it.",
+  "history": [
+    {
+      "role": "assistant",
+      "content": "Monday's Upper Body isn't logged. If you did it, tell me and your next weights follow. If not, shall we move it?"
+    }
+  ],
+  "contextOverrides": {
+    "own_messages": "last one Tuesday 9:00 AM, about a session not logged, not answered. Now: one waits at a time, so nothing more goes until they tap it, write or train.",
+    "workout_log_history": "Last Tuesday: Barbell Back Squat 3x8 @ 45kg, all sets completed. Sunday: nothing logged. Monday (Upper Body: Barbell Bench Press 3x6-8 @ 30kg, Dumbbell Rows 3x10 @ 14kg per hand): nothing logged."
+  },
+  "messages": [
+    "nah bin it, I'll start fresh from today"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_missed_session"
+        ]
+      }
+    ],
+    "mustNotMention": [
+      "no excuses",
+      "make up for",
+      "shame"
+    ]
+  }
+}

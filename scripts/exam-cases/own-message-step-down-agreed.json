@@ -1,0 +1,26 @@
+{
+  "name": "own-message-step-down-agreed",
+  "why": "Step 9 of docs/plans/coach-messages-that-coach.md (his brief, 22 Dec 2026). The message offered the squat at 42.5kg for a session or two. His yes is that offer, for that lift at that weight: the dose card, never a lecture and never another number.",
+  "history": [
+    {
+      "role": "assistant",
+      "content": "You've been at 45kg on squats for four sessions. Dropping to 42.5kg for a session or two lets you build the reps back before going again. Want it at 42.5kg?"
+    }
+  ],
+  "contextOverrides": {
+    "own_messages": "last one Tuesday 9:00 AM, about a lift that has stopped moving (squats), not answered. Now: one waits at a time, so nothing more goes until they tap it, write or train."
+  },
+  "messages": [
+    "fair enough, take it down like you say"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_exercise_dose"
+        ]
+      }
+    ]
+  }
+}

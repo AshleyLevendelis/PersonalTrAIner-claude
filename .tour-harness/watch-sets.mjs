@@ -202,8 +202,12 @@ console.log('\n  3. A SET THE LIST CANNOT PLACE')
 const said = await until(() => ev(`document.querySelector('[data-testid="watch-sets-waiting"]')?.innerText ?? null`), v => !!v, 20)
 check('3a. said, never guessed', /From your watch: set 1 of Not On The Plan isn.t on today.s list\./.test(said ?? ''), said)
 check('3b. only that one: the two saved sets are not listed', !!said && !!target && !said.includes(target.name))
+// ONE TAP, ONCE THE PAGE HOLDS STILL (25 Dec 2026): right after a save the card above can still be growing, and on a busy
+// machine the tap landed where Dismiss had been. Still one tap: a Dismiss that needs two must fail here.
+const dismissAt = () => ev(`(() => { const b = [...document.querySelectorAll('[data-testid="watch-sets-waiting"] button')].find(b => /Dismiss/.test(b.textContent)); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top) })()`)
+for (let i = 0, still = 0, was = null; i < 40 && still < 4; i++) { const at = await dismissAt(); still = at && at === was ? still + 1 : 0; was = at; await wait(150) }
 await clickAt(`[...document.querySelectorAll('[data-testid="watch-sets-waiting"] button')].find(b => /Dismiss/.test(b.textContent))`)
-await wait(600)
+await until(() => ev(`!document.querySelector('[data-testid="watch-sets-waiting"]')`), v => v === true, 20)
 check('3c. Dismiss takes it away', !!said && (await ev(`!document.querySelector('[data-testid="watch-sets-waiting"]')`)) === true)
 check('3d. and no more sets were saved by it', after != null && (await heroSets()) === after)
 
@@ -243,14 +247,15 @@ check('3e9. ...the same login\'s other profile still waits and is said (W9 kept 
   /Your watch has 1 set from another profile/.test(sameLogin ?? '') && (await ev(`!(window.__watchAcked || []).includes('wl1')`)) === true, sameLogin)
 await ev(`(() => { window.__watchInbox = []; window.__watchWake && window.__watchWake() })()`)
 await until(() => ev(`!document.querySelector('[data-testid="watch-held-elsewhere"]')`), v => v === true, 20)
-// A SET THAT REACHED THE PHONE AFTER ITS DAY (W9): said, with where to add it; never dropped unsaid.
+// A SET THAT REACHED THE PHONE AFTER ITS DAY (W9): saved to that day since 23 Dec 2026 (verify:watch-joined); one
+// that day's session does not hold is said, never dropped unsaid.
 const yday = (() => { const t = new Date(`${sent?.date}T12:00:00`); t.setDate(t.getDate() - 1); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` })()
 await ev(`(() => { window.__watchInbox = ${JSON.stringify([{ id: 'wlate', type: 'set', date: '__Y__', exerciseId: 'x', name: 'Late Lift', setNumber: 2, at: 1 }]).replace('__Y__', yday)}; window.__watchWake && window.__watchWake() })()`)
-const lateSaid = await until(() => ev(`document.querySelector('[data-testid="watch-sets-waiting"]')?.innerText ?? ''`), v => /Late Lift/.test(v ?? ''), 20)
-check('3f1. a set from an earlier day is said, with where to add it, never dropped unsaid', /From your watch: set 2 of Late Lift from \w{3} \d{1,2} \w{3,4} reached this phone after its day, so it wasn.t saved\. Add it on that day under What happened\?/.test(lateSaid ?? ''), lateSaid)
+const lateSaid = await until(() => ev(`document.querySelector('[data-testid="watch-late"]')?.innerText ?? ''`), v => /Late Lift/.test(v ?? ''), 20)
+check('3f1. a set from an earlier day whose session does not hold it is said, with why and what to do, never dropped unsaid', /1 set from your watch wasn't saved \(Late Lift\): not in \w+day's session any more\. Tell the coach/.test(lateSaid ?? ''), lateSaid)
 await shoot('watch-sets-late')
-await clickAt(`[...document.querySelectorAll('[data-testid="watch-sets-waiting"] button')].find(b => /Dismiss/.test(b.textContent))`)
-check('3f2. ...and Dismiss takes it away', (await until(() => ev(`!document.querySelector('[data-testid="watch-sets-waiting"]')`), v => v === true, 20)) === true)
+await clickAt(`[...document.querySelectorAll('[data-testid="watch-late"] button')].find(b => /Dismiss/.test(b.textContent))`)
+check('3f2. ...and Dismiss takes it away', (await until(() => ev(`!document.querySelector('[data-testid="watch-late"]')`), v => v === true, 20)) === true)
 
 console.log('\n  4. A SET DONE DIFFERENTLY ON THE WATCH (his "Adjust reps and weight")')
 // A quarter-kilo figure (his report 3 Dec 2026: 91.25 could not be logged): the phone must save it exactly, unrounded.
