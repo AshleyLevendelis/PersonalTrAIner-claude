@@ -62,7 +62,9 @@ const LADDERS = {
   pull: ['Seated Cable Row', 'Dumbbell Rows', 'Single-Arm Kettlebell Row', 'Inverted Row', 'Towel Row', 'Band Lat Pulldown'],
   hinge: ['Kettlebell Swings', 'Kettlebell Swing (Heavy)'],
   trunk: ['Dead Bug', 'Plank', 'Bird Dog', 'Side Plank', 'Plank Shoulder Taps'],
-  engine: ['Rowing Machine', 'Cycling Intervals', 'Elliptical', 'Battle Ropes', 'Mountain Climbers', 'Jump Rope', 'Jumping Jacks'],
+  engine: ['Rowing Machine', 'Cycling Intervals', 'Elliptical', 'Battle Ropes', 'Mountain Climbers', 'Jump Rope', 'Jumping Jacks',
+    // The ones with no jump and no weight on the hands, for a pool that leaves out the rest (a health tick, a heavy starter).
+    'Shadow Boxing', 'Lateral Step Touches'],
 } as const
 type Slot = keyof typeof LADDERS
 

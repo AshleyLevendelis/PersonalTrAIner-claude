@@ -225,15 +225,20 @@ export function withIntervalsKept(planned: readonly WorkoutDay[], budgeted: Work
 const intervalsName = (n: number, r: { workSeconds: number; restSeconds: number }) => `Cardio intervals — ${n} rounds of ${r.workSeconds}s hard / ${r.restSeconds}s easy`
 
 /**
- * TWENTY TO THIRTY MINUTES IS THE WHOLE DAY (25 Dec 2026, the lead's CSCS decision): a hard session set apart from the lifting on
- * the same day (the goal's conditioning day, a HIIT he picked on his leg day) is optional and says so where the two together pass
- * the time he asked for. Longer sessions keep it as it was.
+ * TWENTY TO THIRTY MINUTES IS THE WHOLE DAY (25 Dec 2026, the lead's CSCS decision). A cardio session set apart from the lifting on
+ * the same day, where the two together pass the time asked for: an ordinary steady one becomes the minutes that are left,
+ * at the end of the session, where there are six or more; anything else (a hard one, his circuit or HIIT, a day already
+ * full) stays as an OPTIONAL extra that says so. Longer sessions keep theirs as they were.
  */
-export function shortDaysHardOptional(days: WorkoutDay[], capSeconds: number): WorkoutDay[] {
+export function shortDaysInsideTime(days: WorkoutDay[], capSeconds: number): WorkoutDay[] {
   return days.map(d => {
     const c = d.recommendedCardio
-    if (!c || c.is_filler || c.timing !== 'independent_session' || !hardSession(c) || d.exercises.length === 0) return d
-    if (estimateRequiredDaySeconds(d) + c.duration * 60 <= capSeconds) return d
+    if (!c || c.is_filler || c.timing !== 'independent_session' || d.exercises.length === 0) return d
+    const room = Math.floor((capSeconds - estimateRequiredDaySeconds(d)) / 60)
+    if (c.duration <= room) return d
+    if (!hardSession(c) && !c.format && room >= MIN_FINISHER_MINUTES) {
+      return yieldFillerTo(withConditioning(d, { ...c, duration: room, timing: 'post_session', reason: 'The minutes left after your lifting, at an easy pace, so the whole day fits the time you asked for.' }), capSeconds)
+    }
     return { ...d, recommendedCardio: { ...c, is_filler: true, reason: `${c.reason} Optional: your session already fills the time you asked for.`.trim() } }
   })
 }

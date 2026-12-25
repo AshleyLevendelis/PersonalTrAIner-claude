@@ -6,7 +6,7 @@ import type {
 } from './types'
 import { truthfulCoachNote, mainLiftWeekChange, LOAD_UP_FIRST, LOAD_UP_AGAIN } from './week-progress-truth'
 import { mainLiftForBlock, variationNote, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
-import { withinHardDayBudget, withIntervalsKept, shortDaysHardOptional, placeLegDaysForHardSport } from './hard-days'
+import { withinHardDayBudget, withIntervalsKept, shortDaysInsideTime, placeLegDaysForHardSport } from './hard-days'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { mainLiftSlots, rampExclusion, calibrationRampScheme, type CalibrationRampKind } from './calibration-ramp'
 import { lifterContextOf, printedCeilingHolds as printedCeilingHoldsFor } from './lifter-context'
@@ -5288,6 +5288,10 @@ function balanceWeeklyStructure(
       if (cov) coveragePresent.add(cov)
     }
   }
+  const lastOfItsPattern = (entry: ExerciseEntry): boolean => {
+    const cov = classifyForCoverage(entry.movement_pattern)
+    return cov != null && days.flatMap(d => d.exercises).filter(ex => { const e = findEntry(ex.name); return !!e && classifyForCoverage(e.movement_pattern) === cov }).length <= 1
+  }
   const poolHasCoveragePattern = (pattern: CoveragePattern) =>
     pool.some(e => classifyForCoverage(e.movement_pattern) === pattern)
 
@@ -5304,6 +5308,21 @@ function balanceWeeklyStructure(
     const PLANE_TWIN: Partial<Record<CoveragePattern, CoveragePattern>> = { horizontal_push: 'vertical_push', vertical_push: 'horizontal_push', horizontal_pull: 'vertical_pull', vertical_pull: 'horizontal_pull' }
     const twin = PLANE_TWIN[missing]
     if (profile.session_duration_preference === '20-30' && twin && coveragePresent.has(twin)) continue
+
+    // THE CONDITIONING DAY WHOSE INTERVALS CAME OUT HAS THE ROOM (25 Dec 2026, plans-to-nine wave 1; easyCardioOnly): its rounds
+    // are a short steady block now, so the pattern the week lacks is added there, never swapped in for a lift the week
+    // had (a two-day week had lost a carry, a lunge and eight sets to it).
+    if (easyCardioOnly(profile)) {
+      const di = days.findIndex((d, i) => d.focus === 'Conditioning & Core' && d.exercises.filter(ex => findEntry(ex.name)?.mechanics_tier !== 'primer').length < 5 && dayAllowsCoveragePattern(i, missing))
+      const add = di < 0 ? undefined : pool.find(e => classifyForCoverage(e.movement_pattern) === missing && e.mechanics_tier !== 'tier1_compound' && e.mechanics_tier !== 'primer'
+        && !dayFamilies(di).has(getMovementFamily(e)) && !dayForbidden(di).has(e.movement_pattern) && !weeklyUsed.has(e.name))
+      if (add) {
+        addExercise(di, add, `weekly pattern coverage missing '${missing}'`)
+        coveragePresent.add(missing)
+        protectedNames.add(add.name)
+        continue
+      }
+    }
 
     // Sacrifice the weakest accessory slot: prefer a tier3 isolation slot,
     // scanning from the end of the week backward so the days built around
@@ -5324,7 +5343,9 @@ function balanceWeeklyStructure(
         for (let exIdx = exercises.length - 1; exIdx >= 0; exIdx--) {
           if (protectedNames.has(exercises[exIdx].name)) continue
           const entry = findEntry(exercises[exIdx].name)
-          if (entry && entry.mechanics_tier !== 'tier1_compound' && entry.mechanics_tier !== 'primer') { slot = { dayIdx, exIdx }; break }
+          // (Never the week's last exercise of another of the six: filling one hole had opened another, 25 Dec 2026: a
+          // two-day no-kit week gave its only step-up away for an overhead push and trained no legs in front of the hips.)
+          if (entry && entry.mechanics_tier !== 'tier1_compound' && entry.mechanics_tier !== 'primer' && !lastOfItsPattern(entry)) { slot = { dayIdx, exIdx }; break }
         }
       }
     }
@@ -6690,9 +6711,13 @@ function assignConditioningNotes(days: WorkoutDay[], profile: UserProfile, polic
       remaining--
       continue
     }
-    day.conditioning_note = `${cardioForGoal.dedicatedDay.activity} (~${cardioForGoal.dedicatedDay.duration} min)`
+    // THE STEADY BLOCK THAT STANDS IN FOR THE INTERVALS NEVER COSTS THE DAY'S LIFTS (25 Dec 2026): a few minutes of rounds had become
+    // 25 of steady work inside the session, and a two-day week lost its overhead press and pulldown to it. Fifteen where
+    // conditioning is not the goal itself.
+    const dedicated = easyCardioOnly(profile) && goal !== 'conditioning' ? { ...cardioForGoal.dedicatedDay, duration: Math.min(15, cardioForGoal.dedicatedDay.duration) } : cardioForGoal.dedicatedDay
+    day.conditioning_note = `${dedicated.activity} (~${dedicated.duration} min)`
     day.recommendedCardio = {
-      ...cardioForGoal.dedicatedDay,
+      ...dedicated,
       // 20-30 MINUTES HAS NO ROOM FOR A BLOCK AFTER LIFTING (the 15 Nov rule below): a session of its own, here too.
       timing: duration === '20-30' ? 'independent_session' : 'post_session',
       reason: 'Dedicated conditioning day -- full session devoted to metabolic work.',
@@ -7302,7 +7327,20 @@ export function generateExercisePlan(chosenProfile: UserProfile, exclusions: str
   // where the rest of the week trains legs once. getViableTrack draws nothing
   // from the random source, so resolving up front moves no other pick.
   const planHasPowerBlock = phaseSequenceFor(profile).includes('power')
-  const resolvedTracks = goalTracksFor(availableDays.map((_, index) => fullBodyTrackName(getViableTrack(split[index], pool), planHasPowerBlock)), profile.fitness_goal, pool)
+  // THE CHEST DAY STAYS A CHEST DAY WHEN HIS LEVEL, NOT AN INJURY, THINNED ITS PRESSES (25 Dec 2026, plans-to-nine wave 1): with
+  // no kit a heavy beginner's first block holds one push-up (the wall), so the day fell to a second leg day and his week
+  // kept no chest work. One press done well, trunk and shoulder work beside it, is that day; the ladder adds to it by block.
+  // ...And an upper-body day it cannot build falls to the full-body day it always did, never to one more leg day: leg moves
+  // are most of what a thinned no-kit pool holds, so "the richest day" had become legs.
+  const thinnedByLevel = firstBlockStart(profile) != null && equipmentTierFor(profile) === 'bodyweight'
+  const chestDayKept = thinnedByLevel && pool.some(e => (PUSH_LADDER as readonly string[]).includes(e.name))
+  const LEG_DAYS: ReadonlySet<string> = new Set(['Squat & Legs', 'Squat & Carry', 'Legs & Calves', 'Hinge & Legs', 'Pull & Hinge'])
+  const viableTrack = (focus: TrackFocus): TrackFocus => {
+    if (chestDayKept && focus === 'Chest & Triceps') return focus
+    const got = getViableTrack(focus, pool)
+    return thinnedByLevel && got !== focus && LEG_DAYS.has(got) && !LEG_DAYS.has(focus) && isTrackViable(TRACKS['Full Body Power'], pool) ? 'Full Body Power' : got
+  }
+  const resolvedTracks = goalTracksFor(availableDays.map((_, index) => fullBodyTrackName(viableTrack(split[index]), planHasPowerBlock)), profile.fitness_goal, pool)
 
   // A FIGHTER'S CARRIES, TWO DAYS A WEEK ON A MUSCLE OR FAT-LOSS GOAL (B5, the lead's open question of 11 Dec 2026;
   // CSCS, mine): the combat style asks for a loaded carry on every day, so a four-day week carried four times. A carry is
@@ -11739,7 +11777,7 @@ export function generateMesocycle(
         // cardio and conditioning the app added is eased, never his lifting or his sport. Last, after every session exists.
         const capSeconds = getSessionMaximumSeconds(profile.session_duration_preference || '45-60')
         const kept = withIntervalsKept([...days], withinHardDayBudget(days, profile.concurrent_activities, isDeload), profile.concurrent_activities, isDeload, capSeconds)
-        days.splice(0, days.length, ...(profile.session_duration_preference === '20-30' ? shortDaysHardOptional(kept, capSeconds) : kept))
+        days.splice(0, days.length, ...(profile.session_duration_preference === '20-30' ? shortDaysInsideTime(kept, capSeconds) : kept))
       }
       // THE RAMP ITSELF, stamped last on the week as it ships (after every pass that adds, trims or moves a lift), on the
       // main lifts that are still the day's main lifts. A 20-30 minute session keeps its usual build-up (rule 6).
