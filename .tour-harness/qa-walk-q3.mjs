@@ -21,10 +21,21 @@ const HELPERS = `
   1`
 await go('&persona=home-beginner&plan-today&clear-storage')
 await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), Boolean)
-await ev(`window.__setToday('2026-09-17', '09:00'); document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); 1`)
-await wait(1500)
+// The day is found by the property, not typed: the first of her training days whose session prescribes a lift in seconds (25 Dec
+// 2026: her Thursday's hold moved to another day when the plan did).
 await ev(`location.hash = '#/tab/exercise'; 1`)
-await until(() => ev(`[...document.querySelectorAll('button')].some(b => /^Start session/.test(b.innerText))`), Boolean)
+let started = false
+let onDay = '2026-09-17'
+for (const date of ['2026-09-17', '2026-09-18', '2026-09-19', '2026-09-20', '2026-09-21', '2026-09-22', '2026-09-16']) {
+  onDay = date
+  await ev(`window.__setToday('${date}', '09:00'); document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); 1`)
+  await wait(1500)
+  started = await until(() => ev(`[...document.querySelectorAll('button')].some(b => /^Start session/.test(b.innerText)) && [...document.querySelectorAll('[data-exercise-name]')].some(e => /\\d+-\\d+s\\b/.test(e.innerText))`), Boolean, 12)
+  if (started) break
+}
+const DAY = d => new Date(`${d}T12:00:00Z`)
+const words = d => `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][DAY(d).getUTCDay()]} ${DAY(d).getUTCDate()} Sep`
+const nextDay = new Date(DAY(onDay).getTime() + 86_400_000).toISOString().slice(0, 10)
 await ev(HELPERS)
 await clickAt(`[...document.querySelectorAll('button')].find(b => /^Start session/.test(b.innerText))`)
 await wait(1000)
@@ -42,8 +53,8 @@ for (let k = 1; k <= 3; k++) {
 await clickAt(`[...document.querySelectorAll('button')].find(b => /More options/.test(b.getAttribute('aria-label') || ''))`)
 await wait(600)
 await clickAt(`[...document.querySelectorAll('[role=menuitem]')].find(b => /Session history/.test(b.innerText))`)
-await until(() => ev(`[...document.querySelectorAll('[role=dialog] button')].some(b => /Thu 17 Sep/.test(b.innerText))`), Boolean)
-await clickAt(`[...document.querySelectorAll('[role=dialog] button')].find(b => /Thu 17 Sep/.test(b.innerText))`)
+await until(() => ev(`[...document.querySelectorAll('[role=dialog] button')].some(b => b.innerText.includes('${words(onDay)}'))`), Boolean)
+await clickAt(`[...document.querySelectorAll('[role=dialog] button')].find(b => b.innerText.includes('${words(onDay)}'))`)
 const line = await until(() => ev(`(() => { const p = [...document.querySelectorAll('[role=dialog] p')].find(p => p.innerText.startsWith(${JSON.stringify(hold)})); return p ? p.innerText : null })()`), Boolean)
 await shoot('qa-walk-q3-history')
 check('[1] Session history says the hold in seconds ("… × 30s, 30s, 30s")', /× 30s, 30s, 30s$/.test(line ?? ''), line)
@@ -51,14 +62,14 @@ await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', b
 await wait(600)
 
 // [2] Tomorrow's What happened sheet names the date in words.
-await clickAt(`[...document.querySelectorAll('button')].find(b => /FRI/.test(b.innerText) && /18/.test(b.innerText))`)
+await clickAt(`[...document.querySelectorAll('button')].find(b => b.dataset.stripDate === '${nextDay}')`)
 await wait(800)
 await clickAt(`[...document.querySelectorAll('button')].find(b => /More options/.test(b.getAttribute('aria-label') || ''))`)
 await wait(600)
 await clickAt(`[...document.querySelectorAll('[role=menuitem]')].find(b => /What happened/.test(b.innerText))`)
 const desc = await until(() => ev(`document.querySelector('[data-testid="what-happened-sheet"] p')?.innerText ?? null`), Boolean)
 await shoot('qa-walk-q3-what-happened')
-check('[2] What happened Friday? names the day as "Fri 18 Sep"', /· Fri 18 Sep$/.test(desc ?? ''), desc)
+check(`[2] What happened tomorrow? names the day in words ("${words(nextDay)}")`, (desc ?? '').endsWith(`· ${words(nextDay)}`), desc)
 check('...never as it is stored', !/\d{4}-\d{2}-\d{2}/.test(desc ?? ''), desc)
 
 
