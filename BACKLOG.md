@@ -29172,6 +29172,13 @@ effect the answered-question guard also prevents (the logic check catches it).
 **Not done.** Prompt 1's other gaps (reworded notes, the chat's own cleaner, counted strips, duplicate memories, Forget)
 wait for his "build it". Needs the `onboarding-chat` and `chat-gemini` deploys and a phone rebuild.
 
+**25 Dec 2026, queued from the last review of this join (none blocks; first is live today):** (1) one lift logged in two
+parts in one chat message can overwrite its own sets while the receipt claims them all (`executeLogWorkout`); (2) one
+saved workout started twice in a day: the watch's sets go to the finished one (`watch-own-sets.ts`); (3) `saveAfter` can
+overwrite another own workout's sets; (4) deleting "set 1" when the plan and an own workout both hold the lift asks for
+ever; (5) `undoOwnRecord` leaves an added row ticked; (6) a one-set correction silently picks the plan's set. Also: a
+send that never answers holds the phone's set queue until a restart.
+
 **25 Dec 2026, from sweep 6:** `verify:meal-regenerate-one` failed under load because section 1 compared against the
 FIRST drawing of the week; it now waits for a steady week, as section 4 has since 26 Nov (25 of 25 pass). Lead, not
 measured in the app: on a slow phone Nutrition may draw a week and change some dishes a moment later, once picks and likes
