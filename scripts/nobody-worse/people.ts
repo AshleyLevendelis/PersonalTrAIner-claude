@@ -48,7 +48,8 @@ const REVIEWED = [1, 2, 4, 5, 11, 13, 20, 23, 28, 30, 31, 34, 37, 38, 39, 41, 44
   130, 133, 135, 136, 138, 139, 142, 144, 146, 149, 150, 153, 157, 167, 168, 172, 180, 181, 182, 183, 185, 186, 187, 206, 209, 216, 217, 219, 221, 223, 233, 235, 240, 241, 242, 244, 250, 252, 255, 256, 259,
   276, 278, 279, 281, 288, 289, 290, 291, 292, 293, 295, 297, 306, 311, 312, 314, 317, 319, 320, 324, 325, 326, 328, 329, 330, 331, 332, 333, 334, 336, 339, 346, 347, 348, 350, 351, 354, 356]
 const SPREAD = [0, 3, 8, 14, 17, 21, 27, 33, 47, 53, 58, 66, 81, 87, 95, 107, 121, 143, 161, 175, 193, 202, 213, 227, 238, 263, 273, 304, 343, 358]
-const SEVEN = [55, 218, 301, 315]
+// 1121: a 90-minute conditioning trainee whose stand-in for the bar was trimmed to two sets, found on people never looked at.
+const SEVEN = [55, 218, 301, 315, 1121]
 
 const HEART = { health_conditions: ['heart_condition'] }, BP = { health_conditions: ['high_blood_pressure'] }
 const f = (weight_kg: number, height_cm: number, o: any = {}) => ({ gender: 'female', age: 26, weight_kg, height_cm, ...o })
