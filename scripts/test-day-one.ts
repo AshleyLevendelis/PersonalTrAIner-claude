@@ -324,8 +324,9 @@ console.log('\n2e. One thing gets harder at a time')
     const stuck = steps.filter((x, k) => k >= 5 && steps.slice(k - 5, k).every(y => y.i === x.i) && x.low <= steps[k - 5].low)
     check(`${label}: never down a rung, reps start low on a new one, never six loading weeks with neither moving`, steps.length === 12 && down.length + both.length + stuck.length === 0, steps.map(x => `${x.w}:${x.i}x${x.low}`))
   }
-  const expecting = (n: string, b: number) => ladderReps({ ...BEN, gender: 'female', health_conditions: ['pregnancy'] } as UserProfile, n, b, 1)
-  check('...and no version ever goes under the eight reps pregnancy sets', ladderReps(BEN, 'Push-Ups', 0, 1) === '6-8' && ['Push-Ups', 'Knee Push-Ups', 'Pull-Up Negatives'].every(n => [0, 1, 2, 3].every(b => parseInt(expecting(n, b) ?? '8') >= 8)), ['Push-Ups', 'Knee Push-Ups'].map(n => [0, 1, 2, 3].map(b => expecting(n, b))))
+  // (Both ladders: the woman's stops at the knees, so only the other one reaches the floor push-up as his own rung.)
+  const expecting = (n: string, b: number) => Math.min(...(['female', 'male'] as const).map(gender => parseInt(ladderReps({ ...BEN, gender, health_conditions: ['pregnancy'] } as UserProfile, n, b, 1) ?? '8')))
+  check('...and no version ever goes under the eight reps pregnancy sets', ladderReps(BEN, 'Push-Ups', 0, 1) === '6-8' && ladderReps(BEN, 'Push-Ups', 2, 1) === '6-8' && ['Push-Ups', 'Knee Push-Ups', 'Pull-Up Negatives'].every(n => [0, 1, 2, 3].every(b => expecting(n, b) >= 8)), ['Push-Ups', 'Knee Push-Ups'].map(n => [0, 1, 2, 3].map(b => expecting(n, b))))
   check('lowering from the bar is three to five slow reps, one more a week, six where a health tick sets the floor', ladderReps(FIT, 'Pull-Up Negatives', 2, 1) === '3-5' && ladderReps(FIT, 'Pull-Up Negatives', 2, 3) === '5-7' && ladderReps({ ...FIT, health_conditions: ['diabetes'] } as UserProfile, 'Pull-Up Negatives', 2, 1) === '6-8')
   check('the floor push-up starts at six, a rung kept starts two higher, and nothing passes twenty', ladderReps(BEN, 'Push-Ups', 2, 1) === '6-8' && ladderReps(BEN, 'Push-Ups', 3, 1) === '8-10' && ladderReps(NIA, 'Knee Push-Ups', 1, 3) === '12-14' && ladderReps(NIA, 'Knee Push-Ups', 3, 3) === '16-18' && ladderReps(FIT, 'Push-Ups', 2, 1) === null)
 }
