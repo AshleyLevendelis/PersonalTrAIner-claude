@@ -437,7 +437,9 @@ const profile: UserProfile = {
 // no longer ran a cardio day short. &mseed= lets a search pick one; the default is the one that search found.
 const MSEED = new URLSearchParams(location.search).get('mseed') ?? MOBILITY_SEED
 setRandomSource(seededRngFromKey(MOBILITY ? `tour-real-screens|mobility|${MSEED}` : 'tour-real-screens'))
-const generated0 = generateMesocycle(profile)
+// ?seven=1&kept=4: he chose all seven days and said no to the rebuild, so the plan he is on is still his four days'.
+const KEPT_FOUR = new URLSearchParams(location.search).get('kept') === '4'
+const generated0 = generateMesocycle(KEPT_FOUR ? { ...profile, training_days: DAYS.map((day, i) => ({ day, available: [1, 2, 4, 5].includes(i) })) } : profile)
 // Where the generator put them in week 1, as dates the driver can stand on (read off the plan, never typed).
 // Where his picks landed in the plan's second week (the testing week holds no jumps), as dates the driver can stand on.
 ;(window as unknown as { __typeDays: unknown }).__typeDays = ENJOY.length

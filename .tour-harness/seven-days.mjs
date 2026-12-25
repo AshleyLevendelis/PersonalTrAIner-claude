@@ -93,6 +93,12 @@ const six = await cell('Sunday')
 const sixWeek = await ev('window.__planWeek ?? null')
 check('9. someone who chose six days, Sunday off, is told nothing', six?.days === 7 && six.dot === 'none' && sixWeek?.length === 6 && (await textOf(LINE)) === null, { six, sixWeek, line: await textOf(LINE) })
 
+// He chose seven and said no to the rebuild: the plan still trains four, so "trains six and rests Sunday" would be untrue.
+await load('&seven=1&kept=4')
+const kept = await cell('Sunday')
+const keptWeek = await ev('window.__planWeek ?? null')
+check('10. a four-day plan he kept is told nothing about six', kept?.days === 7 && keptWeek?.length === 4 && (await textOf(LINE)) === null, { kept, keptWeek, line: await textOf(LINE) })
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 chrome.kill(); server.close()
 process.exit(failures > 0 ? 1 : 0)
