@@ -71,6 +71,12 @@ void (async () => {
     check(`a week's held-back lunges become different one-leg moves (${held} of them)`, held >= 8 && twice.length === 0, twice)
   }
 
+  {
+    const p = person({ gender: 'female', age: 57, weight_kg: 113, height_cm: 177, training_experience: 'intermediate', recovery_capacity: 'low', fitness_goal: 'conditioning', training_style: 'hybrid', health_conditions: ['diabetes'], equipment_access: 'minimalist', training_days: daysOf(2), ...only('kettlebell') })
+    const overhead = SEEDS.flatMap(s => build(p, s)).filter(w => !w.is_deload).flatMap(w => w.days.flatMap(d => work(d).filter(({ x }) => x.movement_pattern === 'vertical_push').map(({ e }) => e.name)))
+    check(`the overhead press a health tick's easy day gains uses his kettlebell, not pike push-ups (${overhead.length})`, overhead.length > 20 && !overhead.some(n => /Pike/.test(n)), [...new Set(overhead)])
+  }
+
   console.log('\n2. Four lifting days beside two cardio days')
   for (const [name, o] of [['seven days', { training_days: daysOf(7) }], ['six days', { training_days: daysOf(6) }], ['six days, combat', { training_days: daysOf(6), training_style: 'combat' }]] as const) {
     const read = ['1', '2', '3', '4', '5', '6'].map(s => { const lifts = build(person({ training_experience: 'intermediate', conditioning_preference: 'love', cardio_days_per_week: 2, fitness_goal: 'fat_loss', ...o }), s)[1].days.filter(d => work(d).length > 3)

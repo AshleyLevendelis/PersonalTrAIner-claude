@@ -5469,8 +5469,10 @@ function balanceWeeklyStructure(
     // had (a two-day week had lost a carry, a lunge and eight sets to it).
     if (easyCardioOnly(profile)) {
       const di = days.findIndex((d, i) => d.focus === 'Conditioning & Core' && d.exercises.filter(ex => findEntry(ex.name)?.mechanics_tier !== 'primer').length < 5 && dayAllowsCoveragePattern(i, missing))
-      const add = di < 0 ? undefined : pool.find(e => classifyForCoverage(e.movement_pattern) === missing && e.mechanics_tier !== 'tier1_compound' && e.mechanics_tier !== 'primer'
-        && !dayFamilies(di).has(getMovementFamily(e)) && !dayForbidden(di).has(e.movement_pattern) && !weeklyUsed.has(e.name))
+      const fits = (e: ExerciseEntry) => classifyForCoverage(e.movement_pattern) === missing && e.mechanics_tier !== 'tier1_compound' && e.mechanics_tier !== 'primer'
+        && !dayFamilies(di).has(getMovementFamily(e)) && !dayForbidden(di).has(e.movement_pattern) && !weeklyUsed.has(e.name)
+      // (One that takes a weight first: pike push-ups were added beside a kettlebell that could be pressed.)
+      const add = di < 0 ? undefined : pool.find(e => fits(e) && isExternallyLoaded(e)) ?? pool.find(fits)
       if (add) {
         addExercise(di, add, `weekly pattern coverage missing '${missing}'`)
         coveragePresent.add(missing)
