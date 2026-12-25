@@ -325,7 +325,9 @@ export async function keepHisLifts(
           continue
         }
         const built = await buildReplacementSlot(slot, entry, profile, w, main, planCalibrates, undefined, hold)
-        const replaced: Exercise = { ...built, ...(scheduledBaseOf(pick) ? { selection_note: pick.selection_note } : {}), ...(pick.swapped_for ? { swapped_for: pick.swapped_for } : {}), ...(pick.stands_in_for ? { stands_in_for: pick.stands_in_for } : {}) }
+        // (In the main slot, an easier version is marked as the main lift's stand-in and a main lift is not: exercise-plan.ts slotRole.)
+        const { in_main_place: _was, ...lift } = built
+        const replaced: Exercise = { ...lift, ...(main && !isMainLiftSlot(built) ? { in_main_place: true as const } : {}), ...(scheduledBaseOf(pick) ? { selection_note: pick.selection_note } : {}), ...(pick.swapped_for ? { swapped_for: pick.swapped_for } : {}), ...(pick.stands_in_for ? { stands_in_for: pick.stands_in_for } : {}) }
         w = { ...w, days: w.days.map(d => (d.day === day.day ? { ...d, exercises: d.exercises.map((e, j) => (j === i ? replaced : e)) } : d)) }
         // A WEIGHT THE PLAN HAD MOVED UP TO comes with the lift, converted to the new reps, never into a deload or past a
         // load rule (as the road carries one for a lift it kept by name).
@@ -437,7 +439,9 @@ export function carryRampPrices(
 
 /** THE ROLE HIS ROW HAD (stands_in_for.slot): its own, or, when it was itself standing in, the role it inherited. */
 function roleOf(e: Exercise): NonNullable<NonNullable<Exercise['stands_in_for']>['slot']> {
-  return e.stands_in_for?.slot ?? { movement_pattern: e.movement_pattern, tier: e.tier }
+  // AN EASIER VERSION IN THE MAIN LIFT'S PLACE IS THE MAIN SLOT (in_main_place, 25 Dec 2026): read by its own lower tier, a 45 kg
+  // beginner's stored Barbell Squats matched nothing, and "Update my plan" gave their place to one of her lunges.
+  return e.stands_in_for?.slot ?? { movement_pattern: e.movement_pattern, tier: e.in_main_place ? 'tier_1_primary' : e.tier }
 }
 
 /** WHY A HARD STOP RULES A LIFT OUT FOR HIM, for a stand-in's provenance (K3): the same check hardStops makes. */
