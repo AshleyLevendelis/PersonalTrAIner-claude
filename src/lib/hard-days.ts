@@ -127,6 +127,9 @@ export function easedConditioning(c: RecommendedCardio, why: EasedWhy = 'week'):
   return { ...c, activity: 'Easy Cycling or Incline Walk — conversational pace: you can talk in full sentences', targetRpe: EASY_RPE, reason: easedLine(why) }
 }
 
+/** The day with this conditioning, its note saying the same session (a note left behind had an eased day reading "max effort"). */
+const withConditioning = (d: WorkoutDay, c: RecommendedCardio): WorkoutDay => ({ ...d, recommendedCardio: c, ...(d.conditioning_note ? { conditioning_note: `${c.activity} (${c.duration} min)` } : {}) })
+
 /**
  * The week inside the budget: each hard session the app added is kept only where it leaves at most three hard days and
  * none next to another; else it is eased. His sport and lifting days are read first (they are his), then the app's
@@ -158,14 +161,15 @@ export function withinHardDayBudget(days: WorkoutDay[], activities: readonly Con
     const kind = addedHard(d)
     const eased = kind === 'planned' ? easedPlanned(d.plannedActivity!, isDeload ? 'lighter' : 'week') : null
     // (A day named after its session keeps its name true: an eased "Cardio intervals" day is Steady cardio.)
-    out[k] = eased ? { ...d, plannedActivity: eased, focus: d.focus === d.plannedActivity!.activity ? eased.activity : d.focus } : { ...d, recommendedCardio: easedConditioning(d.recommendedCardio!, isDeload ? 'lighter' : 'week') }
+    out[k] = eased ? { ...d, plannedActivity: eased, focus: d.focus === d.plannedActivity!.activity ? eased.activity : d.focus }
+      : withConditioning(d, easedConditioning(d.recommendedCardio!, isDeload ? 'lighter' : 'week'))
   }
   return out
 }
 
 /**
  * THE WEEK'S HARD INTERVALS ARE KEPT IN A LOADING WEEK (25 Dec 2026, plans-to-nine wave 1; CSCS, the lead's). Where the
- * budget eased his interval day and left the week no hard cardio at all (heavy legs on the days either side), the rounds
+ * budget eased his interval day (or the goal's hard circuit) and left the week no hard cardio at all (heavy legs on the days either side), the rounds
  * go on a heavy-leg day as a session of their own, and the cardio day stays easy: hard work kept together adds no hard
  * day (the high-low model, and what his HIIT picks already do, workout-types.ts). Never on a hard sport day, never with
  * two or more hard sport days (the sport is the hard conditioning), never in a lighter week.
@@ -173,8 +177,8 @@ export function withinHardDayBudget(days: WorkoutDay[], activities: readonly Con
 export function withIntervalsKept(planned: readonly WorkoutDay[], budgeted: WorkoutDay[], activities: readonly ConcurrentActivity[] | null | undefined, isDeload = false): WorkoutDay[] {
   const sport = hardSportDays(activities)
   if (isDeload || sport.size >= 2 || budgeted.some(d => addedHard(d))) return budgeted
-  const want = planned.find(d => addedHard(d) === 'planned' && d.plannedActivity!.rounds && !d.plannedActivity!.format)?.plannedActivity
-  if (!want?.rounds) return budgeted
+  const from = planned.find(d => addedHard(d) !== null && !d.plannedActivity?.format && !d.recommendedCardio?.format)
+  if (!from) return budgeted
   const hosts = budgeted.filter(d => isHeavyLegDay(d) && !sport.has(dayIndex(d.day)))
   // A leg day with no conditioning of its own first (a block after the lifting, or a cardio machine in it), then the one
   // with the least lifting.
@@ -182,13 +186,14 @@ export function withIntervalsKept(planned: readonly WorkoutDay[], budgeted: Work
   const has = (d: WorkoutDay) => Number((!!d.recommendedCardio && !d.recommendedCardio.is_filler) || d.exercises.some(e => getExerciseEntry(e.name)?.movement_pattern === 'cardio'))
   const host = [...hosts].sort((a, b) => has(a) - has(b) || sets(a) - sets(b) || dayIndex(a.day) - dayIndex(b.day))[0]
   if (!host) return budgeted
-  const r = want.rounds
-  const rounds: RecommendedCardio = {
-    activity: `Cardio intervals — ${r.rounds} rounds of ${r.workSeconds}s hard / ${r.restSeconds}s easy`,
-    duration: want.duration, targetRpe: want.targetRpe ?? HARD_SESSION_RPE, timing: 'independent_session',
-    reason: `${want.reason} A session of its own on your leg day: keeping the hard work together leaves the days between easy.`,
-  }
-  return budgeted.map(d => (d === host ? { ...d, recommendedCardio: rounds } : d))
+  const kept = 'A session of its own on your leg day: keeping the hard work together leaves the days between easy.'
+  const p = addedHard(from) === 'planned' ? from.plannedActivity! : null
+  if (p && !p.rounds) return budgeted
+  const rounds: RecommendedCardio = p
+    ? { activity: `Cardio intervals — ${p.rounds!.rounds} rounds of ${p.rounds!.workSeconds}s hard / ${p.rounds!.restSeconds}s easy`,
+        duration: p.duration, targetRpe: p.targetRpe ?? HARD_SESSION_RPE, timing: 'independent_session', reason: `${p.reason} ${kept}` }
+    : { ...from.recommendedCardio!, timing: 'independent_session', reason: kept }
+  return budgeted.map(d => (d === host ? withConditioning(d, rounds) : d))
 }
 
 /**

@@ -149,7 +149,7 @@ console.log('\n3. TRAPDOOR: no other exercise in the database moved')
   // in the category of its nearest entry (Kettlebell Deadlift as Suitcase Deadlift, the bodyweight lunges as Split Squat
   // (Bodyweight), the push-up variants as Push-Ups, the core holds in no category). No pre-existing name moved.
   const AT_THE_FIX: Record<string, string[]> = {
-    bench: ["Archer Push-Ups","Barbell Bench Press","Barbell Floor Press","Chest Dips","Chest Press Machine","Close-Grip Bench Press","Close-Grip Push-Ups","Decline Push-Ups","Deficit Push-Ups","Dumbbell Bench Press","Dumbbell Floor Press","Dumbbell Squeeze Press","Incline Barbell Bench Press","Incline Dumbbell Press","Incline Machine Press","Incline Push-Ups","Knee Push-Ups","Neutral-Grip Dumbbell Press","Push-Ups","Single-Arm Dumbbell Bench Press","Smith Machine Bench Press","Wide Push-Ups"],
+    bench: ["Archer Push-Ups","Barbell Bench Press","Barbell Floor Press","Chest Dips","Chest Press Machine","Close-Grip Bench Press","Close-Grip Push-Ups","Decline Push-Ups","Deficit Push-Ups","Dumbbell Bench Press","Dumbbell Floor Press","Dumbbell Squeeze Press","Incline Barbell Bench Press","Incline Dumbbell Press","Incline Machine Press","Incline Push-Ups","Incline Push-Ups (Fists)","Knee Push-Ups","Neutral-Grip Dumbbell Press","Push-Ups","Push-Ups (Fists)","Single-Arm Dumbbell Bench Press","Smith Machine Bench Press","Wall Push-Ups","Wall Push-Ups (Fists)","Wide Push-Ups"],
     carry: ["Farmer Squat Hold (Isometric Carry)","Farmer's Walk","Loaded Backpack Walk","Suitcase Carry","Trap Bar Carry"],
     deadlift: ["Deadlifts","Kettlebell Deadlift","Suitcase Deadlift","Sumo Deadlift","Trap Bar Deadlift"],
     goblet_squat: ["Goblet Squats"],
@@ -157,7 +157,7 @@ console.log('\n3. TRAPDOOR: no other exercise in the database moved')
     isolation_bicep: ["Backpack Curl","Band Curl","Barbell Curls","Bayesian Cable Curl","Cable Curls","Cable Rope Hammer Curl","Dumbbell Curls","Hammer Curls","Incline Dumbbell Curls","Machine Preacher Curl","Preacher Curl (EZ bar)"],
     isolation_calf: ["Bent-Knee Calf Raise (Bodyweight)","Calf Raises","Calf Raises (Bodyweight)","Leg Press Calf Raise","Seated Calf Raises","Single-Leg Calf Raise (Bodyweight)","Single-Leg Calf Raise Hold","Smith Machine Calf Raise","Standing Calf Raise Machine"],
     single_leg_calf: ["Single-Leg Dumbbell Calf Raise"],
-    isolation_chest: ["Cable Crossover","Cable Flyes","Dumbbell Flyes","Pec Deck Machine"],
+    isolation_chest: ["Cable Crossover","Cable Flyes","Cushion Chest Squeeze","Dumbbell Flyes","Pec Deck Machine"],
     isolation_hamstring: ["Bodyweight Hip Hinge to Wall","Cable Glute Kickback","Cable Pull-Through","Dumbbell Leg Curl","Glute Kickback Machine","Hip Abduction Machine","Hip Adduction Machine","Iso-Lateral Kneeling Leg Curl","Lying Leg Curl","Multi-Hip Machine","Nordic Hamstring Curl","Prone Hamstring Curl (Bodyweight)","Seated Band Leg Curl","Seated Leg Curl","Single-Leg Sliding Leg Curl","Sliding Leg Curl"],
     isolation_lat: ["Dumbbell Pullover","Machine Pullover","Scapular Pull-Ups","Single-Arm Band Pulldown","Straight-Arm Pulldown"],
     isolation_quad: ["Banded Terminal Knee Extension","Chair Leg Extension","Leg Extensions","Reverse Nordic Curl","Seated Short-Arc Quad Set","Single-Leg Leg Extension","Sissy Squat","Wall Sit","Wall Sit March"],

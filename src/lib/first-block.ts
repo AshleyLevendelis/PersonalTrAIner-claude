@@ -73,7 +73,9 @@ export function tooHardYet(p: Prof, ex: { name: string; parent?: string | null }
   if (!start) return false
   const is = (s: ReadonlySet<string>) => s.has(ex.name) || (!!ex.parent && s.has(ex.parent))
   const rung = (PUSH_LADDER as readonly string[]).indexOf(ex.name)
-  if (rung > pushRung(p, blockIndex)!) return true
+  // (A 'learning' starter has the knee push-up beside the incline one from the start, so a chest day has two to use; the
+  // floor waits for its block.)
+  if (rung > Math.max(pushRung(p, blockIndex)!, start === 'learning' ? 2 : 0)) return true
   if (ex.name === 'Push-Ups (Fists)' && pushRung(p, blockIndex)! < 3) return true
   if (ex.name === 'Incline Push-Ups (Fists)' && pushRung(p, blockIndex)! < 1) return true
   if (is(HARD_PRESS) || is(PULL_UP)) return true
@@ -86,7 +88,8 @@ export function tooHardYet(p: Prof, ex: { name: string; parent?: string | null }
 export function tooEasyNow(p: Prof, name: string, blockIndex = 0): boolean {
   const rung = pushRung(p, blockIndex)
   const i = (PUSH_LADDER as readonly string[]).indexOf(name)
-  if (i >= 0) return rung == null ? i === 0 : i < rung
+  // (The version before stays, for a day that holds two; the wall goes as soon as he is past it.)
+  if (i >= 0) return i === 0 ? rung !== 0 : rung != null && i < rung - 1
   return name === 'Wall Push-Ups (Fists)' && (rung ?? 3) > 0
 }
 

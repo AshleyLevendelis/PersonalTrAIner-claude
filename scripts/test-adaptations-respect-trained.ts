@@ -261,7 +261,11 @@ async function main() {
     const travelling = { ...constraintProfile(sam, { temporaryInjuries: ['knees'], temporaryEquipment: null }), equipment_access: 'bodyweight' } as UserProfile
     const triceps = pickAutomaticReplacement('Band Tricep Kickback', travelling, [], new Set())
     check('a triceps slot with nothing related left is DROPPED, not filled with a squat', triceps === null || triceps.exercise.movement_pattern.startsWith('isolation') || triceps.exercise.movement_pattern === 'horizontal_push', triceps?.exercise.name)
-    const press = pickAutomaticReplacement('Dumbbell Floor Press', travelling, [], new Set())
+    // (25 Dec 2026: a sore shoulder with no kit now keeps one chest move, the still squeeze, so the floor press is no longer
+    // an emptied slot; a vertical pull is, with no bar and no band.)
+    const floorPress = pickAutomaticReplacement('Dumbbell Floor Press', travelling, [], new Set())
+    check('a floor press with every press ruled out takes the one push left, and stays chest work', floorPress?.exercise.name === 'Cushion Chest Squeeze' && floorPress.kind === 'same', floorPress?.exercise.name)
+    const press = pickAutomaticReplacement('Lat Pulldown', travelling, [], new Set())
     check('a compound slot the injury has emptied still takes different work, and the row says why', !!press && press.kind === 'cross' && press.note.length > 10, { name: press?.exercise.name, kind: press?.kind, note: press?.note })
     check('...and that work is not something the eased-off knee rules out', !!press && !loadsKnee(press.exercise.name), press?.exercise.name)
 

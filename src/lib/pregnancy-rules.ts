@@ -73,7 +73,7 @@ export const PREGNANCY_LATE_EXCLUDED: ReadonlySet<string> = new Set([
   'Single-Leg RDL (Bodyweight)', 'Step-Down (Eccentric)', 'Step-Ups', 'Pistol Squat Progression',
   // face-down trunk and push-up positions
   'Plank', 'Plank Shoulder Taps', 'Copenhagen Plank', 'Mountain Climbers', 'Push-Ups', 'Decline Push-Ups',
-  'Archer Push-Ups', 'Deficit Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Knee Push-Ups',
+  'Archer Push-Ups', 'Deficit Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Knee Push-Ups', 'Push-Ups (Fists)',
   // a row held in that position, one hand at a time: a plank with less support (22 Nov 2026, found reading the persona
   // audit's plans: a woman 31 weeks pregnant had Renegade Rows while Plank Shoulder Taps were already out)
   'Renegade Row',
@@ -99,7 +99,7 @@ export const PREGNANCY_LATE_REPLACEMENTS: Readonly<Record<LateReplacementKind, r
   // 28 weeks a hinge day became a second squat day and 114 of the audit's pregnant plans had weeks with no hinge at all.
   // CSCS, mine: both feet down, upright, nothing swung (a swing is ballistic, kept out since 15 Nov).
   hinge: ['Romanian Deadlifts', 'Kettlebell Deadlift', 'Smith Machine Romanian Deadlift', 'Cable Pull-Through', 'Bodyweight Good Morning', 'Bodyweight Hip Hinge to Wall'],
-  push: ['Incline Push-Ups', 'Chest Press Machine', 'Incline Dumbbell Press', 'Incline Machine Press'],
+  push: ['Incline Push-Ups', 'Chest Press Machine', 'Incline Dumbbell Press', 'Incline Machine Press', 'Incline Push-Ups (Fists)', 'Wall Push-Ups'],
   core: ['Side Plank', 'Bird Dog', 'Pallof Press', 'Cable Woodchops', 'Dumbbell Woodchop'],
   // 22 Nov 2026: a row stays a row (seated or one arm braced, never face-down or chest-on-a-bench); a calf raise stays a
   // calf raise on both feet; a quad isolation stays one.
@@ -131,7 +131,7 @@ export function lateReplacementKind(name: string, pattern: string): LateReplacem
 export const DOMING_CUE = 'Stop if your stomach domes down the middle'
 const DOMING_WATCH: ReadonlySet<string> = new Set([
   'Plank', 'Plank Shoulder Taps', 'Copenhagen Plank', 'Mountain Climbers', 'Push-Ups', 'Decline Push-Ups', 'Archer Push-Ups',
-  'Deficit Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Knee Push-Ups', 'Incline Push-Ups', 'Pike Push-Ups',
+  'Deficit Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Knee Push-Ups', 'Incline Push-Ups', 'Pike Push-Ups', 'Push-Ups (Fists)',
   'Renegade Row', 'Bear Crawl', 'Reverse Nordic Curl',
 ])
 /** The doming line for this exercise, or null: only while she is pregnant, on face-down and push-up work. */

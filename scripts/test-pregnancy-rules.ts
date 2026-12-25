@@ -48,7 +48,8 @@ console.log('\n1. The lists, and nothing in the catalogue left undecided')
     // when his "yes fix all three" left them out for a different reason: they strain the stomach wall (PREGNANCY_ABDOMINAL_STRAIN).
     'shoulders up on a bench, hips moving (a hip thrust is not flat)': ['Hip Thrust', 'Dumbbell Hip Thrust', 'Machine Hip Thrust', 'Smith Machine Hip Thrust'],
     'hands and feet on the floor, nothing lying on the front (push-up and plank positions)': ['Push-Ups', 'Incline Push-Ups', 'Deficit Push-Ups', 'Archer Push-Ups',
-      'Knee Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Decline Push-Ups', 'Mountain Climbers', 'Plank', 'Plank Shoulder Taps', 'Bird Dog'],
+      'Knee Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Decline Push-Ups', 'Push-Ups (Fists)', 'Incline Push-Ups (Fists)', 'Mountain Climbers', 'Plank', 'Plank Shoulder Taps', 'Bird Dog'],
+    'standing at a wall': ['Wall Push-Ups', 'Wall Push-Ups (Fists)'],
     'side-lying or side-on': ['Side-Lying Hip Abduction', 'Clamshell', 'Side Plank', 'Copenhagen Plank'],
     'a step onto a box, not a jump': ['Low Box Step-Up', 'Box Squat (Bodyweight)'],
   }
@@ -127,7 +128,7 @@ console.log('\n3. Every road that chooses an exercise')
   const sorePool = getConstrainedPool({ ...sore, health_conditions: ['pregnancy'] } as UserProfile)
   check('...and with sore shoulders, no replacement loads the shoulder', sorePool.every(e => !isContraindicatedFor(e, new Set(['shoulder']))), sorePool.filter(e => isContraindicatedFor(e, new Set(['shoulder']))).map(e => e.name))
   const src = strip(fs.readFileSync('src/lib/exercise-plan.ts', 'utf8'))
-  check('generation and the shared pool both run the pregnancy stage', (src.match(/pool = stagePregnancyFilter\(pool, equipmentOnly, isPregnant\(profile\), (throwaway|trace), getFlaggedJoints\(profile\.injuries \|\| \[\]\)\)/g) ?? []).length === 2)
+  check('generation and the shared pool both run the pregnancy stage', (src.match(/pool = stagePregnancyFilter\(pool, equipmentOnly, isPregnant\(profile\), (throwaway|trace), getFlaggedJoints\(profile\.injuries \|\| \[\]\), healthCautionApplies\(profile\)\)/g) ?? []).length === 2)
   const w = getExerciseCompatibilityWarnings(getExerciseEntry('Box Jumps')!, { ...base, health_conditions: ['pregnancy'] } as UserProfile)
   check('a pick from the whole catalogue says the plan leaves it out', w.some(x => /jumping move: your plan leaves these out while you are pregnant/.test(x)) && !getExerciseCompatibilityWarnings(getExerciseEntry('Box Jumps')!, base).some(x => /pregnant/.test(x)), w)
 }

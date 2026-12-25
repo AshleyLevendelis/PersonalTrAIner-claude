@@ -150,11 +150,12 @@ console.log('\n4. The plan does not collapse — wiped patterns are named, not d
     // 14 Nov 2026 (his "Nothing ticked"): bodyweight only has no bar and no bag, so vertical_pull, isolation_shoulder,
     // isolation_trap and isolation_bicep are EMPTY at that tier (skipped, not wiped), and sore wrists now lose
     // vertical_push: the backpack press was its only wrist-safe entry. A named content gap, the CSCS cost of no kit.
-    'shoulders|bodyweight': ['horizontal_push', 'vertical_push', 'isolation_tricep'],
+    // (25 Dec 2026: horizontal_push is held in both now, by the still chest squeeze and the push-ups on the fists.)
+    'shoulders|bodyweight': ['vertical_push', 'isolation_tricep'],
     'neck|full_gym': ['isolation_trap'],
     'neck|home_gym': ['isolation_trap'],
     'neck|minimalist': ['isolation_trap'],
-    'wrists|bodyweight': ['horizontal_push', 'vertical_push'],
+    'wrists|bodyweight': ['vertical_push'],
     // ankle + calves is CORRECT and always was: every calf exercise loads the
     // ankle, so you do not train calves on a bad one.
     'ankles|full_gym': ['isolation_calf'],
@@ -311,8 +312,8 @@ console.log('\n5. How MUCH each injury removes, frozen')
     //                      Standing Calf Raise Machine
     // 22 Nov 2026, his "yes fix it": Medicine Ball Slams (fast loaded spinal flexion, in his Wednesday warm-up)
     //   lower_back 39->40
-    lower_back: 40, knees: 47, shoulders: 87, neck: 9, wrists: 42,
-    hips: 34, ankles: 29, elbows: 28,
+    lower_back: 40, knees: 47, shoulders: 91, neck: 9, wrists: 43,
+    hips: 34, ankles: 29, elbows: 32,
   }
   const drift: string[] = []
   for (const code of CODES) {

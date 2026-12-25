@@ -138,11 +138,12 @@ console.log('\n[1] The profiles the measurement named')
   // smaller than it was.
   // RE-ANCHORED 11 Dec 2026 (Builder B4): the four keys above stopped being the dead-end case once low recovery was
   // topped up and accessories started at 3 sets (their deloads now have sets to shed). Re-derived with SCAN=1 over the
-  // grid's bodyweight, low-recovery corner: these three, and no others.
+  // grid's bodyweight, low-recovery corner: three keys. Re-derived the same way 25 Dec 2026 (a push in every week and
+  // first-block.ts changed what those weeks hold): these three of the scan's list, the ones with the most such pairs.
   const OFFENDERS = [
-    'bodyweight|shoulders|30-45|functional|beginner|hypertrophy|low|tolerate',
-    'bodyweight|shoulders|30-45|functional|beginner|functional|low|avoid',
-    'bodyweight|wrists|45-60|bodybuilding|beginner|conditioning|low|tolerate',
+    'bodyweight|knees+shoulders+lower_back|30-45|functional|beginner|fat_loss|low|avoid',
+    'bodyweight|knees|45-60|bodybuilding|beginner|conditioning|low|love',
+    'bodyweight|neck|45-60|functional|beginner|fat_loss|low|love',
   ]
 
   let pairsSeen = 0
