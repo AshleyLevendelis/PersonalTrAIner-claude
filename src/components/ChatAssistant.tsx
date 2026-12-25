@@ -7869,7 +7869,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         sessionId = await ensureSessionSynced(profileId, day.date, 'seeded')
         await writeHistoricalSession({
           userId: profileId, date: day.date, weekNumber, day: day.dayName,
-          sets: inputs.map(i => ({ exerciseId: i.exerciseId, exerciseName: i.exerciseName, setNumber: i.setNumber, weightKg: i.weightKg, repsCompleted: i.repsCompleted, rpe: i.rpe ?? null, unit: i.unit, isBodyweight: i.isBodyweight, isWarmup: i.isWarmup, addedLoadKg: i.addedLoadKg, completedAt: `${day.date}T12:00:00` })),
+          sets: inputs.map(i => ({ exerciseId: i.exerciseId, exerciseName: i.exerciseName, setNumber: i.setNumber, weightKg: i.weightKg, repsCompleted: i.repsCompleted, rpe: i.rpe ?? null, unit: i.unit, isBodyweight: i.isBodyweight, isWarmup: i.isWarmup, addedLoadKg: i.addedLoadKg, bareName: i.bareName, completedAt: `${day.date}T12:00:00` })),
         })
         await markSessionCompleted(sessionId, new Date(`${day.date}T12:00:00`))
         setsSaved = true

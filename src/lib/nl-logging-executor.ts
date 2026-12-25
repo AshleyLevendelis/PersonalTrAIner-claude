@@ -268,6 +268,7 @@ export function executeLogWorkout(groups: ParsedSetGroup[], ctx: LogWorkoutConte
         rpe: set.rpe ?? null,
         unit: prescriptionUnit(),
         isBodyweight: set.isBodyweight,
+        ...(group.bareName ? { bareName: true } : {}),
       })
       if (!saved) return
       writtenSets++

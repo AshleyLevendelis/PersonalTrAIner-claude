@@ -140,9 +140,9 @@ export function normaliseAliasPhrase(phrase: string): string {
     .join(' ')
 }
 
-/** A name as people type it, for matching a catalogue name whole: "Incline Push-Ups", "incline push-up" and "incline pushup" are one key. */
+/** A name as people type it, for matching a catalogue name whole: "Incline Push-Ups", "incline push-up", "incline pushup" and "incline press-ups" are one key. */
 export function plainNameKey(phrase: string): string {
-  return normaliseAliasPhrase(phrase).replace(/\b(push|pull|chin|sit|step|press)(up|down)s?\b/g, '$1 $2')
+  return normaliseAliasPhrase(phrase).replace(/\b(push|pull|chin|sit|step|press)(up|down)s?\b/g, '$1 $2').replace(/\bpress up\b/, 'push up')
 }
 
 /** The catalogue name a piece of gym shorthand means, or undefined when it has no one meaning. */

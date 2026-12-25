@@ -36,9 +36,11 @@ export function provenMovesOf(p: Asked): readonly string[] {
  * version proves only itself, never a harder one.
  */
 export const PROVEN_REPS = 6
-export function provenFrom(sets: readonly { name: string; day: string }[]): string[] {
+/** The start of a set's client id where he told the chat only "push ups": which one is not known, so it proves nothing. */
+export const BARE_NAME_ID = 'bare-'
+export function provenFrom(sets: readonly { name: string; day: string; clientId?: string | null }[]): string[] {
   const perDay = new Map<string, number>()
-  for (const s of sets) perDay.set(`${s.name}|${s.day}`, (perDay.get(`${s.name}|${s.day}`) ?? 0) + 1)
+  for (const s of sets) if (!s.clientId?.startsWith(BARE_NAME_ID)) perDay.set(`${s.name}|${s.day}`, (perDay.get(`${s.name}|${s.day}`) ?? 0) + 1)
   return [...new Set([...perDay].filter(([, n]) => n >= 2).map(([k]) => k.slice(0, k.lastIndexOf('|'))))]
 }
 

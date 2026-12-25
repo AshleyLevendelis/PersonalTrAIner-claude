@@ -1,4 +1,4 @@
-import { resolveExerciseName, isNamedByTheUser } from './set-parse'
+import { resolveExerciseName, resolveLoggedName, isNamedByTheUser } from './set-parse'
 
 // The chat's half of move-logged-sets.ts, in its own file so the Exercise screen's sheet does not pull the message
 // reader (set-parse) into the app's first download (test:bundle, 24 Nov 2026).
@@ -16,7 +16,7 @@ export function decideChatMove(input: { fromPhrase: string; toPhrase: string; us
   const { fromPhrase, toPhrase, userSaid, loggedNames } = input
   const list = (names: string[]) => names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`
   if (loggedNames.length === 0) return { kind: 'ask', say: "I can't see anything logged today to move. Which day was it?" }
-  const fromRes = resolveExerciseName(fromPhrase, loggedNames)
+  const fromRes = resolveLoggedName(fromPhrase, loggedNames)
   const fromCands = fromRes.resolution === 'resolved' ? [fromRes.exerciseName]
     : fromRes.resolution === 'ambiguous' ? fromRes.candidates.map(c => c.name) : []
   const onLog = [...new Set(fromCands.filter(n => loggedNames.includes(n)))]

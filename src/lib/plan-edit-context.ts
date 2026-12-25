@@ -163,7 +163,7 @@ export async function readTrainingHistory(profileId: string, today = getLocalDat
     const [sets, cardio, done] = await Promise.all([
       supabase.from('exercise_set_logs').select('completed_at').eq('user_id', profileId).gte('completed_at', from),
       supabase.from('cardio_logs').select('date').eq('user_id', profileId).gte('date', from),
-      supabase.from('exercise_set_logs').select('exercise_name, completed_at').eq('user_id', profileId).in('exercise_name', [...HELD_BACK_MOVES]).gte('reps_completed', PROVEN_REPS).order('completed_at', { ascending: false }).limit(1000),
+      supabase.from('exercise_set_logs').select('exercise_name, completed_at, client_id').eq('user_id', profileId).in('exercise_name', [...HELD_BACK_MOVES]).gte('reps_completed', PROVEN_REPS).order('completed_at', { ascending: false }).limit(1000),
     ])
     if (sets.error || cardio.error || done.error) throw sets.error ?? cardio.error ?? done.error
     const h: TrainingHistory = {
@@ -171,7 +171,7 @@ export async function readTrainingHistory(profileId: string, today = getLocalDat
         ...((sets.data ?? []) as { completed_at: string }[]).map(r => getLocalDateString(new Date(r.completed_at))),
         ...((cardio.data ?? []) as { date: string }[]).map(r => r.date),
       ], today),
-      provenMoves: provenFrom(((done.data ?? []) as { exercise_name: string; completed_at: string }[]).map(r => ({ name: r.exercise_name, day: getLocalDateString(new Date(r.completed_at)) }))),
+      provenMoves: provenFrom(((done.data ?? []) as { exercise_name: string; completed_at: string; client_id?: string | null }[]).map(r => ({ name: r.exercise_name, clientId: r.client_id, day: getLocalDateString(new Date(r.completed_at)) }))),
     }
     noteTrainingHistory(profileId, h)
     return h
