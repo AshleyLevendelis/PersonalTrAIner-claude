@@ -225,10 +225,10 @@ void (async () => {
     check('a day the road may not write is left alone', (await quiet(() => healthDoseOnWeek(week, () => false, p, true, null))) === week)
     const two = await quiet(() => healthDoseOnWeek({ ...week, days: [day, { ...day, day: 'Shut' }] } as MesocycleWeek, d => d !== 'Shut', p, true, null))
     check('...and beside a day it may write, only that one is written', two.days[0].exercises[0].reps !== '3-5' && JSON.stringify(two.days[1]) === JSON.stringify({ ...day, day: 'Shut' }))
-    // THE SAME LIFT KEEPS ITS WEIGHT AT ITS NEW REPS: priced as a stranger's, a 60 kg bench came back at the empty bar.
-    const heavy = { ...week, days: [{ ...day, exercises: [{ ...day.exercises[0], suggested_load_kg: 60 }] }] }
+    // THE SAME LIFT KEEPS ITS WEIGHT AT ITS NEW REPS: priced as a stranger's, a bench the plan had at 40 kg came back at 50.
+    const heavy = { ...week, days: [{ ...day, exercises: [{ ...day.exercises[0], suggested_load_kg: 40 }] }] }
     const kg = (await quiet(() => healthDoseOnWeek(heavy, () => true, p, true, null))).days[0].exercises[0].suggested_load_kg ?? 0
-    check(`a 60 kg triple comes back lighter at six or more reps, and no lighter than the reps ask (${kg} kg)`, kg >= 47.5 && kg < 60, kg)
+    check(`a 40 kg triple comes back lighter at six or more reps, and no lighter than the reps ask (${kg} kg)`, kg >= 30 && kg < 40, kg)
   }
 
   console.log('\n3. His own additions, and what a ban says')
