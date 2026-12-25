@@ -443,7 +443,9 @@ setRandomSource(seededRngFromKey(MOBILITY ? `tour-real-screens|mobility|${MSEED}
 // ?lastpull=1 (25 Dec 2026): 130 kg, new to training, no kit, and the table row already banned, so the towel row is the only pull
 // left. The generator builds the plan; the ban sheet has to say what a ban on it costs.
 const KEPT_FOUR = new URLSearchParams(location.search).get('kept') === '4'
-const generated0 = generateMesocycle(KEPT_FOUR ? { ...profile, training_days: DAYS.map((day, i) => ({ day, available: [1, 2, 4, 5].includes(i) })) } : profile, undefined, LAST_PULL ? ['Table Row'] : undefined)
+// (Today among them, or the card that carries the line is not on screen at all; Sunday not.)
+const KEPT_DAYS = [...new Set([todayIdx, 1, 2, 4, 5])].filter(i => i !== 0).slice(0, 4)
+const generated0 = generateMesocycle(KEPT_FOUR ? { ...profile, training_days: DAYS.map((day, i) => ({ day, available: KEPT_DAYS.includes(i) })) } : profile, undefined, LAST_PULL ? ['Table Row'] : undefined)
 // Where the generator put them in week 1, as dates the driver can stand on (read off the plan, never typed).
 // Where his picks landed in the plan's second week (the testing week holds no jumps), as dates the driver can stand on.
 ;(window as unknown as { __typeDays: unknown }).__typeDays = ENJOY.length
