@@ -270,6 +270,8 @@ console.log('\n2d. Nobody starts worse off than before wave 1 (the independent r
     // THE FIRST BLOCK'S 2 KG IS NOT CARRIED FOR THE WHOLE PLAN: the smallest step doubles it, so nothing else would ever move it.
     const later = SEEDS.flatMap(s => rows(build({ ...mini, weight_kg: 55 } as UserProfile, `later|${s}`)).filter(r => !r.w.is_deload && r.w.week_number >= 5 && /^Dumbbell (Floor|Bench|Shoulder) Press$/.test(r.e.name)).map(r => ({ w: r.w.week_number, n: r.e.name, kg: r.e.suggested_load_kg ?? 0 })))
     check('...and she presses 4 kg a hand or more from her second block on', later.length > 0 && later.every(x => x.kg >= 4), later.filter(x => x.kg < 4).slice(0, 5))
+    const goblet = SEEDS.flatMap(s => rows(build(mini, `gob|${s}`)).filter(r => !r.w.is_deload && r.w.block_number === 2 && r.e.name === 'Goblet Squats').map(r => r.e.suggested_load_kg ?? 0))
+    check('...and with dumbbells only, a goblet squat of 8 kg or more from her second block', goblet.length > 0 && goblet.every(k => k >= 8), goblet)
     const test = (p: UserProfile, n: string, week: boolean) => prescribeLoad(getExerciseEntry(n)!, p, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '15-17', isCalibrationWeek: week }).starting_weight_kg ?? 0
     check('...never over her estimate, and not for a lifter of 62', ['Dumbbell Rows', 'Kettlebell Deadlift', 'Romanian Deadlifts'].every(n => test(mini, n, true) <= test(mini, n, false))
       && test({ ...mini, age: 62 } as UserProfile, 'Dumbbell Rows', true) < 4, { row62: test({ ...mini, age: 62 } as UserProfile, 'Dumbbell Rows', true) })
@@ -294,6 +296,9 @@ console.log('\n2d. Nobody starts worse off than before wave 1 (the independent r
     const wristy = person({ equipment_access: 'bodyweight', injuries: ['wrists'], training_experience: 'novice', training_days: THREE })
     check('two push-ups on the fists are one press, so the week\'s rows are not cut to match it', [0, 1].every(() => pullHeavyIsPrescribed(wristy)) && pullHeavyIsPrescribed({ ...wristy, training_experience: 'advanced' } as UserProfile))
     const m = build(wristy, 'wristy')
+    check('...because no pool ever holds two of them, logged ones included', (['beginner', 'novice', 'advanced'] as const).every(l => [[], [...FIST_LADDER]].every(proven_moves => getConstrainedPool({ ...wristy, training_experience: l, proven_moves } as UserProfile).filter(e => (FIST_LADDER as readonly string[]).includes(e.name)).length === 1)))
+    const pushesOf = (training_style: string) => [...new Set(rows(build(person({ equipment_access: 'bodyweight', training_style, training_experience: 'beginner', training_days: THREE }), 'same-pushes')).filter(r => r.w.block_number === 1 && /Push-Ups$/.test(r.e.name)).map(r => r.e.name))].sort().join()
+    check('...and a fighter presses the same push-up versions as anyone else with no kit', pushesOf('combat') === pushesOf('hybrid') && pushesOf('combat').includes(','), [pushesOf('combat'), pushesOf('hybrid')])
     check('...and each of the three days keeps a full row', m.filter(w => !w.is_deload).every(w => rows([w]).filter(r => work(r) && /pull/.test(r.x.movement_pattern)).every(r => r.e.sets >= 3)))
   }
   // PULL-UPS.

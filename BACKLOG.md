@@ -41,7 +41,14 @@ Newest first. One line each.
   - **push_pull_imbalance is not comparable for sore wrists with no kit**: a week with no push at all was never counted.
   - **OPEN:** no-kit people are still told "Rowing Intervals"; rear-delt raises can sit one 2 kg step past a rounded estimate (before the
     wave too); the still squeeze and fist push-ups deserve a physiotherapist's eye.
-@@CHECKS@@
+  - **Checks**: `test:day-one` 73 to 146 checks, `test:hard-days`, `test:workout-types` and `test:weekly-progression` on people their rules
+    bind on, `verify:seven-days` 5 to 9 (it reads the strip, and a plan that still trains Sunday). 74 deliberate breaks: 71 caught, nine of
+    them only once a check on somebody the rule binds for was added. Of the other three, one ban guard is a second net (the hard stop
+    already refuses it), one break crashed the gate instead of failing it, and one showed a guard doing nothing, now deleted. FOUND BY THE SWEEP AND FIXED: the ladder's six reps reached pregnant women (8 is the
+    floor), and a 20-30 day ran a minute over after a broken pair took its rest back.
+    `test:quality` 11.77 of 12, against the committed report: a repeated week 4,568 to 4,223 plans, low recovery not lighter 726 to 473,
+    push and pull out of balance 54 to 40 (92 as the wave first stood: two fist presses counted as two), the rest within two plans.
+    Size limits set from the day's figures (637 / 793 / 2112 / 4745) after the testing tools left the app's main file (7 kB).
 - [ ] **PLANS TO NINE, WAVE 1: RIGHT FOR THIS PERSON ON DAY ONE (25 DEC 2026), on `claude/plans-to-nine`. NOT merged.** His words:
   "We need to get meal and exercise plans to at least a 9 out of 10". Decisions the lead's (CSCS); plan version 8, an offer, never
   silent. No migration. Needs the `chat-gemini` deploy for the why-sheet lines and the pregnancy lists.

@@ -5844,11 +5844,9 @@ function logWeeklyBalanceDecision(message: string): void {
  * which weeks it covers.
  */
 export function pullHeavyIsPrescribed(profile: UserProfile, exclusions: string[] = []): boolean {
-  // (The push-ups on the fists are one press at two heights, 25 Dec 2026: read as two, sore wrists with no kit lost rows to
-  // balance the one press they have.)
-  const fists = new Set<string>(FIST_LADDER)
+  // (The push-ups on the fists are one press: the pool only ever holds the version for his rung, test:day-one.)
   const presses = new Set(getConstrainedPool(profile, exclusions).filter(e =>
-    e.mechanics_tier !== 'primer' && (e.movement_pattern === 'horizontal_push' || e.movement_pattern === 'vertical_push')).map(e => (fists.has(e.name) ? FIST_LADDER[0] : e.name)))
+    e.mechanics_tier !== 'primer' && (e.movement_pattern === 'horizontal_push' || e.movement_pattern === 'vertical_push')).map(e => e.name))
   return presses.size <= 1
 }
 
