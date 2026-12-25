@@ -978,6 +978,7 @@
     "test:sport-conditioning-intent": "tsx scripts/test-sport-conditioning-intent.ts",
     "test:cardio-card-checks": "tsx scripts/test-cardio-card-checks.ts",
     "test:planned-rounds": "tsx scripts/test-planned-rounds.ts",
+    "verify:seven-days": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/seven-days.mjs",
     "verify:cardio-days": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/cardio-days.mjs",
     "test:own-day": "tsx scripts/test-own-day.ts",
     "test:own-workout": "tsx scripts/test-own-workout.ts",

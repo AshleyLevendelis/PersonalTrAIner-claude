@@ -13,7 +13,7 @@ import { seededRngFromKey } from '../src/lib/seeded-random'
 import { getExerciseEntry } from '../src/lib/exercise-db'
 import { isImpactMove, HEALTH_REP_FLOOR, healthRepFloor } from '../src/lib/health-training'
 import { HEALTH_NOT_READ, CARDIO_BASE_WEEKS, easyCardioOnly } from '../src/lib/health-conditions'
-import { firstBlockStart, pushRung, tooHardYet, FIST_LADDER, LAST_PUSH } from '../src/lib/first-block'
+import { firstBlockStart, pushRung, tooEasyNow, tooHardYet, FIST_LADDER, LAST_PUSH } from '../src/lib/first-block'
 import { baseWeeksFrom } from '../src/lib/training-base'
 import { printedWeeklyStepKg, categorize, prescribeLoad } from '../src/lib/load-prescription'
 import { getReplacementCandidates, swapExerciseInMesocycle } from '../src/lib/mesocycle-edit'
@@ -21,6 +21,8 @@ import { hardStopFor } from '../src/lib/keep-his-lifts'
 import { swapHardStop } from '../src/lib/swap-advice'
 import { designForProfile } from '../src/lib/workout-designer'
 import { hardSportDays, isHeavyLegDay, HARD_SESSION_RPE, withIntervalsKept, withinHardDayBudget } from '../src/lib/hard-days'
+import { recommendCardioDays } from '../src/lib/cardio-days-advice'
+import { dayLengthParts } from '../src/lib/session-duration'
 import { conditioningWeekFor } from '../src/lib/conditioning-week'
 import { stationBarred } from '../src/lib/workout-types'
 import { generalWarmupFor } from '../src/lib/warmup'
@@ -46,7 +48,8 @@ const person = (over: Record<string, unknown>) => ({
 }) as unknown as UserProfile
 const build = (p: UserProfile, seed: string): MesocycleWeek[] => quiet(() => {
   setRandomSource(seededRngFromKey(seed))
-  try { return generateMesocycle(p, generateExercisePlan(p, []).plan) } finally { resetRandomSource() }
+  // (A plan that cannot be built is an empty one, so its checks FAIL rather than the run stopping.)
+  try { return generateMesocycle(p, generateExercisePlan(p, []).plan) } catch { return [] } finally { resetRandomSource() }
 })
 const rows = (m: MesocycleWeek[]) => m.flatMap(w => w.days.flatMap(d => d.exercises.map(e => ({ w, d, e, x: getExerciseEntry(e.name)! }))))
 const work = (r: { x: { mechanics_tier: string } | undefined }) => !!r.x && r.x.mechanics_tier !== 'primer' && r.x.mechanics_tier !== 'cardio'
@@ -77,6 +80,8 @@ for (const [label, p] of cases) {
 check('fixture: the kit-free warm-up jumps for someone it may', /jump/i.test(generalWarmupFor('bodyweight', [], false).name))
 const homeTick = build(person({ equipment_access: 'bodyweight', health_conditions: ['high_blood_pressure'] }), 'home-tick')
 check('a no-kit plan with a tick opens on the low-impact twin', homeTick.every(w => w.days.every(d => !(d.warmup?.general ?? []).some(g => /jump|high knees/i.test(g.name)))))
+const baseWarm = (p: UserProfile) => quiet(() => { setRandomSource(seededRngFromKey('home-tick')); try { return generateExercisePlan(p, []).plan } finally { resetRandomSource() } }).flatMap(d => d.warmup?.general ?? []).map(g => g.name)
+check('...on the first week as it is built, too (the same man without the tick opens on jumping jacks)', baseWarm(person({ equipment_access: 'bodyweight', health_conditions: ['diabetes'] })).every(n => !/jump/i.test(n)) && baseWarm(person({ equipment_access: 'bodyweight' })).some(n => /jump/i.test(n)))
 check('the rep floor: 8 pregnant, 6 with another tick, 6 not read, none without', healthRepFloor(person({ health_conditions: ['pregnancy'] })) === 8 && healthRepFloor(cases[0][1]) === 6 && healthRepFloor(notRead) === 6 && healthRepFloor(person({})) === 0)
 {
   const squat = getExerciseEntry('Barbell Squats')!
@@ -95,6 +100,13 @@ const leoTick = build(person({ ...LEO, health_conditions: ['diabetes'] }), 'leo'
 check('cardio days with a tick: every one steady, no timed intervals in the sessions', leoTick.every(w => hardCardio(w).length === 0 && w.days.every(d => !d.plannedActivity?.rounds)) && rows(leoTick).every(r => r.x?.prescription_type !== 'intervals'))
 const leoBase = build(person({ ...LEO, health_conditions: ['diabetes'], training_base_weeks: CARDIO_BASE_WEEKS }), 'leo')
 check('...and with four logged weeks the intervals are back, never above 7', leoBase.some(w => hardCardio(w).length > 0) && leoBase.every(w => w.days.every(d => cardioOf(d).every(c => (c.targetRpe ?? 0) <= 7))))
+check('asked how many cardio days, the app offers a tick no intervals until the base is there', !recommendCardioDays(person({ ...LEO, health_conditions: ['diabetes'] })).intervalsAllowed && recommendCardioDays(person(LEO)).intervalsAllowed && recommendCardioDays(person({ ...LEO, health_conditions: ['diabetes'], training_base_weeks: 4 })).intervalsAllowed)
+{
+  // The steady block that takes the intervals' place is never added on top of a 20-30 minute session.
+  const quick = person({ gender: 'female', weight_kg: 50, height_cm: 160, age: 28, equipment_access: 'minimalist', fitness_goal: 'functional', training_style: 'combat', session_duration_preference: '20-30', training_days: on('Monday', 'Thursday'), health_conditions: ['high_blood_pressure'] })
+  const long = SEEDS.flatMap(s => build(quick, `quick|${s}`).flatMap(w => w.days.filter(d => d.exercises.length > 0 && dayLengthParts(d).workMinutes > 30.5).map(d => `w${w.week_number} ${d.focus} ${Math.round(dayLengthParts(d).workMinutes)}`)))
+  check('a 20-30 minute session stays inside 30 with a tick', long.length === 0, long.slice(0, 4))
+}
 check('one week short is still easy; no tick never is', easyCardioOnly({ health_conditions: ['diabetes'], training_base_weeks: CARDIO_BASE_WEEKS - 1 }) && !easyCardioOnly({ health_conditions: [] }))
 {
   const t = '2026-09-28', back = (n: number) => new Date(Date.parse(`${t}T12:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10)
@@ -175,6 +187,8 @@ check('none of the moves he could not do, in any week (all in a trained man\'s)'
 const LUNGES = /Lunge|Single-Leg RDL|Single-Leg Dumbbell RDL|Bulgarian|Step-Down/
 const gymBeginner = SEEDS.map(s => build(person({ training_experience: 'beginner', training_days: THREE }), `gym|${s}`))
 check('a beginner\'s first block holds no lunge or one-leg work, and later blocks do', gymBeginner.every(m => !rows(m).some(r => r.w.block_number === 1 && LUNGES.test(r.e.name))) && gymBeginner.some(m => rows(m).some(r => (r.w.block_number ?? 1) > 1 && LUNGES.test(r.e.name))))
+check('lunges open in the second block for a beginner and the third for a heavy one; one-leg work never does for him', tooHardYet(BEN, { name: 'Walking Lunges' }) && !tooHardYet(BEN, { name: 'Walking Lunges' }, 1) && tooHardYet(DAN, { name: 'Walking Lunges' }, 1) && !tooHardYet(DAN, { name: 'Walking Lunges' }, 2) && tooHardYet(DAN, { name: 'Bulgarian Split Squats' }, 3) && !tooHardYet(BEN, { name: 'Bulgarian Split Squats' }, 1))
+check('the version before stays for a second push that day, the one before that goes', !tooEasyNow(BEN, 'Incline Push-Ups', 1) && tooEasyNow(BEN, 'Incline Push-Ups', 2) && !tooEasyNow(FIT, 'Incline Push-Ups', 3))
 check('the rungs are capped by the plan (2) and the swap list is the first block\'s', pushRung(DAN, 9) === 2 && pushRung(NIA, 9) === 2 && pushRung(BEN, 9) === 3 && tooHardYet(BEN, { name: 'Push-Ups' }) && !tooHardYet(BEN, { name: 'Push-Ups' }, 2) && tooHardYet(DAN, { name: 'Incline Push-Ups' }))
 {
   const jump = quiet(() => designForProfile({ profile: DAN, exclusions: [], date: '2026-09-28', planned: { focus: 'Push', exercises: ['Barbell Bench Press'] }, minutes: 30, kit: null, noGym: true, profileAllows: () => false, format: 'strength' })).items.map(i => i.exercise)
@@ -249,7 +263,7 @@ console.log('\n3c. Seven chosen days are six and a rest day')
   for (const [label, p, rest] of [['no sport', seven, 'Sunday'], ['a Sunday match', { ...seven, recovery_capacity: 'high', concurrent_activities: [{ name: 'Football', intensity: 0.8, days: ['Sunday'], timeOfDay: 'morning' }] } as unknown as UserProfile, 'Wednesday'], ['two cardio days', person({ training_days: on(...ALL), cardio_days_per_week: 2 }), 'Sunday'], ['low goal: full-body beginner', person({ training_days: on(...ALL), training_experience: 'beginner' }), 'Sunday']] as [string, UserProfile, string][]) {
     const m = build(p, `seven|${label}`)
     const trained = (w: MesocycleWeek) => w.days.filter(d => d.exercises.length > 0 || d.plannedActivity).map(d => d.day)
-    check(`${label}: six sessions in every week and ${rest} rests, the day the screen names`, restDayForSeven(p) === rest && m.every(w => trained(w).length === 6 && !trained(w).includes(rest)), m.map(w => trained(w).length))
+    check(`${label}: six sessions in every week and ${rest} rests, the day the screen names`, restDayForSeven(p) === rest && m.length === 16 && m.every(w => trained(w).length === 6 && !trained(w).includes(rest)), m.map(w => trained(w).length))
   }
   check('six chosen days are left alone, a runner\'s own rest day stands, and low recovery keeps its four', restDayForSeven(person({ training_days: on(...ALL.slice(0, 6)) })) === null && restDayForSeven(person({ training_days: on(...ALL), running_goal: '5k' })) === null && daysDroppedForRecovery(person({ training_days: on(...ALL), recovery_capacity: 'low' })).length === 3)
 }

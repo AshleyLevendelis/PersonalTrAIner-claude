@@ -199,7 +199,9 @@ const CLASS_LIFT = new URLSearchParams(location.search).get('classlift') === '1'
   const next = (dow: number) => { const d = anchorDate(); d.setDate(d.getDate() + ((dow - d.getDay() + 7) % 7 || 7)); return isoOf(d) }
   return { monday: next(1), tuesday: next(2) }
 })()
-const availableIdx = new Set(CLASS_LIFT ? [1, 2, 4, 5] : FREE_TODAY
+// ?seven=1: all seven days chosen (25 Dec 2026, restDayForSeven); the generator decides which one rests.
+const SEVEN = new URLSearchParams(location.search).get('seven') === '1'
+const availableIdx = new Set(SEVEN ? [0, 1, 2, 3, 4, 5, 6] : CLASS_LIFT ? [1, 2, 4, 5] : FREE_TODAY
   ? [(todayIdx + 6) % 7, (todayIdx + 2) % 7, (todayIdx + 4) % 7, (todayIdx + 5) % 7]
   : [todayIdx, (todayIdx + 2) % 7, (todayIdx + 4) % 7, (todayIdx + 5) % 7])
 
@@ -437,6 +439,7 @@ const generated0 = generateMesocycle(profile)
 ;(window as unknown as { __typeDays: unknown }).__typeDays = ENJOY.length
   ? (generated0[1]?.days ?? []).map(d => ({ day: d.day, date: planWeekOneDate(d.day, 1), format: d.recommendedCardio?.format?.kind ?? d.plannedActivity?.format?.kind ?? null, eased: !!(d.recommendedCardio?.format?.eased ?? d.plannedActivity?.format?.eased), timing: d.recommendedCardio?.timing ?? null, cls: d.plannedActivity?.format?.kind === 'class', jump: d.exercises.find(e => e.jump_block)?.name ?? null, firstLift: d.exercises.find(e => e.tier !== 'tier_0_primer')?.name ?? null, stations: d.recommendedCardio?.format?.stations ?? d.plannedActivity?.format?.stations ?? [] })).filter(x => x.format || x.jump)
   : null
+;(window as unknown as { __planWeek: unknown }).__planWeek = (generated0[0]?.days ?? []).filter(d => d.exercises.length > 0 || d.plannedActivity).map(d => d.day)
 ;(window as unknown as { __cardioDays: unknown }).__cardioDays = CARDIO_DAYS
   ? (generated0[0]?.days ?? []).filter(d => d.plannedActivity && /^(Cardio intervals|Steady cardio)$/.test(d.plannedActivity.activity))
       .map(d => ({ day: d.day, activity: d.plannedActivity!.activity, date: planWeekOneDate(d.day), rounds: d.plannedActivity!.rounds ?? null, duration: d.plannedActivity!.duration }))

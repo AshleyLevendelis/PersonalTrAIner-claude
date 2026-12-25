@@ -2071,6 +2071,20 @@ that has not happened. "I want it to give real coaching and real value."
   `propose_readiness_lighter`, which reads HIS words; the coach is told the answer and gets the app's NEXT DAYS line
   with its clashes (`days-around.ts`). `test:readiness`, `verify:readiness`. Needs the `chat-gemini` deploy for the coach
 
+### Plans to nine, wave 1 (25 Dec 2026, `docs/plans/plans-to-nine.md`; CSCS, the lead's; basis in BACKLOG). `test:day-one`
+- **A health tick changes the KIND of training** (any condition, or the list not read; `health-training.ts`): no jumping,
+  slamming or landing move on any road the app chooses on, six reps at least, no maximal-strength or power block, easy
+  steady cardio until four of the last six weeks hold two logged days (`training-base.ts`, read by a rebuild), and a printed
+  step no bigger than anyone's. HIS OWN PICK of a jump is advised, never refused (his 28 Nov hard stops stand).
+- **Doable on day one** (`first-block.ts`): a beginner, or a BMI of 30 (novice) or 35 (any), starts on the version they can
+  do and the plan moves up a version a block (wall, incline, knee, floor push-up; supported legs before lunges and one-leg
+  work); the plan alone never takes a heavy beginner or a woman new to training past the knee push-up. It NARROWS "main
+  lifts for the whole plan" for push-ups. No bar for a beginner whose estimate is under the empty bar. **Every week holds a
+  push**: fists-straight push-ups for sore wrists, a still chest squeeze where every press is out, each only as the last push.
+- **A lighter week holds no hard cardio, and a loading week keeps his** (`withIntervalsKept`: on a leg day, a session of its
+  own, the cardio day easy); a runner's runs count as his conditioning, and one starting on walk-run gets no optional cardio
+  on rest days; **seven chosen days are six and a rest day**, said on Exercise (`restDayForSeven`). `verify:seven-days`
+
 ### Builder B5, 12 Dec 2026 (CSCS, mine; BACKLOG has the basis)
 - **From 28 weeks pregnant the weights hold at what she LIFTED**: after a deload, the last loading session's heaviest set,
   never the deload's weight; a whole-block swap never steps up from 28 weeks either. `test:progression-rules` §11,

@@ -2,6 +2,39 @@
 
 Newest first. One line each.
 
+- [ ] **PLANS TO NINE, WAVE 1: RIGHT FOR THIS PERSON ON DAY ONE (25 DEC 2026), on `claude/plans-to-nine`. NOT merged.** His words:
+  "We need to get meal and exercise plans to at least a 9 out of 10". Decisions the lead's (CSCS); plan version 8, an offer, never
+  silent. No migration. Needs the `chat-gemini` deploy for the why-sheet lines and the pregnancy lists.
+  - **A health tick (any condition, or a list not read).** Was: effort capped, nothing else, so a 66-year-old with a heart condition
+    had 3-5 rep "Maximal Strength" and "Power" blocks and an inactive beginner hard rowing intervals from week 1. Now no jump, slam
+    or landing move (the same group's move instead), sets of 6 or more, no heavy block, easy steady cardio until there is a base.
+    BASIS: ACSM on hypertension and heart disease is moderate loads, about 8-15 reps, no maximal effort or breath-hold; a 3-5 rep set
+    at RPE 8 is still near 85% of a max. Vigorous cardio follows weeks of regular work (ACSM, AHA). BASE: four of the last six weeks
+    with two or more logged days, read when a plan is rebuilt; nothing rebuilds by itself when she reaches it (open, below).
+    THE WEIGHTS: a lifter held at the estimate still took the old fixed 5 kg step, so a man with high blood pressure climbed 5 kg a
+    week beside 2.5 without it. Every held lifter (injured and pregnant too) now takes the step everyone takes.
+  - **Doable on day one.** Body weight and level now choose bodyweight moves: push-up load is about 64% of body weight on the floor,
+    half on the knees, 40% on a worktop (Ebben 2011, Suprak 2011). One version up a block. Five catalogue moves added: wall push-ups,
+    three push-ups on the fists (wrist straight, so not contraindicated for it), and a still cushion squeeze for the chest where a
+    sore shoulder and no kit rule out every press. A beginner whose estimate is under the empty 20 kg bar gets dumbbells or machines.
+  - **Hard cardio.** Heavy legs do not count in a deload, so the budget had room for intervals there and nowhere else. Lighter weeks
+    now hold none; a loading week that lost them all keeps them on a leg day (hard work together, as his HIIT picks do). An eased
+    day's note and name now say the eased session (the note still read "max effort"). A runner's runs count as the goal's
+    conditioning. Seven chosen days CRASHED every plan (32 of 32 people; there is no seventh track, and setup accepts seven): now six and a rest.
+  - **WHAT IT COST (384 seeded plans, half with a tick; a week's direct sets before then after):** all weeks 48.0 to 48.9 sets, 44.3 to 44.9
+    minutes; chest 5.8 to 6.2, back 9.2 to 9.3, shoulders 3.8 to 3.7, quads 11.1 to 11.2, hamstrings 2.9 to 2.6, glutes 4.2 to 4.5.
+    Weeks with no push 336 to 0; pull, squat and hinge missing 0 and 0. With a tick: jumps 1,112 to 0, sets under six reps 361 to
+    0, heavy weeks 288 to 0, hard cardio sessions 456 to 0. Hard cardio in lighter weeks 480 to 0; without a tick, in loading weeks
+    456 to 720. PAID BY: beginners' hamstrings 2.4 to 1.9 sets (one-leg hinges gone) and no-kit shoulders 1.3 to 0.7 (no pike
+    push-up): wave 2's volume floor has to give both back. Two of about 4,600 sessions run under a minute past the maximum.
+  - **A RULING IT MET:** "no jumps on any road" against his 28 Nov "advise, then allow" (a health tick is not one of the hard stops).
+    His own swap or add of a jump is allowed, with the plan's existing sentence. His to change.
+  - **OPEN:** the harder cardio comes back only at a rebuild; "Update my plan" keeps his lifts by his 11 Dec identity rule, so a
+    beginner on an older plan keeps full push-ups until he swaps them; a harder version from the LOG is wave 3; no-kit people are
+    still told "Rowing Intervals"; the still squeeze and fist push-ups for sore joints deserve a physiotherapist's eye.
+  Checks: `test:day-one` (68 checks; 48 deliberate breaks, all caught, five only after a check where the thing binds was added), `verify:seven-days`. Re-anchored, each for the behaviour that moved: `test:deload-lighter`
+  (its scan re-run), `test:injury-coverage` (two wiped patterns no longer are), `test:categorize-precedence`, `test:movement-families`,
+  `test:pregnancy-rules`, `test:adaptations-respect-trained`.
 - [ ] **THE COACH MESSAGES, THE WATCH'S THIRD ROUND AND THE PHONE FAULTS JOINED (24 DEC 2026).**
   Three branches made apart, joined on `claude/join-dec24`. What only showed once they were together, all decided by the lead:
   - **His own workout's sets are numbered from 51 (the phone branch); the watch and the coach did not know.** A late plan set from

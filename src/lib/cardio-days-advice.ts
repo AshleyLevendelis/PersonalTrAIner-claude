@@ -25,9 +25,9 @@ import type { UserProfile } from '@/lib/types'
 import { cardioDaysFrom, cardioDaysRequested, sportSessionsAWeek } from '@/lib/cardio-days'
 import { hardSportDays } from '@/lib/hard-days'
 import { activityCountsAsLoad } from '@/lib/concurrent-activity'
-import { hasHealthCondition } from '@/lib/health-conditions'
+import { easyCardioOnly, hasHealthCondition } from '@/lib/health-conditions'
 
-type AdviceProfile = Pick<UserProfile, 'cardio_days_per_week' | 'running_goal' | 'training_days' | 'concurrent_activities' | 'health_conditions' | 'fitness_goal'>
+type AdviceProfile = Pick<UserProfile, 'cardio_days_per_week' | 'running_goal' | 'training_days' | 'concurrent_activities' | 'health_conditions' | 'fitness_goal' | 'training_base_weeks'>
 
 export interface CardioDaysAdvice {
   /** The count the app recommends for his week, 0-3, after the lifting floor. */
@@ -67,7 +67,8 @@ export function recommendCardioDays(profile: AdviceProfile): CardioDaysAdvice {
     sportSessions,
     sportNames: (profile.concurrent_activities ?? []).filter(activityCountsAsLoad).map(a => a.name),
     // THE PLAN'S OWN RULE (cardio-days.ts, B5): one interval day is allowed with no more than one hard sport day a week.
-    intervalsAllowed: hardSportDays(profile.concurrent_activities).size <= 1,
+    // ...and none with a health tick before a base (easyCardioOnly, 25 Dec 2026).
+    intervalsAllowed: hardSportDays(profile.concurrent_activities).size <= 1 && !easyCardioOnly(profile),
     runningGoal,
   }
 }
