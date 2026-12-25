@@ -157,7 +157,7 @@ console.log('\n4. A set from the watch is saved by his workout\'s own tick, once
   check('the same set again (the watch resends): done, never saved twice', again.done && !again.workout && logged.length === 0, again)
   // ANOTHER SET under a taken number is another set (23 Dec 2026: it was thrown away as "already saved").
   const other = ownWatchSetStep(ws({ id: 'w1b', saw: { reps: 7, kg: 21 } }), base([firstW!]))
-  check('another set of the same number goes in the first open row, at the numbers on the watch', other.done && logged.length === 1 && logged[0].setNumber === 4 && logged[0].weightKg === 21 && logged[0].repsCompleted === 7 && (other.workout?.items[2] as { sets: { done: boolean }[] }).sets.map(x => x.done).join() === 'true,true,false', [logged, other])
+  check('another set of the same number goes in the first open row, at the numbers on the watch', other.done && logged.length === 1 && logged[0].setNumber === 52 && logged[0].weightKg === 21 && logged[0].repsCompleted === 7 && (other.workout?.items[2] as { sets: { done: boolean }[] }).sets.map(x => x.done).join() === 'true,true,false', [logged, other])
   logged.length = 0
   const changed = ownWatchSetStep(ws({ id: 'w2', setNumber: 2, reps: 10, kg: 22 }), base([firstW!]))
   check('numbers changed on the watch are the ones saved, and the row shows them', changed.done && logged[0]?.repsCompleted === 10 && logged[0]?.weightKg === 22

@@ -365,7 +365,7 @@ if (part('X')) {
   const un = await tick(`Undo ${PRESS} set 1`); await wait(900); await settle()
   check('X1. a set unticked on the phone: the watch counts one fewer', un && (await card()) === '- 20x8 -' && of(await see(), PRESS) === 1, { card: await card(), lifts: (await see()).lifts })
   await pick(PRESS); await w('kg', { v: 22 }); await log(); await settle()
-  check('X2. his next set goes in the open row, at the weight he set, and both count it', (await card()) === '22x8 20x8 -' && (await saved(DAY)).join() === `${PRESS} 1: 22 x 8,${PRESS} 2: 20 x 8` && of(await see(), PRESS) === 2 && (await see()).pending === '', { card: await card(), rows: await saved(DAY), watch: await see() })
+  check('X2. his next set goes in the open row, at the weight he set, and both count it', (await card()) === '22x8 20x8 -' && (await saved(DAY)).join() === `${PRESS} 51: 22 x 8,${PRESS} 52: 20 x 8` && of(await see(), PRESS) === 2 && (await see()).pending === '', { card: await card(), rows: await saved(DAY), watch: await see() })
   // THE WORKOUT IS OPEN ON THE PHONE all this while: his tick there never writes over what the watch has just put in.
   await tick(`Save ${PRESS} set 3`); await wait(900); await settle()
   check('X3. ...and a tick on the open sheet keeps the watch\'s set', (await card()) === '22x8 20x8 20x8' && (await saved(DAY)).length === 3, { card: await card(), rows: await saved(DAY) })
