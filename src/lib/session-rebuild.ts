@@ -155,7 +155,7 @@ export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Pr
     // THE SAME KIND OF WORK, OR THE LIFT STAYS (25 Dec 2026, the lead's CSCS decision): a different session is other
     // exercises for the same job. Taking the first name on the list had given a 130 kg beginner a glute bridge for his only
     // row, on every day he asked.
-    const pick = sameMovementFirst(slot.name, candidates).find(c => !taken.has(c.exercise.name) && (!mustBeLoaded || isExternallyLoaded(c.exercise)) && sameJob(outgoing, c.exercise)
+    const pick = sameMovementFirst(slot.name, candidates, inWeek).find(c => !taken.has(c.exercise.name) && (!mustBeLoaded || isExternallyLoaded(c.exercise)) && sameJob(outgoing, c.exercise)
       // (Nor a version he cannot do yet, which the list offers last, for someone choosing: the lift he has is the better one.)
       && !heldBackNow(c.exercise, inWeek))
     if (!pick) {

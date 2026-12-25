@@ -547,7 +547,8 @@ export async function stopsOnKeptDays(
       const slot = exercises[i]
       if (stays(slot)) continue
       const patterns = dayLiftPatterns(exercises.map(e => e.name))
-      const pick = sameMovementFirst(slot.name, getReplacementCandidates(slot.name, forWeek(profile, week, opts.planCreatedAt), opts.exclusions, undefined, patterns))
+      const inWeek = forWeek(profile, week, opts.planCreatedAt)
+      const pick = sameMovementFirst(slot.name, getReplacementCandidates(slot.name, inWeek, opts.exclusions, undefined, patterns), inWeek)
         .find(c => allowed(profile, week.week_number, c.exercise.name) && !exercises.some(e => lower(e.name) === lower(c.exercise.name)))
       if (!pick) { exercises = exercises.filter((_, j) => j !== i); i--; continue }
       const built = await buildReplacementSlot(slot, pick.exercise, profile, w, isMainLiftSlot(roleOf(slot)), planCalibrates, undefined, latePregnancyHold(profile, [...weeks], opts.planCreatedAt))

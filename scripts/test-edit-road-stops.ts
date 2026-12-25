@@ -255,7 +255,9 @@ void (async () => {
   {
     // A ban or a rebuild takes the first name that fits, so the order IS the choice.
     const of = (...names: string[]) => names.map(n => ({ exercise: getExerciseEntry(n)! })) as any
-    const order = sameMovementFirst('Towel Row', of('Glute Bridge', 'Band Lat Pulldown', 'Table Row')).map(c => c.exercise.name)
+    const order = sameMovementFirst('Towel Row', of('Glute Bridge', 'Band Lat Pulldown', 'Table Row'), PEOPLE[4].after).map(c => c.exercise.name)
+    const beginner = sameMovementFirst('Pike Push-Ups (Hands Raised)', of('Pike Push-Ups', 'Glute Bridge', 'Wall Push-Ups'), PEOPLE[0].after).map(c => c.exercise.name)
+    check('...but a version he cannot do yet comes after what he can, and before different work', beginner.join() === 'Wall Push-Ups,Pike Push-Ups,Glute Bridge', beginner)
     check('the same movement comes before a different one, whatever the list had first', order[0] === 'Table Row' && order.length === 3, order)
   }
 

@@ -4,7 +4,7 @@ import type { MesocycleWeek, Exercise, UserProfile, WorkoutDay } from './types'
 import { cardioInsideHealth } from './hard-days'
 import type { DayGuard } from './plan-guard'
 import { getSmartReplacements, NEAREST_PATTERN_FALLBACK, type ExerciseEntry, getExerciseEntry, dayLiftPatterns } from './exercise-db'
-import { getConstrainedPool, heldBackForPattern, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS, withCompoundPlaced } from './exercise-plan'
+import { getConstrainedPool, heldBackForPattern, heldBackNow, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS, withCompoundPlaced } from './exercise-plan'
 import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION, impliedMaxKg, weightForMaxKg, printedClimbCapKg, capToPlateKg, loadingMode } from './load-prescription'
 import { getGoalPolicy } from './goal-policies'
 import { resolveLoadFields, primerPrescription } from './warmup'
@@ -219,11 +219,17 @@ export function getReplacementCandidates(
  * the list's own order inside each: for a road that takes the first of a list nobody is reading. Its order for a person
  * CHOOSING is his 18 Sep ruling (a like, then weight) and is untouched.
  */
-export function sameMovementFirst(outgoingName: string, list: ReplacementCandidate[]): ReplacementCandidate[] {
+export function sameMovementFirst(outgoingName: string, list: ReplacementCandidate[], profile: UserProfile): ReplacementCandidate[] {
   const from = getExerciseEntry(outgoingName)
   if (!from) return list
   const kind = mapMovementPattern(from.movement_pattern)
-  const rank = (e: ExerciseEntry) => (e.movement_pattern === from.movement_pattern ? 0 : kind !== 'isolation' && mapMovementPattern(e.movement_pattern) === kind ? 1 : 2)
+  // (A version he cannot do yet, offered because nothing of the movement is left, comes after what he can do for the same side of the
+  // body and before different work: a ban on a 130 kg beginner's raised pike had put full pike push-ups in his first week.)
+  const rank = (e: ExerciseEntry) => {
+    const same = e.movement_pattern === from.movement_pattern
+    if (!same && (kind === 'isolation' || mapMovementPattern(e.movement_pattern) !== kind)) return 4
+    return (heldBackNow(e, profile) ? 2 : 0) + (same ? 0 : 1)
+  }
   return list.map((c, i) => ({ c, i, r: rank(c.exercise) })).sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.c)
 }
 
@@ -1070,9 +1076,10 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
       const alreadyUsedInDay = new Set(day.exercises.filter((_, i) => i !== idx).map(e => e.name))
       // Read for THIS week's block and dates (forWeek), and the same movement before a different one: a ban takes the exercise he
       // named, never the week's last row or hinge while another he may do exists.
-      const all = getReplacementCandidates(bannedName, forWeek(profile, week, planCreatedAt), exclusions, undefined, dayLiftPatterns(day.exercises.map(e => e.name)))
+      const inWeek = forWeek(profile, week, planCreatedAt)
+      const all = getReplacementCandidates(bannedName, inWeek, exclusions, undefined, dayLiftPatterns(day.exercises.map(e => e.name)))
         .filter(c => !alreadyUsedInDay.has(c.exercise.name))
-      const candidates = sameMovementFirst(bannedName, all)
+      const candidates = sameMovementFirst(bannedName, all, inWeek)
 
       if (candidates.length === 0) {
         return { ...day, exercises: clearOrphanedSupersetLabels(day.exercises.filter((_, i) => i !== idx)) }
