@@ -2281,6 +2281,19 @@ const HELD_SQUAT_SHARE = 0.55
 const HELD_SQUAT_ARM_LIMIT_KG = 22
 /** The lightest a held squat is worth doing in a testing week, where the estimate is above it. */
 const LIGHTEST_HELD_SQUAT_KG = 6
+/**
+ * AND THE SAME FOR A HAND-WEIGHT ROW OR HINGE THAT STANDS IN FOR THE BAR: the testing week's discount took a light beginner from
+ * an estimate of 5 kg a hand to 2, a toy on the strongest pulling and hinging muscles she has. In total, both hands; never
+ * above her estimate, and never from 60 or where the lift works a joint on her list (those keep the whole discount).
+ */
+const LIGHTEST_ROW_OR_HINGE_KG = 8
+function testingWeekLeastKg(entry: ExerciseEntry, profile: UserProfile): number {
+  if (heldSquatFactor(entry, profile) > 1) return LIGHTEST_HELD_SQUAT_KG
+  const mode = loadingMode(entry)
+  const strongPattern = entry.movement_pattern === 'horizontal_pull' || entry.movement_pattern === 'hip_hinge'
+  return strongPattern && /_compound$/.test(entry.mechanics_tier) && (mode === 'dumbbell' || mode === 'single_implement')
+    && !((profile.age ?? 60) >= 60) && flaggedJointLoadFactor(entry, profile) === 1 ? LIGHTEST_ROW_OR_HINGE_KG : 0
+}
 function heldSquatFactor(entry: ExerciseEntry, profile: UserProfile): number {
   const table = entry.name === 'Dumbbell Front Squat' ? 0.4 : categorize(entry) === 'goblet_squat' ? 0.35 : null
   if (table == null) return 1
@@ -2612,7 +2625,7 @@ export function prescribeLoad(
       // FROM 60, AT MOST 0.70 (the lead's review of b1575ff, MUST 4; CSCS, mine): tendon and joint tolerance falls faster
       // with age than the strength tables do, and an overclaimed level costs more to an older trainee, so an
       // intermediate or advanced lifter from 60 tests at the novice's margin. A beginner keeps 0.55.
-      estimate = Math.max(estimate * testingWeekFactor(profile), heldSquatFactor(entry, profile) > 1 ? Math.min(estimate, LIGHTEST_HELD_SQUAT_KG) : 0)
+      estimate = Math.max(estimate * testingWeekFactor(profile), Math.min(estimate, testingWeekLeastKg(entry, profile)))
     }
 
     // A per-side prescription is half the standard's total — two-implement

@@ -202,8 +202,10 @@ const CLASS_LIFT = new URLSearchParams(location.search).get('classlift') === '1'
 // ?seven=1: all seven days chosen (25 Dec 2026, restDayForSeven); the generator decides which one rests.
 // &sunday=1 with it: a plan built before the rule, whose week still trains the Sunday (his Saturday's own session, on the Sunday too).
 const SEVEN = new URLSearchParams(location.search).get('seven') === '1'
+// ?seven=six: the same person having chosen Monday to Saturday, so Sunday rests because they chose it.
+const SIX = new URLSearchParams(location.search).get('seven') === 'six'
 const SUNDAY_TRAINED = new URLSearchParams(location.search).get('sunday') === '1'
-const availableIdx = new Set(SEVEN ? [0, 1, 2, 3, 4, 5, 6] : CLASS_LIFT ? [1, 2, 4, 5] : FREE_TODAY
+const availableIdx = new Set(SEVEN ? [0, 1, 2, 3, 4, 5, 6] : SIX ? [1, 2, 3, 4, 5, 6] : CLASS_LIFT ? [1, 2, 4, 5] : FREE_TODAY
   ? [(todayIdx + 6) % 7, (todayIdx + 2) % 7, (todayIdx + 4) % 7, (todayIdx + 5) % 7]
   : [todayIdx, (todayIdx + 2) % 7, (todayIdx + 4) % 7, (todayIdx + 5) % 7])
 

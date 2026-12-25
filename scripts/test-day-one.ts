@@ -25,7 +25,7 @@ import { hardSportDays, isHeavyLegDay, HARD_SESSION_RPE, withIntervalsKept, with
 import { recommendCardioDays } from '../src/lib/cardio-days-advice'
 import { dayLengthParts } from '../src/lib/session-duration'
 import { conditioningWeekFor } from '../src/lib/conditioning-week'
-import { stationBarred, stationBeyondHim } from '../src/lib/workout-types'
+import { stationBarred } from '../src/lib/workout-types'
 import { generalWarmupFor } from '../src/lib/warmup'
 import { NO_ACTIVE_ADAPTATIONS } from '../src/lib/effective-constraints'
 import { rebuildFromCurrentWeek } from '../src/lib/plan-invalidation'
@@ -254,6 +254,18 @@ console.log('\n2d. Nobody starts worse off than before wave 1 (the independent r
     check(`${kg} kg beginner: her first block's held squats are 6 kg or more in all, never a 2 to 4 kg toy`, held.length > 0 && held.every(k => k >= 6), held)
     check(`...and she squats the bar, 20 kg or more, from her second block on`, ms.every(m => [6, 10, 14].every(w => loads(m, w, /^Barbell Squats$/).some(x => x.kg >= 20))) && ms.every(m => loads(m, 2, /^Barbell Squats$/).length === 0), ms.map(m => [2, 6, 10, 14].map(w => loads(m, w, /Squat/).map(x => `${x.n} ${x.kg}`))))
   }
+  // A ROW OR A HINGE THAT STANDS IN FOR THE BAR IS A WORKING LOAD TOO: 4 kg a hand rowed, 6 kg hinged, never 2, and never over her estimate.
+  {
+    const mini = { ...MIA_LIKE, equipment_access: 'minimalist' } as UserProfile
+    const first = (p: UserProfile, re: RegExp) => SEEDS.flatMap(s => rows(build(p, `hand|${p.equipment_access}|${s}`)).filter(r => r.w.week_number <= 3 && re.test(r.e.name)).map(r => ({ n: r.e.name, kg: r.e.suggested_load_kg ?? 0 })))
+    const rowed = [...first(MIA_LIKE, /Dumbbell Rows?$|Chest-Supported Row|Kettlebell Row/), ...first(mini, /Dumbbell Rows?$|Kettlebell Row/)]
+    check('52 kg beginner: a hand-weight row opens at 4 kg a hand or more', rowed.length > 0 && rowed.every(x => x.kg >= 4), rowed)
+    const hinged = first(mini, /^Kettlebell Deadlift$/)
+    check('...and a kettlebell deadlift at 6 kg or more', hinged.length > 0 && hinged.every(x => x.kg >= 6), hinged)
+    const test = (p: UserProfile, n: string, week: boolean) => prescribeLoad(getExerciseEntry(n)!, p, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '15-17', isCalibrationWeek: week }).starting_weight_kg ?? 0
+    check('...never over her estimate, and not for a lifter of 62', ['Dumbbell Rows', 'Kettlebell Deadlift', 'Romanian Deadlifts'].every(n => test(mini, n, true) <= test(mini, n, false))
+      && test({ ...mini, age: 62 } as UserProfile, 'Dumbbell Rows', true) < 4, { row62: test({ ...mini, age: 62 } as UserProfile, 'Dumbbell Rows', true) })
+  }
   const squat = getExerciseEntry('Barbell Squats')!, bench = getExerciseEntry('Barbell Bench Press')!
   const S52 = { ...MIA_LIKE } as UserProfile
   check('the bar is asked at the block\'s own reps with the climb by then: too heavy in block 1, hers in block 2; the bench never by the plan alone', barTooHeavyFor(squat, S52) && !barTooHeavyFor(squat, S52, 1) && barTooHeavyFor(bench, S52, 3))
@@ -312,7 +324,10 @@ console.log('\n2f. A circuit starts where the lifting does')
   const big = person({ weight_kg: 130, training_experience: 'beginner', equipment_access: 'bodyweight', enjoyed_training: ['circuits', 'hiit'] })
   const m = build(big, 'big-circuits')
   const st = m.flatMap(w => w.days.flatMap(d => [d.recommendedCardio, d.plannedActivity].flatMap(c => (c?.format?.stations ?? []).map(n => ({ n, b: (w.block_number ?? 1) - 1, w: w.week_number })))))
-  check('130 kg beginner: no station is a version his lifting has not reached', st.length > 40 && !st.some(x => stationBeyondHim(x.n, big, x.b)) && st.some(x => x.n === 'Wall Push-Ups'), st.filter(x => stationBeyondHim(x.n, big, x.b)).slice(0, 4))
+  check('130 kg beginner: no station is a version his lifting has not reached', st.length > 40 && st.some(x => x.n === 'Wall Push-Ups')
+    // Said in names, not by the function that chooses them: off the wall in his first block, the incline no sooner than his second,
+    // the knees no sooner than his third, and never a floor push-up, a burpee or a mountain climber on his plan's own word.
+    && !st.some(x => x.b < (({ 'Incline Push-Ups': 1, 'Knee Push-Ups': 2, 'Push-Ups': 9, 'Burpees': 9, 'Mountain Climbers': 9 } as Record<string, number>)[x.n] ?? 0)), [...new Set(st.map(x => `${x.b} ${x.n}`))])
   check('...and every format still has three stations or more', m.every(w => w.days.every(d => [d.recommendedCardio, d.plannedActivity].every(c => !c?.format || c.format.stations.length >= 3))))
 }
 
