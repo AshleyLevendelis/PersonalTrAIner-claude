@@ -50,7 +50,7 @@ Newest first. One line each.
     `verify:seven-days` 9 to 10 (a four-day plan he kept), `verify:ban-running-session` 11 to 13 (the last pull). 49 deliberate breaks, 48
     caught; the other (both cardio days written as intervals) changes nothing, because the hard-day budget eases the second. Seven older gates were
     re-anchored where they pinned the old call or the old pool. 35 browser drivers of the touched screens pass. Size limits set from the
-    day's figures (640 / 797 / 2122 / 4755). `test:quality` 11.76 of 12
+    day's figures (641 / 797 / 2122 / 4756). `test:quality` 11.76 of 12
     against the committed 11.73: low recovery not lighter 726 to 446 plans, push and pull out of balance 54 to 35, a repeated week 4,568 to
     4,421, a lighter implement than the kit allows 5 to 42 (0.5%: a beginner's body-weight step-up or split squat for a loaded lunge).
     `test:audit` passes. The full sweep is the lead's
