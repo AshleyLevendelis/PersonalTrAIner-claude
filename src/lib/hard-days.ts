@@ -248,9 +248,9 @@ const intervalsName = (n: number, r: { workSeconds: number; restSeconds: number 
 
 /**
  * TWENTY TO THIRTY MINUTES IS THE WHOLE DAY (25 Dec 2026, the lead's CSCS decision). A cardio session set apart from the lifting on
- * the same day, where the two together pass the time asked for: an ordinary steady one becomes the minutes that are left,
- * at the end of the session, where there are six or more; anything else (a hard one, his circuit or HIIT, a day already
- * full) stays as an OPTIONAL extra that says so. Longer sessions keep theirs as they were.
+ * the same day, where the two together pass the time asked for, stays whole as an OPTIONAL extra that says so. The minutes
+ * that do fit are named on it, never put in its place: cut to them, a woman losing fat was given 7 minutes of walking in
+ * the weeks with a little room and 35 in the weeks with none. Longer sessions keep theirs as they were.
  */
 export function shortDaysInsideTime(days: WorkoutDay[], capSeconds: number): WorkoutDay[] {
   return days.map(d => {
@@ -258,10 +258,8 @@ export function shortDaysInsideTime(days: WorkoutDay[], capSeconds: number): Wor
     if (!c || c.is_filler || c.timing !== 'independent_session' || d.exercises.length === 0) return d
     const room = Math.floor((capSeconds - estimateRequiredDaySeconds(d)) / 60)
     if (c.duration <= room) return d
-    if (!hardSession(c) && !c.format && room >= MIN_FINISHER_MINUTES) {
-      return yieldFillerTo(withConditioning(d, { ...c, duration: room, timing: 'post_session', reason: 'The minutes left after your lifting, at an easy pace, so the whole day fits the time you asked for.' }), capSeconds)
-    }
-    return { ...d, recommendedCardio: { ...c, is_filler: true, reason: `${c.reason} Optional: your session already fills the time you asked for.`.trim() } }
+    const some = !hardSession(c) && !c.format && room >= MIN_FINISHER_MINUTES
+    return { ...d, recommendedCardio: { ...c, is_filler: true, reason: `${c.reason} ${some ? `Optional: it takes you past the time you asked for. ${room} minutes of it fits today.` : 'Optional: your session already fills the time you asked for.'}`.trim() } }
   })
 }
 

@@ -259,7 +259,8 @@ export async function keepHisLifts(
       for (let i = 0; i < day.exercises.length; i++) {
         const current = w.days.find(d => d.day === day.day)!
         const slot = current.exercises[i]
-        if (isMovementPrepRow(slot)) continue
+        // (One he added is back already, from the road itself: carryHerChoices. It takes no slot of the plan's.)
+        if (isMovementPrepRow(slot) || slot.added_by_person) continue
         // An INJURY'S REHAB DRILL is the fresh plan's, never one of his ordinary lifts (and his old drill does not
         // stand in for an ordinary slot).
         if (rehab(slot.name)) continue
@@ -267,7 +268,7 @@ export async function keepHisLifts(
         // His lift for this slot: his main lift for the main slot; otherwise the first of his not yet placed with the
         // same movement, then the same tier. A slot already holding one of his keeps it.
         // HIS SLOT'S ROLE, never a stand-in's own (B6 fourth review, 4): a stand-in still running matches by the slot it holds.
-        const mine = his.exercises.filter(e => !isMovementPrepRow(e) && !rehab(e.name) && !used.has(lower(e.name)) && isMainLiftSlot(roleOf(e)) === main)
+        const mine = his.exercises.filter(e => !isMovementPrepRow(e) && !e.added_by_person && !rehab(e.name) && !used.has(lower(e.name)) && isMainLiftSlot(roleOf(e)) === main)
         const already = mine.find(e => lower(e.name) === lower(slot.name))
         if (!already && comesBack(profile, week.week_number, slot.name)) {
           // The healed joint's work, back as the rebuild said it would be; it stands in for one of his, which is used.
@@ -362,7 +363,7 @@ export async function keepHisLifts(
         const e = queue[k++]
         const g = e && fresh.find(x => lower(x.name) === lower(e.name))
         if (!e || !g) return f
-        return { ...g, ...(e.swapped_for && !g.swapped_for ? { swapped_for: e.swapped_for } : {}), ...(e.stands_in_for && !g.stands_in_for ? { stands_in_for: e.stands_in_for } : {}) }
+        return { ...g, ...(e.swapped_for && !g.swapped_for ? { swapped_for: e.swapped_for } : {}), ...(e.stands_in_for && !g.stands_in_for ? { stands_in_for: e.stands_in_for } : {}), ...(e.added_by_person ? { added_by_person: true } : {}) }
       })
       return { ...d, exercises }
     }) }

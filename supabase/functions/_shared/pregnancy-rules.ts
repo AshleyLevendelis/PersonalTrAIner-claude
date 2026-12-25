@@ -84,6 +84,8 @@ export const PREGNANCY_LATE_EXCLUDED: ReadonlySet<string> = new Set([
   'Bulgarian Split Squats', 'Walking Lunges', 'Dumbbell Lateral Lunge', 'Lateral Lunge (Bodyweight)', 'Dumbbell Reverse Lunge',
   'Barbell Reverse Lunge', 'Split Squat (Bodyweight)', 'Smith Machine Split Squat', 'Single-Leg Dumbbell RDL',
   'Single-Leg RDL (Bodyweight)', 'Step-Down (Eccentric)', 'Step-Ups', 'Pistol Squat Progression',
+  // ...and the same two without a weight in the hands (25 Dec 2026): the low box step-up and the box squat stay
+  'Reverse Lunge (Bodyweight)', 'Step-Ups (Bodyweight)',
   // face-down trunk and push-up positions
   'Plank', 'Plank Shoulder Taps', 'Copenhagen Plank', 'Mountain Climbers', 'Push-Ups', 'Decline Push-Ups',
   'Archer Push-Ups', 'Deficit Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Knee Push-Ups', 'Push-Ups (Fists)',

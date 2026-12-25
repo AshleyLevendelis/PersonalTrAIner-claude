@@ -16,7 +16,7 @@ import { runningStartWeek } from './running'
 import { withTrainingBase } from './training-base'
 import type { MesocycleWeek, Exercise, UserProfile, EquipmentAccess, WorkoutDay } from './types'
 import { getExerciseEntry, isContraindicatedFor, dayLiftPatterns } from './exercise-db'
-import { getFlaggedJoints, isEquipmentAllowed, isLegPattern, isLegDay, withCompoundPlaced } from './exercise-plan'
+import { getFlaggedJoints, isEquipmentAllowed, isLegPattern, isLegDay, mapTier, withCompoundPlaced } from './exercise-plan'
 import {
   healthDoseOnWeek,
   pickAutomaticReplacement,
@@ -899,6 +899,8 @@ export async function rebuildAgainstProfile(
  *   2. A WEIGHT THE PLAN HAD ALREADY MOVED UP TO — a calibration anchor, an accepted "beat the target" offer. Kept
  *      when the same lift sits in the same week at the same reps; never downward, never into a deload (a deload is
  *      defined by being lighter); a lift at different reps starts from its estimate, as a new prescription should.
+ *   3. AN EXERCISE HE ADDED (25 Dec 2026): back on its day, marked as his (added_by_person), unless a hard stop rules it
+ *      out. The keep step had treated it as one more lift to match, so 17 of 25 were dropped by the next rebuild.
  *
  * Only days the rebuild changed are touched, and each touched day goes through the same tail as any edit.
  * Basis (CSCS): progression is built on the loads already earned; resetting them is a regression nobody asked
@@ -920,7 +922,7 @@ async function carryHerChoices(
   // HIS SWAP IS JUDGED BY HIS HARD STOPS, never by what the app would pick (his 28 Nov ruling; the review of wave 1, 25 Dec
   // 2026): the first-block pool holds no floor push-up for a beginner, and a goal change dropped the one he had chosen.
   const stop = hardStopFor(plan.weeks, { exclusions, planCreatedAt: plan.planCreatedAt })
-  const mayReturn = (row: Pick<Exercise, 'swapped_for'>, name: string) => { const why = stop(profile, next.week_number, name); return why === null || hisOwnPick(row, why) }
+  const mayReturn = (row: Pick<Exercise, 'swapped_for' | 'added_by_person'>, name: string) => { const why = stop(profile, next.week_number, name); return why === null || hisOwnPick(row, why) }
   const lower = (n: string) => n.toLowerCase()
   const swaps = new Map<string, string>()
   const earned = new Map<string, { kg: number; reps: string; row: Exercise }>()
@@ -933,7 +935,8 @@ async function carryHerChoices(
       }
     }
   }
-  if (swaps.size === 0 && earned.size === 0) return next
+  const added = original.days.filter(d => mayChange(d.day)).flatMap(d => d.exercises.filter(e => e.added_by_person).map(row => ({ row, day: d })))
+  if (swaps.size === 0 && earned.size === 0 && added.length === 0) return next
   const banned = new Set(exclusions.map(lower))
   let week = next
   const touched = new Set<string>()
@@ -969,6 +972,22 @@ async function carryHerChoices(
         if (r.patched) touched.add(day.day)
       }
     }
+  }
+  // HIS ADDED EXERCISES, last, so no slot above moves under the loop: his day, else the day its session moved to, else the first.
+  const open = week.days.filter(d => mayChange(d.day) && d.exercises.length > 0)
+  for (const { row, day } of added) {
+    const to = open.find(d => d.day === day.day) ?? open.find(d => lower(d.focus) === lower(day.focus)) ?? open[0]
+    const entry = getExerciseEntry(row.name)
+    if (!to || !entry || !mayReturn(row, row.name)) continue
+    const current = week.days.find(d => d.day === to.day)!
+    const has = current.exercises.some(e => lower(e.name) === lower(row.name))
+    const { stands_in_for: _s, superset_label: _l, in_main_place: _m, ...his } = row
+    const back: Exercise = loadCarries && !loadRuleApplies(week, profile, row.name, row.suggested_load_kg) ? his
+      : { ...(await buildReplacementSlot(his as Exercise, entry, profile, week, false, planCalibrates, undefined, hold)), added_by_person: true }
+    const { insertByTier } = await import('./session-edit')
+    const exercises = has ? current.exercises.map(e => (lower(e.name) === lower(row.name) ? { ...e, added_by_person: true } : e)) : insertByTier(current.exercises, back, mapTier(entry.mechanics_tier))
+    week = { ...week, days: week.days.map(d => (d.day === to.day ? { ...d, exercises } : d)) }
+    if (!has) touched.add(to.day)
   }
   for (const dayName of touched) week = settleWeek(week, dayName, profile, { mayChange }).week
   // THE TAIL WORKS ON THE WHOLE WEEK, so the kept days are put back after it (his report 17 Nov 2026: a rebuild card

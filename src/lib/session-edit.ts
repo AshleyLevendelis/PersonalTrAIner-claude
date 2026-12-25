@@ -429,7 +429,7 @@ function fallbackRest(exercises: Exercise[]): string {
  * adjacent and the scorer deducts for `superset_not_adjacent`, so landing in
  * the middle of one would break the thing the label means.
  */
-function insertByTier(exercises: Exercise[], slot: Exercise, tier: ExerciseTier): Exercise[] {
+export function insertByTier(exercises: Exercise[], slot: Exercise, tier: ExerciseTier): Exercise[] {
   // A COMPOUND GOES IN WITH THE COMPOUNDS, by generation's own rule (withCompoundPlaced, 30 Nov 2026): after the day's
   // last compound, before its first isolation, never ahead of the main lift. The tier scan below put an added press
   // in front of a rehab drill sitting straight after the warm-up, and so in front of the main lift too.

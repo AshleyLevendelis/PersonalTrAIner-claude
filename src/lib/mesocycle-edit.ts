@@ -89,7 +89,11 @@ export function getReplacementCandidates(
   // THE LAST OF A PATTERN (25 Dec 2026): with no version he can do of the same movement left, the ones the day-one rule holds
   // back are offered rather than a different movement (a 130 kg beginner's only other row had become a glute bridge).
   const leaving = getExerciseEntry(exerciseName)
-  if (leaving && leaving.mechanics_tier !== 'primer' && !wide.some(e => e.movement_pattern === leaving.movement_pattern && e.name !== leaving.name && e.mechanics_tier !== 'primer')) {
+  const another = (from: readonly ExerciseEntry[]) => leaving ? from.filter(e => e.movement_pattern === leaving.movement_pattern && e.name !== leaving.name && e.mechanics_tier !== 'primer') : []
+  // ...but first the version a ban would find: the easier push-ups and the chest squeeze come into his pool only once nothing
+  // before them is left, so they are read with the outgoing move already gone.
+  if (leaving && leaving.mechanics_tier !== 'primer' && another(wide).length === 0) wide = [...wide, ...another(getConstrainedPool(profile, [...exclusions, leaving.name], { skipStyle: true }))]
+  if (leaving && leaving.mechanics_tier !== 'primer' && another(wide).length === 0) {
     wide = [...wide, ...heldBackForPattern(profile, exclusions, leaving.movement_pattern).filter(e => !wide.some(w => w.name === e.name))]
   }
   const onStyle = new Set(pool.map(e => e.name))
