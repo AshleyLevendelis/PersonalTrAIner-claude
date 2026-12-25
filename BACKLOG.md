@@ -29172,6 +29172,11 @@ effect the answered-question guard also prevents (the logic check catches it).
 **Not done.** Prompt 1's other gaps (reworded notes, the chat's own cleaner, counted strips, duplicate memories, Forget)
 wait for his "build it". Needs the `onboarding-chat` and `chat-gemini` deploys and a phone rebuild.
 
+**25 Dec 2026, from sweep 6:** `verify:meal-regenerate-one` failed under load because section 1 compared against the
+FIRST drawing of the week; it now waits for a steady week, as section 4 has since 26 Nov (25 of 25 pass). Lead, not
+measured in the app: on a slow phone Nutrition may draw a week and change some dishes a moment later, once picks and likes
+are read. Queue: hold the first drawing until they are.
+
 ## CIRCUIT SCORING: HIS REQUEST 19 DEC 2026, "build the circuit scoring after the current work"
 
 From Gemini's survey of circuit loggers (SugarWOD, Hevy and others), weighed by the lead against what the designer
