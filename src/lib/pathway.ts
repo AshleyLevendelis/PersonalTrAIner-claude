@@ -71,12 +71,15 @@ const PATHWAY_WARMUP_MINUTES = 3
  * first is ruled out by an injury or a ban. A pattern with neither is left out
  * and the day's note says so.
  */
-const CIRCUIT: { pattern: 'squat' | 'push' | 'pull' | 'hinge'; first: string; instead?: string; cue: string; insteadCue?: string }[] = [
+const CIRCUIT: { pattern: 'squat' | 'push' | 'pull' | 'hinge'; first: string; instead?: string; cue: string; insteadCue?: string; then?: { name: string; cue: string }[] }[] = [
   // EACH MOVE ITS OWN WORDS (18 Nov 2026): the alternative used to borrow the first move's cue, so a Wall Sit was
   // described as "sit to a chair and stand back up". And the hinge had no alternative at all, so anyone the Glute
   // Bridge is ruled out for (it lies flat on the back: pregnancy) simply lost the pattern.
   { pattern: 'squat', first: 'Box Squat (Bodyweight)', instead: 'Wall Sit', cue: 'sit to a chair and stand back up', insteadCue: 'back against a wall, knees bent as far as is comfortable' },
-  { pattern: 'push', first: 'Incline Push-Ups', cue: 'hands on a worktop or the back of a sofa' },
+  // THE PUSH IS NEVER LEFT OUT (25 Dec 2026, first-block.ts): the wall for someone heavy, straight wrists for sore ones, a
+  // still squeeze where a sore shoulder rules out every press.
+  { pattern: 'push', first: 'Incline Push-Ups', cue: 'hands on a worktop or the back of a sofa', instead: 'Wall Push-Ups', insteadCue: 'hands flat on a wall, a step back from it',
+    then: [{ name: 'Incline Push-Ups (Fists)', cue: 'fists on a folded towel on a worktop, wrists straight' }, { name: 'Wall Push-Ups (Fists)', cue: 'fists on a folded towel against a wall, wrists straight' }, { name: 'Cushion Chest Squeeze', cue: 'a cushion between your forearms, a steady half-effort squeeze' }] },
   { pattern: 'pull', first: 'Towel Row', cue: 'a towel round a sturdy door handle' },
   { pattern: 'hinge', first: 'Glute Bridge', instead: 'Bodyweight Hip Hinge to Wall', cue: 'lying on your back, feet flat', insteadCue: 'stand a foot from a wall and push your hips back to touch it' },
 ]
@@ -127,8 +130,8 @@ export function homeCircuit(
   const exercises: Exercise[] = []
   const leftOut: string[] = []
   for (const move of CIRCUIT) {
-    const pick = [move.first, move.instead].find((n): n is string => !!n && eligible(n))
-    const slot = pick ? slotFor(pick, weekNumber, pick === move.first ? move.cue : move.insteadCue ?? move.cue, move.pattern) : null
+    const pick = [{ name: move.first, cue: move.cue }, ...(move.instead ? [{ name: move.instead, cue: move.insteadCue ?? move.cue }] : []), ...(move.then ?? [])].find(m => eligible(m.name))
+    const slot = pick ? slotFor(pick.name, weekNumber, pick.cue, move.pattern) : null
     if (slot) exercises.push(slot)
     else leftOut.push(move.pattern)
   }

@@ -160,7 +160,10 @@ check('a home strength day is never told it "runs shorter than you asked for"',
 check('week 2 is untouched', applyPathwayWeek([walk('Monday'), walk('Friday')], 2, { age: 70, session_duration_preference: '30-45' }, () => true).every(d => d.exercises.length === 0))
 const none = homeCircuit({ age: 40 }, 3, () => false)
 check('nothing eligible: no circuit, every pattern named as left out', none.exercises.length === 0 && none.leftOut.length === 4)
-const noPush = applyPathwayWeek([walk('Monday'), walk('Friday')], 3, { age: 40, session_duration_preference: '30-45' }, n => n !== 'Incline Push-Ups')
+const noPush = applyPathwayWeek([walk('Monday'), walk('Friday')], 3, { age: 40, session_duration_preference: '30-45' }, n => !/Push-Ups|Chest Squeeze/.test(n))
+// (25 Dec 2026: the push has easier and wrist-straight versions behind the incline one, so it goes only when all are out.)
+const wallPush = homeCircuit({ age: 40 }, 3, n => n !== 'Incline Push-Ups').exercises.map(e => e.name), fistPush = homeCircuit({ age: 40 }, 3, n => !/^(Incline|Wall) Push-Ups$/.test(n)).exercises.map(e => e.name)
+check('the incline push-up ruled out: the wall; both out: straight wrists on a worktop', wallPush.includes('Wall Push-Ups') && fistPush.includes('Incline Push-Ups (Fists)'), `${wallPush} / ${fistPush}`)
 check('a move ruled out is left out and the day says which', noPush[0].exercises.length === 3 && /push move/.test(noPush[0].conditioning_note ?? ''), noPush[0].conditioning_note ?? '')
 
 console.log('\n10. Setup asks what he enjoys, only on the pathway; Profile offers the rebuild')

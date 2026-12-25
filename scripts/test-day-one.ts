@@ -170,8 +170,8 @@ const DAN = person({ weight_kg: 130, height_cm: 180, age: 40, training_experienc
 const NIA = person({ gender: 'female', weight_kg: 66, height_cm: 168, training_experience: 'beginner', equipment_access: 'bodyweight', training_days: THREE })
 const BEN = person({ training_experience: 'beginner', equipment_access: 'bodyweight', training_days: THREE })
 const FIT = person({ equipment_access: 'bodyweight', training_days: THREE })
-check('who starts where: heavy beginner and beginner from 60 supported; beginner, heavy novice learning; a trained lifter as before',
-  firstBlockStart(DAN) === 'supported' && firstBlockStart(person({ training_experience: 'beginner', age: 62 })) === 'supported' && firstBlockStart(BEN) === 'learning'
+check('who starts where: heavy beginner supported; beginner, heavy novice and heavy trained learning; a trained lifter as before',
+  firstBlockStart(DAN) === 'supported' && firstBlockStart(person({ training_experience: 'beginner', age: 62 })) === 'learning' && firstBlockStart(BEN) === 'learning'
   && firstBlockStart(person({ training_experience: 'novice', weight_kg: 98 })) === 'learning' && firstBlockStart(FIT) === null && firstBlockStart(person({ weight_kg: 115 })) === 'learning')
 const pushUps = (m: MesocycleWeek[], block: number) => [...new Set(rows(m).filter(r => r.w.block_number === block && /Push-Ups/.test(r.e.name) && work(r)).map(r => r.e.name))]
 const dan = build(DAN, 'dan'), nia = build(NIA, 'nia'), ben = build(BEN, 'ben'), fit = build(FIT, 'fit')
@@ -189,7 +189,7 @@ const gymBeginner = SEEDS.map(s => build(person({ training_experience: 'beginner
 check('a beginner\'s first block holds no lunge or one-leg work, and later blocks do', gymBeginner.every(m => !rows(m).some(r => r.w.block_number === 1 && LUNGES.test(r.e.name))) && gymBeginner.some(m => rows(m).some(r => (r.w.block_number ?? 1) > 1 && LUNGES.test(r.e.name))))
 check('lunges open in the second block for a beginner and the third for a heavy one; one-leg work never does for him', tooHardYet(BEN, { name: 'Walking Lunges' }) && !tooHardYet(BEN, { name: 'Walking Lunges' }, 1) && tooHardYet(DAN, { name: 'Walking Lunges' }, 1) && !tooHardYet(DAN, { name: 'Walking Lunges' }, 2) && tooHardYet(DAN, { name: 'Bulgarian Split Squats' }, 3) && !tooHardYet(BEN, { name: 'Bulgarian Split Squats' }, 1))
 check('the version before stays for a second push that day, the one before that goes', !tooEasyNow(BEN, 'Incline Push-Ups', 1) && tooEasyNow(BEN, 'Incline Push-Ups', 2) && !tooEasyNow(FIT, 'Incline Push-Ups', 3))
-check('the rungs are capped by the plan (2) and the swap list is the first block\'s', pushRung(DAN, 9) === 2 && pushRung(NIA, 9) === 2 && pushRung(BEN, 9) === 3 && tooHardYet(BEN, { name: 'Push-Ups' }) && !tooHardYet(BEN, { name: 'Push-Ups' }, 2) && tooHardYet(DAN, { name: 'Incline Push-Ups' }))
+check('the rungs are capped by the plan (2) and the swap list is the first block\'s', pushRung(DAN, 9) === 2 && pushRung(NIA, 9) === 2 && pushRung(BEN, 9) === 3 && pushRung({ ...BEN, age: 62 }, 9) === 2 && tooHardYet(BEN, { name: 'Push-Ups' }) && !tooHardYet(BEN, { name: 'Push-Ups' }, 2) && tooHardYet(DAN, { name: 'Incline Push-Ups' }))
 {
   const jump = quiet(() => designForProfile({ profile: DAN, exclusions: [], date: '2026-09-28', planned: { focus: 'Push', exercises: ['Barbell Bench Press'] }, minutes: 30, kit: null, noGym: true, profileAllows: () => false, format: 'strength' })).items.map(i => i.exercise)
   check('a home workout designed for him starts on the wall too', jump.includes('Wall Push-Ups') && !jump.some(n => n && tooHardYet(DAN, { name: n })), jump)

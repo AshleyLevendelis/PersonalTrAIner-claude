@@ -11504,7 +11504,8 @@ export function generateMesocycle(
         // place of one walk. Eligibility is this plan's own pool (equipment,
         // injuries, bans), style relaxed: a home circuit is a coaching choice.
         pathwayEligible ??= (() => {
-          const names = new Set(getConstrainedPool(profile, exclusions, { skipStyle: true }).map(e => e.name))
+          // (The home circuit uses no kit, so the no-kit pool counts too: it is where the push left for sore wrists lives.)
+          const names = new Set([profile, { ...profile, equipment_access: 'bodyweight' as const }].flatMap(p => getConstrainedPool(p, exclusions, { skipStyle: true })).map(e => e.name))
           return (name: string) => names.has(name)
         })()
         const pathwayDays = pathwayWithRuns(applyPathwayWeek(days, weekCounter, profile, pathwayEligible), weekCounter, profile)

@@ -2078,7 +2078,7 @@ that has not happened. "I want it to give real coaching and real value."
   step no bigger than anyone's. HIS OWN PICK of a jump is advised, never refused (his 28 Nov hard stops stand).
 - **Doable on day one** (`first-block.ts`): a beginner, or a BMI of 30 (novice) or 35 (any), starts on the version they can
   do and the plan moves up a version a block (wall, incline, knee, floor push-up; supported legs before lunges and one-leg
-  work); the plan alone never takes a heavy beginner or a woman new to training past the knee push-up. It NARROWS "main
+  work); the plan alone never takes a heavy beginner, a woman new to training or a beginner from 60 past the knee push-up. It NARROWS "main
   lifts for the whole plan" for push-ups. No bar for a beginner whose estimate is under the empty bar. **Every week holds a
   push**: fists-straight push-ups for sore wrists, a still chest squeeze where every press is out, each only as the last push.
 - **A lighter week holds no hard cardio, and a loading week keeps his** (`withIntervalsKept`: on a leg day, a session of its

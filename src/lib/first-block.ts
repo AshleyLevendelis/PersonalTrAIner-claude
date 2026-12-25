@@ -27,14 +27,14 @@ function bmi(p: Prof): number | null {
 }
 
 /**
- * WHERE THIS PERSON STARTS: 'supported' (a beginner with a BMI of 35 or more, or from 60), 'learning' (any other
+ * WHERE THIS PERSON STARTS: 'supported' (a beginner with a BMI of 35 or more), 'learning' (any other
  * beginner; a novice from a BMI of 30; anyone from 35), or null (no rule: they train as before). A level not read is a
  * beginner here, the safe side. BMI is read as load on the arms and one leg, never as a comment on the person.
  */
 export function firstBlockStart(p: Prof): 'supported' | 'learning' | null {
   const level = knownLevelOf(p) ?? 'beginner'
   const b = bmi(p) ?? 0
-  if (level === 'beginner') return b >= 35 || (typeof p.age === 'number' && p.age >= 60) ? 'supported' : 'learning'
+  if (level === 'beginner') return b >= 35 ? 'supported' : 'learning'
   return b >= 35 || (level === 'novice' && b >= 30) ? 'learning' : null
 }
 
@@ -46,14 +46,15 @@ export const FIST_LADDER = ['Wall Push-Ups (Fists)', 'Incline Push-Ups (Fists)',
 export const LAST_PUSH = 'Cushion Chest Squeeze'
 
 /**
- * THE RUNG FOR A BLOCK (0-3), or null with no rule. One rung a block; the plan alone never takes a 'supported' starter or
- * a woman new to training past the knee push-up: a floor push-up is well over what the app's own strength standards put
+ * THE RUNG FOR A BLOCK (0-3), or null with no rule. One rung a block; the plan alone never takes a 'supported' starter, a
+ * woman new to training or a beginner from 60 past the knee push-up: a floor push-up is well over what the app's own strength standards put
  * a new lifter's press at, so the log decides that step.
  */
 export function pushRung(p: Prof, blockIndex: number): number | null {
   const start = firstBlockStart(p)
   if (!start) return null
-  const top = start === 'supported' || (p.gender === 'female' && (knownLevelOf(p) ?? 'beginner') === 'beginner') ? 2 : 3
+  const beginner = (knownLevelOf(p) ?? 'beginner') === 'beginner'
+  const top = start === 'supported' || (beginner && (p.gender === 'female' || (typeof p.age === 'number' && p.age >= 60))) ? 2 : 3
   return Math.min(top, (start === 'supported' ? 0 : 1) + Math.max(0, blockIndex))
 }
 
