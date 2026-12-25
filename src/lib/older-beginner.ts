@@ -53,6 +53,11 @@ export function olderAdultExclusion(profile: Pick<UserProfile, 'age'>, ex: Exerc
   return OLDER_ADULT_IMPACT.has(ex.name) || (!!ex.parent && OLDER_ADULT_IMPACT.has(ex.parent))
 }
 
+/** From 65, the explosive drill the plan never picks as a warm-up (25 Dec 2026, the lead's CSCS decision). */
+export function olderAdultWarmupOut(profile: Pick<UserProfile, 'age'>, ex: ExerciseEntry): boolean {
+  return typeof profile.age === 'number' && profile.age >= OLDER_ADULT_FROM_AGE && ex.name === 'Medicine Ball Slams'
+}
+
 /** A beginner aged 60 or over. No age held means no rule: nothing is assumed. */
 export function isOlderBeginner(profile: Pick<UserProfile, 'age' | 'training_experience'>): boolean {
   const age = profile.age

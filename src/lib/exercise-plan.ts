@@ -16,7 +16,7 @@ import {
   type ExperienceConfig,
 } from './experience-config'
 import { PREGNANCY_LATE_EXCLUDED, PREGNANCY_LATE_REPLACEMENTS, lateReplacementKind, PELVIC_FLOOR_WARMUP_ITEM, pregnancyExclusion as pregnancyExclusionLate } from './pregnancy-rules'
-import { isOlderBeginner, needsBeginnerSafeguards, beginnerSafeguardExclusion, olderAdultExclusion, OLDER_BEGINNER_REASON_TEXT, OLDER_BEGINNER_FOUNDATIONS } from './older-beginner'
+import { isOlderBeginner, needsBeginnerSafeguards, beginnerSafeguardExclusion, olderAdultExclusion, olderAdultWarmupOut, OLDER_BEGINNER_REASON_TEXT, OLDER_BEGINNER_FOUNDATIONS } from './older-beginner'
 import { buildWarmup, getWarmupReserveSeconds, rebuildWarmup, resolveLoadFields, shortenRampsToFit, withBalanceWork, PRIMER_INTENSITY } from './warmup'
 import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor, shownLoadSource, testingWeekFactor, impliedMaxKg, weightForMaxKg, smallestStepKg, smallLoadStepShare, printedClimbCapKg, printedWeeklyStepKg, capToPlateKg, statedClimbKg } from './load-prescription'
 import {
@@ -1598,7 +1598,8 @@ export function stageOlderBeginnerFilter(
   trace: ConstraintTrace
 ): ExerciseEntry[] {
   // From 65 at any level: no landing-impact jumps, never put back (older-beginner.ts olderAdultExclusion).
-  const impactOut = pool.filter(ex => olderAdultExclusion(profile, ex))
+  // (...nor a medicine ball slam as the warm-up the plan picks: a fast bend and a drop to the floor on cold joints. His own add stays.)
+  const impactOut = pool.filter(ex => olderAdultExclusion(profile, ex) || olderAdultWarmupOut(profile, ex))
   for (const ex of impactOut) trace.skill_filtered.push({ exercise: ex.name, stage: 'skill', reason: 'from 65: a jump with a real landing; fast work without impact instead' })
   if (impactOut.length) pool = pool.filter(ex => !impactOut.includes(ex))
   // A beginner from 60, or a pregnant beginner (older-beginner.ts needsBeginnerSafeguards).
@@ -1746,7 +1747,14 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
     // (On a day led by something else, first one that does not outrank the lead, whatever the style: a split squat for a lunge had
     // become a shoulder day's "Main lift", test:day-purpose P10.)
     const under = (c: ExerciseEntry) => !(lead > 0 && !leadIsLeg && anchorScore(c.mechanics_tier, c.name) > lead)
-    return best(pool.filter(under), same) ?? best(anyStyle.filter(under), same) ?? best(pool, same) ?? best(anyStyle, same) ?? best(anyStyle, legs) ?? name
+    const nearest = best(pool.filter(under), same) ?? best(anyStyle.filter(under), same) ?? best(pool, same) ?? best(anyStyle, same) ?? best(anyStyle, legs)
+    if (nearest || entry.name !== 'Chair Dips') return nearest ?? name
+    // CHAIR DIPS ARE NEARLY THE WHOLE BODY ON THE ARMS, shoulders pulled back (25 Dec 2026, the lead's): held back from the heaviest
+    // beginners like the floor push-up, and with no kit nothing else is a triceps move. So a push-up the day does not hold,
+    // which trains the same muscle: one he can do, else trunk work, and on a day with two trunk moves already the next
+    // version up at low reps, as a day's second push-up always is (pushRungOrder, ladderReps).
+    const rung = (pushRungOrder(profile, 'Push-Ups', blockIndex) ?? []).filter(n => rungsAllowed.has(n) && !others.includes(n))
+    return rung.find(n => canDo(findEntry(n)!)) ?? (day.filter(e => e.movement_pattern === 'core').length < 2 ? best(anyStyle, p => p === 'core') : undefined) ?? rung[0] ?? name
   }
   /** The line for a slot that moved up since the last block, or undefined. */
   const stepNote = (now: string, was: string): string | undefined => {
