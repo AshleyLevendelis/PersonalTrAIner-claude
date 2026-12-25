@@ -248,4 +248,20 @@ const cleared11 = await until(rowsWith, v => Array.isArray(v) && v.length === 0,
 check('11g. ...and the saved week 2 row no longer holds it', Array.isArray(cleared11) && cleared11.length === 0, cleared11)
 
 check('8. no uncaught error on the page', (await ev('window.__err ?? null')) === null, await ev('window.__err ?? null'))
+// --- 8. pregnant, no kit: nothing in the exercise list is cardio she can do, so it is a walk (25 Dec 2026) -----
+// The third review: this was refused, and blamed on her kit. Read off the screen: the offer, the day, one session on it, Undo.
+await go('&tour=off&lastpull=1&pregnant=1&due=2027-05-20', '#/tab/exercise')
+const hers = await until(order, o => Array.isArray(o) && o.length >= 3, 40)
+check('8a. her planned day is on screen', Array.isArray(hers) && hers.length >= 3, hers)
+await openSheet(); await click('[data-verb="kind"]'); await wait(400)
+check('8b. she asks for cardio', await click('[data-kind="cardio"]'))
+const walkOffer = await until(() => ev(`[...document.querySelectorAll('[data-testid="kind-offer-session"] li')].map(li => li.innerText)`), v => Array.isArray(v) && v.length > 0, 40)
+check('8c. the offer is one easy walk, marching on the spot named beside it', Array.isArray(walkOffer) && walkOffer.length === 1 && /Brisk walk/.test(walkOffer[0]) && /\d+ min/.test(walkOffer[0]) && /march on the spot/i.test(walkOffer[0]), walkOffer)
+await shoot('session-kind-walk-offer')
+check('8d. use it', await click('[data-testid="kind-confirm"]') && (await untilClosed()) === false)
+const walkPage = await until(() => ev(`document.body.innerText.replace(/\\s+/g, ' ')`), t => /Brisk walk/i.test(t ?? ''), 30)
+check('8e. the day is the walk, with none of the planned exercises on it', /Brisk walk/i.test(walkPage ?? '') && (await order()).length === 0, (walkPage ?? '').slice(0, 400))
+await shoot('session-kind-walk-card')
+check('8f. putting the planned session back brings every exercise back', await click('[data-testid="kind-today-undo"]') && JSON.stringify(await until(order, o => Array.isArray(o) && o.length === hers.length, 30)) === JSON.stringify(hers), await order())
+
 await finish('verify:session-kind PASSED')

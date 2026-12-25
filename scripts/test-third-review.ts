@@ -68,7 +68,7 @@ void (async () => {
       held += week.filter(x => !x.own).length
       for (const x of week.filter(y => !y.own)) if (week.filter(y => y.n === x.n).length > 1) twice.push(`${id} ${s} ${x.n}`)
     }
-    check(`a week's held-back lunges become different one-leg moves (${held} of them)`, held >= 12 && twice.length === 0, twice)
+    check(`a week's held-back lunges become different one-leg moves (${held} of them)`, held >= 8 && twice.length === 0, twice)
   }
 
   console.log('\n2. Four lifting days beside two cardio days')

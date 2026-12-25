@@ -628,7 +628,7 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
     delete kept.kind_today
     const addedMarker: KindTodayMarker = {
       kind, label: option.label, planned: kept, droppedMainLift: null,
-      addedAfter: block.map(e => e.name),
+      addedAfter: [...block.map(e => e.name), ...(steady ? [steady.activity] : [])],
       ...(marker ? { replaced: marker } : {}),
     }
     if (block.length === 0 && !steady) return { ok: false, refusal: `I can't build a ${option.label.toLowerCase()} block from what your kit, injuries and exercises to avoid leave that isn't already in ${daysSession}.` }
@@ -665,7 +665,7 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
   delete unmarked.kind_today
   const settled = settleWeek({ ...week, days: week.days.map(d => (d.day === dayName ? fresh : d)) }, dayName, profile)
   const settledDay = settled.week.days.find(d => d.day === dayName)!
-  const today = steady ? { ...settledDay, plannedActivity: steady } : settledDay
+  const today = steady ? { ...settledDay, ...(settledDay.exercises.length ? {} : { focus: steady.activity }), plannedActivity: steady } : settledDay
   const markerOut: KindTodayMarker = { kind, label: option.label, planned: unmarked, droppedMainLift: plannedMain }
   const unheldWeek: MesocycleWeek = {
     ...week,

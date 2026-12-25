@@ -1947,6 +1947,18 @@ export function TodayPanel({
   useEffect(() => subscribeTodayChange(() => setTodayChangeSeen(n => n + 1)), [])
   void todayChangeSeen
   const plannedToday = workout?.plannedActivity
+  /** A different kind today, and the way back: on the session's own page, and on the day that became a walk (no exercises). */
+  const kindNote = (
+    <>
+      {kindTodayOf(workout) && mesocycle && (
+        <div className="space-y-1 rounded-lg border border-border/60 p-3" data-testid="kind-today-note">
+          <p className="text-xs text-muted-foreground">{describeKindToday(mesocycle, liveWeek, todayRef.planDayName)}</p>
+          <Button size="sm" variant="outline" className="min-h-11" disabled={kindBusy} onClick={() => void kindUndo()} data-testid="kind-today-undo">{kindTodayOf(workout)?.addedAfter ? 'Take the added block off' : 'Put my planned session back'}</Button>
+        </div>
+      )}
+      {kindError && <p className="text-xs text-destructive" data-testid="kind-today-error">{kindError}</p>}
+    </>
+  )
   const watchTodayCardio = isPhoneApp() && !peekDay && !isMovedAway && !todayCell?.swappedForActivity && plannedToday
     ? watchCardioOf(withTodayChange(plannedToday, readTodayChange(profileId ?? 'anon', today, plannedToday.activity))) : null
 
@@ -2346,6 +2358,7 @@ export function TodayPanel({
           onAddExercise={() => setAddOpen(true)}
         />
       ) : isActiveRecovery ? (
+        <div className="space-y-3">
         <ActiveRecoveryCard
           workout={workout!}
           weekTally={{ done: weekTrain.sessionsDone, planned: weekTrain.sessionsPlanned, left: weekTrain.sessionsLeft }}
@@ -2358,6 +2371,8 @@ export function TodayPanel({
           onTrainAnyway={setBorrowedDayName}
           onAddExercise={() => setAddOpen(true)}
         />
+        {kindNote}
+        </div>
       ) : (
         <div className="space-y-3">
           {/* SAY IT ON THE DAY IT HAPPENED. Ashley told the coach she had done
@@ -2495,13 +2510,7 @@ export function TodayPanel({
           {dayEditError && <p className="text-xs text-destructive" data-testid="day-edit-error">{dayEditError}</p>}
           {/* A DIFFERENT KIND TODAY, said where the session is, with the way
               back. Read off the stored marker, so it survives a reload. */}
-          {kindTodayOf(workout) && mesocycle && (
-            <div className="space-y-1 rounded-lg border border-border/60 p-3" data-testid="kind-today-note">
-              <p className="text-xs text-muted-foreground">{describeKindToday(mesocycle, liveWeek, todayRef.planDayName)}</p>
-              <Button size="sm" variant="outline" className="min-h-11" disabled={kindBusy} onClick={() => void kindUndo()} data-testid="kind-today-undo">{kindTodayOf(workout)?.addedAfter ? 'Take the added block off' : 'Put my planned session back'}</Button>
-            </div>
-          )}
-          {kindError && <p className="text-xs text-destructive" data-testid="kind-today-error">{kindError}</p>}
+          {kindNote}
           {/* MADE LIGHTER TODAY: the way back (2 Nov 2026), read off the stored planned day so it survives a reload. The
               hero's line already says it was made lighter; this is only the button, so it is said once. */}
           {workout?.lightened_from && (
