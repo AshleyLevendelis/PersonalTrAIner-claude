@@ -645,7 +645,14 @@ export async function healthDoseOnWeek(week: MesocycleWeek, open: (dayName: stri
     const exercises = await Promise.all(d.exercises.map(async e => {
       const entry = under(e) ? getExerciseEntry(e.name) : undefined
       if (!entry) return over(e) ? { ...e, intensity: healthEffort(profile, e.intensity) } : e
-      const built = await buildReplacementSlot(e, entry, profile, week, false, planCalibrates, undefined, hold)
+      // THE SAME LIFT KEEPS ITS OWN WEIGHT, AT ITS NEW REPS: priced as a replacement, a bench the plan had taken to 35 kg came
+      // back at the empty bar. What the plan printed, read as a max, at the new reps and effort, and never above what it was.
+      // (A lift with a log is priced off the log, as every replacement is.)
+      const atReps = replacementProgramming({ ...e, intensity: healthEffort(profile, e.intensity) }, entry, profile, week, false).reps
+      const max = e.suggested_load_kg ? impliedMaxKg(e.suggested_load_kg, e.reps, e.intensity) : null
+      const kg = max == null ? null : weightForMaxKg(max, atReps, healthEffort(profile, e.intensity))
+      const keeps = kg == null ? undefined : { kg: Math.min(kg, e.suggested_load_kg!) / (week.is_deload ? DELOAD_LOAD_FRACTION : 1), step: false }
+      const built = await buildReplacementSlot(e, entry, profile, week, false, planCalibrates, keeps, hold)
       return { ...built, substitution: e.substitution, ...(e.superset_label ? { superset_label: e.superset_label } : {}), ...(e.swapped_for ? { swapped_for: e.swapped_for } : {}), ...(e.added_by_person ? { added_by_person: true } : {}), ...(e.stands_in_for ? { stands_in_for: e.stands_in_for } : {}) }
     }))
     return { ...d, exercises }

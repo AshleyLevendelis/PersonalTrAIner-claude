@@ -1656,7 +1656,7 @@ export function barTooHeavyFor(entry: ExerciseEntry, profile: UserProfile, block
  * the injuries list: the strongest movement there is, and a 6 kg kettlebell for sixteen weeks trained nothing. Read per lift: an injury to a
  * joint the lift does not load (a hip thrust with a sore knee) is no reason to keep her off it.
  */
-export function barStillTooHeavy(entry: ExerciseEntry, profile: UserProfile, blockIndex: number): boolean {
+function barStillTooHeavy(entry: ExerciseEntry, profile: UserProfile, blockIndex: number): boolean {
   if (blockIndex > 0 && BAR_HINGES.has(entry.name) && !entry.loads_joints.some(j => getFlaggedJoints(profile.injuries ?? []).has(j))) return false
   for (let b = 0; b <= blockIndex; b++) if (!barTooHeavyFor(entry, profile, b)) return false
   return true

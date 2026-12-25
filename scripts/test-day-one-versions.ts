@@ -11,7 +11,7 @@ import { loadingMode, isPerSideLoad } from '../src/lib/load-prescription'
 import { resolveExerciseName } from '../src/lib/set-parse'
 import { provenFrom, PROVEN_REPS } from '../src/lib/training-base'
 import { ladderReps, LAST_PUSH } from '../src/lib/first-block'
-import { daysOf } from './nobody-worse/people'
+import { daysOf, PEOPLE } from './nobody-worse/people'
 import type { Exercise, MesocycleWeek, UserProfile } from '../src/lib/types'
 
 let ran = 0, failures = 0
@@ -58,13 +58,13 @@ console.log('\n1. The bar comes back and stays')
     if (first < 0) opened.push(`${id} ${s}: ${squat.map(x => `${x.name} ${x.kg}`)}`)
     else if (squat.slice(first).some(x => !x.bar)) back.push(`${id} ${s}: ${squat.map(x => `${x.name} ${x.kg}`)}`)
   }
-  for (const kg of [45, 47]) for (const s of SEEDS) {
+  for (const kg of [36, 40, 45, 47]) for (const s of SEEDS) {
     const h = BLOCKS.map(b => best(build(woman(kg), s), b, 'hip_hinge'))
     if (h.slice(1).some(x => !x.bar || x.kg < 20)) hinge.push(`${kg} ${s}: ${h.map(x => `${x.name} ${x.kg}`)}`)
   }
   check('a light beginner whose squat reached the bar never goes back to a dumbbell (four women, four draws)', back.length === 0, back)
   check('...and each of them does reach it', opened.length === 0, opened)
-  check('a 45 and a 47 kg beginner hinge with a 20 kg bar or more from the second block on', hinge.length === 0, hinge)
+  check('beginners of 36 to 47 kg hinge with a 20 kg bar or more from the second block on', hinge.length === 0, hinge)
   const press: string[] = []
   for (const s of SEEDS) {
     const plan = build(person({ age: 58, weight_kg: 58, height_cm: 188, training_days: daysOf(4), session_duration_preference: '30-45' }), s), p4 = best(plan, 4, 'horizontal_push')
@@ -76,8 +76,11 @@ console.log('\n1. The bar comes back and stays')
 console.log('\n2. No main lift prints one small weight for sixteen weeks')
 {
   const flat: string[] = [], jumps: string[] = []
-  for (const [id, p] of [['40 kg', woman(40)], ['45 kg', woman(45)], ['48 kg, low recovery', woman(48, { age: 38, height_cm: 163, fitness_goal: 'conditioning', equipment_access: 'full_gym', training_days: daysOf(5), recovery_capacity: 'low', injuries: ['ankles'], session_duration_preference: '30-45' })]] as const) for (const s of SEEDS) {
-    const plan = build(p, s), byDay = new Map<string, Map<number, { name: string; kg: number }>>()
+  // (d4 and d77 are two of the people test:nobody-worse holds, at its own draws: a 4 kg row and a 5 kg pulldown had led their
+  // day for all four blocks.)
+  const drawnOne = (id: string) => PEOPLE.find(x => x.id === id)!.profile
+  for (const [id, p] of [['40 kg', woman(40)], ['45 kg', woman(45)], ['d4', drawnOne('d4')], ['d77', drawnOne('d77')]] as const) for (const s of SEEDS) {
+    const plan = build(p, id[0] === 'd' ? `nw|${id}|${s}` : s), byDay = new Map<string, Map<number, { name: string; kg: number }>>()
     for (const w of plan) if (!w.is_deload) for (const d of w.days) {
       const lead = d.exercises.find(e => { const x = entry(e); return !!x && /_compound$/.test(x.mechanics_tier) && x.movement_pattern !== 'carry' && !!e.suggested_load_kg })
       if (!lead) continue
@@ -90,7 +93,7 @@ console.log('\n2. No main lift prints one small weight for sixteen weeks')
       if (l.every(x => x && x.name === l[0]!.name && x.kg === l[0]!.kg && x.kg <= 12)) flat.push(`${id} ${s} ${day} ${l[0]!.name} ${l[0]!.kg}`)
     }
     const goblet = BLOCKS.map(b => best(plan, b, 'knee_dominant'))
-    if (id !== '48 kg, low recovery') { if (!(goblet[3].kg >= goblet[0].kg + 4)) flat.push(`${id} ${s} squat ${goblet.map(x => x.kg)}`); if (goblet.some((x, i) => i > 0 && !x.bar && x.kg - goblet[i - 1].kg > 4)) jumps.push(`${id} ${s} ${goblet.map(x => x.kg)}`) }
+    if (id[0] !== 'd') { if (!(goblet[3].kg >= goblet[0].kg + 4)) flat.push(`${id} ${s} squat ${goblet.map(x => x.kg)}`); if (goblet.some((x, i) => i > 0 && !x.bar && x.kg - goblet[i - 1].kg > 4)) jumps.push(`${id} ${s} ${goblet.map(x => x.kg)}`) }
   }
   check('every day\'s main lift moves, and a held squat the bar never replaces climbs 4 kg or more', flat.length === 0, flat)
   check('...by one step a block, never a leap', jumps.length === 0, jumps)
