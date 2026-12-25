@@ -9280,7 +9280,8 @@ function repLowOf(reps: string | undefined): number | null {
 export function repRangeForIncomingExercise(
   entry: ExerciseEntry,
   profile: UserProfile,
-  week: Pick<MesocycleWeek, 'phase_label' | 'week_in_block' | 'is_deload'>,
+  /** The block, where the caller knows it: a push-up on his ladder climbs its own reps by block (first-block.ts). */
+  week: Pick<MesocycleWeek, 'phase_label' | 'week_in_block' | 'is_deload'> & { block_number?: number },
   /** The slot's effort target, used only to price the "is one notch too big a jump" question. */
   intensity?: string,
 ): string | null {
@@ -9300,6 +9301,8 @@ export function repRangeForIncomingExercise(
   const isMainCompound = entry.mechanics_tier === 'tier1_compound'
   const isDeload = !!week.is_deload
   const w = Math.min(Math.max(1, week.week_in_block ?? 1), 4)
+  const onLadder = week.block_number != null ? ladderReps(profile, entry.name, week.block_number - 1, w, isDeload) : null
+  if (onLadder) return onLadder
   const category = categorize(entry)
   // Generation's own definition, both halves (see `isBodyweight` in
   // generateMesocycle): no external load, OR tagged loaded with no anchor to

@@ -499,7 +499,7 @@ export function replacementProgramming(
   slot: Exercise,
   entry: ExerciseEntry,
   profile: UserProfile,
-  week: Pick<MesocycleWeek, 'phase_label' | 'week_in_block' | 'is_deload'>,
+  week: Pick<MesocycleWeek, 'phase_label' | 'week_in_block' | 'is_deload'> & { block_number?: number },
   /**
    * The incoming lift takes the day's MAIN-LIFT slot (device test, 29 Nov 2026, B1; CSCS, mine). A compound taking
    * that place does the main lift's work, at the main lift's reps: a Smith squat in for the barbell squat is the

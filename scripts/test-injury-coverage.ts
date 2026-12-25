@@ -312,8 +312,9 @@ console.log('\n5. How MUCH each injury removes, frozen')
     //                      Standing Calf Raise Machine
     // 22 Nov 2026, his "yes fix it": Medicine Ball Slams (fast loaded spinal flexion, in his Wednesday warm-up)
     //   lower_back 39->40
-    lower_back: 40, knees: 47, shoulders: 91, neck: 9, wrists: 43,
-    hips: 34, ankles: 29, elbows: 32,
+    // 25 Dec 2026, Pike Push-Ups (Hands Raised), an overhead push on the hands: shoulders 91->92, wrists 43->44, elbows 32->33.
+    lower_back: 40, knees: 47, shoulders: 92, neck: 9, wrists: 44,
+    hips: 34, ankles: 29, elbows: 33,
   }
   const drift: string[] = []
   for (const code of CODES) {

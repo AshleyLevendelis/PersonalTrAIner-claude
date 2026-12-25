@@ -147,7 +147,7 @@ export function barredByBan(name: string, exclusions: readonly string[]): boolea
  * the wall in his session and did incline push-ups for timed rounds in the circuit after it. Timed work is done fast and
  * tired, so a station is never a version his lifting has not reached: his push-up rung for the block, and no more.
  */
-export function stationBeyondHim(name: string, p: Prof, blockIndex: number): boolean {
+function stationBeyondHim(name: string, p: Prof, blockIndex: number): boolean {
   const who = p as Parameters<typeof tooHardYet>[0]
   const rung = pushRung(who, blockIndex), at = (PUSH_LADDER as readonly string[]).indexOf(name)
   return tooHardYet(who, { name, parent: getExerciseEntry(name)?.parent ?? null }, blockIndex) || (rung != null && at > rung)

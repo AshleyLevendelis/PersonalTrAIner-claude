@@ -53,7 +53,7 @@ const THREE = on('Monday', 'Wednesday', 'Friday'), FOUR = on('Monday', 'Tuesday'
 const person = (over: Record<string, unknown>) => ({
   id: 'day-one', age: 34, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'light', preferred_time: 'morning', start_preference: 'train',
   workout_split_preference: 'ai_recommendation', dietary_preferences: [], concurrent_activities: [], macro_calculation_mode: 'STANDARD_STATIC',
-  coaching_persona: 'default', recovery_capacity: 'moderate', conditioning_preference: 'tolerate', created_at: '2026-09-07T08:00:00.000Z',
+  coaching_persona: 'supportive', recovery_capacity: 'moderate', conditioning_preference: 'tolerate', created_at: '2026-09-07T08:00:00.000Z',
   fitness_goal: 'hypertrophy', training_experience: 'intermediate', equipment_access: 'full_gym', training_style: 'hybrid', injuries: [], health_conditions: [],
   session_duration_preference: '45-60', training_days: FOUR, ...over,
 }) as unknown as UserProfile
@@ -119,6 +119,11 @@ check('asked how many cardio days, the app offers a tick no intervals until the 
   const quick = person({ gender: 'female', weight_kg: 50, height_cm: 160, age: 28, equipment_access: 'minimalist', fitness_goal: 'functional', training_style: 'combat', session_duration_preference: '20-30', training_days: on('Monday', 'Thursday'), health_conditions: ['high_blood_pressure'] })
   const long = SEEDS.flatMap(s => build(quick, `quick|${s}`).flatMap(w => w.days.filter(d => d.exercises.length > 0 && dayLengthParts(d).workMinutes > 30.5).map(d => `w${w.week_number} ${d.focus} ${Math.round(dayLengthParts(d).workMinutes)}`)))
   check('a 20-30 minute session stays inside 30 with a tick', long.length === 0, long.slice(0, 4))
+  // THE STEADY BLOCK NEVER COSTS HER THE LIFTING: the same woman with and without the tick (it had been 28 sets against 40).
+  const two = { gender: 'female', weight_kg: 55, height_cm: 162, age: 26, equipment_access: 'minimalist', fitness_goal: 'fat_loss', training_experience: 'beginner', training_style: 'combat', injuries: ['lower_back'], recovery_capacity: 'high', conditioning_preference: 'love', enjoyed_training: ['hiit'], training_days: on('Monday', 'Thursday') }
+  const sets = (over: object) => SEEDS.map(s => { const ms = build(person({ ...two, ...over }), `lifts|${s}`).filter(w => !w.is_deload); return ms.flatMap(w => w.days.flatMap(d => d.exercises)).filter(e => e.tier !== 'tier_0_primer').reduce((n, e) => n + e.sets, 0) / ms.length })
+  const without = sets({}), withTick = sets({ health_conditions: ['high_blood_pressure'] })
+  check('a tick costs a two-day beginner no more than five sets of lifting a week', withTick.every((n, i) => n >= without[i] - 5), { without, withTick })
 }
 check('one week short is still easy; no tick never is', easyCardioOnly({ health_conditions: ['diabetes'], training_base_weeks: CARDIO_BASE_WEEKS - 1 }) && !easyCardioOnly({ health_conditions: [] }))
 {
@@ -262,6 +267,9 @@ console.log('\n2d. Nobody starts worse off than before wave 1 (the independent r
     check('52 kg beginner: a hand-weight row opens at 4 kg a hand or more', rowed.length > 0 && rowed.every(x => x.kg >= 4), rowed)
     const hinged = first(mini, /^Kettlebell Deadlift$/)
     check('...and a kettlebell deadlift at 6 kg or more', hinged.length > 0 && hinged.every(x => x.kg >= 6), hinged)
+    // THE FIRST BLOCK'S 2 KG IS NOT CARRIED FOR THE WHOLE PLAN: the smallest step doubles it, so nothing else would ever move it.
+    const later = SEEDS.flatMap(s => rows(build({ ...mini, weight_kg: 55 } as UserProfile, `later|${s}`)).filter(r => !r.w.is_deload && r.w.week_number >= 5 && /^Dumbbell (Floor|Bench|Shoulder) Press$/.test(r.e.name)).map(r => ({ w: r.w.week_number, n: r.e.name, kg: r.e.suggested_load_kg ?? 0 })))
+    check('...and she presses 4 kg a hand or more from her second block on', later.length > 0 && later.every(x => x.kg >= 4), later.filter(x => x.kg < 4).slice(0, 5))
     const test = (p: UserProfile, n: string, week: boolean) => prescribeLoad(getExerciseEntry(n)!, p, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '15-17', isCalibrationWeek: week }).starting_weight_kg ?? 0
     check('...never over her estimate, and not for a lifter of 62', ['Dumbbell Rows', 'Kettlebell Deadlift', 'Romanian Deadlifts'].every(n => test(mini, n, true) <= test(mini, n, false))
       && test({ ...mini, age: 62 } as UserProfile, 'Dumbbell Rows', true) < 4, { row62: test({ ...mini, age: 62 } as UserProfile, 'Dumbbell Rows', true) })
@@ -319,6 +327,15 @@ console.log('\n2e. One thing gets harder at a time')
   check('the floor push-up starts at six, a rung kept starts two higher, and nothing passes twenty', ladderReps(BEN, 'Push-Ups', 2, 1) === '6-8' && ladderReps(BEN, 'Push-Ups', 3, 1) === '8-10' && ladderReps(NIA, 'Knee Push-Ups', 1, 3) === '12-14' && ladderReps(NIA, 'Knee Push-Ups', 3, 3) === '16-18' && ladderReps(FIT, 'Push-Ups', 2, 1) === null)
 }
 
+{
+  // FILLING ONE HOLE IN THE WEEK NEVER OPENS ANOTHER: two days, no kit, half an hour, where one leg lift is all the week can hold.
+  const legless = (['hypertrophy', 'functional'] as const).flatMap(goal => ['', 'lower_back'].flatMap(inj => {
+    const m = build(person({ gender: 'female', weight_kg: 70, training_experience: 'novice', equipment_access: 'bodyweight', fitness_goal: goal, training_style: 'combat', recovery_capacity: 'low', session_duration_preference: '30-45', injuries: inj ? [inj] : [], training_days: on('Monday', 'Thursday') }), `legs|${goal}|${inj}`)
+    return m.filter(w => !w.days.some(d => d.exercises.some(e => e.tier !== 'tier_0_primer' && ['knee_dominant', 'single_leg'].includes(getExerciseEntry(e.name)?.movement_pattern ?? '')))).map(w => `${goal} ${inj} w${w.week_number}`)
+  }))
+  check('a two-day week with no kit keeps its one leg lift when an overhead push comes in', legless.length === 0, legless.slice(0, 6))
+}
+
 console.log('\n2f. A circuit starts where the lifting does')
 {
   const big = person({ weight_kg: 130, training_experience: 'beginner', equipment_access: 'bodyweight', enjoyed_training: ['circuits', 'hiit'] })
@@ -328,6 +345,9 @@ console.log('\n2f. A circuit starts where the lifting does')
     // Said in names, not by the function that chooses them: off the wall in his first block, the incline no sooner than his second,
     // the knees no sooner than his third, and never a floor push-up, a burpee or a mountain climber on his plan's own word.
     && !st.some(x => x.b < (({ 'Incline Push-Ups': 1, 'Knee Push-Ups': 2, 'Push-Ups': 9, 'Burpees': 9, 'Mountain Climbers': 9 } as Record<string, number>)[x.n] ?? 0)), [...new Set(st.map(x => `${x.b} ${x.n}`))])
+  const nov = build(person({ weight_kg: 130, training_experience: 'novice', equipment_access: 'bodyweight', enjoyed_training: ['circuits'] }), 'novice-circuits').filter(w => w.block_number === 1)
+    .flatMap(w => w.days.flatMap(d => [d.recommendedCardio, d.plannedActivity].flatMap(c => c?.format?.stations ?? [])))
+  check('...nor a 130 kg novice lunging against the clock while his first block still steps up', nov.length > 10 && !nov.some(n => /Lunge/.test(n)), [...new Set(nov)])
   check('...and every format still has three stations or more', m.every(w => w.days.every(d => [d.recommendedCardio, d.plannedActivity].every(c => !c?.format || c.format.stations.length >= 3))))
 }
 
