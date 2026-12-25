@@ -10,7 +10,7 @@ Newest first. One line each.
     nearest move of the same pattern, the same with his style relaxed, for legs the other leg pattern, else the move the plan had.
   - **THE BAR IS A GATE.** `test:nobody-worse`: 210 invented people, most of the kind the reviews found, three seeded plans each (ten for
     three people), against figures frozen from the tree before the wave. As the wave stood, 124 of 210 were over the line; now none,
-    beyond 19 people on a named list with a reason each. 220 other people, never looked at while fixing: see below.
+    beyond 19 people on a named list with a reason each (it fails when a reason is no longer needed, and never covers more than half).
   - **Once on the bar, always on the bar**: each block's own reps had been asked alone, so a 48 kg woman squatted 20 kg, then 6, then 22.5.
     A deadlift or hip thrust takes the empty bar from the second block (the strongest pattern a beginner has; not for a joint on her list that the lift loads).
   - **No main lift prints one small weight for sixteen weeks.** A goblet squat climbs a real step a block (6, 8, 10, 12), a light press from
@@ -19,7 +19,7 @@ Newest first. One line each.
     a 5% gain a block rounds back to nothing for ever. Not where the estimate is a ceiling (a flagged joint, a health tick, pregnancy).
   - **The last push** (fists, or the still cushion squeeze) goes on two days at most, only where no other press is allowed, and takes the place
     of small arm work, never of a leg, hinge, pull or overhead lift. A sore elbow with no kit gets incline push-ups from block 1.
-  - **A day of seven sets or fewer on a 45-minute setting or longer** takes a hinge, then a row, before its hour of mobility.
+  - **A day of seven sets or fewer on a 45-minute setting or longer** takes a hinge, then a row, then trunk work, before its hour of mobility.
   - **130 kg with a sore knee**: the lowering step-down starts in block 2; the low step-up or wall sit covers block 1.
   - **Every edit road reads the week it edits** (`forWeek`: its block, and whether it is past 28 weeks pregnant), offers the same movement
     first, and ends in one dose (`healthDoseOnWeek`): reps, effort on lifts, holds and carries, and cardio. A ban on his last
@@ -32,7 +32,19 @@ Newest first. One line each.
   - **MEASURED, the 210, a week, before the wave then now:** sets 56.8 to 57.6; chest 6.6 to 7.5; back 12.1 to 12.2; shoulders 8.4 to 8.4;
     quads 12.4 to 12.5; hamstrings 3.6 to 3.7; push 6.8 to 7.6; overhead 2.51 to 2.47; row 7.6 to 7.7; pulldown 2.9 to 2.9; hinge
     5.2 to 5.4; squat and lunge 10.3 to 10.5; thinnest day 13.1 to 13.5 sets; days on one small weight 0.23 a plan to 0.04.
-@@REST@@
+  - **220 PEOPLE NEVER LOOKED AT WHILE FIXING**, the same comparison: group averages within 0.3 of a set on
+    every figure, and 180 of 203 not lower on any. The other 23, each looked at: 7 asked for seven days and gained the rest day; 8 have a sore
+    shoulder or back under a small lift that waits for the log (as before the wave); 2 swap arm work for their first chest work (sore wrists, bands);
+    1 is 48 kg with a sore neck (the held squat, climbing); 3 have a hip lift that now starts at a testing week where before it was unloaded or
+    absent in block 1 and jumped to full weight in block 2; 1 has sore hips, so the bar hinge stays shut; 1 is below, open.
+  - **ALSO FOUND ON THE WAY**: an easier version in the main lift's place was trimmed like an accessory, 2 sets for 5 (`in_main_place` keeps
+    the main lift's sets); a health dose on a kept day priced the plan's own bench as a stranger's (35 kg came back at 20): it now keeps
+    its weight, converted to the new reps; an easier leg version no longer becomes a shoulder day's "Main lift".
+  - **OPEN**: a 72-year-old advanced no-kit lifter with a bad back still gets 7 sets and 17 minutes of optional mobility on her chest day (the
+    same before the wave: the week's push against pull takes the third press). The late-pregnancy list holds the loaded reverse
+    lunge and step-up but not their bodyweight twins. Chair dips stay for 110 to 140 kg beginners with no kit (nothing else trains the triceps
+    there). A sore-shoulder floor press can still print one weight for sixteen weeks: it moves from the log.
+@@CHECKS@@
 - [ ] **PLANS TO NINE, WAVE 1, THE FIX ROUND (25 DEC 2026), on `claude/plans-to-nine`. NOT merged.** An independent review of the
   entry below confirmed about 32 findings; the lead's bar: nobody comes out with a worse plan than before the wave. Decisions the
   lead's (CSCS), basis beside each. Where this and the entry below disagree, this is right.

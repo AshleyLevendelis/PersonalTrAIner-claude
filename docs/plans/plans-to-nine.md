@@ -11,6 +11,10 @@ Two things no amount of building buys: a strength coach, a physiotherapist and a
 real people finishing them. Until both, say "aims at", not "is".
 
 ## Wave 1. Exercise: right for this person on day one (coaching; the lead's, CSCS)
+
+> AS BUILT, after two reviews (25 Dec 2026): the rules below pick which VERSION of a move somebody gets and never remove work. The week is
+> built from the whole pool, then each held-back slot takes the version the person can do. The bar is `test:nobody-worse`; the
+> decisions and measurements are in BACKLOG, "THE SECOND FIX ROUND".
 1. A health tick changes the KIND of training: no jumps or slams on any road, no set under 6 reps and no maximal-strength or
    power block, easy steady cardio until weeks are logged, printed weights no faster than a healthy person's.
 2. Bodyweight moves a person can do, by body weight and level (incline before floor push-up); a light beginner is given
