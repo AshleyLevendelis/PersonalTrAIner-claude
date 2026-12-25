@@ -324,6 +324,7 @@ console.log('\n2e. One thing gets harder at a time')
     const stuck = steps.filter((x, k) => k >= 5 && steps.slice(k - 5, k).every(y => y.i === x.i) && x.low <= steps[k - 5].low)
     check(`${label}: never down a rung, reps start low on a new one, never six loading weeks with neither moving`, steps.length === 12 && down.length + both.length + stuck.length === 0, steps.map(x => `${x.w}:${x.i}x${x.low}`))
   }
+  check('lowering from the bar is three to five slow reps, one more a week, six where a health tick sets the floor', ladderReps(FIT, 'Pull-Up Negatives', 2, 1) === '3-5' && ladderReps(FIT, 'Pull-Up Negatives', 2, 3) === '5-7' && ladderReps({ ...FIT, health_conditions: ['diabetes'] } as UserProfile, 'Pull-Up Negatives', 2, 1) === '6-8')
   check('the floor push-up starts at six, a rung kept starts two higher, and nothing passes twenty', ladderReps(BEN, 'Push-Ups', 2, 1) === '6-8' && ladderReps(BEN, 'Push-Ups', 3, 1) === '8-10' && ladderReps(NIA, 'Knee Push-Ups', 1, 3) === '12-14' && ladderReps(NIA, 'Knee Push-Ups', 3, 3) === '16-18' && ladderReps(FIT, 'Push-Ups', 2, 1) === null)
 }
 

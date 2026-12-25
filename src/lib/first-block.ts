@@ -23,8 +23,9 @@ import type { UserProfile } from './types'
 import { knownLevelOf } from './training-level'
 import { isImpactMove } from './health-training'
 import { provenMovesOf } from './training-base'
+import { healthRepFloor } from './health-training'
 
-type Prof = Pick<UserProfile, 'training_experience' | 'age' | 'gender'> & Partial<Pick<UserProfile, 'id' | 'height_cm' | 'weight_kg' | 'proven_moves'>>
+type Prof = Pick<UserProfile, 'training_experience' | 'age' | 'gender'> & Partial<Pick<UserProfile, 'id' | 'height_cm' | 'weight_kg' | 'proven_moves' | 'health_conditions'>>
 
 function bmi(p: Prof): number | null {
   const h = Number(p.height_cm), w = Number(p.weight_kg)
@@ -136,6 +137,12 @@ export function pushUpForBlock(p: Prof, name: string, blockIndex: number): strin
  * next block starts two above where it started. A lighter week takes the block's first range. Never past 20.
  */
 export function ladderReps(p: Prof, name: string, blockIndex: number, weekInBlock: number, isDeload = false): string | null {
+  // LOWERING ONLY IS DONE FOR A FEW SLOW REPS (CSCS): the weight-lowering half is loaded past what they can lift, so the plan's
+  // 13-15 of them was neither possible nor useful. Three to five, one more a week; six where a health tick sets the floor.
+  if (name === 'Pull-Up Negatives') {
+    const low = Math.max(3, healthRepFloor(p)) + (isDeload ? 0 : Math.max(0, Math.min(2, weekInBlock - 1)))
+    return `${low}-${low + 2}`
+  }
   const at = (b: number) => (name === RAISED_PIKE ? (firstBlockStart(p) ? RAISED_PIKE : null) : pushUpForBlock(p, name, b))
   const rung = pushRung(p, blockIndex), here = (PUSH_LADDER as readonly string[]).indexOf(name)
   if (at(blockIndex) !== name) {
