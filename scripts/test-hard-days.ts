@@ -210,8 +210,8 @@ console.log('\n[6] One definition everywhere (B5e, the lead\'s review F6)')
   check('6i. a day the road may not change is never rewritten (it counts as fixed instead)', kindOf(locked[1]) === 8)
   const weeks = [{ week_number: 1, days: [lift('Monday', 'Barbell Squats'), cardio('Tuesday', 8)] }, { week_number: 2, days: [lift('Monday', 'Barbell Squats'), cardio('Tuesday', 8)] }, { week_number: 3, is_deload: true, days: [lift('Monday', 'Barbell Squats'), cardio('Tuesday', 8)] }]
   const out = plansWithinHardDayBudget(weeks, [], new Set([2, 3]))
-  check('6j. over a plan: only the weeks named, each with its own deload flag (week 3\'s legs are light, its interval stays)',
-    out[0] === weeks[0] && kindOf(out[1].days[1]) === 4 && kindOf(out[2].days[1]) === 8, out.map(w => kindOf(w.days[1])))
+  check('6j. over a plan: only the weeks named, each with its own deload flag (week 3 is the light week: its interval is eased too)',
+    out[0] === weeks[0] && kindOf(out[1].days[1]) === 4 && kindOf(out[2].days[1]) === 4, out.map(w => kindOf(w.days[1])))
   // Every road that places hard work after generation runs the budget (source; the behaviour is 6g-6j and [7]).
   const strip = (f: string) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1')
   check('6k. the coach\'s "Add these to my plan" marks its sessions as the app\'s, and the cardio road runs the budget after placing',

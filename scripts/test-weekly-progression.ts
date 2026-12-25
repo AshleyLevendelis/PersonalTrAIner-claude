@@ -932,7 +932,7 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
   const { intervalSession } = await import('../src/lib/cardio-days')
   const { conditioningWeekFor } = await import('../src/lib/conditioning-week')
   const { jumpsHeldBack } = await import('../src/lib/jump-gates')
-  const plain = ashleyBase({ training_experience: 'intermediate', age: 35, fitness_goal: 'fat_loss', concurrent_activities: [] } as Partial<UserProfile>)
+  const plain = ashleyBase({ training_experience: 'intermediate', age: 35, fitness_goal: 'fat_loss', concurrent_activities: [], training_base_weeks: 4 } as Partial<UserProfile>)
   const nr = { ...plain } as UserProfile; (nr as unknown as Record<symbol, boolean>)[HEALTH_NOT_READ] = true
   const ctx = { weekInBlock: 2, blockIndex: 2, isDeload: false }
   check('workout formats: a health list not read gets EMOM at RPE 7 (the plain profile gets a harder format at 8)',
@@ -954,17 +954,18 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
   // ...and the plan's own goal conditioning (getConditioningProfile): no recommended cardio above RPE 7 when not read.
   const maxCardioRpe = (plan: MesocycleWeek[]) => Math.max(0, ...plan.flatMap(w => w.days.map(d => (d.recommendedCardio as { targetRpe?: number } | undefined)?.targetRpe ?? 0)))
   // (A grid profile whose goal conditioning reaches RPE 8: a fat-loss dedicated day, measured 18 Dec 2026.)
-  const cp = buildProfile(generateAllCombinations().find(c => comboKey(c) === 'bodyweight|wrists|30-45|combat|intermediate|fat_loss|moderate|avoid')!)
+  const cp = { ...buildProfile(generateAllCombinations().find(c => comboKey(c) === 'bodyweight|wrists|30-45|combat|intermediate|fat_loss|moderate|avoid')!), training_base_weeks: 4 }
   const cnr = { ...cp } as UserProfile; (cnr as unknown as Record<symbol, boolean>)[HEALTH_NOT_READ] = true
   const pPlan = gen('weekly-progression|conditioning-nr', cp), nPlan = gen('weekly-progression|conditioning-nr', cnr)
   check('the plan\'s goal conditioning: a health list not read never above RPE 7 (the plain plan goes higher)', maxCardioRpe(nPlan) > 0 && maxCardioRpe(nPlan) <= 7 && maxCardioRpe(pPlan) > 7, [maxCardioRpe(nPlan), maxCardioRpe(pPlan)])
 }
 
 // A HOLDING LIFTER AT THE ESTIMATE BUYS NO REP (heldAtEstimate's second half: a week with no 'ceiling' mark of its own,
-// the weight at or over a fresh estimate, the same as the week before). A grid beginner with a health condition whose
-// block-4 bench carries to 30 kg, the estimate, as block 3 finished (measured 18 Dec 2026).
+// the weight at or over a fresh estimate, the same as the week before). A grid novice with a health condition whose
+// compounds reach the estimate (measured 25 Dec 2026; the beginner here before starts lighter now and never reaches it).
+// Compounds only: a held isolation move buys reps by the lead's 19 Dec decision (repsFirstWhenHeld).
 {
-  const hp = { ...buildProfile(generateAllCombinations().find(c => comboKey(c) === 'full_gym|none|30-45|functional|beginner|hypertrophy|low|love')!), health_conditions: ['high_blood_pressure'] } as UserProfile
+  const hp = { ...buildProfile(generateAllCombinations().find(c => comboKey(c) === 'full_gym|none|60-90|hybrid|novice|functional|low|tolerate')!), health_conditions: ['high_blood_pressure'] } as UserProfile
   const plan = gen('weekly-progression|holding-repeat', hp)
   let atEst = 0
   const bought: string[] = []
@@ -972,7 +973,7 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
     if (w.is_deload || w.isCalibrationWeek) continue
     for (const d of w.days) for (const ex of d.exercises) {
       const entry = getExerciseEntry(ex.name)
-      if (!entry || ex.suggested_load_kg == null || !isExternallyLoaded(entry) || entry.prescription_type === 'distance_load' || !categorize(entry)) continue
+      if (!entry || ex.suggested_load_kg == null || !isExternallyLoaded(entry) || entry.prescription_type === 'distance_load' || entry.mechanics_tier === 'tier3_isolation' || !categorize(entry)) continue
       if (smallestStepKg(entry) / ex.suggested_load_kg > smallLoadStepShare(entry)) continue
       const est = prescribeLoad(entry, hp, { targetRpeLabel: ex.intensity, repRangeLabel: ex.reps, sets: ex.sets, isFirstBlock: (w.block_number ?? 1) === 1 }).starting_weight_kg
       if (est == null || ex.suggested_load_kg < est) continue
