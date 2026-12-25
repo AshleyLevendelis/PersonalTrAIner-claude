@@ -148,13 +148,14 @@ export function ladderReps(p: Prof, name: string, blockIndex: number, weekInBloc
   if (at(blockIndex) !== name) {
     // A second push that day: the version above his rung starts low, the one below it carries on high.
     if (rung == null || here < 0) return null
-    const low = (here < rung ? 12 : 6) + (isDeload ? 0 : 2 * Math.max(0, Math.min(2, weekInBlock - 1)))
+    const low = Math.max(healthRepFloor(p), here < rung ? 12 : 6) + (isDeload ? 0 : 2 * Math.max(0, Math.min(2, weekInBlock - 1)))
     return `${low}-${low + 2}`
   }
   let since = blockIndex
   while (since > 0 && at(since - 1) === name) since--
   const floor = name === 'Push-Ups' || name === 'Push-Ups (Fists)'
-  const start = since === 0 ? (name === RAISED_PIKE || (floor && !proven(p, name)) ? 8 : 10) : floor ? 6 : 8
+  // Never under the reps a health tick or pregnancy sets for every lift (8 while pregnant).
+  const start = Math.max(healthRepFloor(p), since === 0 ? (name === RAISED_PIKE || (floor && !proven(p, name)) ? 8 : 10) : floor ? 6 : 8)
   const low = Math.min(18, start + 2 * (blockIndex - since) + (isDeload ? 0 : 2 * Math.max(0, Math.min(2, weekInBlock - 1))))
   return `${low}-${low + 2}`
 }

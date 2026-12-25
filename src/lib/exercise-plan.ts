@@ -11932,6 +11932,7 @@ export function generateMesocycle(
       ? { ...ex, superset_label: undefined, rest: ex.rest === 'alternate' ? '60s' : ex.rest } : ex) }
     // (The rest it gains back comes out of the hard finisher, never past the time asked for.)
     w.days[i] = finisherInsideTime(w.days[i], getSessionMaximumSeconds(profile.session_duration_preference || '45-60'))
+    if (profile.session_duration_preference === '20-30') trimShortSessionSets(w.days, getSessionMaximumSeconds('20-30'), undefined, getFlaggedJoints(profile.injuries ?? []))
   }
 
   // ONE PLAN START, THE SAME EVERYWHERE (B5e, the lead's review F8). App stamps a new plan's start from its FINISHED week
