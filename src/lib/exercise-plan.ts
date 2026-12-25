@@ -2506,6 +2506,20 @@ export function getSplitForDays(dayCount: number, goal: FitnessGoal, splitPref: 
   return ['Push & Press', 'Pull & Hinge', 'Squat & Carry', 'Upper Pull & Core', 'Conditioning & Core', 'Full Body Power']
 }
 
+/**
+ * FOUR LIFTING DAYS LEFT OF SIX, THE OTHERS CARDIO (25 Dec 2026, the lead's CSCS decision). The ordinary four-day split hinges
+ * and squats once, and somebody who gave the app six or seven days lost half his leg and hinge work the moment two of
+ * them were cardio (hinge 14 sets a week to 4). Each main movement twice a week is the frequency a week of six sessions is for:
+ * a full-body day takes the second pulling day's place, as the functional style's four days already have it. Not over a
+ * split he chose, a bodybuilding week (its own days), a conditioning goal, or a runner, whose runs are leg work. Null: the
+ * ordinary split.
+ */
+function splitBesideCardio(profile: UserProfile, liftingDays: number, splitPref: WorkoutSplit): TrackFocus[] | null {
+  const chosen = (profile.training_days || []).filter(d => d.available).length, style = profile.training_style || 'hybrid'
+  if (liftingDays !== 4 || chosen < 6 || splitPref !== 'ai_recommendation' || runningGoalOf(profile) || (profile.cardio_days_per_week ?? 0) < 2) return null
+  return style === 'combat' || (style === 'hybrid' && profile.fitness_goal !== 'conditioning') ? getSplitForDays(4, profile.fitness_goal, splitPref, 'functional') : null
+}
+
 // ---------------------------------------------------------------------------
 // Exercise selection for a given track from the filtered pool
 // ---------------------------------------------------------------------------
@@ -7472,7 +7486,7 @@ export function generateExercisePlan(chosenProfile: UserProfile, exclusions: str
     if (dropped.size) availableDays = availableDays.filter(d => !dropped.has(d.day))
   }
   const splitPref = profile.workout_split_preference || 'ai_recommendation'
-  const baseSplit = getSplitForDays(availableDays.length, profile.fitness_goal, splitPref, trainingStyle)
+  const baseSplit = splitBesideCardio(profile, availableDays.length, splitPref) ?? getSplitForDays(availableDays.length, profile.fitness_goal, splitPref, trainingStyle)
   // THE LIGHTER SESSIONS GO ON THE CLASS DAYS. Day-to-focus was purely
   // positional — day 1 got track 1 — so a trainee with Muay Thai on Tuesday
   // and Thursday evenings could be handed the heavy leg day the morning of a
