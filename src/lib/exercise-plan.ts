@@ -5870,13 +5870,16 @@ function balanceWeeklyStructure(
   if (lastPush) {
     const suits = (i: number) => (/Push|Press|Chest|Shoulder/.test(days[i].focus) ? 0 : /Upper|Full Body/.test(days[i].focus) ? 1 : /Core|Abs/.test(days[i].focus) ? 2 : 3)
     const order = days.map((_, i) => i).filter(i => days[i].exercises.length > 0 && TRACKS[days[i].focus as TrackFocus]).sort((x, y) => suits(x) - suits(y) || bySets({ d: days[x] }) - bySets({ d: days[y] }))
-    const has = new Set<number>()
+    const has = new Set<number>(), setCap = sessionSetCap(profile, profile.training_experience)
     const nextTo = (i: number) => [...has].some(j => Math.abs(i - j) === 1)
     const SMALL = ['isolation_tricep', 'isolation_shoulder', 'isolation_bicep', 'isolation_calf', 'isolation_trap']
     const place = (i: number, force: boolean): boolean => {
       const kept = [...days[i].exercises]
       addExercise(i, lastPush, 'the week held no push his injuries allow')
-      const fits = () => estimateDaySeconds(days[i]) <= Math.max(thinBudgetSeconds, estimateDaySeconds({ ...days[i], exercises: kept }))
+      // (Nor past the session's set cap: a day already at it paid for the squeeze and its row out of the hinge and the step-ups,
+      // with an hour to spare. That day passes it on.)
+      const fits = () => (setCap == null || beginnerWorkingSets(days[i]) <= Math.max(setCap, beginnerWorkingSets({ ...days[i], exercises: kept })))
+        && estimateDaySeconds(days[i]) <= Math.max(thinBudgetSeconds, estimateDaySeconds({ ...days[i], exercises: kept }))
       if (!fits()) {
         const list = days[i].exercises
         const spare = SMALL.map(p => list.findIndex(e => findEntry(e.name)?.movement_pattern === p && !e.superset_label && !protectedNames.has(e.name))).find(x => x >= 0)
@@ -9236,7 +9239,8 @@ export function capBeginnerSets(day: WorkoutDay, protectedNames: ReadonlySet<str
   balanceElsewhere: { push: number; pull: number; chest?: number } | null = null): WorkoutDay {
   let exercises = day.exercises
   const PUSH = ['horizontal_push', 'vertical_push'], PULL = ['horizontal_pull', 'vertical_pull']
-  const onDay = (ps: string[]) => exercises.reduce((n, ex) => { const x = findEntry(ex.name); return n + (x && x.mechanics_tier !== 'primer' && ps.includes(x.movement_pattern) ? ex.sets : 0) }, 0)
+  const onDay = (ps: string[]) => exercises.reduce((n, ex) => { const x = findEntry(ex.name); return n + (x && x.mechanics_tier !== 'primer' && ps.includes(x.movement_pattern) && !(ps === PUSH && x.name === LAST_PUSH) ? ex.sets : 0) }, 0)
+  // (The chest squeeze is no reason to keep a row over a hinge set, so it is not weighed as pushing here.)
   // 0 = goes first, 2 = goes last: a press while the week pushes more than it pulls; a pull whose loss would leave the
   // week pushing more than it pulls (the band is pull at least equal to push, up to 1.5x).
   const balanceRank = (e: ExerciseEntry, sets: number) => {
@@ -11721,14 +11725,21 @@ export function generateMesocycle(
           const cap = sessionSetCap(profile, experience)
           // ...and a pull the week's push:pull needs goes last (the persona audit's C18: a beginner's Monday lost the two
           // pulldowns the balance pass had added, the last exercises on the day, and the week pressed 13 sets to 6).
-          const setsOn = (d: WorkoutDay, ps: string[]) => d.exercises.reduce((n, ex) => { const x = findEntry(ex.name); return n + (x && x.mechanics_tier !== 'primer' && ps.includes(x.movement_pattern) ? ex.sets : 0) }, 0)
+          // THE CHEST SQUEEZE TAKES NOTHING FROM THE HINGE OR THE LEGS (25 Dec 2026, the lead's): counted as pushing, it made the
+          // day's row the last thing to give, and the deadlift gave its sets instead. So the cap weighs the week without it,
+          // and the squeeze then keeps no more sets than the week pulls (two at least).
+          const setsOn = (d: WorkoutDay, ps: string[], squeeze = false) => d.exercises.reduce((n, ex) => { const x = findEntry(ex.name); return n + (x && x.mechanics_tier !== 'primer' && ps.includes(x.movement_pattern) && (squeeze || x.name !== LAST_PUSH) ? ex.sets : 0) }, 0)
           if (cap != null) for (let i = 0; i < days.length; i++) if (days[i].exercises.length > 0) {
             const others = days.filter((_, j) => j !== i)
             days[i] = capBeginnerSets(days[i], blockRequired, cap, false, {
               push: others.reduce((n, d) => n + setsOn(d, ['horizontal_push', 'vertical_push']), 0),
               pull: others.reduce((n, d) => n + setsOn(d, ['horizontal_pull', 'vertical_pull']), 0),
-              chest: others.reduce((n, d) => n + setsOn(d, ['horizontal_push', 'isolation_chest']), 0) })
+              chest: others.reduce((n, d) => n + setsOn(d, ['horizontal_push', 'isolation_chest'], true), 0) })
           }
+          if (cap != null) for (const d of days) d.exercises = d.exercises.map(ex => {
+            const pulls = days.reduce((n, o) => n + setsOn(o, ['horizontal_pull', 'vertical_pull']), 0)
+            return ex.name === LAST_PUSH && ex.sets > Math.max(2, pulls) ? { ...ex, sets: Math.max(2, pulls) } : ex
+          })
           // The cap can take one side of the thigh's work (a pregnant beginner's reverse lunge went, and her week held
           // two deadlifts and a leg curl against one box squat), so the thigh is weighed again, inside the cap.
           if (cap != null) balanceThigh(cap)
