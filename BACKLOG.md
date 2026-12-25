@@ -27,6 +27,9 @@ Newest first. One line each.
     0, heavy weeks 288 to 0, hard cardio sessions 456 to 0. Hard cardio in lighter weeks 480 to 0; without a tick, in loading weeks
     456 to 720. PAID BY: beginners' hamstrings 2.4 to 1.9 sets (one-leg hinges gone) and no-kit shoulders 1.3 to 0.7 (no pike
     push-up): wave 2's volume floor has to give both back. Two of about 4,600 sessions run under a minute past the maximum.
+    `test:quality` 11.73 to 11.78 of 12, none under the floor: a repeated week 4,568 to 3,926 plans, low recovery not lighter 726 to 433,
+    push and pull out of balance 54 to 92 (not traced). It first showed 16 long leg days losing their optional close-out to the moved
+    intervals, and 30 plans gaining a session; both fixed and held by `test:day-one`. `test:bundle` is 2 to 12 kB over, not raised.
   - **A RULING IT MET:** "no jumps on any road" against his 28 Nov "advise, then allow" (a health tick is not one of the hard stops).
     His own swap or add of a jump is allowed, with the plan's existing sentence. His to change.
   - **OPEN:** the harder cardio comes back only at a rebuild; "Update my plan" keeps his lifts by his 11 Dec identity rule, so a
