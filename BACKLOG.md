@@ -8,8 +8,8 @@ Newest first. One line each.
     press, the week's balance then trimmed the rows to match, a one-leg hinge left with nothing in its place. Now the week is
     built from the whole pool and each held-back slot is then given the version he can do (`dayOneVersionPicker`): his push-up rung, the
     nearest move of the same pattern, the same with his style relaxed, for legs the other leg pattern, else the move the plan had.
-  - **THE BAR IS A GATE.** `test:nobody-worse`: 210 invented people, most of the kind the reviews found, three seeded plans each (ten for
-    three people), against figures frozen from the tree before the wave. As the wave stood, 124 of 210 were over the line; now none,
+  - **THE BAR IS A GATE.** `test:nobody-worse`: 211 invented people, most of the kind the reviews found, three seeded plans each (ten for
+    four), against figures frozen from the tree before the wave. As the wave stood, 124 of the first 210 were over the line; now none,
     beyond 19 people on a named list with a reason each (it fails when a reason is no longer needed, and never covers more than half).
   - **Once on the bar, always on the bar**: each block's own reps had been asked alone, so a 48 kg woman squatted 20 kg, then 6, then 22.5.
     A deadlift or hip thrust takes the empty bar from the second block (the strongest pattern a beginner has; not for a joint on her list that the lift loads).
@@ -29,9 +29,10 @@ Newest first. One line each.
   - **A log proves a move with two sets of six or more in one session**, that exact move only. A spoken name whose bracketed version is
     on his plan ("pike push ups", with the raised-hands pike on the card) is the plan's version.
   - The coach's cardio-days card is read off the same six-day week the plan trains; `finisherInsideTime` never fired and is gone.
-  - **MEASURED, the 210, a week, before the wave then now:** sets 56.8 to 57.6; chest 6.6 to 7.5; back 12.1 to 12.2; shoulders 8.4 to 8.4;
-    quads 12.4 to 12.5; hamstrings 3.6 to 3.7; push 6.8 to 7.6; overhead 2.51 to 2.47; row 7.6 to 7.7; pulldown 2.9 to 2.9; hinge
-    5.2 to 5.4; squat and lunge 10.3 to 10.5; thinnest day 13.1 to 13.5 sets; days on one small weight 0.23 a plan to 0.04.
+  - **MEASURED, the 211, a week, before the wave then now:** sets 56.8 to 57.6; chest 6.6 to 7.5; back 12.1 to 12.1; shoulders 8.4 to 8.4;
+    quads 12.3 to 12.5; hamstrings 3.6 to 3.7; push 6.9 to 7.6; overhead 2.51 to 2.47; row 7.6 to 7.7; pulldown 2.9 to 2.9; hinge 5.2 to
+    5.4; squat and lunge 10.3 to 10.5; thinnest day 13.1 to 13.5 sets; days mostly of mobility 0.19 a plan to 0; main lifts on one small
+    weight for sixteen weeks 0.23 a plan to 0.01.
   - **220 PEOPLE NEVER LOOKED AT WHILE FIXING**, the same comparison: group averages within 0.3 of a set on
     every figure, and 180 of 203 not lower on any. The other 23, each looked at: 7 asked for seven days and gained the rest day; 8 have a sore
     shoulder or back under a small lift that waits for the log (as before the wave); 2 swap arm work for their first chest work (sore wrists, bands);

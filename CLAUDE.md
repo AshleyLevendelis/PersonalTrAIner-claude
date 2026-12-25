@@ -2094,7 +2094,7 @@ that has not happened. "I want it to give real coaching and real value."
   one true sentence. Six training days at most, low recovery included.
 - **NOBODY COMES OUT WORSE, held person by person (the second review, 25 Dec 2026; the lead's bar)**: the day-one rules pick
   WHICH VERSION of a move somebody gets and never remove work (`dayOneVersionPicker`: the week is built from the whole pool,
-  then each held-back slot takes the version he can do). `test:nobody-worse` compares 210 invented people with a FROZEN
+  then each held-back slot takes the version he can do). `test:nobody-worse` compares 211 invented people with a FROZEN
   baseline (never re-measured from a later tree); somebody who reads lower goes on its named exceptions with a coach's reason.
   A lift that reached the bar stays on it; a main lift never prints one small weight for sixteen weeks. **Every edit road
   reads the pool of THE WEEK IT EDITS (`forWeek`) and ends in `healthDoseOnWeek`** (`test:edit-road-stops`). A move he ADDED

@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // NOBODY COMES OUT WORSE THAN BEFORE THE WAVE (25 Dec 2026, plans-to-nine wave 1; the lead's bar). Two rounds of "right for
 // this person on day one" were each right on average and each left some people a worse week than the live app: half the
-// chest work, one two-set hinge, a 6 kg squat after a 20 kg one. An average cannot see a person. So: 210 invented people
+// chest work, one two-set hinge, a 6 kg squat after a 20 kg one. An average cannot see a person. So: 211 invented people
 // (nobody-worse/people.ts), most of them the kind the reviews found, each built with three seeds (ten for a few), held one by one against a
 // FROZEN BASELINE measured once from the tree before the wave (nobody-worse/baseline.json; how: nobody-worse/measure.ts).
 //
