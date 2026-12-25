@@ -238,7 +238,11 @@ export async function keepHisLifts(
   const stillHis = hardStops(next, opts)
   const stopReason = standInReason(next, opts)
   // WORK COMING BACK: a fresh lift that was not his to do before the change and is now.
-  const comesBack = (profile: UserProfile, weekNumber: number, name: string) => !!opts.before && !stillHis(opts.before, weekNumber, name) && stillHis(profile, weekNumber, name)
+  // ...AND THE HARDER CARDIO HE HAS EARNED (25 Dec 2026): with a health tick and four logged weeks the fresh plan holds timed
+  // intervals, and a plan made before them holds none of his to match, so his other moves went back over every one.
+  const heldIntervals = plan.some(w => w.days.some(d => d.exercises.some(e => getExerciseEntry(e.name)?.prescription_type === 'intervals')))
+  const earned = (profile: UserProfile, name: string) => !heldIntervals && getExerciseEntry(name)?.prescription_type === 'intervals' && healthCautionApplies(profile) && !easyCardioOnly(profile)
+  const comesBack = (profile: UserProfile, weekNumber: number, name: string) => stillHis(profile, weekNumber, name) && ((!!opts.before && !stillHis(opts.before, weekNumber, name)) || earned(profile, name))
   const rehab = (name: string) => { const e = getExerciseEntry(name); return !!e && isRehabOnly(e) }
   for (const week of next) {
     const original = plan.find(w => w.week_number === week.week_number)

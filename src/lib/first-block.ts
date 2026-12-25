@@ -141,7 +141,7 @@ export function ladderReps(p: Prof, name: string, blockIndex: number, weekInBloc
   if (at(blockIndex) !== name) {
     // A second push that day: the version above his rung starts low, the one below it carries on high.
     if (rung == null || here < 0) return null
-    const low = (here < rung ? 12 : name === 'Push-Ups' ? 6 : 8) + (isDeload ? 0 : 2 * Math.max(0, Math.min(2, weekInBlock - 1)))
+    const low = (here < rung ? 12 : 6) + (isDeload ? 0 : 2 * Math.max(0, Math.min(2, weekInBlock - 1)))
     return `${low}-${low + 2}`
   }
   let since = blockIndex

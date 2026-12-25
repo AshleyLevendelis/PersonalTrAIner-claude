@@ -8,12 +8,12 @@
  * Every section builds real plans for invented people the rule binds on, with the same person WITHOUT the thing beside
  * them, so a check cannot pass because nothing was at stake.
  */
-import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource, getConstrainedPool, getExerciseCompatibilityWarnings, barTooHeavyFor, daysDroppedForRecovery, restDayForSeven, phaseSequenceFor, repRangeForIncomingExercise } from '../src/lib/exercise-plan'
+import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource, getConstrainedPool, getExerciseCompatibilityWarnings, barTooHeavyFor, daysDroppedForRecovery, pullHeavyIsPrescribed, restDayForSeven, phaseSequenceFor, repRangeForIncomingExercise } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { getExerciseEntry } from '../src/lib/exercise-db'
 import { isImpactMove, HEALTH_REP_FLOOR, healthRepFloor } from '../src/lib/health-training'
 import { HEALTH_NOT_READ, CARDIO_BASE_WEEKS, easyCardioOnly } from '../src/lib/health-conditions'
-import { firstBlockStart, pushRung, tooEasyNow, tooHardYet, FIST_LADDER, LAST_PUSH } from '../src/lib/first-block'
+import { firstBlockStart, ladderReps, pushRung, tooEasyNow, tooHardYet, FIST_LADDER, LAST_PUSH } from '../src/lib/first-block'
 import { baseWeeksFrom } from '../src/lib/training-base'
 import { printedWeeklyStepKg, categorize, prescribeLoad } from '../src/lib/load-prescription'
 import { getReplacementCandidates, swapExerciseInMesocycle } from '../src/lib/mesocycle-edit'
@@ -25,8 +25,18 @@ import { hardSportDays, isHeavyLegDay, HARD_SESSION_RPE, withIntervalsKept, with
 import { recommendCardioDays } from '../src/lib/cardio-days-advice'
 import { dayLengthParts } from '../src/lib/session-duration'
 import { conditioningWeekFor } from '../src/lib/conditioning-week'
-import { stationBarred } from '../src/lib/workout-types'
+import { stationBarred, stationBeyondHim } from '../src/lib/workout-types'
 import { generalWarmupFor } from '../src/lib/warmup'
+import { NO_ACTIVE_ADAPTATIONS } from '../src/lib/effective-constraints'
+import { rebuildFromCurrentWeek } from '../src/lib/plan-invalidation'
+import { holdHardStops } from '../src/lib/smart-blocks-stops'
+import { planSessionKindToday } from '../src/lib/session-kind'
+import { resolveExerciseName } from '../src/lib/set-parse'
+import { entryByPlainName } from '../src/lib/exercise-db'
+import { resolveAdditionAnywhere } from '../src/lib/exercise-add-candidates'
+import { noteTrainingHistory, provenMovesOf } from '../src/lib/training-base'
+import { cardioDaysAnswerLines } from '../src/lib/cardio-days-advice'
+import type { PlanEditContext } from '../src/lib/plan-adaptations'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from '../src/lib/types'
 
 let ran = 0, failures = 0
@@ -47,10 +57,12 @@ const person = (over: Record<string, unknown>) => ({
   fitness_goal: 'hypertrophy', training_experience: 'intermediate', equipment_access: 'full_gym', training_style: 'hybrid', injuries: [], health_conditions: [],
   session_duration_preference: '45-60', training_days: FOUR, ...over,
 }) as unknown as UserProfile
+const unbuilt: string[] = []
 const build = (p: UserProfile, seed: string): MesocycleWeek[] => quiet(() => {
   setRandomSource(seededRngFromKey(seed))
-  // (A plan that cannot be built is an empty one, so its checks FAIL rather than the run stopping.)
-  try { return generateMesocycle(p, generateExercisePlan(p, []).plan) } catch { return [] } finally { resetRandomSource() }
+  // (A plan that cannot be built is COUNTED, not hidden: most checks below are true of an empty list, so the last check of
+  // the run fails on any person whose plan crashed or came back short.)
+  try { const m = generateMesocycle(p, generateExercisePlan(p, []).plan); if (m.length !== 16) unbuilt.push(`${seed}: ${m.length} weeks`); return m } catch (e) { unbuilt.push(`${seed}: ${String(e).slice(0, 80)}`); return [] } finally { resetRandomSource() }
 })
 const rows = (m: MesocycleWeek[]) => m.flatMap(w => w.days.flatMap(d => d.exercises.map(e => ({ w, d, e, x: getExerciseEntry(e.name)! }))))
 const work = (r: { x: { mechanics_tier: string } | undefined }) => !!r.x && r.x.mechanics_tier !== 'primer' && r.x.mechanics_tier !== 'cardio'
@@ -76,11 +88,11 @@ for (const [label, p] of cases) {
   check(`${label}: no jump, slam or landing move in three plans`, ms.every(m => impacts(m).length === 0), ms.flatMap(impacts).slice(0, 4))
   check(`${label}: no set under ${HEALTH_REP_FLOOR} reps`, ms.every(m => lowReps(m).length === 0), ms.flatMap(lowReps).slice(0, 4))
   check(`${label}: no maximal-strength or power block`, !phaseSequenceFor(p).some(x => x === 'strength' || x === 'power') && ms.every(m => m.every(w => !/Maximal Strength|Power/.test(w.phase_label))))
-  check(`${label}: the warm-up opens without a jump`, ms.every(m => m.every(w => w.days.every(d => !(d.warmup?.general ?? []).some(g => /jump|high knees/i.test(g.name))))))
+  // (On the no-kit version of him: a full-gym plan opens on a bike or rower whoever he is, so it can prove nothing.)
+  const home = build({ ...p, equipment_access: 'bodyweight' } as UserProfile, 'home-warm')
+  check(`${label}: the no-kit warm-up opens on the low-impact twin`, home.length === 16 && home.every(w => w.days.every(d => !(d.warmup?.general ?? []).some(g => /jump|high knees/i.test(g.name)))))
 }
-check('fixture: the kit-free warm-up jumps for someone it may', /jump/i.test(generalWarmupFor('bodyweight', [], false).name))
-const homeTick = build(person({ equipment_access: 'bodyweight', health_conditions: ['high_blood_pressure'] }), 'home-tick')
-check('a no-kit plan with a tick opens on the low-impact twin', homeTick.every(w => w.days.every(d => !(d.warmup?.general ?? []).some(g => /jump|high knees/i.test(g.name)))))
+check('fixture: the same no-kit man without a tick opens on a jump', build(person({ ...FRANK, equipment_access: 'bodyweight' }), 'home-warm').some(w => w.days.some(d => (d.warmup?.general ?? []).some(g => /jump/i.test(g.name)))) && /jump/i.test(generalWarmupFor('bodyweight', [], false).name))
 const baseWarm = (p: UserProfile) => quiet(() => { setRandomSource(seededRngFromKey('home-tick')); try { return generateExercisePlan(p, []).plan } finally { resetRandomSource() } }).flatMap(d => d.warmup?.general ?? []).map(g => g.name)
 check('...on the first week as it is built, too (the same man without the tick opens on jumping jacks)', baseWarm(person({ equipment_access: 'bodyweight', health_conditions: ['diabetes'] })).every(n => !/jump/i.test(n)) && baseWarm(person({ equipment_access: 'bodyweight' })).some(n => /jump/i.test(n)))
 check('the rep floor: 8 pregnant, 6 with another tick, 6 not read, none without', healthRepFloor(person({ health_conditions: ['pregnancy'] })) === 8 && healthRepFloor(cases[0][1]) === 6 && healthRepFloor(notRead) === 6 && healthRepFloor(person({})) === 0)
@@ -172,10 +184,10 @@ const DAN = person({ weight_kg: 130, height_cm: 180, age: 40, training_experienc
 const NIA = person({ gender: 'female', weight_kg: 66, height_cm: 168, training_experience: 'beginner', equipment_access: 'bodyweight', training_days: THREE })
 const BEN = person({ training_experience: 'beginner', equipment_access: 'bodyweight', training_days: THREE })
 const FIT = person({ equipment_access: 'bodyweight', training_days: THREE })
-check('who starts where: heavy beginner supported; beginner, heavy novice and heavy trained learning; a trained lifter as before',
+check('who starts where: heavy beginner supported; beginner and heavy novice learning; a trained lifter as before, whatever he weighs',
   firstBlockStart(DAN) === 'supported' && firstBlockStart(person({ training_experience: 'beginner', age: 62 })) === 'learning' && firstBlockStart(BEN) === 'learning'
-  && firstBlockStart(person({ training_experience: 'novice', weight_kg: 98 })) === 'learning' && firstBlockStart(FIT) === null && firstBlockStart(person({ weight_kg: 115 })) === 'learning')
-const pushUps = (m: MesocycleWeek[], block: number) => [...new Set(rows(m).filter(r => r.w.block_number === block && /Push-Ups/.test(r.e.name) && work(r)).map(r => r.e.name))]
+  && firstBlockStart(person({ training_experience: 'novice', weight_kg: 98 })) === 'learning' && firstBlockStart(FIT) === null && firstBlockStart(person({ weight_kg: 130 })) === null && firstBlockStart(person({ weight_kg: 130, training_experience: 'advanced' })) === null)
+const pushUps = (m: MesocycleWeek[], block: number) => [...new Set(rows(m).filter(r => r.w.block_number === block && /Push-Ups/.test(r.e.name) && !/Pike/.test(r.e.name) && work(r)).map(r => r.e.name))]
 const dan = build(DAN, 'dan'), nia = build(NIA, 'nia'), ben = build(BEN, 'ben'), fit = build(FIT, 'fit')
 const RUNG = ['Wall Push-Ups', 'Incline Push-Ups', 'Knee Push-Ups', 'Push-Ups']
 // The hardest version each block holds, as its rung.
@@ -184,7 +196,7 @@ check('130 kg beginner: the wall, then incline, then knees, and no further by th
 check('a beginner man: incline and knee first, the floor from his third block', hardest(ben) === '2 > 2 > 3 > 3' && !rows(ben).some(r => r.e.name === 'Wall Push-Ups'), [1, 2, 3, 4].map(b => pushUps(ben, b)))
 check('a beginner woman stays off the floor push-up until her log says more', hardest(nia) === '2 > 2 > 2 > 2', [1, 2, 3, 4].map(b => pushUps(nia, b)))
 check('a trained man is never sent to the wall, and presses the floor from week 1', !rows(fit).some(r => /Wall Push/.test(r.e.name)) && rows(fit).some(r => r.w.week_number === 1 && /Push-Ups/.test(r.e.name) && !/Incline|Knee/.test(r.e.name)))
-const HARD = /Pike|Decline|Archer|Step-Down|Single-Leg RDL|Bulgarian|Pull-Ups|Table Row|Shoulder Taps/
+const HARD = /Pike Push-Ups$|Decline|Archer|Step-Down|Single-Leg RDL|Bulgarian|Pull-Ups|Table Row|Shoulder Taps/
 check('none of the moves he could not do, in any week (all in a trained man\'s)', !rows(dan).some(r => HARD.test(r.e.name)) && rows(fit).some(r => HARD.test(r.e.name)), rows(dan).filter(r => HARD.test(r.e.name)).map(r => r.e.name).slice(0, 4))
 const LUNGES = /Lunge|Single-Leg RDL|Single-Leg Dumbbell RDL|Bulgarian|Step-Down/
 const gymBeginner = SEEDS.map(s => build(person({ training_experience: 'beginner', training_days: THREE }), `gym|${s}`))
@@ -230,6 +242,80 @@ console.log('\n2c. Every week holds a push')
   check('the still squeeze is the last resort alone (a sore shoulder, no kit)', pool({ ...priya, injuries: ['shoulders'] } as UserProfile).includes(LAST_PUSH) && !pool(priya).includes(LAST_PUSH))
 }
 
+const MIA_LIKE = person({ gender: 'female', age: 26, height_cm: 162, weight_kg: 52, training_experience: 'beginner', equipment_access: 'home_gym', training_days: THREE })
+console.log('\n2d. Nobody starts worse off than before wave 1 (the independent review, 25 Dec 2026)')
+{
+  const loads = (m: MesocycleWeek[], week: number, re: RegExp) => rows(m).filter(r => r.w.week_number === week && re.test(r.e.name)).map(r => ({ n: r.e.name, kg: r.e.suggested_load_kg ?? 0 }))
+  // THE BAR COMES BACK. A 52 kg woman with a home gym squatted 2 to 4 kg for sixteen weeks once the bar was taken away.
+  for (const kg of [48, 52, 56]) {
+    const small = person({ gender: 'female', age: 26, height_cm: 162, weight_kg: kg, training_experience: 'beginner', equipment_access: 'home_gym', training_days: THREE })
+    const ms = SEEDS.map(s => build(small, `small${kg}|${s}`))
+    const held = ms.flatMap(m => rows(m).filter(r => r.w.block_number === 1 && !r.w.is_deload && /Goblet|Dumbbell Front Squat/.test(r.e.name)).map(r => (r.e.suggested_load_kg ?? 0) * (/Front/.test(r.e.name) ? 2 : 1)))
+    check(`${kg} kg beginner: her first block's held squats are 6 kg or more in all, never a 2 to 4 kg toy`, held.length > 0 && held.every(k => k >= 6), held)
+    check(`...and she squats the bar, 20 kg or more, from her second block on`, ms.every(m => [6, 10, 14].every(w => loads(m, w, /^Barbell Squats$/).some(x => x.kg >= 20))) && ms.every(m => loads(m, 2, /^Barbell Squats$/).length === 0), ms.map(m => [2, 6, 10, 14].map(w => loads(m, w, /Squat/).map(x => `${x.n} ${x.kg}`))))
+  }
+  const squat = getExerciseEntry('Barbell Squats')!, bench = getExerciseEntry('Barbell Bench Press')!
+  const S52 = { ...MIA_LIKE } as UserProfile
+  check('the bar is asked at the block\'s own reps with the climb by then: too heavy in block 1, hers in block 2; the bench never by the plan alone', barTooHeavyFor(squat, S52) && !barTooHeavyFor(squat, S52, 1) && barTooHeavyFor(bench, S52, 3))
+  check('...and never once she has logged it', !barTooHeavyFor(squat, { ...S52, proven_moves: ['Barbell Squats'] }))
+  // THE SPLIT AND THE PRESSING DAY.
+  const pushDay = (m: MesocycleWeek[]) => m.every(w => w.days.some(d => /Push|Chest/.test(d.focus)))
+  const legDays = (m: MesocycleWeek[]) => Math.max(...m.map(w => w.days.filter(d => /Squat|Legs/.test(d.focus)).length))
+  const sets = (w: MesocycleWeek, re: RegExp) => rows([w]).filter(r => work(r) && re.test(r.x.movement_pattern)).reduce((n, r) => n + r.e.sets, 0)
+  for (const [label, over] of [['80 kg beginner', { training_experience: 'beginner' }], ['130 kg beginner', { training_experience: 'beginner', weight_kg: 130 }], ['97 kg novice', { training_experience: 'novice', weight_kg: 97 }]] as [string, Record<string, unknown>][]) for (const training_style of ['hybrid', 'functional', 'bodybuilding']) {
+    const m = build(person({ equipment_access: 'bodyweight', training_style, ...over }), `split|${label}|${training_style}`)
+    const low = m.filter(w => !w.is_deload).filter(w => { const ps = sets(w, /push/), pl = sets(w, /pull/); return ps === 0 || ps / pl < 0.55 })
+    check(`no kit, 4 days, ${training_style}, ${label}: a pressing day every week, one leg day, an overhead push, and pushing never under half of pulling`, pushDay(m) && legDays(m) <= 1 && m.every(w => sets(w, /vertical_push/) > 0) && low.length === 0, [m[1].days.map(d => d.focus), legDays(m), low.map(w => [w.week_number, sets(w, /push/), sets(w, /pull/)])])
+  }
+  {
+    // A combat-style pool tags no knee push-up: one press by STYLE is not one press by injury, for the generator or the scorer.
+    const fighter = person({ equipment_access: 'bodyweight', training_style: 'combat', training_experience: 'beginner' })
+    check('a no-kit fighter new to training is not read as a man an injury left one press', !pullHeavyIsPrescribed(fighter))
+    const wristy = person({ equipment_access: 'bodyweight', injuries: ['wrists'], training_experience: 'novice', training_days: THREE })
+    check('two push-ups on the fists are one press, so the week\'s rows are not cut to match it', [0, 1].every(() => pullHeavyIsPrescribed(wristy)) && pullHeavyIsPrescribed({ ...wristy, training_experience: 'advanced' } as UserProfile))
+    const m = build(wristy, 'wristy')
+    check('...and each of the three days keeps a full row', m.filter(w => !w.is_deload).every(w => rows([w]).filter(r => work(r) && /pull/.test(r.x.movement_pattern)).every(r => r.e.sets >= 3)))
+  }
+  // PULL-UPS.
+  const pulls = (m: MesocycleWeek[]) => m.filter(w => rows([w]).some(r => /^(Pull-Ups|Chin-Ups)$/.test(r.e.name))).length
+  check('body size never takes the pull-up from an intermediate or advanced lifter (120 kg)', pulls(build(person({ weight_kg: 120, height_cm: 180, training_experience: 'advanced' }), 'adv120')) === 16 && !tooHardYet(person({ weight_kg: 130 }), { name: 'Pull-Ups' }))
+  const heavyNovice = person({ training_experience: 'novice', weight_kg: 98 })
+  check('a heavy novice meets the lowering half of one in his third block; a logged one is his at once', tooHardYet(heavyNovice, { name: 'Pull-Up Negatives' }, 1) && !tooHardYet(heavyNovice, { name: 'Pull-Up Negatives' }, 2) && !tooHardYet({ ...heavyNovice, proven_moves: ['Pull-Up Negatives'] }, { name: 'Pull-Up Negatives' }) && !tooHardYet({ ...DAN, proven_moves: ['Pull-Ups'] }, { name: 'Pull-Ups' }))
+  // THE EXPLOSIVE PUSH-UP is past every rung.
+  check('no plyo push-up for anyone on the ladder, or from a BMI of 35; a lean trained man may', tooHardYet(heavyNovice, { name: 'Plyo Push-Ups' }, 3) && tooHardYet(person({ weight_kg: 115 }), { name: 'Plyo Push-Ups' }) && !tooHardYet(FIT, { name: 'Plyo Push-Ups' }))
+}
+
+console.log('\n2e. One thing gets harder at a time')
+{
+  const LADDER = ['Wall Push-Ups', 'Incline Push-Ups', 'Knee Push-Ups', 'Push-Ups'], FISTS = ['Wall Push-Ups (Fists)', 'Incline Push-Ups (Fists)', 'Push-Ups (Fists)']
+  const people: [string, UserProfile, string[]][] = [
+    ['beginner man', BEN, LADDER], ['beginner woman', NIA, LADDER], ['beginner of 62', { ...BEN, age: 62 } as UserProfile, LADDER], ['130 kg beginner', DAN, LADDER], ['98 kg novice', person({ training_experience: 'novice', weight_kg: 98, equipment_access: 'bodyweight', training_days: THREE }), LADDER],
+    ...(['beginner', 'novice', 'intermediate', 'advanced'] as const).map(l => [`${l} with sore wrists`, person({ training_experience: l, equipment_access: 'bodyweight', injuries: ['wrists'], training_days: THREE }), FISTS] as [string, UserProfile, string[]]),
+  ]
+  for (const [label, p, ladder] of people) {
+    // The hardest rung each loading week, and its reps.
+    const steps = build(p, `ladder|${label}`).filter(w => !w.is_deload).map(w => {
+      const mine = rows([w]).filter(r => ladder.includes(r.e.name)).map(r => ({ i: ladder.indexOf(r.e.name), low: parseInt(r.e.reps) }))
+      const top = Math.max(...mine.map(x => x.i))
+      return { w: w.week_number, i: top, low: Math.max(...mine.filter(x => x.i === top).map(x => x.low)) }
+    })
+    const down = steps.filter((x, k) => k > 0 && x.i < steps[k - 1].i)
+    const both = steps.filter((x, k) => k > 0 && x.i > steps[k - 1].i && x.low >= steps[k - 1].low)
+    const stuck = steps.filter((x, k) => k >= 5 && steps.slice(k - 5, k).every(y => y.i === x.i) && x.low <= steps[k - 5].low)
+    check(`${label}: never down a rung, reps start low on a new one, never six loading weeks with neither moving`, steps.length === 12 && down.length + both.length + stuck.length === 0, steps.map(x => `${x.w}:${x.i}x${x.low}`))
+  }
+  check('the floor push-up starts at six, a rung kept starts two higher, and nothing passes twenty', ladderReps(BEN, 'Push-Ups', 2, 1) === '6-8' && ladderReps(BEN, 'Push-Ups', 3, 1) === '8-10' && ladderReps(NIA, 'Knee Push-Ups', 1, 3) === '12-14' && ladderReps(NIA, 'Knee Push-Ups', 3, 3) === '16-18' && ladderReps(FIT, 'Push-Ups', 2, 1) === null)
+}
+
+console.log('\n2f. A circuit starts where the lifting does')
+{
+  const big = person({ weight_kg: 130, training_experience: 'beginner', equipment_access: 'bodyweight', enjoyed_training: ['circuits', 'hiit'] })
+  const m = build(big, 'big-circuits')
+  const st = m.flatMap(w => w.days.flatMap(d => [d.recommendedCardio, d.plannedActivity].flatMap(c => (c?.format?.stations ?? []).map(n => ({ n, b: (w.block_number ?? 1) - 1, w: w.week_number })))))
+  check('130 kg beginner: no station is a version his lifting has not reached', st.length > 40 && !st.some(x => stationBeyondHim(x.n, big, x.b)) && st.some(x => x.n === 'Wall Push-Ups'), st.filter(x => stationBeyondHim(x.n, big, x.b)).slice(0, 4))
+  check('...and every format still has three stations or more', m.every(w => w.days.every(d => [d.recommendedCardio, d.plannedActivity].every(c => !c?.format || c.format.stations.length >= 3))))
+}
+
 // ---------------------------------------------------------------------------
 console.log('\n3. Hard cardio in loading weeks, never only in the lighter one')
 {
@@ -238,21 +324,21 @@ console.log('\n3. Hard cardio in loading weeks, never only in the lighter one')
   const hardDays = (w: MesocycleWeek) => w.days.filter(d => isHeavyLegDay(d, !!w.is_deload) || cardioOf(d).some(c => (c.targetRpe ?? 0) >= HARD_SESSION_RPE)).map(d => d.day)
   check('...and no week passes three hard days, or puts two in a row that his leg days did not', leo.every(w => hardDays(w).length <= 3 && hardDays(w).length === w.days.filter(d => isHeavyLegDay(d, !!w.is_deload)).length))
   const wk2 = leo[1], host = wk2.days.find(d => d.recommendedCardio && (d.recommendedCardio.targetRpe ?? 0) >= 7)
-  check('the rounds sit on a leg day as a session of their own, and the cardio day is named for what it is', !!host && isHeavyLegDay(host) && host.recommendedCardio!.timing === 'independent_session' && /rounds of \d+s hard/.test(host.recommendedCardio!.activity) && wk2.days.every(d => d.plannedActivity == null || d.focus === d.plannedActivity.activity))
+  check('the rounds sit on a leg day as its finisher, and the cardio day is named for what it is', !!host && isHeavyLegDay(host) && host.recommendedCardio!.timing === 'post_session' && !host.recommendedCardio!.is_filler && /rounds of \d+s hard/.test(host.recommendedCardio!.activity) && wk2.days.every(d => d.plannedActivity == null || d.focus === d.plannedActivity.activity))
   const lossy: string[] = []
   for (const goal of ['fat_loss', 'conditioning', 'hypertrophy']) for (const n of [1, 2, 3]) for (const lvl of ['beginner', 'advanced']) {
     const m = build(person({ fitness_goal: goal, cardio_days_per_week: n, conditioning_preference: 'love', training_experience: lvl, training_days: on('Monday', 'Tuesday', 'Wednesday', 'Friday', 'Saturday') }), `c|${goal}${n}${lvl}`)
-    if (m.some(w => w.is_deload && hardCardio(w).length > 0) || !m.some(w => !w.is_deload && hardCardio(w).length > 0)) lossy.push(`${goal} ${n} ${lvl}`)
+    if (m.length !== 16 || !m.every(w => (hardCardio(w).length > 0) === !w.is_deload)) lossy.push(`${goal} ${n} ${lvl}`)
   }
-  check('eighteen more people with one to three cardio days: the same', lossy.length === 0, lossy)
+  check('eighteen more people with one to three cardio days: the same, in every one of their weeks', lossy.length === 0, lossy)
   // Two hard classes a week: the sport is the hard work, nothing is stacked on the legs.
-  const legs = (day: string): WorkoutDay => ({ day, focus: 'Legs', exercises: [{ name: 'Barbell Squats', sets: 4, reps: '8-10', tier: 'tier_1_primary' } as unknown as Exercise], is_scheduled: true }) as WorkoutDay
+  const legs = (day: string): WorkoutDay => ({ day, focus: 'Legs', exercises: [{ name: 'Barbell Squats', sets: 4, reps: '8-10', rest: '90s', tier: 'tier_1_primary' } as unknown as Exercise], is_scheduled: true }) as WorkoutDay
   const ints = { day: 'Tuesday', focus: 'Cardio intervals', exercises: [], is_scheduled: true, plannedActivity: { activity: 'Cardio intervals', duration: 20, targetRpe: 8, rounds: { rounds: 8, workSeconds: 30, restSeconds: 60 }, reason: '' } } as unknown as WorkoutDay
   const week = [legs('Monday'), ints, legs('Thursday')]
-  const kept = (acts: UserProfile['concurrent_activities'], deload = false) => withIntervalsKept(week, withinHardDayBudget(week, acts, deload), acts, deload).filter(d => (d.recommendedCardio?.targetRpe ?? 0) >= 7).length
+  const kept = (acts: UserProfile['concurrent_activities'], deload = false) => withIntervalsKept(week, withinHardDayBudget(week, acts, deload), acts, deload, 60 * 60).filter(d => (d.recommendedCardio?.targetRpe ?? 0) >= 7).length
   const cls = (...days: string[]) => [{ name: 'Boxing', intensity: 0.8, days, timeOfDay: 'evening' }] as unknown as UserProfile['concurrent_activities']
   check('stacked on the legs with no sport; never with two hard classes, never in a deload, never on a class day', kept([]) === 1 && kept(cls('Wednesday', 'Saturday')) === 0 && kept([], true) === 0 && hardSportDays(cls('Monday')).size === 1
-    && withIntervalsKept(week, withinHardDayBudget(week, cls('Monday')), cls('Monday')).find(d => d.day === 'Monday')!.recommendedCardio === undefined)
+    && withIntervalsKept(week, withinHardDayBudget(week, cls('Monday')), cls('Monday'), false, 60 * 60).find(d => d.day === 'Monday')!.recommendedCardio === undefined)
 }
 
 {
@@ -260,11 +346,37 @@ console.log('\n3. Hard cardio in loading weeks, never only in the lighter one')
   // 9,216-plan score run: a 90-120 minute leg day had come down to 40 minutes, and four conditioning days became five).
   const p = person({ fitness_goal: 'fat_loss', conditioning_preference: 'love', training_experience: 'advanced', equipment_access: 'bodyweight', session_duration_preference: '90+', training_days: on('Monday', 'Tuesday', 'Thursday', 'Friday') })
   const w = build(p, 'long-leg-day')[1]
-  const host = w.days.find(d => d.recommendedCardio?.timing === 'independent_session' && (d.recommendedCardio.targetRpe ?? 0) >= 7)
+  const host = w.days.find(d => d.exercises.length > 0 && isHeavyLegDay(d) && (d.recommendedCardio?.targetRpe ?? 0) >= 7)
   check('fixture: the rounds moved onto a leg day', !!host && isHeavyLegDay(host), w.days.map(d => [d.day, d.recommendedCardio?.activity]))
   check('...which keeps its optional mobility and reaches the ninety minutes asked for', !!host?.mobilityFiller?.is_filler && estimateDaySeconds(host!) >= 90 * 60 * 0.95, host && [host.mobilityFiller, Math.round(estimateDaySeconds(host) / 60)])
   const required = w.days.filter(d => d.exercises.length > 0 && d.recommendedCardio && !d.recommendedCardio.is_filler)
   check('...and the training days still ask for two conditioning sessions, not three', required.length <= 2, required.map(d => [d.day, d.recommendedCardio!.activity]))
+}
+
+console.log('\n3a. The day\'s required work stays inside the time asked for')
+{
+  // Everything the day REQUIRES: the lifting, its finisher, and any session set apart that is not optional.
+  const CAP: Record<string, number> = { '20-30': 30, '30-45': 45, '45-60': 60, '60-90': 90 }
+  const required = (d: WorkoutDay) => dayLengthParts(d).workMinutes + (d.recommendedCardio?.is_filler ? 0 : dayLengthParts(d).separateMinutes)
+  const seen = { finisher: 0, optional: 0 }, over: string[] = []
+  for (const len of Object.keys(CAP)) for (const lvl of ['beginner', 'intermediate']) for (const n of [4, 5]) for (const injuries of [[], ['lower_back']]) {
+    const m = build(person({ fitness_goal: 'fat_loss', cardio_days_per_week: 2, session_duration_preference: len, training_experience: lvl, injuries, training_days: n === 5 ? on('Monday', 'Tuesday', 'Wednesday', 'Friday', 'Saturday') : FOUR }), `cap|${len}|${lvl}|${n}|${injuries}`)
+    for (const w of m) for (const d of w.days) {
+      const c = d.recommendedCardio
+      if (d.exercises.length === 0 || !c || (c.targetRpe ?? 0) < 7) continue
+      seen[c.is_filler ? 'optional' : 'finisher']++
+      if (required(d) > CAP[len] + 1) over.push(`${len} ${lvl} w${w.week_number} ${d.day} ${required(d)}`)
+      if (c.is_filler && !/^Optional/.test(c.reason)) over.push(`unlabelled ${c.reason}`)
+    }
+  }
+  check(`hard rounds on a lifting day fit the time asked for, at every length, or are optional and say so (${seen.finisher} finishers, ${seen.optional} optional)`, seen.finisher > 50 && seen.optional > 50 && over.length === 0, over.slice(0, 5))
+  // 20 to 30 minutes is the whole day, whatever the cardio: his HIIT, the goal's own conditioning, a steady block.
+  const short: string[] = []; let apart = 0
+  for (const goal of ['fat_loss', 'conditioning', 'functional']) for (const enjoyed_training of [[], ['hiit']]) for (const health_conditions of [[], ['high_blood_pressure']]) for (const nd of [on('Monday', 'Thursday'), FOUR]) {
+    const m = build(person({ fitness_goal: goal, enjoyed_training, health_conditions, session_duration_preference: '20-30', conditioning_preference: 'love', training_days: nd }), `short|${goal}|${enjoyed_training}|${health_conditions}|${nd.filter(d => d.available).length}`)
+    for (const w of m) for (const d of w.days) { if (d.exercises.length === 0) continue; if (d.recommendedCardio && dayLengthParts(d).separateMinutes > 0) apart++; if (required(d) > 31) short.push(`${goal} w${w.week_number} ${d.day} ${required(d)}`) }
+  }
+  check(`a 20-30 minute day never asks for more than thirty (${apart} days carry something set apart, all optional)`, apart > 20 && short.length === 0, short.slice(0, 5))
 }
 
 console.log('\n3b. A new runner\'s ladder stands alone')
@@ -279,12 +391,112 @@ console.log('\n3b. A new runner\'s ladder stands alone')
 console.log('\n3c. Seven chosen days are six and a rest day')
 {
   const seven = person({ training_days: on(...ALL) })
-  for (const [label, p, rest] of [['no sport', seven, 'Sunday'], ['a Sunday match', { ...seven, recovery_capacity: 'high', concurrent_activities: [{ name: 'Football', intensity: 0.8, days: ['Sunday'], timeOfDay: 'morning' }] } as unknown as UserProfile, 'Wednesday'], ['two cardio days', person({ training_days: on(...ALL), cardio_days_per_week: 2 }), 'Sunday'], ['low goal: full-body beginner', person({ training_days: on(...ALL), training_experience: 'beginner' }), 'Sunday']] as [string, UserProfile, string][]) {
+  for (const [label, p, rest] of [['no sport', seven, 'Sunday'], ['a Sunday match', { ...seven, recovery_capacity: 'high', concurrent_activities: [{ name: 'Football', intensity: 0.8, days: ['Sunday'], timeOfDay: 'morning' }] } as unknown as UserProfile, 'Wednesday'], ['two cardio days', person({ training_days: on(...ALL), cardio_days_per_week: 2 }), 'Sunday'], ['low goal: full-body beginner', person({ training_days: on(...ALL), training_experience: 'beginner' }), 'Sunday'], ['low recovery with three cardio days', person({ training_days: on(...ALL), recovery_capacity: 'low', cardio_days_per_week: 3 }), 'Sunday']] as [string, UserProfile, string][]) {
     const m = build(p, `seven|${label}`)
     const trained = (w: MesocycleWeek) => w.days.filter(d => d.exercises.length > 0 || d.plannedActivity).map(d => d.day)
     check(`${label}: six sessions in every week and ${rest} rests, the day the screen names`, restDayForSeven(p) === rest && m.length === 16 && m.every(w => trained(w).length === 6 && !trained(w).includes(rest)), m.map(w => trained(w).length))
   }
   check('six chosen days are left alone, a runner\'s own rest day stands, and low recovery keeps its four', restDayForSeven(person({ training_days: on(...ALL.slice(0, 6)) })) === null && restDayForSeven(person({ training_days: on(...ALL), running_goal: '5k' })) === null && daysDroppedForRecovery(person({ training_days: on(...ALL), recovery_capacity: 'low' })).length === 3)
+}
+
+// THE ROADS A PLAN GOES THROUGH AFTER IT IS MADE (the independent review, 25 Dec 2026).
+async function otherRoads() {
+  console.log('\n5. The training base reaches every road')
+  const AT = '2026-09-07T08:00:00.000Z', TODAY = '2026-11-02'
+  const context = (trainingBaseWeeks?: number) => ({ isProtected: () => false, constraints: NO_ACTIVE_ADAPTATIONS, constrainedUntil: null, calendar: { planCreatedAt: AT, today: TODAY, moves: [] }, trainingBaseWeeks }) as unknown as PlanEditContext
+  const intervals = (m: MesocycleWeek[], from: number) => rows(m).filter(r => r.w.week_number >= from && r.x?.prescription_type === 'intervals').length
+  const mute = async <T>(fn: () => Promise<T>): Promise<T> => { const w = console.warn, l = console.log; console.warn = () => {}; console.log = () => {}; try { return await fn() } finally { console.warn = w; console.log = l } }
+  const IVY = person({ id: 'ivy', fitness_goal: 'conditioning', conditioning_preference: 'love', health_conditions: ['high_blood_pressure'], training_days: on('Monday', 'Tuesday', 'Wednesday', 'Friday', 'Saturday') })
+  const easy = build(IVY, 'ivy'), based = build({ ...IVY, training_base_weeks: 6 }, 'ivy')
+  check('fixture: the same person holds timed intervals with a base and none without', intervals(easy, 1) === 0 && intervals(based, 9) > 5, [intervals(easy, 1), intervals(based, 9)])
+  const rebuilt = async (from: MesocycleWeek[], weeks?: number) => (await mute(() => rebuildFromCurrentWeek({ ...IVY, session_duration_preference: '60-90' }, [], from, 9, context(weeks), { seedKey: 'z' }))).mesocycle!
+  const earned = await rebuilt(easy, 6), kept = await rebuilt(based, 6), early = await rebuilt(based, 1)
+  check('a rebuild after four logged weeks brings the intervals in and keeps them, with no stand-in for "health"', intervals(earned, 9) > 5 && intervals(kept, 9) > 5 && !rows(kept).some(r => r.e.stands_in_for?.reason === 'health'), [intervals(earned, 9), intervals(kept, 9)])
+  check('...and one before them still takes the intervals out', intervals(early, 9) === 0, intervals(early, 9))
+  const repeat = (w: MesocycleWeek[], p: UserProfile, weeks?: number) => mute(() => holdHardStops(w, wn => wn >= 7, { profile: p, exclusions: [], context: context(weeks), planCreatedAt: AT, today: TODAY, liveWeek: 7 }))
+  check('repeating a block reads the base too', intervals(await repeat(based, IVY, 6), 9) === intervals(based, 9) && intervals(await repeat(based, IVY, 0), 9) === 0)
+  const heavy = build(person({ id: 'heavy' }), 'heavy')
+  const under = (m: MesocycleWeek[]) => rows(m).filter(r => r.w.week_number >= 7 && work(r) && (/^[1-5]-/.test(r.e.reps) || /RPE (8-)?(9|10)/.test(r.e.intensity ?? ''))).length
+  const mild = await repeat(heavy, person({ id: 'heavy', health_conditions: ['heart_condition'] }))
+  check('a block repeated from before the tick holds no set under six and none above RPE 8', under(heavy) > 0 && under(mild) === 0 && rows(mild).filter(r => r.w.week_number >= 7).length > 50, [under(heavy), under(mild)])
+  {
+    const heavyWeek = heavy.find(w => rows([w]).some(r => /Barbell Bench Press/.test(r.e.name) && /^[1-5]-/.test(r.e.reps)))
+    const slot = heavyWeek && rows([heavyWeek]).find(r => /Barbell Bench Press/.test(r.e.name))
+    const ill = person({ id: 'heavy', health_conditions: ['heart_condition'] })
+    const to = getExerciseEntry('Incline Barbell Bench Press')!
+    const swapped = slot && await mute(() => swapExerciseInMesocycle({ mesocycle: heavy, profile: ill, currentWeekNumber: slot.w.week_number, dayName: slot.d.day, exIndex: slot.d.exercises.indexOf(slot.e), newExercise: to, scope: 'today' }))
+    const now = swapped?.[slot!.w.week_number - 1].days.find(d => d.day === slot!.d.day)?.exercises.find(e => e.name === to.name)
+    check('a swap into a heavy slot with a tick starts at six reps or more', !!now && parseInt(now.reps) >= 6, now?.reps ?? 'no heavy slot found')
+  }
+  {
+    // A jump he swapped in BEFORE the tick, on a session he placed himself.
+    const placed = build(person({ id: 'pl' }), 'placed').map(w => (w.week_number === 10 ? { ...w, days: w.days.map((d, i) => (i === 0 ? { ...d, added_session: true, exercises: d.exercises.map((e, k) => (k === 0 ? { ...e, name: 'Box Jumps', swapped_for: e.name } : e)) } : d)) } : w)) as MesocycleWeek[]
+    const now = person({ id: 'pl', health_conditions: ['heart_condition'] })
+    const go = (before?: UserProfile) => mute(() => rebuildFromCurrentWeek(now, [], placed, 9, context(), { seedKey: 'pl', before }))
+    const has = (r: { mesocycle?: MesocycleWeek[] }) => rows(r.mesocycle!.filter(w => w.week_number === 10)).some(x => x.e.name === 'Box Jumps')
+    check('a jump he chose before the tick is asked again on a session he placed; one chosen after it stays', !has(await go(person({ id: 'pl' }))) && has(await go(now)))
+  }
+  {
+    const HAL = person({ running_goal: 'half', running_base_minutes: 45, age: 35 })
+    const hardRuns = (over: object) => build({ ...HAL, ...over } as UserProfile, 'hal').flatMap(w => w.days.filter(d => (d.plannedActivity?.targetRpe ?? 0) >= 6))
+    const minutes = (over: object) => build({ ...HAL, ...over } as UserProfile, 'hal').flatMap(w => w.days.filter(d => d.plannedActivity)).reduce((n, d) => n + d.plannedActivity!.duration, 0)
+    check('a half-marathon runner with a heart condition runs Easy until there is a base, the same minutes', hardRuns({}).length > 8 && hardRuns({ health_conditions: ['heart_condition'] }).length === 0 && hardRuns({ health_conditions: ['heart_condition'], training_base_weeks: 4 }).length > 8 && Math.abs(minutes({}) - minutes({ health_conditions: ['heart_condition'] })) <= 5)
+  }
+  {
+    // THE COACH READS THE SAME ANSWER: what one read found is there for every reader of that person, profile untouched.
+    const who = person({ id: 'known-1', training_experience: 'advanced', recovery_capacity: 'high', health_conditions: ['high_blood_pressure'], cardio_days_per_week: 2, concurrent_activities: [{ name: 'Muay Thai', intensity: 0.8, days: ['Tuesday'], timeOfDay: 'evening' }] })
+    const shape = ALL.map(day => ({ day, kind: day === 'Monday' ? 'upper' : 'rest', hard: false })) as Parameters<typeof conditioningWeekFor>[1]
+    const before = conditioningWeekFor(who, shape)
+    check('before a base the coach gives the true reason, not that he is new or slow to recover', easyCardioOnly(who) && /few steady weeks/.test(before.noHardBecause ?? '') && !/new to this/.test(before.noHardBecause ?? ''), before.noHardBecause)
+    check('...and the cardio-days answer says easy to START with', /all easy to start with/.test(cardioDaysAnswerLines(who, 'how many cardio days should I do?').join(' ')))
+    noteTrainingHistory('known-1', { baseWeeks: 5, provenMoves: ['Pull-Ups'] })
+    check('once his logged weeks are read, the coach and the plan both offer the harder session again', !easyCardioOnly(who) && conditioningWeekFor(who, shape).sessions.some(x => x.kind === 'hard') && recommendCardioDays(who).intervalsAllowed && provenMovesOf(who).includes('Pull-Ups') && !easyCardioOnly({ ...who, id: 'known-2', health_conditions: [] }) && easyCardioOnly({ ...who, id: 'known-2' }))
+  }
+
+  console.log('\n6. What he names goes in (his 28 Nov 2026 hard stops)')
+  {
+    const kind = async (p: UserProfile, moves: string[], k = 'functional', week = 14) => {
+      const m = build({ ...p, training_days: FOUR }, `kind|${p.id}`)
+      const day = m[week - 1].days.find(d => d.exercises.length > 0)!.day
+      const r = await mute(() => planSessionKindToday({ mesocycle: m, profile: p, weekNumber: week, dayName: day, kind: k as never, moves, exclusions: [], planCreatedAt: AT, loggedSets: 0 }))
+      return r.ok ? { asked: r.offer.asked, advice: r.offer.advice } : { asked: [], advice: [r.refusal] }
+    }
+    const big = await kind(person({ id: 'k1', training_experience: 'advanced', weight_kg: 115 }), ['pull-ups', 'bulgarian split squats', 'push-ups', 'walking lunges'])
+    check('an advanced man of 115 kg gets the pull-ups, split squats, push-ups and lunges he names, with nothing said', big.asked.length === 4 && big.asked.every(a => 'included' in a && !!a.included) && big.advice.length === 0, big)
+    const ill = await kind(person({ id: 'k2', training_experience: 'advanced', health_conditions: ['high_blood_pressure'] }), ['box jumps'])
+    check('box jumps with a health tick go in, with the true reason and never "above your level"', ill.asked.every(a => !!a.included) && ill.advice.some(a => /health condition on your profile/.test(a)) && !JSON.stringify(ill).includes('above the level'), ill)
+    const bar = await kind(person({ id: 'k3', gender: 'female', weight_kg: 52, height_cm: 162, training_experience: 'beginner' }), ['barbell bench press'], 'functional', 2)
+    check('a 52 kg beginner\'s bench press goes in and is told what the empty bar weighs', bar.asked.every(a => !!a.included) && bar.advice.some(a => /empty bar, 20 kg/.test(a)), bar)
+    const cardio = await kind(person({ id: 'k4', health_conditions: ['diabetes'] }), ['treadmill intervals'], 'cardio')
+    check('intervals before a base go in and are told to stay at talking pace', cardio.asked.every(a => !!a.included) && cardio.advice.some(a => /still talk/.test(a)), cardio)
+    const knee = await kind(person({ id: 'k5', injuries: ['knees'] }), ['walking lunges'])
+    check('a move his injuries rule out is still refused, for that reason', knee.asked.every(a => !a.included && /injury/.test(a.reason ?? '')), knee)
+  }
+  {
+    // His swap to a floor push-up, through a change of goal.
+    const start = build({ ...BEN, id: 'swap-1' } as UserProfile, 'swap-1')
+    const mine = start.map(w => ({ ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (w.week_number >= 2 && w.week_number <= 4 && /^(Incline|Knee) Push-Ups$/.test(e.name) ? { ...e, name: 'Push-Ups', swapped_for: e.name } : e)) })) })) as MesocycleWeek[]
+    const count = (m: MesocycleWeek[]) => rows(m).filter(r => r.w.week_number >= 2 && r.w.week_number <= 4 && r.e.name === 'Push-Ups').length
+    const after = (await mute(() => rebuildFromCurrentWeek({ ...BEN, id: 'swap-1', fitness_goal: 'fat_loss' } as UserProfile, [], mine, 2, context(), { seedKey: 'g', keep: false }))).mesocycle!
+    check('a beginner\'s own swap to the floor push-up survives a change of goal', count(mine) >= 3 && count(after) >= 3, [count(mine), count(after)])
+    const banned = (await mute(() => rebuildFromCurrentWeek({ ...BEN, id: 'swap-1', fitness_goal: 'fat_loss' } as UserProfile, ['Push-Ups'], mine, 2, context(), { seedKey: 'g', keep: false }))).mesocycle!
+    check('...and never past a ban', count(banned) === 0)
+  }
+  {
+    const named = (q: string) => { const r = resolveExerciseName(q, []); return r.resolution === 'resolved' ? r.exerciseName : r.resolution }
+    const say = ['incline push-up', 'incline push up', 'incline pushup', 'wall push-up', 'knee push ups', 'raised hands pike']
+    check('a move said in the singular or run together is that move, never "which one?"', named(say[0]) === 'Incline Push-Ups' && named(say[1]) === 'Incline Push-Ups' && named(say[2]) === 'Incline Push-Ups' && named(say[3]) === 'Wall Push-Ups' && named(say[4]) === 'Knee Push-Ups', say.map(named))
+    const add = resolveAdditionAnywhere('incline push-up', FIT, [], TODAY)
+    check('...when adding one too', !!add && 'entry' in add && add.entry.name === 'Incline Push-Ups')
+    const plural = getConstrainedPool(FIT).length > 0 && ['Romanian Deadlifts', 'Air Squat', 'Goblet Squats'].every(n => entryByPlainName(n.toUpperCase())?.name === n)
+    check('...and a full name still finds itself', plural)
+  }
+  {
+    const sore = build(person({ training_experience: 'beginner', equipment_access: 'bodyweight', injuries: ['shoulders'], training_days: THREE }), 'squeeze')
+    const words = rows(sore).filter(r => r.e.name === LAST_PUSH).map(r => r.e.load_guidance ?? '')
+    check('a still hold with no weight is never told to pick a weight, count reps or slow a tempo', words.length > 0 && words.every(t => /Hold still/.test(t) && !/weight|reps?\b|tempo/i.test(t)), words[0])
+  }
+  check('every person in this file got a whole sixteen-week plan', unbuilt.length === 0, unbuilt)
 }
 
 // The swap road prices its later weeks by the same step (mesocycle-edit.ts ownHistory).
@@ -305,7 +517,7 @@ async function swapRoad() {
   }
   check(`no swapped-in bar lift jumps a week (${steps} steps)`, steps >= 4 && over.length === 0, over)
 }
-swapRoad().then(() => {
+swapRoad().then(otherRoads).then(() => {
   console.log(`\n${ran} checks ran, ${failures} failed`)
   if (failures > 0) process.exit(1)
 })

@@ -2685,10 +2685,7 @@ export function prescribeLoad(
     // Never BELOW the week before for the rounding alone: where the nearest plate to the estimate is the week before's,
     // that week holds (a real drop of the estimate, a plate or more, still comes down).
     const prevPlate = options.unverifiedPreviousLoadingWeekKg != null ? roundToPlate(options.unverifiedPreviousLoadingWeekKg, mode) : null
-    // (...unless a step down is over a quarter of a light weight: a 3.6 kg estimate held at 2 for sixteen weeks is not a
-    // hold, it is nearly half the lift gone. The nearest plate stands there, a few hundred grams past the estimate.)
-    const downPlate = roundDownToPlate(estimate, mode)
-    const arrivedDown = downPlate < estimate * 0.75 ? roundToPlate(estimate, mode) : downPlate
+    const arrivedDown = roundDownToPlate(estimate, mode)
     rounded = backstopBinds ? roundDownToPlate(estimate, mode)
       : rampArrived ? (prevPlate != null && arrivedDown < prevPlate && roundToPlate(estimate, mode) >= prevPlate ? prevPlate : arrivedDown)
       : roundToPlate(estimate, mode)

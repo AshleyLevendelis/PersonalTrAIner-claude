@@ -786,31 +786,36 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
   check(`a block carry the cap binds is held and rounded down (Cable Woodchops block starts: ${firsts.join(', ')})`, firsts.length >= 2 && held.length === firsts.length, firsts)
 }
 
-// THE BAN'S BLOCK CROSSING UNDER THE CAP, ROUNDED DOWN AND HELD. A grid beginner (20% backstop) whose squat's replacement
-// crosses into a block where the carried weight stands past the cap (found by search: 5 of 108 crossings bind, 18 Dec 2026).
+// THE BAN'S BLOCK CROSSING UNDER THE CAP, ROUNDED DOWN AND HELD. Beginners (20% backstop) whose squat's replacement crosses
+// into a block where the carried weight stands past the cap: rare (5 of 108 crossings, 18 Dec 2026), so the people are walked until
+// one binds rather than one name being pinned to what a plan happened to hold (a light goblet's price moved on 25 Dec).
 {
-  const lp = buildProfile(generateAllCombinations().find(c => comboKey(c) === 'full_gym|none|30-45|functional|beginner|hypertrophy|low|love')!)
-  const lplan = gen('ban-search', lp)
   const { banExerciseFromMesocycle } = await import('../src/lib/mesocycle-edit')
   const bannedL = 'Barbell Squats'
-  console.log = () => {}; console.warn = () => {}
-  let lb: MesocycleWeek[] = lplan
-  try { lb = await banExerciseFromMesocycle({ mesocycle: lplan, profile: { ...lp, id: undefined } as unknown as UserProfile, bannedName: bannedL, exclusions: [bannedL] } as Parameters<typeof banExerciseFromMesocycle>[0]) } finally { console.log = realLog; console.warn = realWarn }
-  const rowsL: Row[] = []
-  for (const w of lb) {
-    if (w.is_deload || w.isCalibrationWeek) continue
-    for (const d of w.days) d.exercises.forEach((e, i) => { if (e.suggested_load_kg != null && lplan.find(x => x.week_number === w.week_number)?.days.find(x => x.day === d.day)?.exercises[i]?.name === bannedL) rowsL.push({ week: w.week_number, block: w.block_number ?? 1, ex: e }) })
-  }
   const overL: string[] = [], crossings: string[] = []
-  for (let i = 1; i < rowsL.length; i++) {
-    const a = rowsL[i - 1], b = rowsL[i], entry = getExerciseEntry(b.ex.name)!
-    if (a.block === b.block || a.ex.name !== b.ex.name) continue
-    const est = prescribeLoad(entry, lp, { targetRpeLabel: b.ex.intensity, repRangeLabel: b.ex.reps, sets: b.ex.sets, isFirstBlock: false }).starting_weight_kg!
-    const cap = Math.max(est * 1.2, getEquipmentFloorKg(entry))
-    if (b.ex.suggested_load_kg! > cap + 1e-9) overL.push(`w${b.week} ${b.ex.name} ${b.ex.suggested_load_kg} > ${cap.toFixed(2)}`)
-    crossings.push(`w${b.week} ${b.ex.name} ${b.ex.suggested_load_kg}x${b.ex.reps} ${b.ex.load_hold} (cap ${cap.toFixed(2)})`)
+  const people = generateAllCombinations().filter(c => /^(full_gym|home_gym)\|none\|.*\|beginner\|hypertrophy\|/.test(comboKey(c)))
+  for (const c of people) {
+    if (crossings.some(x => x.includes(' ceiling '))) break
+    const lp = buildProfile(c)
+    const lplan = gen('ban-search', lp)
+    console.log = () => {}; console.warn = () => {}
+    let lb: MesocycleWeek[] = lplan
+    try { lb = await banExerciseFromMesocycle({ mesocycle: lplan, profile: { ...lp, id: undefined } as unknown as UserProfile, bannedName: bannedL, exclusions: [bannedL] } as Parameters<typeof banExerciseFromMesocycle>[0]) } finally { console.log = realLog; console.warn = realWarn }
+    const rowsL: Row[] = []
+    for (const w of lb) {
+      if (w.is_deload || w.isCalibrationWeek) continue
+      for (const d of w.days) d.exercises.forEach((e, i) => { if (e.suggested_load_kg != null && lplan.find(x => x.week_number === w.week_number)?.days.find(x => x.day === d.day)?.exercises[i]?.name === bannedL) rowsL.push({ week: w.week_number, block: w.block_number ?? 1, ex: e }) })
+    }
+    for (let i = 1; i < rowsL.length; i++) {
+      const a = rowsL[i - 1], b = rowsL[i], entry = getExerciseEntry(b.ex.name)!
+      if (a.block === b.block || a.ex.name !== b.ex.name) continue
+      const est = prescribeLoad(entry, lp, { targetRpeLabel: b.ex.intensity, repRangeLabel: b.ex.reps, sets: b.ex.sets, isFirstBlock: false }).starting_weight_kg!
+      const cap = Math.max(est * 1.2, getEquipmentFloorKg(entry))
+      if (b.ex.suggested_load_kg! > cap + 1e-9) overL.push(`w${b.week} ${b.ex.name} ${b.ex.suggested_load_kg} > ${cap.toFixed(2)}`)
+      crossings.push(`w${b.week} ${b.ex.name} ${b.ex.suggested_load_kg}x${b.ex.reps} ${b.ex.load_hold} (cap ${cap.toFixed(2)})`)
+    }
   }
-  check(`the ban's block crossing: never past the cap, rounded DOWN (${crossings.join('; ')})`, crossings.length >= 1 && overL.length === 0, overL.slice(0, 4))
+  check(`the ban's block crossing: never past the cap, rounded DOWN (${crossings.length} crossings: ${crossings.slice(-3).join('; ')})`, crossings.length >= 1 && overL.length === 0, overL.slice(0, 4))
   check('...and a crossing the cap binds is held', crossings.some(c => c.includes(' ceiling ')), crossings)
 }
 
@@ -961,13 +966,13 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
 }
 
 // A HOLDING LIFTER AT THE ESTIMATE BUYS NO REP (heldAtEstimate's second half: a week with no 'ceiling' mark of its own,
-// the weight at or over a fresh estimate, the same as the week before). A grid novice with a health condition whose
-// compounds reach the estimate (measured 25 Dec 2026; the beginner here before starts lighter now and never reaches it).
+// the weight at or over a fresh estimate, the same as the week before). A grid novice with a health condition, found by
+// switching that half off and scanning 256 of them: hers is the hip thrust that then buys reps in weeks 14 and 15.
 // Compounds only: a held isolation move buys reps by the lead's 19 Dec decision (repsFirstWhenHeld).
 {
-  const hp = { ...buildProfile(generateAllCombinations().find(c => comboKey(c) === 'full_gym|none|60-90|hybrid|novice|functional|low|tolerate')!), health_conditions: ['high_blood_pressure'] } as UserProfile
+  const hp = { ...buildProfile(generateAllCombinations().find(c => comboKey(c) === 'full_gym|none|45-60|bodybuilding|novice|fat_loss|moderate|tolerate')!), health_conditions: ['high_blood_pressure'] } as UserProfile
   const plan = gen('weekly-progression|holding-repeat', hp)
-  let atEst = 0
+  let atEst = 0, unmarked = 0
   const bought: string[] = []
   for (const w of plan) {
     if (w.is_deload || w.isCalibrationWeek) continue
@@ -978,15 +983,19 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
       const est = prescribeLoad(entry, hp, { targetRpeLabel: ex.intensity, repRangeLabel: ex.reps, sets: ex.sets, isFirstBlock: (w.block_number ?? 1) === 1 }).starting_weight_kg
       if (est == null || ex.suggested_load_kg < est) continue
       atEst++
+      if (ex.load_hold !== 'ceiling') unmarked++
       if (ex.rep_bump === 'bought') bought.push(`w${w.week_number} ${ex.name} ${ex.suggested_load_kg}x${ex.reps} (est ${est})`)
     }
   }
-  check(`a holding lifter at the estimate buys no rep (${atEst} rows at it)`, atEst >= 5 && bought.length === 0, bought.slice(0, 4))
+  check(`a holding lifter at the estimate buys no rep (${atEst} rows at it, ${unmarked} of them held by that half alone)`, atEst >= 5 && unmarked >= 1 && bought.length === 0, bought.slice(0, 4))
   // (W4, the lead's CSCS decision on W3's note) A HELD TRUNK OR ISOLATION MOVE CLIMBS REPS, THEN HOLDS: never frozen with no
   // lever ('held'), and its reps are bought only where the weight still fits the estimate at them (3 bought here, measured).
   let isoHeld = 0, isoBought = 0
   const isoOver: string[] = []
-  for (const w of plan) {
+  // (Its own person, the one this was measured on: the lifter above is chosen for a compound.)
+  const ip = { ...buildProfile(generateAllCombinations().find(c => comboKey(c) === 'full_gym|none|60-90|hybrid|novice|functional|low|tolerate')!), health_conditions: ['high_blood_pressure'] } as UserProfile
+  const isoPlan = gen('weekly-progression|holding-repeat', ip)
+  for (const w of isoPlan) {
     if (w.is_deload || w.isCalibrationWeek) continue
     for (const d of w.days) for (const ex of d.exercises) {
       const entry = getExerciseEntry(ex.name)
@@ -994,7 +1003,7 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
       if (ex.rep_bump === 'held') isoHeld++
       if (ex.rep_bump !== 'bought') continue
       isoBought++
-      const est = prescribeLoad(entry, hp, { targetRpeLabel: ex.intensity, repRangeLabel: ex.reps, sets: ex.sets, isFirstBlock: (w.block_number ?? 1) === 1 }).starting_weight_kg
+      const est = prescribeLoad(entry, ip, { targetRpeLabel: ex.intensity, repRangeLabel: ex.reps, sets: ex.sets, isFirstBlock: (w.block_number ?? 1) === 1 }).starting_weight_kg
       if (est != null && ex.suggested_load_kg > est + 1e-9) isoOver.push(`w${w.week_number} ${ex.name} ${ex.suggested_load_kg}x${ex.reps} > est ${est}`)
     }
   }

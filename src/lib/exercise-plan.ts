@@ -6,7 +6,7 @@ import type {
 } from './types'
 import { truthfulCoachNote, mainLiftWeekChange, LOAD_UP_FIRST, LOAD_UP_AGAIN } from './week-progress-truth'
 import { mainLiftForBlock, variationNote, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
-import { withinHardDayBudget, withIntervalsKept, shortDaysInsideTime, placeLegDaysForHardSport } from './hard-days'
+import { withinHardDayBudget, withIntervalsKept, shortDaysInsideTime, finisherInsideTime, placeLegDaysForHardSport } from './hard-days'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { mainLiftSlots, rampExclusion, calibrationRampScheme, type CalibrationRampKind } from './calibration-ramp'
 import { lifterContextOf, printedCeilingHolds as printedCeilingHoldsFor } from './lifter-context'
@@ -9562,9 +9562,10 @@ export function generateMesocycle(
     // A WEIGHT TOO SMALL TO STEP NEVER LEFT THE TESTING WEEK (25 Dec 2026, plans-to-nine wave 1; the lead's CSCS decision, no 2 kg
     // stand-ins): the smallest step on a 2 kg dumbbell doubles it, so its first block climbs reps at the testing week's
     // price, and every later block was carried from that. A 52 kg woman pressed 2 kg a hand for sixteen weeks against an
-    // estimate of 3 to 4. A new block starts such a light hand weight at the estimate itself, never past it.
+    // estimate of 3 to 4. A new block starts such a light hand weight at the estimate itself, never past it. (Not a lifter whose
+    // estimate is a ceiling: theirs only ever rounds down to it.)
     const mode = loadingMode(entry)
-    if (carried != null && carried < LIGHT_HAND_KG && (mode === 'dumbbell' || mode === 'single_implement')) {
+    if (carried != null && carried < LIGHT_HAND_KG && !printedCeilingHolds(entry) && (mode === 'dumbbell' || mode === 'single_implement')) {
       const fresh = prescribeLoad(entry, profile, { targetRpeLabel: rpeLabel, repRangeLabel: repsLabel, quietTableCeiling: true }).starting_weight_kg
       if (fresh != null && fresh > carried && fresh <= LIGHT_HAND_KG) return fresh
     }
@@ -11926,6 +11927,8 @@ export function generateMesocycle(
     if (![...counts.values()].some(n => n < 2)) continue
     w.days[i] = { ...w.days[i], exercises: w.days[i].exercises.map(ex => ex.superset_label && (counts.get(ex.superset_label[0]) ?? 0) < 2
       ? { ...ex, superset_label: undefined, rest: ex.rest === 'alternate' ? '60s' : ex.rest } : ex) }
+    // (The rest it gains back comes out of the hard finisher, never past the time asked for.)
+    w.days[i] = finisherInsideTime(w.days[i], getSessionMaximumSeconds(profile.session_duration_preference || '45-60'))
   }
 
   // ONE PLAN START, THE SAME EVERYWHERE (B5e, the lead's review F8). App stamps a new plan's start from its FINISHED week

@@ -291,17 +291,22 @@ console.log('\n[5] Generated plans')
   const IMPACT = ['Jump Rope', 'Jumping Jacks', 'Burpees', 'High Knees', 'Box Jumps', 'Broad Jumps', 'Skater Bounds', 'Medicine Ball Slams']
   const SWINGS = ['Kettlebell Swings', 'Kettlebell Swing (Heavy)']
   const PREGNANT_NO = [...IMPACT, ...SWINGS, 'Plank', 'Side Plank', 'Plank Shoulder Taps', 'Mountain Climbers', 'Push-Ups', 'Decline Push-Ups', 'Walking Lunges', 'Reverse Lunge (Bodyweight)', 'Dumbbell Reverse Lunge', 'Dead Bug']
-  const cases: { name: string; x: Partial<UserProfile>; never: string[]; maxRpe?: number; noTabata?: boolean }[] = [
+  const tick: { name: string; x: Partial<UserProfile>; never: string[]; maxRpe?: number; noTabata?: boolean }[] = [
     { name: 'pregnant at 20 weeks', x: { gender: 'female' as never, health_conditions: ['pregnancy'], due_date: dueIn(20) } as never, never: PREGNANT_NO, maxRpe: 7, noTabata: true },
     { name: 'pregnant, no due date', x: { gender: 'female' as never, health_conditions: ['pregnancy'] }, never: PREGNANT_NO, maxRpe: 7, noTabata: true },
+    { name: 'a health condition (high blood pressure)', x: { health_conditions: ['high_blood_pressure'] }, never: IMPACT, maxRpe: 7, noTabata: true },
+  ]
+  // EACH HEALTH CASE TWICE: before a base every format is eased (RPE 5), so the effort cap and the Tabata line bind on nothing;
+  // with four logged weeks the real formats are back and the caps are what holds them (`real` counts those).
+  const cases: (typeof tick[number] & { based?: boolean })[] = [...tick, ...tick.map(c => ({ ...c, name: `${c.name}, four weeks logged`, x: { ...c.x, training_base_weeks: 4 } as never, based: true })),
     { name: 'age 66', x: { age: 66 }, never: IMPACT },
     { name: 'hips on the injuries list', x: { injuries: ['hips'] }, never: IMPACT },
     { name: 'a beginner in block 1', x: { training_experience: 'beginner' }, never: [...IMPACT, ...SWINGS], maxRpe: 7, noTabata: true },
     { name: '"Other" on the injuries list', x: { injuries: ['Other: sore calf'] }, never: [...IMPACT, ...SWINGS] },
-    { name: 'a health condition (high blood pressure)', x: { health_conditions: ['high_blood_pressure'] }, never: IMPACT, maxRpe: 7, noTabata: true },
   ]
   const problems: string[] = []
   let formatsSeen = 0
+  const real = new Map<string, number>()
   const rawHadBarred: string[] = []
   for (const c of cases) {
     const p = person({ fitness_goal: 'conditioning' as never, ...c.x })
@@ -314,6 +319,7 @@ console.log('\n[5] Generated plans')
       for (const a of [d.recommendedCardio, d.plannedActivity]) {
         if (!a?.format) continue
         formatsSeen++
+        if (c.based && !a.format.eased) real.set(c.name, (real.get(c.name) ?? 0) + 1)
         const bad = a.format.stations.filter(s => c.never.includes(s))
         if (bad.length) problems.push(`${c.name}: ${bad} w${wk.week_number}`)
         if (c.maxRpe != null && (a.targetRpe ?? 0) > c.maxRpe) problems.push(`${c.name}: RPE ${a.targetRpe} w${wk.week_number}`)
@@ -322,7 +328,8 @@ console.log('\n[5] Generated plans')
     }
   }
   check('5q. literal cases (pregnant at 20 weeks and with no due date, 66, hips, a beginner in block 1, "Other", a health condition): no jump block, no barred station, effort capped, no Tabata',
-    problems.length === 0 && formatsSeen > 60 && rawHadBarred.length === cases.length - 1 && !rawHadBarred.includes('a health condition (high blood pressure)'), { problems: problems.slice(0, 6), formatsSeen, rawHadBarred })
+    problems.length === 0 && formatsSeen > 60 && rawHadBarred.length === cases.length - 2 && !rawHadBarred.some(n => n.startsWith('a health condition')), { problems: problems.slice(0, 6), formatsSeen, rawHadBarred })
+  check('5q2. ...and the three health cases with four logged weeks do hold real, un-eased formats, so the caps above bind', tick.every(c => (real.get(`${c.name}, four weeks logged`) ?? 0) > 10), [...real])
 }
 
 console.log('\n[6] The wiring')

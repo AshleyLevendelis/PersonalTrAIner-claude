@@ -222,6 +222,16 @@ export function withIntervalsKept(planned: readonly WorkoutDay[], budgeted: Work
   return budgeted.map(d => (d === host ? yieldFillerTo({ ...withConditioning(d, rounds), ...(closeOut ? { mobilityFiller: closeOut } : {}) }, capSeconds)
     : moved && d.day === from.day && d.recommendedCardio ? { ...d, recommendedCardio: { ...d.recommendedCardio, is_filler: true } } : d))
 }
+/** A day whose lifting grew after its finisher was sized: fewer rounds, or (under four) the rounds as an optional extra. */
+export function finisherInsideTime(d: WorkoutDay, capSeconds: number): WorkoutDay {
+  const c = d.recommendedCardio, m = /^Cardio intervals — (\d+) rounds of (\d+)s hard \/ (\d+)s easy$/.exec(c?.activity ?? '')
+  if (!c || !m || c.timing !== 'post_session' || estimateRequiredDaySeconds(d) <= capSeconds) return d
+  const r = { workSeconds: Number(m[2]), restSeconds: Number(m[3]) }, each = r.workSeconds + r.restSeconds
+  const room = capSeconds - estimateRequiredDaySeconds({ ...d, recommendedCardio: undefined })
+  const n = Math.min(Number(m[1]), Math.floor(Math.floor(room / 60) * 60 / each)), minutes = Math.ceil(n * each / 60)
+  return withConditioning(d, n >= MIN_FINISHER_ROUNDS && minutes >= MIN_FINISHER_MINUTES ? { ...c, activity: intervalsName(n, r), duration: minutes }
+    : { ...c, timing: 'independent_session', is_filler: true, reason: OPTIONAL_LINE })
+}
 const intervalsName = (n: number, r: { workSeconds: number; restSeconds: number }) => `Cardio intervals — ${n} rounds of ${r.workSeconds}s hard / ${r.restSeconds}s easy`
 
 /**
