@@ -6,7 +6,7 @@ Newest first. One line each.
   entry below confirmed about 32 findings; the lead's bar: nobody comes out with a worse plan than before the wave. Decisions the
   lead's (CSCS), basis beside each. Where this and the entry below disagree, this is right.
   - **One thing harder at a time** (progressive overload is one variable at a time): a new push-up version starts at low reps (8, the
-    floor push-up 6), climbs two a week, and a version kept for another block starts two higher, 20 at most. Nobody goes down a rung.
+    floor push-up 6; never under 8 while pregnant or 6 with a tick), climbs two a week, and a version kept for another block starts two higher, 20 at most. Nobody goes down a rung.
     Fists the same at every level. The wave had moved the version AND kept high reps, and gave an advanced lifter wall push-ups.
   - **Body size never takes a move from an intermediate or advanced lifter** (they have shown they can; only the plyo push-up from a BMI
     of 35, a landing load), nor a logged move from anyone. A beginner or heavy novice starts assisted; a novice under a BMI of 35 meets
@@ -26,6 +26,8 @@ Newest first. One line each.
     true sentence otherwise; his swap survives a change of goal, style or level. NOT literal for kit he does not have: a named move
     he has no kit for still gets a stand-in and says so, as before the wave. His to change.
   - **Seven chosen days are six and a rest day whatever the recovery**; low recovery with three cardio days had none.
+  - **Lowering from the pull-up bar is 3 to 5 slow reps** (6 with a tick): plans asked a 55 kg novice for 13 to 15. Before the wave too.
+  - **A swapped-in push-up climbs the same reps** the plan would have given it (every replace road read its general range).
   - Names said in the singular or run together ("incline pushup") resolve. Filling a gap in the week never takes the last leg lift.
   - **MEASURED, the same 384 seeded people, before the wave then now (a week, loading weeks):** sets 53.2 to 53.9; chest 6.0 to 6.4; back
     9.6 to 9.7; shoulders 0.77 to 0.77; quads 11.0 to 10.8; hamstrings 3.5 to 3.3; glutes 2.6 to 2.7; push 9.3 to 9.7; pull 9.9 to 10.1;

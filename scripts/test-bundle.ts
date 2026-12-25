@@ -783,7 +783,7 @@ console.log('\n3. Nothing has crept back up')
   // 630 / 786 / 2088 / 4585 on the join, so +1 each.
   // 24 Dec 2026, the join of the coach messages, the watch's third round and the phone faults: 2095 measured on the join.
   // RAISED 25 Dec 2026 for plans to nine, wave 1 (first-block.ts, training-base.ts, six catalogue entries, the split and the
-  // finisher rules in the plan engine, all needed to draw today's card): MEASURED 637 / 793 / 2112 / 4744 after the testing
+  // finisher rules in the plan engine, all needed to draw today's card): MEASURED 637 / 793 / 2112 / 4745 after the testing
   // tools left the app chunk (2119 before), so +1 each.
   const APP_CHUNK_BUDGET_KB = 2113
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
@@ -1323,8 +1323,8 @@ console.log('\n3. Nothing has crept back up')
   // 24 Dec 2026, the same join: 4713 measured (main 4585; the coach's findings and words about 90, late watch sets about 25,
   // the phone faults about 11, all in lazy chunks but 7 kB). Re-download 632 and first paint 788 the same day.
   // 25 Dec 2026, the two reviews' nine fixes: 4718 measured.
-  // RAISED 25 Dec 2026, plans to nine wave 1: 4744 measured (the note at the app chunk).
-  const TOTAL_BUDGET_KB = 4745
+  // RAISED 25 Dec 2026, plans to nine wave 1: 4745 measured (the note at the app chunk).
+  const TOTAL_BUDGET_KB = 4746
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
