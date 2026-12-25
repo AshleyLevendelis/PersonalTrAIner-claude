@@ -1,6 +1,6 @@
 import { forWeek } from './edit-week'
 import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold'
-import type { Exercise, MesocycleWeek, TrainingStyle, UserProfile, WorkoutDay } from './types'
+import type { Exercise, MesocycleWeek, PlannedActivity, TrainingStyle, UserProfile, WorkoutDay } from './types'
 import { getExerciseEntry, getVolumeRole, isContraindicatedFor, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MechanicsTier, type MovementPattern } from './exercise-db'
 import {
   barTooHeavyFor, getConstrainedPool, getFlaggedJoints, isEquipmentAllowed, allowedEquipmentFor, orderCandidates, clampToVolumeRole, getRoleSetCeiling,
@@ -75,6 +75,8 @@ export interface SessionKindOffer {
   /** The week to write: today's new session, settled, with its marker. */
   week: MesocycleWeek
   session: Exercise[]
+  /** The easy steady session, where the exercise list holds no cardio he can do (easySteadyFor); on the day beside `session`. */
+  steady?: { activity: string; duration: number }
   minutes: number
   /** Over the length she set, because of what she asked for by name. */
   overLength: boolean
@@ -147,6 +149,16 @@ interface Block {
 const T1: MechanicsTier = 'tier1_compound'
 const T2: MechanicsTier = 'tier2_compound'
 const T3: MechanicsTier = 'tier3_isolation'
+
+/**
+ * CARDIO WITH NOTHING IN THE EXERCISE LIST FOR IT IS A WALK (25 Dec 2026, the lead's CSCS decision). With a health tick or a
+ * pregnancy and no machine, every cardio move left is an interval or a jump, so asking for cardio was refused, and blamed
+ * on the kit. Easy steady minutes at talking pace need none: what a coach gives these people first. No landing in it.
+ */
+function easySteadyFor(minutes: number): PlannedActivity {
+  return { activity: 'Brisk walk', duration: Math.max(20, Math.min(30, Math.round(minutes / 5) * 5)), targetRpe: 4,
+    reason: 'Easy and steady, at a pace where you can still talk in full sentences. No room to walk? March on the spot indoors for the same minutes.' }
+}
 
 /** The cardio machines, the same closed set fixedUnitPrescription prices as machine intervals, plus the elliptical. */
 const CARDIO_MACHINES = ['treadmill', 'stationary bike', 'rowing machine', 'elliptical machine']
@@ -559,7 +571,13 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
     })
   }
   // An added block can be ONE piece (twenty minutes steady on a machine is a whole block); a session needs two.
-  if (working(chosen) < (addedMode ? 1 : 2)) {
+  const steady = kind === 'cardio' && working(chosen) < (addedMode ? 1 : 2) ? easySteadyFor((addedMode ? ADDED_BLOCK_SECONDS : target) / 60) : null
+  if (steady && addedMode && live.recommendedCardio && !live.recommendedCardio.is_filler) {
+    return { ok: false, refusal: `${isToday ? "Today's" : `${sayDay}'s`} session already ends with ${live.recommendedCardio.duration} minutes of cardio, so that's the one to do.` }
+  }
+  // (With nothing he named in it, the walk is the whole session: no warm-up move in front of it.)
+  if (steady && !chosen.some(x => x.required)) chosen = []
+  if (!steady && working(chosen) < (addedMode ? 1 : 2)) {
     return { ok: false, refusal: `I can't build a ${option.label.toLowerCase()} session from what your kit, injuries and exercises to avoid leave, so ${dayName} stays as planned.` }
   }
   // THE TIME LEFT GOES ON WORK, the way generation's own duration top-up does
@@ -611,11 +629,12 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
       addedAfter: block.map(e => e.name),
       ...(marker ? { replaced: marker } : {}),
     }
-    if (block.length === 0) return { ok: false, refusal: `I can't build a ${option.label.toLowerCase()} block from what your kit, injuries and exercises to avoid leave that isn't already in ${daysSession}.` }
+    if (block.length === 0 && !steady) return { ok: false, refusal: `I can't build a ${option.label.toLowerCase()} block from what your kit, injuries and exercises to avoid leave that isn't already in ${daysSession}.` }
     const addedExercises = [...live.exercises, ...block]
     addedMarker.addedLeft = exerciseFingerprint(addedExercises)
-    const addedDay: WorkoutDay = { ...live, exercises: addedExercises, kind_today: addedMarker }
-    const blockSeconds = estimateDaySeconds({ day: dayName, focus: addedDay.focus, exercises: block })
+    const addedDay: WorkoutDay = { ...live, exercises: addedExercises, kind_today: addedMarker,
+      ...(steady ? { recommendedCardio: { activity: steady.activity, duration: steady.duration, targetRpe: steady.targetRpe!, timing: 'post_session' as const, reason: steady.reason! } } : {}) }
+    const blockSeconds = estimateDaySeconds({ day: dayName, focus: addedDay.focus, exercises: block }) + (steady?.duration ?? 0) * 60
     return {
       ok: true,
       offer: {
@@ -623,6 +642,7 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
         baseSignature: signatureOf(live, null),
         week: { ...week, days: week.days.map(d => (d.day === dayName ? addedDay : d)) },
         session: block,
+        ...(steady ? { steady } : {}),
         minutes: Math.round(blockSeconds / 60),
         overLength: blockSeconds > ceiling,
         plannedFocus: live.focus,
@@ -642,7 +662,8 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
   const unmarked = { ...planned }
   delete unmarked.kind_today
   const settled = settleWeek({ ...week, days: week.days.map(d => (d.day === dayName ? fresh : d)) }, dayName, profile)
-  const today = settled.week.days.find(d => d.day === dayName)!
+  const settledDay = settled.week.days.find(d => d.day === dayName)!
+  const today = steady ? { ...settledDay, plannedActivity: steady } : settledDay
   const markerOut: KindTodayMarker = { kind, label: option.label, planned: unmarked, droppedMainLift: plannedMain }
   const unheldWeek: MesocycleWeek = {
     ...week,
@@ -651,7 +672,7 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
   const finalWeek: MesocycleWeek = holdLatePregnancyWeeks(mesocycle.map(w => (w.week_number === weekNumber ? unheldWeek : w)), profile, hold,
     (w, d) => !(w === weekNumber && d === dayName))
     .find(w => w.week_number === weekNumber) ?? unheldWeek
-  const seconds = estimateDaySeconds(today)
+  const seconds = estimateDaySeconds(settledDay) + (steady?.duration ?? 0) * 60
 
   return {
     ok: true,
@@ -663,6 +684,7 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
       baseSignature: signatureOf(live, null),
       week: finalWeek,
       session: today.exercises,
+      ...(steady ? { steady } : {}),
       minutes: Math.round(seconds / 60),
       overLength: seconds > ceiling,
       plannedFocus: planned.focus,
@@ -747,7 +769,7 @@ export function buildSessionKindTodayProposal(offer: SessionKindOffer, when: str
   const lead = offer.added
     ? ask(`add a ${offer.label.toLowerCase()} block after ${when === 'today' ? "today's" : `${when}'s`} session`)
     : ask(`make ${when} a ${offer.label.toLowerCase()} session instead of ${offer.plannedFocus}`)
-  const items = offer.session.map(sessionItem)
+  const items = [...offer.session.map(sessionItem), ...(offer.steady ? [{ name: offer.steady.activity, dose: `${offer.steady.duration} min, easy: you can talk in full sentences. Or march on the spot indoors` }] : [])]
   const lines = items.map(i => `${i.name} — ${i.dose}`)
   // THE REASONS FIRST (advise, then allow): a rest day, a started session.
   const notes: string[] = [...offer.advice]
