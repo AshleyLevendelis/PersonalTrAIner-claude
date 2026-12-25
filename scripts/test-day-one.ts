@@ -503,6 +503,9 @@ async function otherRoads() {
     check('a move said in the singular or run together is that move, never "which one?"', named(say[0]) === 'Incline Push-Ups' && named(say[1]) === 'Incline Push-Ups' && named(say[2]) === 'Incline Push-Ups' && named(say[3]) === 'Wall Push-Ups' && named(say[4]) === 'Knee Push-Ups', say.map(named))
     const add = resolveAdditionAnywhere('incline push-up', FIT, [], TODAY)
     check('...when adding one too', !!add && 'entry' in add && add.entry.name === 'Incline Push-Ups')
+    // One his pool does not hold, where nothing but the plain name can settle it ("pull-up" sits inside four names).
+    const outside = resolveAdditionAnywhere('pull-up', BEN, [], TODAY)
+    check('...and a move the plan would not pick yet, by its singular', !getConstrainedPool(BEN).some(e => e.name === 'Pull-Ups') && !!outside && 'entry' in outside && outside.entry.name === 'Pull-Ups', outside)
     const plural = getConstrainedPool(FIT).length > 0 && ['Romanian Deadlifts', 'Air Squat', 'Goblet Squats'].every(n => entryByPlainName(n.toUpperCase())?.name === n)
     check('...and a full name still finds itself', plural)
   }
