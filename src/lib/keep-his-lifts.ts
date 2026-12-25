@@ -326,9 +326,8 @@ export async function keepHisLifts(
           continue
         }
         const built = await buildReplacementSlot(slot, entry, profile, w, main, planCalibrates, undefined, hold)
-        // (In the main slot, an easier version is marked as the main lift's stand-in and a main lift is not: exercise-plan.ts slotRole.)
-        const { in_main_place: _was, ...lift } = built
-        const replaced: Exercise = { ...lift, ...(main && !isMainLiftSlot(built) ? { in_main_place: true as const } : {}), ...(scheduledBaseOf(pick) ? { selection_note: pick.selection_note } : {}), ...(pick.swapped_for ? { swapped_for: pick.swapped_for } : {}), ...(pick.stands_in_for ? { stands_in_for: pick.stands_in_for } : {}) }
+        // (In the main slot, an easier version is marked as the main lift's stand-in: exercise-plan.ts slotRole. applyReplacement drops the mark.)
+        const replaced: Exercise = { ...built, ...(main && !isMainLiftSlot(built) ? { in_main_place: true as const } : {}), ...(scheduledBaseOf(pick) ? { selection_note: pick.selection_note } : {}), ...(pick.swapped_for ? { swapped_for: pick.swapped_for } : {}), ...(pick.stands_in_for ? { stands_in_for: pick.stands_in_for } : {}) }
         w = { ...w, days: w.days.map(d => (d.day === day.day ? { ...d, exercises: d.exercises.map((e, j) => (j === i ? replaced : e)) } : d)) }
         // A WEIGHT THE PLAN HAD MOVED UP TO comes with the lift, converted to the new reps, never into a deload or past a
         // load rule (as the road carries one for a lift it kept by name).

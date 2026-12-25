@@ -86,6 +86,9 @@ void (async () => {
   }
   {
     const own = build(person({ training_experience: 'intermediate', conditioning_preference: 'love', cardio_days_per_week: 2, workout_split_preference: 'upper_lower', training_days: daysOf(6) }), 'split')
+    const full = build(person({ training_experience: 'intermediate', conditioning_preference: 'love', cardio_days_per_week: 2, workout_split_preference: 'full_body', training_days: daysOf(6) }), 'split')
+    const mains = full[1].days.filter(d => d.exercises.length > 0 && /Full Body/.test(d.focus)).map(d => work(d)[0]?.x.movement_pattern)
+    check('full-body days he chose keep their own main lifts, one of them a hinge', mains.length === 4 && mains.includes('hip_hinge'), mains)
     check('a split he chose stays his', !own[1].days.some(d => /Full Body/.test(d.focus)), own[1].days.map(d => d.focus))
   }
 
@@ -97,10 +100,8 @@ void (async () => {
       const day = r.ok ? r.offer.week.days.find(d => d.day === r.offer.dayName)! : null, said = r.ok ? buildSessionKindTodayProposal(r.offer, 'today') : null
       check(`${name}: an easy walk of 20 to 30 minutes, no exercise and no jump in it, and the card says so`, !!day && day.exercises.length === 0 && /walk/i.test(day.plannedActivity?.activity ?? '') && day.plannedActivity!.duration >= 20 && day.plannedActivity!.duration <= 30 && (day.plannedActivity!.targetRpe ?? 9) <= 4
         && said!.items.some(i => /walk/i.test(i.name) && /march/i.test(i.dose)) && said!.notes.some(n => n === `About ${day.plannedActivity!.duration} minutes.`), r.ok ? said : r.refusal)
-      if (r.ok) {
-        const done = confirmSessionKindToday(m, r.offer), back = done.ok ? undoSessionKindToday(done.mesocycle, 2, r.offer.dayName, 0) : null
-        check(`...${name}: Undo puts the planned session back exactly`, !!back && back.ok && JSON.stringify(back.mesocycle) === JSON.stringify(m))
-      }
+      const done = r.ok ? confirmSessionKindToday(m, r.offer) : null, back = r.ok && done?.ok ? undoSessionKindToday(done.mesocycle, 2, r.offer.dayName, 0) : null
+      check(`...${name}: Undo puts the planned session back exactly`, !!back && back.ok && JSON.stringify(back.mesocycle) === JSON.stringify(m))
       const started = await ask(p, m, { loggedSets: 3 }), live = m[1].days.find(d => d.exercises.length)!
       const after = started.ok ? started.offer.week.days.find(d => d.day === live.day)! : null
       check(`...${name}: on a started session the walk goes on the end and every set stays`, !!after && JSON.stringify(after.exercises) === JSON.stringify(live.exercises) && /walk/i.test(after.recommendedCardio?.activity ?? ''), started.ok ? after?.recommendedCardio : started.refusal)
@@ -111,6 +112,8 @@ void (async () => {
       const r = await ask(p, m, { loggedSets: 3 })
       check('a started session that already ends with 25 minutes of cardio points to those', !r.ok && /already ends with 25 minutes/.test(r.refusal), r.ok ? r.offer.steady : r.refusal)
       const named = await ask(p, build(p, 'cardio'), { moves: ['shadow boxing'] })
+      const beside = await ask(p, build(p, 'cardio'), { moves: ['side plank'] })
+      check('...also beside the walk, where it is not cardio itself', beside.ok && !!beside.offer.steady && JSON.stringify(beside.offer.session.map(e => e.name)) === JSON.stringify(['Side Plank']), beside.ok ? [beside.offer.steady, beside.offer.session.map(e => e.name)] : beside.refusal)
       check('a move he names stays in, whatever the rest is', named.ok && named.offer.session.some(e => e.name === 'Shadow Boxing'), named.ok ? named.offer.session.map(e => e.name) : named.refusal)
     }
     const p = person({ health_conditions: ['high_blood_pressure'] }), r = await ask(p, build(p, 'cardio'))
@@ -152,6 +155,12 @@ void (async () => {
       const got = await after(add(move), move, change, opts)
       check(`${name}: his ${move} are back on Friday, marked as his, every week of the block`, JSON.stringify(got) === JSON.stringify(friday), got)
     }
+    // The rebuilt day may already hold the move he added: it is his, once, and marked.
+    const longer = { session_duration_preference: '60-90' }, fresh = await quietly(() => rebuildFromCurrentWeek({ ...p, ...longer } as any, [], m, 5, context, { seedKey: 'q', before: p, keep: false } as any))
+    const own = new Set(m[4].days.flatMap(d => d.exercises.map(e => e.name)))
+    const already = fresh.ok ? fresh.mesocycle[4].days.find(d => d.day === 'Friday')!.exercises.find(e => !own.has(e.name) && getExerciseEntry(e.name)?.mechanics_tier === 'tier3_isolation')?.name ?? 'none' : 'failed'
+    const once = getExerciseEntry(already) ? await after(add(already), already, longer, { keep: false }) : []
+    check(`a move he added that the new day holds anyway (${already}) is there once, marked as his`, JSON.stringify(once) === JSON.stringify(friday), once)
     check('an injury still takes it off', (await after(add('Cable Flyes'), 'Cable Flyes', { injuries: ['shoulders'] }, {})).every(x => x === ''))
     check('...and so does his never-again list', (await after(add('Cable Flyes'), 'Cable Flyes', { session_duration_preference: '60-90' }, { loadCarries: true, bans: ['Cable Flyes'] })).every(x => x === ''))
   }
