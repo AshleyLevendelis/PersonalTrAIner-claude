@@ -65,6 +65,12 @@ console.log('\n1. The bar comes back and stays')
   check('a light beginner whose squat reached the bar never goes back to a dumbbell (four women, four draws)', back.length === 0, back)
   check('...and each of them does reach it', opened.length === 0, opened)
   check('beginners of 36 to 47 kg hinge with a 20 kg bar or more from the second block on', hinge.length === 0, hinge)
+  // (Asked of the pool: a 48 kg conditioning trainee's blocks of high reps, and a hip thrust, are where her estimate stays under the bar.)
+  const lean = woman(48, { height_cm: 163, fitness_goal: 'conditioning' })
+  const may = (block: number, name: string, o: any = {}) => getConstrainedPool({ ...lean, ...o, plan_week: { block, late: false } } as UserProfile).some(e => e.name === name)
+  const BARS = ['Deadlifts', 'Trap Bar Deadlift', 'Hip Thrust']
+  check('...every bar hinge, in every block after the first, high reps or low', BARS.every(n => [1, 2, 3].every(b => may(b, n))) && BARS.some(n => !may(0, n)), BARS.map(n => [0, 1, 2, 3].map(b => may(b, n))))
+  check('...except one that loads a joint on her injuries list', !may(1, 'Hip Thrust', { injuries: ['hips'] }))
   const press: string[] = []
   for (const s of SEEDS) {
     const plan = build(person({ age: 58, weight_kg: 58, height_cm: 188, training_days: daysOf(4), session_duration_preference: '30-45' }), s), p4 = best(plan, 4, 'horizontal_push')

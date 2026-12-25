@@ -325,8 +325,8 @@ console.log('\n1. The libraries are cached separately from the app')
   // RAISED 22 Dec 2026 for the weights, rest timer, circuits and screens joined onto main (a held weight said on the card,
   // the circuit's own score and sets, the rest bar, every swap option priced): the line above was main's, MEASURED
   // 630 / 786 / 2088 / 4585 on the join, so +1 each.
-  headroom('a deploy re-downloads', appGzip, 638, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 638`, appGzip < 638, appGzip)
+  headroom('a deploy re-downloads', appGzip, 641, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 641`, appGzip < 641, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -510,9 +510,9 @@ console.log('\n2b. The coach is not on the path to first paint')
   // RAISED 22 Dec 2026 for the weights, rest timer, circuits and screens joined onto main (a held weight said on the card,
   // the circuit's own score and sets, the rest bar, every swap option priced): the line above was main's, MEASURED
   // 630 / 786 / 2088 / 4585 on the join, so +1 each.
-  headroom('first paint fetches', firstLoadGzip, 794, 'kB gzipped')
+  headroom('first paint fetches', firstLoadGzip, 798, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 794, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 798, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -785,7 +785,9 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 25 Dec 2026 for plans to nine, wave 1 (first-block.ts, training-base.ts, six catalogue entries, the split and the
   // finisher rules in the plan engine, all needed to draw today's card): MEASURED 637 / 793 / 2112 / 4745 after the testing
   // tools left the app chunk (2119 before), so +1 each.
-  const APP_CHUNK_BUDGET_KB = 2113
+  // AND AGAIN 25 Dec 2026, the second fix round (the version picker, the week each edit reads, one dose for every road, a
+  // ban's cost line): MEASURED 640 / 797 / 2122 / 4755, all first-chunk plan engine.
+  const APP_CHUNK_BUDGET_KB = 2123
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1323,8 +1325,8 @@ console.log('\n3. Nothing has crept back up')
   // 24 Dec 2026, the same join: 4713 measured (main 4585; the coach's findings and words about 90, late watch sets about 25,
   // the phone faults about 11, all in lazy chunks but 7 kB). Re-download 632 and first paint 788 the same day.
   // 25 Dec 2026, the two reviews' nine fixes: 4718 measured.
-  // RAISED 25 Dec 2026, plans to nine wave 1: 4745 measured (the note at the app chunk).
-  const TOTAL_BUDGET_KB = 4746
+  // RAISED 25 Dec 2026, plans to nine wave 1: 4745 measured, 4755 after its second fix round (the note at the app chunk).
+  const TOTAL_BUDGET_KB = 4756
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
