@@ -72,8 +72,24 @@ export const NAMED: Invented[] = [
   base('preg-16wk', f(66, 168, { health_conditions: ['pregnancy'], due_date: '2027-02-22', training_experience: 'intermediate', days: 4 })), base('preg-30wk', f(66, 168, { health_conditions: ['pregnancy'], due_date: '2026-11-20', training_experience: 'intermediate', days: 3 })),
   base('preg-nodate', f(66, 168, { health_conditions: ['pregnancy'], training_experience: 'novice', equipment_access: 'home_gym', days: 3 })), base('preg-nokit', f(70, 165, { health_conditions: ['pregnancy'], due_date: '2027-02-22', equipment_access: 'bodyweight', days: 3 })),
 ]
-export const PEOPLE: Invented[] = [...REVIEWED.map(drawn), ...SPREAD.map(drawn), ...SEVEN.map(drawn), ...NAMED]
+const only = (...items: string[]) => ({ kit_statements: [{ mode: 'only', items }] })
+const on = (mask: string) => ({ training_days: DAYS.map((day, k) => ({ day, available: mask[k] === '1' })) })
+const BAR = { equipment_access: 'home_gym', ...only('barbell', 'squat_rack', 'bench') }
+/** The third review's people (25 Dec 2026): numbered as that review numbered them, and beginners who own a bar and nothing else. */
+export const THIRD: Invented[] = [
+  base('r16', f(117, 170, { age: 34, fitness_goal: 'conditioning', ...on('0010011') })),
+  base('r82', f(98, 150, { age: 50, recovery_capacity: 'high', conditioning_preference: 'love', cardio_days_per_week: 0, fitness_goal: 'fat_loss', equipment_access: 'minimalist', ...only('dumbbells', 'bench'), training_style: 'bodybuilding', session_duration_preference: '20-30', ...on('1001000') })),
+  base('r135', { age: 29, height_cm: 186, weight_kg: 76, activity_level: 'sedentary', conditioning_preference: 'avoid', fitness_goal: 'functional', training_style: 'bodybuilding', session_duration_preference: '30-45', ...on('1111010') }),
+  base('r145', { age: 23, height_cm: 192, weight_kg: 129, activity_level: 'sedentary', fitness_goal: 'functional', training_experience: 'novice', kit: 'kettlebell', training_style: 'functional', ...on('0000011') }),
+  base('r178', f(105, 159, { age: 49, activity_level: 'moderate', recovery_capacity: 'low', fitness_goal: 'functional', equipment_access: 'home_gym', ...only('barbell', 'squat_rack', 'bench', 'pull_up_bar'), training_style: 'combat', session_duration_preference: '90+', ...on('1101001') })),
+  base('r240', { age: 22, height_cm: 187, weight_kg: 81, activity_level: 'moderate', recovery_capacity: 'high', conditioning_preference: 'love', cardio_days_per_week: 0, fitness_goal: 'functional', training_style: 'functional', session_duration_preference: '30-45', ...on('0100100') }),
+  base('r258', f(76, 169, { age: 52, conditioning_preference: 'love', cardio_days_per_week: 2, fitness_goal: 'fat_loss', training_experience: 'advanced', equipment_access: 'minimalist', health_conditions: ['diabetes'], session_duration_preference: '60-90', days: 7 })),
+  base('r279', { age: 32, height_cm: 184, weight_kg: 127, activity_level: 'active', conditioning_preference: 'avoid', fitness_goal: 'conditioning', equipment_access: 'minimalist', ...only('kettlebell', 'bands'), training_style: 'combat', injuries: ['shoulders', 'elbows'], session_duration_preference: '90+', ...on('0101000') }),
+  base('seven-cardio2-man', { training_experience: 'intermediate', conditioning_preference: 'love', cardio_days_per_week: 2, session_duration_preference: '60-90', days: 7 }), base('six-cardio2', f(68, 168, { training_experience: 'novice', conditioning_preference: 'love', cardio_days_per_week: 2, fitness_goal: 'fat_loss', equipment_access: 'home_gym', days: 6 })),
+  base('bar-f55', f(55, 162, BAR)), base('bar-f62', f(62, 165, BAR)), base('bar-f75', f(75, 165, { ...BAR, days: 4 })), base('bar-f100', f(100, 165, BAR)), base('bar-m66', { ...BAR, age: 45, weight_kg: 66, height_cm: 174, fitness_goal: 'fat_loss', days: 4 }), base('bar-m80', { ...BAR }),
+]
+export const PEOPLE: Invented[] = [...REVIEWED.map(drawn), ...SPREAD.map(drawn), ...SEVEN.map(drawn), ...NAMED, ...THIRD]
 export const SEEDS = ['a', 'b', 'c']
 /** People whose three draws happened to hold a different set of moves on the two trees: ten draws, or luck decides. */
-export const MORE_DRAWS = new Set(['heart-intermediate-minimalist', 'heavy105-full_gym', 'd185', 'd100'])
+export const MORE_DRAWS = new Set(['heart-intermediate-minimalist', 'heavy105-full_gym', 'd185', 'd100', 'd95', 'd21'])
 export const seedsFor = (id: string): string[] => (MORE_DRAWS.has(id) ? [...'abcdefghij'] : SEEDS)

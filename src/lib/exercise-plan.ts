@@ -1662,6 +1662,7 @@ function barStillTooHeavy(entry: ExerciseEntry, profile: UserProfile, blockIndex
   for (let b = 0; b <= blockIndex; b++) if (!barTooHeavyFor(entry, profile, b)) return false
   return true
 }
+const PIVOTED_BAR = new Set(['Landmine Press', 'Landmine Row', 'T-Bar Rows'])
 const BAR_HINGES = new Set(['Deadlifts', 'Trap Bar Deadlift', 'Sumo Deadlift', 'Hip Thrust', 'Barbell Glute Bridge'])
 
 /** Is this move held back for this person in this block (first-block.ts, or the bar)? A drill for a joint on his list never is. */
@@ -1747,6 +1748,15 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
     // (On a day led by something else, first one that does not outrank the lead, whatever the style: a split squat for a lunge had
     // become a shoulder day's "Main lift", test:day-purpose P10.)
     const under = (c: ExerciseEntry) => !(lead > 0 && !leadIsLeg && anchorScore(c.mechanics_tier, c.name) > lead)
+    // A LIFT WITH A WEIGHT GOES TO ANOTHER WITH A WEIGHT FIRST, whatever its style (his 18 Sep ruling, "weight always wins"): a style's
+    // pool held only the bodyweight step-up, and a 130 kg beginner's dumbbell lunge lost its dumbbells for two blocks.
+    const withWeight = (from: readonly ExerciseEntry[]) => from.filter(c => under(c) && isExternallyLoaded(c))
+    const weighted = loaded ? best(withWeight(pool), same) ?? best(withWeight(anyStyle), same) : undefined
+    if (weighted) return weighted
+    // One end of a landmine or T-bar bar is on the floor, so the hands hold about half of it: with no lighter weight to give,
+    // it stays, rather than a towel row. A squat or a hinge on the bar stays too, as the pool keeps it (stageFirstBlockFilter): an
+    // air squat is not a squat's work.
+    if (loaded && (PIVOTED_BAR.has(name) || (barStillTooHeavy(entry, profile, blockIndex) && (entry.movement_pattern === 'knee_dominant' || entry.movement_pattern === 'hip_hinge')))) return name
     const nearest = best(pool.filter(under), same) ?? best(anyStyle.filter(under), same) ?? best(pool, same) ?? best(anyStyle, same) ?? best(anyStyle, legs)
     if (nearest || entry.name !== 'Chair Dips') return nearest ?? name
     // CHAIR DIPS ARE NEARLY THE WHOLE BODY ON THE ARMS, shoulders pulled back (25 Dec 2026, the lead's): held back from the heaviest

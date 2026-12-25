@@ -25,11 +25,13 @@ export async function treeAt(root: string): Promise<Tree> {
   const [plan, seed, duration, db, load] = await Promise.all(['exercise-plan', 'seeded-random', 'session-duration', 'exercise-db', 'load-prescription'].map(at))
   return { plan, seed, duration, db, load }
 }
-export function buildPlan(t: Tree, profile: any, key: string): any[] {
+export function buildPlan(t: Tree, profile: any, key: string): any[] { return buildBoth(t, profile, key).weeks }
+/** The plan and the week it was built from (generation's own base week, before any slot is given the version he can do). */
+export function buildBoth(t: Tree, profile: any, key: string): { base: any[]; weeks: any[] } {
   const w = console.warn, l = console.log
   console.warn = () => {}; console.log = () => {}
   t.plan.setRandomSource(t.seed.seededRngFromKey(key))
-  try { return t.plan.generateMesocycle(profile, t.plan.generateExercisePlan(profile, []).plan, [], undefined, START) } finally { t.plan.resetRandomSource(); console.warn = w; console.log = l }
+  try { const base = structuredClone(t.plan.generateExercisePlan(profile, []).plan); return { base, weeks: t.plan.generateMesocycle(profile, structuredClone(base), [], undefined, START) } } finally { t.plan.resetRandomSource(); console.warn = w; console.log = l }
 }
 /** One plan's figures. Null where the plan could not be built (the tree before the wave crashed on some seven-day weeks). */
 export function measurePlan(t: Tree, profile: any, weeks: any[]): Measure {
@@ -39,9 +41,12 @@ export function measurePlan(t: Tree, profile: any, weeks: any[]): Measure {
   /** Each training day's first loaded compound: its best worth, and its heaviest weight, block by block. */
   const lead = new Map<string, { worth: number[]; kg: number[]; name: string[]; pattern: string[]; bar: boolean[] }>()
   for (const [name] of MUSCLES) { out[`m_${name}`] = 0; out[`h_${name}`] = 0 }
-  for (const p of [...LIFTS, 'carry']) { out[`p_${p}`] = 0; if (p !== 'carry') out[`d_${p}`] = 0 }
+  for (const p of [...LIFTS, 'carry']) { out[`p_${p}`] = 0; if (p !== 'carry') { out[`d_${p}`] = 0; out[`l_${p}`] = 0; out[`L_${p}`] = 0 } }
+  out.cardio = 0
   for (const w of loading) {
     for (const d of w.days) {
+      // Cardio minutes on offer a week, required or optional; optional mobility is not cardio.
+      add('cardio', ((d.recommendedCardio && !/mobility/i.test(d.recommendedCardio.activity) ? d.recommendedCardio.duration : 0) + (d.plannedActivity?.duration ?? 0)) / n)
       const work = d.exercises.map((e: any) => ({ e, x: t.db.getExerciseEntry(e.name) })).filter(({ x }: any) => x && x.mechanics_tier !== 'primer' && x.mechanics_tier !== 'cardio')
       if (work.length === 0) continue
       let sets = 0
@@ -71,6 +76,8 @@ export function measurePlan(t: Tree, profile: any, weeks: any[]): Measure {
           // off for no longer pressing a bar the app says is too heavy for her (first-block.ts).
           const bare = /^(barbell|ez_bar)$/.test(String(t.load.loadingMode(x)))
             && t.load.prescribeLoad(x, profile, { targetRpeLabel: 'RPE 7', repRangeLabel: '8-12' }).hold === 'floor'
+          // Sets with a weight in them: all of them (L_), and without a bar that is too heavy for her (l_), as r and b below.
+          add(`L_${p}`, e.sets / n); if (!bare) add(`l_${p}`, e.sets / n)
           if (!bare) out[`r${w.block_number}_${p}`] = Math.max(out[`r${w.block_number}_${p}`] ?? 0, max)
         }
       }
@@ -95,13 +102,25 @@ export function measurePlan(t: Tree, profile: any, weeks: any[]): Measure {
   }
   return { ...out, fell, stuck, thinnest: Number.isFinite(thinnest) ? thinnest : 0, longest, over, idle }
 }
+/**
+ * STAND-INS THAT ARE THEMSELVES HELD BACK (exercise-plan.ts heldBackNow): moves of the first week that generation's own week does
+ * not hold on that day and that this person cannot do yet. A push-up version is judged by its own ladder (test:day-one-versions).
+ */
+export function heldStandIns(t: Tree, profile: any, base: any[], weeks: any[]): string[] {
+  if (!t.plan.heldBackNow) return []
+  const on = new Map(base.map((d: any) => [d.day, new Set(d.exercises.map((e: any) => e.name))]))
+  return weeks[0].days.flatMap((d: any) => d.exercises.map((e: any) => e.name).filter((n: string) => { const x = t.db.getExerciseEntry(n)
+    return x && !/Push-Ups/.test(n) && !on.get(d.day)?.has(n) && t.plan.heldBackNow(x, { ...profile, plan_week: { block: 0, late: false } }) }))
+}
 export function measurePerson(t: Tree, id: string, profile: any, seeds: readonly string[] = seedsFor(id)): Measure | null {
   const all: Measure[] = []
-  for (const s of seeds) { try { all.push(measurePlan(t, profile, buildPlan(t, profile, `nw|${id}|${s}`))) } catch { /* no plan on this tree */ } }
+  const held = new Set<string>()
+  for (const s of seeds) { try { const { base, weeks } = buildBoth(t, profile, `nw|${id}|${s}`); all.push(measurePlan(t, profile, weeks)); for (const n of heldStandIns(t, profile, base, weeks)) held.add(n) } catch { /* no plan on this tree */ } }
   if (all.length === 0) return null
   const keys = new Set(all.flatMap(m => Object.keys(m))), mean: Measure = {}
   for (const k of keys) mean[k] = Math.round(all.reduce((a, m) => a + (m[k] ?? 0), 0) / all.length * 10) / 10
   mean.plans = all.length
+  if (held.size > 0) mean.held = held.size
   return mean
 }
 
