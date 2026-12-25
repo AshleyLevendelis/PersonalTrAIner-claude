@@ -7,7 +7,7 @@
  */
 import type { ExerciseSetLog } from './types'
 import type { SaveSetInput } from './set-log-store'
-import { type OwnWorkout, type OwnLift, readWeight, readReps, ownSetUnit, withAnotherSet } from './own-workout'
+import { type OwnWorkout, type OwnLift, nextOwnSetNumber, readWeight, readReps, ownSetUnit, withAnotherSet } from './own-workout'
 
 export interface OwnTickDeps {
   logOwnSet: (input: SaveSetInput) => ExerciseSetLog | null
@@ -38,13 +38,17 @@ export function tickOwnSet(
   const reps = numbers?.reps != null ? numbers.reps : readReps(s.reps)
   if (reps == null || !(reps > 0)) return { ok: false, why: 'reps', say: `Type the ${ownSetUnit(lift.name).word} first.` }
   if (weight == null || !Number.isFinite(weight) || weight < 0) return { ok: false, why: 'weight', say: "That weight doesn't read as a number." }
+  // ITS NUMBER WAS CHOSEN WHEN THE WORKOUT BEGAN (25 Dec 2026): another workout of his, or the plan's session for one begun
+  // under the old numbers, may have a set logged there since, and this one was written over it. It takes the next one free.
+  const used = deps.taken(lift.exerciseId)
+  const setNumber = !s.done && used.includes(s.setNumber) ? nextOwnSetNumber(used, lift) : s.setNumber
   const saved = deps.logOwnSet({
     userId: ctx.userId, date: w.date, weekNumber: ctx.weekNumber, day: ctx.day, exerciseId: lift.exerciseId, exerciseName: lift.name,
-    setNumber: s.setNumber, weightKg: weight, repsCompleted: reps, isBodyweight: weight === 0, unit: ownSetUnit(lift.name).unit,
+    setNumber, weightKg: weight, repsCompleted: reps, isBodyweight: weight === 0, unit: ownSetUnit(lift.name).unit,
   })
   if (!saved) return { ok: false, why: 'refused', say: "That weight is more than anyone lifts, so it wasn't saved." }
   const sets = lift.sets.map((x, j) => (j === index
-    ? { ...x, done: true, ...(numbers?.kg != null ? { weight: String(numbers.kg) } : {}), ...(numbers?.reps != null ? { reps: String(numbers.reps) } : {}) }
+    ? { ...x, setNumber, done: true, ...(numbers?.kg != null ? { weight: String(numbers.kg) } : {}), ...(numbers?.reps != null ? { reps: String(numbers.reps) } : {}) }
     : x))
-  return { ok: true, setNumber: s.setNumber, workout: { ...w, items: w.items.map((it, k) => (k === itemIndex ? { ...lift, sets } : it)) } }
+  return { ok: true, setNumber, workout: { ...w, items: w.items.map((it, k) => (k === itemIndex ? { ...lift, sets } : it)) } }
 }

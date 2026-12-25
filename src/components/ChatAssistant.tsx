@@ -213,7 +213,8 @@ import { readWatchOffers } from '@/lib/watch-workouts'
 import { withWatchMention, readWatchMentioned, rememberWatchMention, carriesWatchMention, mayMentionToday } from '@/lib/watch-mention'
 import { loadOwnWorkouts, ownWorkoutsOn, ownWorkoutSummary, tickOwnRecord } from '@/lib/own-workout'
 import { isPlanSet } from '@/lib/own-day'
-import { isOwnNumber } from '@/lib/circuit-sets'
+import { followOwnCorrection, ownSetsOf, undoOwnRecord, type OwnRecordChange } from '@/lib/own-correct'
+import { isOwnNumber, saidSet } from '@/lib/circuit-sets'
 import { ownPlans, workoutFromPlan } from '@/lib/own-workout-plans'
 import { oneSetCorrection, repsSaidNot } from '@/lib/one-set-correction'
 import { planLiftEffort, lastDayWithLift, readLiftEffort } from '@/lib/coach-routes/lift-effort'
@@ -7744,12 +7745,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         .map(e => [e.name, e.suggested_load_kg as number] as const)
     )
     const written: ExerciseSetLog[] = []
-    const { rows, totalSets, loggedKeys, replacedSets, replacedLogs, cardioLogged, cardioRefused } = executeLogWorkout(parsed.groups, {
+    const { rows, totalSets, loggedKeys, replacedSets, replacedLogs, ownCorrections, cardioLogged, cardioRefused } = executeLogWorkout(parsed.groups, {
       profileId: activeSession.profileId ?? '',
       date: activeSession.date,
       weekNumber: activeSession.liveWeek,
       dayName: activeSession.dayName,
       setsFor: activeSession.setsFor,
+      ownSetsFor: (id, name) => ownSetsOf(activeSession.profileId ?? '', activeSession.date, activeSession.logs, id, name),
       // What was WRITTEN, as written (a weight he did not say is filled in by the app), so the line above the
       // receipt can ask the record engine about the very sets that were saved.
       logSet: input => { const row = activeSession.logSet(input); if (row) written.push(row); return row },
@@ -7770,6 +7772,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         dropIndex: key.dropIndex,
       }),
     })
+    const own = ownCorrections.flatMap(c => followOwnCorrection(activeSession.profileId ?? '', activeSession.date, c) ?? [])
     onLogsUpdated?.()
     const exerciseCount = parsed.groups.filter((g: ParsedSetGroup) => !g.routesToCardio).length
     // SAY WHICH IT DID. A correction and an addition write the same rows, so
@@ -7815,7 +7818,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         //
         // AND THE CARDIO, since 24 Sep 2026: Undo on a receipt that logged a
         // walk deleted the sets beside it and left the walk in place.
-        undoToken: JSON.stringify({ logged: loggedKeys, replaced: replacedLogs, cardio: cardioLogged }),
+        undoToken: JSON.stringify({ logged: loggedKeys, replaced: replacedLogs, cardio: cardioLogged, own }),
       },
     }
   }
@@ -7926,14 +7929,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     }
     const ok = past ? await setPastSet(profileId, past.date, exerciseId, set.set_number, { reps_completed: reps }).catch(() => false)
       : !!activeSession.logSet({ ...before, repsCompleted: reps })
+    // One of his own workout's: its record says the same.
+    const own = ok && (set.own || isOwnNumber(set.set_number)) ? followOwnCorrection(profileId, past?.date ?? activeSession.date, { exerciseId, was: [set.set_number], now: [{ setNumber: set.set_number, weightKg: set.weight_kg, repsCompleted: reps }] }) : null
     onLogsUpdated?.()
     const title = `${ok ? 'Corrected' : 'Not logged'} · ${past ? past.label : activeSession.dayName}`
     return {
       text: ok ? LOG_WORDS.corrected : LOG_WORDS.notLoggedOn(past?.label ?? 'today'),
       receipt: {
-        kind: 'log_workout', title, rows: ok ? [{ label: set.exercise_name, detail: `Set ${set.set_number}: ${set.reps_completed} → ${reps} reps` }] : [], summary: '',
+        kind: 'log_workout', title, rows: ok ? [{ label: set.exercise_name, detail: `${saidSet(set.set_number)}: ${set.reps_completed} → ${reps} reps` }] : [], summary: '',
         status: ok ? 'done' : 'failed', resolvedAt: new Date().toISOString(),
-        undoToken: !ok ? undefined : JSON.stringify(past ? { pastSet: { date: past.date, exerciseId, setNumber: set.set_number, reps: set.reps_completed } } : { logged: [], replaced: [before], cardio: [] }),
+        undoToken: !ok ? undefined : JSON.stringify(past ? { pastSet: { date: past.date, exerciseId, setNumber: set.set_number, reps: set.reps_completed, own } } : { logged: [], replaced: [before], cardio: [], own: own ? [own] : [] }),
       },
     }
   }
@@ -11228,6 +11233,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       let keys: { exerciseId: string; setNumber: number; isWarmup?: boolean; dropIndex?: number }[] = []
       let replaced: ReplacedSetPreImage[] = []
       let cardio: string[] = []
+      let own: OwnRecordChange[] = []
       // A PAST DAY'S LOG (28 Nov 2026): its own token, taken back on THAT day, never today's.
       try {
         const past = (JSON.parse(receipt.undoToken) as { past?: PastDayLogToken }).past
@@ -11239,9 +11245,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           if (!back.ok) return { refused: back.partial ? "Those sets are off your log, but that day still shows as done. Mark it missed or a rest day from its menu if it wasn't." : RECEIPTS_UNDONE.failed, keep: !back.partial }
           return 'done'
         }
-        const one = (JSON.parse(receipt.undoToken) as { pastSet?: { date: string; exerciseId: string; setNumber: number; reps: number } }).pastSet
+        const one = (JSON.parse(receipt.undoToken) as { pastSet?: { date: string; exerciseId: string; setNumber: number; reps: number; own?: OwnRecordChange | null } }).pastSet
         if (one) {
           const back = await setPastSet(profile.id, one.date, one.exerciseId, one.setNumber, { reps_completed: one.reps }).catch(() => false)
+          if (back && one.own) undoOwnRecord(profile.id, one.own)
           onLogsUpdated?.()
           return back ? 'done' : { refused: RECEIPTS_UNDONE.failed, keep: true }
         }
@@ -11249,9 +11256,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       try {
         const token = JSON.parse(receipt.undoToken) as
           | { exerciseId: string; setNumber: number }[]
-          | { logged?: { exerciseId: string; setNumber: number; isWarmup?: boolean; dropIndex?: number }[]; replaced?: ReplacedSetPreImage[]; cardio?: string[] }
+          | { logged?: { exerciseId: string; setNumber: number; isWarmup?: boolean; dropIndex?: number }[]; replaced?: ReplacedSetPreImage[]; cardio?: string[]; own?: OwnRecordChange[] }
         if (Array.isArray(token)) keys = token
-        else { keys = token.logged ?? []; replaced = token.replaced ?? []; cardio = token.cardio ?? [] }
+        else { keys = token.logged ?? []; replaced = token.replaced ?? []; cardio = token.cardio ?? []; own = token.own ?? [] }
       } catch (err) {
         console.error('Undoing a chat workout log failed to read its own token:', err)
         return { refused: RECEIPTS_UNDONE.cannot, keep: false }
@@ -11271,6 +11278,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         activeSession.deleteSet({ userId: profile.id, date: activeSession.date, exerciseId: key.exerciseId, setNumber: key.setNumber, isWarmup: key.isWarmup ?? false, dropIndex: key.dropIndex ?? 0 })
       }
       for (const pre of replaced) activeSession.logSet(pre)
+      for (const c of [...own].reverse()) undoOwnRecord(profile.id, c)
       // The walk goes too. The store's own undo window is the receipt's ten
       // minutes, so inside it the delete can always be honoured; a network
       // error on a synced row is logged and the rest of the undo still runs,

@@ -106,6 +106,8 @@ export interface PlanFacts extends Omit<CardWeightsInput, 'workout' | 'layoff'> 
   cardio?: readonly CardioDone[]
   /** Every date with a working set logged, eight weeks back at least, today included. */
   trainedDates: readonly string[]
+  /** ...the dates whose own planned session was trained: a workout of his own as well as it does not make it done. Absent, the same. */
+  sessionDates?: readonly string[]
   /** THE DAY A SET WAS DONE ON, on their own clock (its session's date): the card's readers count a set's day in UTC, so 5am in
    *  Sydney reads as the day before. Absent, this device's clock. */
   dayOfSet?: (completedAt: string) => string
@@ -563,7 +565,7 @@ const mainOf = (day: WorkoutDay | null | undefined) => (day ? day.exercises.find
 export async function beforeFindings(p: PlanFacts, a: AheadFacts, given: CardWeightsReads = REAL): Promise<Finding[]> {
   if (p.quiet || !p.profileId || !p.profile) return []
   const out: Finding[] = []
-  const trained = p.trainedDates.includes(p.today)
+  const trained = (p.sessionDates ?? p.trainedDates).includes(p.today)
   const dates = Array.from({ length: PLAN_AHEAD_DAYS + 1 }, (_, i) => addDays(p.today, i)).filter(d => a.days[d] && !(d === p.today && trained))
 
   const todays = a.days[p.today]
@@ -740,7 +742,7 @@ export async function otherFindings(p: PlanFacts, o: OtherFacts, given: CardWeig
   const out: Finding[] = []
   for (const date of [p.today, addDays(p.today, -1)]) {
     const day = o.days[date]
-    if (day && !p.trainedDates.includes(date)) out.push(notLoggedFinding(date, day.focus || null, hasWeights(day)))
+    if (day && !(p.sessionDates ?? p.trainedDates).includes(date)) out.push(notLoggedFinding(date, day.focus || null, hasWeights(day)))
   }
   const stuck = await stuckSaid(p, o.recentSets, given).catch(() => [])
   out.push(...stuck.map(s => finding('stuck_lift', { kind: 'other', subject: slugOf(s.name), state: s.state, data: s.said })))
@@ -844,7 +846,7 @@ async function blockFinding(p: PlanFacts, held: DaysHeld, given: CardWeightsRead
   const cards = await nextCards({ ...p, today: addDays(from, -1), workout: null, layoff: NO_LAYOFF }, moved.map(m => nextOf(m.name)), reads)
   if (failed()) return null
   /** The lifts still to be done before a date, as he left the days ahead (past the week held, as the plan has them). */
-  const toDoBefore = (until: string) => Array.from({ length: Math.max(0, daysBetween(p.today, until)) }, (_, i) => addDays(p.today, i)).filter(d => !p.trainedDates.includes(d))
+  const toDoBefore = (until: string) => Array.from({ length: Math.max(0, daysBetween(p.today, until)) }, (_, i) => addDays(p.today, i)).filter(d => !(p.sessionDates ?? p.trainedDates).includes(d))
     .flatMap(d => (d in held ? held[d] : planDayOn(p, d))?.exercises.map(e => e.name) ?? [])
   for (const m of moved) {
     const name = nextOf(m.name), card = cards.get(name)

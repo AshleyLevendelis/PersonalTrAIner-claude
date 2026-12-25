@@ -11,8 +11,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { lateDayWords, lateSavedLine, saveAnyway, saveLateWatchSets, undoLateDay, withMore, type LateContext, type LateDay, type LateLeft } from '@/lib/watch-late'
-import { dropWatchSets, subscribeWatchSets, waitingWatchSets } from '@/lib/watch-session'
-import { noteWatchSaved } from '@/lib/watch-saved'
+import { subscribeWatchSets, waitingWatchSets } from '@/lib/watch-session'
+import { dismissWatchSets } from '@/lib/watch-placed'
 import { SCREEN_UNDO_WINDOW_MS } from '@/lib/screen-edit-undo'
 
 type Said = LateDay & { until: number }
@@ -71,7 +71,7 @@ export default function WatchLate({ onSaved, ready, bar, ...ctx }: Omit<LateCont
     if (!(await undoLateDay(now.current.ctx, d))) setFailed(`Couldn't take all of that back. Check ${lateDayWords(d.date, today)} in your session history.`)
     now.current.onSaved()
   }
-  const dismiss = (l: LateLeft) => { noteWatchSaved(l.date, l.ids); dropWatchSets(l.ids); setLeft(all => all.filter(x => x.key !== l.key)) }
+  const dismiss = (l: LateLeft) => { dismissWatchSets(l.date, l.ids); setLeft(all => all.filter(x => x.key !== l.key)) }
 
   const lines: { key: string; say: string; tap?: [string, () => void][] }[] = [
     ...days.map(d => ({ key: d.date, say: lateSavedLine(d, today), tap: [['Undo', () => void undo(d)], ['OK', () => setDays(all => all.filter(x => x !== d))]] as [string, () => void][] })),

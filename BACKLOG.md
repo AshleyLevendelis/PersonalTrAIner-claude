@@ -47,7 +47,14 @@ Newest first. One line each.
     again after late sets land. A paused or red-flag turn never waits: its quiet still has to reach the server.
   - **Runs hold back for a sore leg or lower back, "Other", or a list not read**: no word of the next step up or the longest run.
   - Size limits raised to the join as measured: 632 / 788 / 2095 / 4713.
-  Checks: `test:watch-late` (76), `test:coach-app` (60), `test:coach-findings` (231); 15 deliberate breaks, all caught, one after its case was
+  - **What the join's own review found, fixed 25 Dec, each reproduced first**: two workouts of his with one lift wrote over each other (a
+    set's number is asked again as it is ticked); a request that never answers stopped late saving and the coach until a restart (8 s, then
+    tried again); his own workout's sets closed the plan's session, or counted it as done for the coach; the watch's Undo after Dismiss, and
+    the late line's Undo, could take off one of the phone's own; an exercise removed above another lost the watch's place; a watch app closed
+    after the automatic end began a second session. "No, 3x10" of his own workout corrected nothing and ticked the plan (`own-correct.ts`: the
+    later logged of the two is meant, Undo included), and "set 51" is said as "Set 1 of your own workout" (`saidSet`).
+    STILL OPEN: a SEND that never answers holds the phone's own set queue until the app is reopened (the sets are safe on the phone).
+  Checks: `test:watch-late` (100), `test:coach-app` (62), `test:coach-findings` (231); 15 deliberate breaks, all caught, one after its case was
   changed to one that bites. Full sweep: see the pull request.
 - [ ] **COACH MESSAGES, WHAT THE INDEPENDENT REVIEW FOUND, FIXED 23-24 Dec 2026 on `claude/coach-messages`. NOT merged, not
   deployed.** A reviewer ran 29 invented people for weeks through the real code and said "not good to merge".
@@ -29200,6 +29207,11 @@ effect the answered-question guard also prevents (the logic check catches it).
 
 **Not done.** Prompt 1's other gaps (reworded notes, the chat's own cleaner, counted strips, duplicate memories, Forget)
 wait for his "build it". Needs the `onboarding-chat` and `chat-gemini` deploys and a phone rebuild.
+
+**25 Dec 2026, from sweep 6:** `verify:meal-regenerate-one` failed under load because section 1 compared against the
+FIRST drawing of the week; it now waits for a steady week, as section 4 has since 26 Nov (25 of 25 pass). Lead, not
+measured in the app: on a slow phone Nutrition may draw a week and change some dishes a moment later, once picks and likes
+are read. Queue: hold the first drawing until they are.
 
 ## CIRCUIT SCORING: HIS REQUEST 19 DEC 2026, "build the circuit scoring after the current work"
 

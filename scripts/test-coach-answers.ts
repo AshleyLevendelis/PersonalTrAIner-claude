@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 // ---------------------------------------------------------------------------
 // HIS ANSWERS TO THE COACH'S OWN MESSAGES, the parts that are pure (step 9 of docs/plans/coach-messages-that-coach.md):
 // the lift a message names is found again in his log, a tap is read as the answer it is, "I did 8 not 5" changes one set,
@@ -56,6 +57,17 @@ console.log('\n[3] "That\'s wrong, I did 8 not 5" changes one set')
   ]
   const off = CORPUS.filter(([s, want]) => got(s) !== want).map(([s, want]) => `${s}: ${got(s)}, not ${want}`)
   check(`the set with the number he says is wrong, on the lift he names or the message named (${CORPUS.length} ways)`, off.length === 0, off)
+  // HIS OWN WORKOUT'S SETS (25 Dec 2026), numbered from 51 on the log and from 1 to him.
+  const at = (h: number) => ({ completed_at: new Date(`2026-11-09T${String(h).padStart(2, '0')}:00:00Z`).toISOString() })
+  const ownLogs = [set('Deadlifts', 51, 5, { own: true, ...at(18) }), set('Deadlifts', 52, 5, { own: true, ...at(19) })]
+  const both = [set('Deadlifts', 1, 5, at(8)), set('Deadlifts', 2, 5, at(9)), ...ownLogs]
+  const from = (said: string, l: typeof ownLogs) => { const r = oneSetCorrection(said, l, ''); return r === null ? 'null' : r.ok ? r.set.set_number : r.ask }
+  check('"set 2" of a workout of his own is its second', from('deadlift set 2 was 8, not 5', ownLogs) === 52 && from('set 2 of my own workout was 8, not 5', ownLogs) === 52, from('set 2 of my own workout was 8, not 5', ownLogs))
+  check('...asked which, never as "set 51"', /"Deadlifts set 1 of your own workout was 8, not 5" \| "Deadlifts set 2 of your own workout was 8, not 5"/.test(String(from('deadlifts were 8 not 5', ownLogs))), from('deadlifts were 8 not 5', ownLogs))
+  check('...the plan\'s and his own on one day: every answer lands on the set it names', [...String(from('deadlifts were 8 not 5', both)).matchAll(/"([^"]+)"/g)].map(m => from(m[1], both)).join() === '1,2,51,52', from('deadlifts were 8 not 5', both))
+  check('..."the last" is the last of whichever he did later', from('last deadlift set was 8 not 5', both) === 52 && from('last deadlift set was 8 not 5', [...ownLogs, set('Deadlifts', 1, 5, at(20)), set('Deadlifts', 2, 5, at(21))]) === 2)
+  const chat = readFileSync('src/components/ChatAssistant.tsx', 'utf8')
+  check('...its receipt counts it the same way, and his workout\'s record follows', /detail: `\$\{saidSet\(set\.set_number\)\}: /.test(chat) && /was: \[set\.set_number\], now: \[\{ setNumber: set\.set_number/.test(chat))
   const many = oneSetCorrection('8 not 5', logs, 'Morning!')
   check('no lift named anywhere and several fit: asked, with answers that each name one set and work by themselves',
     !!many && !many.ok && (() => { const chips = [...many.ask.matchAll(/"([^"]+)"/g)].map(m => m[1]); return chips.length === 4 && chips.every(c => { const r = oneSetCorrection(c, logs, many.ask); return !!r?.ok }) })(), many)

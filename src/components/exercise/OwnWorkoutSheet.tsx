@@ -18,7 +18,7 @@ import { cardioPresetsFor } from '@/lib/cardio-presets'
 import type { EquipmentAccess, UserProfile } from '@/lib/types'
 import { UnplannedCardioEntry, type CardioPick } from './CardioSetRow'
 import { tickOwnSet } from '@/lib/own-workout-tick'
-import { ownRowId } from '@/lib/watch-own'
+import { ownItemRemoved, ownRowId } from '@/lib/watch-own'
 import { letGoOfRow } from '@/lib/watch-placed'
 import { ownCircuitView, ownCircuitScore } from '@/lib/own-circuit'
 import { circuitScores, subscribeCircuitScores } from '@/lib/circuit-score'
@@ -99,7 +99,12 @@ export default function OwnWorkoutSheet({
   // tap here was ticked again by it (the random session, 24 Dec 2026).
   const latest = () => (kept.current && loadOwnWorkouts(profileId).find(x => x.id === w.id)) || w
   const updateItem = (key: string, fn: (i: OwnItem) => OwnItem) => update({ ...latest(), items: latest().items.map(i => (i.key === key ? fn(i) : i)) })
-  const removeItem = (key: string) => update({ ...latest(), items: latest().items.filter(i => i.key !== key) })
+  const removeItem = (key: string) => {
+    const at = latest(), i = at.items.findIndex(x => x.key === key)
+    if (i < 0) return
+    ownItemRemoved(at, i)
+    update({ ...at, items: at.items.filter(x => x.key !== key) })
+  }
 
   const close = () => {
     // NOTHING SAVED, NOTHING KEPT: an opened-and-closed workout leaves no empty card on the day. A circuit he asked the

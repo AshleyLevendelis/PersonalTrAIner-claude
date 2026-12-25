@@ -28,6 +28,11 @@ export const OWN_SET_FROM = 51
 /** Is this one of his own workouts' numbers: clear of the plan's and the sets added to it, below the circuits'. */
 export const isOwnNumber = (setNumber: number): boolean => setNumber >= OWN_SET_FROM && setNumber < CIRCUIT_SET_FROM
 
+/** A set's number as he counts it: his own workout's sets and a circuit's from 1, never "set 51" (25 Dec 2026). */
+export const saidSetNumber = (n: number): number => (isCircuitNumber(n) ? n - CIRCUIT_SET_FROM + 1 : isOwnNumber(n) ? n - OWN_SET_FROM + 1 : n)
+/** ...in words, for him and for the coach: "Set 2", "Set 1 of your own workout", "Circuit set 3". */
+export const saidSet = (n: number): string => (isCircuitNumber(n) ? `Circuit set ${saidSetNumber(n)}` : isOwnNumber(n) ? `Set ${saidSetNumber(n)} of your own workout` : `Set ${n}`)
+
 const markKey = (date: string, exerciseId: string, setNumber: number) => `${date}|${exerciseId}|${setNumber}`
 
 interface MarksOnly { deleted?: boolean; circuitSets?: { date: string; exerciseId: string; setNumber: number }[] }

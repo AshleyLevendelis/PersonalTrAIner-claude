@@ -305,6 +305,10 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
   const logged = new Set<string>([...workingDates, ...cardio.map(c => c.date), ...sessionRows.filter(r => r.finished_at).map(r => r.date)])
   // What trains a day is its sets, its planned cardio or a finish: a walk to work does not.
   const trained = new Set<string>([...workingDates, ...cardio.filter(plannedCardio).map(c => c.date), ...sessionRows.filter(r => r.finished_at).map(r => r.date)])
+  // ...AND WHAT TRAINS A DAY WITH A SESSION ON IT IS THE SESSION'S OWN: his hotel workout done as well as it left yesterday's
+  // legs "done" (25 Dec 2026). One done in its place is a swap, and that day holds no session here.
+  const ofPlan = (l: ExerciseSetLog) => !l.own && !isOwnNumber(l.set_number)
+  const planDates = new Set([...trained].filter(d => !workingDates.has(d) || !dayOn(d) || working.some(l => l.date === d && ofPlan(l)) || cardio.some(c => c.date === d && plannedCardio(c)) || !!marks.get(d)?.finished_at))
   let lastActivityDate = [...logged].filter(d => d <= today).sort().pop() ?? null
   if (!lastActivityDate && base.newestSet) lastActivityDate = localParts(Date.parse(base.newestSet), zone).date
   const stamps = [...working.map(l => l.completed_at), ...cardio.map(c => c.completed_at), ...sessionRows.map(r => r.finished_at)]
@@ -328,7 +332,7 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
   // ---- the facts -----------------------------------------------------------------
   const trainedDates = [...workingDates].sort()
   const plan: PlanFacts = {
-    profileId, today, liveWeek, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, trainedDates,
+    profileId, today, liveWeek, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, trainedDates, sessionDates: [...planDates],
     history: base.log.history, cardio: cardio.map(c => ({ date: c.date, activity: c.activity_name, minutes: Number(c.duration_minutes) || 0 })),
     dayOfSet: at => dayOfSet.get(at) ?? localParts(Date.parse(at), zone).date,
     quiet: input.quiet || (typeof switches.quiet_until === 'string' && nowMs < Date.parse(switches.quiet_until)),
@@ -344,7 +348,7 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
   const todayCardio = cardio.filter(c => c.date === today && plannedCardio(c))
   const todaysSets = sets.filter(l => l.date === today)
   // THE PLAN'S SESSION IS JUDGED ON ITS OWN SETS: a workout of his own as well as it may hold the same lift (own-day.ts).
-  const planSets = todaysSets.filter(l => !l.own && !isOwnNumber(l.set_number))
+  const planSets = todaysSets.filter(ofPlan)
   /** A lift's sessions with this phone's own sets of today in them: one may still be on its way to the database. */
   const historyWithToday = async (name: string) => {
     const rows = await base.log.history(name), id = getExerciseId(name)
@@ -414,7 +418,7 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
 
   // ---- the decision ------------------------------------------------------------------
   const sent = sentMessages(ledger.log, ledger.chat, zone)
-  const slots: DecideState['days'] = Object.fromEntries(Object.entries(held9).map(([d, s]) => [d, { session: !!s && !missed(d), logged: trained.has(d) }]))
+  const slots: DecideState['days'] = Object.fromEntries(Object.entries(held9).map(([d, s]) => [d, { session: !!s && !missed(d), logged: planDates.has(d) }]))
   const plannedPast = Array.from({ length: PLANNED_BACK_DAYS }, (_, i) => addDays(today, -(i + 1))).filter(d => dayOn(d))
   const state: DecideState = {
     surface: 'chat', now: nowMs, today, minute, usual: usual.usual, days: slots,

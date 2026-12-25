@@ -7,6 +7,7 @@ import { readCardioLogs } from './cardio-log-store'
 import type { DailyMetric, DailyNutritionTarget, WorkoutSession, WorkoutExerciseRow, ExerciseSetLog, CardioLog } from './types'
 import { setLabelLong, honestSessionMinutes, type SetRef } from './session-derive'
 import { isMalformedZeroWeight } from './set-log-store'
+import type { Within } from './time-limit'
 
 export async function upsertDailyMetric(metric: Omit<DailyMetric, 'id' | 'created_at' | 'updated_at'>) {
   const { data, error } = await supabase
@@ -103,6 +104,8 @@ export async function markSessionCompleted(
    * this one was the wall clock from the first set to the Finish tap.
    */
   durationMinutes?: number,
+  /** A time limit on each request: past it nothing more is asked, or written, for this close. */
+  within: Within = p => Promise.resolve(p),
 ) {
   const update: Record<string, unknown> = {
     is_completed: true,
@@ -119,17 +122,17 @@ export async function markSessionCompleted(
     // for a past day logged today was negative and left the 45 placeholder
     // standing as if measured (run 5, M46). select('*'): a named column is a
     // parse-time dependency.
-    const { data: session } = await supabase.from('workout_sessions').select('*').eq('id', sessionId).maybeSingle()
-    const { data: sets } = await supabase.from('exercise_set_logs').select('*').eq('session_id', sessionId)
+    const { data: session } = await within(supabase.from('workout_sessions').select('*').eq('id', sessionId).maybeSingle())
+    const { data: sets } = await within(supabase.from('exercise_set_logs').select('*').eq('session_id', sessionId))
     const working = ((sets ?? []) as { is_warmup?: boolean; completed_at?: string | null }[]).filter(s => !s.is_warmup)
     const minutes = honestSessionMinutes(null, (session as { started_at?: string | null } | null)?.started_at ?? null, finishedAt.toISOString(), working.map(s => s.completed_at))
     if (minutes != null && minutes > 0 && minutes < 24 * 60) update.duration_minutes = minutes
   }
 
-  const { error } = await supabase
+  const { error } = await within(supabase
     .from('workout_sessions')
     .update(update)
-    .eq('id', sessionId)
+    .eq('id', sessionId))
 
   if (error) throw error
 }

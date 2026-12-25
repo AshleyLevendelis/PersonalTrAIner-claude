@@ -181,10 +181,36 @@ console.log('\n4. A set from the watch is saved by his workout\'s own tick, once
   check('only his rows are his: a plan row is never routed here', isOwnWatchSet({ exerciseId: 'own:plan-hotel:2' }) && !isOwnWatchSet({ exerciseId: 'dumbbell-bench-press' }))
   const st = ownWorkoutStartedOnWatch('plan-hotel', Date.parse(`${TODAY}T07:30:00Z`), { today: TODAY, workouts: [], plans: [hotel], taken: () => [] })
   check('started on the watch: begun as of the watch\'s moment; never a second start', st?.startedAtIso === `${TODAY}T07:30:00.000Z` && ownWorkoutStartedOnWatch('plan-hotel', 0, { today: TODAY, workouts: [st!], plans: [hotel], taken: () => [] }) === null, st)
+  // AN EARLIER EXERCISE TAKEN OUT ON THE PHONE (25 Dec 2026): the watch's row still names the old place.
+  const { ownItemRemoved } = await import('../src/lib/watch-own')
+  const { placedWatchSet, heldWatchIds } = await import('../src/lib/watch-placed')
+  const { ownRowsDone } = await import('../src/lib/watch-own')
+  store.clear(); logged.length = 0; deleted.length = 0
+  const old1 = ws({ id: 'm1' }), began = ownWatchSetStep(old1, base([])), begun = began.done ? began.workout! : firstW!
+  logged.length = 0
+  const cut = { ...begun, items: begun.items.filter((_, i) => i !== 1) }
+  ownItemRemoved(begun, 1)
+  check('an earlier exercise removed: the set already saved is still known, on its lift\'s new row', placedWatchSet('m1')?.exerciseId === ownRowId('plan-hotel', 1) && heldWatchIds(TODAY, ownRowsDone([cut], TODAY)).join() === 'm1', placedWatchSet('m1'))
+  const resent = ownWatchSetStep(old1, base([cut]))
+  check('...sent again it is not saved twice', resent.done && logged.length === 0, logged)
+  const onto = ownWatchSetStep(ws({ id: 'm2', setNumber: 2 }), base([cut])), ontoW = onto.done ? onto.workout! : cut
+  check('...and the next one, still naming the old place, goes to the only exercise of that name', onto.done && logged.length === 1 && logged[0].exerciseName === 'Dumbbell Bench Press' && (ontoW.items[1] as { sets: { done: boolean }[] }).sets.map(x => x.done).join() === 'true,true,false', [onto, logged])
+  const off = ownWatchSetStep(ws({ id: 'm3', setNumber: 2, undo: true, undoes: 'm2' }), base([ontoW]))
+  check('...an Undo naming the old place takes off that very set', off.done && deleted.length === 1 && deleted[0].setNumber === logged[0]?.setNumber && deleted[0].exerciseId === 'db-bench', deleted)
+  const two = { ...cut, items: [...cut.items, { ...cut.items[1], key: 'again' }] }, n0 = logged.length
+  check('...two of that name are never guessed between', !ownWatchSetStep(ws({ id: 'm4', exerciseId: ownRowId('plan-hotel', 9) }), base([two])).done && logged.length === n0)
+  ownItemRemoved(cut, 1)
+  check('...and the removed exercise\'s own sets are on no row', placedWatchSet('m1')?.setNumber === 0, placedWatchSet('m1'))
+  // TWO WORKOUTS, ONE LIFT, IN ONE GO: the numbers taken are asked again for each set, on the phone's own sheet too.
+  const taken51 = tickOwnSet(cut, 1, 1, { logOwnSet: i => { logged.push(i as never); return { id: 'x' } as never }, taken: () => [51, 52, 53] }, { userId: 'p1', weekNumber: 3, day: 'Saturday' })
+  check('a number another workout has taken since is given up: the set is saved, and kept, under the next', taken51.ok && taken51.setNumber === 54 && logged.at(-1)?.setNumber === 54 && (taken51.workout.items[1] as { sets: { setNumber: number }[] }).sets[1].setNumber === 54, taken51)
   // THE SHEET'S TICK IS THE SAME ROAD.
   const r = tickOwnSet(firstW!, 1, 0, { logOwnSet: () => null, taken: () => [] }, { userId: 'p1', weekNumber: 3, day: 'Saturday' })
   check('the own tick refuses a weight nobody lifts with the sheet\'s words', !r.ok && r.say === "That weight is more than anyone lifts, so it wasn't saved.", r)
   const sheet = strip(read('src/components/exercise/OwnWorkoutSheet.tsx'))
+  check('the sheet says where the rows went when an exercise is taken out of it', /const removeItem = [\s\S]{0,260}?ownItemRemoved\(at, /.test(sheet))
+  const wl = strip(read('src/components/exercise/WatchLink.tsx'))
+  check('several sets arriving together each see the ones just saved', /logOwnSet: input => \{ const l = session\.logOwnSet\(input\); if \(l\) fresh\.push\(l\)/.test(wl) && /taken: id => numbersOf\(fresh, id\)/.test(wl) && /logs: fresh/.test(wl))
   check('the sheet\'s tick saves through it, and saves no set any other way', /tickOwnSet\(at, itemIndex, i,/.test(sheet) && !/session\.logOwnSet\(\{/.test(sheet))
   check('...and every change it makes is to the workout as it is kept, never to the copy it drew', !/update\(\{ \.\.\.w\b/.test(sheet) && /const latest = \(\) => \(kept\.current && loadOwnWorkouts\(profileId\)/.test(sheet))
 }

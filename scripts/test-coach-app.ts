@@ -119,6 +119,15 @@ async function main() {
   const own = (n: number): FakeRow => ({ ...set(n), set_number: 50 + n, id: `o${n}` })
   check('4b2. one planned set and two of his own workout\'s of that lift: the plan\'s session is not done', !(await gapSaid({ exercise_set_logs: [set(1), own(1), own(2)] })))
   check('4b3. ...and none planned: not done either', !(await gapSaid({ exercise_set_logs: [own(1), own(2)] })))
+  // YESTERDAY'S SESSION, AND A WORKOUT OF HIS OWN DONE THAT DAY AS WELL AS IT (25 Dec 2026): the session is still not logged.
+  const daily = Array.from({ length: 8 }, (_, i) => ({ week_number: i + 1, block_number: i > 3 ? 2 : 1, days: [{ ...day, day: 'Tuesday' }] })) as unknown as MesocycleWeek[]
+  const yesterday = async (sets: FakeRow[]) => {
+    world({}, { exercise_set_logs: sets.map(x => ({ ...x, session_id: 'y1', completed_at: '2027-03-09T18:00:00Z' })), workout_sessions: [{ id: 'y1', profile_id: PID, date: '2027-03-09' }] }).table('fitness_profiles')[0].notification_switches = { training_time: { answer: 'evening' } }
+    const got = await turn({ mesocycle: daily, exercisePlan: daily[0].days as never })
+    return JSON.stringify(got.sent ?? '').includes('not_logged')
+  }
+  check('4b4. his own workout\'s sets alone: yesterday\'s session is still asked about', await yesterday([own(1), own(2)]))
+  check('4b5. ...one of the plan\'s, and it is not', !(await yesterday([set(1), own(1)])))
   check('4c. the planned cardio logged: done', await gapSaid({ cardio_logs: [cardio('Walk-run')] }))
   check('4d. a walk that was not the plan: not done', !(await gapSaid({ cardio_logs: [cardio('Dog walk')] })))
   check('4e. finished with sets left: done', await gapSaid({ exercise_set_logs: [set(1)], workout_sessions: [{ id: 'w1', profile_id: PID, date: TODAY, finished_at: at('11:00') }] }))

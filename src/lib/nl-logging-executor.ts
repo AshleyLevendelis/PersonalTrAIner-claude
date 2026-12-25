@@ -12,6 +12,9 @@ import type { ParsedSetGroup } from './set-parse'
 import type { SaveSetInput } from './set-log-store'
 import type { ExerciseSetLog } from './types'
 import { nextExtraSetNumber } from './session-derive'
+import { isOwnNumber } from './circuit-sets'
+import { nextOwnSetNumber } from './own-workout'
+import { loggedLater, type OwnCorrection } from './own-correct'
 import { prescriptionUnit } from './set-log-store'
 import { saveCardioLog } from './cardio-log-store'
 import { effortForRpe, effortLabel } from './cardio-effort'
@@ -22,6 +25,8 @@ export interface LogWorkoutContext {
   weekNumber: number
   dayName: string
   setsFor: (exerciseId: string, exerciseName?: string) => ExerciseSetLog[]
+  /** HIS OWN WORKOUT'S SETS OF THE LIFT, which setsFor leaves out: what a correction is of when he logged them last. */
+  ownSetsFor?: (exerciseId: string, exerciseName: string) => { rows: ExerciseSetLog[]; taken: number[] }
   logSet: (input: SaveSetInput) => ExerciseSetLog | null
   declareOffPlan: (name: string) => void
   /** name -> prescribed set count, for exercises that ARE in today's plan (off-plan exercises pass 0). */
@@ -94,6 +99,12 @@ function allocateSetNumbers(count: number, prescribedSets: number, loggedSetNumb
   return result
 }
 
+function ownNumbers(count: number, own: { rows: ExerciseSetLog[]; taken: number[] }): number[] {
+  const out = own.rows.map(l => l.set_number).filter(isOwnNumber).slice(0, count)
+  while (out.length < count) out.push(nextOwnSetNumber([...own.taken, ...out], { sets: [] }))
+  return out
+}
+
 /**
  * Writes every set in every non-ambiguous group. Callers must have already
  * filtered out groups whose `resolution === 'ambiguous'` or whose
@@ -127,6 +138,8 @@ export function executeLogWorkout(groups: ParsedSetGroup[], ctx: LogWorkoutConte
   loggedKeys: LoggedSetKey[]
   replacedSets: number
   replacedLogs: ReplacedSetPreImage[]
+  /** Corrections made to a workout of his own: its record follows (own-correct.ts). */
+  ownCorrections: OwnCorrection[]
   /** The cardio this turn wrote, by the client id its Undo deletes by. */
   cardioLogged: string[]
   /** Cardio the store REFUSED — said on the receipt, never counted as logged. */
@@ -136,6 +149,7 @@ export function executeLogWorkout(groups: ParsedSetGroup[], ctx: LogWorkoutConte
   const loggedKeys: LoggedSetKey[] = []
   const replacedLogs: ReplacedSetPreImage[] = []
   const cardioLogged: string[] = []
+  const ownCorrections: OwnCorrection[] = []
   let cardioRefused = 0
   let totalSets = 0
   let replacedSets = 0
@@ -175,7 +189,11 @@ export function executeLogWorkout(groups: ParsedSetGroup[], ctx: LogWorkoutConte
     const exerciseId = group.exerciseId
     const exerciseName = group.exerciseName
 
-    const isOffPlan = !ctx.todaysPlanSetCounts.has(exerciseName)
+    // WHOSE SETS A CORRECTION IS OF (25 Dec 2026): the plan's, or his own workout's where those were logged later.
+    const planLogs = ctx.setsFor(exerciseId, exerciseName)
+    const mine = ctx.replaceExisting && ctx.deleteSet ? ctx.ownSetsFor?.(exerciseId, exerciseName) : undefined
+    const own = mine && loggedLater(mine.rows, planLogs) ? mine : null
+    const isOffPlan = !own && !ctx.todaysPlanSetCounts.has(exerciseName)
     if (isOffPlan) ctx.declareOffPlan(exerciseName)
     const prescribedSets = ctx.todaysPlanSetCounts.get(exerciseName) ?? 0
 
@@ -196,7 +214,7 @@ export function executeLogWorkout(groups: ParsedSetGroup[], ctx: LogWorkoutConte
     // next line of the receipt, and a delete-only undo would have left the
     // trainee with neither the wrong sets nor the right ones. The pre-image
     // below is what makes Undo mean "put it back".
-    const existingLogs = ctx.setsFor(exerciseId, exerciseName)
+    const existingLogs = own ? own.rows : planLogs
     if (ctx.replaceExisting && ctx.deleteSet) {
       for (const l of existingLogs) {
         replacedLogs.push({
@@ -224,7 +242,9 @@ export function executeLogWorkout(groups: ParsedSetGroup[], ctx: LogWorkoutConte
       }
     }
     const loggedSetNumbers = ctx.replaceExisting && ctx.deleteSet ? [] : existingLogs.map(l => l.set_number)
-    const setNumbers = allocateSetNumbers(group.sets.length, prescribedSets, loggedSetNumbers)
+    // His own workout's keep the numbers they had, and any more follow on in its own band, never on the plan's rows.
+    const setNumbers = own ? ownNumbers(group.sets.length, own) : allocateSetNumbers(group.sets.length, prescribedSets, loggedSetNumbers)
+    const now: OwnCorrection['now'] = []
 
     // Counted from what the STORE accepted, never from what was parsed. The
     // store refuses a weight nobody lifts (set-plausibility.ts), and a receipt
@@ -253,7 +273,9 @@ export function executeLogWorkout(groups: ParsedSetGroup[], ctx: LogWorkoutConte
       writtenSets++
       totalSets++
       loggedKeys.push({ exerciseId, setNumber })
+      now.push({ setNumber, weightKg: set.weightKg, repsCompleted: set.reps })
     })
+    if (own) ownCorrections.push({ exerciseId, was: own.rows.map(l => l.set_number), now })
 
     // Every set refused. Say so rather than dropping the exercise out of the
     // receipt silently — a trainee who told the coach a number and sees no
@@ -279,7 +301,7 @@ export function executeLogWorkout(groups: ParsedSetGroup[], ctx: LogWorkoutConte
       ? 'Logged as a custom exercise — counts toward volume/history, excluded from progression'
       : isOffPlan
         ? "Not in today's plan — added to Additional Work"
-        : !group.sets[0]?.isBodyweight
+        : !own && !group.sets[0]?.isBodyweight
           ? progressionNote(group.sets[0]?.weightKg ?? 0, ctx.todaysPlanLoads.get(exerciseName))
           : undefined
     rows.push({
@@ -289,5 +311,5 @@ export function executeLogWorkout(groups: ParsedSetGroup[], ctx: LogWorkoutConte
     })
   }
 
-  return { rows, totalSets, loggedKeys, replacedSets, replacedLogs, cardioLogged, cardioRefused }
+  return { rows, totalSets, loggedKeys, replacedSets, replacedLogs, ownCorrections, cardioLogged, cardioRefused }
 }

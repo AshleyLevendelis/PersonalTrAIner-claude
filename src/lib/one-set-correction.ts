@@ -11,6 +11,7 @@
 // ---------------------------------------------------------------------------
 import type { ExerciseSetLog } from './types'
 import { liftsSpokenOf } from './coach-routes/lift-effort'
+import { isOwnNumber, saidSet, saidSetNumber } from './circuit-sets'
 
 /** "8 not 5", "it was 8, not 5", "8 reps instead of 5", "not 5, 8". A weight or a count of sets is another correction. */
 export function repsSaidNot(said: string): { now: number; was: number } | null {
@@ -23,7 +24,7 @@ export function repsSaidNot(said: string): { now: number; was: number } | null {
 }
 
 /** Words a correction is made of that name no lift. Any other word may be one, so the coach's message no longer speaks for him. */
-const FILLER = new Set(('a actually again and but by coach correct did do for from get got had has hey hi i im instead is it its last logged me mistake mistyped my no nope not of oh on one oops rather rep reps right set sets so sorry than thats that the think this thought typed typo um up was well were wrong yeah yep yes you your').split(' '))
+const FILLER = new Set(('a actually again and but by coach correct did do for from get got had has hey hi i im instead is it its last logged me mistake mistyped my no nope not of oh on one oops own rather rep reps right set sets so sorry than thats that the think this thought typed typo um up was well were workout workouts wrong yeah yep yes you your').split(' '))
 
 type Set1 = ExerciseSetLog
 export type OneSet = { ok: true; set: Set1; reps: number } | { ok: false; ask: string }
@@ -46,13 +47,20 @@ export function oneSetCorrection(said: string, logs: readonly Set1[], answering:
   const named = his.length > 0 ? his : liftsSpokenOf(answering, names)
   const fits = named.length > 0 ? working.filter(l => named.includes(l.exercise_name)) : working
   if (fits.length === 0) return null
+  // "SET 2" IS THE SECOND AS HE COUNTS THEM: his own workout's are numbered apart (25 Dec 2026). Where the plan's and his own
+  // both fit, his words say which ("of your own workout", as the buttons do), else it is the plan's; and "last" is the last
+  // of whichever he logged later.
+  const isOwn = (l: Set1) => !!l.own || isOwnNumber(l.set_number)
+  const pick = (all: Set1[], own: boolean) => { const some = all.filter(l => isOwn(l) === own); return some.length > 0 ? some : all }
+  const saysOwn = /\bown\s+workout/i.test(said)
+  const doneAt = (l: Set1) => Date.parse(l.completed_at ?? '') || 0
   const n = said.match(/\bset\s*(\d{1,2})\b/i)?.[1]
   const sameLift = new Set(fits.map(l => l.exercise_name)).size === 1
   const one = fits.length === 1 ? fits[0]
     : !sameLift ? undefined
-      : n ? fits.find(l => l.set_number === Number(n))
-        : /\blast\b/i.test(said) ? fits.reduce((a, b) => (b.set_number > a.set_number ? b : a)) : undefined
+      : n ? pick(fits.filter(l => saidSetNumber(l.set_number) === Number(n)), saysOwn)[0]
+        : /\blast\b/i.test(said) ? pick(fits, saysOwn || isOwn(fits.reduce((a, b) => (doneAt(b) > doneAt(a) ? b : a)))).reduce((a, b) => (b.set_number > a.set_number ? b : a)) : undefined
   if (one) return { ok: true, set: one, reps: reps.now }
   // Each answer names its lift and its set, so the tap is a whole correction by itself.
-  return { ok: false, ask: `Which set was ${reps.now}?\n[QUICK_REPLIES: ${fits.slice(0, 4).map(l => `"${l.exercise_name} set ${l.set_number} was ${reps.now}, not ${reps.was}"`).join(' | ')}]` }
+  return { ok: false, ask: `Which set was ${reps.now}?\n[QUICK_REPLIES: ${fits.slice(0, 4).map(l => `"${l.exercise_name} ${saidSet(l.set_number).toLowerCase()} was ${reps.now}, not ${reps.was}"`).join(' | ')}]` }
 }

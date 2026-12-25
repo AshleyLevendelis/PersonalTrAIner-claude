@@ -1319,7 +1319,8 @@ console.log('\n3. Nothing has crept back up')
   // 630 / 786 / 2088 / 4585 on the join, so +1 each.
   // 24 Dec 2026, the same join: 4713 measured (main 4585; the coach's findings and words about 90, late watch sets about 25,
   // the phone faults about 11, all in lazy chunks but 7 kB). Re-download 632 and first paint 788 the same day.
-  const TOTAL_BUDGET_KB = 4715
+  // 25 Dec 2026, the two reviews' nine fixes: 4718 measured.
+  const TOTAL_BUDGET_KB = 4720
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

@@ -43,8 +43,17 @@ const tapRegenerate = () => ev(`(() => { const b = document.querySelector('[data
 /** Every meal of the week except the named ones, as "date|slot|dish" lines. */
 const others = (w, except) => Object.keys(w).sort().flatMap(date => Object.keys(w[date]).sort().filter(slot => !except.includes(`${date}|${slot}`)).map(slot => `${date}|${slot}|${w[date][slot]}`))
 
+// A STEADY WEEK, NOT THE FIRST ONE DRAWN (26 Nov 2026; for section 1 too since 25 Dec 2026: on a busy
+// machine the first drawing was read as the week before, and seven untouched meals read as moved): a load carries the picks sections 1-3 saved, and the week
+// can be drawn once before they are read back. Compared against that first drawing, a failed attempt that changed
+// nothing read as five breakfasts moved, on some runs and not others. Measured with a steady baseline: nothing moves.
+const steadyWeek = async () => {
+  let w = await until(week, v => v && Object.keys(v).length === 7, 60)
+  for (let i = 0, still = 0; i < 40 && still < 4; i++) { await wait(500); const n = await week(); still = JSON.stringify(n) === JSON.stringify(w) ? still + 1 : 0; w = n }
+  return w
+}
 await go('&tour=off&daymove=1&regen=1', '#/tab/nutrition')
-const w0 = await until(week, v => v && Object.keys(v).length === 7, 60)
+const w0 = await steadyWeek()
 const dates = Object.keys(w0 ?? {}).sort()
 const today = dates[0]
 const tomorrow = dates[1]
@@ -103,14 +112,6 @@ await closeSheet()
 
 console.log('\n4. The meal writer failing changes nothing, and says so\n')
 await go('&tour=off&daymove=1&regen=1&topupfail=1&nolibrary=1', '#/tab/nutrition')
-// A STEADY WEEK, NOT THE FIRST ONE DRAWN (26 Nov 2026): this load carries the picks sections 1-3 saved, and the week
-// can be drawn once before they are read back. Compared against that first drawing, a failed attempt that changed
-// nothing read as five breakfasts moved, on some runs and not others. Measured with a steady baseline: nothing moves.
-const steadyWeek = async () => {
-  let w = await until(week, v => v && Object.keys(v).length === 7, 60)
-  for (let i = 0, still = 0; i < 40 && still < 4; i++) { await wait(500); const n = await week(); still = JSON.stringify(n) === JSON.stringify(w) ? still + 1 : 0; w = n }
-  return w
-}
 const f0 = await steadyWeek()
 const fOptions = await options()
 await openSheet('breakfast')
