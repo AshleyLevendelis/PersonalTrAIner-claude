@@ -1639,13 +1639,24 @@ export function barTooHeavyFor(entry: ExerciseEntry, profile: UserProfile): bool
   return prescribeLoad(entry, profile, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '12-15' }).hold === 'floor'
 }
 
-function stageFirstBlockFilter(pool: ExerciseEntry[], profile: UserProfile, blockIndex: number, trace: ConstraintTrace): ExerciseEntry[] {
+function stageFirstBlockFilter(pool: ExerciseEntry[], profile: UserProfile, blockIndex: number, trace: ConstraintTrace,
+  /** The pool before the style stage, already through the kit, injury and health stages. */
+  beforeStyle: ExerciseEntry[]): ExerciseEntry[] {
   const flagged = getFlaggedJoints(profile.injuries || [])
   const out = (ex: ExerciseEntry, reason: string) => { trace.skill_filtered.push({ exercise: ex.name, stage: 'skill', reason }); return false }
   // (A drill chosen for a joint on the injuries list is that joint's work, whatever its place here.)
   let result = pool.filter(ex => isIndicatedFor(ex, flagged)
     || (tooHardYet(profile, ex, blockIndex) ? out(ex, 'an easier version comes first')
       : tooEasyNow(profile, ex.name, blockIndex) ? out(ex, 'past this version already') : true))
+  // A MOVEMENT THIS WOULD EMPTY TAKES THE EASY VERSION HIS STYLE LEFT OUT (a combat-style no-kit pool's only hinge is a
+  // single-leg one): a style is a taste, and a week with no hinge is a hole.
+  const held = new Set(result.map(ex => ex.movement_pattern))
+  const emptied = new Set(pool.filter(ex => ex.mechanics_tier !== 'primer' && ex.mechanics_tier !== 'cardio' && !held.has(ex.movement_pattern)).map(ex => ex.movement_pattern))
+  if (emptied.size > 0) {
+    const off = stageOlderBeginnerFilter(beforeStyle.filter(ex => emptied.has(ex.movement_pattern) && ex.mechanics_tier !== 'primer' && !pool.includes(ex)
+      && meetsCapabilityRequirement(ex, profile.training_experience || 'novice') && isSkillAppropriate(ex.name, profile.training_experience || 'novice')), profile, { ...trace, skill_filtered: [] })
+    result = [...result, ...off.filter(ex => !tooHardYet(profile, ex, blockIndex) && !tooEasyNow(profile, ex.name, blockIndex))]
+  }
   // The bar goes only where the movement keeps something to do it with.
   const bar = new Set(result.filter(ex => barTooHeavyFor(ex, profile)))
   if (bar.size > 0) {
@@ -6842,12 +6853,13 @@ export function getConstrainedPool(
   pool = stageRehabOnlyFilter(pool, getFlaggedJoints(profile.injuries || []), throwaway)
   pool = stagePregnancyFilter(pool, equipmentOnly, isPregnant(profile), throwaway, getFlaggedJoints(profile.injuries || []), healthCautionApplies(profile))
   pool = stageEasyCardioFilter(pool, profile, throwaway)
+  const beforeStyle = pool
   if (!opts.skipStyle) {
     pool = stageStyleFilter(pool, profile.training_style || 'hybrid', throwaway, getFlaggedJoints(profile.injuries || []), (equipmentTierFor(profile) || 'full_gym'))
   }
   pool = stageSkillFilter(pool, profile.training_experience || 'novice', throwaway)
   pool = stageOlderBeginnerFilter(pool, profile, throwaway)
-  pool = stageFirstBlockFilter(pool, profile, opts.block ?? 0, throwaway)
+  pool = stageFirstBlockFilter(pool, profile, opts.block ?? 0, throwaway, beforeStyle)
   return pool
 }
 
@@ -7197,12 +7209,13 @@ export function generateExercisePlan(chosenProfile: UserProfile, exclusions: str
   pool = stageEasyCardioFilter(pool, profile, trace)
 
   // STAGE 3: Style
+  const beforeStyle = pool
   pool = stageStyleFilter(pool, trainingStyle, trace, getFlaggedJoints(profile.injuries || []), (equipmentTierFor(profile) || 'full_gym'))
 
   // STAGE 4: Skill / experience
   pool = stageSkillFilter(pool, profile.training_experience || 'novice', trace)
   pool = stageOlderBeginnerFilter(pool, profile, trace)
-  pool = stageFirstBlockFilter(pool, profile, 0, trace)
+  pool = stageFirstBlockFilter(pool, profile, 0, trace, beforeStyle)
 
   trace.pool_size_after_each_stage.final = pool.length
 

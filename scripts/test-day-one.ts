@@ -187,6 +187,11 @@ check('none of the moves he could not do, in any week (all in a trained man\'s)'
 const LUNGES = /Lunge|Single-Leg RDL|Single-Leg Dumbbell RDL|Bulgarian|Step-Down/
 const gymBeginner = SEEDS.map(s => build(person({ training_experience: 'beginner', training_days: THREE }), `gym|${s}`))
 check('a beginner\'s first block holds no lunge or one-leg work, and later blocks do', gymBeginner.every(m => !rows(m).some(r => r.w.block_number === 1 && LUNGES.test(r.e.name))) && gymBeginner.some(m => rows(m).some(r => (r.w.block_number ?? 1) > 1 && LUNGES.test(r.e.name))))
+{
+  // (Pregnant: the lying bridge is out, so her style's only no-kit hinge was a single-leg one.)
+  const kim = build(person({ gender: 'female', weight_kg: 66, health_conditions: ['pregnancy'], training_experience: 'beginner', equipment_access: 'bodyweight', training_style: 'combat', training_days: THREE }), 'kim')
+  check('a no-kit fighter new to training still hinges every week, on two feet first', kim.length === 16 && kim.every(w => rows([w]).some(r => work(r) && r.x.movement_pattern === 'hip_hinge')) && !rows(kim).some(r => r.w.block_number === 1 && /Single-Leg/.test(r.e.name)))
+}
 check('lunges open in the second block for a beginner and the third for a heavy one; one-leg work never does for him', tooHardYet(BEN, { name: 'Walking Lunges' }) && !tooHardYet(BEN, { name: 'Walking Lunges' }, 1) && tooHardYet(DAN, { name: 'Walking Lunges' }, 1) && !tooHardYet(DAN, { name: 'Walking Lunges' }, 2) && tooHardYet(DAN, { name: 'Bulgarian Split Squats' }, 3) && !tooHardYet(BEN, { name: 'Bulgarian Split Squats' }, 1))
 check('the version before stays for a second push that day, the one before that goes', !tooEasyNow(BEN, 'Incline Push-Ups', 1) && tooEasyNow(BEN, 'Incline Push-Ups', 2) && !tooEasyNow(FIT, 'Incline Push-Ups', 3))
 check('the rungs are capped by the plan (2) and the swap list is the first block\'s', pushRung(DAN, 9) === 2 && pushRung(NIA, 9) === 2 && pushRung(BEN, 9) === 3 && pushRung({ ...BEN, age: 62 }, 9) === 2 && tooHardYet(BEN, { name: 'Push-Ups' }) && !tooHardYet(BEN, { name: 'Push-Ups' }, 2) && tooHardYet(DAN, { name: 'Incline Push-Ups' }))
