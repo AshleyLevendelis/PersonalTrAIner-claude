@@ -32,7 +32,7 @@ Newest first. One line each.
   - **OPEN:** the harder cardio comes back only at a rebuild; "Update my plan" keeps his lifts by his 11 Dec identity rule, so a
     beginner on an older plan keeps full push-ups until he swaps them; a harder version from the LOG is wave 3; no-kit people are
     still told "Rowing Intervals"; the still squeeze and fist push-ups for sore joints deserve a physiotherapist's eye.
-  Checks: `test:day-one` (70 checks; 52 deliberate breaks, all caught, six only after a check where the thing binds was added), `verify:seven-days`. Re-anchored, each for the behaviour that moved: `test:deload-lighter`
+  Checks: `test:day-one` (73 checks; 54 deliberate breaks, all caught, six only after a check where the thing binds was added), `verify:seven-days`. Re-anchored, each for the behaviour that moved: `test:deload-lighter`
   (its scan re-run), `test:injury-coverage` (two wiped patterns no longer are), `test:categorize-precedence`, `test:movement-families`,
   `test:pregnancy-rules`, `test:adaptations-respect-trained`.
 - [ ] **THE COACH MESSAGES, THE WATCH'S THIRD ROUND AND THE PHONE FAULTS JOINED (24 DEC 2026).**

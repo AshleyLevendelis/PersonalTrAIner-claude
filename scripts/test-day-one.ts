@@ -20,6 +20,7 @@ import { getReplacementCandidates, swapExerciseInMesocycle } from '../src/lib/me
 import { hardStopFor, hisOwnPick } from '../src/lib/keep-his-lifts'
 import { swapHardStop } from '../src/lib/swap-advice'
 import { designForProfile } from '../src/lib/workout-designer'
+import { estimateDaySeconds } from '../src/lib/session-duration'
 import { hardSportDays, isHeavyLegDay, HARD_SESSION_RPE, withIntervalsKept, withinHardDayBudget } from '../src/lib/hard-days'
 import { recommendCardioDays } from '../src/lib/cardio-days-advice'
 import { dayLengthParts } from '../src/lib/session-duration'
@@ -252,6 +253,18 @@ console.log('\n3. Hard cardio in loading weeks, never only in the lighter one')
   const cls = (...days: string[]) => [{ name: 'Boxing', intensity: 0.8, days, timeOfDay: 'evening' }] as unknown as UserProfile['concurrent_activities']
   check('stacked on the legs with no sport; never with two hard classes, never in a deload, never on a class day', kept([]) === 1 && kept(cls('Wednesday', 'Saturday')) === 0 && kept([], true) === 0 && hardSportDays(cls('Monday')).size === 1
     && withIntervalsKept(week, withinHardDayBudget(week, cls('Monday')), cls('Monday')).find(d => d.day === 'Monday')!.recommendedCardio === undefined)
+}
+
+{
+  // THE LEG DAY KEEPS ITS OPTIONAL CLOSE-OUT when the rounds move onto it, and the week gains no session (measured on the
+  // 9,216-plan score run: a 90-120 minute leg day had come down to 40 minutes, and four conditioning days became five).
+  const p = person({ fitness_goal: 'fat_loss', conditioning_preference: 'love', training_experience: 'advanced', equipment_access: 'bodyweight', session_duration_preference: '90+', training_days: on('Monday', 'Tuesday', 'Thursday', 'Friday') })
+  const w = build(p, 'long-leg-day')[1]
+  const host = w.days.find(d => d.recommendedCardio?.timing === 'independent_session' && (d.recommendedCardio.targetRpe ?? 0) >= 7)
+  check('fixture: the rounds moved onto a leg day', !!host && isHeavyLegDay(host), w.days.map(d => [d.day, d.recommendedCardio?.activity]))
+  check('...which keeps its optional mobility and reaches the ninety minutes asked for', !!host?.mobilityFiller?.is_filler && estimateDaySeconds(host!) >= 90 * 60 * 0.95, host && [host.mobilityFiller, Math.round(estimateDaySeconds(host) / 60)])
+  const required = w.days.filter(d => d.exercises.length > 0 && d.recommendedCardio && !d.recommendedCardio.is_filler)
+  check('...and the training days still ask for two conditioning sessions, not three', required.length <= 2, required.map(d => [d.day, d.recommendedCardio!.activity]))
 }
 
 console.log('\n3b. A new runner\'s ladder stands alone')

@@ -193,7 +193,13 @@ export function withIntervalsKept(planned: readonly WorkoutDay[], budgeted: Work
     ? { activity: `Cardio intervals — ${p.rounds!.rounds} rounds of ${p.rounds!.workSeconds}s hard / ${p.rounds!.restSeconds}s easy`,
         duration: p.duration, targetRpe: p.targetRpe ?? HARD_SESSION_RPE, timing: 'independent_session', reason: `${p.reason} ${kept}` }
     : { ...from.recommendedCardio!, timing: 'independent_session', reason: kept }
-  return budgeted.map(d => (d === host ? withConditioning(d, rounds) : d))
+  // Nothing the week held is lost, and no session is added to it: the leg day's optional close-out moves to its own field
+  // (as every short day with cardio has it), and the goal's own block, moved here, leaves an OPTIONAL easy one behind.
+  const closeOut = host.recommendedCardio?.is_filler && !host.mobilityFiller
+    ? { ...host.recommendedCardio, activity: 'Mobility & Movement Prep Flow', targetRpe: 2 } : host.mobilityFiller
+  const moved = !p && has(host) === 0
+  return budgeted.map(d => (d === host ? { ...withConditioning(d, rounds), ...(closeOut ? { mobilityFiller: closeOut } : {}) }
+    : moved && d.day === from.day && d.recommendedCardio ? { ...d, recommendedCardio: { ...d.recommendedCardio, is_filler: true } } : d))
 }
 
 /**
