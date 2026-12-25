@@ -1722,10 +1722,6 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
     const score = (c: ExerciseEntry): number => {
       let v = (c.substitution_group === entry.substitution_group ? 4 : 0) + (c.primary_muscles[0] === entry.primary_muscles[0] ? 2 : 0) + (c.mechanics_tier === entry.mechanics_tier ? 2 : 0)
       if (day.some(o => isGenuineDuplicate(o, c))) v -= 6
-      // An accessory's easier version never outranks the day's own work: a split squat for a lunge had become a shoulder
-      // day's "Main lift" (test:day-purpose P10).
-      const rank = anchorScore(c.mechanics_tier, c.name)
-      if (rank > anchorScore(entry.mechanics_tier, entry.name)) v -= 3
       else if (day.some(o => getMovementFamily(o) === getMovementFamily(c))) v -= 1
       if (!loaded) return v
       if (!isExternallyLoaded(c)) return v - 6
@@ -1740,7 +1736,8 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
     // A drill for a sore joint gives way only to another drill for it.
     if (isIndicatedFor(entry, flagged)) return best(anyStyle.filter(c => isIndicatedFor(c, flagged) && c.name !== entry.name), p => LEG_PATTERNS.has(p)) ?? best(pool, same) ?? name
     const legs = (p: MovementPattern) => LEG_PATTERNS.has(entry.movement_pattern) && LEG_PATTERNS.has(p)
-    // (On a day led by something else, first one that does not outrank the lead, whatever the style.)
+    // (On a day led by something else, first one that does not outrank the lead, whatever the style: a split squat for a lunge had
+    // become a shoulder day's "Main lift", test:day-purpose P10.)
     const under = (c: ExerciseEntry) => !(lead > 0 && !leadIsLeg && anchorScore(c.mechanics_tier, c.name) > lead)
     return best(pool.filter(under), same) ?? best(anyStyle.filter(under), same) ?? best(pool, same) ?? best(anyStyle, same) ?? best(anyStyle, legs) ?? name
   }
