@@ -30,7 +30,7 @@ import { constraintProfile } from './effective-constraints'
 import { planDayDate } from './plan-guard'
 import { PREGNANCY_LATE_EXCLUDED, pregnancyExclusion } from './pregnancy-rules'
 import { healthLeavesOut } from './health-training'
-import { easyCardioOnly, hasHealthCondition, isPregnant, lateExerciseSwapsApply, healthConditionsKnown } from './health-conditions'
+import { easyCardioOnly, hasHealthCondition, healthCautionApplies, isPregnant, lateExerciseSwapsApply, healthConditionsKnown } from './health-conditions'
 import { prescribeLoad, roundToPlate, loadingMode, plateStepKg } from './load-prescription'
 import type { PlanEditContext } from './plan-adaptations'
 
@@ -308,7 +308,7 @@ export async function keepHisLifts(
           continue
         }
         const entry = getExerciseEntry(pick.name)
-        const allowed = entry && stillHis(profile, week.week_number, pick.name)
+        const allowed = entry && (stillHis(profile, week.week_number, pick.name) || hisOwnPick(pick, stopReason(profile, week.week_number, pick.name), opts.before))
         if (!allowed || !entry) {
           // Banned, or no longer right for him (an injury, his kit): the new one stays, and the card says it is new. IT
           // REMEMBERS WHOSE PLACE IT TOOK (K3), so his lift comes back on any road once that reason ends.
@@ -443,6 +443,14 @@ function standInReason(weeks: readonly MesocycleWeek[], opts: Pick<KeepOptions, 
 }
 
 /**
+ * A MOVE HE SWAPPED IN HIMSELF STAYS WITH A HEALTH TICK (his 28 Nov 2026 hard stops: a tick advises, it does not refuse,
+ * 25 Dec 2026), unless the tick is what this rebuild is for: a pick made before he told the app is asked again.
+ */
+export function hisOwnPick(e: Pick<Exercise, 'swapped_for'>, reason: StandInReason, before?: UserProfile): boolean {
+  return reason === 'health' && !!e.swapped_for && !(before && !healthCautionApplies(before))
+}
+
+/**
  * A STAND-IN GOES WHEN ITS REASON ENDS (the lead's ruling K3, 11 Dec 2026). On the days a road may change, every lift that
  * stood in for one of his (Exercise.stands_in_for) is replaced by his lift again once his lift passes every hard stop for
  * that week (pregnancy off, her check done, a later due date, an injury cleared, an ease-off over, kit bought, a lift off
@@ -526,11 +534,12 @@ export async function stopsOnKeptDays(
   let w = (await bringBackStandIns(week, keptDay, profile, weeks, opts, planCalibrates)).week
   for (const day of w.days) {
     if (!keptDay(day.day) || day.exercises.length === 0) continue
-    if (day.exercises.every(e => allowed(profile, week.week_number, e.name))) continue
+    const stays = (e: Exercise) => allowed(profile, week.week_number, e.name) || hisOwnPick(e, reason(profile, week.week_number, e.name))
+    if (day.exercises.every(stays)) continue
     let exercises = [...day.exercises]
     for (let i = 0; i < exercises.length; i++) {
       const slot = exercises[i]
-      if (allowed(profile, week.week_number, slot.name)) continue
+      if (stays(slot)) continue
       const patterns = dayLiftPatterns(exercises.map(e => e.name))
       const pick = getReplacementCandidates(slot.name, profile, opts.exclusions, undefined, patterns)
         .find(c => allowed(profile, week.week_number, c.exercise.name) && !exercises.some(e => lower(e.name) === lower(c.exercise.name)))

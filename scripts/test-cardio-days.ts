@@ -89,7 +89,10 @@ const cardio = (w: MesocycleWeek | undefined) => (w?.days ?? []).filter(isCardio
 const lifts = (w: MesocycleWeek | undefined) => (w?.days ?? []).filter(d => d.exercises.length > 0)
 check(`two cardio days asked on ${four} days: every week two cardio days and ${four - 2} lifting days`, plan2.length > 0 && plan2.every(w => cardio(w).length === 2 && lifts(w).length === four - 2),
   plan2.slice(0, 3).map(w => `${cardio(w).length}c${lifts(w).length}l`))
-check('...one intervals and one steady, every week', plan2.every(w => cardio(w).filter(d => d.plannedActivity?.activity === INTERVALS_ACTIVITY).length === 1 && cardio(w).filter(d => d.plannedActivity?.activity === STEADY_ACTIVITY).length === 1))
+// (25 Dec 2026, hard-days.ts: one hard interval session every loading week, on its cardio day or, next to heavy legs, on a
+// leg day as a session of its own; the lighter week holds none.)
+const hardOnes = (w: MesocycleWeek) => w.days.flatMap(d => [d.plannedActivity, d.recommendedCardio]).filter(c => (c?.targetRpe ?? 0) >= 7).length
+check('...hard interval work in every loading week, none in a lighter one, and the other cardio steady', plan2.every(w => (w.is_deload ? hardOnes(w) === 0 : hardOnes(w) >= 1) && cardio(w).every(d => d.plannedActivity?.activity === STEADY_ACTIVITY || d.plannedActivity?.activity === INTERVALS_ACTIVITY)), plan2.map(hardOnes))
 check('a cardio day carries no lifting, and no day appears twice', plan2.every(w => cardio(w).every(d => d.exercises.length === 0) && new Set(w.days.map(d => d.day)).size === w.days.length))
 check('the interval day starts the round timer, the steady day a countdown', plan2.every(w => cardio(w).every(d => d.plannedActivity?.activity === INTERVALS_ACTIVITY ? !!plannedRoundsOf(d.plannedActivity) : plannedTimedMinutes(d.plannedActivity) != null)))
 const firstBlock = plan2.filter(w => w.block_number === 1)

@@ -17,7 +17,7 @@ import { firstBlockStart, pushRung, tooEasyNow, tooHardYet, FIST_LADDER, LAST_PU
 import { baseWeeksFrom } from '../src/lib/training-base'
 import { printedWeeklyStepKg, categorize, prescribeLoad } from '../src/lib/load-prescription'
 import { getReplacementCandidates, swapExerciseInMesocycle } from '../src/lib/mesocycle-edit'
-import { hardStopFor } from '../src/lib/keep-his-lifts'
+import { hardStopFor, hisOwnPick } from '../src/lib/keep-his-lifts'
 import { swapHardStop } from '../src/lib/swap-advice'
 import { designForProfile } from '../src/lib/workout-designer'
 import { hardSportDays, isHeavyLegDay, HARD_SESSION_RPE, withIntervalsKept, withinHardDayBudget } from '../src/lib/hard-days'
@@ -155,6 +155,7 @@ const tick = person({ ...FRANK, health_conditions: ['heart_condition'] })
   check('a warm-up swap list offers no jump with a tick, and the pool holds none', !names(tick).some(n => isImpactMove({ name: n })) && getConstrainedPool(tick, [], { skipStyle: true }).every(e => !isImpactMove(e)) && getConstrainedPool(person(FRANK), [], { skipStyle: true }).some(e => isImpactMove(e)))
   const stop = hardStopFor(plain[0], { exclusions: [], planCreatedAt: '2026-09-07T08:00:00.000Z' })
   check('a rebuild after the tick never puts his box jumps back; an ordinary lift returns', stop(tick, 3, 'Box Jumps') === 'health' && stop(person(FRANK), 3, 'Box Jumps') === null && stop(tick, 3, 'Barbell Bench Press') === null)
+  check('a jump he swapped in himself after the tick stays through a rebuild; one from before the tick is asked again', hisOwnPick({ swapped_for: 'Leg Swings' }, 'health') && hisOwnPick({ swapped_for: 'Leg Swings' }, 'health', tick) && !hisOwnPick({ swapped_for: 'Leg Swings' }, 'health', person(FRANK)) && !hisOwnPick({}, 'health') && !hisOwnPick({ swapped_for: 'Leg Swings' }, 'injury'))
   check('...nor timed intervals before a base', stop(tick, 3, 'Treadmill Intervals') === 'health' && stop({ ...tick, training_base_weeks: 4 }, 3, 'Treadmill Intervals') === null)
   check('no circuit or class station is a jump with a tick', stationBarred('Jump Rope', tick) === 'health' && stationBarred('Jump Rope', person(FRANK)) === null)
   // HIS 28 NOV RULING: the hard stops are pain, injuries, load ceilings and pregnancy. A tick advises.
