@@ -235,7 +235,9 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     // (The day's main lift, or the compound that opens a day without one.)
     const lead = here.find(s => s.role === 'main') ?? here.find(s => /compound/.test(s.entry.mechanics_tier) && s.entry.movement_pattern !== 'carry')
     const pair = (s: Slot) => s.role !== 'conditioning' && !s.ramp && !rules.leaveAlone?.has(s.name) && s.rows.every(r => r.sets === 2)
-    const first3 = (s: Slot) => (s === lead ? 0 : s.role === 'main' ? 1 : 2)
+    // (Then the week's only press, pull, squat or hinge of its kind.)
+    const only = (s: Slot) => [...PUSH, ...PULL, 'knee_dominant', 'hip_hinge'].includes(planeOf(s)) && !slots.some(o => o !== s && planeOf(o) === planeOf(s))
+    const first3 = (s: Slot) => (s === lead ? 0 : s.role === 'main' ? 1 : only(s) ? 2 : 3)
     const twos = here.filter(pair).sort((a, b) => first3(a) - first3(b) || loaded(b) - loaded(a) || own(a) - own(b))
     if (twos.length === 0) break
     const coreWas = ledgers.map(l => l.core)
@@ -257,7 +259,7 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
       if (group && daysOf(group, s) < Math.min(2, daysOf(group))) return false
       if (ds.some((d, i) => !rules.dayKeepsItsWork(d, s.rows[i]))) return false
       // (Its muscle's pair on another day may take one too, so the muscle keeps its week.)
-      const takers = [...twos, ...slots.filter(o => o.day !== day && !!mine && o.share[mine] === 1 && pair(o))].filter(o => o !== s && grows(o)).slice(0, 8).sort((a, b) => (mine ? (b.share[mine] ?? 0) - (a.share[mine] ?? 0) : 0) || loaded(b) - loaded(a))
+      const takers = [...twos, ...slots.filter(o => o.day !== day && !!mine && o.share[mine] === 1 && pair(o))].filter(o => o !== s && grows(o)).slice(0, 8).sort((a, b) => (mine ? (b.share[mine] ?? 0) - (a.share[mine] ?? 0) : 0) || first3(a) - first3(b) || loaded(b) - loaded(a))
       // (A day still mostly of pairs may cost a muscle a set and a half on the way, never its floor.)
       const kept = bystanders((x, w) => { const was = first[w][BIG_MUSCLES.indexOf(x)]; return loose ? Math.max(band.floor[x], twos.length >= 4 ? 0 : Math.min(was, band.aim), was - Math.max(1.5, was * 0.15)) : Math.max(band.floor[x], near(w, BIG_MUSCLES.indexOf(x))) })
       const sets3 = sets === 3 ? takers.flatMap((a, i) => takers.slice(i + 1).flatMap((b, j) => takers.slice(i + j + 2).map(c => [a, b, c]))) : []

@@ -5978,10 +5978,12 @@ function balanceWeeklyStructure(
     // moves at two sets each had kept the overhead press and the bench at two as well. A small move first, on the day that
     // trains it most, never the day's main lift, a movement's second day, or a neighbour's eighth set. Trunk work the same.
     for (const m of [...BIG_MUSCLES, 'core'] as MuscleGroup[]) for (let guard = 0; guard < 12; guard++) {
-      const rows = rowsNow(), sets = (g: MuscleGroup, without?: Exercise) => rows.reduce((n, t) => n + (t.ex === without ? 0 : (muscleShare(t.x)[g] ?? 0) * carries(t.ex, t.x)), 0)
+      // (At the sets he will really do: two an exercise on low recovery, and a beginner's day never more than its cap shared out.)
+      const rows = rowsNow(), each = (t: { i: number; ex: Exercise; x: ExerciseEntry }) => Math.min(carries(t.ex, t.x), lowRecovery ? Math.max(2, t.ex.sets) : 9, Math.max(2, setCap / working(t.i)))
+      const sets = (g: MuscleGroup, without?: Exercise) => rows.reduce((n, t) => n + (t.ex === without ? 0 : (muscleShare(t.x)[g] ?? 0) * each(t)), 0)
       // (Over by half an exercise is the block owner's to take off in sets.)
       if (sets(m) <= band.ceiling + 1.5) break
-      const onDay = (i: number) => rows.filter(t => t.i === i).reduce((n, t) => n + (muscleShare(t.x)[m] ?? 0) * carries(t.ex, t.x), 0)
+      const onDay = (i: number) => rows.filter(t => t.i === i).reduce((n, t) => n + (muscleShare(t.x)[m] ?? 0) * each(t), 0)
       // (Never a movement's heaviest work of the week while a lighter version of it stays: three loaded hinges had gone for a bodyweight one.)
       const worth = (t: { ex: Exercise; x: ExerciseEntry }) => (t.ex.suggested_load_kg ?? 0) * (isPerSideLoad(t.x) ? 2 : 1)
       const out = rows.filter(t => muscleShare(t.x)[m]! > 0 && (m === 'core' || classifyForCoverage(t.x.movement_pattern) == null || worth(t) === 0 || rows.some(o => o.ex !== t.ex && planeOf(o.x) === planeOf(t.x) && worth(o) >= worth(t))) && slotRole(t.ex, t.x) !== 'main' && slotRole(t.ex, t.x) !== 'conditioning' && t.x.mechanics_tier !== 'tier1_compound' && !protectedNames.has(t.ex.name) && !t.ex.superset_label
@@ -5992,7 +5994,7 @@ function balanceWeeklyStructure(
         && [dayHoldsDefiningWork, legDayHolds].every(holds => holds(days[t.i].focus, rows.filter(o => o.i === t.i && o.ex !== t.ex).map(o => o.x))))
         .sort((a, b) => muscleShare(b.x)[m]! - muscleShare(a.x)[m]! || (b.x.mechanics_tier === 'tier3_isolation' ? 1 : 0) - (a.x.mechanics_tier === 'tier3_isolation' ? 1 : 0) || (isExternallyLoaded(a.x) ? 1 : 0) - (isExternallyLoaded(b.x) ? 1 : 0) || onDay(b.i) - onDay(a.i) || b.at - a.at)[0]
       if (!out) break
-      trace.structure_adjusted.push({ exercise: out.ex.name, stage: 'structure', reason: `${m} had ${sets(m)} sets in the week, past its ${band.ceiling}: dropped "${out.ex.name}" from ${days[out.i].day}` })
+      trace.structure_adjusted.push({ exercise: out.ex.name, stage: 'structure', reason: `${m} had ${Math.round(sets(m))} sets in the week, past its ${band.ceiling}: dropped "${out.ex.name}" from ${days[out.i].day}` })
       days[out.i].exercises = days[out.i].exercises.filter(ex => ex !== out.ex)
     }
     const tried = new Set<BigMuscle>()
