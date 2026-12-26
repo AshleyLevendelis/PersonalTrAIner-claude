@@ -15,7 +15,7 @@
 // Moved here from plan-update.ts (11 Dec 2026), which was its first user, so every rebuild shares one pass.
 // ---------------------------------------------------------------------------
 import { noRiseOnRebuild } from './no-rise-on-rebuild'
-import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold'
+import { capWeekSets, latePregnancyHold, holdLatePregnancyWeeks, weekSets } from './late-pregnancy-hold'
 import type { Exercise, MesocycleWeek, StandInReason, UserProfile, WorkoutDay } from './types'
 import { dayLengthParts, isMovementPrepRow } from './session-duration'
 import { buildReplacementSlot, isMainLiftSlot, calibrates, getReplacementCandidates, sameMovementFirst } from './mesocycle-edit'
@@ -411,7 +411,18 @@ export async function keepHisLifts(
   // back to the table's guess on a rebuild, and never above what the ramp proved.
   const carried = carryRampPrices(plan, settledOut, { liveWeek: opts.liveWeek, regenerated, profileFor: opts.profileFor, loadCarries: opts.loadCarries })
   // THE SAME LIFT NEVER COMES BACK HEAVIER because the week around it moved (no-rise-on-rebuild.ts), last, over every price above.
-  const capped = opts.mayRaise ? carried : noRiseOnRebuild(saved, carried, { liveWeek: opts.liveWeek, regenerated, before: opts.before, after: baseProfile })
+  const capped = opts.mayRaise ? [...carried] : noRiseOnRebuild(saved, carried, { liveWeek: opts.liveWeek, regenerated, before: opts.before, after: baseProfile })
+  // TICKING PREGNANT NEVER ADDS WORK (26 Dec 2026, the coaches' re-mark; CSCS): the blocks that replace her heavy ones rest less and
+  // hold more sets, so the tick took her from 66 sets a week to 82. No week holds more than it held before the tick.
+  if (isPregnant(baseProfile) && opts.before && !isPregnant(opts.before)) {
+    for (const [i, w] of capped.entries()) {
+      const was = w.week_number >= opts.liveWeek ? saved.find(x => x.week_number === w.week_number) : undefined
+      if (!was || !!was.is_deload !== !!w.is_deload || weekSets(w.days) <= weekSets(was.days)) continue
+      const days = w.days.map(d => ({ ...d, exercises: d.exercises.map(e => ({ ...e })) }))
+      capWeekSets(days, weekSets(was.days), d => regenerated(w.week_number, d.day))
+      capped[i] = { ...w, days }
+    }
+  }
   return { weeks: holdLatePregnancyWeeks(capped, baseProfile, hold, (weekNumber, day) => !regenerated(weekNumber, day)), arrived: [...arrived, ...back] }
 }
 

@@ -1,4 +1,4 @@
-import { assistanceGuidance, DELOAD_LOAD_FRACTION, formatLoad, getEquipmentFloorKg, labelModeForEntry, loadingMode, roundToPlate } from './load-prescription'
+import { assistanceGuidance, categorize, DELOAD_LOAD_FRACTION, formatLoad, getEquipmentFloorKg, isPerSideLoad, labelModeForEntry, loadingMode, plateStepKg, roundToPlate, variantPriceFraction } from './load-prescription'
 import { isPregnant, lateExerciseSwapsApply, lateInPregnancy } from './health-conditions'
 import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import { getActiveMesocycleWeek } from './calculations'
@@ -6,6 +6,30 @@ import { planWeekStartDate } from './plan-week'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import { settleFormatsAndJumps } from './workout-types'
+
+/** A row's working sets: no warm-up drill, no cardio, and nothing she added herself (hers to add). */
+const setsOf = (e: Exercise, findEntry: (name: string) => ExerciseEntry | undefined): number => {
+  const x = findEntry(e.name)
+  return x && x.mechanics_tier !== 'primer' && x.mechanics_tier !== 'cardio' && !e.added_by_person ? e.sets ?? 0 : 0
+}
+export const weekSets = (days: readonly WorkoutDay[], findEntry: (name: string) => ExerciseEntry | undefined = getExerciseEntry): number =>
+  days.reduce((n, d) => n + d.exercises.reduce((a, e) => a + setsOf(e, findEntry), 0), 0)
+
+/**
+ * THE WEEK HOLDS NO MORE SETS THAN `most`, in place: one set at a time off the row with the most, small moves and trunk work before
+ * the lifts and the day's main lift last. Never under two, and no exercise leaves the week.
+ */
+export function capWeekSets(days: WorkoutDay[], most: number, writable: (day: WorkoutDay) => boolean = () => true, findEntry: (name: string) => ExerciseEntry | undefined = getExerciseEntry): void {
+  const rank = (e: Exercise) => (e.tier === 'tier_1_primary' || e.in_main_place ? 2 : findEntry(e.name)?.mechanics_tier === 'tier3_isolation' ? 0 : 1)
+  for (let over = weekSets(days, findEntry) - most; over > 0; over--) {
+    const rows = days.filter(writable).flatMap(d => d.exercises).filter(e => setsOf(e, findEntry) > 2)
+      .sort((a, b) => b.sets - a.sets || rank(a) - rank(b))
+    const row = rows.find(e => e.sets > 3) ?? rows.sort((a, b) => rank(a) - rank(b) || b.sets - a.sets)[0]
+    if (!row) return
+    row.sets--
+    if (row.per_set_load && row.per_set_load.length > row.sets) row.per_set_load = row.per_set_load.slice(-row.sets).map((s, i) => ({ ...s, set_number: i + 1 }))
+  }
+}
 
 // ---------------------------------------------------------------------------
 // FROM 28 WEEKS PREGNANT THE WEIGHTS HOLD (his "yes fix all four", 21 Nov 2026), ON EVERY ROAD (the lead's second review
@@ -59,6 +83,13 @@ export function holdLatePregnancyWeek(
   helpHeld: boolean = weekLate,
 ): void {
   holdHelp(days, helpHeld, heldByLift, writable)
+  // ...AND SO DOES THE WORK (26 Dec 2026, the coaches' re-mark; CSCS): the blocks' own pattern took a week from 47 sets to 61 in the week
+  // she reached 28. From there a week holds no more than the loading week before it.
+  if (!isDeload) {
+    const most = heldByLift.get(WEEK_SETS)
+    if (weekLate && most != null) capWeekSets(days, most, writable, findEntry)
+    heldByLift.set(WEEK_SETS, weekLate && most != null ? Math.min(most, weekSets(days, findEntry)) : weekSets(days, findEntry))
+  }
   if (isCalibration) return
   const heaviestThisWeek = new Map<string, number>()
   for (const d of days) {
@@ -66,7 +97,9 @@ export function holdLatePregnancyWeek(
     for (const ex of d.exercises) {
       const entry = findEntry(ex.name)
       if (!entry || ex.suggested_load_kg == null || entry.mechanics_tier === 'primer' || ex.weight_set_by_user) continue
-      const held = heldByLift.get(ex.name)
+      // A NEW BLOCK'S VERSION OF A LIFT IS THE SAME LIFT HERE (26 Dec 2026): held by name alone, a deadlift held at 40 kg came back at
+      // 50 as the trap bar. One first seen from 28 weeks holds at its movement's own number, or its own where that is lighter.
+      const held = heldByLift.get(ex.name) ?? (weekLate ? heldForItsKind(ex.name, entry, heldByLift, findEntry) : undefined)
       if (isDeload) {
         if (canWrite && weekLate && held != null && ex.suggested_load_kg > held * DELOAD_LOAD_FRACTION) {
           rebuildLoadForExercise(ex, entry, Math.max(getEquipmentFloorKg(entry), held * DELOAD_LOAD_FRACTION))
@@ -87,6 +120,28 @@ export function holdLatePregnancyWeek(
     const held = heldByLift.get(name)
     heldByLift.set(name, weekLate && held != null ? Math.min(held, kg) : kg)
   }
+}
+
+/** The key the week's working sets are held under, beside the lifts' names. */
+const WEEK_SETS = 'sets|week'
+
+/**
+ * WHAT A LIFT SHE HAS NOT MET HOLDS TO: the heaviest of its own kind she was held at (the same category, both hands or one leg made
+ * comparable), its share of the price where it is a lighter version, and never above that lift's own number.
+ */
+function heldForItsKind(name: string, entry: ExerciseEntry, heldByLift: ReadonlyMap<string, number>, findEntry: (name: string) => ExerciseEntry | undefined): number | undefined {
+  const category = categorize(entry), sides = (e: ExerciseEntry) => (isPerSideLoad(e) ? 2 : 1)
+  if (!category) return undefined
+  let most: number | undefined
+  for (const [other, kg] of heldByLift) {
+    const e = other === name ? undefined : findEntry(other)
+    if (!e || categorize(e) !== category || e.movement_pattern !== entry.movement_pattern) continue
+    const body = kg * sides(e) * Math.min(1, variantPriceFraction(entry) / variantPriceFraction(e)) / sides(entry)
+    most = Math.max(most ?? 0, body)
+  }
+  if (most == null) return undefined
+  const mode = loadingMode(entry), at = roundToPlate(most, mode)
+  return Math.max(getEquipmentFloorKg(entry), at > most + 0.01 ? at - plateStepKg(mode) : at)
 }
 
 /**
