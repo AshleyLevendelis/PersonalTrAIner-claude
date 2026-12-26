@@ -16,7 +16,7 @@ import { runningStartWeek } from './running'
 import { withTrainingBase } from './training-base'
 import type { MesocycleWeek, Exercise, UserProfile, EquipmentAccess, WorkoutDay } from './types'
 import { getExerciseEntry, isContraindicatedFor, dayLiftPatterns } from './exercise-db'
-import { getFlaggedJoints, soreBackTrunkOut, isEquipmentAllowed, isLegPattern, isLegDay, mapTier, withCompoundPlaced } from './exercise-plan'
+import { getFlaggedJoints, soreBackTrunkOut, isEquipmentAllowed, isLegPattern, isLegDay, mapTier, withCompoundPlaced, withLaterCompoundsPlaced } from './exercise-plan'
 import {
   healthDoseOnWeek,
   pickAutomaticReplacement,
@@ -292,6 +292,7 @@ async function substituteSlots(
       // 30 Nov 2026). The put-back finds a stand-in by NAME, so moving it changes nothing the put-back reads.
       let kept = clearOrphanedSupersetLabels(exercises.filter((e): e is Exercise => e !== null))
       for (const sl of slots) if (sl.became) kept = withCompoundPlaced(kept, kept.findIndex(e => e.name === sl.became), sl.was.name)
+      for (const sl of slots) if (sl.became) kept = withLaterCompoundsPlaced(kept, sl.became, sl.was.name)
       days.push({ ...day, exercises: kept })
       changes.push({ weekNumber: week.week_number, dayName: day.day, was: day, became: [], slots })
     }
@@ -890,7 +891,7 @@ export async function rebuildAgainstProfile(
     const settled = await stops(await carryHerChoices(original, spliced, weekProfile, exclusions, mayChange, calibrates(mesocycle), context.loadCarries === true, hold, { weeks: mesocycle, planCreatedAt: context.calendar.planCreatedAt }))
     const days = withinHardDayBudget(settled.days, weekProfile.concurrent_activities, !!settled.is_deload, mayChange)
     return days.every((d, j) => d === settled.days[j]) ? settled : { ...settled, days }
-  })), clone, hold, (weekNumber, day) => context.isProtected(weekNumber, day) || beforeStart(weekNumber, day))
+  })), clone, hold, (weekNumber, day) => context.isProtected(weekNumber, day) || beforeStart(weekNumber, day), true)
 }
 
 /**

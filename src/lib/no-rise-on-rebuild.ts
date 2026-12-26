@@ -4,11 +4,12 @@
 // press held at 50 kg beside his squat came back at 95 once the squat had gone, and a one-arm pulldown went from 30 to 42.5
 // when its row moved to another day. So on every road that rebuilds, a lift he already had prints no more than it did that
 // week. Only ever LOWERS. What still raises a weight: his log (a row carrying one is left alone), a correction of what he told
-// us (`mayRaise`), and a limit coming off (an injury cleared, a heavier implement), in proportion to what it held back.
+// us (`mayRaise`). AN INJURY CLEARED IS NOT ONE OF THEM (26 Dec 2026, the review): it had put 115 kg on the leg press to 175 the day a
+// back came off the list. The work comes back at once, the weight as his sets earn it: a graded return.
 // ---------------------------------------------------------------------------
-import type { Exercise, MesocycleWeek, UserProfile } from './types'
+import type { Exercise, MesocycleWeek } from './types'
 import { getExerciseEntry } from './exercise-db'
-import { formatLoad, labelModeForEntry, loadingMode, plateStepKg, prescribeLoad, roundToPlate } from './load-prescription'
+import { formatLoad, labelModeForEntry, loadingMode, plateStepKg, roundToPlate } from './load-prescription'
 
 export interface NoRiseOptions {
   /** The first week the road may write. */
@@ -17,9 +18,6 @@ export interface NoRiseOptions {
   regenerated?: (weekNumber: number, dayName: string) => boolean
   /** The rebuild re-picks the week for a new goal or style: his weight is read across to the new reps instead of capped as it stands. */
   acrossReps?: boolean
-  /** The profile before and after, when the change takes a limit OFF: the weight may rise by what the limit held back. */
-  before?: UserProfile
-  after?: UserProfile
 }
 
 const key = (s: string) => s.toLowerCase()
@@ -54,14 +52,6 @@ function lowerTo(e: Exercise, kg: number): Exercise | null {
 
 export function noRiseOnRebuild(saved: readonly MesocycleWeek[], rebuilt: MesocycleWeek[], opts: NoRiseOptions): MesocycleWeek[] {
   const old = new Map(saved.map(w => [w.week_number, { week: w, lifts: heaviest(w) }]))
-  /** How much of his price the change gives back (1 when it gives none). */
-  const freed = (name: string): number => {
-    const entry = getExerciseEntry(name)
-    if (!opts.before || !opts.after || !entry) return 1
-    const at = (p: UserProfile) => prescribeLoad(entry, p, { targetRpeLabel: 'RPE 7', repRangeLabel: '8-12' }).starting_weight_kg ?? 0
-    const was = at(opts.before), is = at(opts.after)
-    return was > 0 && is > was ? is / was : 1
-  }
   /** A lift he had, but not in this week (his blocks change accessories): the last week before it that held it, else the first after. */
   const nearest = (name: string, week: MesocycleWeek): Exercise | undefined => {
     const held = [...old.values()].filter(o => !!o.week.is_deload === !!week.is_deload && o.lifts.has(name)).map(o => ({ n: o.week.week_number, e: o.lifts.get(name)! })).sort((a, b) => a.n - b.n)
@@ -82,7 +72,7 @@ export function noRiseOnRebuild(saved: readonly MesocycleWeek[], rebuilt: Mesocy
         const his = same ?? nearest(name, week)
         // (His own evidence travels at his own reps' worth: keep-his-lifts.ts earnedMainKg. A plan's number that no set has met does not.)
         if (!his || (fromHim(e) && fromHim(his)) || his.load_hold === 'stated_limit' || his.load_hold === 'implement') return e
-        let cap = his.suggested_load_kg! * freed(e.name)
+        let cap = his.suggested_load_kg!
         const from = midReps(his.reps), to = midReps(e.reps)
         if (opts.acrossReps && from != null && to != null && to < from) cap *= (1 + from / 30) / (1 + to / 30)
         if (!same && !week.is_deload) {
@@ -91,9 +81,10 @@ export function noRiseOnRebuild(saved: readonly MesocycleWeek[], rebuilt: Mesocy
           cap += Math.max(0, e.suggested_load_kg - first)
         }
         const lower = e.suggested_load_kg > cap + 0.01 ? lowerTo(e, cap) : null
-        if (!lower) return e
+        // (A number no set of his stands behind never says it came from his log, lowered or carried as it was.)
+        if (!lower && !(e.load_from_log && !fromHim(his))) return e
         changed = true
-        // (Held to a number no set of his stands behind, it no longer says it came from his log.)
+        if (!lower) return { ...e, load_from_log: his.load_from_log, load_source: his.load_source }
         return fromHim(e) && !fromHim(his) ? { ...lower, load_from_log: his.load_from_log, load_source: his.load_source } : lower
       })
       return exercises.some((e, i) => e !== d.exercises[i]) ? { ...d, exercises } : d

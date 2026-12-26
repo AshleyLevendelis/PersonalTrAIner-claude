@@ -78,6 +78,8 @@ export const PREGNANCY_ABDOMINAL_STRAIN = new Set([
  */
 export const PREGNANCY_UNSUPPORTED = new Set([
   'Chest Dips', 'Tricep Dips', 'Chair Dips', 'Assisted Dip Machine', 'Kettlebell Swing (Heavy)', 'Kettlebell Swings', 'Good Mornings',
+  // (filed as Romanian deadlifts, so their parent never said so)
+  'Dumbbell Good Morning', 'Dumbbell Seated Good Morning', 'Dumbbell Single-Leg Good Morning',
 ])
 
 export type PregnancyReason = 'impact' | 'lying' | 'abdominal' | 'unsupported'

@@ -88,25 +88,33 @@ export function holdLatePregnancyWeek(
   writable: (day: WorkoutDay) => boolean = () => true,
   /** Her help does not come off this week (helpHolds): from 28 weeks, or with no due date to count from. */
   helpHeld: boolean = weekLate,
+  /** Does the week's work hold too? Only where the road builds the week (generation, a rebuild): an edit never takes sets off a day. */
+  holdSets = true,
 ): void {
   holdHelp(days, helpHeld, heldByLift, writable)
   // ...AND SO DOES THE WORK (26 Dec 2026, the coaches' re-mark; CSCS): the blocks' own pattern took a week from 47 sets to 61 in the week
-  // she reached 28. From there a week holds no more than the loading week before it.
-  if (!isDeload) {
-    const most = heldByLift.get(WEEK_SETS)
-    if (weekLate && most != null) capWeekSets(days, most, writable, findEntry)
-    heldByLift.set(WEEK_SETS, weekLate && most != null ? Math.min(most, weekSets(days, findEntry)) : weekSets(days, findEntry))
+  // she reached 28. From there a week holds no more than the loading week before it. ONLY A WEEK THE ROAD BUILT: a just-today swap of
+  // one plank had its whole day cut to fit a week saved before this rule, and a Monday she shortened cut every week after it. So
+  // a day the road may not write keeps its share, and a week it did not write never lowers what the next one is held to.
+  if (!isDeload && holdSets) {
+    const most = heldByLift.get(WEEK_SETS), all = weekSets(days, findEntry), hers = weekSets(days.filter(d => !writable(d)), findEntry)
+    if (weekLate && most != null && all > most) capWeekSets(days, hers + Math.round((all - hers) * most / all), writable, findEntry)
+    if (!weekLate || most == null) heldByLift.set(WEEK_SETS, weekSets(days, findEntry))
+    else if (hers === 0) heldByLift.set(WEEK_SETS, Math.min(most, weekSets(days, findEntry)))
   }
   if (isCalibration) return
-  const heaviestThisWeek = new Map<string, number>()
+  const heaviestThisWeek = new Map<string, number>(), printed = new Map<string, number>()
+  const weekNo = (heldByLift.get(WEEKS_READ) ?? 0) + 1
   for (const d of days) {
     const canWrite = writable(d)
     for (const ex of d.exercises) {
       const entry = findEntry(ex.name)
       if (!entry || ex.suggested_load_kg == null || entry.mechanics_tier === 'primer' || ex.weight_set_by_user) continue
       // A NEW BLOCK'S VERSION OF A LIFT IS THE SAME LIFT HERE (26 Dec 2026): held by name alone, a deadlift held at 40 kg came back at
-      // 50 as the trap bar. One first seen from 28 weeks holds at its movement's own number, or its own where that is lighter.
-      const held = heldByLift.get(ex.name) ?? (weekLate ? heldForItsKind(ex.name, entry, heldByLift, findEntry) : undefined)
+      // 50 as the trap bar. One the last week of its kind did not hold takes the LIGHTER of that week's number and its own from an
+      // earlier block (asked of its own alone, a trap bar from before 28 weeks came back at 75 kg over a deadlift held at 65).
+      const own = heldByLift.get(ex.name), kind = weekLate ? heldForItsKind(ex.name, entry, heldByLift, findEntry, own != null) : undefined
+      const held = own != null && kind != null ? Math.min(own, kind) : own ?? kind
       if (isDeload) {
         if (canWrite && weekLate && held != null && ex.suggested_load_kg > held * DELOAD_LOAD_FRACTION) {
           rebuildLoadForExercise(ex, entry, Math.max(getEquipmentFloorKg(entry), held * DELOAD_LOAD_FRACTION))
@@ -114,12 +122,12 @@ export function holdLatePregnancyWeek(
         continue
       }
       if (canWrite && weekLate && held != null && ex.suggested_load_kg > held) rebuildLoadForExercise(ex, entry, held)
-      // A FIND-YOUR-WEIGHT PRICE (a never-logged lift at the testing week's price, mesocycle-edit.ts) is a starting guess,
-      // like the testing week's own: it is held to a reference that exists, and it never becomes one (B5e, F2)...
-      // EXCEPT for a lift with no reference that first appears from 28 weeks (B5f, the lead's review): it holds at its
-      // first printed number, as generation holds a lift first seen late, so the step-up the next week prices is clamped
-      // back to it rather than becoming the hold. An existing lift's hold is never set by a find price.
-      if (ex.find_weight_price && !(weekLate && held == null)) continue
+      // A FIND-YOUR-WEIGHT PRICE (a never-logged lift at the testing week's price, mesocycle-edit.ts) is a starting guess, so BEFORE 28
+      // weeks it is held to a reference that exists and never becomes one (B5e, F2). FROM 28 WEEKS WHAT WAS PRINTED IS THE HOLD, a
+      // guess or not (26 Dec 2026; it widens B5f, which kept that to a lift with no number of its own): a pregnancy ticked at week 7
+      // printed a 30 kg squat at that price for a block and 40 the week after it, at 30 weeks. Her own log still sets the card.
+      printed.set(ex.name, Math.max(printed.get(ex.name) ?? 0, ex.suggested_load_kg))
+      if (ex.find_weight_price && !weekLate) continue
       heaviestThisWeek.set(ex.name, Math.max(heaviestThisWeek.get(ex.name) ?? 0, ex.suggested_load_kg))
     }
   }
@@ -127,26 +135,39 @@ export function holdLatePregnancyWeek(
     const held = heldByLift.get(name)
     heldByLift.set(name, weekLate && held != null ? Math.min(held, kg) : kg)
   }
+  for (const [name, kg] of printed) { heldByLift.set(SEEN + name, weekNo); heldByLift.set(PRINTED + name, kg) }
+  if (!isDeload) heldByLift.set(WEEKS_READ, weekNo)
 }
 
 /** The key the week's working sets are held under, beside the lifts' names. */
 const WEEK_SETS = 'sets|week'
+/** How many loading weeks were read, the last of them that held each lift, and what it printed there. */
+const WEEKS_READ = 'weeks|read', SEEN = 'seen|', PRINTED = 'printed|'
 
 /**
- * WHAT A LIFT SHE HAS NOT MET HOLDS TO: the heaviest of its own kind she was held at (the same category, both hands or one leg made
- * comparable), its share of the price where it is a lighter version, and never above that lift's own number.
+ * WHAT HER MOVEMENT IS HELD AT NOW, for a lift the last week of it did not hold: the other version of the same lift (a deadlift, a sumo
+ * or a trap bar; a back or a front squat: the same category, implement and hands, priced within a quarter) as that week printed it. Its
+ * share where this one is lighter, never above that lift's own number. Undefined where that week held this very lift, whose own
+ * number then rules: a light front squat never lowers her squat. A lift she has NOT met, with no such version, takes the
+ * heaviest she was held at of its kind; one she has met keeps its own (`met`): a hip thrust is not held to a one-leg hinge.
  */
-function heldForItsKind(name: string, entry: ExerciseEntry, heldByLift: ReadonlyMap<string, number>, findEntry: (name: string) => ExerciseEntry | undefined): number | undefined {
-  const category = categorize(entry), sides = (e: ExerciseEntry) => (isPerSideLoad(e) ? 2 : 1)
+function heldForItsKind(name: string, entry: ExerciseEntry, heldByLift: ReadonlyMap<string, number>, findEntry: (name: string) => ExerciseEntry | undefined, met: boolean): number | undefined {
+  const category = categorize(entry), sides = (e: ExerciseEntry) => (isPerSideLoad(e) ? 2 : 1), mine = variantPriceFraction(entry)
   if (!category) return undefined
-  let most: number | undefined
-  for (const [other, kg] of heldByLift) {
-    const e = other === name ? undefined : findEntry(other)
-    if (!e || categorize(e) !== category || e.movement_pattern !== entry.movement_pattern) continue
-    const body = kg * sides(e) * Math.min(1, variantPriceFraction(entry) / variantPriceFraction(e)) / sides(entry)
-    most = Math.max(most ?? 0, body)
+  const inKind = (e: ExerciseEntry | undefined): e is ExerciseEntry => !!e && categorize(e) === category && e.movement_pattern === entry.movement_pattern
+  const heaviest = (of: readonly (readonly [ExerciseEntry, number])[]) => Math.max(...of.map(([e, kg]) => kg * sides(e) * Math.min(1, mine / variantPriceFraction(e)) / sides(entry)))
+  const versions = [...heldByLift].filter(([k]) => k.startsWith(SEEN)).map(([k, week]) => ({ e: findEntry(k.slice(SEEN.length)), week, kg: heldByLift.get(PRINTED + k.slice(SEEN.length)) ?? 0 }))
+    .filter((v): v is { e: ExerciseEntry; week: number; kg: number } => { const e = v.e; if (!inKind(e)) return false; const f = variantPriceFraction(e) / mine; return sides(e) === sides(entry) && loadingMode(e) === loadingMode(entry) && f >= 0.75 && f <= 1 / 0.75 })
+  const last = Math.max(0, ...versions.map(v => v.week)), now = versions.filter(v => v.week === last)
+  let most: number
+  if (now.length > 0) {
+    if (now.some(v => v.e.name === name)) return undefined
+    most = heaviest(now.map(v => [v.e, v.kg] as const))
+  } else {
+    const kin = met ? [] : [...heldByLift].map(([k, kg]) => [k === name ? undefined : findEntry(k), kg] as const).filter((v): v is readonly [ExerciseEntry, number] => inKind(v[0]))
+    if (kin.length === 0) return undefined
+    most = heaviest(kin)
   }
-  if (most == null) return undefined
   const mode = loadingMode(entry), at = roundToPlate(most, mode)
   return Math.max(getEquipmentFloorKg(entry), at > most + 0.01 ? at - plateStepKg(mode) : at)
 }
@@ -234,6 +255,8 @@ export function holdLatePregnancyWeeks(
   profile: UserProfile,
   hold: LatePregnancyHold | null,
   isProtected: (weekNumber: number, dayName: string) => boolean = () => false,
+  /** The road BUILT the weeks it may write (a rebuild), so their work holds too. An edit of one move leaves every other set alone. */
+  builtTheWeeks = false,
 ): MesocycleWeek[] {
   if (!hold) return mesocycle
   const heldByLift = new Map<string, number>()
@@ -243,7 +266,7 @@ export function holdLatePregnancyWeeks(
     const before = JSON.stringify(days)
     const pastWeek = week.week_number < hold.liveWeek
     holdLatePregnancyWeek(days, week.is_deload === true, weekIsLate(profile, hold, week.week_number), heldByLift, getExerciseEntry,
-      week.isCalibrationWeek === true, d => !pastWeek && !isProtected(week.week_number, d.day), helpHolds(profile, planWeekStartDate(hold.planCreatedAt, week.week_number)))
+      week.isCalibrationWeek === true, d => !pastWeek && !isProtected(week.week_number, d.day), helpHolds(profile, planWeekStartDate(hold.planCreatedAt, week.week_number)), builtTheWeeks)
     // HIS FORMATS AND JUMP BLOCKS (P3b, the lead's review item 2): no jump block while pregnant, and no station off the
     // pregnancy lists (late list included, from the start), on the days this pass may write.
     const typed = settleFormatsAndJumps(days, profile, { blockIndex: Math.max(0, (week.block_number ?? 1) - 1), isCalibrationWeek: week.isCalibrationWeek === true, isDeload: week.is_deload === true },

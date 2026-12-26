@@ -20,8 +20,9 @@ import { getActiveSessionRecord } from './active-session-store'
 import { getActiveAdaptationsChecked, type PlanAdaptationRow } from './plan-adaptations-store'
 import { buildDayGuard, buildBanGuard, type DayGuard } from './plan-guard'
 import { addDays, type SessionMove } from './session-move'
-import { baseWeeksFrom, provenFrom, noteTrainingHistory, BASE_LOOKBACK_WEEKS, PROVEN_REPS, type TrainingHistory } from './training-base'
+import { baseWeeksFrom, provenFrom, provenKgFrom, noteTrainingHistory, BASE_LOOKBACK_WEEKS, PROVEN_REPS, type TrainingHistory } from './training-base'
 import { HELD_BACK_MOVES } from './first-block'
+import { WEIGHT_READ_LIFTS } from './repriced-lifts'
 import { effectiveConstraints, isAdaptationActive } from './effective-constraints'
 import type { PlanEditContext } from './plan-adaptations'
 import type { MesocycleWeek, UserProfile } from './types'
@@ -160,18 +161,21 @@ export async function loadPlanEditContext(
 export async function readTrainingHistory(profileId: string, today = getLocalDateString(getAppNow(profileId))): Promise<TrainingHistory> {
   try {
     const from = addDays(today, -BASE_LOOKBACK_WEEKS * 7)
-    const [sets, cardio, done] = await Promise.all([
+    const [sets, cardio, done, heavy] = await Promise.all([
       supabase.from('exercise_set_logs').select('completed_at').eq('user_id', profileId).gte('completed_at', from),
       supabase.from('cardio_logs').select('date').eq('user_id', profileId).gte('date', from),
       supabase.from('exercise_set_logs').select('exercise_name, completed_at, client_id').eq('user_id', profileId).in('exercise_name', [...HELD_BACK_MOVES]).gte('reps_completed', PROVEN_REPS).order('completed_at', { ascending: false }).limit(1000),
+      // (select('*'): a column a database does not have yet, named, would refuse the whole read.)
+      supabase.from('exercise_set_logs').select('*').eq('user_id', profileId).in('exercise_name', [...WEIGHT_READ_LIFTS]).order('completed_at', { ascending: false }).limit(1000),
     ])
-    if (sets.error || cardio.error || done.error) throw sets.error ?? cardio.error ?? done.error
+    if (sets.error || cardio.error || done.error || heavy.error) throw sets.error ?? cardio.error ?? done.error ?? heavy.error
     const h: TrainingHistory = {
       baseWeeks: baseWeeksFrom([
         ...((sets.data ?? []) as { completed_at: string }[]).map(r => getLocalDateString(new Date(r.completed_at))),
         ...((cardio.data ?? []) as { date: string }[]).map(r => r.date),
       ], today),
       provenMoves: provenFrom(((done.data ?? []) as { exercise_name: string; completed_at: string; client_id?: string | null }[]).map(r => ({ name: r.exercise_name, clientId: r.client_id, day: getLocalDateString(new Date(r.completed_at)) }))),
+      provenKg: provenKgFrom((heavy.data ?? []) as Parameters<typeof provenKgFrom>[0]),
     }
     noteTrainingHistory(profileId, h)
     return h

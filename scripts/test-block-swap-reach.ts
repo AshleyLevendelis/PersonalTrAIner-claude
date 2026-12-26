@@ -390,8 +390,8 @@ console.log('\n§5b. F2 (B5e): a find-your-weight price never becomes the 28-wee
   // B5f (the lead's review of F2): a lift FIRST seen from 28 weeks holds at its first printed number, find price or not,
   // as generation holds it; the step-up the next week prices never becomes the hold.
   check('5q. a lift first seen from 28 weeks at a find-your-weight 10 kg holds at 10 (the 16 and 18 after it are held there)', marked2 === 10 && marked3 === 10, [marked2, marked3])
-  // ...but an EXISTING lift's hold (14 kg, set before 28 weeks) is never lowered by a find price: the guess is held to it
-  // and records nothing.
+  // ...AND SO DOES A LIFT WITH A NUMBER FROM BEFORE 28 WEEKS (26 Dec 2026, over B5f's "an existing hold is never set by a guess"): the
+  // tick's rebuild printed a whole block at the testing week's price and stepped back up to the old number at 30 weeks and more.
   const existing = (fw: boolean) => {
     const held = new Map<string, number>()
     const w0 = day(14), w1 = day(10, fw), w2 = day(16)
@@ -400,8 +400,11 @@ console.log('\n§5b. F2 (B5e): a find-your-weight price never becomes the 28-wee
     holdLatePregnancyWeek(w2, false, true, held)
     return w2[0].exercises[0].suggested_load_kg
   }
-  check('5q2. an existing lift held at 14: a find-your-weight 10 from 28 weeks does not become its hold (the next week holds at 14; an ordinary 10 would hold it at 10, the case binds)',
-    existing(true) === 14 && existing(false) === 10, [existing(true), existing(false)])
+  check('5q2. an existing lift at 14: a find-your-weight 10 printed from 28 weeks holds the next week at 10 too', existing(true) === 10 && existing(false) === 10, [existing(true), existing(false)])
+  const before28 = (() => { const held = new Map<string, number>(), a = day(14), b = day(10, true), c = day(16)
+    holdLatePregnancyWeek(a, false, false, held); holdLatePregnancyWeek(b, false, false, held); holdLatePregnancyWeek(c, false, true, held)
+    return c[0].exercises[0].suggested_load_kg })()
+  check('5q3. ...while one printed BEFORE 28 weeks still sets nothing (held at 14)', before28 === 14, before28)
   // The swap road marks exactly that price: a never-logged lift, an ordinary week, a plan that tests.
   const entry = getExerciseEntry(LIFT)!
   const slot = { name: 'Machine Shoulder Press', sets: 3, reps: '8-10', rest: '90s', intensity: 'RPE 7', suggested_load_kg: 30 } as never

@@ -1639,8 +1639,9 @@ export function stageOlderBeginnerFilter(
 export function barTooHeavyFor(entry: ExerciseEntry, profile: UserProfile, blockIndex = 0): boolean {
   // ...AND THE OVERHEAD PRESS AT ANY LEVEL (26 Dec 2026, the coaches' re-mark): a 47 kg novice pressed the empty bar for 9-11 beside
   // 4 kg dumbbells. Past beginner it is asked at eight ordinary reps, so only someone well under the bar is kept off it.
+  // (And of a good morning, whose empty bar was four fifths of a 45 kg woman's squat.)
   const trained = (knownLevelOf(profile) ?? 'beginner') !== 'beginner'
-  if (trained && (entry.movement_pattern !== 'vertical_push' || PIVOTED_BAR.has(entry.name))) return false
+  if (trained && (entry.movement_pattern !== 'vertical_push' || PIVOTED_BAR.has(entry.name)) && entry.name !== 'Good Mornings') return false
   const mode = loadingMode(entry)
   if ((mode !== 'barbell' && mode !== 'ez_bar') || !isExternallyLoaded(entry)) return false
   // A bar lift the app has no estimate for (a landmine rotation) can only be the bar itself: not a beginner's.
@@ -1701,7 +1702,7 @@ export function givesWayOnRebuild(entry: ExerciseEntry, profile: UserProfile): b
   const flagged = getFlaggedJoints(profile.injuries || [])
   if (soreBackTrunkOut(entry, flagged)) return true
   const block = profile.plan_week?.block ?? 0
-  return pastHisPress(profile, entry, block) || (entry.movement_pattern === 'vertical_push' && barStillTooHeavy(entry, profile, block))
+  return pastHisPress(profile, entry, block) || ((entry.movement_pattern === 'vertical_push' || entry.name === 'Good Mornings') && barStillTooHeavy(entry, profile, block))
 }
 
 /** heldBack for a road, in the week its profile carries (edit-week.ts forWeek). */
@@ -1754,7 +1755,7 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
     const day = others.map(findEntry).filter((e): e is ExerciseEntry => !!e)
     const patterns = dayLiftPatterns([...others])
     const loaded = isExternallyLoaded(entry)
-    // (A press that left because the bar is too heavy never comes back as one end of the same bar: dumbbells or a machine.)
+    // (A press that left because the bar is too heavy goes to dumbbells or a machine, never one end of the same bar where she has either.)
     const offTheBar = entry.movement_pattern === 'vertical_push' && barStillTooHeavy(entry, profile, blockIndex)
     const before = [...used].map(findEntry).filter((e): e is ExerciseEntry => !!e && canAnchor(e) && e.movement_pattern !== 'core' && e.movement_pattern !== 'carry')
     const lead = Math.max(0, ...before.map(e => anchorScore(e.mechanics_tier, e.name))), leadIsLeg = before.some(e => LEG_PATTERNS.has(e.movement_pattern))
@@ -1795,10 +1796,13 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
     const weighted = loaded ? best(fresh(withWeight(pool)), same) ?? best(fresh(withWeight(anyStyle)), same) : undefined
     if (weighted) return weighted
     // ...and a held-back bar row goes to one of those rows before any row with no weight (26 Dec 2026): women with a bar and nothing
-    // else had a towel row for sixteen weeks on one split and a landmine row on another.
-    if (loaded && entry.movement_pattern === 'horizontal_pull' && !PIVOTED_BAR.has(name)) {
-      const pivoted = wholePool.find(c => PIVOTED_BAR.has(c.name) && c.movement_pattern === 'horizontal_pull' && !others.includes(c.name) && !tooHardYet(profile, c, blockIndex))
+    // else had a towel row for sixteen weeks on one split and a landmine row on another. THE SAME FOR A PRESS: a pike push-up puts
+    // about half the body on the arms, more than the bar she is too light for. With a bar and nothing else she keeps a press she loads.
+    const pressed = entry.movement_pattern === 'vertical_push'
+    if (loaded && (entry.movement_pattern === 'horizontal_pull' || pressed) && !PIVOTED_BAR.has(name)) {
+      const pivoted = wholePool.find(c => PIVOTED_BAR.has(c.name) && c.movement_pattern === entry.movement_pattern && !others.includes(c.name) && !tooHardYet(profile, c, blockIndex))
       if (pivoted) return pivoted.name
+      if (pressed && (knownLevelOf(profile) ?? 'beginner') !== 'beginner') return name
     }
     // One end of a landmine or T-bar bar is on the floor, so the hands hold about half of it: with no lighter weight to give,
     // it stays, rather than a towel row. A squat or a hinge on the bar stays too, as the pool keeps it (stageFirstBlockFilter): an
@@ -9287,6 +9291,19 @@ export function withCompoundPlaced<T extends { name: string; superset_label?: st
 }
 
 /**
+ * ...AND WHEN SMALL WORK TOOK A COMPOUND'S PLACE, the compounds left waiting behind it go in front (26 Dec 2026, the review): easing a
+ * shoulder put a pushdown where a press had stood, and the press that was fine came after it. Only then: the plan's own order, a
+ * shoulder day's one leg lift last, is not touched.
+ */
+export function withLaterCompoundsPlaced<T extends { name: string; superset_label?: string | null; tier?: string }>(list: T[], arrived: string, outgoingName: string): T[] {
+  const inName = findEntry(arrived), outName = findEntry(outgoingName), at = list.findIndex(e => e.name === arrived)
+  if (at === -1 || !inName || !outName || inName.mechanics_tier === 'primer' || isRehabOnly(inName) || isPlacedWithCompounds(inName) || !isPlacedWithCompounds(outName)) return list
+  const upper = (e: ExerciseEntry) => !isLegPattern(e.movement_pattern)
+  return list.slice(at + 1).filter(e => { const x = findEntry(e.name); return !!x && upper(x) === upper(outName) })
+    .reduce((l, e) => withCompoundPlaced(l, l.indexOf(e)), list)
+}
+
+/**
  * THE SESSION SET CAP FOLLOWS RECOVERY (CSCS, mine, 26 Nov 2026). Low recovery is built at three quarters of the volume
  * (RECOVERY_SET_MULTIPLIER), but the two caps above were absolute, so on a long session they erased it: measured on 72
  * plans a level, a low-recovery beginner asking for 90+ minutes trained 16.2 working sets a day against a high-recovery
@@ -10170,7 +10187,9 @@ export function generateMesocycle(
           const notACopy = (n: string) => { const e = findEntry(n); if (!e) return true
             const others = [...day.exercises.filter((_, j) => j !== exIdx).map(o => o.name), ...usedNamesThisDay].map(findEntry).filter((o): o is ExerciseEntry => !!o)
             return !others.some(o => isGenuineDuplicate(e, o)) }
-          const okLate = (n: string) => ok(n) && notACopy(n)
+          // (On a sore back the trunk slot takes a brace, not the list's woodchops.)
+          const backJoints = getFlaggedJoints(profile.injuries ?? []), twists = (n: string) => { const e = findEntry(n); return !!e && soreBackTrunkOut(e, backJoints) }
+          const okLate = (n: string) => ok(n) && notACopy(n) && !twists(n)
           const fromList = PREGNANCY_LATE_REPLACEMENTS[kind].find(n => okLate(n) && freshFamily(n)) ?? PREGNANCY_LATE_REPLACEMENTS[kind].find(okLate)
           // None of the list in her pool (a minimalist kit, a style filter): any exercise of the same movement both
           // rules allow, the nearest the pool has; only with nothing at all does the original stay.

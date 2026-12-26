@@ -281,6 +281,175 @@ void (async () => {
     check('held back by her own press, not by her sex or level', hard(P.seven) && hard(P.fighter) && !hard(P.lifter) && !hard(P.advanced) && !hard({ ...P.seven, known_bench_kg: 50 }) && !hard({ ...P.seven, proven_moves: ['Plyo Push-Ups'] }))
   }
 
+  // -------------------------------------------------------------------------
+  // THE TWO REVIEWS OF THIS LIST (26 Dec 2026): what it still let through on a plan already saved, an edit, and other people.
+  // -------------------------------------------------------------------------
+  const lib = (f: string) => import(join(ROOT, 'src/lib', `${f}.ts`)).catch(() => ({})) as Promise<any>
+  const [update, base, session] = await Promise.all(['plan-update', 'training-base', 'session-edit'].map(lib))
+  const real = Date
+  /** Under a clock standing in plan week `w`, as the road would run that week. */
+  const inWeek = async <T,>(w: number, f: () => Promise<T>): Promise<T> => {
+    const t = new real(`${today(w)}T12:00:00Z`).getTime()
+    ;(globalThis as any).Date = class extends real { constructor(...a: any[]) { if (a.length) super(...(a as [any])); else super(t) } static now() { return t } }
+    try { return await f() } finally { (globalThis as any).Date = real }
+  }
+
+  console.log('\n9. A plan saved before the prices were corrected')
+  {
+    /** The plan as an older engine would have saved it: the leg machines, good mornings and belts at the old price, no logs. */
+    const OLD = /^(Hack Squat|Belt Squat|Good Mornings)$/, DIPS = /^(Chest Dips|Tricep Dips|Pull-Ups|Chin-Ups)$/
+    const saved = (m: any[], who: string) => m.map(w => ({ ...w, days: w.days.map((d: any) => ({ ...d, engine_version: 8, exercises: d.exercises.map((e: any) => {
+      if (OLD.test(e.name) && e.suggested_load_kg) { const kg = e.suggested_load_kg * 2; return { ...e, suggested_load_kg: kg, suggested_load: `${kg}kg`, load_from_log: true, per_set_load: undefined } }
+      if (DIPS.test(e.name) && !w.is_deload) return { ...e, suggested_added_load_kg: who === 'older' ? 22.5 : (e.suggested_added_load_kg ?? 0) + 20 }
+      return entry(e.name)?.mechanics_tier === 'primer' && P[who].gender === 'female' ? { ...e, name: 'Plyo Push-Ups' } : e
+    }) })) }))
+    const roads: [string, (who: string, m: any[], s: string) => Promise<any[]>][] = [
+      ['Update my plan', async (who, m) => {
+        let shown: any = null
+        const live = { profile: P[who], exclusions: [], mesocycle: m, liveWeek: 6, today: today(6), planCreatedAt: AT, paused: false, memory: { landing: null }, loadContext: async () => context(6), save: async () => {}, show: (x: any) => { shown = x } } as any
+        const t = await quiet(() => update.makePlanUpdateController(live).plan())
+        if (t.kind === 'offer') await quiet(() => update.makePlanUpdateController(live).confirm(t.seedKey))
+        return shown ?? m
+      }],
+      ['a new session length', async (who, m, s) => (await after(who, s, 6, 'session_duration_preference', { session_duration_preference: '45-60' }, m)).now],
+    ]
+    const people = ['novice', 'advanced', 'lifter', 'older', 'seven']
+    for (const [road, run] of roads) {
+      const heavy: unknown[] = [], belts: unknown[] = [], plyo: unknown[] = [], stamped: unknown[] = []
+      let had = 0
+      for (const who of people) for (const s of SEEDS.slice(0, 3)) {
+        const m = saved(await build(who, s), who), now = (await run(who, m, s)).slice(5)
+        had += rows(m.slice(5), r => OLD.test(r.e.name) && !r.w.is_deload).length
+        heavy.push(...rows(now, r => OLD.test(r.e.name) && !r.w.is_deload && r.e.suggested_load_kg > 20 && r.e.suggested_load_kg > load.prescribeLoad(r.x, P[who], { targetRpeLabel: r.e.intensity, repRangeLabel: r.e.reps }).starting_weight_kg * 1.25 + 5).map(r => said(who, s, r)))
+        belts.push(...rows(now, r => (r.e.suggested_added_load_kg ?? 0) > (load.prescribeAddedLoad(r.x, P[who], { repRangeLabel: '6-8', phase: 'strength', isDeload: false })?.added_kg ?? 0)).map(r => said(who, s, r)))
+        if (P[who].gender === 'female') plyo.push(...now.flatMap((w: any) => w.days.flatMap((d: any) => d.exercises.filter((e: any) => e.name === 'Plyo Push-Ups').map(() => `${who} ${s} w${w.week_number}`))))
+        stamped.push(...rows(now, r => OLD.test(r.e.name) && !r.w.is_deload && r.e.load_from_log && r.e.suggested_load_kg > load.prescribeLoad(r.x, P[who], { targetRpeLabel: r.e.intensity, repRangeLabel: r.e.reps }).starting_weight_kg * 1.25 + 5).map(r => said(who, s, r)))
+      }
+      none(`${road}: no hack squat, belt squat or good morning stays at a price nobody lifted (${had} saved)`, had >= 30 ? heavy : ['nothing saved'])
+      none('...no belt he has not worn, and none at 71', belts)
+      none('...no explosive push-up in her warm-up', plyo)
+      none('...and none of them says it came from a log', stamped)
+    }
+    // His own sets still carry it.
+    base.noteTrainingHistory?.(P.advanced.id, { baseWeeks: 6, provenMoves: [], provenKg: { 'Hack Squat': 400, 'Belt Squat': 400, 'Good Mornings': 400 } })
+    const lifted: unknown[] = []
+    let kept9 = 0
+    for (const s of SEEDS.slice(0, 3)) { const m = saved(await build('advanced', s), 'advanced'), now = await roads[1][1]('advanced', m, s)
+      for (const r of rows(now.slice(5), r => OLD.test(r.e.name) && !r.w.is_deload)) { const old = Math.max(0, ...rows([m[r.w.week_number - 1]], x => x.e.name === r.e.name && x.e.reps === r.e.reps).map(x => x.e.suggested_load_kg)); if (!old) continue; kept9++; if (r.e.suggested_load_kg < old * 0.9) lifted.push(`${said('advanced', s, r)} was ${old}`) } }
+    base.noteTrainingHistory?.(P.advanced.id, { baseWeeks: 0, provenMoves: [] })
+    none(`...while one his own sets stand behind comes with him (${kept9} rows)`, kept9 > 0 ? lifted : ['none read'])
+    const kg = base.provenKgFrom?.([{ exercise_name: 'Hack Squat', weight_kg: 100, reps_completed: 8 }, { exercise_name: 'Hack Squat', weight_kg: 160, reps_completed: 1 }, { exercise_name: 'Hack Squat', weight_kg: 200, reps_completed: 8, is_warmup: true }, { exercise_name: 'Chest Dips', weight_kg: 88, added_load_kg: 15, reps_completed: 5 }]) ?? {}
+    check('...read as eight reps, a belt as worn, no single and no warm-up', Math.round(kg['Hack Squat']) === 100 && kg['Chest Dips'] === 15, kg)
+    // An ordinary carried weight nobody lifted is carried as the plan's, not as his.
+    const false9: unknown[] = []
+    let read9 = 0
+    for (const s of SEEDS.slice(0, 3)) for (const r of rows((await after('lifter', s, 6, 'session_duration_preference', { session_duration_preference: '45-60' })).now.slice(5), r => !!r.e.suggested_load_kg)) { read9++; if (r.e.load_from_log) false9.push(said('lifter', s, r)) }
+    none(`with nothing logged, no rebuilt row says it came from his log (${read9} read)`, false9)
+  }
+
+  console.log('\n10. From 28 weeks, on an edit and in the next block')
+  {
+    // An older plan's late weeks hold more than the week before 28: an edit leaves them, a rebuild brings them down.
+    const cut: unknown[] = [], after13: unknown[] = []
+    let swaps10 = 0
+    for (const s of SEEDS) {
+      const m = (await build('pregMid', s)).map(w => (w.week_number < 13 || w.is_deload ? w : { ...w, days: w.days.map((d: any) => ({ ...d, exercises: d.exercises.map((e: any) => (entry(e.name)?.mechanics_tier === 'primer' ? e : { ...e, sets: e.sets + 1 })) })) }))
+      await inWeek(14, async () => {
+        for (const d of m[13].days.filter((x: any) => x.exercises.length > 1)) {
+          const i = d.exercises.length - 1, to = edit.getReplacementCandidates(d.exercises[i].name, P.pregMid, [])[0]?.exercise
+          if (!to) continue
+          const now = await quiet(() => edit.swapExerciseInMesocycle({ mesocycle: structuredClone(m), profile: P.pregMid, currentWeekNumber: 14, dayName: d.day, exIndex: i, newExercise: to, scope: 'today', planCreatedAt: AT }))
+          const day = now[13].days.find((x: any) => x.day === d.day)
+          swaps10++
+          for (const e of d.exercises.slice(0, i)) { const n = day.exercises.find((x: any) => x.name === e.name); if (n && n.sets < e.sets) cut.push(`${s} ${d.day} ${e.name} ${e.sets} > ${n.sets}`) }
+        }
+        // She takes three moves off one Monday; a later swap for the block leaves every other set where it was.
+        let short = await build('pregMid', s)
+        for (let k = 0; k < 3; k++) { const mon = short[12].days.find((x: any) => x.exercises.length > 3); if (!mon) break; short = (await quiet(() => session.removeExerciseFromSession({ mesocycle: short, profile: P.pregMid, weekNumber: 13, dayName: mon.day, exIndex: mon.exercises.length - 1, scope: 'today' }))).mesocycle }
+        const day = short[13].days.filter((x: any) => x.exercises.length).pop(), i = day.exercises.length - 1, to = edit.getReplacementCandidates(day.exercises[i].name, P.pregMid, [])[0]?.exercise
+        const now = to ? await quiet(() => edit.swapExerciseInMesocycle({ mesocycle: structuredClone(short), profile: P.pregMid, currentWeekNumber: 14, dayName: day.day, exIndex: i, newExercise: to, scope: 'permanent', planCreatedAt: AT })) : short
+        for (const n of [13, 14]) if (sets(now[n]) < sets(short[n]) - 1) after13.push(`${s} w${n + 1} ${sets(short[n])} > ${sets(now[n])}`)
+      })
+    }
+    none(`a just-today swap takes no set off the rest of the day (${swaps10} swaps)`, swaps10 > 10 ? cut : ['too few swaps'])
+    none('...and a day she shortened does not cut the weeks after it', after13)
+    // (By hand: two trained days keep their sets, so the third gives only its own share.)
+    const row = (name: string) => ({ name, sets: 4, reps: '8-10' }), day = (d: string) => ({ day: d, exercises: [row('Seated Cable Row'), row('Leg Press'), row('Chest Press Machine')] })
+    const held = new Map<string, number>(), week = [day('Monday'), day('Wednesday'), day('Friday')] as any[]
+    hold.holdLatePregnancyWeek?.([{ ...day('Monday'), exercises: [row('Leg Press'), row('Seated Cable Row'), row('Chest Press Machine'), row('Lateral Raises'), row('Hammer Curls'), row('Calf Raises'), row('Side Plank')] }] as any, false, false, held)
+    hold.holdLatePregnancyWeek?.(week, false, true, held, undefined, false, (d: any) => d.day === 'Friday')
+    check('...and a half-trained week gives its share, not the whole surplus', week[0].exercises.every((e: any) => e.sets === 4) && week[2].exercises.reduce((n: number, e: any) => n + e.sets, 0) === 9, week.map(d => d.exercises.map((e: any) => e.sets)))
+
+    const BIG = /^(Deadlifts|Trap Bar Deadlift|Sumo Deadlift|Barbell Squats|Front Squat)$/
+    const up: unknown[] = []
+    let late10 = 0
+    const climb = (who: string, s: string, p: any, m: any[]) => {
+      const last = new Map<string, number>()
+      for (const w of loading(m)) { if (!hold.planWeekIsLate(p, AT, w.week_number)) continue
+        const now = new Map<string, number>()
+        for (const r of rows([w], r => BIG.test(r.e.name) && r.e.suggested_load_kg)) { const k = load.categorize(r.x); now.set(k, Math.max(now.get(k) ?? 0, r.e.suggested_load_kg)) }
+        for (const [k, kg] of now) { late10++; if (last.has(k) && kg > last.get(k)! + 0.01) up.push(`${who} ${s} w${w.week_number} ${k} ${last.get(k)} > ${kg}`); last.set(k, kg) } }
+    }
+    P.midBar = person('midBar', '1010100', { ...F, age: 32, weight_kg: 80, height_cm: 166, training_experience: 'advanced', health_conditions: ['pregnancy'], due_date: '2027-01-25' })
+    P.midFive = person('midFive', '1110110', { ...F, age: 32, weight_kg: 66, height_cm: 166, training_experience: 'intermediate', health_conditions: ['pregnancy'], due_date: '2027-01-15', recovery_capacity: 'high', fitness_goal: 'fat_loss' })
+    P.trained = person('trained', '1101100', { ...F, age: 33, weight_kg: 66, height_cm: 166, training_experience: 'advanced', ...LONG })
+    for (const s of SEEDS) {
+      for (const who of ['midBar', 'midFive', 'pregMid']) climb(who, s, P[who], await build(who, s))
+      const change = { health_conditions: ['pregnancy'], due_date: '2027-02-01' }
+      climb('trained, ticked', s, { ...P.trained, ...change }, await inWeek(7, async () => (await after('trained', s, 7, 'health_conditions', change)).now))
+    }
+    none(`the deadlift and the squat never go up from 28 weeks, a version from an earlier block included (${late10} weeks)`, late10 > 60 ? up : ['too few'])
+    // Two versions in one week: the lighter one never lowers the heavier.
+    const two = new Map<string, number>(), pair = (a: number, b: number) => [{ day: 'Monday', focus: 'Legs', exercises: [{ name: 'Barbell Squats', sets: 3, reps: '8-10', suggested_load_kg: a }, { name: 'Front Squat', sets: 3, reps: '10-12', suggested_load_kg: b }] }] as any
+    const second = pair(60, 40); hold.holdLatePregnancyWeek?.(pair(60, 40), false, false, two); hold.holdLatePregnancyWeek?.(second, false, true, two)
+    check('...and a light front squat beside it does not lower her squat', second[0].exercises[0].suggested_load_kg === 60, second[0].exercises.map((e: any) => e.suggested_load_kg))
+    P.pregBack = person('pregBack', '1010100', { ...F, age: 32, weight_kg: 72, height_cm: 164, training_experience: 'intermediate', health_conditions: ['pregnancy'], due_date: '2027-03-01', ...BACK })
+    const twist = (r: Row) => r.x.movement_pattern === 'core' && r.x.substitution_group === 'core_rotational', turned: unknown[] = []
+    for (const s of SEEDS) for (const who of ['pregBack']) turned.push(...rows(await build(who, s), twist).map(r => said(who, s, r)))
+    none('a sore back late in pregnancy braces too, never a woodchop', turned)
+    const copies = await lib('exercise-near-copies'); db.registerNearCopies?.(copies.NEAR_COPIES)
+    const said10 = stops.swapHardStop(entry('Good Mornings'), P.pregMid, [], today(6)) ?? ''
+    check('every good morning is off her swap list, near-copies too, in a sentence that reads', ['Dumbbell Good Morning', 'Dumbbell Seated Good Morning', 'Dumbbell Single-Leg Good Morning', 'Barbell Good Morning'].every(n => !!entry(n) && stops.swapHardStop(entry(n), P.pregMid, [], today(6)) != null) && /is one your plan leaves out/.test(said10), said10)
+  }
+
+  console.log('\n11. A bar and nothing else, a healed back, and the order after an ease-off')
+  {
+    const BAR = { equipment_access: 'home_gym', kit_statements: [{ mode: 'only', items: ['barbell', 'squat_rack', 'bench'] }] }
+    P.barLight = person('barLight', '1101100', { ...F, age: 31, weight_kg: 55, height_cm: 165, training_experience: 'intermediate', training_style: 'bodybuilding', ...BAR })
+    P.barNovice = person('barNovice', '1010100', { ...F, age: 31, weight_kg: 47, height_cm: 157, training_experience: 'novice', training_style: 'bodybuilding', ...BAR })
+    P.barBeginner = person('barBeginner', '1010100', { ...F, age: 31, weight_kg: 50, height_cm: 158, ...BAR })
+    const over = (r: Row) => r.x.movement_pattern === 'vertical_push'
+    const pikes: unknown[] = [], none11: unknown[] = [], preg: unknown[] = []
+    for (const s of SEEDS) {
+      for (const who of ['barLight', 'barNovice']) { const m = await build(who, s); pikes.push(...rows(m, r => /Pike/.test(r.e.name)).map(r => said(who, s, r)))
+        if (who === 'barLight') for (const w of loading(m)) if (rows([w], r => over(r) && !!r.e.suggested_load_kg).length === 0) none11.push(`${who} ${s} w${w.week_number}`) }
+      for (const who of ['barLight', 'barBeginner']) { const { was, now } = await inWeek(7, () => after(who, s, 7, 'health_conditions', { health_conditions: ['pregnancy'], due_date: '2027-02-01' }))
+        for (let i = 8; i < 16; i++) if (rows([was[i]], over).length > 0 && rows([now[i]], over).length === 0) preg.push(`${who} ${s} w${i + 1}`) }
+    }
+    none('no pike push-up for a light woman whose bar was too heavy to press', pikes)
+    none('...she presses one end of the bar overhead every loading week', none11)
+    none('...and ticking pregnant does not take the overhead press away', preg)
+    const mornings: unknown[] = []
+    for (const s of SEEDS) mornings.push(...rows(await build('novice', s, { ...F, weight_kg: 47, height_cm: 154 }), r => r.e.name === 'Good Mornings').map(r => said('47 kg novice', s, r)))
+    none('no good morning for someone whose estimate is under the empty bar', mornings)
+
+    const risen: unknown[] = []
+    let read11 = 0
+    for (const s of SEEDS) { const { was, now } = await after('back', s, 6, 'injuries', { injuries: [] })
+      for (let i = 5; i < 16; i++) { const old = new Map<string, number>(); for (const r of rows([was[i]], r => r.e.suggested_load_kg)) old.set(r.e.name, Math.max(old.get(r.e.name) ?? 0, r.e.suggested_load_kg))
+        for (const r of rows([now[i]], r => r.e.suggested_load_kg && old.has(r.e.name))) { read11++; if (r.e.suggested_load_kg > old.get(r.e.name)! + 0.01) risen.push(`${said('back', s, r)} was ${old.get(r.e.name)}`) } } }
+    none(`a back that has healed brings no lift back heavier in one step (${read11} read)`, risen)
+
+    const waits: unknown[] = []
+    for (const [who, code] of [['older', 'shoulders'], ['older', 'elbows'], ['lifter', 'elbows']]) for (const s of SEEDS) {
+      const m = await build(who, s), days = m[5].days.filter((d: any) => d.exercises.length).map((d: any) => ({ weekNumber: 6, dayName: d.day, date: today(6) }))
+      const r = await quiet(() => adapt.substituteForInjury({ mesocycle: structuredClone(m), profile: P[who], injuryCode: code, targetDays: days, exclusions: [], context: { ...context(6), constraints: limits.NO_ACTIVE_ADAPTATIONS, constrainedUntil: null } }))
+      const behind = (w: any) => w.days.flatMap((d: any) => { const l = rows([{ ...w, days: [d] }]), small = l.findIndex(x => x.x.movement_pattern === 'isolation_tricep' && x.x.mechanics_tier === 'tier3_isolation'); return small < 0 ? [] : l.slice(small + 1).filter(x => /^(horizontal|vertical)_(push|pull)$/.test(x.x.movement_pattern) && /_compound$/.test(x.x.mechanics_tier)).map(x => said(who, s, x)) })
+      if (behind(r.mesocycle[5]).length > behind(m[5]).length) waits.push(...behind(r.mesocycle[5]))
+    }
+    none('after an ease-off no press waits behind the arm work that took a dip\'s place', waits)
+  }
+
   console.log(`\nremark-safety: ${ran} checks ran, ${failures} failed`)
   process.exit(failures > 0 ? 1 : 0)
 })()

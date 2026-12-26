@@ -13,6 +13,8 @@ export interface TrainingHistory {
   baseWeeks: number
   /** Moves first-block.ts holds back that he has shown he can do (provenFrom). */
   provenMoves: readonly string[]
+  /** What his own sets stand behind on a lift whose price was corrected or that wears a belt (provenKgFrom). Absent is not read. */
+  provenKg?: Readonly<Record<string, number>>
 }
 const known = new Map<string, TrainingHistory>()
 export function noteTrainingHistory(profileId: string, h: TrainingHistory): void { known.set(profileId, h) }
@@ -27,6 +29,22 @@ export function withTrainingBase<P extends { training_base_weeks?: number }>(p: 
 }
 export function provenMovesOf(p: Asked): readonly string[] {
   return p?.proven_moves ?? (p?.id ? known.get(p.id)?.provenMoves : undefined) ?? []
+}
+
+/** The heaviest his own sets stand behind on this lift, or 0 with none on record. */
+export function provenKgOf(p: Asked, name: string): number {
+  return (p?.id ? known.get(p.id)?.provenKg?.[name] : undefined) ?? 0
+}
+/** That figure from his sets of three or more: a weight at what it is worth for eight, a belt as he wore it. Never a warm-up. */
+export function provenKgFrom(sets: readonly { exercise_name: string; weight_kg?: number | null; added_load_kg?: number | null; reps_completed: number; is_warmup?: boolean | null }[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const s of sets) {
+    const belt = Number(s.added_load_kg ?? 0), reps = Math.min(12, Number(s.reps_completed))
+    if (s.is_warmup || !(reps >= 3)) continue
+    const kg = belt > 0 ? belt : Number(s.weight_kg ?? 0) * (1 + reps / 30) / (1 + 8 / 30)
+    if (kg > (out[s.exercise_name] ?? 0)) out[s.exercise_name] = kg
+  }
+  return out
 }
 
 /**
