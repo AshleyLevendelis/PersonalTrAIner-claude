@@ -54,6 +54,9 @@ export function muscleShare(entry: ExerciseEntry): MuscleShare {
     // A squat or a press on a leg machine shortens the hamstring at the knee as it lengthens it at the hip: it is not
     // hamstring work, though the catalogue lists it on some squats and not on others.
     if (entry.movement_pattern === 'knee_dominant') delete out.hamstrings
+    // A row or a pulldown is no shoulder set: it brushes the rear deltoid, and at half a set each ten sets of rowing filled a
+    // beginner's shoulder ceiling and held her overhead press and her bench to two sets.
+    if (entry.movement_pattern === 'horizontal_pull' || entry.movement_pattern === 'vertical_pull') delete out.shoulders
     return out
   })()
   shares.set(entry.name, share)

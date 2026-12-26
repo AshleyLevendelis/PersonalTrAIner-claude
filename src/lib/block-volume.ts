@@ -88,7 +88,7 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     for (const t of patterns) t[s.entry.movement_pattern] = (t[s.entry.movement_pattern] ?? 0) + by
     for (let i = 0; i < total.length; i++) total[i] += by
   }
-  const most = (m: BigMuscle) => Math.max(...ledgers.map(l => l[m])), least = (m: BigMuscle) => Math.min(...ledgers.map(l => l[m]))
+  const most = (m: MuscleGroup) => Math.max(...ledgers.map(l => l[m])), least = (m: BigMuscle) => Math.min(...ledgers.map(l => l[m]))
   const mainMost = (day: string) => { const sets = days(day).map(d => Math.max(0, ...d.exercises.filter(e => { const x = getExerciseEntry(e.name); return !!x && rules.roleOf(e, x) === 'main' }).map(e => e.sets))); return Math.min(...sets.map(n => n || Infinity)) }
   const firstMain = new Set(loading[0].days.map(d => { const e = d.exercises.find(o => { const x = getExerciseEntry(o.name); return !!x && rules.roleOf(o, x) === 'main' }); return `${d.day}|${e?.name}` }))
   const isFirstMain = (s: Slot) => firstMain.has(`${s.day}|${s.name}`)
@@ -104,29 +104,33 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
   const worse = (a: number[][], b: number[][]) => a.some((w, i) => w.some((v, j) => v > b[i][j] + 1e-9))
   const read = () => ledgers.map(l => BIG_MUSCLES.map(m => l[m]))
   /** Tries a change; undone unless the whole week stays as balanced as it was and `ok` agrees. */
-  const attempt = (s: [Slot, number][], ok: (before: number[][]) => boolean): boolean => {
-    const before = read(), balance = outOf(), shape = uneven()
+  const attempt = (s: [Slot, number][], ok: (before: number[][]) => boolean, balanced = () => { const was = outOf(); return () => !worse(outOf(), was) }): boolean => {
+    const before = read(), still = balanced(), shape = uneven()
     for (const [t, by] of s) put(t, by)
-    if (!worse(outOf(), balance) && uneven() <= shape && ok(before) && s.every(([t, by]) => by < 0 || inside(t.day))) { for (const [t, by] of s) { out.changed.add(t.day); out.moves.push(`${by > 0 ? '+' : ''}${by} ${t.name} (${t.day})`) } return true }
+    if (still() && uneven() <= shape && ok(before) && s.every(([t, by]) => by < 0 || inside(t.day))) { for (const [t, by] of s) { out.changed.add(t.day); out.moves.push(`${by > 0 ? '+' : ''}${by} ${t.name} (${t.day})`) } return true }
     for (const [t, by] of s) put(t, -by)
     return false
   }
   /** A muscle inside its band never pays for another one's cut (one person's chest had gone from eight sets to four). */
-  const bystanders = (keep: (m: BigMuscle) => number) => (before: number[][]) => ledgers.every((l, w) => BIG_MUSCLES.every((m, i) => l[m] >= Math.min(before[w][i], keep(m))))
+  const first = read()
+  /** ...nor loses more than a set and a half, or a seventh of its week, to a neighbour's cut while anything else can give. */
+  const near = (w: number, i: number) => (first[w][i] > band.ceiling ? band.keep : Math.max(band.keep, first[w][i] - Math.max(1.5, first[w][i] * 0.15)))
+  const bystanders = (keep: (m: BigMuscle, w: number) => number) => (before: number[][]) => ledgers.every((l, w) => BIG_MUSCLES.every((m, i) => l[m] >= Math.min(before[w][i], keep(m, w))))
   const daySets = (s: Slot) => Math.min(...days(s.day).map(d => rules.workingSets(d)))
-  const dayOf = (s: Slot, m: BigMuscle) => slots.filter(o => o.day === s.day).reduce((n, o) => n + (o.share[m] ?? 0) * o.rows[0].sets, 0)
+  const dayOf = (s: Slot, m: MuscleGroup) => slots.filter(o => o.day === s.day).reduce((n, o) => n + (o.share[m] ?? 0) * o.rows[0].sets, 0)
 
   // 1. OVER THE CEILING. Where the muscle is over by a whole exercise and its day holds two others for it, that exercise goes
   // first: fewer exercises at three sets, never five at two (his 10 Dec "fewer exercises with 3+ sets"; a 90-minute chest day
   // had come out with five presses and flyes at two sets each). Else a set off its accessories, the day that trains it most
   // first; else a whole accessory where the day keeps one other, four exercises and ten sets.
-  const stuck = new Set<BigMuscle>()
+  for (const strict of [true, false]) {
+  const stuck = new Set<MuscleGroup>(), ownTrunk = (s: Slot) => days(s.day)[0].focus === 'Conditioning & Core'
   for (let guard = 0; guard < 150; guard++) {
-    const m = BIG_MUSCLES.filter(x => !stuck.has(x) && most(x) > band.ceiling).sort((a, b) => most(b) - most(a))[0]
+    const m = ([...BIG_MUSCLES, 'core'] as MuscleGroup[]).filter(x => !stuck.has(x) && most(x) > band.ceiling).sort((a, b) => most(b) - most(a))[0]
     if (!m) break
     const mine = slots.filter(s => (s.share[m] ?? 0) > 0)
-      .sort((a, b) => b.share[m]! - a.share[m]! || (a.role === 'main' ? 1 : 0) - (b.role === 'main' ? 1 : 0) || dayOf(b, m) - dayOf(a, m) || b.rows[0].sets - a.rows[0].sets || slots.indexOf(b) - slots.indexOf(a))
-    const kept = bystanders(() => band.keep)
+      .sort((a, b) => b.share[m]! - a.share[m]! || (a.role === 'main' ? 1 : 0) - (b.role === 'main' ? 1 : 0) || (m === 'core' ? (ownTrunk(a) ? 1 : 0) - (ownTrunk(b) ? 1 : 0) : 0) || dayOf(b, m) - dayOf(a, m) || b.rows[0].sets - a.rows[0].sets || slots.indexOf(b) - slots.indexOf(a))
+    const neighbours = bystanders((x, w) => near(w, BIG_MUSCLES.indexOf(x))), kept = strict ? neighbours : bystanders(() => band.keep)
     const drop = (others: number, wholeOver: boolean) => rules.setsOnly ? undefined : mine.find(s => {
       if (s.share[m] !== 1 || s.role === 'main' || s.role === 'conditioning' || s.ramp || s.paired || rules.required.has(s.name)) return false
       const ds = days(s.day)
@@ -146,10 +150,32 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
       gone = drop(1, false)
       // A pull the week's pushing needs beside it goes with a press set: a back at 34 sets had stayed because pushing was level with it.
       if (!gone && mine.some(s => PULL.includes(s.entry.movement_pattern) && canGive(s) && daySets(s) > 10
-        && slots.some(p => PUSH.includes(p.entry.movement_pattern) && p.role !== 'main' && canGive(p) && daySets(p) > 10 && attempt([[s, -1], [p, -1]], kept)))) continue
+        && slots.some(p => PUSH.includes(p.entry.movement_pattern) && p.role !== 'main' && canGive(p) && daySets(p) > 10 && attempt([[s, -1], [p, -1]], neighbours)))) continue
     }
     if (gone) slots = slots.filter(s => s !== gone)
     else stuck.add(m)
+  }
+  }
+
+  // FEWER EXERCISES AT THREE SETS, NEVER A DAY OF PAIRS (his 10 Dec "fewer exercises with 3+ sets"; a 90-minute beginner day had
+  // come out as nine exercises at two): where a day holds three or more small rows at two, one goes and its sets move to two
+  // others, while every muscle keeps what the week above left it.
+  if (!rules.setsOnly && !rules.neverAdd) for (const day of new Set(slots.map(s => s.day))) for (let guard = 0; guard < 4; guard++) {
+    const here = slots.filter(s => s.day === day), thin = here.filter(s => s.rows.every(r => r.sets === 2) && s.role !== 'main' && s.role !== 'conditioning' && !s.ramp && !s.paired && !rules.leaveAlone?.has(s.name))
+    if (thin.length < 3 || here.length <= 5) break
+    const kept = bystanders((x, w) => Math.max(band.floor[x], near(w, BIG_MUSCLES.indexOf(x)) - 1)), ds = days(day)
+    const gone = [...thin].sort((a, b) => (a.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) - (b.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) || slots.indexOf(b) - slots.indexOf(a)).find(s => {
+      const own = (Object.keys(s.share) as MuscleGroup[]).find(m => s.share[m] === 1)
+      if (rules.required.has(s.name) || !own || !slots.some(o => o !== s && o.share[own] === 1) || ds.some((d, i) => !!d.warmup?.ramp_ups.some(r => r.exercise === s.name) || !rules.dayKeepsItsWork(d, s.rows[i]))) return false
+      if ([PUSH[0], PUSH[1], PULL[0], PULL[1], 'hip_hinge', 'knee_dominant', 'core'].includes(s.entry.movement_pattern) && new Set(slots.filter(o => o !== s && o.entry.movement_pattern === s.entry.movement_pattern).map(o => o.day)).size < Math.min(2, new Set(slots.filter(o => o.entry.movement_pattern === s.entry.movement_pattern).map(o => o.day)).size)) return false
+      const lists = ds.map(d => d.exercises), takers = thin.filter(o => o !== s && room(o) && BIG_MUSCLES.some(m => o.share[m] === 1))
+      ds.forEach((d, i) => { d.exercises = d.exercises.filter(e => e !== s.rows[i]) })
+      for (let a = 0; a < takers.length; a++) for (let b = a + 1; b < takers.length; b++) if (attempt([[s, -2], [takers[a], 1], [takers[b], 1]], before => kept(before) && ledgers.every((l, w) => BIG_MUSCLES.every((x, i) => l[x] <= Math.max(band.ceiling, before[w][i]))))) { for (const r of s.rows) r.sets = 2; out.moves.push(`dropped ${s.name} (${day})`); return true }
+      ds.forEach((d, i) => { d.exercises = lists[i] })
+      return false
+    })
+    if (!gone) break
+    slots = slots.filter(s => s !== gone)
   }
 
   if (!rules.neverAdd) {
@@ -158,11 +184,14 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
       const better = (before: number[][]) => ledgers.every((l, w) => l[m] > before[w][BIG_MUSCLES.indexOf(m)] && BIG_MUSCLES.every((x, i) => l[x] <= band.ceiling || l[x] <= before[w][i]))
         && bystanders(x => Math.max(band.floor[x], band.aim))(before) && (!rules.neverGrow || total.every((n, w) => n <= start[w]))
       const takers = slots.filter(s => (s.share[m] ?? 0) >= need && room(s)).sort((a, b) => b.share[m]! - a.share[m]! || daySets(a) - daySets(b) || a.rows[0].sets - b.rows[0].sets)
+      // A chest or shoulder under its floor may press past the pulling, to one and a half times it and no more: two chest sets
+      // a week beside a level push and pull is the worse week (the old four-chest floor allowed the same).
+      const press = !mayMove || (m !== 'chest' && m !== 'shoulders') ? undefined : () => { const was = outOf(); return () => outOf().every((v, i) => v[1] <= was[i][1]) && patterns.every(t => sum(t, PUSH) <= sum(t, PULL) * 1.5) }
       for (const s of takers) {
-        if (attempt([[s, 1]], better)) return true
+        if (attempt([[s, 1]], better) || (press && attempt([[s, 1]], better, press))) return true
         if (!mayMove) continue
         const givers = slots.filter(g => g !== s && g.role !== 'main' && canGive(g) && !g.share[m] && (g.day === s.day || rules.neverGrow)).sort((a, b) => (a.day === s.day ? 0 : 1) - (b.day === s.day ? 0 : 1) || b.rows[0].sets - a.rows[0].sets)
-        if (givers.some(g => attempt([[s, 1], [g, -1]], better))) return true
+        if (givers.some(g => attempt([[s, 1], [g, -1]], better) || (press && attempt([[s, 1], [g, -1]], better, press)))) return true
       }
       return false
     }
@@ -176,6 +205,7 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
       if (!lift(m, 1, false)) done.add(m)
     }
   }
+  if ((globalThis as any).VOLDBG) console.info(JSON.stringify({ first: first[0], now: read()[0], m: out.moves }))
   out.short = BIG_MUSCLES.filter(m => least(m) < band.floor[m])
 
   // THE LIGHTER WEEK never holds more of an exercise than the loading weeks do, and loses what they lost.
