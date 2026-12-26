@@ -91,8 +91,9 @@ async function main() {
   })
   // HIS EARNED WEIGHTS: every loaded lift ahead raised by 20 kg, as a run of beat-target offers would leave them.
   const earned = plan.map(w => w.week_number < LIVE || w.is_deload ? w : { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => e.suggested_load_kg != null && e.suggested_load_kg > 0 ? { ...e, suggested_load_kg: e.suggested_load_kg + RAISE } : e) })) })
+  // (mayRaise: this gate is about what of HIS comes along. That the plain rebuild may not raise a lift either is test:remark-safety's.)
   const rebuild = async (base: MesocycleWeek[], p: UserProfile, cause: PlanInvalidation) => {
-    const r = await silently(() => rebuildFromCurrentWeek(p, [], base, LIVE, ctx(base), { seedKey: 'identity', ...rebuildKeepFor(p, cause) }))
+    const r = await silently(() => rebuildFromCurrentWeek(p, [], base, LIVE, ctx(base), { seedKey: 'identity', ...rebuildKeepFor(p, cause), mayRaise: true }))
     if (!r.ok || !r.mesocycle) throw new Error(r.error ?? 'rebuild failed')
     return r.mesocycle
   }

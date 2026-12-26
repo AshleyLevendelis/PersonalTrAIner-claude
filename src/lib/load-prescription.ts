@@ -565,6 +565,19 @@ function parseRepsMidpoint(label: string | undefined): number | null {
 // actual reps/RPE are, relative to that baseline.
 // The two numbers themselves live in working-weight.ts, with the words setup shows and the conversion from a set.
 
+/**
+ * HOW MANY TIMES THEIR OWN WEIGHT THEY COULD PRESS OR ROW ONCE, by the app's own estimate: the weight they told us where they gave
+ * one, else the level's standard for their sex and age (26 Dec 2026). A level not read is a beginner's. Read by the moves whose
+ * load is the body: a push-up, a dip, a belt (first-block.ts, prescribeAddedLoad).
+ */
+export function estimatedMaxOfBodyweight(lift: 'bench' | 'row', profile: Partial<UserProfile>): number {
+  const p = { ...profile, training_experience: knownLevelOf(profile) ?? 'beginner' } as UserProfile
+  const told = lift === 'bench' ? p.known_bench_kg : null, weight = Number(p.weight_kg)
+  if (told != null && told > 0 && weight > 0) return told / (percentOf1RM(KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_RPE) / 100) / weight
+  const body = resolveBodyBasis(p)
+  return STRENGTH_STANDARDS_1RM_PER_BW[lift][body.gender][p.training_experience as TrainingExperience] * ageAdjustment(body.ageYears)
+}
+
 /** Maps an exercise onto a standards category. */
 export function categorize(entry: ExerciseEntry): string | null {
   // A VERSION IS PRICED AS ITS PARENT (4 Nov 2026, her "Machines swappable only"): the rules below read the NAME
@@ -2393,8 +2406,30 @@ export const FLAGGED_JOINT_LOAD_FACTOR = 0.8
  */
 const LOAD_EASED_JOINTS = new Set(['knee'])
 
+/**
+ * A LEG MACHINE FOR A SORE BACK STARTS AT WHAT HE COULD SQUAT (26 Dec 2026, the coaches' re-mark; CSCS). The leg press and belt
+ * squat are what is left when the squat goes, and their price ignored the back: 160 kg on the belt, 190 on the press. The pelvis
+ * rolls under at the bottom of a heavy press, which is how a sore back is hurt on one. As a share of his squat: the belt and
+ * hack squat at most the squat itself, the leg press at most 1.3 of it.
+ */
+const BACK_LEG_MACHINE_OF_SQUAT = { squatting: 1.0, pressing: 1.3 }
+function soreBackLegMachineFactor(entry: ExerciseEntry, injured: ReadonlySet<string>): number {
+  if (!injured.has('lower_back_axial') || categorize(entry) !== 'leg_press') return 1
+  const share = variantPriceFraction(entry)
+  return Math.min(1, (share < 1 ? BACK_LEG_MACHINE_OF_SQUAT.squatting : BACK_LEG_MACHINE_OF_SQUAT.pressing) / (DERIVED_COMPOUND_SCALE.leg_press.scale * share))
+}
+
+/** Is this lift priced lighter for something on his injuries list (a weight he had before it does not come along)? */
+export function easedForInjury(entry: ExerciseEntry, profile: Pick<UserProfile, 'injuries'>): boolean {
+  return flaggedJointLoadFactor(entry, profile) < 1
+}
+
 function flaggedJointLoadFactor(entry: ExerciseEntry, profile: Pick<UserProfile, 'injuries'>): number {
-  const flagged = new Set((profile.injuries ?? []).flatMap(code => INJURED_JOINTS[code] ?? []).filter(j => LOAD_EASED_JOINTS.has(j)))
+  const injured = new Set((profile.injuries ?? []).flatMap(code => INJURED_JOINTS[code] ?? []))
+  return Math.min(soreBackLegMachineFactor(entry, injured), easedJointFactor(entry, injured))
+}
+function easedJointFactor(entry: ExerciseEntry, injured: ReadonlySet<string>): number {
+  const flagged = new Set([...injured].filter(j => LOAD_EASED_JOINTS.has(j)))
   if (flagged.size === 0) return 1
   if ((entry.indicated_joints ?? []).some(j => flagged.has(j))) return 1
   return (entry.loads_joints ?? []).some(j => flagged.has(j)) ? FLAGGED_JOINT_LOAD_FACTOR : 1
@@ -2588,7 +2623,13 @@ export function prescribeLoad(
     } else {
       // The testing week reads an unproven Advanced as Intermediate (pricedLevel, D1).
       const tableProfile = options.isCalibrationWeek ? { ...profile, training_experience: pricedLevel(profile.training_experience) } : profile
-      const oneRepMax = resolveCompoundOneRepMaxKg(category, tableProfile)
+      const tableMax = resolveCompoundOneRepMaxKg(category, tableProfile)
+      // A LEG MACHINE NEVER OPENS OVER WHAT THE SQUAT HE TOLD US STANDS FOR (26 Dec 2026): the table prices it, and a stated squat
+      // below the table's lowers it. Only ever lowers: a strong squat is not proof of a machine he has never touched.
+      const statedSquat = category === 'leg_press' ? options.knownWorkingWeights?.squat : undefined
+      const statedMax = statedSquat != null && statedSquat > 0
+        ? statedSquat / (percentOf1RM(KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_RPE) / 100) * DERIVED_COMPOUND_SCALE.leg_press.scale : null
+      const oneRepMax = tableMax != null && statedMax != null ? Math.min(tableMax, statedMax) : tableMax
       if (oneRepMax != null) {
         estimate = (oneRepMax * percentOf1RM(repsMidpoint, rpeMidpoint)) / 100
       } else {
@@ -3206,6 +3247,14 @@ export function statedImplementKg(profile: UserProfile, kind: 'dumbbell' | 'sing
   return statedKgForKind(profile, kind)
 }
 
+const BELT_FROM_LOG_AGE = 70
+const LEG_BELT: ReadonlySet<string> = new Set(['single_leg', 'knee_dominant', 'hip_hinge'])
+/**
+ * What a dip or a pull-up moves (the body and the belt) against the same person's bench or row, one rep each, at the generous end of the
+ * published strength tables (CSCS): women carry a smaller press for the same dip.
+ */
+const BODY_LIFT_OF_BAR = { male: 1.45, female: 1.6 }
+
 export function prescribeAddedLoad(
   entry: ExerciseEntry,
   profile: UserProfile,
@@ -3226,7 +3275,15 @@ export function prescribeAddedLoad(
   // that added dips could not silently alter pull-ups.
   const movementScale = entry.added_load_scale ?? 1
   const phaseScale = ADDED_LOAD_PHASE_SCALE[options.phase] ?? 1
-  const kg = Math.min(body.weightKg * fraction * movementScale * phaseScale, allowance.maxKg)
+  // FROM 70 THE BELT COMES FROM HIS LOG, NEVER THE CALENDAR (26 Dec 2026, the coaches' re-mark; CSCS): a 71-year-old was given dips
+  // with 17.5 kg on a belt beside a 50 kg bench. The card still offers it once he has done every set (addedLoadAllowance).
+  if (body.ageYears >= BELT_FROM_LOG_AGE) return null
+  // ...AND NEVER MORE THAN HIS OWN BENCH OR ROW SAYS HE CAN MOVE for eight, his body included: one person, one strength. Asked at eight
+  // whatever the week's reps, so the belt holds all block while the reps climb under it.
+  const lift = entry.movement_pattern === 'vertical_pull' ? 'row' as const : LEG_BELT.has(entry.movement_pattern) ? null : 'bench' as const
+  const room = lift == null ? Infinity
+    : body.weightKg * (estimatedMaxOfBodyweight(lift, profile) * BODY_LIFT_OF_BAR[body.gender] * percentOf1RM(8, 8) / 100 - 1)
+  const kg = Math.min(body.weightKg * fraction * movementScale * phaseScale, allowance.maxKg, room)
 
   // Plate-rounded — a number nobody can actually load is worse than no
   // number. Below one plate pair, prescribe plain bodyweight instead.

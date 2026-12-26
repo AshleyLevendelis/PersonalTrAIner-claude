@@ -31,9 +31,11 @@ import { planDayDate } from './plan-guard'
  * effort than its sets. 8 (25 Dec 2026, plans-to-nine wave 1): a health tick changes the kind of training (no jumps, no set
  * under six reps, no heavy blocks, easy cardio until weeks are logged), bodyweight moves start where the person is, a push
  * in every week, hard cardio in loading weeks only, seven chosen days as six. Not a SAFETY_FIX_VERSIONS version: those carry
- * a weight on the same exercise, and this one changes which exercises.
+ * a weight on the same exercise, and this one changes which exercises. 9 (26 Dec 2026, the coaches' re-mark): first weights for hack
+ * and belt squats and good mornings, a sore back's trunk work, dips, belts, the overhead press for someone under the bar, and
+ * the pregnancy holds. An offer too, for the same reason.
  */
-export const PLAN_ENGINE_VERSION = 8
+export const PLAN_ENGINE_VERSION = 9
 
 /**
  * SAFETY FIXES (his ruling 21 Dec 2026, "Apply safety fixes silently", over offer-only and over always-apply). A version

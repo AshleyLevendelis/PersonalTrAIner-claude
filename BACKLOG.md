@@ -2,6 +2,95 @@
 
 Newest first. One line each.
 
+- [ ] **THE RE-MARK'S SAFETY LIST, THE FINAL REVIEW'S LIST (26 DEC 2026), on `claude/plans-safety-prices`. NOT merged.** No blocker found; six faults
+  reproduced on its own scripts and fixed. CSCS decisions mine under the delegation. No migration, no new sentence. Where the entries below disagree, this is right.
+  - **A log that would not load read as "nothing logged"**, so Update printed a hack squat he had done at 170 kg at 87.5. A rebuild now refuses with the words it
+    already has for a failed read; read earlier in the visit, that answer is used.
+  - **The versions of a lift are read from his log too**: Barbell Good Morning, Neutral-Grip Pull-Up, Parallel Bar Dips and the machine hack squats. 9 names to 37, taken from the
+    catalogue (`weightReadLifts`), not typed.
+  - **A rebuild never loses the last of a movement his week held** (`keepEveryPattern`): squat, hinge, bench, press, row, pulldown. Good mornings that gave way had left a 55 kg
+    woman with a bar no hinge in 7 weeks and a 47 kg novice none in 4; a 132 kg novice and a beginner lost their only pulldown. Six of 126 updates, now
+    0, and 0 of 630 rebuilds over five roads. His own lift comes back, or for a good morning the light Romanian deadlift, or with a bar and no dumbbells the hip thrust; it takes the place
+    of a move new to him that week, else of small or repeated work. BASIS: the movements are the week, small work is what bends. The 20-30 minute week keeps one push and one pull.
+  - **From 28 weeks the hold stops a rise and never cuts to a light block.** A novice on two short days fell from 36 sets to 24, two of everything, because her third
+    block is a light one and became the ceiling. She is held to the most of her last three loading weeks before 28, a two-sets-of-everything block passed over: weeks 13 to 15 at 30 to 32, three sets on the main lift. Her weeks still bring
+    the ceiling down, so new days or a longer session at week 8 stay at 32 (it was 36). BASIS: late pregnancy keeps what she tolerates; a planned light block says nothing about that.
+  - **The same hold twice in one session, three plans of 9,216**: full gym, sore back and knees, 90+ minutes, advanced, functional (fat loss, moderate recovery; conditioning, high recovery) and
+    hybrid (conditioning, high recovery): a Plank and a Dead Bug on the squat and carry day. Where every brace is used or a repeat, the slot takes another quiet trunk move or hip work first.
+  - **CHECKED**: `test:remark-safety` section 12 (23 checks more, 94 in all); 17 deliberate breaks, all caught, one after its check was made to bind (which found good mornings
+    still coming back in one block). The older sections caught two faults of these fixes on the way: a press put behind arm work, and a hold that had gone back up to an earlier block. The 183 `test:` scripts
+    that read a changed file, `test:bundle` (total 4,781), `test:audit`, `test:nobody-worse` and `test:third-review` pass, and `verify:plan-update`, `rebuild-card`, `due-date-rebuild` and
+    `pregnancy-audit`. The full sweep and `test:quality` are the lead's.
+  - **OPEN, a judgement call**: on new days or a new length, a lift that loads a joint on his injuries list, and a belt, print the fresh plan's weight and not the one he lifted (the lead's 11 Dec rule: no
+    earned weight where a load rule applies), while the card keeps his log. Print and card disagree until he logs again. **ALSO OPEN**: a woman past 28 weeks who asks for four days in place of two goes from 32 sets to
+    42 (two sets of everything is the floor); a Romanian deadlift is priced in dumbbells for someone who said she has only a bar (older than this list);
+    a deload for the two-day novice holds 21 sets where her old one held 16; her weeks 13 to 15 do go up from the light block's 24, back to what she did at 26 weeks.
+- [ ] **THE TWO REVIEWS OF THE RE-MARK'S SAFETY LIST (26 DEC 2026), on `claude/plans-safety-prices`. NOT merged.** Two independent reviews found the
+  list fixed new plans and missed saved ones, edits and some people. Each fault reproduced first. Where the entry below disagrees, this is right.
+  CSCS decisions mine under the delegation. No migration. Still plan version 9. Needs the `chat-gemini` deploy (one new why-sheet line, one amended).
+  - **A saved plan kept the old weights** through "Update my plan" and a new session length: a rebuild could not tell a weight he lifted from one the
+    old table printed. On the corrected lifts (hack and belt squat, good mornings) and any belt, a figure above what today's plan could print now comes along
+    only where his own logged sets reach it (`repriced-lifts.ts`; his sets of three or more, read as eight reps). On 148 saved plans a road: 0 belt squat, hack
+    squat or good morning rows stay at the old price (42 of 42 good mornings did); a 74-year-old's +22.5 kg goes; the explosive push-up leaves the warm-up. A session he
+    moved keeps its lifts at the new price. A weight nobody lifted no longer says "from your log" after a rebuild.
+  - **The deadlift stepped up again at 32-34 weeks** when a version from an earlier block came back at its own older number (65 to 75). It takes the lighter of
+    that and what the movement was last printed at; the squat too. A light sibling in the same week, or a suitcase deadlift, never sets it. AND A
+    FIND-YOUR-WEIGHT PRICE PRINTED FROM 28 WEEKS IS NOW THE HOLD. It widens the lead's B5f ("an existing hold is never set by a guess"), because the tick's rebuild printed a
+    block at that price and went back up at 30 weeks (a 30 kg squat to 40); `test:block-swap-reach` 5q2 changed with it. Her log still sets the card.
+  - **The set cap from 28 weeks stripped sessions on an edit** (24 of 24 just-today swaps on a saved plan, a day from 21 sets to 12). Only a road that builds
+    the week applies it now; a day already trained keeps its share, and a day she shortened never lowers the weeks after it.
+  - **With a bar and nothing else, a light woman got pike push-ups** for the bar press she was too light for (36 of 60 plans; 6 before the wave, 6 now). She presses one end of the
+    bar, which leaves the hands about half of it. A press gives way on a rebuild only to another press with a weight, so ticking pregnant keeps it.
+  - **Also**: an injury cleared brings the exercises back at once and the weights as he earns them (a leg press had gone 115 to 175 in a day; a graded return); a
+    sore back late in pregnancy braces instead of a woodchop; three dumbbell good mornings filed as Romanian deadlifts are off her list; the
+    refusal reads "is one your plan leaves out while you're pregnant" (the 28-week sentence's own frame); no good morning for someone whose estimate is under the
+    empty bar; after an ease-off or an injury rebuild no press or row waits behind small work that took a compound's place (rebuilds 14 to 6 of 90, ease-offs 13 to 9).
+  - **CHECKED**: `test:remark-safety` 71 checks (sections 9-11 new); 24 breaks, all caught, two only after a check that binds was added and one by
+    `test:block-swap-reach` 5q3. Every `test:` script but `test:quality` run: the ones that fail are `test:meal-quality` and `test:schema-parity` (no database here), `test:watch-real` (no
+    Android SDK) and `test:coach-exam-fresh` (the exam not re-run, as on the base). `test:nobody-worse` passes with no new exception. `verify:swap-request`, `rebuild-card`, `session-edit`,
+    `exercise-add` and `plan-update` pass. Size limits 646 / 803 / 2136 / 4777, each measured 1 kB under. The full sweep and `test:quality` are the lead's.
+  - **LEFT, with why**: a squat he stated is read for a machine only when he skipped the testing week (his 14 Sep "rebuild only when it matters" keeps stated lifts out of a
+    re-price); the leg press for a sound back still opens at 2.5 times the squat (a different lift, not on this list); good mornings of a light woman over the empty bar can
+    sit near 80% of her squat; a workout designed in the chat can still hold a dumbbell woodchop with a sore back (keeping it out needs a new health sentence, his to word);
+    the empty bar for a light woman's bench; a Shoulders day after a new back with a hip thrust and no press (in the older trees too). **FOR THE LEAD OR ASHLEY**: version 9 is an OFFER, so
+    a saved plan keeps a 135 kg belt squat until the button is tapped. His 21 Dec ruling applies a too-heavy first weight silently, and its sentence is his to approve.
+- [ ] **THE RE-MARK'S SAFETY LIST (26 DEC 2026), on `claude/plans-safety-prices`, on top of wave 1. NOT merged.** The coaches' re-mark
+  (`docs/plans/remark-after-wave-1.md`, Safety) reproduced on the same invented people, five draws each, then fixed at the one place every
+  road reads. CSCS decisions mine under the delegation; the basis is with each. No migration. Plan version 9 (an offer, not a silent fix). Needs
+  the `chat-gemini` deploy (five new why-sheet lines and three amended, the shared pregnancy list).
+  - **A leg machine nobody has tested.** Hack and belt squats were priced as a leg press. They now take half its price, about 1.1 times the squat, by
+    generation, swap, ban, add and rebuild. A squat he told us below the table lowers it. With a back on the list a belt or hack squat
+    opens at the squat and a leg press at 1.3 times it. Gareth's 75-85 kg squat to a hack squat: 195 to 97.5. Tom 50 to 25. Neil's belt squat 155 to 70, Stu's 115 to 52.5.
+    BASIS: both still squat the body, so the squat is the guide; a deep heavy press rolls the pelvis under, which is how a sore back is hurt on one.
+  - **A rebuild never makes the same lift heavier** (`no-rise-on-rebuild.ts`). The jump was a clamp going with the lift beside it (a one-leg press held to the
+    squat's day). Capped at that lift's own weight that week, on every rebuild that keeps his plan; a new goal or style reads it across to
+    the new reps. His log, a new level, a corrected lift or a limit coming off still raise it. 614 raised rows in 35 rebuilds, now 0. IT NARROWS the
+    11 Dec "converted across reps" for a weight no set of his stands behind.
+  - **Good mornings** at 0.52 of the hinge price, 35 to 50% of the squat (77.5 beside 85, now 37.5 to 42.5).
+  - **A new sore back's rebuild**: the drill at the front of the day was offered to his lifts, so a curl or fly took it. It is left alone, trunk goes
+    to trunk, and a lift that takes a later slot goes in with the compounds. Arm work before the bench or chin-ups 5 of 5 draws to 0; the drill opens every day.
+  - **A sore back braces**: loaded twists, hanging leg raises and the ab wheel are held back (a pick, never a ban: he can still choose one), and a Pallof
+    press, side plank, bird dog, dead bug or plank takes the same slot and sets, in the plan, a rebuild and an ease-off. Neil: woodchops on four days of four to none.
+  - **The empty bar overhead** is asked about at every level (it was beginners only), at eight ordinary reps with the plan's own growth by block. A 47 kg
+    novice has the shoulder press machine, 7.5 to 10 kg, in every block; a 90 kg novice keeps the bar.
+  - **Dips and belts**: a full dip needs an estimated bench of 0.8 of body weight, an explosive push-up 0.75 (ten good ones), at any level. Belts: none from 70 except
+    from his log (the card still offers it), and never past what his own bench or row says for eight. An unlogged move past him is not put back by a rebuild.
+  - **Pregnancy**: no dips off a bar, chair or assisted rig, no kettlebell swings, no good mornings, at any stage and on every road; from 28 weeks a new
+    block's version of a lift holds its movement's weight (40 kg held at 40, it went to 50) and a week holds no more sets than the one before (47 to 61, now 47),
+    never under four a movement, the time given to optional mobility; ticking pregnant adds no sets (66 to 82, now 66). The one new sentence is the
+    approved frame with its first clause off: "Your plan leaves this move out while you are pregnant."
+  - **WHAT IT TAKES AWAY**: the loaded twist and hanging raise for a sore back; chair dips for a pregnant woman with no kit (her push-ups take a set in some
+    weeks); 1% of a pregnant plan's sets; a hack or belt squat no longer rotates with the leg press; intermediates and women carry a lighter belt or none.
+  - **NAMED EXCEPTIONS**, 14 people in four reasons: the machine price (seven), the sore back's leg press (two), a woodchop's half share of shoulder (four), and one woman over 28 weeks
+    from week 1. `measure.ts` no longer reads a good morning as "the bar he had moved up to".
+  - **CHECKED**: `test:remark-safety` (42 checks, 28 of its first 37 fail on the older code; 26 breaks,
+    all caught, a few only after a case that binds was added). Then all 241 `test:` scripts that read a changed file: 240 pass, `test:coach-exam-fresh`
+    fails as it does on the base tree (the exam has not been re-run). `verify:swap-request`, `rebuild-card`, `session-edit` and `exercise-add` pass.
+    Re-anchored with reasons: `test:added-load`, `test:categorize-precedence`, `test:keep-identity`, `test:pregnancy-rules` (95% to 94% of exercises, 99% of the
+    sets), `test:workout-types`, `test:rebuild-keeps-lifts`, `test:safety-fix`; the exam's kit list lost a plyo push-up; size limits 645 / 802 / 2133 / 4773.
+  - **NOT COMPARABLE** with figures from before 26 Dec 2026: hack squat, belt squat and good morning weights, weight belts, and a pregnant week's sets.
+  - **NOT DONE**: the coach's reply filter for a pregnant user (`medical-scope.ts`) does not name dips or swings; a 47 kg novice still has the empty bar for one bench or floor press (the same fault, outside this list); a weight printed before the back was sore stays
+    in his log and wins; a day the fresh plan itself orders press, fly, pulldown is left; the full sweep and `test:quality` are the lead's.
 - [ ] **PLANS TO NINE, WAVE 1, THE THIRD FIX ROUND (25 DEC 2026), on `claude/plans-to-nine`. NOT merged.** A third independent review found eight
   faults left. Narrow fixes; decisions the lead's (CSCS). Where the entries below disagree, this is right. No migration. Needs the
   `chat-gemini` deploy (two why-sheet lines, two moves on the late-pregnancy list).

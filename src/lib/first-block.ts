@@ -24,6 +24,7 @@ import { knownLevelOf } from './training-level'
 import { isImpactMove } from './health-training'
 import { provenMovesOf } from './training-base'
 import { healthRepFloor } from './health-training'
+import { estimatedMaxOfBodyweight, printedBackstopShare } from './load-prescription'
 
 type Prof = Pick<UserProfile, 'training_experience' | 'age' | 'gender'> & Partial<Pick<UserProfile, 'id' | 'height_cm' | 'weight_kg' | 'proven_moves' | 'health_conditions'>>
 
@@ -85,7 +86,26 @@ const PULL_UP = new Set(['Pull-Ups', 'Chin-Ups', 'Pull-Up Negatives'])
 
 /** Every move a road may hold back for level or size, so his log can say he does it (plan-edit-context.ts readTrainingHistory). */
 export const HELD_BACK_MOVES: readonly string[] = [...new Set([...PUSH_LADDER.slice(1), 'Push-Ups (Fists)', 'Plyo Push-Ups', ...HARD_PRESS, ...LUNGE, ...ONE_LEG, ...WHOLE_BODY, ...PULL_UP,
-  'Barbell Squats', 'Barbell Bench Press', 'Barbell Rows', 'Romanian Deadlifts', 'Trap Bar Deadlift', 'Overhead Press'])]
+  'Barbell Squats', 'Barbell Bench Press', 'Barbell Rows', 'Romanian Deadlifts', 'Trap Bar Deadlift', 'Overhead Press', 'Push Press', 'Smith Machine Shoulder Press', 'Good Mornings'])]
+
+/** Of those, the ones a rebuild takes out of a saved plan (exercise-plan.ts givesWayOnRebuild): their near-copies are read from his log too. */
+export const GIVES_WAY_MOVES: readonly string[] = ['Chest Dips', 'Tricep Dips', 'Plyo Push-Ups', 'Overhead Press', 'Push Press', 'Smith Machine Shoulder Press', 'Good Mornings']
+
+/** The one-rep press, as a share of body weight, behind about ten good push-ups, and behind about five good dips (CSCS). */
+const PLYO_PRESS = 0.75, DIP_PRESS = 0.8
+const UNASSISTED_DIPS: ReadonlySet<string> = new Set(['Chest Dips', 'Tricep Dips'])
+
+/**
+ * A MOVE HIS OWN PRESS SAYS IS OUT OF REACH, at any level (26 Dec 2026, the coaches' re-mark; CSCS). An explosive push-up needs a set of
+ * plain ones: a trained woman's bench is put at 0.6 of her weight and one push-up costs 0.64, so she was to jump off a floor she
+ * could not press away from. A dip is nearly the whole body on the arms: a machine or an assisted one comes first, and the
+ * full one from the third block at the strength the plan expects by then.
+ */
+export function pastHisPress(p: Prof, ex: { name: string; parent?: string | null }, blockIndex = 0): boolean {
+  const names = [ex.name, ex.parent ?? '']
+  if (names.includes('Plyo Push-Ups')) return estimatedMaxOfBodyweight('bench', p) < PLYO_PRESS
+  return names.some(n => UNASSISTED_DIPS.has(n)) && estimatedMaxOfBodyweight('bench', p) * (blockIndex >= 2 ? 1 + printedBackstopShare(p) : 1) < DIP_PRESS
+}
 
 /** Is this move too hard for this person in this block (0 = the first)? */
 export function tooHardYet(p: Prof, ex: { name: string; parent?: string | null }, blockIndex = 0): boolean {
@@ -96,6 +116,7 @@ export function tooHardYet(p: Prof, ex: { name: string; parent?: string | null }
   const start = firstBlockStart(p)
   // THE EXPLOSIVE PUSH-UP is past every rung of the ladder, and a landing on the hands for someone heavy.
   if (ex.name === 'Plyo Push-Ups' && (start || (bmi(p) ?? 0) >= 35)) return true
+  if (pastHisPress(p, ex, blockIndex)) return true
   if (!start) return false
   const is = (s: ReadonlySet<string>) => s.has(ex.name) || (!!ex.parent && s.has(ex.parent))
   const rung = (PUSH_LADDER as readonly string[]).indexOf(ex.name)

@@ -1892,6 +1892,9 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     form_cues: ['Bar on upper traps', 'Push hips back', 'Torso parallel to floor', 'Drive hips forward to stand'],
     coach_note_swap: 'A classic posterior chain builder that strengthens the hip hinge pattern under load.',
     loads_joints: ['lower_back_axial'],
+    // WAS PRICED AS A ROMANIAN DEADLIFT (26 Dec 2026, the coaches' re-mark): 77.5 kg beside an 85 kg squat. The bar sits on the
+    // back at the far end of the hinge, so a coach loads 35-50% of the squat; 0.52 of this category's price is that at every level.
+    price_fraction: 0.52,
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'hip_hinge',
     unilateral: false,
@@ -2545,6 +2548,9 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     // 21 Nov 2026 (his "yes fix all four", CSCS): the load rests on the shoulders/spine or swings the lower back
     // under load, so a bad back is kept off it (belt squat, leg press, seated calf raise and pull-through instead).
     contraindicated_joints: ['lower_back_axial'],
+    // HALF A LEG PRESS (26 Dec 2026, the coaches' re-mark): priced as one, it opened at 195 kg for a man squatting 75. The legs
+    // still carry the body through a full squat, so it opens at about 1.1 times the squat, his log taking it from there.
+    price_fraction: 0.5,
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'squat',
     unilateral: false,
@@ -2568,6 +2574,8 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     form_cues: ['Belt around the hips, stand on the platform', 'Release the handles', 'Squat to parallel with an upright torso', 'Drive up through the whole foot'],
     coach_note_swap: 'Heavy squatting with nothing on the spine — the leg press alternative that keeps you standing.',
     loads_joints: ['knee'],
+    // HALF A LEG PRESS, as the hack squat above: a standing squat with the load on the hips, not a sled (it opened at 155 kg).
+    price_fraction: 0.5,
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'squat',
     unilateral: false,
