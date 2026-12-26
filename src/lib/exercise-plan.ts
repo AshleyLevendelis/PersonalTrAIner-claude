@@ -5558,11 +5558,14 @@ function balanceWeeklyStructure(
     // scanning from the end of the week backward so the days built around
     // heavier/earlier tracks are disturbed last.
     let slot: { dayIdx: number; exIdx: number } | null = null
+    // (Never a leg day's second leg movement: a Squat & Carry day had been left with one squat.)
+    const legs = (di: number, without = -1) => legDayHolds(days[di].focus, days[di].exercises.filter((_, j) => j !== without).map(ex => findEntry(ex.name)).filter((e): e is ExerciseEntry => !!e))
+    const takesLegs = (di: number, at: number) => legs(di) && !legs(di, at)
     for (let dayIdx = days.length - 1; dayIdx >= 0 && !slot; dayIdx--) {
       if (!dayAllowsCoveragePattern(dayIdx, missing)) continue
       const exercises = days[dayIdx].exercises
       for (let exIdx = exercises.length - 1; exIdx >= 0; exIdx--) {
-        if (protectedNames.has(exercises[exIdx].name)) continue
+        if (protectedNames.has(exercises[exIdx].name) || takesLegs(dayIdx, exIdx)) continue
         if (findEntry(exercises[exIdx].name)?.mechanics_tier === 'tier3_isolation') { slot = { dayIdx, exIdx }; break }
       }
     }
@@ -5571,7 +5574,7 @@ function balanceWeeklyStructure(
         if (!dayAllowsCoveragePattern(dayIdx, missing)) continue
         const exercises = days[dayIdx].exercises
         for (let exIdx = exercises.length - 1; exIdx >= 0; exIdx--) {
-          if (protectedNames.has(exercises[exIdx].name)) continue
+          if (protectedNames.has(exercises[exIdx].name) || takesLegs(dayIdx, exIdx)) continue
           const entry = findEntry(exercises[exIdx].name)
           // (Never the week's last exercise of another of the six: filling one hole had opened another, 25 Dec 2026: a
           // two-day no-kit week gave its only step-up away for an overhead push and trained no legs in front of the hips.)
@@ -6004,6 +6007,14 @@ function balanceWeeklyStructure(
       // A pair with one half gone is no pair.
       if (label && days[out.i].exercises.filter(ex => ex.superset_label?.[0] === label).length < 2) days[out.i].exercises = days[out.i].exercises.map(ex => (ex.superset_label?.[0] === label ? { ...ex, superset_label: undefined, rest: ex.rest === 'alternate' ? '60s' : ex.rest } : ex))
     }
+    // NO MORE THAN TWO EXERCISES FOR ONE SMALL AREA ON A DAY (the lead's CSCS ruling, 26 Dec 2026): a third rear-delt move goes.
+    for (const i of lifting) for (let guard = 0; guard < 4; guard++) {
+      const seen = new Map<string, Exercise[]>()
+      for (const ex of days[i].exercises) { const x = findEntry(ex.name); if (x?.mechanics_tier === 'tier3_isolation' && x.movement_pattern !== 'core') seen.set(x.substitution_group, [...(seen.get(x.substitution_group) ?? []), ex]) }
+      const third = [...seen.values()].filter(l => l.length > 2).map(l => [...l].reverse().find(ex => !protectedNames.has(ex.name) && !ex.superset_label)).find(ex => !!ex)
+      if (!third) break
+      days[i].exercises = days[i].exercises.filter(ex => ex !== third)
+    }
     const tried = new Set<BigMuscle>()
     for (let guard = 0; guard < 8; guard++) {
       const now = week()
@@ -6230,6 +6241,8 @@ function balanceWeeklyStructure(
         && !dayForbidden(i).has(e.movement_pattern) && !dayFamilies(i).has(getMovementFamily(e)) && weekAppearances(e.name) < WEEKLY_APPEARANCE_CAP && pushPullOk(e)
         && (Object.entries(muscleShare(e)) as [MuscleGroup, number][]).every(([g, n]) => now[g] + n * 3 <= band.ceiling)
         && rows(i).filter(x => x.substitution_group === e.substitution_group).length < 2
+        // (Nor a third move for the arms or the calves by another name: dips beside a kickback and an extension.)
+        && SMALL.every(m => muscleShare(e)[m] !== 1 || rows(i).filter(x => muscleShare(x)[m] === 1).length < 2)
       // (A muscle the day does not train yet first: two calf raises on one day and none on the next is the worse week.)
       const onDay = (m: MuscleGroup) => (rows(i).some(x => muscleShare(x)[m] === 1) ? 1 : 0)
       const pick = working(i) ? [...wants.filter(m => !onDay(m)), ...wants].flatMap(m => { const all = pool.filter(e => muscleShare(e)[m] === 1 && fits(e)).sort((a, b) => (own.includes(b.movement_pattern) ? 1 : 0) - (own.includes(a.movement_pattern) ? 1 : 0) || (isExternallyLoaded(b) ? 1 : 0) - (isExternallyLoaded(a) ? 1 : 0) || weekAppearances(a.name) - weekAppearances(b.name)); return all.slice(0, 1) })[0] : undefined

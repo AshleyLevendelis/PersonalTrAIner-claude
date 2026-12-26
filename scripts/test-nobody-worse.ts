@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PEOPLE } from './nobody-worse/people'
 import type { Measure } from './nobody-worse/measure'
-import { compare, limitsFor } from './nobody-worse/compare'
+import { compare, limitsFor, EXCUSED } from './nobody-worse/compare'
 import { EXCEPTIONS } from './nobody-worse/exceptions'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -62,6 +62,7 @@ void (async () => {
   console.log('\n2. Person by person')
   const worse: string[] = [], used = new Set<string>()
   let compared = 0
+  for (const k of Object.keys(EXCUSED)) EXCUSED[k as keyof typeof EXCUSED] = 0
   for (const p of PEOPLE) {
     const was = baseline[p.id], is = now[p.id]
     if (!was || !is) continue
@@ -77,6 +78,7 @@ void (async () => {
       worse.push(`${p.id} (${q.gender} ${q.age}, ${q.weight_kg} kg, ${q.training_experience}, ${q.kit_statements?.[0]?.items ?? q.equipment_access}, ${q.fitness_goal}, ${q.session_duration_preference}, ${q.injuries.join('+') || 'no injury'}${q.health_conditions.length ? `, ${q.health_conditions}` : ''}): ${left.map(f => f.said).join('; ')}`)
     }
   }
+  console.log(`  falls excused: ${Object.entries(EXCUSED).map(([k, n]) => `${n} for ${k}`).join('; ')}`)
   check(`nobody comes out worse than before the wave (${compared} people compared)`, compared > 200 && worse.length === 0, worse)
 
   console.log('\n3. The exceptions')

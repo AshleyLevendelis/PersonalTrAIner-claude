@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { BIG_MUSCLES, directMuscles, liftingDayCount, muscleShare, volumeBand, volumeExcess, volumeGaps, weekLedger, type VolumeBand } from '../src/lib/weekly-volume'
 import { settleBlockVolume, type VolumeRules } from '../src/lib/block-volume'
 import { EXERCISE_DATABASE, getExerciseEntry, getVolumeRole } from '../src/lib/exercise-db'
-import { beginnerWorkingSets, getConstrainedPool, getRoleSetCeiling, getRoleSetFloor, getSplitForDays, sessionSetCap } from '../src/lib/exercise-plan'
+import { beginnerWorkingSets, getConstrainedPool, getRoleSetCeiling, getRoleSetFloor, getSplitForDays, sessionSetCap, legDayHolds } from '../src/lib/exercise-plan'
 import { estimateRequiredDaySeconds, getSessionMaximumSeconds } from '../src/lib/session-duration'
 import { effectiveRecoveryCapacity } from '../src/lib/concurrent-activity'
 import { recountWeekSetsHeld } from '../src/lib/late-pregnancy-hold'
@@ -75,6 +75,20 @@ void (async () => {
     check('a low-recovery week gives back the sets put into it, off the small work first', beginnerWorkingSets(W[0].days[0]) === was - 3 && setsOf(W[0], 'Mon', 'Barbell Squats') === 4 && setsOf(W[0], 'Mon', 'Calf Raises') === 2, W[0].days[0].exercises.map((e: any) => e.sets)) }
   { const W = block(() => [day('Mon', [row('Barbell Squats', 4), row('Dumbbell Bench Press', 2), row('Incline Dumbbell Press', 2), row('Dumbbell Rows', 2), row('Seated Cable Row', 2), row('Leg Extensions', 2), row('Leg Press', 2), row('Seated Leg Curl', 2), row('Romanian Deadlifts', 2)])]), n = W[0].days[0].exercises.length, was = beginnerWorkingSets(W[0].days[0]); settleBlockVolume(W, rules({ setCap: was, band: band({ floor: only(0, 'x'), aim: 0, keep: 0 }) }))
     check('a day of pairs becomes fewer exercises at three, for the same sets', W[0].days[0].exercises.length < n && beginnerWorkingSets(W[0].days[0]) === was && W[0].days[0].exercises.some((e: any) => e.sets === 3), W[0].days[0].exercises.map((e: any) => e.name + e.sets)) }
+  const none = { floor: only(0, 'x'), aim: 0, keep: 0 }, has = (W: any, d: string, n: string) => W[0].days.find((x: any) => x.day === d).exercises.some((e: any) => e.name === n)
+  { const W = block(() => [day('Mon', [row('Barbell Squats', 2), row('Dumbbell Bench Press', 2), row('Dumbbell Rows', 3)])]); settleBlockVolume(W, rules({ setCap: 8, band: band(none) })); check('a day\'s main lift reaches three sets before an accessory does', setsOf(W[0], 'Mon', 'Barbell Squats') === 3 && setsOf(W[0], 'Mon', 'Dumbbell Bench Press') === 2, W[0].days[0].exercises.map((e: any) => e.sets)) }
+  { const W = block(() => [day('Mon', [row('Barbell Squats', 2), row('Dumbbell Bench Press', 2)])]); settleBlockVolume(W, rules({ threes: false, band: band(none) })); check('...and the shortest session keeps its pairs', setsOf(W[0], 'Mon', 'Barbell Squats') === 2) }
+  { // Shoulders a set and a half over, half of them from presses; nothing of their own can give. Chest is inside its band.
+    const W = block(() => [day('Mon', [row('Barbell Bench Press', 4), row('Dumbbell Bench Press', 4), row('Chest Press Machine', 4), row('Overhead Press', 4), row('Lateral Raises', 3), row('Dumbbell Rows', 4), row('Lat Pulldown', 4), row('Seated Cable Row', 4), row('Barbell Rows', 4)])]), was = weekLedger(W[0].days)
+    settleBlockVolume(W, rules({ threes: false, maxSeconds: 1e9, band: band({ ceiling: 12, floor: only(0, 'x'), keep: 8 }) })); const now = weekLedger(W[0].days)
+    check(`a muscle over its ceiling is paid for by its own exercises: chest ${was.chest} beside shoulders ${was.shoulders}`, was.shoulders > 12 && was.chest === 12 && now.chest >= 10, now) }
+  { const W = block(() => [day('Mon', [row('Barbell Squats', 3), row('Dumbbell Bench Press', 2), row('Dumbbell Rows', 2), row('Romanian Deadlifts', 2), row('Seated Leg Curl', 2), row('Dumbbell Curls', 2), row('Calf Raises', 2)])]), was = beginnerWorkingSets(W[0].days[0]); settleBlockVolume(W, rules({ setCap: was, band: band(none), keeps: x => x.name === 'Calf Raises' }))
+    check('the week\'s only hinge is never the pair that goes, nor work an injury put there', has(W, 'Mon', 'Romanian Deadlifts') && has(W, 'Mon', 'Calf Raises') && W[0].days[0].exercises.length < 7, W[0].days[0].exercises.map((e: any) => e.name + e.sets)) }
+  { const make = (light: number, heavy: number) => block(() => [day('Mon', [row('Barbell Squats', 4), row('Dumbbell Hip Thrust', 2, { suggested_load_kg: heavy }), row('Romanian Deadlifts', 2, { suggested_load_kg: light }), row('Dumbbell Bench Press', 2), row('Dumbbell Rows', 2), row('Seated Leg Curl', 3)]), day('Thu', [row('Deadlifts', 4, { suggested_load_kg: 10 }), row('Kettlebell Deadlift', 3, { suggested_load_kg: 10 }), row('Dumbbell Bench Press', 3), row('Dumbbell Rows', 3)])])
+    const W = make(20, 60), cap = beginnerWorkingSets(W[0].days[0]); settleBlockVolume(W, rules({ setCap: cap, band: band(none) })); check('a movement\'s heaviest work of the week never goes', has(W, 'Mon', 'Dumbbell Hip Thrust'), W[0].days[0].exercises.map((e: any) => e.name + e.sets)) }
+  { const W = block(() => [day('Mon', [row('Barbell Bench Press', 4), row('Dumbbell Shoulder Press', 3), row('Dumbbell Rows', 3), row('Lat Pulldown', 3)])]); settleBlockVolume(W, rules({ band: band({ ...none, aim: 0 }) })); const t = (re: RegExp) => W[0].days[0].exercises.filter((e: any) => re.test(E(e.name).movement_pattern)).reduce((n: number, e: any) => n + e.sets, 0); check('pushing past pulling comes back level', t(/_push$/) <= t(/_pull$/), [t(/_push$/), t(/_pull$/)]) }
+  { const make = () => block(() => [day('Mon', [row('Barbell Squats', 4), row('Dumbbell Rows', 3), row('Dumbbell Bench Press', 3)])]), A = make(), B = make(), C = make(), at = estimateRequiredDaySeconds(A[0].days[0]); settleBlockVolume(A, rules({ band: band(none), minSeconds: at + 60 })); settleBlockVolume(B, rules({ band: band(none), minSeconds: at - 60 })); settleBlockVolume(C, rules({ band: band(none), minSeconds: at + 60, neverGrow: true }))
+    const n = (W: any) => beginnerWorkingSets(W[0].days[0]); check('a day short of his time takes a fourth set; a day that is not, or low recovery, takes none', n(A) > 10 && n(B) === 10 && n(C) === 10, [n(A), n(B), n(C)]) }
   { const h = new Map([['sets|week', 50], ['sets|week0', 50], ['sets|week1', 44]]); recountWeekSetsHeld(h, [48, 44, 50], [45, 40, 46]); check('what a pregnant week is held to is what the settled weeks ship with', h.get('sets|week') === 46 && h.get('sets|week0') === 46 && h.get('sets|week1') === 40, [...h]) }
 
   console.log('\n4. Two days')
@@ -87,15 +101,23 @@ void (async () => {
   // The measure's worst before this build, as it counted them then: quads 39.5, chest 31, back 44.5, chest 38.5, glutes 32.5.
   for (const [k, was] of [[500, 39.5], [270, 44.5], [383, 44.5], [300, 38.5], [583, 32.5]] as const) { const r = read(k); check(`#${k}: no big muscle far past the ceiling (was ${was}, ceiling ${r.v.ceiling}, now ${r.worst})`, r.worst <= r.v.ceiling + 4, r.over.slice(0, 3)) }
   { const r = read(603); check('#603, a beginner on three short days: nothing under two sets a muscle and no day over its cap', r.loading.every((w: any) => w.days.every((d: any) => beginnerWorkingSets(d) <= 18)) && r.gaps.every(g => g.sets >= 2), r.gaps.slice(0, 3)) }
+  let legless = 0, crowded = 0; const who = new Set<string>(); let flagged = 0, arms = 0, calves = 0
   let late = 0, capped = 0, uneven = 0, under = 0, over = 0, thin = 0
   const N = 48
   for (let k = 3; k < 640; k += 13) { const r = read(k); if (r.gaps.length) under++; if (r.over.length) over++
     const max = getSessionMaximumSeconds(r.p.session_duration_preference), cap = sessionSetCap(r.p, r.p.training_experience) ?? Infinity
     for (const w of r.loading) for (const d of w.days) { if (d.exercises.length === 0) continue; if (estimateRequiredDaySeconds(d) > max + 1) late++; if (beginnerWorkingSets(d) > cap) capped++; if (beginnerWorkingSets(d) < 4 && d.exercises.some((e: any) => getVolumeRole(E(e.name)) === 'main')) thin++ }
+    for (const w of r.loading) for (const d of w.days) { const xs = d.exercises.filter((e: any) => e.tier !== 'tier_0_primer').map((e: any) => E(e.name)).filter(Boolean); if (xs.length && !legDayHolds(d.focus, xs)) { legless++; who.add(`${k} ${d.focus}: ${xs.map((x: any) => x.name)}`) }
+      const g: Record<string, number> = {}; for (const x of xs) if (x.mechanics_tier === 'tier3_isolation' && x.movement_pattern !== 'core') g[x.substitution_group] = (g[x.substitution_group] ?? 0) + 1; if (Object.values(g).some(n => n > 2)) { crowded++; who.add(`${k} ${d.focus}: ${xs.map((x: any) => x.name)}`) } if (d.exercises.some((e: any) => 'spare_work' in e || 'week_over' in e)) flagged++ }
+    if (effectiveRecoveryCapacity(r.p) !== 'low' && ['45-60', '60-90', '90+'].includes(r.p.session_duration_preference)) { arms++; if (weekLedger(r.loading[1].days).calves > 0) calves++ }
     for (let i = 0; i < r.loading.length; i += 3) { const s = r.loading.slice(i, i + 3).map((w: any) => w.days.map((d: any) => d.exercises.filter((e: any) => !e.jump_block && e.tier !== 'tier_0_primer' && getVolumeRole(E(e.name)) !== 'conditioning').map((e: any) => e.name).join()).join('|')); if (new Set(s).size > 1) uneven++ } }
   check(`no day past the time chosen or the session's set cap (${N}+ people)`, late <= 1 && capped === 0 && thin === 0, { late, capped, thin })
   check('the same exercises in a block\'s three loading weeks', uneven <= 1, uneven)
   check(`few people are left under a floor (${under}) or over a ceiling (${over}), where a third and two fifths were`, under <= 14 && over <= 10, { under, over })
+  check('a day named for legs holds a squat and a second leg movement', legless === 0, [...who])
+  check('no day holds three exercises for one small area', crowded === 0, [...who])
+  check('nothing generation kept for itself is left on the plan', flagged === 0, flagged)
+  check(`spare time reaches the calves (${calves} of ${arms} people with 45 minutes or more, not on low recovery)`, calves >= arms / 2, { calves, arms })
   { const lows = [...Array(120).keys()].map(volumePerson).filter(p => effectiveRecoveryCapacity(p.profile) === 'low').length; check('the sample holds low-recovery people', lows >= 15, lows) }
 
   console.log('\n6. Held in the code')

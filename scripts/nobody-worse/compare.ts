@@ -25,10 +25,15 @@ const hadTooMuch = (was: Measure, now: Measure, m: string, b: Limits) => (was[`h
  */
 const fedAnother = (was: Measure, now: Measure, m: string, b: Limits) => (now[`h_${m}`] ?? 0) >= (b.aim ?? Infinity)
   && BIG.some(o => o !== m && (was[`h_${o}`] ?? 0) < (b.floor ?? 0) && (now[`h_${o}`] ?? 0) >= (b.floor ?? 0))
+/** How many falls each reading excused, printed by the gate on every run: a rule that starts excusing many more is seen. */
+export const EXCUSED = { 'a muscle that was over its ceiling': 0, 'work moved to a muscle under its floor': 0, 'the sets that came off above a ceiling': 0 }
 const excused = (f: Fault, was: Measure, now: Measure, b: Limits): boolean => {
   // (Trunk work has the same ceiling and no floor, so what came off above it counts here too.)
-  if (f.figure === 'sets') return f.was - f.now <= [...BIG, 'core'].filter(m => m === 'core' ? (was.h_core ?? 0) > b.ceiling : hadTooMuch(was, now, m, b)).reduce((n, m) => n + Math.max(0, (was[`h_${m}`] ?? 0) - (now[`h_${m}`] ?? 0)), 0) + 0.05
-  return (FED_BY[f.figure] ?? []).some(m => hadTooMuch(was, now, m, b) || (!/^loaded|overhead/.test(f.figure) && f.now > 0 && fedAnother(was, now, m, b)))
+  if (f.figure === 'sets') { const ok = f.was - f.now <= [...BIG, 'core'].filter(m => m === 'core' ? (was.h_core ?? 0) > b.ceiling : hadTooMuch(was, now, m, b)).reduce((n, m) => n + Math.max(0, (was[`h_${m}`] ?? 0) - (now[`h_${m}`] ?? 0)), 0) + 0.05; if (ok) EXCUSED['the sets that came off above a ceiling']++; return ok }
+  const fed = FED_BY[f.figure] ?? []
+  if (fed.some(m => hadTooMuch(was, now, m, b))) { EXCUSED['a muscle that was over its ceiling']++; return true }
+  if (!/^loaded|overhead/.test(f.figure) && f.now > 0 && fed.some(m => fedAnother(was, now, m, b))) { EXCUSED['work moved to a muscle under its floor']++; return true }
+  return false
 }
 
 export function compare(was: Measure, now: Measure, limits: Limits = { ceiling: Infinity, keep: 8 }): Fault[] {
