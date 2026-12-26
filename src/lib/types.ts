@@ -506,6 +506,8 @@ export interface Exercise {
   /** An easier version in the main lift's place on day one (exercise-plan.ts slotRole): it keeps the main lift's sets. Generation only. */
   /** Generation only, never saved: the sets a low-recovery week is over by, or -1 on work put in for a short muscle (block-volume.ts takes as many off elsewhere). */
   week_over?: number
+  /** Generation only, never saved: put in because the day had time to spare, so the first to go where a block's longer rests leave none. */
+  spare_work?: boolean
   in_main_place?: true
   /**
    * A STAND-IN'S PROVENANCE (the lead's ruling K3, 11 Dec 2026): this lift took the place of HIS lift `name` because a hard

@@ -5979,7 +5979,8 @@ function balanceWeeklyStructure(
     // trains it most, never the day's main lift, a movement's second day, or a neighbour's eighth set. Trunk work the same.
     for (const m of [...BIG_MUSCLES, 'core'] as MuscleGroup[]) for (let guard = 0; guard < 12; guard++) {
       const rows = rowsNow(), sets = (g: MuscleGroup, without?: Exercise) => rows.reduce((n, t) => n + (t.ex === without ? 0 : (muscleShare(t.x)[g] ?? 0) * carries(t.ex, t.x)), 0)
-      if (sets(m) <= band.ceiling) break
+      // (Over by half an exercise is the block owner's to take off in sets.)
+      if (sets(m) <= band.ceiling + 1.5) break
       const onDay = (i: number) => rows.filter(t => t.i === i).reduce((n, t) => n + (muscleShare(t.x)[m] ?? 0) * carries(t.ex, t.x), 0)
       // (Never a movement's heaviest work of the week while a lighter version of it stays: three loaded hinges had gone for a bodyweight one.)
       const worth = (t: { ex: Exercise; x: ExerciseEntry }) => (t.ex.suggested_load_kg ?? 0) * (isPerSideLoad(t.x) ? 2 : 1)
@@ -6046,7 +6047,7 @@ function balanceWeeklyStructure(
         return false
       }
       let placed: ExerciseEntry | undefined
-      for (const where of lifting.length <= 3 ? ['own', 'allowed', 'any'] as const : ['own', 'allowed'] as const) for (const how of now[m] < band.floor[m] - 1.5 ? [swapHere(band.keep), addHere, swapHere(band.aim)] : [swapHere(band.keep), addHere]) for (const i of byNeed) { if (placed) break; const pick = pickFor(i, where); if (pick && how(i, pick)) placed = pick }
+      for (const where of lifting.length <= 3 ? ['own', 'allowed', 'any'] as const : ['own', 'allowed'] as const) for (const how of now[m] < band.floor[m] - 1.5 ? [swapHere(band.keep), addHere, swapHere(band.aim)] : now[m] < band.floor[m] ? [swapHere(band.keep), addHere] : [addHere]) for (const i of byNeed) { if (placed) break; const pick = pickFor(i, where); if (pick && how(i, pick)) placed = pick }
       if (placed) { protectedNames.add(placed.name); (trace.volume_added ??= []).push(placed.name); if (week()[m] < band.floor[m]) tried.delete(m) }
     }
   }
@@ -6199,8 +6200,11 @@ function balanceWeeklyStructure(
     const lifting = days.map((_, i) => i).filter(i => days[i].exercises.length > 0 && TRACKS[days[i].focus as TrackFocus] && days[i].focus !== 'Conditioning & Core')
     const band = volumeBand(profile, liftingDayCount(days), directMuscles(pool)), setCap = sessionSetCap(profile, profile.training_experience || 'novice') ?? Infinity
     const cap = EXERCISE_CAP[length]?.[(profile.training_experience || 'novice') as 'beginner' | 'novice' | 'intermediate' | 'advanced'] ?? 10
-    /** The day at the sets a loading week gives it: three an exercise, the main lift its own. */
-    const loaded = (d: WorkoutDay): WorkoutDay => ({ ...d, exercises: d.exercises.map(ex => { const x = findEntry(ex.name); return x && Object.keys(muscleShare(x)).length > 0 && ex.sets < 3 ? { ...ex, sets: 3 } : ex }) })
+    /** The day at the sets a loading week gives it: three an exercise, the main lift its own, and a compound's fourth where its muscle has room for it (what the clock's own top-up buys, and it buys that first). */
+    const atThree = (ex: Exercise): Exercise => { const x = findEntry(ex.name); return x && Object.keys(muscleShare(x)).length > 0 && ex.sets < 3 ? { ...ex, sets: 3 } : ex }
+    const threes = weekLedger(days.map(d => ({ exercises: d.exercises.map(atThree) })))
+    const loaded = (d: WorkoutDay): WorkoutDay => ({ ...d, exercises: d.exercises.map(ex => { const x = findEntry(ex.name), at = atThree(ex)
+      return at.sets === 3 && x?.mechanics_tier === 'tier2_compound' && x.movement_pattern !== 'carry' && (Object.keys(muscleShare(x)) as MuscleGroup[]).every(m => threes[m] <= band.ceiling * 0.7) ? { ...at, sets: 4 } : at }) })
     const rows = (i: number) => days[i].exercises.map(ex => findEntry(ex.name)).filter((x): x is ExerciseEntry => !!x && Object.keys(muscleShare(x)).length > 0)
     const SMALL: MuscleGroup[] = ['biceps', 'triceps', 'calves'], full = new Set<number>()
     for (let guard = 0; guard < 24; guard++) {
@@ -6223,6 +6227,7 @@ function balanceWeeklyStructure(
       if (!pick) { full.add(i); continue }
       const kept = [...days[i].exercises]
       addExercise(i, pick, 'the day was short of the time he set aside, and this muscle had the least of the week')
+      days[i].exercises = days[i].exercises.map(ex => (ex.name === pick.name ? { ...ex, spare_work: true } : ex))
       const day = loaded(days[i])
       if (estimateDaySeconds(day) > thinBudgetSeconds || beginnerWorkingSets(day) > setCap) { days[i].exercises = kept; trace.structure_adjusted.pop(); full.add(i) }
     }
@@ -9115,7 +9120,9 @@ export function sizeBlockToRestBudget(
     }
 
     let exercises = day.exercises
-    if (estimate(exercises) <= totalBudgetSeconds) return day
+    // What went in only because there was time to spare goes first where this block's longer rests leave none.
+    while (estimate(exercises) > totalBudgetSeconds && exercises.some(ex => ex.spare_work)) { const last = exercises.map(ex => !!ex.spare_work).lastIndexOf(true); exercises = exercises.filter((_, i) => i !== last) }
+    if (estimate(exercises) <= totalBudgetSeconds) return exercises === day.exercises ? day : { ...day, exercises }
 
     let removedAny = false
 
@@ -9211,7 +9218,7 @@ export function settleWeeksVolume(
       const lost = findEntry(without.name)
       return dayHoldsDefiningWork(day.focus, left) && (legDayHolds(day.focus, left) || !legDayHolds(day.focus, day.exercises.map(e => findEntry(e.name)).filter((e): e is ExerciseEntry => !!e))) && !(lost && FUNDAMENTAL_PATTERNS.has(mapMovementPattern(lost.movement_pattern)) && !left.some(e => mapMovementPattern(e.movement_pattern) === mapMovementPattern(lost.movement_pattern))) },
   })
-  for (const w of weeks) for (const d of w.days) for (const ex of d.exercises) delete ex.week_over
+  for (const w of weeks) for (const d of w.days) for (const ex of d.exercises) { delete ex.week_over; delete ex.spare_work }
   if (settled.changed.size === 0) return settled
   for (const w of weeks) {
     const touched = new Set<number>()
