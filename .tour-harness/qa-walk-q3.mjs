@@ -42,11 +42,14 @@ await wait(1000)
 
 // The day's hold, found by the property (a lift prescribed in seconds), never by its name.
 const hold = await ev(`[...document.querySelectorAll('[data-exercise-name]')].map(e => e.dataset.exerciseName).find(n => /\\d+-\\d+s\\b/.test(card(n).innerText))`)
-check('the case binds: today holds a lift prescribed in seconds', !!hold, hold)
+// How many sets the card asks for is the plan's to choose (26 Dec 2026: this one went from three to two): read it, never type it.
+const holdCard = await ev(`card(${JSON.stringify(hold)}).innerText`)
+const holdSets = Number((holdCard ?? '').match(/(\d+)\s*[×x]\s*\d+-\d+s\b/)?.[1] ?? 0)
+check('the case binds: today holds a lift prescribed in seconds, two sets or more', !!hold && holdSets >= 2, { hold, holdCard })
 // Open it and tick its sets as they come (the boxes' own 30 s).
 await clickAt(`card(${JSON.stringify(hold)}).querySelector('[role=button]')`)
 await wait(800)
-for (let k = 1; k <= 3; k++) {
+for (let k = 1; k <= Math.max(holdSets, 1); k++) {
   await ev(`(() => { const b = [...card(${JSON.stringify(hold)}).querySelectorAll('button')].find(b => b.getAttribute('aria-label') === 'Save set ${k}'); if (b) b.click(); return !!b })()`)
   await wait(900)
 }
@@ -57,7 +60,7 @@ await until(() => ev(`[...document.querySelectorAll('[role=dialog] button')].som
 await clickAt(`[...document.querySelectorAll('[role=dialog] button')].find(b => b.innerText.includes('${words(onDay)}'))`)
 const line = await until(() => ev(`(() => { const p = [...document.querySelectorAll('[role=dialog] p')].find(p => p.innerText.startsWith(${JSON.stringify(hold)})); return p ? p.innerText : null })()`), Boolean)
 await shoot('qa-walk-q3-history')
-check('[1] Session history says the hold in seconds ("… × 30s, 30s, 30s")', /× 30s, 30s, 30s$/.test(line ?? ''), line)
+check('[1] Session history says every set of the hold in seconds ("… × 30s, 30s")', (line ?? '').endsWith(`× ${Array(holdSets).fill('30s').join(', ')}`) && holdSets >= 2, { line, holdSets })
 await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); 1`)
 await wait(600)
 
