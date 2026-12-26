@@ -16,7 +16,7 @@ import { runningStartWeek } from './running'
 import { withTrainingBase } from './training-base'
 import type { MesocycleWeek, Exercise, UserProfile, EquipmentAccess, WorkoutDay } from './types'
 import { getExerciseEntry, isContraindicatedFor, dayLiftPatterns } from './exercise-db'
-import { getFlaggedJoints, isEquipmentAllowed, isLegPattern, isLegDay, mapTier, withCompoundPlaced } from './exercise-plan'
+import { getFlaggedJoints, soreBackTrunkOut, isEquipmentAllowed, isLegPattern, isLegDay, mapTier, withCompoundPlaced } from './exercise-plan'
 import {
   healthDoseOnWeek,
   pickAutomaticReplacement,
@@ -247,6 +247,8 @@ async function substituteSlots(
         const pick = (isLegPattern(entry.movement_pattern) && !isLegDay(day.focus)
           ? pickDaysOwnWork(day.focus, entry, inWeek, exclusions, onDay, usedThisWeek)
           : pickAutomaticReplacement(slot.name, inWeek, exclusions, onDay, usedThisWeek, dayLiftPatterns(day.exercises.map(e => e.name))))
+        // (A trunk move that only gives way, never one the joint rules out, stays where nothing replaces it.)
+        if (!pick && soreBackTrunkOut(entry, getFlaggedJoints(candidateProfile.injuries ?? [])) && !isContraindicatedFor(entry, getFlaggedJoints(candidateProfile.injuries ?? []))) { exercises.push(slot); continue }
         if (!pick) {
           // Dropping is the honest outcome — a session listing the same lift
           // twice, or a squat where a kickback was, is not an extra exercise.
@@ -349,7 +351,8 @@ export async function substituteForInjury(params: SubstituteForInjuryParams): Pr
     if (!entry) return false
     // Contraindication, not participation — a rehab movement for the injured
     // joint must NOT be substituted away. See exercise-db.ts's three-state tag.
-    return isContraindicatedFor(entry, flaggedJoints)
+    // ...AND A TWIST OR A HANGING LEG RAISE ON A SORE BACK gives way to a brace while it eases (26 Dec 2026, exercise-plan.ts soreBackTrunkOut).
+    return isContraindicatedFor(entry, flaggedJoints) || soreBackTrunkOut(entry, flaggedJoints)
   }
 
   return substituteSlots(mesocycle, profile, targetDays, exclusions, conflicts, candidateProfile, context)

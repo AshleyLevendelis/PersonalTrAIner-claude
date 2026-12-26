@@ -312,8 +312,10 @@ export function pickAutomaticReplacement(
     .map((c, i) => ({
       c, i, style: c.offStyle ? 1 : 0, tagged: style && !c.exercise.style_tags.includes(style) ? 1 : 0,
       repeat: usedThisWeek.has(c.exercise.name) ? 1 : 0,
+      // (Nobody is choosing here, so one he cannot do yet, or a twist on a sore back, comes after everything he can.)
+      held: heldBackNow(c.exercise, poolProfile) ? 1 : 0,
     }))
-    .sort((a, b) => a.style - b.style || a.tagged - b.tagged || a.repeat - b.repeat || a.i - b.i)
+    .sort((a, b) => a.held - b.held || a.style - b.style || a.tagged - b.tagged || a.repeat - b.repeat || a.i - b.i)
   const chosen = ordered[0].c
   return {
     exercise: chosen.exercise,
