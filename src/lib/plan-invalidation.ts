@@ -512,10 +512,19 @@ export function rebuildLoadCarries(field: PlanInvalidatingField | null | undefin
  */
 const LOAD_NEUTRAL_CAUSES: ReadonlySet<PlanInvalidatingField> = new Set<PlanInvalidatingField>(['training_days', 'session_duration_preference', 'fitness_goal', 'training_style', 'training_experience', 'injuries'])
 
+/**
+ * MAY THE SAME LIFT COME BACK HEAVIER (no-rise-on-rebuild.ts; 26 Dec 2026)? Only when the change says how strong he is: his level,
+ * or a lift he gave at setup.
+ */
+export function rebuildMayRaise(field: PlanInvalidatingField | null | undefined): boolean {
+  return field === 'training_experience' || (KNOWN_LIFT_FIELDS as readonly string[]).includes(String(field))
+}
+
 /** The keep options for a rebuild raised by this change (the card's trial and the tap pass the same ones). */
-export function rebuildKeepFor(profile: UserProfile, cause: PlanInvalidation | null | undefined): { keep: boolean; loadCarries: boolean; before?: UserProfile } {
+export function rebuildKeepFor(profile: UserProfile, cause: PlanInvalidation | null | undefined): { keep: boolean; loadCarries: boolean; mayRaise: boolean; before?: UserProfile } {
   return {
     keep: rebuildKeepsLifts(cause?.field),
+    mayRaise: rebuildMayRaise(cause?.field),
     loadCarries: rebuildLoadCarries(cause?.field),
     ...(cause?.previousInjuries || cause?.previous ? { before: { ...profile, ...(cause.previousInjuries ? { injuries: cause.previousInjuries } : {}), ...(cause.previous ?? {}) } } : {}),
   }
@@ -549,6 +558,8 @@ export async function rebuildFromCurrentWeek(
     before?: UserProfile
     /** His earned weights may come with his lifts (rebuildLoadCarries). Absent: the fresh weights, the safe side. */
     loadCarries?: boolean
+    /** The change says how strong he is (rebuildMayRaise), so the same lift may come back heavier. Absent: never. */
+    mayRaise?: boolean
   } = {},
 ): Promise<RebuildResult> {
   const profile = withTrainingBase(given, context.trainingBaseWeeks)
@@ -566,7 +577,10 @@ export async function rebuildFromCurrentWeek(
     if (opts.keep !== false) {
       const { keepAfterRebuild, profileForWeeks } = await import('./keep-his-lifts')
       const profileFor = profileForWeeks(profile, context, fresh, context.calendar.planCreatedAt, context.calendar.today)
-      rebuilt = await keepAfterRebuild(mesocycle, fresh, { liveWeek: currentWeek, exclusions, profileFor, before: opts.before, planCreatedAt: context.calendar.planCreatedAt, loadCarries: opts.loadCarries === true })
+      rebuilt = await keepAfterRebuild(mesocycle, fresh, { liveWeek: currentWeek, exclusions, profileFor, before: opts.before, planCreatedAt: context.calendar.planCreatedAt, loadCarries: opts.loadCarries === true, mayRaise: opts.mayRaise })
+    } else if (!opts.mayRaise) {
+      const { noRiseOnRebuild } = await import('./no-rise-on-rebuild')
+      rebuilt = noRiseOnRebuild(mesocycle, fresh, { liveWeek: currentWeek, acrossReps: true })
     }
     // HIS FORMATS AND JUMP BLOCKS INSIDE HIS HARD STOPS (P3b, the lead's review item 2): a kept day or lift can carry one the
     // fresh weeks would not hold. Every rebuilt week, with any temporary ease-off laid over the profile, trained days left.

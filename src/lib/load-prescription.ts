@@ -2393,8 +2393,30 @@ export const FLAGGED_JOINT_LOAD_FACTOR = 0.8
  */
 const LOAD_EASED_JOINTS = new Set(['knee'])
 
+/**
+ * A LEG MACHINE FOR A SORE BACK STARTS AT WHAT HE COULD SQUAT (26 Dec 2026, the coaches' re-mark; CSCS). The leg press and belt
+ * squat are what is left when the squat goes, and their price ignored the back: 160 kg on the belt, 190 on the press. The pelvis
+ * rolls under at the bottom of a heavy press, which is how a sore back is hurt on one. As a share of his squat: the belt and
+ * hack squat at most the squat itself, the leg press at most 1.3 of it.
+ */
+const BACK_LEG_MACHINE_OF_SQUAT = { squatting: 1.0, pressing: 1.3 }
+function soreBackLegMachineFactor(entry: ExerciseEntry, injured: ReadonlySet<string>): number {
+  if (!injured.has('lower_back_axial') || categorize(entry) !== 'leg_press') return 1
+  const share = variantPriceFraction(entry)
+  return Math.min(1, (share < 1 ? BACK_LEG_MACHINE_OF_SQUAT.squatting : BACK_LEG_MACHINE_OF_SQUAT.pressing) / (DERIVED_COMPOUND_SCALE.leg_press.scale * share))
+}
+
+/** Is this lift priced lighter for something on his injuries list (a weight he had before it does not come along)? */
+export function easedForInjury(entry: ExerciseEntry, profile: Pick<UserProfile, 'injuries'>): boolean {
+  return flaggedJointLoadFactor(entry, profile) < 1
+}
+
 function flaggedJointLoadFactor(entry: ExerciseEntry, profile: Pick<UserProfile, 'injuries'>): number {
-  const flagged = new Set((profile.injuries ?? []).flatMap(code => INJURED_JOINTS[code] ?? []).filter(j => LOAD_EASED_JOINTS.has(j)))
+  const injured = new Set((profile.injuries ?? []).flatMap(code => INJURED_JOINTS[code] ?? []))
+  return Math.min(soreBackLegMachineFactor(entry, injured), easedJointFactor(entry, injured))
+}
+function easedJointFactor(entry: ExerciseEntry, injured: ReadonlySet<string>): number {
+  const flagged = new Set([...injured].filter(j => LOAD_EASED_JOINTS.has(j)))
   if (flagged.size === 0) return 1
   if ((entry.indicated_joints ?? []).some(j => flagged.has(j))) return 1
   return (entry.loads_joints ?? []).some(j => flagged.has(j)) ? FLAGGED_JOINT_LOAD_FACTOR : 1
@@ -2588,7 +2610,13 @@ export function prescribeLoad(
     } else {
       // The testing week reads an unproven Advanced as Intermediate (pricedLevel, D1).
       const tableProfile = options.isCalibrationWeek ? { ...profile, training_experience: pricedLevel(profile.training_experience) } : profile
-      const oneRepMax = resolveCompoundOneRepMaxKg(category, tableProfile)
+      const tableMax = resolveCompoundOneRepMaxKg(category, tableProfile)
+      // A LEG MACHINE NEVER OPENS OVER WHAT THE SQUAT HE TOLD US STANDS FOR (26 Dec 2026): the table prices it, and a stated squat
+      // below the table's lowers it. Only ever lowers: a strong squat is not proof of a machine he has never touched.
+      const statedSquat = category === 'leg_press' ? options.knownWorkingWeights?.squat : undefined
+      const statedMax = statedSquat != null && statedSquat > 0
+        ? statedSquat / (percentOf1RM(KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_RPE) / 100) * DERIVED_COMPOUND_SCALE.leg_press.scale : null
+      const oneRepMax = tableMax != null && statedMax != null ? Math.min(tableMax, statedMax) : tableMax
       if (oneRepMax != null) {
         estimate = (oneRepMax * percentOf1RM(repsMidpoint, rpeMidpoint)) / 100
       } else {

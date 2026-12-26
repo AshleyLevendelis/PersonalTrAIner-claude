@@ -14,14 +14,15 @@
 //
 // Moved here from plan-update.ts (11 Dec 2026), which was its first user, so every rebuild shares one pass.
 // ---------------------------------------------------------------------------
+import { noRiseOnRebuild } from './no-rise-on-rebuild'
 import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold'
 import type { Exercise, MesocycleWeek, StandInReason, UserProfile, WorkoutDay } from './types'
 import { dayLengthParts, isMovementPrepRow } from './session-duration'
 import { buildReplacementSlot, isMainLiftSlot, calibrates, getReplacementCandidates, sameMovementFirst } from './mesocycle-edit'
 import { forWeek } from './edit-week'
-import { getFlaggedJoints, isEquipmentAllowed } from './exercise-plan'
+import { getFlaggedJoints, isEquipmentAllowed, isPlacedWithCompounds, withCompoundPlaced } from './exercise-plan'
 import { MAIN_LIFT_VARIATIONS, scheduledBaseOf, variationNote } from './main-lift-variation'
-import { getExerciseEntry, isRehabOnly, dayLiftPatterns, isContraindicatedFor } from './exercise-db'
+import { getExerciseEntry, isIndicatedFor, isRehabOnly, dayLiftPatterns, isContraindicatedFor } from './exercise-db'
 import { settleWeek, settlePlanTypes } from './settle-week'
 import { ensureNearCopies } from './near-copies-loader'
 import { patchBlockFromLiftedKg, type LiftedAnchor } from './beat-target-offer'
@@ -32,7 +33,7 @@ import { planDayDate } from './plan-guard'
 import { PREGNANCY_LATE_EXCLUDED, pregnancyExclusion } from './pregnancy-rules'
 import { healthLeavesOut } from './health-training'
 import { easyCardioOnly, hasHealthCondition, healthCautionApplies, isPregnant, lateExerciseSwapsApply, healthConditionsKnown } from './health-conditions'
-import { prescribeLoad, roundToPlate, loadingMode, plateStepKg } from './load-prescription'
+import { easedForInjury, prescribeLoad, roundToPlate, loadingMode, plateStepKg } from './load-prescription'
 import type { PlanEditContext } from './plan-adaptations'
 
 const lower = (s: string) => s.toLowerCase()
@@ -112,7 +113,7 @@ export function loadRuleApplies(w: MesocycleWeek, profile: UserProfile, name: st
   const entry = getExerciseEntry(name)
   if (!entry) return true
   const flagged = getFlaggedJoints(profile.injuries ?? [])
-  if ((entry.loads_joints ?? []).some(j => flagged.has(j))) return true
+  if ((entry.loads_joints ?? []).some(j => flagged.has(j)) || easedForInjury(entry, profile)) return true
   if (kg == null || kg <= 0) return false
   // A CEILING, NEVER THE PLATES (the lead's #9, 12 Dec 2026): prescribeLoad rounds a forced weight to something loadable
   // and then clamps it; only the clamp is a load rule. So the answer is compared with the same weight rounded, never
@@ -186,6 +187,8 @@ export interface KeepOptions {
    * known lift) takes the fresh rebuild's weights. Required, so a new road has to choose.
    */
   loadCarries: boolean
+  /** The change says how strong he is (plan-invalidation.ts rebuildMayRaise): the same lift may come back heavier. */
+  mayRaise?: boolean
 }
 
 /**
@@ -245,12 +248,26 @@ export async function keepHisLifts(
   const earned = (profile: UserProfile, name: string) => !heldIntervals && getExerciseEntry(name)?.prescription_type === 'intervals' && healthCautionApplies(profile) && !easyCardioOnly(profile)
   const comesBack = (profile: UserProfile, weekNumber: number, name: string) => stillHis(profile, weekNumber, name) && ((!!opts.before && !stillHis(opts.before, weekNumber, name)) || earned(profile, name))
   const rehab = (name: string) => { const e = getExerciseEntry(name); return !!e && isRehabOnly(e) }
+  /**
+   * THE DRILL THE INJURY PUT AT THE FRONT OF THE DAY (26 Dec 2026, the coaches' re-mark): a Dead Bug or Side Plank for a new back is
+   * ordinary trunk work by name, so its place ahead of the bench was offered to his lifts and a curl or fly took it: 5 of 5
+   * plans opened on arm work and lost the drill. Read by its place: before the day's first compound, for a joint he flagged.
+   */
+  const frontDrill = (day: WorkoutDay, i: number, profile: UserProfile) => {
+    const entry = (e: Exercise) => getExerciseEntry(e.name)
+    const e = entry(day.exercises[i])
+    const lead = day.exercises.findIndex(x => { const y = entry(x); return !!y && isPlacedWithCompounds(y) })
+    return !!e && !isPlacedWithCompounds(e) && lead > i && isIndicatedFor(e, getFlaggedJoints(profile.injuries ?? []))
+  }
+  // Trunk work is filed with the arm and shoulder moves (mapMovementPattern), so a curl could take a plank's place, and the reverse.
+  const trunk = (name: string) => getExerciseEntry(name)?.movement_pattern === 'core'
   for (const week of next) {
     const original = plan.find(w => w.week_number === week.week_number)
     if (!original || week.week_number < opts.liveWeek) { out.push(week); continue }
     const profile = opts.profileFor(week.week_number)
     let w = week
     const touched = new Set<string>()
+    const moved: { day: string; name: string; from: string }[] = []
     for (const day of week.days) {
       if (!regenerated(week.week_number, day.day) || day.exercises.length === 0) continue
       const his = hisDay(original, day)
@@ -263,7 +280,7 @@ export async function keepHisLifts(
         if (isMovementPrepRow(slot) || slot.added_by_person) continue
         // An INJURY'S REHAB DRILL is the fresh plan's, never one of his ordinary lifts (and his old drill does not
         // stand in for an ordinary slot).
-        if (rehab(slot.name)) continue
+        if (rehab(slot.name) || frontDrill(current, i, profile)) continue
         const main = isMainLiftSlot(roleOf(slot))
         // His lift for this slot: his main lift for the main slot; otherwise the first of his not yet placed with the
         // same movement, then the same tier. A slot already holding one of his keeps it.
@@ -299,7 +316,7 @@ export async function keepHisLifts(
         // (21 Dec 2026: his kickback went into the fresh day's other triceps slot while the fresh day's own kickback
         // stayed, so a Tuesday ahead held two Dumbbell Tricep Kickbacks).
         const elsewhere = (e: Exercise) => current.exercises.some((x, j) => j !== i && lower(x.name) === lower(e.name))
-        const spare = mine.filter(e => !elsewhere(e))
+        const spare = mine.filter(e => !elsewhere(e) && trunk(e.name) === trunk(slot.name))
         const pick = (main ? want : undefined) ?? already
           ?? (main ? mine[0] : spare.find(e => roleOf(e).movement_pattern && roleOf(e).movement_pattern === slot.movement_pattern) ?? spare.find(e => roleOf(e).tier && roleOf(e).tier === slot.tier))
         if (!pick) { if (!main && !his.exercises.some(e => lower(e.name) === lower(slot.name))) arrived.push({ week: week.week_number, day: day.day, name: slot.name }); continue }
@@ -329,6 +346,7 @@ export async function keepHisLifts(
         // (In the main slot, an easier version is marked as the main lift's stand-in: exercise-plan.ts slotRole. applyReplacement drops the mark.)
         const replaced: Exercise = { ...built, ...(main && !isMainLiftSlot(built) ? { in_main_place: true as const } : {}), ...(scheduledBaseOf(pick) ? { selection_note: pick.selection_note } : {}), ...(pick.swapped_for ? { swapped_for: pick.swapped_for } : {}), ...(pick.stands_in_for ? { stands_in_for: pick.stands_in_for } : {}) }
         w = { ...w, days: w.days.map(d => (d.day === day.day ? { ...d, exercises: d.exercises.map((e, j) => (j === i ? replaced : e)) } : d)) }
+        if (!isMovementPrepRow(replaced)) moved.push({ day: day.day, name: replaced.name, from: slot.name })
         // A WEIGHT THE PLAN HAD MOVED UP TO comes with the lift, converted to the new reps, never into a deload or past a
         // load rule (as the road carries one for a lift it kept by name).
         const carried = earnedMainKg(pick, replaced.reps)
@@ -340,6 +358,8 @@ export async function keepHisLifts(
         touched.add(day.day)
       }
     }
+    // COMPOUNDS FIRST, by the one rule every edit uses (withCompoundPlaced): a lift of his that took a later slot goes in with them.
+    for (const m of moved) w = { ...w, days: w.days.map(d => (d.day === m.day ? { ...d, exercises: withCompoundPlaced(d.exercises, d.exercises.findIndex(e => lower(e.name) === lower(m.name)), m.from) } : d)) }
     // The day as generated fitted the session's time; the rebuilt warm-up is kept within it (g2: filler, then warm-up).
     for (const dayName of touched) w = settleWeek(w, dayName, profile, { warmupFitAgainst: week }).week
     // The tail works on the whole week: a day the road kept is put back exactly as it was. A DAY WHOSE SHAPE DID NOT
@@ -380,7 +400,9 @@ export async function keepHisLifts(
   // WHAT THE RAMP PROVED COMES WITH HIS LIFT (item 9): a later block priced from his testing week's build-up never goes
   // back to the table's guess on a rebuild, and never above what the ramp proved.
   const carried = carryRampPrices(plan, settledOut, { liveWeek: opts.liveWeek, regenerated, profileFor: opts.profileFor, loadCarries: opts.loadCarries })
-  return { weeks: holdLatePregnancyWeeks(carried, baseProfile, hold, (weekNumber, day) => !regenerated(weekNumber, day)), arrived: [...arrived, ...back] }
+  // THE SAME LIFT NEVER COMES BACK HEAVIER because the week around it moved (no-rise-on-rebuild.ts), last, over every price above.
+  const capped = opts.mayRaise ? carried : noRiseOnRebuild(saved, carried, { liveWeek: opts.liveWeek, regenerated, before: opts.before, after: baseProfile })
+  return { weeks: holdLatePregnancyWeeks(capped, baseProfile, hold, (weekNumber, day) => !regenerated(weekNumber, day)), arrived: [...arrived, ...back] }
 }
 
 /**
