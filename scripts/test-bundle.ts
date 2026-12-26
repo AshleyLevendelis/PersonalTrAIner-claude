@@ -1332,7 +1332,8 @@ console.log('\n3. Nothing has crept back up')
   // the phone faults about 11, all in lazy chunks but 7 kB). Re-download 632 and first paint 788 the same day.
   // 25 Dec 2026, the two reviews' nine fixes: 4718 measured.
   // RAISED 25 Dec 2026, plans to nine wave 1: 4745 measured, 4756 after its second fix round, 4762 after its third (the note at the app chunk).
-  const TOTAL_BUDGET_KB = 4777
+  // AND THE SAME DAY, the final review's list (the last of a movement kept on a rebuild, his log's near-copies): MEASURED 4780.
+  const TOTAL_BUDGET_KB = 4781
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

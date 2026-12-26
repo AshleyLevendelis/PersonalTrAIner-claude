@@ -1781,7 +1781,9 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
     // had first, and never the wheel or the hang.
     if (soreBackTrunkOut(entry, flagged)) {
       const braces = anyStyle.filter(c => BACK_BRACES.has(c.name)), other = braces.filter(c => !day.some(o => isGenuineDuplicate(o, c)))
-      return best(other.filter(c => !week.has(c.name)), same) ?? best(other, same) ?? best(braces, same) ?? name
+      // (Every brace here done or a repeat of the day's: another quiet trunk move, then hip work, before the same hold twice in one session.)
+      const quiet = anyStyle.filter(c => !soreBackTrunkOut(c, flagged) && !day.some(o => isGenuineDuplicate(o, c)))
+      return best(other.filter(c => !week.has(c.name)), same) ?? best(other, same) ?? best(quiet, same) ?? best(quiet, p => p === 'isolation_hip') ?? best(braces, same) ?? name
     }
     const legs = (p: MovementPattern) => LEG_PATTERNS.has(entry.movement_pattern) && LEG_PATTERNS.has(p)
     // (On a day led by something else, first one that does not outrank the lead, whatever the style: a split squat for a lunge had

@@ -15,9 +15,13 @@ export interface TrainingHistory {
   provenMoves: readonly string[]
   /** What his own sets stand behind on a lift whose price was corrected or that wears a belt (provenKgFrom). Absent is not read. */
   provenKg?: Readonly<Record<string, number>>
+  /** His log could not be read, and nothing had been read earlier in this visit: "nothing logged" is not known (26 Dec 2026). */
+  unread?: true
 }
 const known = new Map<string, TrainingHistory>()
 export function noteTrainingHistory(profileId: string, h: TrainingHistory): void { known.set(profileId, h) }
+/** What was read for this person earlier in the visit, if anything was. */
+export const knownTrainingHistory = (profileId: string): TrainingHistory | undefined => known.get(profileId)
 
 type Asked = { id?: string; training_base_weeks?: number; proven_moves?: readonly string[] } | null | undefined
 export function trainingBaseOf(p: Asked): number {

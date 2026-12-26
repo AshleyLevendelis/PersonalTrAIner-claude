@@ -20,9 +20,10 @@ import { getActiveSessionRecord } from './active-session-store'
 import { getActiveAdaptationsChecked, type PlanAdaptationRow } from './plan-adaptations-store'
 import { buildDayGuard, buildBanGuard, type DayGuard } from './plan-guard'
 import { addDays, type SessionMove } from './session-move'
-import { baseWeeksFrom, provenFrom, provenKgFrom, noteTrainingHistory, BASE_LOOKBACK_WEEKS, PROVEN_REPS, type TrainingHistory } from './training-base'
-import { HELD_BACK_MOVES } from './first-block'
-import { WEIGHT_READ_LIFTS } from './repriced-lifts'
+import { baseWeeksFrom, provenFrom, provenKgFrom, knownTrainingHistory, noteTrainingHistory, BASE_LOOKBACK_WEEKS, PROVEN_REPS, type TrainingHistory } from './training-base'
+import { GIVES_WAY_MOVES, HELD_BACK_MOVES } from './first-block'
+import { weightReadLifts, withVersions } from './repriced-lifts'
+import { ensureNearCopies } from './near-copies-loader'
 import { effectiveConstraints, isAdaptationActive } from './effective-constraints'
 import type { PlanEditContext } from './plan-adaptations'
 import type { MesocycleWeek, UserProfile } from './types'
@@ -128,7 +129,11 @@ export async function loadPlanEditContext(
     }
   }
 
-  const trainingBaseWeeks = profile.id ? (await readTrainingHistory(profile.id, today)).baseWeeks : 0
+  const history = profile.id ? await readTrainingHistory(profile.id, today) : null
+  // HIS LOG DECIDES WHICH WEIGHTS HE EARNED (26 Dec 2026): unread, a rebuild took "nothing logged" for the answer and printed a hack squat
+  // he had done at 170 kg at 87.5. So it refuses, as on any other failed read.
+  if (history?.unread) readFailed = true
+  const trainingBaseWeeks = history?.baseWeeks ?? 0
 
   const calendar = { planCreatedAt, today, moves }
   const live = adaptations.filter(a => isAdaptationActive(a, now))
@@ -156,17 +161,20 @@ export async function loadPlanEditContext(
  * WHAT HE HAS TRAINED (training-base.ts): the weeks of the last six with training or cardio on two days or more, and the
  * moves first-block.ts holds back that he has shown he can do (provenFrom). Kept for the visit
  * (noteTrainingHistory), so every road and the coach read one answer; App asks once when a plan is open, and every rebuild
- * asks again. A read that fails is not kept and counts nothing, the careful side; it never marks a context as failed.
+ * asks again. A read that fails answers with the visit's earlier one; with none it counts nothing and says so (`unread`),
+ * and a rebuild is refused.
  */
 export async function readTrainingHistory(profileId: string, today = getLocalDateString(getAppNow(profileId))): Promise<TrainingHistory> {
   try {
     const from = addDays(today, -BASE_LOOKBACK_WEEKS * 7)
+    // (The near-copies' names come with their table, so it is loaded before they are asked for.)
+    await ensureNearCopies()
     const [sets, cardio, done, heavy] = await Promise.all([
       supabase.from('exercise_set_logs').select('completed_at').eq('user_id', profileId).gte('completed_at', from),
       supabase.from('cardio_logs').select('date').eq('user_id', profileId).gte('date', from),
-      supabase.from('exercise_set_logs').select('exercise_name, completed_at, client_id').eq('user_id', profileId).in('exercise_name', [...HELD_BACK_MOVES]).gte('reps_completed', PROVEN_REPS).order('completed_at', { ascending: false }).limit(1000),
+      supabase.from('exercise_set_logs').select('exercise_name, completed_at, client_id').eq('user_id', profileId).in('exercise_name', [...new Set([...HELD_BACK_MOVES, ...withVersions(GIVES_WAY_MOVES)])]).gte('reps_completed', PROVEN_REPS).order('completed_at', { ascending: false }).limit(1000),
       // (select('*'): a column a database does not have yet, named, would refuse the whole read.)
-      supabase.from('exercise_set_logs').select('*').eq('user_id', profileId).in('exercise_name', [...WEIGHT_READ_LIFTS]).order('completed_at', { ascending: false }).limit(1000),
+      supabase.from('exercise_set_logs').select('*').eq('user_id', profileId).in('exercise_name', weightReadLifts()).order('completed_at', { ascending: false }).limit(1000),
     ])
     if (sets.error || cardio.error || done.error || heavy.error) throw sets.error ?? cardio.error ?? done.error ?? heavy.error
     const h: TrainingHistory = {
@@ -179,5 +187,5 @@ export async function readTrainingHistory(profileId: string, today = getLocalDat
     }
     noteTrainingHistory(profileId, h)
     return h
-  } catch { return { baseWeeks: 0, provenMoves: [] } }
+  } catch { return knownTrainingHistory(profileId) ?? { baseWeeks: 0, provenMoves: [], unread: true } }
 }

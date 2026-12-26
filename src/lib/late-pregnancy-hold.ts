@@ -93,14 +93,18 @@ export function holdLatePregnancyWeek(
 ): void {
   holdHelp(days, helpHeld, heldByLift, writable)
   // ...AND SO DOES THE WORK (26 Dec 2026, the coaches' re-mark; CSCS): the blocks' own pattern took a week from 47 sets to 61 in the week
-  // she reached 28. From there a week holds no more than the loading week before it. ONLY A WEEK THE ROAD BUILT: a just-today swap of
-  // one plank had its whole day cut to fit a week saved before this rule, and a Monday she shortened cut every week after it. So
-  // a day the road may not write keeps its share, and a week it did not write never lowers what the next one is held to.
+  // she reached 28. From there a week holds no more than her last loading weeks did. IT STOPS A RISE, IT NEVER CUTS (the same day, the last
+  // review): held to the one week before, a novice whose third block is a light one (24 sets for 36) was left on two sets of everything
+  // to the end. So a light week, block or deload is not what she is held to (see weekSetsCeiling). ONLY A WEEK THE ROAD BUILT: a just-today swap of
+  // one plank had its whole day cut to fit a week saved before this rule. A day the road may not write keeps its share.
   if (!isDeload && holdSets) {
-    const most = heldByLift.get(WEEK_SETS), all = weekSets(days, findEntry), hers = weekSets(days.filter(d => !writable(d)), findEntry)
-    if (weekLate && most != null && all > most) capWeekSets(days, hers + Math.round((all - hers) * most / all), writable, findEntry)
-    if (!weekLate || most == null) heldByLift.set(WEEK_SETS, weekSets(days, findEntry))
-    else if (hers === 0) heldByLift.set(WEEK_SETS, Math.min(most, weekSets(days, findEntry)))
+    const most = weekLate ? weekSetsCeiling(heldByLift) : null, all = weekSets(days, findEntry), hers = weekSets(days.filter(d => !writable(d)), findEntry)
+    if (most != null && all > most) capWeekSets(days, hers + Math.round((all - hers) * most / all), writable, findEntry)
+    const now = weekSets(days, findEntry), light = isLightWeek(days, findEntry)
+    if (!weekLate) { if (!light || heldByLift.get(WEEK_SETS + 0) == null) for (let i = WEEKS_KEPT - 1; i >= 0; i--) { const v = i === 0 ? now : heldByLift.get(WEEK_SETS + (i - 1)); if (v != null) heldByLift.set(WEEK_SETS + i, v) } }
+    // (A week she made shorter herself is no measure of the next.)
+    else if (most == null || (now < most && !light && now >= most * PART_WEEK && !days.some(d => d.shortened_to_minutes != null || d.lightened_today || d.kind_today))) heldByLift.set(WEEK_SETS, now)
+    else heldByLift.set(WEEK_SETS, most)
   }
   if (isCalibration) return
   const heaviestThisWeek = new Map<string, number>(), printed = new Map<string, number>()
@@ -139,8 +143,25 @@ export function holdLatePregnancyWeek(
   if (!isDeload) heldByLift.set(WEEKS_READ, weekNo)
 }
 
-/** The key the week's working sets are held under, beside the lifts' names. */
+/** The key the week's working sets are held under, beside the lifts' names; with a number, the loading weeks before 28, latest first. */
 const WEEK_SETS = 'sets|week'
+/** A block's loading weeks. Under PART_WEEK of what she is held to, a week was cut short, not planned. */
+const WEEKS_KEPT = 3, PART_WEEK = 0.6
+/** A light block does two sets of most things (under two and a half on average); fewer exercises at three sets is an ordinary week. */
+const isLightWeek = (days: readonly WorkoutDay[], findEntry: (name: string) => ExerciseEntry | undefined): boolean => {
+  const rows = days.flatMap(d => d.exercises).map(e => setsOf(e, findEntry)).filter(n => n > 0)
+  return rows.length > 0 && rows.reduce((a, n) => a + n, 0) / rows.length < 2.5
+}
+
+/**
+ * THE MOST SETS A WEEK FROM 28 WEEKS MAY HOLD: the most of her last three loading weeks before it, light ones aside, then it comes
+ * down with her weeks, a light one aside again. Null before any loading week was read.
+ */
+function weekSetsCeiling(heldByLift: ReadonlyMap<string, number>): number | null {
+  const held = heldByLift.get(WEEK_SETS)
+  if (held != null) return held
+  return Math.max(...Array.from({ length: WEEKS_KEPT }, (_, i) => heldByLift.get(WEEK_SETS + i) ?? 0)) || null
+}
 /** How many loading weeks were read, the last of them that held each lift, and what it printed there. */
 const WEEKS_READ = 'weeks|read', SEEN = 'seen|', PRINTED = 'printed|'
 

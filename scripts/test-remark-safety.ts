@@ -479,6 +479,127 @@ void (async () => {
     none('after an ease-off no press waits behind the arm work that took a dip\'s place', waits)
   }
 
+  console.log('\n12. The final review: a log not read, near-copies, the last hinge or pulldown, and the hold after a light block')
+  {
+    const [copies, repriced, first, client, editContext] = await Promise.all(['exercise-near-copies', 'repriced-lifts', 'first-block', 'supabase', 'plan-edit-context'].map(lib))
+    db.registerNearCopies?.(copies.NEAR_COPIES)
+    const versions = [...(db.machineVersions?.() ?? []), ...(db.logOnlyExercises?.() ?? [])], read = new Set<string>(repriced.weightReadLifts?.() ?? repriced.WEIGHT_READ_LIFTS)
+    const belts = db.EXERCISE_DATABASE.filter((e: any) => e.accepts_added_load).map((e: any) => e.name), whose = new Set(['Hack Squat', 'Belt Squat', 'Good Mornings', ...belts])
+    const want = [...whose, ...versions.filter((e: any) => whose.has(e.parent)).map((e: any) => e.name)] as string[]
+    none(`every version of a corrected or belted lift is read from his log (${want.length} names)`, want.length > 30 && ['Barbell Good Morning', 'Neutral-Grip Pull-Up', 'Parallel Bar Dips'].every(n => want.includes(n)) ? want.filter(n => !read.has(n)) : ['the list is empty'])
+    none('...and every catalogue version of a move a rebuild takes out', versions.filter((e: any) => (first.GIVES_WAY_MOVES ?? ['Chest Dips']).includes(e.parent)).filter((e: any) => !(repriced.withVersions?.(first.GIVES_WAY_MOVES) ?? []).includes(e.name)).map((e: any) => e.name))
+    const gm = entry('Barbell Good Morning')
+    const guess = () => repriced.oldGuess(gm, P.lifter, 85, { reps: '8-10', intensity: 'RPE 8' })
+    base.noteTrainingHistory(P.lifter.id, { baseWeeks: 6, provenMoves: [], provenKg: {} })
+    const before = guess()
+    base.noteTrainingHistory(P.lifter.id, { baseWeeks: 6, provenMoves: [], provenKg: base.provenKgFrom([{ exercise_name: 'Barbell Good Morning', weight_kg: 85, reps_completed: 8 }]) })
+    check('...so a weight he lifted on one is his', before && !guess(), [before, guess()])
+    base.noteTrainingHistory(P.lifter.id, { baseWeeks: 0, provenMoves: [] })
+
+    // The log fails to load; every other read is fine. The rebuild refuses, unless this visit had read it before.
+    const asked: string[][] = []
+    let down = true
+    client.setSupabaseClient({ from: (table: string) => {
+      const q: any = new Proxy({}, { get: (_t, k) => {
+        if (k !== 'then') return (...a: any[]) => { if (k === 'in' && a[0] === 'exercise_name') asked.push(a[1]); if (k === 'select' && /completed_at|\*/.test(String(a[0])) && table === 'exercise_set_logs') q_log.add(q); return q }
+        const answer = down && q_log.has(q) ? { data: null, error: { message: 'down' } } : { data: [], error: null }
+        return (ok: any) => Promise.resolve(answer).then(ok)
+      } })
+      return q
+    } } as any)
+    const q_log = new Set<any>()
+    {
+      const m = await build('lifter', 'q1'), who = { ...P.lifter, id: 'remark-unread' }, load12 = () => inWeek(6, () => quiet(() => editContext.loadPlanEditContext(who, m, AT)))
+      const go = async () => { const c = await load12(); return quiet(() => rebuild.rebuildFromCurrentWeek({ ...who, session_duration_preference: '45-60' }, [], structuredClone(m), 6, c, { seedKey: 'unread', keep: true, loadCarries: true })) }
+      const refused = await go()
+      check('his log not read, and never read this visit: the rebuild refuses', refused.ok === false && !refused.mesocycle, refused.ok)
+      check('...the read asked for the near-copies too', asked.length >= 2 && asked.every(l => l.includes('Barbell Good Morning') && l.includes('Parallel Bar Dips')), asked.map(l => l.length))
+      base.noteTrainingHistory(who.id, { baseWeeks: 5, provenMoves: ['Chest Dips'], provenKg: {} })
+      const kept = await go(), h = await quiet(() => editContext.readTrainingHistory(who.id))
+      check('...read earlier in the visit: that answer is used and the rebuild runs', kept.ok === true && h.baseWeeks === 5 && !h.unread, [kept.ok, kept.error, h])
+      down = false
+      const fine = await go()
+      check('...and with the read back it runs', fine.ok === true, fine.error)
+    }
+
+    // The last of a movement. Two light women whose saved plans hinge on good mornings alone, and a heavy novice with one pulldown.
+    P.barLight12 = person('barLight12', '1101100', { ...F, age: 31, weight_kg: 47, height_cm: 157, training_experience: 'novice', training_style: 'bodybuilding', equipment_access: 'home_gym', kit_statements: [{ mode: 'only', items: ['barbell', 'squat_rack', 'bench'] }] })
+    P.heavy12 = person('heavy12', '1010100', { age: 41, weight_kg: 132, training_experience: 'novice', fitness_goal: 'fat_loss' })
+    const hinge = (r: Row) => r.x.movement_pattern === 'hip_hinge', down12 = (r: Row) => r.x.movement_pattern === 'vertical_pull'
+    /** His saved plan with one hinge or pulldown a week, the others of it become `other`. */
+    const oneOnly = (m: any[], which: (r: Row) => boolean, name: string | null, other: string) => m.map(w => {
+      let had = false
+      return { ...w, days: w.days.map((d: any) => ({ ...d, engine_version: 8, exercises: d.exercises.map((e: any) => { const x = entry(e.name); if (!x || x.mechanics_tier === 'primer' || !which({ w, d, e, x })) return e
+        if (!had) { had = true; return name ? { ...e, name, tier: 'tier_2_secondary', suggested_load_kg: e.suggested_load_kg ? 20 : null, per_set_load: undefined } : e }
+        const o = entry(other); return { ...e, name: other, movement_pattern: 'isolation', tier: 'tier_3_accessory', suggested_load_kg: o ? 5 : null, per_set_load: undefined } }) })) }
+    })
+    const EVERY: [string, RegExp][] = [['squat', /^(knee_dominant|single_leg)$/], ['hinge', /^hip_hinge$/], ['bench', /^horizontal_push$/], ['press', /^vertical_push$/], ['row', /^horizontal_pull$/], ['pulldown', /^vertical_pull$/]]
+    const upgrade = async (who: string, m: any[]) => {
+      let shown: any = null
+      const live = { profile: P[who], exclusions: [], mesocycle: m, liveWeek: 6, today: today(6), planCreatedAt: AT, paused: false, memory: { landing: null }, loadContext: async () => context(6), save: async () => {}, show: (x: any) => { shown = x } } as any
+      const t = await quiet(() => update.makePlanUpdateController(live).plan())
+      if (t.kind === 'offer') await quiet(() => update.makePlanUpdateController(live).confirm(t.seedKey))
+      return shown ?? m
+    }
+    for (const [who, which, name, other, what] of [['light', hinge, 'Good Mornings', 'Leg Extensions', 'hinge'], ['barLight12', hinge, 'Good Mornings', 'Calf Raises (Bodyweight)', 'hinge'], ['heavy12', down12, null, 'Rear Delt Flyes', 'pulldown']] as [string, (r: Row) => boolean, string | null, string, string][]) {
+      const lost: unknown[] = [], heavy: unknown[] = []
+      let held12 = 0
+      for (const s of SEEDS.slice(0, 4)) {
+        const m = oneOnly(await build(who, s), which, name, other)
+        for (const [road, now] of [['update', await inWeek(6, () => upgrade(who, m))], ['length', (await inWeek(6, () => after(who, s, 6, 'session_duration_preference', { session_duration_preference: '30-45' }, m))).now], ['days', (await inWeek(6, () => after(who, s, 6, 'training_days', { training_days: on(who === 'heavy12' ? '1101100' : '1010100') }, m))).now]] as [string, any[]][])
+          for (let i = 5; i < 16; i++) { if (rows([m[i]], which).length === 0) continue
+            held12++; const l = rows([now[i]], which); if (l.length === 0) lost.push(`${road} ${s} w${i + 1}`)
+            for (const [q, is] of EVERY) if (rows([m[i]], r => is.test(r.x.movement_pattern)).length > 0 && rows([now[i]], r => is.test(r.x.movement_pattern)).length === 0) lost.push(`${road} ${s} w${i + 1} ${q}`)
+            if (name) heavy.push(...l.filter(r => r.e.name === name && (r.e.suggested_load_kg > 20.01 || plan.givesWayOnRebuild(r.x, { ...P[who], plan_week: { block: r.w.block_number - 1 } }))).map(r => said(who, s, r))) }
+      }
+      none(`${who}: no week loses its last ${what}, or any other movement, on an update, a new length or new days (${held12} weeks)`, held12 > 60 ? lost : ['too few'])
+      if (name) none('...and no good morning comes back where the empty bar is over her', heavy)
+    }
+
+    const { standInRank } = await lib('keep-his-lifts'), order = (who: string, ...names: string[]) => names.map(n => standInRank?.(entry('Good Mornings'), entry(n), P[who]) ?? 99)
+    const up12 = (l: number[]) => l.every((n, i) => i === 0 || n > l[i - 1])
+    check('for a good morning: the Romanian deadlift, then a machine or a hip thrust, then a deadlift, then no weight', up12(order('light', 'Romanian Deadlifts', 'Hip Thrust', 'Deadlifts', 'Single-Leg Glute Bridge')), order('light', 'Romanian Deadlifts', 'Hip Thrust', 'Deadlifts', 'Single-Leg Glute Bridge'))
+    check('...and with a bar and no dumbbells, the hip thrust', up12(order('barLight12', 'Hip Thrust', 'Romanian Deadlifts')), order('barLight12', 'Hip Thrust', 'Romanian Deadlifts'))
+
+    // From 28 weeks the hold stops a rise; it never cuts to a light block.
+    P.shortTwo = person('shortTwo', '1001000', { ...F, age: 34, weight_kg: 76, height_cm: 166, training_experience: 'novice', session_duration_preference: '30-45' })
+    const cut12: unknown[] = [], rise12: unknown[] = [], two12: unknown[] = []
+    for (const s of SEEDS) {
+      const change = { health_conditions: ['pregnancy'], due_date: '2027-01-18' }, { was, now, p } = await inWeek(5, () => after('shortTwo', s, 5, 'health_conditions', change))
+      const pre = Math.min(...loading(now).filter(w => w.week_number >= 5 && !hold.planWeekIsLate(p, AT, w.week_number)).map(sets))
+      for (const w of loading(now).filter(w => w.week_number >= 13)) { if (sets(was[w.week_number - 1]) >= pre && sets(w) < pre * 0.85) cut12.push(`${s} w${w.week_number} ${pre} > ${sets(w)}`)
+        for (const r of rows([w], r => r.e.tier === 'tier_1_primary')) if (r.e.sets < 3) two12.push(said('shortTwo', s, r)) }
+      P.shortPreg = { ...P.shortTwo, id: 'remark-shortPreg', health_conditions: ['pregnancy'], due_date: '2027-01-04' }
+      for (const [field, c] of [['training_days', { training_days: on('1010100') }], ['session_duration_preference', { session_duration_preference: '45-60' }]] as [string, any][]) {
+        const r = await inWeek(8, () => after('shortPreg', s, 8, field, c)), at = sets(r.was[6])
+        for (const w of loading(r.now).filter(w => w.week_number >= 9)) if (sets(w) > at) rise12.push(`${field} ${s} w${w.week_number} ${at} > ${sets(w)}`)
+      }
+    }
+    none('ticked pregnant, a light block does not cut the weeks after it', cut12)
+    none('...the main lift keeps its three sets', two12)
+    none('...and new days or a longer session never bring more sets than the last loading week', rise12)
+    const seq = (...n: [number, boolean][]) => { const h = new Map<string, number>(); return n.map(([k, late]) => { const d = [{ day: 'Monday', focus: 'x', exercises: Array.from({ length: 6 }, (_, i) => ({ name: ['Leg Press', 'Seated Cable Row', 'Chest Press Machine', 'Lat Pulldown', 'Hammer Curls', 'Side Plank'][i], sets: k, reps: '8-10' })) }] as any; hold.holdLatePregnancyWeek(d, false, late, h); return hold.weekSets(d) }) }
+    check('by hand: 24, 24, 24 then a light 12, then 30 comes to 24', JSON.stringify(seq([4, false], [4, false], [4, false], [2, true], [5, true])) === '[24,24,24,12,24]', seq([4, false], [4, false], [4, false], [2, true], [5, true]))
+    check('...and 28 weeks reached after a lighter block holds to that block, never back up to the one before', JSON.stringify(seq([5, false], [5, false], [5, false], [4, false], [4, false], [3, false], [5, true])) === '[30,30,30,24,24,18,24]', seq([5, false], [5, false], [5, false], [4, false], [4, false], [3, false], [5, true]))
+
+    const cut = new Map<string, number>(), wk = (k: number, more: any = {}) => [{ day: 'Monday', focus: 'x', ...more, exercises: ['Leg Press', 'Seated Cable Row', 'Chest Press Machine', 'Lat Pulldown', 'Hammer Curls', 'Side Plank'].map((name, i) => ({ name, sets: i === 0 ? k - 1 : k, reps: '8-10' })) }] as any, later = wk(5)
+    hold.holdLatePregnancyWeek(wk(4), false, false, cut); hold.holdLatePregnancyWeek(wk(4, { shortened_to_minutes: 40 }).map((d: any) => ({ ...d, exercises: d.exercises.slice(0, 5) })), false, true, cut); hold.holdLatePregnancyWeek(later, false, true, cut)
+    check('...and a session she shortened herself is no ceiling for the next week', hold.weekSets(later) === 23, hold.weekSets(later))
+
+    check('...a light block before 28 weeks is passed over for the one before it', JSON.stringify(seq([4, false], [4, false], [4, false], [2, false], [2, false], [2, false], [5, true])) === '[24,24,24,12,12,12,24]', seq([4, false], [4, false], [4, false], [2, false], [2, false], [2, false], [5, true]))
+    check('...and an ordinary block of fewer exercises lowers it: 24, then 18, then never 30', JSON.stringify(seq([4, false], [3, true], [5, true])) === '[24,18,18]', seq([4, false], [3, true], [5, true]))
+
+    // A sore back's third trunk slot: never the same hold twice in a session.
+    const twice: unknown[] = []
+    let trunk12 = 0
+    for (const [style, goal, level] of [['functional', 'fat_loss', 'advanced'], ['functional', 'conditioning', 'advanced'], ['hybrid', 'conditioning', 'advanced'], ['hybrid', 'fat_loss', 'advanced']]) for (const s of SEEDS) {
+      const id = `kb-${style}-${goal}`
+      P[id] = person(id, '1101100', { age: 30, training_experience: level, training_style: style, fitness_goal: goal, injuries: ['lower_back', 'knees'], session_duration_preference: '90+', recovery_capacity: 'high' })
+      for (const w of (await build(id, s)).filter((_, i) => i % 4 === 0)) for (const d of w.days) { const l = rows([{ ...w, days: [d] }]); for (let a = 0; a < l.length; a++) for (let b = a + 1; b < l.length; b++) { if (l[a].x.movement_pattern !== 'core' || l[b].x.movement_pattern !== 'core') continue; trunk12++; if (db.isGenuineDuplicate(l[a].x, l[b].x)) twice.push(`${id} ${s} w${w.week_number} ${d.day} ${l[a].e.name} + ${l[b].e.name}`) } }
+    }
+    none(`a sore back and knees never holds the same brace twice in a session (${trunk12} pairs)`, trunk12 > 20 ? twice : ['too few'])
+  }
+
   console.log(`\nremark-safety: ${ran} checks ran, ${failures} failed`)
   process.exit(failures > 0 ? 1 : 0)
 })()

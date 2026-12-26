@@ -88,6 +88,9 @@ const PULL_UP = new Set(['Pull-Ups', 'Chin-Ups', 'Pull-Up Negatives'])
 export const HELD_BACK_MOVES: readonly string[] = [...new Set([...PUSH_LADDER.slice(1), 'Push-Ups (Fists)', 'Plyo Push-Ups', ...HARD_PRESS, ...LUNGE, ...ONE_LEG, ...WHOLE_BODY, ...PULL_UP,
   'Barbell Squats', 'Barbell Bench Press', 'Barbell Rows', 'Romanian Deadlifts', 'Trap Bar Deadlift', 'Overhead Press', 'Push Press', 'Smith Machine Shoulder Press', 'Good Mornings'])]
 
+/** Of those, the ones a rebuild takes out of a saved plan (exercise-plan.ts givesWayOnRebuild): their near-copies are read from his log too. */
+export const GIVES_WAY_MOVES: readonly string[] = ['Chest Dips', 'Tricep Dips', 'Plyo Push-Ups', 'Overhead Press', 'Push Press', 'Smith Machine Shoulder Press', 'Good Mornings']
+
 /** The one-rep press, as a share of body weight, behind about ten good push-ups, and behind about five good dips (CSCS). */
 const PLYO_PRESS = 0.75, DIP_PRESS = 0.8
 const UNASSISTED_DIPS: ReadonlySet<string> = new Set(['Chest Dips', 'Tricep Dips'])

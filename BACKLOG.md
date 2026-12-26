@@ -2,6 +2,29 @@
 
 Newest first. One line each.
 
+- [ ] **THE RE-MARK'S SAFETY LIST, THE FINAL REVIEW'S LIST (26 DEC 2026), on `claude/plans-safety-prices`. NOT merged.** No blocker found; six faults
+  reproduced on its own scripts and fixed. CSCS decisions mine under the delegation. No migration, no new sentence. Where the entries below disagree, this is right.
+  - **A log that would not load read as "nothing logged"**, so Update printed a hack squat he had done at 170 kg at 87.5. A rebuild now refuses with the words it
+    already has for a failed read; read earlier in the visit, that answer is used.
+  - **The versions of a lift are read from his log too**: Barbell Good Morning, Neutral-Grip Pull-Up, Parallel Bar Dips and the machine hack squats. 9 names to 37, taken from the
+    catalogue (`weightReadLifts`), not typed.
+  - **A rebuild never loses the last of a movement his week held** (`keepEveryPattern`): squat, hinge, bench, press, row, pulldown. Good mornings that gave way had left a 55 kg
+    woman with a bar no hinge in 7 weeks and a 47 kg novice none in 4; a 132 kg novice and a beginner lost their only pulldown. Six of 126 updates, now
+    0, and 0 of 630 rebuilds over five roads. His own lift comes back, or for a good morning the light Romanian deadlift, or with a bar and no dumbbells the hip thrust; it takes the place
+    of a move new to him that week, else of small or repeated work. BASIS: the movements are the week, small work is what bends. The 20-30 minute week keeps one push and one pull.
+  - **From 28 weeks the hold stops a rise and never cuts to a light block.** A novice on two short days fell from 36 sets to 24, two of everything, because her third
+    block is a light one and became the ceiling. She is held to the most of her last three loading weeks before 28, a two-sets-of-everything block passed over: weeks 13 to 15 at 30 to 32, three sets on the main lift. Her weeks still bring
+    the ceiling down, so new days or a longer session at week 8 stay at 32 (it was 36). BASIS: late pregnancy keeps what she tolerates; a planned light block says nothing about that.
+  - **The same hold twice in one session, three plans of 9,216**: full gym, sore back and knees, 90+ minutes, advanced, functional (fat loss, moderate recovery; conditioning, high recovery) and
+    hybrid (conditioning, high recovery): a Plank and a Dead Bug on the squat and carry day. Where every brace is used or a repeat, the slot takes another quiet trunk move or hip work first.
+  - **CHECKED**: `test:remark-safety` section 12 (23 checks more, 94 in all); 17 deliberate breaks, all caught, one after its check was made to bind (which found good mornings
+    still coming back in one block). The older sections caught two faults of these fixes on the way: a press put behind arm work, and a hold that had gone back up to an earlier block. The 183 `test:` scripts
+    that read a changed file, `test:bundle` (total 4,781), `test:audit`, `test:nobody-worse` and `test:third-review` pass, and `verify:plan-update`, `rebuild-card`, `due-date-rebuild` and
+    `pregnancy-audit`. The full sweep and `test:quality` are the lead's.
+  - **OPEN, a judgement call**: on new days or a new length, a lift that loads a joint on his injuries list, and a belt, print the fresh plan's weight and not the one he lifted (the lead's 11 Dec rule: no
+    earned weight where a load rule applies), while the card keeps his log. Print and card disagree until he logs again. **ALSO OPEN**: a woman past 28 weeks who asks for four days in place of two goes from 32 sets to
+    42 (two sets of everything is the floor); a Romanian deadlift is priced in dumbbells for someone who said she has only a bar (older than this list);
+    a deload for the two-day novice holds 21 sets where her old one held 16; her weeks 13 to 15 do go up from the light block's 24, back to what she did at 26 weeks.
 - [ ] **THE TWO REVIEWS OF THE RE-MARK'S SAFETY LIST (26 DEC 2026), on `claude/plans-safety-prices`. NOT merged.** Two independent reviews found the
   list fixed new plans and missed saved ones, edits and some people. Each fault reproduced first. Where the entry below disagrees, this is right.
   CSCS decisions mine under the delegation. No migration. Still plan version 9. Needs the `chat-gemini` deploy (one new why-sheet line, one amended).

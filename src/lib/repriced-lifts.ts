@@ -7,13 +7,21 @@
 // rebuild used to put it on any weight it carried.
 // ---------------------------------------------------------------------------
 import type { Exercise, UserProfile } from './types'
-import type { ExerciseEntry } from './exercise-db'
+import { EXERCISE_DATABASE, logOnlyExercises, machineVersions, type ExerciseEntry } from './exercise-db'
 import { plateStepKg, loadingMode, prescribeLoad, printedBackstopShare } from './load-prescription'
 import { provenKgOf } from './training-base'
 
 const REPRICED: readonly string[] = ['Hack Squat', 'Belt Squat', 'Good Mornings']
-/** The lifts whose logged weights a rebuild reads: those, and the ones that wear a belt. */
-export const WEIGHT_READ_LIFTS: readonly string[] = [...REPRICED, 'Pull-Ups', 'Chin-Ups', 'Chest Dips', 'Tricep Dips', 'Low Box Step-Up', 'Step-Down (Eccentric)']
+/** Those names, and every near-copy or machine version of one: a set is stored under the name he logged. Needs ensureNearCopies first. */
+export function withVersions(names: readonly string[]): string[] {
+  const of = new Set(names)
+  return [...new Set([...names, ...[...machineVersions(), ...logOnlyExercises()].filter(e => e.parent && of.has(e.parent)).map(e => e.name)])]
+}
+/**
+ * The lifts whose logged weights a rebuild reads: those, the ones that wear a belt, and every version of either, FROM THE CATALOGUE. Typed
+ * by hand the list missed "Barbell Good Morning" and "Parallel Bar Dips", so what he had lifted on them read as never lifted.
+ */
+export const weightReadLifts = (): string[] => withVersions([...REPRICED, ...EXERCISE_DATABASE.filter(e => e.accepts_added_load).map(e => e.name)])
 
 /** His sets came within a tenth of it. */
 const proven = (profile: UserProfile, name: string, kg: number) => provenKgOf(profile, name) >= kg * 0.9

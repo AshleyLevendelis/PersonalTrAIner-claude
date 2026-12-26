@@ -20,9 +20,9 @@ import type { Exercise, MesocycleWeek, StandInReason, UserProfile, WorkoutDay } 
 import { dayLengthParts, isMovementPrepRow } from './session-duration'
 import { buildReplacementSlot, isMainLiftSlot, calibrates, getReplacementCandidates, sameMovementFirst } from './mesocycle-edit'
 import { forWeek } from './edit-week'
-import { fillShortDays, getFlaggedJoints, givesWayOnRebuild, heldBackNow, isEquipmentAllowed, isPlacedWithCompounds, withCompoundPlaced, withLaterCompoundsPlaced } from './exercise-plan'
+import { allowedEquipmentFor, fillShortDays, getFlaggedJoints, givesWayOnRebuild, heldBackNow, isEquipmentAllowed, isPlacedWithCompounds, withCompoundPlaced, withLaterCompoundsPlaced } from './exercise-plan'
 import { MAIN_LIFT_VARIATIONS, scheduledBaseOf, variationNote } from './main-lift-variation'
-import { getExerciseEntry, isIndicatedFor, isRehabOnly, dayLiftPatterns, isContraindicatedFor } from './exercise-db'
+import { getExerciseEntry, isIndicatedFor, isRehabOnly, dayLiftPatterns, isContraindicatedFor, type ExerciseEntry } from './exercise-db'
 import { settleWeek, settlePlanTypes } from './settle-week'
 import { oldBelt, oldGuess } from './repriced-lifts'
 import { ensureNearCopies } from './near-copies-loader'
@@ -34,7 +34,7 @@ import { planDayDate } from './plan-guard'
 import { PREGNANCY_LATE_EXCLUDED, pregnancyExclusion } from './pregnancy-rules'
 import { healthLeavesOut } from './health-training'
 import { easyCardioOnly, hasHealthCondition, healthCautionApplies, isPregnant, lateExerciseSwapsApply, healthConditionsKnown } from './health-conditions'
-import { easedForInjury, prescribeLoad, roundToPlate, loadingMode, plateStepKg } from './load-prescription'
+import { easedForInjury, isExternallyLoaded, prescribeLoad, roundToPlate, loadingMode, plateStepKg } from './load-prescription'
 import type { PlanEditContext } from './plan-adaptations'
 
 const lower = (s: string) => s.toLowerCase()
@@ -265,6 +265,56 @@ export async function keepHisLifts(
   }
   // Trunk work is filed with the arm and shoulder moves (mapMovementPattern), so a curl could take a plank's place, and the reverse.
   const trunk = (name: string) => getExerciseEntry(name)?.movement_pattern === 'core'
+  /**
+   * NO MOVEMENT HIS WEEK HELD IS LOST (26 Dec 2026, the last review; CSCS: squat, hinge, push and pull are the week, small work is what
+   * bends). A good morning that gave way left a bar-only woman with no hinge, and a heavy novice's only pulldown had no
+   * slot of its tier left. So the last of a movement comes back: his own lift, or where that gave way the nearest one of the same
+   * movement he can do. It takes the place of a move new to him this week, else of small or repeated work, never of the last of another.
+   */
+  const keepEveryPattern = async (his: MesocycleWeek, now: MesocycleWeek, fresh: MesocycleWeek): Promise<MesocycleWeek> => {
+    const n = now.week_number, profile = opts.profileFor(n), inWeek = forWeek(profile, now, opts.planCreatedAt)
+    // (The shortest sessions cover a push and a pull, not both planes of each: his 15 Nov and 22 Nov shape.)
+    const short = profile.session_duration_preference === '20-30'
+    const kindOf = (e: Exercise): string | null => {
+      const x = getExerciseEntry(e.name)
+      if (!x || x.mechanics_tier === 'primer' || x.mechanics_tier === 'cardio' || isRehabOnly(x)) return null
+      const p = x.movement_pattern
+      return p === 'knee_dominant' || p === 'single_leg' ? 'squat' : p === 'hip_hinge' ? 'hinge' : /^(horizontal|vertical)_(push|pull)$/.test(p) ? (short ? p.split('_')[1] : p) : null
+    }
+    const count = (w: MesocycleWeek) => { const c = new Map<string, number>(); for (const e of w.days.flatMap(d => d.exercises)) { const k = kindOf(e); if (k) c.set(k, (c.get(k) ?? 0) + 1) } return c }
+    let w = now
+    for (const kind of count(his).keys()) {
+      const held = count(w)
+      if (held.has(kind)) continue
+      const from = his.days.flatMap(d => d.exercises.map(e => ({ day: d.day, e }))).find(r => kindOf(r.e) === kind)!
+      const known = new Set(his.days.flatMap(d => d.exercises.map(e => lower(e.name))))
+      // (A squat or a hinge goes on a day that already works the legs before it goes on a pressing day.)
+      const legs = kind === 'squat' || kind === 'hinge', suits = (d: WorkoutDay) => !legs || d.exercises.some(e => ['squat', 'hinge'].includes(kindOf(e) ?? ''))
+      const give = w.days.flatMap(d => (regenerated(n, d.day) ? d.exercises.map((e, i) => ({ d, e, i })) : [])).filter(({ d, e, i }) => {
+        const x = getExerciseEntry(e.name), k = kindOf(e)
+        if (!x || isMovementPrepRow(e) || x.mechanics_tier === 'cardio' || isMainLiftSlot(roleOf(e)) || e.added_by_person || e.swapped_for || rehab(e.name) || frontDrill(d, i, profile) || e.calibration_ramp) return false
+        return k == null || held.get(k)! > 1
+      }).map(r => ({ ...r, cost: (known.has(lower(r.e.name)) ? 4 : 0) + (suits(r.d) ? 0 : 5) + (kindOf(r.e) == null ? 0 : 2) + (r.d.day === from.day ? 0 : 1) })).sort((a, b) => a.cost - b.cost || b.i - a.i)[0]
+      if (!give) continue
+      const onDay = (name: string) => give.d.exercises.some(e => lower(e.name) === lower(name))
+      const fits = (name: string) => stillHis(profile, n, name) && !onDay(name)
+      const own = getExerciseEntry(from.e.name)!
+      // (One given last week is given again: the same exercise all block.)
+      const before = out[out.length - 1], last = before?.block_number === now.block_number ? before.days.flatMap(d => d.exercises).find(e => { const x = getExerciseEntry(e.name); return kindOf(e) === kind && !!x && fits(e.name) && !givesWayOnRebuild(x, inWeek) }) : undefined
+      const entry = fits(own.name) && !givesWayOnRebuild(own, inWeek) ? own : last ? getExerciseEntry(last.name)!
+        : sameMovementFirst(own.name, getReplacementCandidates(own.name, inWeek, opts.exclusions, undefined, dayLiftPatterns(give.d.exercises.map(e => e.name))), inWeek)
+          .map(c => c.exercise).filter(c => kindOf({ name: c.name } as Exercise) === kind && fits(c.name) && !givesWayOnRebuild(c, inWeek))
+          .map((c, i) => ({ c, i, v: standInRank(own, c, inWeek) })).sort((x, y) => x.v - y.v || x.i - y.i)[0]?.c
+      if (!entry) continue
+      const built = await buildReplacementSlot({ ...give.e, sets: Math.max(give.e.sets, Math.min(from.e.sets, 3)) }, entry, profile, w, false, planCalibrates, undefined, hold)
+      w = { ...w, days: w.days.map(d => (d.day !== give.d.day ? d : { ...d, exercises: withCompoundPlaced(d.exercises.map((e, j) => (j === give.i ? built : e)), give.i) })) }
+      w = settleWeek(w, give.d.day, profile, { warmupFitAgainst: fresh, weekBalance: false }).week
+      const gone = arrived.findIndex(a => a.week === n && a.day === give.d.day && lower(a.name) === lower(give.e.name))
+      if (gone >= 0) arrived.splice(gone, 1)
+      if (entry !== own) arrived.push({ week: n, day: give.d.day, name: entry.name, replaces: own.name })
+    }
+    return w
+  }
   for (const week of next) {
     const original = plan.find(w => w.week_number === week.week_number)
     if (!original || week.week_number < opts.liveWeek) { out.push(week); continue }
@@ -407,6 +457,7 @@ export async function keepHisLifts(
       })
       return { ...d, exercises }
     }) }
+    w = await keepEveryPattern(original, w, week)
     out.push(w)
   }
   // HIS LIFTS WHOSE REASON HAS ENDED COME BACK (K3), on the days this road regenerated.
@@ -490,6 +541,17 @@ export function carryRampPrices(
     })
   }
   return out
+}
+
+/**
+ * WHICH OF THE SAME MOVEMENT STANDS IN, lowest first: one he can do, with a weight his kit can make (a Romanian deadlift is priced in
+ * dumbbells, no use to someone with a bar and nothing else), never a heavier class of lift than the one that left (a deadlift
+ * behind her front squat), then the same kind of it for the same first muscle: for a good morning, the Romanian deadlift.
+ */
+export function standInRank(from: ExerciseEntry, to: ExerciseEntry, profile: UserProfile): number {
+  const kit = allowedEquipmentFor(profile), inKit = loadingMode(to) !== 'dumbbell' || !kit || kit.has('dumbbells')
+  return (heldBackNow(to, profile) ? 32 : 0) + (isExternallyLoaded(to) && inKit ? 0 : 16) + (to.mechanics_tier === from.mechanics_tier ? 0 : 8)
+    + (to.substitution_group === from.substitution_group ? 0 : 4) + (to.primary_muscles[0] === from.primary_muscles[0] ? 0 : 2)
 }
 
 /** THE ROLE HIS ROW HAD (stands_in_for.slot): its own, or, when it was itself standing in, the role it inherited. */
