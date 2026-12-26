@@ -504,6 +504,8 @@ export interface Exercise {
   /** He put this exercise on the session himself (session-edit.ts), so a health tick advises about it and never takes it off (hisOwnPick). */
   added_by_person?: boolean
   /** An easier version in the main lift's place on day one (exercise-plan.ts slotRole): it keeps the main lift's sets. Generation only. */
+  /** Generation only, never saved: the sets a low-recovery week is over by, or -1 on work put in for a short muscle (block-volume.ts takes as many off elsewhere). */
+  week_over?: number
   in_main_place?: true
   /**
    * A STAND-IN'S PROVENANCE (the lead's ruling K3, 11 Dec 2026): this lift took the place of HIS lift `name` because a hard
@@ -832,6 +834,8 @@ export interface ConstraintTrace {
   time_cap_adjusted: ConstraintTraceEntry[]
   exclusion_filtered: ConstraintTraceEntry[]
   /** Weekly-aggregate corrections (push:pull balance, squat/hinge/push/pull pattern coverage) that no single day's own selection can see — see balanceWeeklyStructure in exercise-plan.ts. */
+/** Exercises the weekly-volume step put in: the low-recovery trim keeps them and takes other work instead. */
+  volume_added?: string[]
   structure_adjusted: ConstraintTraceEntry[]
   pool_size_after_each_stage: { equipment: number; injury: number; style: number; skill: number; final: number }
 }

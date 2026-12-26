@@ -5925,7 +5925,7 @@ function balanceWeeklyStructure(
   // shoulders at two sets: of 70 gaps traced, 41 had no direct exercise for the muscle at all. So a big muscle whose week
   // is short of its aim with no exercise of its own, or whose exercises at ordinary sets cannot reach its floor (weekly-volume.ts), gets one: in place
   // of a second exercise for a muscle that keeps eight sets without it, else beside the day's work where the clock, the set cap
-  // and the length's exercise count allow, else in place of one whose muscle keeps its aim. Kept from here on (protectedNames); its weight, reps and rests come from the ordinary
+  // and the length's exercise count allow, else (where the gap is more than the set or two the block's owner can add) in place of one whose muscle keeps its aim. Kept from here on (protectedNames); its weight, reps and rests come from the ordinary
   // road. Low recovery only ever changes an exercise, never adds one, and its high-recovery reference is left as it was.
   if (!buildingRecoveryReference && !isStartingOut(profile)) {
     const lowRecovery = effectiveRecoveryCapacity(profile) === 'low', length = profile.session_duration_preference || '45-60'
@@ -5943,6 +5943,8 @@ function balanceWeeklyStructure(
       if (classifyForCoverage(t.x.movement_pattern) == null) return true
       const on = (all: typeof rows) => new Set(all.filter(o => planeOf(o.x) === planeOf(t.x)).map(o => o.i)).size
       return on(rows.filter(o => o.ex !== t.ex)) >= Math.min(2, on(rows))
+        // (Nor its only version with a weight in it.)
+        && (!isExternallyLoaded(t.x) || rows.some(o => o.ex !== t.ex && planeOf(o.x) === planeOf(t.x) && isExternallyLoaded(o.x)))
     }
     // TWO FULL-BODY DAYS THAT WERE A CHEST DAY AND A BACK DAY KEEP THEIR PULLING (26 Dec 2026): that pair rowed and pulled down on
     // both days, or on one where the session is short, and a first full-body draw could hold neither twice, or no pulldown
@@ -5958,7 +5960,8 @@ function balanceWeeklyStructure(
       const legsHere = rows.filter(t => t.i === i && (planeOf(t.x) === 'knee_dominant' || t.x.movement_pattern === 'hip_hinge'))
       const out = here.find(t => t.x.movement_pattern === 'vertical_push' && rows.some(o => o.i !== i && o.x.movement_pattern === 'vertical_push') && rows.some(o => o.i === i && o.x.movement_pattern === 'horizontal_push'))
         ?? [...here].reverse().find(t => legsHere.length > 1 && legsHere.includes(t) && legsHere.some(o => o !== t && (planeOf(o.x) === planeOf(t.x) || legsHere.length > 2 || short)) && (short ? rows.some(o => o.ex !== t.ex && planeOf(o.x) === planeOf(t.x)) : keepsPlane(rows, t)) || (legsHere.length > 2 && legsHere.includes(t) && rows.some(o => o.ex !== t.ex && planeOf(o.x) === planeOf(t.x))))
-      if (!out || BIG_MUSCLES.some(m => now[m] >= band.floor[m] && now[m] - (muscleShare(out.x)[m] ?? 0) * carries(out.ex, out.x) + (muscleShare(pick)[m] ?? 0) * 3 < band.floor[m])) continue
+      if (!out || !short && BIG_MUSCLES.some(m => now[m] >= band.floor[m] && now[m] - (muscleShare(out.x)[m] ?? 0) * carries(out.ex, out.x) + (muscleShare(pick)[m] ?? 0) * 3 < band.floor[m])) continue
+      ;(trace.volume_added ??= []).push(pick.name)
       swap(i, out.at, pick, `two full-body days ${short ? 'hold a row and a pulldown between them' : 'both row and pull down'}`)
       protectedNames.add(pick.name)
     }
@@ -5975,7 +5978,7 @@ function balanceWeeklyStructure(
         && rows.some(o => o.ex !== t.ex && muscleShare(o.x)[m] === 1)
         && BIG_MUSCLES.every(o => o === m || !muscleShare(t.x)[o] || sets(o, t.ex) >= Math.min(sets(o), band.keep))
         && dayHoldsDefiningWork(days[t.i].focus, rows.filter(o => o.i === t.i && o.ex !== t.ex).map(o => o.x)))
-        .sort((a, b) => (b.x.mechanics_tier === 'tier3_isolation' ? 1 : 0) - (a.x.mechanics_tier === 'tier3_isolation' ? 1 : 0) || onDay(b.i) - onDay(a.i) || b.at - a.at)[0]
+        .sort((a, b) => (b.x.mechanics_tier === 'tier3_isolation' ? 1 : 0) - (a.x.mechanics_tier === 'tier3_isolation' ? 1 : 0) || (isExternallyLoaded(a.x) ? 1 : 0) - (isExternallyLoaded(b.x) ? 1 : 0) || onDay(b.i) - onDay(a.i) || b.at - a.at)[0]
       if (!out) break
       trace.structure_adjusted.push({ exercise: out.ex.name, stage: 'structure', reason: `${m} had ${sets(m)} sets in the week, past its ${band.ceiling}: dropped "${out.ex.name}" from ${days[out.i].day}` })
       days[out.i].exercises = days[out.i].exercises.filter(ex => ex !== out.ex)
@@ -6032,8 +6035,8 @@ function balanceWeeklyStructure(
         return false
       }
       let placed: ExerciseEntry | undefined
-      for (const where of lifting.length <= 3 ? ['own', 'allowed', 'any'] as const : ['own', 'allowed'] as const) for (const how of [swapHere(band.keep), addHere, swapHere(band.aim)]) for (const i of byNeed) { if (placed) break; const pick = pickFor(i, where); if (pick && how(i, pick)) placed = pick }
-      if (placed) { protectedNames.add(placed.name); if (week()[m] < band.floor[m]) tried.delete(m) }
+      for (const where of lifting.length <= 3 ? ['own', 'allowed', 'any'] as const : ['own', 'allowed'] as const) for (const how of now[m] < band.floor[m] - 1.5 ? [swapHere(band.keep), addHere, swapHere(band.aim)] : [swapHere(band.keep), addHere]) for (const i of byNeed) { if (placed) break; const pick = pickFor(i, where); if (pick && how(i, pick)) placed = pick }
+      if (placed) { protectedNames.add(placed.name); (trace.volume_added ??= []).push(placed.name); if (week()[m] < band.floor[m]) tried.delete(m) }
     }
   }
 
@@ -7553,8 +7556,14 @@ export function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, ex
   // nor an overhead press and a bench, so the trim never reads a week's only vertical pull as covered by its rows.
   const group = (p: string | undefined) => p
   const isCore = (e: ExerciseEntry | undefined) => e?.movement_pattern === 'core' && e.mechanics_tier !== 'primer'
+  // WORK PUT IN FOR A SHORT MUSCLE IS KEPT, AND OTHER WORK GOES FOR IT (26 Dec 2026, wave 2): protected, it had left the week two to five
+  // sets over what the trim gave before. So the week is trimmed once as if it were not protected, to see the size that gives,
+  // then with it kept, down to that size, where a movement may be left on one other day instead of two. So are two
+  // full-body days that were a lifting day and a lighter one.
+  const added = new Set(trace.volume_added ?? []), pair = days.filter(d => d.exercises.length > 0).length <= 2 && !!twoDaysOnceSplit(profile.fitness_goal || 'hypertrophy', profile.workout_split_preference || 'ai_recommendation', profile.training_style || 'hybrid')
+  const trimTo = (goal: number, keep: (name: string) => boolean, days2: number, note: boolean) => {
   let out = days.map(d => ({ ...d, exercises: d.exercises.slice() }))
-  for (let guard = 0; guard < 40 && loadingWeekVolume(out, profile) > target; guard++) {
+  for (let guard = 0; guard < 40 && loadingWeekVolume(out, profile) > goal; guard++) {
     const trunkInWeek = out.reduce((n, d) => n + d.exercises.filter(ex => isCore(findEntry(ex.name))).length, 0)
     const planeSets = (pred: (o: ExerciseEntry) => boolean) => out.reduce((n, d) => n + d.exercises.reduce((a, x) => {
       const y = findEntry(x.name)
@@ -7573,7 +7582,7 @@ export function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, ex
         if (!e || e.mechanics_tier === 'primer' || e.mechanics_tier === 'cardio' || e.mechanics_tier === 'tier1_compound') return
         // REQUIRED WORK STAYS (the lead's review T1): a lift the week needs for its pattern coverage (weeklyRequiredNames:
         // a required slot, its substitute, a leg-support lift on an upper day, the rehab drill) is never the trim's.
-        if (ex.tier === 'tier_1_primary' || ex === anchorEx || isIndicatedFor(e, flagged) || required.has(ex.name)) return
+        if (ex.tier === 'tier_1_primary' || ex === anchorEx || isIndicatedFor(e, flagged) || keep(ex.name)) return
         const role = getVolumeRole(e)
         if (role === 'main' || role === 'conditioning') return
         if (isCore(e) && trunkInWeek - 1 < 2) return
@@ -7585,7 +7594,7 @@ export function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, ex
         // (The big patterns only: an isolation lift is the first thing a coach gives up for recovery, whatever else trains
         // that muscle this week.)
         const MAJOR = ['horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull', 'knee_dominant', 'hip_hinge', 'single_leg', 'carry']
-        if (MAJOR.includes(group(e.movement_pattern) ?? '') && !onDay && elsewhere < 2) return
+        if (MAJOR.includes(group(e.movement_pattern) ?? '') && !onDay && elsewhere < days2) return
         // ...never what the day's name promises (dayHoldsDefiningWork, the scorer's and the generator's one question: a
         // "Push & Press" day lost its only overhead press, 11 Dec 2026)...
         const rest = entries.filter((o, j): o is ExerciseEntry => j !== i && !!o)
@@ -7608,9 +7617,16 @@ export function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, ex
     candidates.sort((a, b) => b.setsOnDay - a.setsOnDay || a.iso - b.iso || b.i - a.i)
     const { di, i } = candidates[0]
     const gone = out[di].exercises[i]
-    trace.structure_adjusted.push({ exercise: gone.name, stage: 'structure', reason: `low recovery trains about three quarters of the volume, in fewer exercises at full sets — dropped "${gone.name}" from ${out[di].day}` })
+    if (note) trace.structure_adjusted.push({ exercise: gone.name, stage: 'structure', reason: `low recovery trains about three quarters of the volume, in fewer exercises at full sets — dropped "${gone.name}" from ${out[di].day}` })
     out = out.map((d, k) => k === di ? { ...d, exercises: d.exercises.filter((_, j) => j !== i) } : d)
   }
+  return out
+  }
+  const plain = added.size > 0 ? Math.max(target, loadingWeekVolume(trimTo(target, n => required.has(n) && !added.has(n), 2, false), profile)) : target
+  const out = trimTo(plain, n => required.has(n), pair || added.size > 0 ? 1 : 2, true)
+  const over = loadingWeekVolume(out, profile) - plain
+  for (const d of out) d.exercises = d.exercises.map(ex => (added.has(ex.name) ? { ...ex, week_over: -1 } : ex))
+  if (over > 0 && (pair || added.size > 0)) { const row = out.flatMap(d => d.exercises).find(ex => findEntry(ex.name)?.mechanics_tier !== 'primer'); if (row) row.week_over = over }
   // A pair that lost a partner is no longer a pair.
   return out.map(d => {
     const counts = new Map<string, number>()
@@ -9138,12 +9154,13 @@ export function settleWeeksVolume(
     neverAdd: false, ...opts,
     band: volumeBand(profile, liftingDayCount(loading[0].days), directMuscles(pool)),
     maxSeconds: getSessionMaximumSeconds(length), setCap: sessionSetCap(profile, profile.training_experience || 'novice') ?? Infinity,
-    neverGrow: effectiveRecoveryCapacity(profile) === 'low',
+    neverGrow: effectiveRecoveryCapacity(profile) === 'low', takeOff: Math.max(...[(ex: Exercise) => Math.max(0, ex.week_over ?? 0), (ex: Exercise) => (ex.week_over === -1 ? ex.sets : 0)].map(f => loading[0].days.reduce((n, d) => n + d.exercises.reduce((a, ex) => a + f(ex), 0), 0))),
     roleOf: (ex, entry) => slotRole(ex, entry) ?? 'conditioning', roleFloor: getRoleSetFloor, roleCeiling: r => getRoleSetCeiling(r, false), workingSets: beginnerWorkingSets,
     dayKeepsItsWork: (day, without) => { const left = day.exercises.filter(e => e !== without).map(e => findEntry(e.name)).filter((e): e is ExerciseEntry => !!e)
       const lost = findEntry(without.name)
       return dayHoldsDefiningWork(day.focus, left) && !(lost && FUNDAMENTAL_PATTERNS.has(mapMovementPattern(lost.movement_pattern)) && !left.some(e => mapMovementPattern(e.movement_pattern) === mapMovementPattern(lost.movement_pattern))) },
   })
+  for (const w of weeks) for (const d of w.days) for (const ex of d.exercises) delete ex.week_over
   if (settled.changed.size === 0) return settled
   for (const w of weeks) {
     const touched = new Set<number>()
@@ -9577,9 +9594,13 @@ export function capBeginnerSets(day: WorkoutDay, protectedNames: ReadonlySet<str
     const GROUP: Record<string, string> = { knee_dominant: 'squat', single_leg: 'squat', hip_hinge: 'hinge', horizontal_push: 'push', vertical_push: 'push', horizontal_pull: 'pull', vertical_pull: 'pull' }
     const lastOfGroup = (r: { i: number; entry?: ExerciseEntry }) => { const g = GROUP[r.entry!.movement_pattern]
       return !!g && !exercises.some((ex, j) => j !== r.i && findEntry(ex.name)?.mechanics_tier !== 'primer' && GROUP[findEntry(ex.name)?.movement_pattern ?? ''] === g) }
+    const onlyOfPlane = (r: { i: number; entry?: ExerciseEntry }) => { const p = r.entry!.movement_pattern
+      return [...PUSH, ...PULL].includes(p) && !exercises.some((ex, j) => { const x = findEntry(ex.name); return j !== r.i && x?.movement_pattern === p && x.mechanics_tier !== 'primer' }) }
     const droppable = rows
       .filter(r => !r.ex.superset_label && !protectedNames.has(r.ex.name) && r.entry!.mechanics_tier !== 'tier1_compound')
       .sort((a, b) => (lastOfGroup(a) ? 1 : 0) - (lastOfGroup(b) ? 1 : 0) || balanceRank(a.entry!, a.ex.sets ?? 0) - balanceRank(b.entry!, b.ex.sets ?? 0)
+        // A second bench before the day's only overhead press, a second row before its only pulldown (26 Dec 2026).
+        || (onlyOfPlane(a) ? 1 : 0) - (onlyOfPlane(b) ? 1 : 0)
         || (a.role === 'isolation' || isCore(a.entry!) ? 0 : 1) - (b.role === 'isolation' || isCore(b.entry!) ? 0 : 1) || b.i - a.i)
     if (droppable.length === 0) break
     const drop = droppable[0].i

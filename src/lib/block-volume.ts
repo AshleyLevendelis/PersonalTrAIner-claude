@@ -21,6 +21,8 @@ export interface VolumeRules {
   setCap: number
   /** Low recovery only moves sets: its week never grows. */
   neverGrow: boolean
+  /** ...and gives these up first: what work put in for a short muscle left it over the size its recovery allows. */
+  takeOff?: number
   /** From 28 weeks pregnant the work holds: sets may come down, never go up. */
   neverAdd: boolean
   /** Names a later trim may not take: required patterns, rehab, trunk twice a week. */
@@ -163,7 +165,7 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
   if (!rules.setsOnly && !rules.neverAdd) for (const day of new Set(slots.map(s => s.day))) for (let guard = 0; guard < 4; guard++) {
     const here = slots.filter(s => s.day === day), thin = here.filter(s => s.rows.every(r => r.sets === 2) && s.role !== 'main' && s.role !== 'conditioning' && !s.ramp && !s.paired && !rules.leaveAlone?.has(s.name))
     if (thin.length < 3 || here.length <= 5) break
-    const kept = bystanders((x, w) => Math.max(band.floor[x], near(w, BIG_MUSCLES.indexOf(x)) - 1)), ds = days(day)
+    const kept = bystanders((x, w) => Math.max(band.floor[x], near(w, BIG_MUSCLES.indexOf(x)))), ds = days(day)
     const gone = [...thin].sort((a, b) => (a.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) - (b.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) || slots.indexOf(b) - slots.indexOf(a)).find(s => {
       const own = (Object.keys(s.share) as MuscleGroup[]).find(m => s.share[m] === 1)
       if (rules.required.has(s.name) || !own || !slots.some(o => o !== s && o.share[own] === 1) || ds.some((d, i) => !!d.warmup?.ramp_ups.some(r => r.exercise === s.name) || !rules.dayKeepsItsWork(d, s.rows[i]))) return false
@@ -177,6 +179,16 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     if (!gone) break
     slots = slots.filter(s => s !== gone)
   }
+
+  // LOW RECOVERY'S WEEK COMES BACK TO ITS SIZE: trunk, arm and calf sets first, then the muscle with the most, never under a floor.
+  const top = start.map(n => n - (rules.takeOff ?? 0))
+  if (rules.takeOff) for (let guard = 0; guard < 40 && total.some((n, w) => n > top[w]); guard++) {
+    const fed = (s: Slot) => Math.max(0, ...BIG_MUSCLES.filter(m => s.share[m] === 1).map(most))
+    const room = bystanders(x => Math.max(band.floor[x], band.aim)), least4 = bystanders(x => band.floor[x])
+    const from = slots.filter(s => canGive(s) && daySets(s) > 6).sort((a, b) => fed(a) - fed(b) > 0 && fed(b) === 0 ? 1 : fed(a) === 0 && fed(b) > 0 ? -1 : fed(b) - fed(a) || b.rows[0].sets - a.rows[0].sets)
+    if (!from.some(s => attempt([[s, -1]], room)) && !from.some(s => attempt([[s, -1]], least4))) break
+  }
+  if (rules.takeOff) for (let w = 0; w < start.length; w++) start[w] = Math.min(start[w], total[w])
 
   if (!rules.neverAdd) {
     // 2. UNDER THE FLOOR: a set on the exercise that trains it most directly; else one moved from a muscle past its aim.
