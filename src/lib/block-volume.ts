@@ -27,6 +27,8 @@ export interface VolumeRules {
   takeOff?: number
   /** Past the shortest session: rows left at two come up to three where there is room. */
   threes?: boolean
+  /** The bottom of the session length he chose: a day under it takes more sets, inside every limit, before it takes optional work. */
+  minSeconds?: number
   /** From 28 weeks pregnant the work holds: sets may come down, never go up. */
   neverAdd: boolean
   /** Names a later trim may not take: required patterns, rehab, trunk twice a week. */
@@ -236,7 +238,7 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     const under = (before: number[][]) => ledgers.every((l, w) => l.core <= Math.max(band.ceiling, coreWas[w]) && BIG_MUSCLES.every((x, i) => l[x] <= Math.max(band.ceiling, before[w][i])))
     const grows = (s: Slot) => s.role === 'main' || s.rows[0].sets < mainMost(day)
     if (!rules.neverGrow && twos.some(s => grows(s) && attempt([[s, 1]], under))) continue
-    if (rules.setsOnly || twos.length < 2 || here.length <= 4) break
+    if (rules.setsOnly || twos.length < 2 || here.length <= (rules.neverGrow ? 3 : 4)) break
     const daysOf = (ps: string[], without?: Slot) => new Set(slots.filter(o => o !== without && ps.includes(o.entry.movement_pattern)).map(o => o.day)).size
     const goes = (loose: boolean) => [...here].sort((a, b) => a.rows[0].sets - b.rows[0].sets || (a.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) - (b.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) || loaded(a) - loaded(b) || own(b) - own(a) || slots.indexOf(b) - slots.indexOf(a)).find(s => {
       const p = s.entry.movement_pattern, sets = s.rows[0].sets, twin = here.some(o => o !== s && o.entry.movement_pattern === p), mine = (Object.keys(s.share) as MuscleGroup[]).find(m => s.share[m] === 1)
@@ -258,6 +260,14 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     const gone = goes(false) ?? (twos.length >= 3 ? goes(true) : undefined)
     if (!gone) break
     slots = slots.filter(s => s !== gone)
+  }
+
+  // 5. A DAY STILL SHORT OF THE TIME HE SET ASIDE takes a fourth set before it takes optional mobility: the exercise whose own muscle
+  // has the least, inside its ceiling. Never on low recovery.
+  if (rules.minSeconds && !rules.neverGrow && !rules.neverAdd && !rules.setsOnly) for (const day of new Set(slots.map(s => s.day))) for (let guard = 0; guard < 12 && days(day).some(d => estimateRequiredDaySeconds(d) < rules.minSeconds!); guard++) {
+    const own = (s: Slot) => Math.max(0, ...(Object.keys(s.share) as MuscleGroup[]).filter(m => s.share[m] === 1).map(most))
+    const calm = (before: number[][]) => ledgers.every((l, w) => BIG_MUSCLES.every((x, i) => l[x] <= Math.max(band.ceiling, before[w][i])))
+    if (!slots.filter(s => s.day === day && own(s) > 0 && s.share.core !== 1 && own(s) + 1 <= band.ceiling && room(s)).sort((a, b) => own(a) - own(b)).some(s => attempt([[s, 1]], calm))) break
   }
   if ((globalThis as any).VOLDBG) console.info(JSON.stringify({ first: BIG_MUSCLES.map((m, i) => m + ' ' + first[0][i] + '>' + ledgers[0][m]), moves: out.moves }))
   out.short = BIG_MUSCLES.filter(m => least(m) < band.floor[m])

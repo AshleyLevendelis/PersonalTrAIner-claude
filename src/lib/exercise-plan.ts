@@ -6212,8 +6212,8 @@ function balanceWeeklyStructure(
       if (i == null) break
       const now = weekLedger(days.map(loaded)), t = TRACKS[days[i].focus as TrackFocus]!, own = [...t.primary_patterns, ...t.secondary_patterns]
       const reach = BIG_MUSCLES.filter(m => band.floor[m] > 0), low = (list: readonly MuscleGroup[], to: number) => list.filter(m => now[m] < to).sort((a, b) => now[a] - now[b])
-      // (...and with both fed, the least trained of them all, to the middle of what his level grows on.)
-      const wants = [...low(reach, band.aim), ...low(SMALL, SMALL_MUSCLE_AIM), ...low([...reach, ...SMALL], Math.min(12, band.ceiling * 0.65))]
+      // (...and with both fed, the least trained of them all, short of the ceiling.)
+      const wants = [...low(reach, band.aim), ...low(SMALL, SMALL_MUSCLE_AIM), ...low([...reach, ...SMALL], band.ceiling * 0.8)]
       const pushPullOk = (e: ExerciseEntry) => { const n = (ps: string[]) => days.reduce((a, d) => a + d.exercises.reduce((b, ex) => { const x = findEntry(ex.name); return b + (x && x.mechanics_tier !== 'primer' && ps.includes(x.movement_pattern) ? Math.max(3, ex.sets) : 0) }, 0), 0)
         const c = classifyForBalance(e.movement_pattern), push = n(['horizontal_push', 'vertical_push']), pull = n(['horizontal_pull', 'vertical_pull'])
         return c === 'push' ? push + 3 <= pull : c === 'pull' ? pull + 3 <= push * 1.5 : true }
@@ -9212,7 +9212,7 @@ export function settleWeeksVolume(
     neverAdd: false, ...opts,
     band: volumeBand(profile, liftingDayCount(loading[0].days), directMuscles(pool)),
     maxSeconds: getSessionMaximumSeconds(length), setCap: sessionSetCap(profile, profile.training_experience || 'novice') ?? Infinity,
-    neverGrow: effectiveRecoveryCapacity(profile) === 'low', threes: length !== '20-30', takeOff: Math.max(...[(ex: Exercise) => Math.max(0, ex.week_over ?? 0), (ex: Exercise) => (ex.week_over === -1 ? ex.sets : 0)].map(f => loading[0].days.reduce((n, d) => n + d.exercises.reduce((a, ex) => a + f(ex), 0), 0))),
+    neverGrow: effectiveRecoveryCapacity(profile) === 'low', threes: length !== '20-30', minSeconds: length !== '20-30' ? getSessionMinimumSeconds(length) : undefined, takeOff: Math.max(...[(ex: Exercise) => Math.max(0, ex.week_over ?? 0), (ex: Exercise) => (ex.week_over === -1 ? ex.sets : 0)].map(f => loading[0].days.reduce((n, d) => n + d.exercises.reduce((a, ex) => a + f(ex), 0), 0))),
     roleOf: (ex, entry) => slotRole(ex, entry) ?? 'conditioning', roleFloor: getRoleSetFloor, roleCeiling: r => getRoleSetCeiling(r, false), workingSets: beginnerWorkingSets,
     dayKeepsItsWork: (day, without) => { const left = day.exercises.filter(e => e !== without).map(e => findEntry(e.name)).filter((e): e is ExerciseEntry => !!e)
       const lost = findEntry(without.name)
