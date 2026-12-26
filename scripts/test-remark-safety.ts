@@ -340,6 +340,14 @@ void (async () => {
     none(`...while one his own sets stand behind comes with him (${kept9} rows)`, kept9 > 0 ? lifted : ['none read'])
     const kg = base.provenKgFrom?.([{ exercise_name: 'Hack Squat', weight_kg: 100, reps_completed: 8 }, { exercise_name: 'Hack Squat', weight_kg: 160, reps_completed: 1 }, { exercise_name: 'Hack Squat', weight_kg: 200, reps_completed: 8, is_warmup: true }, { exercise_name: 'Chest Dips', weight_kg: 88, added_load_kg: 15, reps_completed: 5 }]) ?? {}
     check('...read as eight reps, a belt as worn, no single and no warm-up', Math.round(kg['Hack Squat']) === 100 && kg['Chest Dips'] === 15, kg)
+    // A session he moved is kept as it stands, but not at that price.
+    const { stopsOnKeptDays } = await lib('keep-his-lifts'), moved9: unknown[] = []
+    let read99 = 0
+    for (const s of SEEDS.slice(0, 3)) { const m = saved(await build('advanced', s), 'advanced')
+      for (const w of loading(m).slice(1)) { if (rows([w], r => OLD.test(r.e.name)).length === 0) continue
+        const now = await quiet(() => stopsOnKeptDays(w, () => true, P.advanced, m, { exclusions: [], planCreatedAt: AT }, true))
+        for (const r of rows([now], r => OLD.test(r.e.name))) { read99++; const was = rows([w], x => x.e.name === r.e.name)[0].e; if (r.e.suggested_load_kg > was.suggested_load_kg * 0.75 || r.e.sets !== was.sets || r.e.reps !== was.reps) moved9.push(said('advanced', s, r)) } } }
+    none(`...nor in a session he moved, whose sets and reps stay (${read99} rows)`, read99 > 5 ? moved9 : ['none read'])
     // An ordinary carried weight nobody lifted is carried as the plan's, not as his.
     const false9: unknown[] = []
     let read9 = 0
@@ -380,6 +388,13 @@ void (async () => {
     hold.holdLatePregnancyWeek?.(week, false, true, held, undefined, false, (d: any) => d.day === 'Friday')
     check('...and a half-trained week gives its share, not the whole surplus', week[0].exercises.every((e: any) => e.sets === 4) && week[2].exercises.reduce((n: number, e: any) => n + e.sets, 0) === 9, week.map(d => d.exercises.map((e: any) => e.sets)))
 
+    // (By hand again: a week she shortened herself, with one day left to write, does not lower what the next week may hold.)
+    const from = new Map<string, number>(), full = () => [day('Monday'), day('Wednesday'), day('Friday')] as any[], thirdWeek = full()
+    hold.holdLatePregnancyWeek?.(full(), false, false, from)
+    hold.holdLatePregnancyWeek?.([{ ...day('Monday'), exercises: [row('Leg Press')] }, day('Friday')] as any, false, true, from, undefined, false, (d: any) => d.day === 'Friday')
+    hold.holdLatePregnancyWeek?.(thirdWeek, false, true, from)
+    check('...nor does a part-done short week lower the one after it', thirdWeek.every(d => d.exercises.every((e: any) => e.sets === 4)), thirdWeek.map(d => d.exercises.map((e: any) => e.sets)))
+
     const BIG = /^(Deadlifts|Trap Bar Deadlift|Sumo Deadlift|Barbell Squats|Front Squat)$/
     const up: unknown[] = []
     let late10 = 0
@@ -403,6 +418,10 @@ void (async () => {
     const two = new Map<string, number>(), pair = (a: number, b: number) => [{ day: 'Monday', focus: 'Legs', exercises: [{ name: 'Barbell Squats', sets: 3, reps: '8-10', suggested_load_kg: a }, { name: 'Front Squat', sets: 3, reps: '10-12', suggested_load_kg: b }] }] as any
     const second = pair(60, 40); hold.holdLatePregnancyWeek?.(pair(60, 40), false, false, two); hold.holdLatePregnancyWeek?.(second, false, true, two)
     check('...and a light front squat beside it does not lower her squat', second[0].exercises[0].suggested_load_kg === 60, second[0].exercises.map((e: any) => e.suggested_load_kg))
+    // A deadlift that was off the plan for a block, with only a light one-hand one in its place, comes back at its own number.
+    const kinds = new Map<string, number>(), one = (name: string, kg: number) => [{ day: 'Monday', focus: 'Legs', exercises: [{ name, sets: 3, reps: '8-10', suggested_load_kg: kg }] }] as any, backAgain = one('Deadlifts', 60)
+    hold.holdLatePregnancyWeek?.(one('Deadlifts', 50), false, false, kinds); hold.holdLatePregnancyWeek?.(one('Suitcase Deadlift', 12), false, true, kinds); hold.holdLatePregnancyWeek?.(backAgain, false, true, kinds)
+    check('...nor does a suitcase deadlift set the deadlift', backAgain[0].exercises[0].suggested_load_kg === 50, backAgain[0].exercises[0].suggested_load_kg)
     P.pregBack = person('pregBack', '1010100', { ...F, age: 32, weight_kg: 72, height_cm: 164, training_experience: 'intermediate', health_conditions: ['pregnancy'], due_date: '2027-03-01', ...BACK })
     const twist = (r: Row) => r.x.movement_pattern === 'core' && r.x.substitution_group === 'core_rotational', turned: unknown[] = []
     for (const s of SEEDS) for (const who of ['pregBack']) turned.push(...rows(await build(who, s), twist).map(r => said(who, s, r)))
@@ -428,6 +447,11 @@ void (async () => {
     }
     none('no pike push-up for a light woman whose bar was too heavy to press', pikes)
     none('...she presses one end of the bar overhead every loading week', none11)
+    const banned11: unknown[] = []
+    for (const s of SEEDS.slice(0, 3)) { const p = structuredClone(P.barLight), no = ['Landmine Press']
+      const m = await quiet(() => { plan.setRandomSource(seeded.seededRngFromKey(`remark|banned|${s}`)); try { return plan.generateMesocycle(p, plan.generateExercisePlan(structuredClone(p), no).plan, no, undefined, AT) } finally { plan.resetRandomSource() } })
+      banned11.push(...rows(m, r => /Pike/.test(r.e.name)).map(r => said('barLight', s, r))) }
+    none('...nor for one who has banned that press too: the bar stays', banned11)
     none('...and ticking pregnant does not take the overhead press away', preg)
     const mornings: unknown[] = []
     for (const s of SEEDS) mornings.push(...rows(await build('novice', s, { ...F, weight_kg: 47, height_cm: 154 }), r => r.e.name === 'Good Mornings').map(r => said('47 kg novice', s, r)))
@@ -447,6 +471,11 @@ void (async () => {
       const behind = (w: any) => w.days.flatMap((d: any) => { const l = rows([{ ...w, days: [d] }]), small = l.findIndex(x => x.x.movement_pattern === 'isolation_tricep' && x.x.mechanics_tier === 'tier3_isolation'); return small < 0 ? [] : l.slice(small + 1).filter(x => /^(horizontal|vertical)_(push|pull)$/.test(x.x.movement_pattern) && /_compound$/.test(x.x.mechanics_tier)).map(x => said(who, s, x)) })
       if (behind(r.mesocycle[5]).length > behind(m[5]).length) waits.push(...behind(r.mesocycle[5]))
     }
+    const rebuilt: unknown[] = []
+    for (const who of ['older', 'lifter']) for (const s of SEEDS) { const { was, now } = await after(who, s, 6, 'injuries', { injuries: ['wrists'] })
+      const behind = (w: any) => w.days.flatMap((d: any) => { const l = rows([{ ...w, days: [d] }]), small = l.findIndex(x => /^isolation_/.test(x.x.movement_pattern) && x.x.mechanics_tier === 'tier3_isolation'); return small < 0 ? [] : l.slice(small + 1).filter(x => /^(horizontal|vertical)_(push|pull)$/.test(x.x.movement_pattern) && /_compound$/.test(x.x.mechanics_tier)).map(x => said(who, s, x)) })
+      for (let i = 5; i < 16; i++) if (behind(now[i]).length > behind(was[i]).length) rebuilt.push(...behind(now[i])) }
+    none('...nor after a rebuild for sore wrists', rebuilt)
     none('after an ease-off no press waits behind the arm work that took a dip\'s place', waits)
   }
 

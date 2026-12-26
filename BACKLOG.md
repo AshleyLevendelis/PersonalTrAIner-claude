@@ -2,6 +2,35 @@
 
 Newest first. One line each.
 
+- [ ] **THE TWO REVIEWS OF THE RE-MARK'S SAFETY LIST (26 DEC 2026), on `claude/plans-safety-prices`. NOT merged.** Two independent reviews found the
+  list fixed new plans and missed saved ones, edits and some people. Each fault reproduced first. Where the entry below disagrees, this is right.
+  CSCS decisions mine under the delegation. No migration. Still plan version 9. Needs the `chat-gemini` deploy (one new why-sheet line, one amended).
+  - **A saved plan kept the old weights** through "Update my plan" and a new session length: a rebuild could not tell a weight he lifted from one the
+    old table printed. On the corrected lifts (hack and belt squat, good mornings) and any belt, a figure above what today's plan could print now comes along
+    only where his own logged sets reach it (`repriced-lifts.ts`; his sets of three or more, read as eight reps). On 148 saved plans a road: 0 belt squat, hack
+    squat or good morning rows stay at the old price (42 of 42 good mornings did); a 74-year-old's +22.5 kg goes; the explosive push-up leaves the warm-up. A session he
+    moved keeps its lifts at the new price. A weight nobody lifted no longer says "from your log" after a rebuild.
+  - **The deadlift stepped up again at 32-34 weeks** when a version from an earlier block came back at its own older number (65 to 75). It takes the lighter of
+    that and what the movement was last printed at; the squat too. A light sibling in the same week, or a suitcase deadlift, never sets it. AND A
+    FIND-YOUR-WEIGHT PRICE PRINTED FROM 28 WEEKS IS NOW THE HOLD. It widens the lead's B5f ("an existing hold is never set by a guess"), because the tick's rebuild printed a
+    block at that price and went back up at 30 weeks (a 30 kg squat to 40); `test:block-swap-reach` 5q2 changed with it. Her log still sets the card.
+  - **The set cap from 28 weeks stripped sessions on an edit** (24 of 24 just-today swaps on a saved plan, a day from 21 sets to 12). Only a road that builds
+    the week applies it now; a day already trained keeps its share, and a day she shortened never lowers the weeks after it.
+  - **With a bar and nothing else, a light woman got pike push-ups** for the bar press she was too light for (36 of 60 plans; 6 before the wave, 6 now). She presses one end of the
+    bar, which leaves the hands about half of it. A press gives way on a rebuild only to another press with a weight, so ticking pregnant keeps it.
+  - **Also**: an injury cleared brings the exercises back at once and the weights as he earns them (a leg press had gone 115 to 175 in a day; a graded return); a
+    sore back late in pregnancy braces instead of a woodchop; three dumbbell good mornings filed as Romanian deadlifts are off her list; the
+    refusal reads "is one your plan leaves out while you're pregnant" (the 28-week sentence's own frame); no good morning for someone whose estimate is under the
+    empty bar; after an ease-off or an injury rebuild no press or row waits behind small work that took a compound's place (rebuilds 14 to 6 of 90, ease-offs 13 to 9).
+  - **CHECKED**: `test:remark-safety` 71 checks (sections 9-11 new); 24 breaks, all caught, two only after a check that binds was added and one by
+    `test:block-swap-reach` 5q3. Every `test:` script but `test:quality` run: the ones that fail are `test:meal-quality` and `test:schema-parity` (no database here), `test:watch-real` (no
+    Android SDK) and `test:coach-exam-fresh` (the exam not re-run, as on the base). `test:nobody-worse` passes with no new exception. `verify:swap-request`, `rebuild-card`, `session-edit`,
+    `exercise-add` and `plan-update` pass. Size limits 646 / 803 / 2136 / 4777, each measured 1 kB under. The full sweep and `test:quality` are the lead's.
+  - **LEFT, with why**: a squat he stated is read for a machine only when he skipped the testing week (his 14 Sep "rebuild only when it matters" keeps stated lifts out of a
+    re-price); the leg press for a sound back still opens at 2.5 times the squat (a different lift, not on this list); good mornings of a light woman over the empty bar can
+    sit near 80% of her squat; a workout designed in the chat can still hold a dumbbell woodchop with a sore back (keeping it out needs a new health sentence, his to word);
+    the empty bar for a light woman's bench; a Shoulders day after a new back with a hip thrust and no press (in the older trees too). **FOR THE LEAD OR ASHLEY**: version 9 is an OFFER, so
+    a saved plan keeps a 135 kg belt squat until the button is tapped. His 21 Dec ruling applies a too-heavy first weight silently, and its sentence is his to approve.
 - [ ] **THE RE-MARK'S SAFETY LIST (26 DEC 2026), on `claude/plans-safety-prices`, on top of wave 1. NOT merged.** The coaches' re-mark
   (`docs/plans/remark-after-wave-1.md`, Safety) reproduced on the same invented people, five draws each, then fixed at the one place every
   road reads. CSCS decisions mine under the delegation; the basis is with each. No migration. Plan version 9 (an offer, not a silent fix). Needs
