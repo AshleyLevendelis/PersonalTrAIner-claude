@@ -6228,7 +6228,7 @@ function balanceWeeklyStructure(
     const rows = (i: number) => days[i].exercises.map(ex => findEntry(ex.name)).filter((x): x is ExerciseEntry => !!x && Object.keys(muscleShare(x)).length > 0)
     const SMALL: MuscleGroup[] = ['biceps', 'triceps', 'calves'], full = new Set<number>()
     for (let guard = 0; guard < 24; guard++) {
-      const i = lifting.filter(k => !full.has(k) && estimateDaySeconds(loaded(days[k])) < getSessionMinimumSeconds(length)).sort((a, b) => estimateDaySeconds(loaded(days[a])) - estimateDaySeconds(loaded(days[b])))[0]
+      const i = lifting.filter(k => !full.has(k)).map(k => ({ k, s: estimateDaySeconds(loaded(days[k])) })).filter(t => t.s < getSessionMinimumSeconds(length)).sort((a, b) => a.s - b.s)[0]?.k
       if (i == null) break
       const now = weekLedger(days.map(loaded)), t = TRACKS[days[i].focus as TrackFocus]!, own = [...t.primary_patterns, ...t.secondary_patterns]
       const reach = BIG_MUSCLES.filter(m => band.floor[m] > 0), low = (list: readonly MuscleGroup[], to: number) => list.filter(m => now[m] < to).sort((a, b) => now[a] - now[b])
@@ -9236,7 +9236,7 @@ export function settleWeeksVolume(
     band: volumeBand(profile, liftingDayCount(loading[0].days), directMuscles(pool)),
     maxSeconds: getSessionMaximumSeconds(length), setCap: sessionSetCap(profile, profile.training_experience || 'novice') ?? Infinity,
     neverGrow: effectiveRecoveryCapacity(profile) === 'low', threes: length !== '20-30', minSeconds: length !== '20-30' ? getSessionMinimumSeconds(length) : undefined, takeOff: Math.max(...[(ex: Exercise) => Math.max(0, ex.week_over ?? 0), (ex: Exercise) => (ex.week_over === -1 ? ex.sets : 0)].map(f => loading[0].days.reduce((n, d) => n + d.exercises.reduce((a, ex) => a + f(ex), 0), 0))),
-    keeps: entry => isIndicatedFor(entry, flagged) || (flagged.has('lower_back') && entry.movement_pattern === 'core'),
+    keeps: entry => entry.movement_pattern === 'core' && isIndicatedFor(entry, flagged),
     roleOf: (ex, entry) => slotRole(ex, entry) ?? 'conditioning', roleFloor: getRoleSetFloor, roleCeiling: r => getRoleSetCeiling(r, false), workingSets: beginnerWorkingSets,
     dayKeepsItsWork: (day, without) => { const left = day.exercises.filter(e => e !== without).map(e => findEntry(e.name)).filter((e): e is ExerciseEntry => !!e)
       const lost = findEntry(without.name)
