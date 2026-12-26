@@ -1754,6 +1754,8 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
     const day = others.map(findEntry).filter((e): e is ExerciseEntry => !!e)
     const patterns = dayLiftPatterns([...others])
     const loaded = isExternallyLoaded(entry)
+    // (A press that left because the bar is too heavy never comes back as one end of the same bar: dumbbells or a machine.)
+    const offTheBar = entry.movement_pattern === 'vertical_push' && barStillTooHeavy(entry, profile, blockIndex)
     const before = [...used].map(findEntry).filter((e): e is ExerciseEntry => !!e && canAnchor(e) && e.movement_pattern !== 'core' && e.movement_pattern !== 'carry')
     const lead = Math.max(0, ...before.map(e => anchorScore(e.mechanics_tier, e.name))), leadIsLeg = before.some(e => LEG_PATTERNS.has(e.movement_pattern))
     const score = (c: ExerciseEntry): number => {
@@ -1769,7 +1771,7 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
     }
     const best = (from: readonly ExerciseEntry[], fits: (p: MovementPattern) => boolean): string | undefined => from
       .filter(c => c.name !== name && canDo(c) && fits(c.movement_pattern) && kindOf(c) === kindOf(entry) && !others.includes(c.name)
-        && (entry.mechanics_tier !== 'primer' || warmupSuitsDay(c, patterns)) && (entry.mechanics_tier !== 'cardio' || c.prescription_type === entry.prescription_type))
+        && !(offTheBar && PIVOTED_BAR.has(c.name)) && (entry.mechanics_tier !== 'primer' || warmupSuitsDay(c, patterns)) && (entry.mechanics_tier !== 'cardio' || c.prescription_type === entry.prescription_type))
       .map((c, i) => ({ c, i, v: score(c) })).sort((a, b) => b.v - a.v || a.i - b.i)[0]?.c.name
     const same = (p: MovementPattern) => p === entry.movement_pattern
     // A drill for a sore joint gives way only to another drill for it.

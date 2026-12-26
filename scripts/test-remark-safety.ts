@@ -194,7 +194,7 @@ void (async () => {
 
   console.log('\n5. The empty bar is not her overhead press')
   {
-    const bar = (r: Row) => r.x.movement_pattern === 'vertical_push' && load.loadingMode(r.x) === 'barbell' && !/Landmine/.test(r.e.name)
+    const bar = (r: Row) => r.x.movement_pattern === 'vertical_push' && load.loadingMode(r.x) === 'barbell'
     const bad: unknown[] = [], gone: unknown[] = []
     for (const s of SEEDS) { const m = await build('light', s); bad.push(...rows(m, bar).map(r => said('light', s, r)))
       for (const w of loading(m)) if (rows([w], r => r.x.movement_pattern === 'vertical_push' && r.e.suggested_load_kg).reduce((n, r) => n + r.e.sets, 0) < 3) gone.push(`${s} w${w.week_number}`) }
