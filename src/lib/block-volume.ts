@@ -1,4 +1,5 @@
 import { getExerciseEntry, type ExerciseEntry, type MuscleGroup, type VolumeRole } from './exercise-db'
+import { warmupAsDrawn } from './session-derive'
 import { estimateRequiredDaySeconds } from './session-duration'
 import { BIG_MUSCLES, muscleShare, weekLedger, type BigMuscle, type Ledger, type VolumeBand } from './weekly-volume'
 import type { Exercise, MesocycleWeek, WorkoutDay } from './types'
@@ -23,6 +24,8 @@ export interface VolumeRules {
   neverGrow: boolean
   /** ...and gives these up first: what work put in for a short muscle left it over the size its recovery allows. */
   takeOff?: number
+  /** Past the shortest session: rows left at two come up to three where there is room. */
+  threes?: boolean
   /** From 28 weeks pregnant the work holds: sets may come down, never go up. */
   neverAdd: boolean
   /** Names a later trim may not take: required patterns, rehab, trunk twice a week. */
@@ -113,6 +116,26 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     for (const [t, by] of s) put(t, -by)
     return false
   }
+  /**
+   * Takes an exercise off its day in every week, its sets shared out as `gives` says; undone unless `ok` agrees. Its build-up sets go
+   * with it, and a partner it leaves alone is a row of its own.
+   */
+  const leave = (s: Slot, gives: [Slot, number][], ok: (before: number[][]) => boolean, balanced?: () => () => boolean): boolean => {
+    const ds = days(s.day), was = ds.map(d => ({ exercises: d.exercises, warmup: d.warmup })), sets = s.rows[0].sets
+    if (s.rows.some(r => r.sets !== sets)) return false
+    const alone = ds.flatMap((d, i) => { const label = s.rows[i].superset_label?.[0], rest = label ? d.exercises.filter(e => e !== s.rows[i] && e.superset_label?.[0] === label) : []; return rest.length === 1 ? rest : [] }).map(e => ({ e, label: e.superset_label, rest: e.rest }))
+    ds.forEach((d, i) => { d.exercises = d.exercises.filter(e => e !== s.rows[i]); d.warmup = warmupAsDrawn(d.warmup, new Map([[s.name, 0]])) ?? d.warmup })
+    for (const { e } of alone) { e.superset_label = undefined; if (e.rest === 'alternate') e.rest = '60s' }
+    if (attempt([[s, -sets], ...gives], ok, balanced)) {
+      for (const r of s.rows) r.sets = sets
+      for (const o of slots) if (o.rows.some(r => alone.some(a => a.e === r))) o.paired = false
+      out.moves.push(`dropped ${s.name} (${s.day})`)
+      return true
+    }
+    ds.forEach((d, i) => { d.exercises = was[i].exercises; d.warmup = was[i].warmup })
+    for (const a of alone) { a.e.superset_label = a.label; a.e.rest = a.rest }
+    return false
+  }
   /** A muscle inside its band never pays for another one's cut (one person's chest had gone from eight sets to four). */
   const first = read()
   /** ...nor loses more than a set and a half, or a seventh of its week, to a neighbour's cut while anything else can give. */
@@ -138,13 +161,8 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
       const ds = days(s.day)
       if (mine.filter(o => o !== s && o.day === s.day && o.share[m] === 1).length < others) return false
       if (wholeOver && most(m) - s.rows[0].sets < band.ceiling - 1) return false
-      if (ds.some((d, i) => slots.filter(o => o.day === s.day).length <= 4 || rules.workingSets(d) - s.rows[i].sets < 10 || !!d.warmup?.ramp_ups.some(r => r.exercise === s.name) || !rules.dayKeepsItsWork(d, s.rows[i]))) return false
-      const lists = ds.map(d => d.exercises), sets = s.rows[0].sets
-      if (s.rows.some(r => r.sets !== sets)) return false
-      ds.forEach((d, i) => { d.exercises = d.exercises.filter(e => e !== s.rows[i]) })
-      if (attempt([[s, -sets]], kept)) { for (const r of s.rows) r.sets = sets; out.moves.push(`dropped ${s.name} (${s.day})`); return true }
-      ds.forEach((d, i) => { d.exercises = lists[i] })
-      return false
+      if (ds.some((d, i) => slots.filter(o => o.day === s.day).length <= 4 || rules.workingSets(d) - s.rows[i].sets < 10 || !rules.dayKeepsItsWork(d, s.rows[i]))) return false
+      return leave(s, [], kept)
     })
     let gone = drop(2, true)
     if (!gone) {
@@ -157,27 +175,6 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     if (gone) slots = slots.filter(s => s !== gone)
     else stuck.add(m)
   }
-  }
-
-  // FEWER EXERCISES AT THREE SETS, NEVER A DAY OF PAIRS (his 10 Dec "fewer exercises with 3+ sets"; a 90-minute beginner day had
-  // come out as nine exercises at two): where a day holds three or more small rows at two, one goes and its sets move to two
-  // others, while every muscle keeps what the week above left it.
-  if (!rules.setsOnly && !rules.neverAdd) for (const day of new Set(slots.map(s => s.day))) for (let guard = 0; guard < 4; guard++) {
-    const here = slots.filter(s => s.day === day), thin = here.filter(s => s.rows.every(r => r.sets === 2) && s.role !== 'main' && s.role !== 'conditioning' && !s.ramp && !s.paired && !rules.leaveAlone?.has(s.name))
-    if (thin.length < 3 || here.length <= 5) break
-    const kept = bystanders((x, w) => Math.max(band.floor[x], near(w, BIG_MUSCLES.indexOf(x)))), ds = days(day)
-    const gone = [...thin].sort((a, b) => (a.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) - (b.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) || slots.indexOf(b) - slots.indexOf(a)).find(s => {
-      const own = (Object.keys(s.share) as MuscleGroup[]).find(m => s.share[m] === 1)
-      if (rules.required.has(s.name) || !own || !slots.some(o => o !== s && o.share[own] === 1) || ds.some((d, i) => !!d.warmup?.ramp_ups.some(r => r.exercise === s.name) || !rules.dayKeepsItsWork(d, s.rows[i]))) return false
-      if ([PUSH[0], PUSH[1], PULL[0], PULL[1], 'hip_hinge', 'knee_dominant', 'core'].includes(s.entry.movement_pattern) && new Set(slots.filter(o => o !== s && o.entry.movement_pattern === s.entry.movement_pattern).map(o => o.day)).size < Math.min(2, new Set(slots.filter(o => o.entry.movement_pattern === s.entry.movement_pattern).map(o => o.day)).size)) return false
-      const lists = ds.map(d => d.exercises), takers = thin.filter(o => o !== s && room(o) && BIG_MUSCLES.some(m => o.share[m] === 1))
-      ds.forEach((d, i) => { d.exercises = d.exercises.filter(e => e !== s.rows[i]) })
-      for (let a = 0; a < takers.length; a++) for (let b = a + 1; b < takers.length; b++) if (attempt([[s, -2], [takers[a], 1], [takers[b], 1]], before => kept(before) && ledgers.every((l, w) => BIG_MUSCLES.every((x, i) => l[x] <= Math.max(band.ceiling, before[w][i]))))) { for (const r of s.rows) r.sets = 2; out.moves.push(`dropped ${s.name} (${day})`); return true }
-      ds.forEach((d, i) => { d.exercises = lists[i] })
-      return false
-    })
-    if (!gone) break
-    slots = slots.filter(s => s !== gone)
   }
 
   // LOW RECOVERY'S WEEK COMES BACK TO ITS SIZE: trunk, arm and calf sets first, then the muscle with the most, never under a floor.
@@ -216,6 +213,41 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
       if (!m) break
       if (!lift(m, 1, false)) done.add(m)
     }
+  }
+
+  // 4. AN EXERCISE WORTH DOING IS WORTH THREE SETS (his 10 Dec "fewer exercises with 3+ sets"; a 90-minute beginner day had come out as
+  // nine exercises at two). Past the shortest session, a day's main lift comes up to three first, then each accessory still at
+  // two, where the clock, the set cap and every ceiling allow. Where they do not, an exercise goes and its sets are shared out.
+  if (rules.threes && !rules.neverAdd) for (const day of new Set(slots.map(s => s.day))) for (let guard = 0; guard < 12; guard++) {
+    const here = slots.filter(s => s.day === day), ds = days(day)
+    const own = (s: Slot) => Math.max(0, ...(Object.keys(s.share) as MuscleGroup[]).filter(m => s.share[m] === 1).map(most))
+    const twos = here.filter(s => s.role !== 'conditioning' && !s.ramp && !rules.leaveAlone?.has(s.name) && s.rows.every(r => r.sets === 2)).sort((a, b) => (a.role === 'main' ? 0 : 1) - (b.role === 'main' ? 0 : 1) || own(a) - own(b))
+    if (twos.length === 0) break
+    const coreWas = ledgers.map(l => l.core)
+    const under = (before: number[][]) => ledgers.every((l, w) => l.core <= Math.max(band.ceiling, coreWas[w]) && BIG_MUSCLES.every((x, i) => l[x] <= Math.max(band.ceiling, before[w][i])))
+    const grows = (s: Slot) => s.role === 'main' || s.rows[0].sets < mainMost(day)
+    if (!rules.neverGrow && twos.some(s => grows(s) && attempt([[s, 1]], under))) continue
+    if (rules.setsOnly || twos.length < 2 || here.length <= 4) break
+    const daysOf = (ps: string[], without?: Slot) => new Set(slots.filter(o => o !== without && ps.includes(o.entry.movement_pattern)).map(o => o.day)).size
+    const goes = (loose: boolean) => [...here].sort((a, b) => a.rows[0].sets - b.rows[0].sets || (a.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) - (b.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) || own(b) - own(a) || slots.indexOf(b) - slots.indexOf(a)).find(s => {
+      const p = s.entry.movement_pattern, sets = s.rows[0].sets, twin = here.some(o => o !== s && o.entry.movement_pattern === p), mine = (Object.keys(s.share) as MuscleGroup[]).find(m => s.share[m] === 1)
+      if (s.role === 'main' || s.role === 'conditioning' || s.ramp || (s.paired && !loose) || rules.leaveAlone?.has(s.name) || sets > 3) return false
+      if (p === 'carry' && (!loose || daysOf([p], s) < 1)) return false
+      if (rules.required.has(s.name) && !(loose && twin && s.entry.mechanics_tier === 'tier2_compound')) return false
+      if (mine && !slots.some(o => o !== s && o.share[mine] === 1)) return false
+      const group = [PUSH, PULL, ['knee_dominant', 'single_leg'], ['hip_hinge'], ['core']].find(g => g.includes(p))
+      if (group && daysOf([p], s) < (loose ? 1 : Math.min(2, daysOf([p])))) return false
+      if (group && daysOf(group, s) < Math.min(2, daysOf(group))) return false
+      if (ds.some((d, i) => !rules.dayKeepsItsWork(d, s.rows[i]))) return false
+      const takers = twos.filter(o => o !== s && grows(o))
+      const kept = bystanders((x, w) => (loose ? Math.max(band.floor[x], band.aim) : Math.max(band.floor[x], near(w, BIG_MUSCLES.indexOf(x)))))
+      const sets3 = sets === 3 ? takers.flatMap((a, i) => takers.slice(i + 1).flatMap((b, j) => takers.slice(i + j + 2).map(c => [a, b, c]))) : []
+      const shared = [...sets3, ...takers.flatMap((a, i) => takers.slice(i + 1).map(b => [a, b])), ...(sets === 2 ? takers.map(a => [a]) : [])]
+      return shared.some(to => leave(s, to.map(t => [t, 1] as [Slot, number]), before => kept(before) && under(before)))
+    })
+    const gone = goes(false) ?? (twos.length >= 3 ? goes(true) : undefined)
+    if (!gone) break
+    slots = slots.filter(s => s !== gone)
   }
   out.short = BIG_MUSCLES.filter(m => least(m) < band.floor[m])
 

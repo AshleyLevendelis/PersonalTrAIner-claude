@@ -518,6 +518,13 @@ export function dayHoldsDefiningWork(focus: string, entries: readonly ExerciseEn
     (track.defining_patterns.includes(e.movement_pattern) || groups.includes(e.substitution_group)))
 }
 
+/** A day named for legs holds at least a squat pattern and a hinge or a second leg movement (26 Dec 2026, the lead's CSCS ruling). */
+export function legDayHolds(focus: string, entries: readonly ExerciseEntry[]): boolean {
+  if (!/Squat|Legs/.test(focus)) return true
+  const legs = entries.filter(e => e.mechanics_tier !== 'primer' && ['knee_dominant', 'single_leg', 'hip_hinge', 'isolation_quad', 'isolation_hamstring'].includes(e.movement_pattern))
+  return legs.length >= 2 && legs.some(e => e.movement_pattern === 'knee_dominant' || e.movement_pattern === 'single_leg')
+}
+
 /**
  * A leg movement on a day whose own work is not legs — the pick a
  * `week_support: 'legs'` slot made. Derived from the day's name and the
@@ -2709,6 +2716,8 @@ const WEEKLY_APPEARANCE_CAP = 2
  * A THIN DAY, in the two numbers the day-purpose gate has used since Sam's report (9 Oct 2026): nine working sets or
  * fewer, with ten minutes or more of its time left over. Read by the last step of balanceWeeklyStructure.
  */
+/** The sets a week an arm muscle or the calves are fed to with a short day's spare time (weekly-volume.ts counts them, helpers at half). */
+const SMALL_MUSCLE_AIM = 8
 const THIN_DAY_WORKING_SETS = 9
 const THIN_DAY_SPARE_SECONDS = 10 * 60
 /** So few sets that the day takes a hinge or a row as well (the thin-day step in balanceWeeklyStructure). */
@@ -5977,7 +5986,7 @@ function balanceWeeklyStructure(
         && (m !== 'core' || (t.x.movement_pattern === 'core' && new Set(rows.filter(o => o.ex !== t.ex && o.x.movement_pattern === 'core').map(o => o.i)).size >= 2))
         && rows.some(o => o.ex !== t.ex && muscleShare(o.x)[m] === 1)
         && BIG_MUSCLES.every(o => o === m || !muscleShare(t.x)[o] || sets(o, t.ex) >= Math.min(sets(o), band.keep))
-        && dayHoldsDefiningWork(days[t.i].focus, rows.filter(o => o.i === t.i && o.ex !== t.ex).map(o => o.x)))
+        && [dayHoldsDefiningWork, legDayHolds].every(holds => holds(days[t.i].focus, rows.filter(o => o.i === t.i && o.ex !== t.ex).map(o => o.x))))
         .sort((a, b) => (b.x.mechanics_tier === 'tier3_isolation' ? 1 : 0) - (a.x.mechanics_tier === 'tier3_isolation' ? 1 : 0) || (isExternallyLoaded(a.x) ? 1 : 0) - (isExternallyLoaded(b.x) ? 1 : 0) || onDay(b.i) - onDay(a.i) || b.at - a.at)[0]
       if (!out) break
       trace.structure_adjusted.push({ exercise: out.ex.name, stage: 'structure', reason: `${m} had ${sets(m)} sets in the week, past its ${band.ceiling}: dropped "${out.ex.name}" from ${days[out.i].day}` })
@@ -6176,6 +6185,46 @@ function balanceWeeklyStructure(
       const after = list.findIndex(ex => findEntry(ex.name)?.mechanics_tier !== 'primer' || ex.name === drill.name)
       if (added > after && after >= 0) list.splice(after, 0, ...list.splice(added, 1))
     }
+  }
+
+  // SPARE TIME IS WORK FIRST (26 Dec 2026, wave 2; the lead's CSCS ruling). Once no muscle was given more than its ceiling, days of an
+  // hour or more shipped well short of the time he set aside and the gap went to optional mobility, beside arms on five sets
+  // a week and calves on none. So a day short of its own minimum takes whole exercises at three sets, inside the length's
+  // exercise count, the session's set cap and its clock: a big muscle still under its aim first, then direct arm and calf
+  // work, the least trained first. Never on low recovery, nor in the week a low-recovery one is weighed against.
+  const length = profile.session_duration_preference || '45-60'
+  if (!buildingRecoveryReference && !isStartingOut(profile) && length !== '20-30' && effectiveRecoveryCapacity(profile) !== 'low') {
+    const lifting = days.map((_, i) => i).filter(i => days[i].exercises.length > 0 && TRACKS[days[i].focus as TrackFocus] && days[i].focus !== 'Conditioning & Core')
+    const band = volumeBand(profile, liftingDayCount(days), directMuscles(pool)), setCap = sessionSetCap(profile, profile.training_experience || 'novice') ?? Infinity
+    const cap = EXERCISE_CAP[length]?.[(profile.training_experience || 'novice') as 'beginner' | 'novice' | 'intermediate' | 'advanced'] ?? 10
+    /** The day at the sets a loading week gives it: three an exercise, the main lift its own. */
+    const loaded = (d: WorkoutDay): WorkoutDay => ({ ...d, exercises: d.exercises.map(ex => { const x = findEntry(ex.name); return x && Object.keys(muscleShare(x)).length > 0 && ex.sets < 3 ? { ...ex, sets: 3 } : ex }) })
+    const rows = (i: number) => days[i].exercises.map(ex => findEntry(ex.name)).filter((x): x is ExerciseEntry => !!x && Object.keys(muscleShare(x)).length > 0)
+    const SMALL: MuscleGroup[] = ['biceps', 'triceps', 'calves'], full = new Set<number>()
+    for (let guard = 0; guard < 24; guard++) {
+      const i = lifting.filter(k => !full.has(k) && estimateDaySeconds(loaded(days[k])) < getSessionMinimumSeconds(length)).sort((a, b) => estimateDaySeconds(loaded(days[a])) - estimateDaySeconds(loaded(days[b])))[0]
+      if (i == null) break
+      const now = weekLedger(days.map(loaded)), t = TRACKS[days[i].focus as TrackFocus]!, own = [...t.primary_patterns, ...t.secondary_patterns]
+      const reach = BIG_MUSCLES.filter(m => band.floor[m] > 0), low = (list: readonly MuscleGroup[], to: number) => list.filter(m => now[m] < to).sort((a, b) => now[a] - now[b])
+      // (...and with both fed, the least trained of them all, to the middle of what his level grows on.)
+      const wants = [...low(reach, band.aim), ...low(SMALL, SMALL_MUSCLE_AIM), ...low([...reach, ...SMALL], Math.min(12, band.ceiling * 0.65))]
+      const pushPullOk = (e: ExerciseEntry) => { const n = (ps: string[]) => days.reduce((a, d) => a + d.exercises.reduce((b, ex) => { const x = findEntry(ex.name); return b + (x && x.mechanics_tier !== 'primer' && ps.includes(x.movement_pattern) ? Math.max(3, ex.sets) : 0) }, 0), 0)
+        const c = classifyForBalance(e.movement_pattern), push = n(['horizontal_push', 'vertical_push']), pull = n(['horizontal_pull', 'vertical_pull'])
+        return c === 'push' ? push + 3 <= pull : c === 'pull' ? pull + 3 <= push * 1.5 : true }
+      const fits = (e: ExerciseEntry) => e.mechanics_tier !== 'primer' && e.mechanics_tier !== 'cardio' && e.mechanics_tier !== 'tier1_compound' && e.movement_pattern !== 'carry' && e.movement_pattern !== 'core'
+        && !dayForbidden(i).has(e.movement_pattern) && !dayFamilies(i).has(getMovementFamily(e)) && weekAppearances(e.name) < WEEKLY_APPEARANCE_CAP && pushPullOk(e)
+        && (Object.entries(muscleShare(e)) as [MuscleGroup, number][]).every(([g, n]) => now[g] + n * 3 <= band.ceiling)
+        && rows(i).filter(x => x.substitution_group === e.substitution_group).length < 2
+      // (A muscle the day does not train yet first: two calf raises on one day and none on the next is the worse week.)
+      const onDay = (m: MuscleGroup) => (rows(i).some(x => muscleShare(x)[m] === 1) ? 1 : 0)
+      const pick = working(i) ? [...wants.filter(m => !onDay(m)), ...wants].flatMap(m => { const all = pool.filter(e => muscleShare(e)[m] === 1 && fits(e)).sort((a, b) => (own.includes(b.movement_pattern) ? 1 : 0) - (own.includes(a.movement_pattern) ? 1 : 0) || (isExternallyLoaded(b) ? 1 : 0) - (isExternallyLoaded(a) ? 1 : 0) || weekAppearances(a.name) - weekAppearances(b.name)); return all.slice(0, 1) })[0] : undefined
+      if (!pick) { full.add(i); continue }
+      const kept = [...days[i].exercises]
+      addExercise(i, pick, 'the day was short of the time he set aside, and this muscle had the least of the week')
+      const day = loaded(days[i])
+      if (estimateDaySeconds(day) > thinBudgetSeconds || beginnerWorkingSets(day) > setCap) { days[i].exercises = kept; trace.structure_adjusted.pop(); full.add(i) }
+    }
+    function working(i: number): boolean { return rows(i).length < cap }
   }
 }
 
@@ -9154,11 +9203,11 @@ export function settleWeeksVolume(
     neverAdd: false, ...opts,
     band: volumeBand(profile, liftingDayCount(loading[0].days), directMuscles(pool)),
     maxSeconds: getSessionMaximumSeconds(length), setCap: sessionSetCap(profile, profile.training_experience || 'novice') ?? Infinity,
-    neverGrow: effectiveRecoveryCapacity(profile) === 'low', takeOff: Math.max(...[(ex: Exercise) => Math.max(0, ex.week_over ?? 0), (ex: Exercise) => (ex.week_over === -1 ? ex.sets : 0)].map(f => loading[0].days.reduce((n, d) => n + d.exercises.reduce((a, ex) => a + f(ex), 0), 0))),
+    neverGrow: effectiveRecoveryCapacity(profile) === 'low', threes: length !== '20-30', takeOff: Math.max(...[(ex: Exercise) => Math.max(0, ex.week_over ?? 0), (ex: Exercise) => (ex.week_over === -1 ? ex.sets : 0)].map(f => loading[0].days.reduce((n, d) => n + d.exercises.reduce((a, ex) => a + f(ex), 0), 0))),
     roleOf: (ex, entry) => slotRole(ex, entry) ?? 'conditioning', roleFloor: getRoleSetFloor, roleCeiling: r => getRoleSetCeiling(r, false), workingSets: beginnerWorkingSets,
     dayKeepsItsWork: (day, without) => { const left = day.exercises.filter(e => e !== without).map(e => findEntry(e.name)).filter((e): e is ExerciseEntry => !!e)
       const lost = findEntry(without.name)
-      return dayHoldsDefiningWork(day.focus, left) && !(lost && FUNDAMENTAL_PATTERNS.has(mapMovementPattern(lost.movement_pattern)) && !left.some(e => mapMovementPattern(e.movement_pattern) === mapMovementPattern(lost.movement_pattern))) },
+      return dayHoldsDefiningWork(day.focus, left) && (legDayHolds(day.focus, left) || !legDayHolds(day.focus, day.exercises.map(e => findEntry(e.name)).filter((e): e is ExerciseEntry => !!e))) && !(lost && FUNDAMENTAL_PATTERNS.has(mapMovementPattern(lost.movement_pattern)) && !left.some(e => mapMovementPattern(e.movement_pattern) === mapMovementPattern(lost.movement_pattern))) },
   })
   for (const w of weeks) for (const d of w.days) for (const ex of d.exercises) delete ex.week_over
   if (settled.changed.size === 0) return settled
