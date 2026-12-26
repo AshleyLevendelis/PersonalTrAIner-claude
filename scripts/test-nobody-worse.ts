@@ -34,6 +34,9 @@ const run = (part: number, parts: number, out: string) => new Promise<void>((don
 
 void (async () => {
   const baseline = JSON.parse(readFileSync(join(HERE, 'nobody-worse/baseline.json'), 'utf8')) as Record<string, Measure | null>
+  // (Each exercise's own best weight, measured later from the SAME tree, 3b9f7d0a, with every older figure identical: 18,263 of 18,263.)
+  const lifts = JSON.parse(readFileSync(join(HERE, 'nobody-worse/baseline-lifts.json'), 'utf8')) as Record<string, Measure | null>
+  for (const id in baseline) if (baseline[id]) Object.assign(baseline[id]!, lifts[id] ?? {})
   const dir = mkdtempSync(join(tmpdir(), 'nobody-worse-')), parts = Math.max(1, Math.min(8, cpus().length)), now: Record<string, Measure | null> = {}
   try {
     await Promise.all(Array.from({ length: parts }, (_, i) => run(i, parts, join(dir, `${i}.json`))))

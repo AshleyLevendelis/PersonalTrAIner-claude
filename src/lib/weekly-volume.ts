@@ -56,6 +56,8 @@ export function muscleShare(entry: ExerciseEntry): MuscleShare {
     if (entry.movement_pattern === 'knee_dominant') delete out.hamstrings
     // A row or a pulldown is no shoulder set: it brushes the rear deltoid, and at half a set each ten sets of rowing filled a
     // beginner's shoulder ceiling and held her overhead press and her bench to two sets.
+    // (So a rear-delt fly counts towards no big muscle, like an arm set: at half a shoulder or half a back set it held presses and
+    // rows down for people who had neither to spare: 20 people of 229 lower than before for 18.)
     if (entry.movement_pattern === 'horizontal_pull' || entry.movement_pattern === 'vertical_pull') delete out.shoulders
     return out
   })()

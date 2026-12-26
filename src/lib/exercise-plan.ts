@@ -5969,11 +5969,15 @@ function balanceWeeklyStructure(
       const short = length === '20-30' || length === '30-45' || once[0] !== 'Chest & Triceps'
       if (held(i) || (short && lifting.some(held))) continue
       const pick = [...pool].sort((a, b) => (isExternallyLoaded(b) ? 1 : 0) - (isExternallyLoaded(a) ? 1 : 0)).find(e => e.movement_pattern === plane && e.mechanics_tier !== 'primer' && !dayFamilies(i).has(getMovementFamily(e)) && !weeklyUsed.has(e.name))
+        // (Sore shoulders leave no pulldown: a second, different row holds its place, or a back trained eleven sets a week had six.)
+        ?? (plane === 'vertical_pull' && !pool.some(e => e.movement_pattern === plane && e.mechanics_tier !== 'primer') ? pool.find(e => e.movement_pattern === 'horizontal_pull' && isExternallyLoaded(e) && e.mechanics_tier !== 'primer' && !weeklyUsed.has(e.name) && !days[i].exercises.some(ex => ex.name === e.name)) : undefined)
       if (!pick) continue
       const rows = rowsNow(), now = week(), here = rows.filter(t => t.i === i && slotRole(t.ex, t.x) !== 'main' && !t.ex.superset_label && t.x.mechanics_tier !== 'tier1_compound')
       const legsHere = rows.filter(t => t.i === i && (planeOf(t.x) === 'knee_dominant' || t.x.movement_pattern === 'hip_hinge'))
+      // (The second squat of the day before its only hinge.)
+      const twin = (t: { ex: Exercise; x: ExerciseEntry }) => (legsHere.some(o => o.ex !== t.ex && planeOf(o.x) === planeOf(t.x)) ? 1 : 0)
       const out = here.find(t => t.x.movement_pattern === 'vertical_push' && rows.some(o => o.i !== i && o.x.movement_pattern === 'vertical_push') && rows.some(o => o.i === i && o.x.movement_pattern === 'horizontal_push'))
-        ?? [...here].reverse().find(t => legsHere.length > 1 && legsHere.includes(t) && legsHere.some(o => o !== t && (planeOf(o.x) === planeOf(t.x) || legsHere.length > 2 || short)) && (short ? rows.some(o => o.ex !== t.ex && planeOf(o.x) === planeOf(t.x)) : keepsPlane(rows, t)) || (legsHere.length > 2 && legsHere.includes(t) && rows.some(o => o.ex !== t.ex && planeOf(o.x) === planeOf(t.x))))
+        ?? [...here].reverse().sort((a, b) => twin(b) - twin(a)).find(t => legsHere.length > 1 && legsHere.includes(t) && legsHere.some(o => o !== t && (planeOf(o.x) === planeOf(t.x) || legsHere.length > 2 || short)) && (short ? rows.some(o => o.ex !== t.ex && planeOf(o.x) === planeOf(t.x)) : keepsPlane(rows, t)) || (legsHere.length > 2 && legsHere.includes(t) && rows.some(o => o.ex !== t.ex && planeOf(o.x) === planeOf(t.x))))
       if (!out || !short && BIG_MUSCLES.some(m => now[m] >= band.floor[m] && now[m] - (muscleShare(out.x)[m] ?? 0) * carries(out.ex, out.x) + (muscleShare(pick)[m] ?? 0) * 3 < band.floor[m])) continue
       ;(trace.volume_added ??= []).push(pick.name)
       swap(i, out.at, pick, `two full-body days ${short ? 'hold a row and a pulldown between them' : 'both row and pull down'}`)
