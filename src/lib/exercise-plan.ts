@@ -6214,8 +6214,8 @@ function balanceWeeklyStructure(
       if (i == null) break
       const now = weekLedger(days.map(loaded)), t = TRACKS[days[i].focus as TrackFocus]!, own = [...t.primary_patterns, ...t.secondary_patterns]
       const reach = BIG_MUSCLES.filter(m => band.floor[m] > 0), low = (list: readonly MuscleGroup[], to: number) => list.filter(m => now[m] < to).sort((a, b) => now[a] - now[b])
-      // (...and with both fed, the least trained of them all, short of the ceiling.)
-      const wants = [...low(reach, band.aim), ...low(SMALL, SMALL_MUSCLE_AIM), ...low([...reach, ...SMALL], band.ceiling * 0.8)]
+      // (...and with both fed, the least trained of them all but the calves, short of the ceiling.)
+      const wants = [...low(reach, band.aim), ...low(SMALL, SMALL_MUSCLE_AIM), ...low([...reach, 'biceps', 'triceps'], band.ceiling * 0.8)]
       const pushPullOk = (e: ExerciseEntry) => { const n = (ps: string[]) => days.reduce((a, d) => a + d.exercises.reduce((b, ex) => { const x = findEntry(ex.name); return b + (x && x.mechanics_tier !== 'primer' && ps.includes(x.movement_pattern) ? Math.max(3, ex.sets) : 0) }, 0), 0)
         const c = classifyForBalance(e.movement_pattern), push = n(['horizontal_push', 'vertical_push']), pull = n(['horizontal_pull', 'vertical_pull'])
         return c === 'push' ? push + 3 <= pull : c === 'pull' ? pull + 3 <= push * 1.5 : true }
