@@ -8694,8 +8694,8 @@ function computeDurationTopUp(
 
     const baseSets = day.exercises.map(setsAtBase)
     const weekSays = {
-      allows: (i: number) => { const share = entries[i] ? muscleShare(entries[i]!) : {}; return BIG_MUSCLES.every(m => !share[m] || weekSoFar[m] + share[m]! <= weekCeiling) },
-      took: (i: number) => { const share = entries[i] ? muscleShare(entries[i]!) : {}; for (const m of BIG_MUSCLES) weekSoFar[m] += share[m] ?? 0 },
+      allows: (i: number) => { const share = entries[i] ? muscleShare(entries[i]!) : {}; return (Object.keys(share) as MuscleGroup[]).every(m => weekSoFar[m] + share[m]! <= weekCeiling) },
+      took: (i: number) => { const share = entries[i] ? muscleShare(entries[i]!) : {}; for (const m of Object.keys(share) as MuscleGroup[]) weekSoFar[m] += share[m]! },
     }
 
     // LOW RECOVERY IS TOPPED UP TOO, to its own lower ceiling (Builder B4, 11 Dec 2026; the plan audit of 10 Dec,
