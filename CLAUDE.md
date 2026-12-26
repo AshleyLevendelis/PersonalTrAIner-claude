@@ -2100,6 +2100,12 @@ that has not happened. "I want it to give real coaching and real value."
   reads the pool of THE WEEK IT EDITS (`forWeek`) and ends in `healthDoseOnWeek`** (`test:edit-road-stops`). A move he ADDED
   himself stays through a health tick (`added_by_person`), never through an injury or pregnancy. A log proves only that exact
   move, with two sets of six or more in one session. `test:day-one-versions`
+- **The third review (25 Dec 2026; CSCS, the lead's)**: a STAND-IN IS NEVER ITSELF HELD BACK (`heldBackNow`), takes the kit he has before
+  a rucksack or band, and a weight before body weight; THE MAIN PLACE IS THE MAIN PLACE whatever stands in it (`in_main_place`, read by
+  `roleOf`), so a rebuild gives a stored main lift back: `test:old-plan-rebuild`, on frozen plans from before the wave. Six or seven
+  chosen days with two of them cardio squat and hinge twice a week (`splitBesideCardio`); cardio with nothing in the list for
+  it is an easy walk, never a refusal; a bare "push ups" is his plan's version and never proof of the floor one (`bare-` in the
+  set's client id); a move he added survives every rebuild. `test:third-review`, `test:nobody-worse` (224 people)
 - **A lighter week holds no hard cardio**; a runner's runs count as his conditioning, and one starting on walk-run gets no
   optional cardio on rest days; **seven chosen days are six and a rest day**, said on Exercise (`restDayForSeven`).
   `verify:seven-days`
