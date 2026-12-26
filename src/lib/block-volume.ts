@@ -147,7 +147,6 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
   }
   /** A muscle inside its band never pays for another one's cut (one person's chest had gone from eight sets to four). */
   const first = read()
-  const rowsWere = (globalThis as any).VOLDBG ? slots.map(s => s.day.slice(0, 2) + ' ' + s.name + ' ' + s.rows.map(r => r.sets).join('/')).join(', ') : ''
   /** ...nor loses more than a set and a half, or a seventh of its week, to a neighbour's cut while anything else can give. */
   const near = (w: number, i: number) => (first[w][i] > band.ceiling ? band.keep : Math.max(band.keep, first[w][i] - Math.max(1.5, first[w][i] * 0.15)))
   const bystanders = (keep: (m: BigMuscle, w: number) => number) => (before: number[][]) => ledgers.every((l, w) => BIG_MUSCLES.every((m, i) => l[m] >= Math.min(before[w][i], keep(m, w))))
@@ -266,9 +265,11 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
       // (A day still mostly of pairs may cost a muscle a set and a half on the way, never its floor.)
       const kept = bystanders((x, w) => { const was = first[w][BIG_MUSCLES.indexOf(x)]; return loose ? Math.max(band.floor[x], twos.length >= 4 && !oneDay ? 0 : Math.min(was, band.aim), was - Math.max(1.5, was * 0.15)) : Math.max(band.floor[x], near(w, BIG_MUSCLES.indexOf(x))) })
       const sets3 = sets === 3 ? takers.flatMap((a, i) => takers.slice(i + 1).flatMap((b, j) => takers.slice(i + j + 2).map(c => [a, b, c]))) : []
+      // (Nor the week's last four hinging sets, whatever a leg curl gives the hamstrings.)
+      const hinge = Math.min(4, ...patterns.map(t => t.hip_hinge ?? 0))
       const had = daySets(s), oneDay = !!group && daysOf([p], s) < 2
       const shared = [...sets3, ...takers.flatMap((a, i) => takers.slice(i + 1).map(b => [a, b])), ...(sets === 2 ? takers.map(a => [a]) : [])]
-      return shared.some(to => leave(s, to.map(t => [t, 1] as [Slot, number]), before => kept(before) && under(before) && daySets(s) >= Math.min(8, had)
+      return shared.some(to => leave(s, to.map(t => [t, 1] as [Slot, number]), before => kept(before) && under(before) && daySets(s) >= Math.min(8, had) && patterns.every(t => (t.hip_hinge ?? 0) >= hinge)
         // (Nor the muscle's own exercises more than that either: a triceps set that half trains the chest is no chest press.)
         && (!mine || !(mine in directFirst) || direct(mine) - s.rows[0].sets >= directFirst[mine] - Math.max(1.5, directFirst[mine] * 0.15))))
     })
@@ -292,10 +293,11 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
   // has the least, inside its ceiling. Never on low recovery.
   if (rules.minSeconds && !rules.neverGrow && !rules.neverAdd && !rules.setsOnly) for (const day of new Set(slots.map(s => s.day))) for (let guard = 0; guard < 12 && days(day).some(d => estimateRequiredDaySeconds(d) < rules.minSeconds!); guard++) {
     const own = (s: Slot) => Math.max(0, ...(Object.keys(s.share) as MuscleGroup[]).filter(m => s.share[m] === 1).map(most))
+    // (The day's main lift comes up to four first: no accessory may hold more sets than it.)
+    const leads = (s: Slot) => s.role === 'main' && isFirstMain(s) && !rules.leaveAlone?.has(s.name) && s.rows.every(r => r.sets < 4)
     const calm = (before: number[][]) => ledgers.every((l, w) => BIG_MUSCLES.every((x, i) => l[x] <= Math.max(band.ceiling, before[w][i])))
-    if (!slots.filter(s => s.day === day && own(s) > 0 && s.share.core !== 1 && own(s) + 1 <= band.ceiling && room(s)).sort((a, b) => own(a) - own(b)).some(s => attempt([[s, 1]], calm))) break
+    if (!slots.filter(s => s.day === day && own(s) > 0 && s.share.core !== 1 && own(s) + 1 <= band.ceiling && (room(s) || leads(s))).sort((a, b) => (leads(a) ? 0 : 1) - (leads(b) ? 0 : 1) || own(a) - own(b)).some(s => attempt([[s, 1]], calm))) break
   }
-  if ((globalThis as any).VOLDBG) console.info(JSON.stringify({ first: BIG_MUSCLES.map((m, i) => m + ' ' + first[0][i] + '>' + ledgers[0][m]), moves: out.moves, rowsWere }))
   out.short = BIG_MUSCLES.filter(m => least(m) < band.floor[m])
 
   // THE LIGHTER WEEK never holds more of an exercise than the loading weeks do, and loses what they lost.
