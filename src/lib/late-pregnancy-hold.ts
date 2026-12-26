@@ -296,3 +296,11 @@ export function holdLatePregnancyWeeks(
   }
   return mesocycle.map(w => byNumber.get(w.week_number) ?? w)
 }
+
+/** A block's weeks were settled again after they were read (block-volume.ts): what they are held to is what they ship with. */
+export function recountWeekSetsHeld(heldByLift: Map<string, number>, before: readonly number[], after: readonly number[]): void {
+  for (const key of [WEEK_SETS, ...Array.from({ length: WEEKS_KEPT }, (_, i) => WEEK_SETS + i)]) {
+    const v = heldByLift.get(key), i = v == null ? -1 : before.lastIndexOf(v)
+    if (i >= 0 && after[i] < v!) heldByLift.set(key, after[i])
+  }
+}
