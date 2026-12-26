@@ -32,6 +32,7 @@ const P: Record<string, any> = {
   pregEarly: person('pregEarly', '1101000', { ...F, age: 31, weight_kg: 66, height_cm: 168, health_conditions: ['pregnancy'], due_date: '2027-03-22', training_experience: 'intermediate' }),
   pregMid: person('pregMid', '1010100', { ...F, age: 30, weight_kg: 70, height_cm: 165, health_conditions: ['pregnancy'], due_date: '2027-02-22', training_experience: 'intermediate' }),
   pregLate: person('pregLate', '1001000', { ...F, age: 34, weight_kg: 76, height_cm: 166, health_conditions: ['pregnancy'], due_date: '2026-12-05', training_experience: 'novice', session_duration_preference: '30-45' }),
+  pregKit: person('pregKit', '1111010', { ...F, age: 38, weight_kg: 78, height_cm: 166, equipment_access: 'minimalist', health_conditions: ['pregnancy'], due_date: '2026-11-20', training_experience: 'intermediate' }),
 }
 
 let ran = 0, failures = 0
@@ -44,8 +45,8 @@ const none = (name: string, bad: unknown[]) => check(name, bad.length === 0, [ba
 const quiet = async (f: () => any): Promise<any> => { const w = console.warn, l = console.log; console.warn = () => {}; console.log = () => {}; try { return await f() } finally { console.warn = w; console.log = l } }
 
 void (async () => {
-  const [plan, seeded, db, load, edit, rebuild, adapt, limits, stops, press] = await Promise.all(
-    ['exercise-plan', 'seeded-random', 'exercise-db', 'load-prescription', 'mesocycle-edit', 'plan-invalidation', 'plan-adaptations', 'effective-constraints', 'swap-advice', 'first-block'].map(f => import(join(ROOT, 'src/lib', `${f}.ts`)).catch(() => ({})))) as any[] // (an older tree has no first-block.ts)
+  const [plan, seeded, db, load, edit, rebuild, adapt, limits, stops, press, time, hold] = await Promise.all(
+    ['exercise-plan', 'seeded-random', 'exercise-db', 'load-prescription', 'mesocycle-edit', 'plan-invalidation', 'plan-adaptations', 'effective-constraints', 'swap-advice', 'first-block', 'session-duration', 'late-pregnancy-hold'].map(f => import(join(ROOT, 'src/lib', `${f}.ts`)).catch(() => ({})))) as any[] // (an older tree has no first-block.ts)
   const entry = (n: string) => db.getExerciseEntry(n)
   const today = (w: number) => new Date(Date.parse(AT) + (w - 1) * 7 * 864e5).toISOString().slice(0, 10)
   const kept = new Map<string, any>()
@@ -160,6 +161,15 @@ void (async () => {
       } }
     none('no arm, shoulder or chest isolation before the day\'s first big lift', ahead)
     none('every day opens on the back\'s own drill', lost)
+    // The same rule for a sore shoulder, whose rebuild puts his rows where the fresh day had rear-delt work.
+    const after3: unknown[] = []
+    for (const who of ['lifter', 'advanced', 'older']) for (const s of SEEDS) { const { now } = await after(who, s, 6, 'injuries', { injuries: ['shoulders'] })
+      for (const w of now.slice(5)) for (const d of w.days) {
+        const list = rows([{ ...w, days: [d] }]), big = (r: Row) => /_compound$/.test(r.x.mechanics_tier) && /^(horizontal|vertical)_(push|pull)$/.test(r.x.movement_pattern)
+        const small = list.findIndex((r, i) => r.x.mechanics_tier === 'tier3_isolation' && list.slice(0, i).some(big))
+        if (small >= 0) after3.push(...list.slice(small + 1).filter(big).map(r => said(who, s, r)))
+      } }
+    none('...and after a sore shoulder no press or row waits behind small work', after3)
   }
 
   console.log('\n4. A sore back braces')
@@ -223,6 +233,8 @@ void (async () => {
     none('no belt by the calendar at 71', belts)
     none(`a belt is never more than his own bench or row says (${belted} read)`, over)
     check('...and a strong 29-year-old still has one', belted > 0)
+    const belt = (o: any) => load.prescribeAddedLoad(entry('Chest Dips'), { ...P.advanced, ...o }, { repRangeLabel: '6-8', phase: 'strength', isDeload: false })?.added_kg ?? 0
+    check('...until the bench he told us says he cannot carry it', belt({}) >= 10 && belt({ known_bench_kg: 50 }) === 0, [belt({}), belt({ known_bench_kg: 50 })])
   }
 
   console.log('\n7. Pregnancy: the weight, the sets and the swaps')
@@ -240,6 +252,19 @@ void (async () => {
     none('the deadlift never goes up from 28 weeks, whichever bar the block brings', up)
     none('no more sets from 28 weeks than the week before', more)
     none('ticking pregnant adds no sets to any week', tick)
+    const thin: unknown[] = [], short: unknown[] = [], GROUPS: [string, RegExp][] = [['chest', /^(horizontal_push|isolation_chest)$/], ['pull', /_pull$/], ['hinge', /^hip_hinge$/], ['squat', /^(knee_dominant|single_leg)$/]]
+    for (const s of SEEDS) for (const w of loading(await build('pregKit', s))) {
+      for (const [g, re] of GROUPS) { const n = rows([w], r => re.test(r.x.movement_pattern)).reduce((a, r) => a + r.e.sets, 0); if (n < 4) thin.push(`${s} w${w.week_number} ${g} ${n}`) }
+      for (const d of w.days) if (rows([{ ...w, days: [d] }]).length > 0 && time.estimateDaySeconds(d) < time.getSessionMinimumSeconds('45-60')) short.push(`${s} w${w.week_number} ${d.day} ${Math.round(time.estimateDaySeconds(d) / 60)}`)
+    }
+    none('...and a held week keeps four sets each of chest, pulling, hinging and squatting', thin)
+    none('...and every session still fills the time she asked for', short)
+    // (Built by hand, so the small moves can just give what is asked: the last four sets of a movement are not touched.)
+    const row = (name: string, n: number) => ({ name, sets: n, reps: '8-10' })
+    const cut = [{ day: 'Monday', exercises: [row('Incline Push-Ups', 4), row('Arnold Press', 3), row('Lateral Raises', 3), row('Dumbbell Tricep Kickback', 3), row('Side Plank', 3)] },
+      { day: 'Tuesday', exercises: [row('Kettlebell Deadlift', 4), row('Kneeling Band Lat Pulldown', 4), row('Seated Band Leg Curl', 3), row('Hammer Curls', 3)] }] as any[]
+    hold.capWeekSets?.(cut, 24)
+    check('...the small moves giving way first', cut.flatMap(d => d.exercises.map((e: any) => e.sets)).join(' ') === '4 2 2 2 2 4 4 2 2', cut.flatMap(d => d.exercises.map((e: any) => `${e.name} ${e.sets}`)))
     const offered = ['pregEarly', 'pregMid', 'pregLate'].flatMap(who => ['Deadlifts', 'Trap Bar Deadlift', 'Romanian Deadlifts', 'Hip Thrust'].flatMap(n => edit.getReplacementCandidates(n, P[who], []).map((c: any) => c.exercise.name)))
     check('no swing or good morning on her swap list, and hinges still are', offered.length > 20 && !offered.some(n => /Kettlebell Swing|^Good Mornings$/.test(n)), offered.filter(n => /Kettlebell Swing|^Good Mornings$/.test(n)))
     const swung: unknown[] = []
