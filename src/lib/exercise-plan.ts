@@ -1640,7 +1640,7 @@ export function barTooHeavyFor(entry: ExerciseEntry, profile: UserProfile, block
   // ...AND THE OVERHEAD PRESS AT ANY LEVEL (26 Dec 2026, the coaches' re-mark): a 47 kg novice pressed the empty bar for 9-11 beside
   // 4 kg dumbbells. Past beginner it is asked at eight ordinary reps, so only someone well under the bar is kept off it.
   const trained = (knownLevelOf(profile) ?? 'beginner') !== 'beginner'
-  if (trained && entry.movement_pattern !== 'vertical_push') return false
+  if (trained && (entry.movement_pattern !== 'vertical_push' || PIVOTED_BAR.has(entry.name))) return false
   const mode = loadingMode(entry)
   if ((mode !== 'barbell' && mode !== 'ez_bar') || !isExternallyLoaded(entry)) return false
   // A bar lift the app has no estimate for (a landmine rotation) can only be the bar itself: not a beginner's.

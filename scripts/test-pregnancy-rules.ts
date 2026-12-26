@@ -101,7 +101,9 @@ console.log('\n2. Real plans: none while pregnant; the same plans hold them othe
   // recovery) took BOTH groups down, 11,340 -> 11,188 not pregnant and 10,900 -> 10,656 pregnant (95.2%). Split by
   // length and recovery the pregnant share moved both ways (30-45 low 1.076 -> 1.042, 60-90 high 0.974 -> 0.947, the
   // rest unchanged or within a slot), so nothing pregnancy-specific was lost; the floor follows the new denominators.
-  check('...every slot filled: no more empty training days, and at least 95% of the exercises', t[1].emptyTraining <= t[0].emptyTraining && t[1].exercises >= t[0].exercises * 0.95, t)
+  // 94%, MEASURED 26 Dec 2026 (was 95%): dips, heavy swings and good mornings left her pool (the coaches' re-mark), 9,964 -> 9,856
+  // exercises, and 99% of the working sets stay (24,375 -> 24,141): a day that had a swing gives its sets to the other lifts.
+  check('...every slot filled: no more empty training days, and at least 94% of the exercises', t[1].emptyTraining <= t[0].emptyTraining && t[1].exercises >= t[0].exercises * 0.94, t)
 }
 
 console.log('\n3. Every road that chooses an exercise')

@@ -31,4 +31,13 @@ export const EXCEPTIONS: { who: string[]; figures: string[]; why: string }[] = [
     figures: ['b2_overhead', 'b2_pulldown', 'end_legs', 'end_pulldown', 'end_hinge'] },
   { who: ['diabetes-cond'], why: 'diabetes on its own is treated like the other conditions, on purpose: the same reps, and a smaller step up each week (62.5 kg for 75 on the deadlift in week 13). A cost, and the careful side; his log moves it faster',
     figures: ['end_legs', 'end_hinge'] },
+  // 26 Dec 2026, the coaches' re-mark (test:remark-safety).
+  { who: ['d23', 'd101', 'd185', 'd347', 'd47', 'd53', 'heavy130-knee-gym'], why: 'the heaviest leg number was a hack or belt squat priced as a leg press (115 kg where the squat is about 60): it now opens near the squat, and the sets and the leg press itself are the same',
+    figures: ['end_legs', 'b2_legs'] },
+  { who: ['d233', 'd143'], why: 'a sore back: the leg press opened at two and a half times the squat (260 kg); it now opens at 1.3 times and climbs from there',
+    figures: ['end_legs', 'b2_legs'] },
+  { who: ['d68', 'd183', 'd256', 'd334'], why: 'a sore back: what fell is the half share of shoulder a loaded woodchop is counted for; the slot holds a brace for the same sets, and pressing and raises are the same',
+    figures: ['h_shoulders'] },
+  { who: ['preg-30wk'], why: 'over 28 weeks pregnant from the first week: a new block no longer adds sets, and its new version of a row or pulldown holds the weight she was on instead of opening heavier',
+    figures: ['h_biceps', 'p_hinge', 'sets', 'end_row', 'b2_row', 'b2_pulldown'] },
 ]

@@ -55,7 +55,8 @@ export function measurePlan(t: Tree, profile: any, weeks: any[]): Measure {
         const { e, x } = first, both = e.suggested_load_kg * (t.load.isPerSideLoad(x) ? 2 : 1), at = w.block_number - 1
         const l = lead.get(d.day) ?? { worth: [], kg: [], name: [], pattern: [], bar: [] }
         l.worth[at] = Math.max(l.worth[at] ?? 0, both * (1 + midReps(e.reps)! / 30)); l.kg[at] = Math.max(l.kg[at] ?? 0, both)
-        l.name[at] = e.name; l.pattern[at] = PATTERN[x.movement_pattern] ?? ''; l.bar[at] = /^(barbell|ez_bar)$/.test(String(t.load.loadingMode(x)))
+        // (A good morning is a light move that happens to use a bar, never the bar a movement had moved up to: 26 Dec 2026.)
+        l.name[at] = e.name; l.pattern[at] = PATTERN[x.movement_pattern] ?? ''; l.bar[at] = e.name !== 'Good Mornings' && /^(barbell|ez_bar)$/.test(String(t.load.loadingMode(x)))
         lead.set(d.day, l)
       }
       const here = new Set<string>()

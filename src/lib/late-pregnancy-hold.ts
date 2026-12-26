@@ -17,12 +17,12 @@ export const weekSets = (days: readonly WorkoutDay[], findEntry: (name: string) 
 
 /**
  * THE WEEK HOLDS NO MORE SETS THAN `most`, in place: one set at a time off the row with the most, small moves and trunk work before
- * the lifts and the day's main lift last. Never under two, and no exercise leaves the week.
+ * the lifts and the day's main lift last. Never under two (one for a small move in a lighter week), and no exercise leaves the week.
  */
-export function capWeekSets(days: WorkoutDay[], most: number, writable: (day: WorkoutDay) => boolean = () => true, findEntry: (name: string) => ExerciseEntry | undefined = getExerciseEntry): void {
+export function capWeekSets(days: WorkoutDay[], most: number, writable: (day: WorkoutDay) => boolean = () => true, findEntry: (name: string) => ExerciseEntry | undefined = getExerciseEntry, lighterWeek = false): void {
   const rank = (e: Exercise) => (e.tier === 'tier_1_primary' || e.in_main_place ? 2 : findEntry(e.name)?.mechanics_tier === 'tier3_isolation' ? 0 : 1)
   for (let over = weekSets(days, findEntry) - most; over > 0; over--) {
-    const rows = days.filter(writable).flatMap(d => d.exercises).filter(e => setsOf(e, findEntry) > 2)
+    const rows = days.filter(writable).flatMap(d => d.exercises).filter(e => setsOf(e, findEntry) > (lighterWeek && rank(e) === 0 ? 1 : 2))
       .sort((a, b) => b.sets - a.sets || rank(a) - rank(b))
     const row = rows.find(e => e.sets > 3) ?? rows.sort((a, b) => rank(a) - rank(b) || b.sets - a.sets)[0]
     if (!row) return

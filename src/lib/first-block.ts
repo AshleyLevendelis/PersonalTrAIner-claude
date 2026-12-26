@@ -86,7 +86,7 @@ const PULL_UP = new Set(['Pull-Ups', 'Chin-Ups', 'Pull-Up Negatives'])
 
 /** Every move a road may hold back for level or size, so his log can say he does it (plan-edit-context.ts readTrainingHistory). */
 export const HELD_BACK_MOVES: readonly string[] = [...new Set([...PUSH_LADDER.slice(1), 'Push-Ups (Fists)', 'Plyo Push-Ups', ...HARD_PRESS, ...LUNGE, ...ONE_LEG, ...WHOLE_BODY, ...PULL_UP,
-  'Barbell Squats', 'Barbell Bench Press', 'Barbell Rows', 'Romanian Deadlifts', 'Trap Bar Deadlift', 'Overhead Press'])]
+  'Barbell Squats', 'Barbell Bench Press', 'Barbell Rows', 'Romanian Deadlifts', 'Trap Bar Deadlift', 'Overhead Press', 'Push Press', 'Smith Machine Shoulder Press'])]
 
 /** The one-rep press, as a share of body weight, behind about ten good push-ups, and behind about five good dips (CSCS). */
 const PLYO_PRESS = 0.75, DIP_PRESS = 0.8

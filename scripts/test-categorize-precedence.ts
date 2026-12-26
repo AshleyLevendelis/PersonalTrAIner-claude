@@ -320,7 +320,8 @@ console.log('\n5. Kettlebell swings are a weight that exists')
 
   // The barbell lifts that share the old bucket must NOT have moved — this is
   // why swings got their own category instead of a smaller shared multiplier.
-  for (const [name, expect] of [['Good Mornings', 82.5], ['Hip Thrust', 82.5]] as [string, number][]) {
+  // (42.5 since 26 Dec 2026, was 82.5: a good morning takes 0.52 of this bucket's price, its own share, not the swing's change.)
+  for (const [name, expect] of [['Good Mornings', 42.5], ['Hip Thrust', 82.5]] as [string, number][]) {
     const ex = getExerciseEntry(name)
     if (!ex) { check(`${name} exists`, false); continue }
     const l = prescribeLoad(ex, profileFor({ gender: 'male', training_experience: 'advanced', weight_kg: 85 }), { sets: 3, reps: '10-12', intensity: 'RPE 7-8' } as unknown as Parameters<typeof prescribeLoad>[2])

@@ -419,7 +419,7 @@ export async function keepHisLifts(
       const was = w.week_number >= opts.liveWeek ? saved.find(x => x.week_number === w.week_number) : undefined
       if (!was || !!was.is_deload !== !!w.is_deload || weekSets(w.days) <= weekSets(was.days)) continue
       const days = w.days.map(d => ({ ...d, exercises: d.exercises.map(e => ({ ...e })) }))
-      capWeekSets(days, weekSets(was.days), d => regenerated(w.week_number, d.day))
+      capWeekSets(days, weekSets(was.days), d => regenerated(w.week_number, d.day), undefined, !!w.is_deload)
       capped[i] = { ...w, days }
     }
   }

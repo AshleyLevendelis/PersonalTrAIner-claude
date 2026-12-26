@@ -1031,6 +1031,7 @@
     "test:edit-road-stops": "npx tsx scripts/test-edit-road-stops.ts",
     "test:old-plan-rebuild": "npx tsx scripts/test-old-plan-rebuild.ts",
     "test:third-review": "npx tsx scripts/test-third-review.ts",
+    "test:remark-safety": "npx tsx scripts/test-remark-safety.ts",
     "test:hard-days": "tsx scripts/test-hard-days.ts",
     "test:class-day-heavy": "tsx scripts/test-class-day-heavy.ts",
     "verify:class-day-heavy": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/class-day-heavy.mjs",
