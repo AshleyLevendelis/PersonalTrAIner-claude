@@ -35,7 +35,8 @@ function heaviest(week: MesocycleWeek | undefined): Map<string, Exercise> {
   return out
 }
 
-function lowerTo(e: Exercise, kg: number): Exercise | null {
+/** The row at `kg` or the plate under it, its per-set weights by the same share; null where that is no lighter. */
+export function lowerTo(e: Exercise, kg: number): Exercise | null {
   const entry = getExerciseEntry(e.name)
   if (!entry || e.suggested_load_kg == null) return null
   const mode = loadingMode(entry), step = plateStepKg(mode)

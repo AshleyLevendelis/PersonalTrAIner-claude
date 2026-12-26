@@ -33,7 +33,7 @@ import { planDayDate } from './plan-guard'
  * in every week, hard cardio in loading weeks only, seven chosen days as six. Not a SAFETY_FIX_VERSIONS version: those carry
  * a weight on the same exercise, and this one changes which exercises. 9 (26 Dec 2026, the coaches' re-mark): first weights for hack
  * and belt squats and good mornings, a sore back's trunk work, dips, belts, the overhead press for someone under the bar, and
- * the pregnancy holds. An offer too, for the same reason.
+ * the pregnancy holds. An offer too, but for the first weights that were too heavy, which reach him on their own (SAFETY_FIX_VERSIONS).
  */
 export const PLAN_ENGINE_VERSION = 9
 
@@ -48,8 +48,10 @@ export const PLAN_ENGINE_VERSION = 9
  * MARK A VERSION HERE IN THE SAME CHANGE THAT BUMPS PLAN_ENGINE_VERSION FOR A SAFETY FIX.
  *   6 (21 Dec 2026, Builder D1): the testing week's first-session weights (a self-reported Advanced priced as
  *     Intermediate; the ramp's target the testing week's price), after his live report of an implied max of 2.5x body weight.
+ *   9 (26 Dec 2026, the coaches' re-mark): the hack squat, belt squat, good morning and weight belt nobody had lifted, printed at
+ *     up to three times the squat. Those four alone; everything else 9 changed stays the offer.
  */
-export const SAFETY_FIX_VERSIONS: readonly number[] = [6]
+export const SAFETY_FIX_VERSIONS: readonly number[] = [6, 9]
 
 /**
  * WHAT A SILENT SAFETY FIX MAY CARRY (the lead's decision, 21 Dec 2026, CSCS and his "nothing changes silently"): only the
@@ -65,11 +67,14 @@ export const SAFETY_FIX_VERSIONS: readonly number[] = [6]
  *     moved up to carry on a rebuild) and re-prices the deloads, so carrying every week put a deload at 44% of the week
  *     before it. The later weeks are provisional until the testing week is logged, which re-prices them from what he
  *     lifted; the unverified first-session weight is the part that could hurt him.
+ *   9: every week ahead, but `only` those lifts and only where the figure is the old guess (repriced-lifts.ts): the same trap is met
+ *     block by block, a deload coming down by the share its loading weeks did (plan-update.ts carryRepriced). THE SENTENCE IS
+ *     PROPOSED, NOT YET HIS: this version must not reach `main` before he approves it.
  */
-export const SAFETY_FIX_REACH: Readonly<Record<number, { weeks: 'testing_week' | 'all'; setsAndReps: boolean; line: string }>> = {
+export const SAFETY_FIX_REACH: Readonly<Record<number, { weeks: 'testing_week' | 'all'; setsAndReps: boolean; only?: 'repriced'; line: string }>> = {
   6: { weeks: 'testing_week', setsAndReps: false, line: 'Your first-session weights were made lighter to keep you safe.' },
+  9: { weeks: 'all', setsAndReps: false, only: 'repriced', line: 'Your hack squat, belt squat, good morning and weight-belt weights were made lighter to keep you safe.' },
 }
-
 /** The versions treated as safety fixes: SAFETY_FIX_VERSIONS, or a browser driver's own list (its offer section needs none). */
 function safetyFixVersions(): readonly number[] {
   const t = (globalThis as { __safetyFixVersionsForTest?: unknown }).__safetyFixVersionsForTest
@@ -176,6 +181,10 @@ function safetyFixChecked(profileId: string | undefined, version: number, planCr
 export function rememberSafetyChecked(profileId: string | undefined, version: number, planCreatedAt: string | undefined): void {
   try { localStorage.setItem(safetyCheckedKey(profileId), `${version}|${planCreatedAt ?? ''}`) } catch { /* tried again next open */ }
 }
+
+/** Was this one version undone, or already dealt with for this plan, on this phone? A plan missing two takes only the one it has not had. */
+export const safetyFixSettled = (profileId: string | undefined, version: number, planCreatedAt: string | undefined): boolean =>
+  safetyFixUndone(profileId, version) || safetyFixChecked(profileId, version, planCreatedAt)
 
 /** What an Apply left, so its Undo can put back exactly the plan before it, and only while the plan is as it left it. */
 export interface PlanUpdateLanding {

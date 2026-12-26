@@ -2,6 +2,17 @@
 
 Newest first. One line each.
 
+- [ ] **VERSION 9 REACHES SAVED PLANS ON ITS OWN (26 DEC 2026), on `claude/silent-weight-fix`. MUST NOT MERGE UNTIL ASHLEY APPROVES THE SENTENCE.** Under his 21 Dec ruling "Apply
+  safety fixes silently". Proposed: "Your hack squat, belt squat, good morning and weight-belt weights were made lighter to keep you safe.", naming only the
+  kinds that changed ("Your belt squat weights were made lighter to keep you safe."). No migration, no function deploy.
+  - **What it does**: those four kinds, in every week ahead, only ever lighter, only where the figure is the old guess and today's rebuilt plan still holds the same exercise in that block. No exercise,
+    order, set, rep or other weight moves; never a day trained, a weight he set, one forecast from his log, or one his sets stand behind (over what he has lifted, it stops at what he lifted).
+  - **6's trap met** (carrying the rebuild's own deload price put a deload at 44% of the week before): a deload comes down by the share its loading weeks did, or stops at the empty bar.
+  - **A plan missing 6 as well** gets both in one save, each in its own reach, and is told only what moved; one he undid is not brought back by the other. Undo puts back exactly the plan before.
+  - **MEASURED**, 63 saved plans at weeks 1, 6 and 8: 78 of 189 get a lighter weight, nothing heavier, no deload out of step.
+  - **LEFT**: a good morning in a block where today's plan has given the slot to another exercise (two of three draws of a 55 kg woman with only a bar, 32.5 kg) stays until she taps Update, by the same-exercise rule; dumbbells held
+    on a step-up are not a belt and stay too.
+  - **CHECKED**: `test:safety-fix` 59 checks (20 new); 14 deliberate breaks, all caught, three after a check that binds was added. `verify:plan-update` passes.
 - [ ] **THE RE-MARK'S SAFETY LIST, THE FINAL REVIEW'S LIST (26 DEC 2026), on `claude/plans-safety-prices`. NOT merged.** No blocker found; six faults
   reproduced on its own scripts and fixed. CSCS decisions mine under the delegation. No migration, no new sentence. Where the entries below disagree, this is right.
   - **A log that would not load read as "nothing logged"**, so Update printed a hack squat he had done at 170 kg at 87.5. A rebuild now refuses with the words it

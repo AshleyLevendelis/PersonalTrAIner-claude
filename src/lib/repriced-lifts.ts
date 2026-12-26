@@ -23,12 +23,17 @@ export function withVersions(names: readonly string[]): string[] {
  */
 export const weightReadLifts = (): string[] => withVersions([...REPRICED, ...EXERCISE_DATABASE.filter(e => e.accepts_added_load).map(e => e.name)])
 
+/** Which of the corrected lifts this is (a machine version or near-copy is its parent's), or null. */
+export function repricedName(entry: Pick<ExerciseEntry, 'name' | 'parent'>): string | null {
+  return REPRICED.find(n => n === entry.name || n === entry.parent) ?? null
+}
+
 /** His sets came within a tenth of it. */
 const proven = (profile: UserProfile, name: string, kg: number) => provenKgOf(profile, name) >= kg * 0.9
 
 /** Is `kg` on this lift an old guess: over what today's plan could print him at these reps, with no set of his behind it? */
 export function oldGuess(entry: ExerciseEntry, profile: UserProfile, kg: number | null | undefined, row?: Pick<Exercise, 'reps' | 'intensity' | 'weight_set_by_user'>): boolean {
-  if (kg == null || kg <= 0 || row?.weight_set_by_user || !REPRICED.some(n => n === entry.name || n === entry.parent)) return false
+  if (kg == null || kg <= 0 || row?.weight_set_by_user || !repricedName(entry)) return false
   const now = prescribeLoad(entry, profile, { targetRpeLabel: row?.intensity || 'RPE 8', repRangeLabel: row?.reps || '8-10' }).starting_weight_kg
   return now != null && kg > now * (1 + printedBackstopShare(profile)) + plateStepKg(loadingMode(entry)) && !proven(profile, entry.name, kg)
 }
