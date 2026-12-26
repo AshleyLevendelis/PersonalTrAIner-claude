@@ -110,7 +110,8 @@ export function heldStandIns(t: Tree, profile: any, base: any[], weeks: any[]): 
   if (!t.plan.heldBackNow) return []
   const on = new Map(base.map((d: any) => [d.day, new Set(d.exercises.map((e: any) => e.name))]))
   return weeks[0].days.flatMap((d: any) => d.exercises.map((e: any) => e.name).filter((n: string) => { const x = t.db.getExerciseEntry(n)
-    return x && !/Push-Ups/.test(n) && !on.get(d.day)?.has(n) && t.plan.heldBackNow(x, { ...profile, plan_week: { block: 0, late: false } }) }))
+    // (One end of a landmine or T-bar bar is on the floor: half the weight, the one stand-in for a bar row she may have.)
+    return x && !/Push-Ups|Landmine Row|T-Bar Rows/.test(n) && !on.get(d.day)?.has(n) && t.plan.heldBackNow(x, { ...profile, plan_week: { block: 0, late: false } }) }))
 }
 export function measurePerson(t: Tree, id: string, profile: any, seeds: readonly string[] = seedsFor(id)): Measure | null {
   const all: Measure[] = []

@@ -1705,7 +1705,8 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
   const pool = getConstrainedPool(profile, exclusions, { block: blockIndex })
   const anyStyle = getConstrainedPool(profile, exclusions, { block: blockIndex, skipStyle: true })
   // (The rungs his joints and bans allow, whatever his level: on a sore elbow the wall is out and the worktop is not.)
-  const rungsAllowed = new Set([...anyStyle, ...getConstrainedPool(profile, exclusions, { template: true, skipStyle: true })].map(e => e.name))
+  const wholePool = getConstrainedPool(profile, exclusions, { template: true, skipStyle: true })
+  const rungsAllowed = new Set([...anyStyle, ...wholePool].map(e => e.name))
   const kindOf = (e: ExerciseEntry) => (e.mechanics_tier === 'primer' || e.mechanics_tier === 'cardio' ? e.mechanics_tier : 'work')
   const canDo = (e: ExerciseEntry) => !heldBack(e, profile, blockIndex, flagged)
   const kitPeers = anyStyle.filter(canDo), qualityKit = EQUIPMENT_QUALITY_TIERS.has(equipmentTierFor(profile) ?? 'full_gym')
@@ -1754,6 +1755,12 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
     const fresh = entry.movement_pattern === 'single_leg' ? (l: readonly ExerciseEntry[]) => l.filter(c => !week.has(c.name)) : (l: readonly ExerciseEntry[]) => l
     const weighted = loaded ? best(fresh(withWeight(pool)), same) ?? best(fresh(withWeight(anyStyle)), same) : undefined
     if (weighted) return weighted
+    // ...and a held-back bar row goes to one of those rows before any row with no weight (26 Dec 2026): women with a bar and nothing
+    // else had a towel row for sixteen weeks on one split and a landmine row on another.
+    if (loaded && entry.movement_pattern === 'horizontal_pull' && !PIVOTED_BAR.has(name)) {
+      const pivoted = wholePool.find(c => PIVOTED_BAR.has(c.name) && c.movement_pattern === 'horizontal_pull' && !others.includes(c.name) && !tooHardYet(profile, c, blockIndex))
+      if (pivoted) return pivoted.name
+    }
     // One end of a landmine or T-bar bar is on the floor, so the hands hold about half of it: with no lighter weight to give,
     // it stays, rather than a towel row. A squat or a hinge on the bar stays too, as the pool keeps it (stageFirstBlockFilter): an
     // air squat is not a squat's work.
@@ -9266,15 +9273,19 @@ export function beginnerWorkingSets(day: WorkoutDay): number {
 
 export function capBeginnerSets(day: WorkoutDay, protectedNames: ReadonlySet<string> = new Set(), maxSets: number = BEGINNER_MAX_WORKING_SETS, setsOnly = false,
   /** The week's push and pull sets on the OTHER days: a pull the week's balance needs goes last, a press first (C18). */
-  balanceElsewhere: { push: number; pull: number; chest?: number } | null = null): WorkoutDay {
+  balanceElsewhere: { push: number; pull: number; chest?: number; legs?: { squat: number; hinge: number } } | null = null): WorkoutDay {
   let exercises = day.exercises
   const PUSH = ['horizontal_push', 'vertical_push'], PULL = ['horizontal_pull', 'vertical_pull']
   const onDay = (ps: string[]) => exercises.reduce((n, ex) => { const x = findEntry(ex.name); return n + (x && x.mechanics_tier !== 'primer' && ps.includes(x.movement_pattern) && !(ps === PUSH && x.name === LAST_PUSH) ? ex.sets : 0) }, 0)
   // (The chest squeeze is no reason to keep a row over a hinge set, so it is not weighed as pushing here.)
-  // 0 = goes first, 2 = goes last: a press while the week pushes more than it pulls; a pull whose loss would leave the
+  // 0 = goes first, 2 = goes last (3 after even those): a press while the week pushes more than it pulls; a pull whose loss would leave the
   // week pushing more than it pulls (the band is pull at least equal to push, up to 1.5x).
   const balanceRank = (e: ExerciseEntry, sets: number) => {
     if (!balanceElsewhere) return 1
+    // A PUSH PUT INTO A WEEK THAT HAD NONE (sore wrists, 26 Dec 2026) never costs the last four sets of squatting or of hinging:
+    // a 138 kg beginner's whole lower body had gone from 4 and 4 sets to 2 and 2 while his pulling went up.
+    const group = LEG_PATTERNS.has(e.movement_pattern) ? 'squat' as const : e.movement_pattern === 'hip_hinge' ? 'hinge' as const : null
+    if (group && balanceElsewhere.legs && balanceElsewhere.legs[group] + onDay(group === 'squat' ? [...LEG_PATTERNS] : ['hip_hinge']) - sets < 4) return 3
     const push = balanceElsewhere.push + onDay(PUSH), pull = balanceElsewhere.pull + onDay(PULL)
     if (PUSH.includes(e.movement_pattern) && push > pull) return 0
     if (PULL.includes(e.movement_pattern) && push > pull - sets) return 2
@@ -11759,12 +11770,14 @@ export function generateMesocycle(
           // day's row the last thing to give, and the deadlift gave its sets instead. So the cap weighs the week without it,
           // and the squeeze then keeps no more sets than the week pulls (two at least).
           const setsOn = (d: WorkoutDay, ps: string[], squeeze = false) => d.exercises.reduce((n, ex) => { const x = findEntry(ex.name); return n + (x && x.mechanics_tier !== 'primer' && ps.includes(x.movement_pattern) && (squeeze || x.name !== LAST_PUSH) ? ex.sets : 0) }, 0)
+          const lonePush = days.some(d => d.exercises.some(ex => ex.name === LAST_PUSH || (FIST_LADDER as readonly string[]).includes(ex.name)))
           if (cap != null) for (let i = 0; i < days.length; i++) if (days[i].exercises.length > 0) {
             const others = days.filter((_, j) => j !== i)
             days[i] = capBeginnerSets(days[i], blockRequired, cap, false, {
               push: others.reduce((n, d) => n + setsOn(d, ['horizontal_push', 'vertical_push']), 0),
               pull: others.reduce((n, d) => n + setsOn(d, ['horizontal_pull', 'vertical_pull']), 0),
-              chest: others.reduce((n, d) => n + setsOn(d, ['horizontal_push', 'isolation_chest'], true), 0) })
+              chest: others.reduce((n, d) => n + setsOn(d, ['horizontal_push', 'isolation_chest'], true), 0),
+              ...(lonePush ? { legs: { squat: others.reduce((n, d) => n + setsOn(d, [...LEG_PATTERNS]), 0), hinge: others.reduce((n, d) => n + setsOn(d, ['hip_hinge']), 0) } } : {}) })
           }
           if (cap != null) for (const d of days) d.exercises = d.exercises.map(ex => {
             const pulls = days.reduce((n, o) => n + setsOn(o, ['horizontal_pull', 'vertical_pull']), 0)

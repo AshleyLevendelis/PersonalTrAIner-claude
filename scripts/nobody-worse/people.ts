@@ -87,6 +87,9 @@ export const THIRD: Invented[] = [
   base('r279', { age: 32, height_cm: 184, weight_kg: 127, activity_level: 'active', conditioning_preference: 'avoid', fitness_goal: 'conditioning', equipment_access: 'minimalist', ...only('kettlebell', 'bands'), training_style: 'combat', injuries: ['shoulders', 'elbows'], session_duration_preference: '90+', ...on('0101000') }),
   base('seven-cardio2-man', { training_experience: 'intermediate', conditioning_preference: 'love', cardio_days_per_week: 2, session_duration_preference: '60-90', days: 7 }), base('six-cardio2', f(68, 168, { training_experience: 'novice', conditioning_preference: 'love', cardio_days_per_week: 2, fitness_goal: 'fat_loss', equipment_access: 'home_gym', days: 6 })),
   base('bar-f55', f(55, 162, BAR)), base('bar-f62', f(62, 165, BAR)), base('bar-f75', f(75, 165, { ...BAR, days: 4 })), base('bar-f100', f(100, 165, BAR)), base('bar-m66', { ...BAR, age: 45, weight_kg: 66, height_cm: 174, fitness_goal: 'fat_loss', days: 4 }), base('bar-m80', { ...BAR }),
+  // 26 Dec 2026, the last review: a bodybuilding week whose only row is the bar's, and sore wrists with bands, whose new push-ups took the leg work.
+  base('bar-f67-bb', f(67, 164, { ...BAR, age: 54, training_style: 'bodybuilding' })),
+  base('r53', { age: 63, height_cm: 169, weight_kg: 138, equipment_access: 'minimalist', ...only('bands'), fitness_goal: 'conditioning', training_style: 'bodybuilding', recovery_capacity: 'high', conditioning_preference: 'love', cardio_days_per_week: 1, injuries: ['wrists'], session_duration_preference: '60-90', ...on('1001010') }),
 ]
 export const PEOPLE: Invented[] = [...REVIEWED.map(drawn), ...SPREAD.map(drawn), ...SEVEN.map(drawn), ...NAMED, ...THIRD]
 export const SEEDS = ['a', 'b', 'c']

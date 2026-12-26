@@ -45,7 +45,7 @@ void (async () => {
     for (const id of ['r178', 'bar-f55', 'bar-f62', 'bar-m66']) for (const s of SEEDS) {
       const { base, plan } = both(who(id), s)
       for (const d of plan[0].days) for (const { e, x } of work(d)) {
-        if (!base.find(b => b.day === d.day)!.exercises.some(o => o.name === e.name) && !/Push-Ups/.test(e.name) && heldBackNow(x, { ...who(id), plan_week: { block: 0, late: false } })) swapped.push(`${id} ${e.name}`)
+        if (!base.find(b => b.day === d.day)!.exercises.some(o => o.name === e.name) && !/Push-Ups|Landmine Row|T-Bar Rows/.test(e.name) && heldBackNow(x, { ...who(id), plan_week: { block: 0, late: false } })) swapped.push(`${id} ${e.name}`)
         if (x.movement_pattern === 'vertical_push') presses.push(e.name)
         if (x.movement_pattern === 'horizontal_pull' && base.find(b => b.day === d.day)!.exercises.some(o => /Landmine Row|T-Bar Rows/.test(o.name))) rows.push(e.name)
         if (x.movement_pattern === 'knee_dominant') squats.push(e.name)
@@ -54,6 +54,13 @@ void (async () => {
     check('with a bar and nothing else, no move is swapped for one that is held back too', swapped.length === 0, [...new Set(swapped)])
     check('...the landmine press stays, never a strict press with the same bar', presses.includes('Landmine Press') && !presses.includes('Overhead Press'), [...new Set(presses)])
     check('...and the bar rows and squats stay: no towel row, no air squat in their place', rows.length > 0 && !rows.includes('Towel Row') && squats.includes('Barbell Squats') && !squats.includes('Air Squat'), [[...new Set(rows)], [...new Set(squats)]])
+    {
+      // The split whose only row is the bar's: a landmine or T-bar row in every block, never a towel (26 Dec 2026).
+      const names = SEEDS.map(s => build(who('bar-f67-bb'), s).filter(w => !w.is_deload).flatMap(w => w.days.flatMap(d => work(d).filter(({ x }) => x.movement_pattern === 'horizontal_pull').map(({ e }) => e.name))))
+      check('a woman with a bar and one row a week keeps a weight on it in all four blocks', names.every(l => l.length >= 12 && l.every(n => /Landmine Row|T-Bar Rows|Barbell Rows/.test(n))), [...new Set(names.flat())])
+      const legs = SEEDS.map(s => build(who('r53'), s).filter(w => !w.is_deload).map(w => ['hip_hinge', 'legs', 'horizontal_push'].map(p => w.days.reduce((n, d) => n + work(d).filter(({ x }) => (p === 'legs' ? /knee_dominant|single_leg/.test(x.movement_pattern) : x.movement_pattern === p)).reduce((a, { e }) => a + e.sets, 0), 0))))
+      check('sore wrists: the push-ups on the fists leave three sets or more of hinging and of squatting', legs.every(l => l.every(([h, k, u]) => h >= 3 && k >= 3 && u >= 4)), legs.flat().filter(([h, k, u]) => h < 3 || k < 3 || u < 4).slice(0, 4))
+    }
     const packs: string[] = [], pressed: string[] = []
     for (const access of ['full_gym', 'home_gym'] as const) for (const goal of ['hypertrophy', 'functional'] as const) for (const s of SEEDS) for (const days of [3, 4]) {
       const p = person({ equipment_access: access, fitness_goal: goal, training_days: daysOf(days) }), { base, plan } = both(p, s), pool = getConstrainedPool(p, [])

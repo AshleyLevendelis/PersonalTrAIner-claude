@@ -36,7 +36,14 @@ Newest first. One line each.
     quarters of a week that now holds a rest day); eleven beginners whose dumbbell lunge waits a block or two with no weighted one-leg move
     in the kit; diabetes takes the same smaller step as the other conditions, on purpose. Two reasons in the second round were untrue and are replaced.
   - **RE-ANCHORED**: `test:session-kind` (no cardio left is a walk, not a refusal); the persona audit's "same movement twice" allows two heights of a push-up.
-  - **OPEN**: a barbell-only beginner still benches as push-ups, and her bar row can be a towel row, for the first block; an exercise-list interval is not
+  - **THE LAST REVIEW (26 DEC 2026)** read 150 new people and updated 60 stored plans, and found two groups left. *Women who own a bar and nothing
+    else* lost their only loaded row to a towel row for all sixteen weeks (not one block, as this entry had said) on a split whose row was
+    the bar's: a held-back bar row now goes to the landmine or T-bar row, half the bar in the hands, before any row with no weight. That is the one
+    stand-in the app's estimate still calls heavy. *Sore wrists*: the push-ups on the fists were paid for by the week's only squat and hinge (a 138 kg beginner,
+    4 and 4 sets to 2 and 2); the last four sets of each now go last, and he keeps 3 and 3 with six sets of chest he never had.
+    CSCS BASIS: a loaded pull is the one thing that kit can give a back; and legs are the largest muscles, so new chest work comes out of small
+    ones first. Two people join the gate, two checks join `test:third-review`; three deliberate breaks, all caught.
+  - **OPEN**: a barbell-only beginner still benches as push-ups, for a lighter woman in every block; an exercise-list interval is not
     counted in the gate's cardio minutes; a second push-up on a day can be one version above what he can do, at low reps (as decided before).
   - **Checks**: new `test:old-plan-rebuild` (21) and `test:third-review` (50); `test:nobody-worse` gains cardio minutes, loaded sets, the second
     block's weight and "no stand-in held back" on 13 more people (224 compared, about 80 seconds). 41 deliberate breaks: 36 caught at first, 40 after five checks were

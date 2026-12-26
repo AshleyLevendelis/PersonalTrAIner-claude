@@ -13,6 +13,8 @@ export const EXCEPTIONS: { who: string[]; figures: string[]; why: string }[] = [
     figures: ['h_shoulders'] },
   { who: ['d13', 'd217', 'd115'], why: 'sore wrists or shoulders and a week with no chest work at all before; it now has 6 to 8 sets of it, in the same time, and the overhead, arm and squat work that was over its floor gave the room',
     figures: ['h_biceps', 'p_overhead', 'd_overhead', 'm_quads', 'p_legs'] },
+  { who: ['r53'], why: 'sore wrists and no chest work before: six or seven sets of it now, inside the same 18-set day, and it cost one set of hinging and one of squatting, never more',
+    figures: ['p_hinge'] },
   { who: ['d216', 'r178'], why: '120 and 105 kg: the shoulder work inside floor push-ups, full pike push-ups and shoulder taps she cannot do yet is gone; direct pressing sets are the same',
     figures: ['h_shoulders'] },
   { who: ['d216', 'heavy125-bb5', 'heavy140-bb5', 'd252'], why: '120 to 140 kg with no kit: chair dips are held back like the floor push-up, and nothing else there is a triceps move, so the triceps are trained by an extra push-up he can do',
