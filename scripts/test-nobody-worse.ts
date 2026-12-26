@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { PEOPLE } from './nobody-worse/people'
 import { LIFTS, type Measure } from './nobody-worse/measure'
 import { EXCEPTIONS } from './nobody-worse/exceptions'
+import { volumeBand } from '../src/lib/weekly-volume'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 let ran = 0, failures = 0
@@ -33,7 +34,26 @@ const lower = (was: number, now: number, least = 1.5, share = 0.15) => was - now
 const VOLUME = ['m_chest', 'm_back', 'm_quads', 'm_hams', 'h_shoulders', 'h_triceps', 'h_glutes', 'h_biceps', 'p_push', 'p_overhead', 'p_row', 'p_pulldown', 'p_hinge', 'p_legs']
 const HINGE_FLOOR = 4
 
-export function compare(was: Measure, now: Measure): Fault[] {
+/**
+ * A FALL FROM TOO MUCH IS NOT A LOSS (26 Dec 2026, wave 2; the lead's ruling, docs/plans/weekly-volume-owner.md 3.8): fewer sets for a
+ * muscle that was over its weekly ceiling before (weekly-volume.ts) and still holds eight now, or ten where muscle is the
+ * goal with the time for it. Never a list of people and never a moved baseline: whatever this still names is a real loss.
+ */
+const FED_BY: Record<string, string[]> = { m_chest: ['chest'], m_back: ['back'], m_quads: ['quads'], m_hams: ['hams'], h_shoulders: ['shoulders'], h_glutes: ['glutes'],
+  p_push: ['chest'], p_overhead: ['shoulders'], p_row: ['back'], p_pulldown: ['back'], p_hinge: ['hams', 'glutes'], p_legs: ['quads', 'glutes'],
+  loaded_push: ['chest'], loaded_overhead: ['shoulders'], loaded_row: ['back'], loaded_pulldown: ['back'], loaded_hinge: ['hams', 'glutes'], loaded_legs: ['quads', 'glutes'] }
+const BIG = ['chest', 'back', 'quads', 'hams', 'glutes', 'shoulders']
+type Limits = { ceiling: number; keep: number }
+const hadTooMuch = (was: Measure, now: Measure, m: string, b: Limits) => (was[`h_${m}`] ?? 0) > b.ceiling && (now[`h_${m}`] ?? 0) >= b.keep
+const excused = (f: Fault, was: Measure, now: Measure, b: Limits): boolean => {
+  if (f.figure === 'sets') return f.was - f.now <= BIG.filter(m => hadTooMuch(was, now, m, b)).reduce((n, m) => n + Math.max(0, (was[`h_${m}`] ?? 0) - (now[`h_${m}`] ?? 0)), 0) + 0.05
+  return (FED_BY[f.figure] ?? []).some(m => hadTooMuch(was, now, m, b))
+}
+
+export function compare(was: Measure, now: Measure, limits: Limits = { ceiling: Infinity, keep: 8 }): Fault[] {
+  return faults(was, now).filter(f => !excused(f, was, now, limits))
+}
+function faults(was: Measure, now: Measure): Fault[] {
   const out: Fault[] = [], at = (m: Measure, k: string) => m[k] ?? 0
   const fault = (figure: string, a: number, b: number) => out.push({ figure, was: a, now: b, said: `${figure} ${a} > ${b}` })
   for (const k of VOLUME) if (lower(at(was, k), at(now, k))) fault(k, at(was, k), at(now, k))
@@ -86,6 +106,14 @@ void (async () => {
     check('a week cut on purpose is caught on every figure, and the same week is not', ['p_row', 'm_chest', 'p_hinge', 'fell', 'thinnest', 'over', 'idle', 'stuck', 'end_legs', 'b2_legs', 'loaded_row', 'cardio', 'held', 'days', 'sets'].every(k => said.includes(k)) && compare(m, m).length === 0, said)
   }
 
+  {
+    const m = baseline['db-beg']!, b = { ceiling: 20, keep: 8 }, fat = { ...m, m_chest: 30, h_chest: 34, sets: 80 }
+    const said = (now: Measure, was: Measure = fat) => compare(was, now, b).map(f => f.figure).filter(k => ['m_chest', 'sets', 'm_back'].includes(k)).join()
+    check('sixteen chest sets where there were thirty-four is no loss, and nor is the week they came off', said({ ...fat, m_chest: 14, h_chest: 16, sets: 64 }) === '', said({ ...fat, m_chest: 14, h_chest: 16, sets: 64 }))
+    check('...but seven is, and a muscle that was not over its ceiling is never excused', said({ ...fat, m_chest: 6, h_chest: 7 }).includes('m_chest') && said({ ...fat, m_back: 1, h_back: 1 }).includes('m_back') && said({ ...fat, m_chest: 9, h_chest: 10 }, { ...fat, h_chest: 19 }).includes('m_chest'))
+    check('...and a week that lost more sets than the muscles had over is still named', said({ ...fat, m_chest: 14, h_chest: 16, sets: 55 }).includes('sets'))
+  }
+
   console.log('\n2. Person by person')
   const worse: string[] = [], used = new Set<string>()
   let compared = 0
@@ -93,7 +121,8 @@ void (async () => {
     const was = baseline[p.id], is = now[p.id]
     if (!was || !is) continue
     compared++
-    const left = compare(was, is).filter(f => {
+    const band = volumeBand(p.profile, Math.round(is.days), new Set())
+    const left = compare(was, is, { ceiling: band.ceiling, keep: band.keep }).filter(f => {
       // An exception covers a fall of up to half, and never a rise in days stuck, over time or idle.
       const e = EXCEPTIONS.find(x => x.who.includes(p.id) && x.figures.includes(f.figure) && f.now >= f.was / 2 && !(f.now > f.was))
       if (e) used.add(`${p.id}|${f.figure}`)

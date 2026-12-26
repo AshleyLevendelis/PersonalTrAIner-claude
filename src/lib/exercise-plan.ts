@@ -5942,7 +5942,10 @@ function balanceWeeklyStructure(
         && !dayFamilies(i).has(getMovementFamily(e)) && !days[i].exercises.some(ex => ex.name === e.name)
         && days.reduce((n, d) => n + (d.exercises.some(ex => ex.name === e.name) ? 1 : 0), 0) < WEEKLY_APPEARANCE_CAP
       // A day its track allows; only a week of three days or fewer puts small work (an isolation lift) on any other.
-      const pickFor = (i: number, anyDay: boolean) => anyDay ? pool.find(e => suits(i, e) && e.mechanics_tier === 'tier3_isolation')
+      // The day whose own work it is comes first: a hinge goes on a leg or pulling day before a pressing one.
+      const ownDay = (i: number, e: ExerciseEntry) => { const t = TRACKS[days[i].focus as TrackFocus]!; return [...t.primary_patterns, ...t.secondary_patterns].includes(e.movement_pattern) }
+      const pickFor = (i: number, how: 'own' | 'allowed' | 'any') => how === 'any' ? pool.find(e => suits(i, e) && e.mechanics_tier === 'tier3_isolation')
+        : how === 'own' ? pool.find(e => suits(i, e) && ownDay(i, e) && !weeklyUsed.has(e.name)) ?? pool.find(e => suits(i, e) && ownDay(i, e))
         : pool.find(e => suits(i, e) && !dayForbidden(i).has(e.movement_pattern) && !weeklyUsed.has(e.name)) ?? pool.find(e => suits(i, e) && !dayForbidden(i).has(e.movement_pattern))
       const byNeed = [...lifting].sort((a, b) => (trains(a) ? 1 : 0) - (trains(b) ? 1 : 0) || estimateDaySeconds(days[a]) - estimateDaySeconds(days[b]))
       const pushPull = (rows: { x: ExerciseEntry; sets: number }[]) => { const n = (c: BalancePattern) => rows.filter(r => classifyForBalance(r.x.movement_pattern) === c).reduce((a, r) => a + r.sets, 0); return n('push') > n('pull') * 1.5 }
@@ -5972,7 +5975,7 @@ function balanceWeeklyStructure(
         return false
       }
       let placed: ExerciseEntry | undefined
-      for (const anyDay of lifting.length <= 3 ? [false, true] : [false]) for (const how of [swapHere, addHere]) for (const i of byNeed) { if (placed) break; const pick = pickFor(i, anyDay); if (pick && how(i, pick)) placed = pick }
+      for (const where of lifting.length <= 3 ? ['own', 'allowed', 'any'] as const : ['own', 'allowed'] as const) for (const how of [swapHere, addHere]) for (const i of byNeed) { if (placed) break; const pick = pickFor(i, where); if (pick && how(i, pick)) placed = pick }
       if (placed) { protectedNames.add(placed.name); if (week()[m] < band.floor[m]) tried.delete(m) }
     }
   }
