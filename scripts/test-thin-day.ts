@@ -48,7 +48,8 @@ const TOOK = 'the day reached its exercise count and was still ten minutes short
 const BALANCE_SEEN = new Set(['horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull', 'knee_dominant', 'single_leg', 'hip_hinge'])
 const entryOf = (name: string): ExerciseEntry | undefined => getExerciseEntry(name)
 const isPrep = (name: string) => entryOf(name)?.mechanics_tier === 'primer'
-const workingSets = (d: WorkoutDay, without: string[] = []) => d.exercises.reduce((n, e) => n + (isPrep(e.name) || without.includes(e.name) ? 0 : e.sets), 0)
+// (Not what the later spare-time step adds, wave 2: that is asked about the day's clock, not its sets.)
+const workingSets = (d: WorkoutDay, without: string[] = []) => d.exercises.reduce((n, e) => n + (isPrep(e.name) || (e as { spare_work?: boolean }).spare_work || without.includes(e.name) ? 0 : e.sets), 0)
 
 const combo = (c: Partial<Combination>): Combination => ({
   equipment: 'bodyweight', injuries: [], duration: '30-45', style: 'bodybuilding', experience: 'beginner',

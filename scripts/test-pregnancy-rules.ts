@@ -325,7 +325,8 @@ console.log('\n12. The pregnancy audit, 22 Nov 2026 (his "A, and build fixes 2 a
     const w1 = m[0], count = (w: typeof w1, pat: string) => w.days.reduce((n, d) => n + d.exercises.filter(e => pattern(e.name) === pat).length, 0)
     for (const w of m.filter(x => !x.is_deload && (pregnancyWeeksOn(dueIn(24), weekDate(x.week_number)) ?? 0) >= 28)) {
       if (count(w, 'horizontal_pull') < count(w1, 'horizontal_pull')) rowsShort++
-      if (count(w, 'isolation_calf') < count(w1, 'isolation_calf')) calfShort++
+      // (A calf raise that went in only for spare time may go where a later block's rests leave none: 26 Dec 2026. The week keeps one.)
+      if (count(w, 'isolation_calf') < Math.min(1, count(w1, 'isolation_calf'))) calfShort++
     }
     for (const w of m) for (const d of w.days) for (const e of d.exercises) if (NEAR.test(e.name) && (pregnancyWeeksOn(dueIn(24), weekDate(w.week_number)) ?? 0) < 28) earlyNear++
   }

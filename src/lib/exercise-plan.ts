@@ -5587,7 +5587,9 @@ function balanceWeeklyStructure(
       e.mechanics_tier !== 'tier1_compound' && e.mechanics_tier !== 'primer' &&
       !usedFamilies!.has(getMovementFamily(e)) &&
       !forbidden!.has(e.movement_pattern)
-    const replacement = slot ? (pool.find(e => eligible(e) && !weeklyUsed.has(e.name)) ?? pool.find(eligible)) : null
+    // (One he can put weight on first: a kettlebell press, not pike push-ups.)
+    const usual = slot ? (pool.find(e => eligible(e) && !weeklyUsed.has(e.name)) ?? pool.find(eligible)) : null
+    const replacement = usual && !isExternallyLoaded(usual) ? pool.find(e => eligible(e) && !weeklyUsed.has(e.name) && isExternallyLoaded(e)) ?? usual : usual
 
     if (slot && replacement) {
       swap(slot.dayIdx, slot.exIdx, replacement, `weekly pattern coverage missing '${missing}'`)
@@ -7597,7 +7599,7 @@ let buildingRecoveryReference = false
  * high EFFECTIVELY, whatever made this one low (a stated low, or a hard sport's notch), with its sports kept on the schedule
  * but out of the notch, so a notch-made low and a stated low are weighed against the same week.
  */
-export function highRecoveryWeekSets(profile: UserProfile, exclusions: string[]): number {
+function highRecoveryWeekSets(profile: UserProfile, exclusions: string[]): number {
   const saved = randomSource
   buildingRecoveryReference = true
   try { randomSource = seededRngFromKey('low-recovery-reference'); return loadingWeekVolume(generateExercisePlan(recoveryReferenceProfile(profile), exclusions).plan, profile) }
@@ -9215,11 +9217,13 @@ export function settleWeeksVolume(
   const loading = weeks.filter(w => !w.is_deload), length = profile.session_duration_preference || '45-60'
   if (loading.length === 0) return null
   const pool = getConstrainedPool(profile, exclusions, { block: Math.max(0, (weeks[0].block_number ?? 1) - 1) })
+  const flagged = getFlaggedJoints(profile.injuries ?? [])
   const settled = settleBlockVolume(weeks, {
     neverAdd: false, ...opts,
     band: volumeBand(profile, liftingDayCount(loading[0].days), directMuscles(pool)),
     maxSeconds: getSessionMaximumSeconds(length), setCap: sessionSetCap(profile, profile.training_experience || 'novice') ?? Infinity,
     neverGrow: effectiveRecoveryCapacity(profile) === 'low', threes: length !== '20-30', minSeconds: length !== '20-30' ? getSessionMinimumSeconds(length) : undefined, takeOff: Math.max(...[(ex: Exercise) => Math.max(0, ex.week_over ?? 0), (ex: Exercise) => (ex.week_over === -1 ? ex.sets : 0)].map(f => loading[0].days.reduce((n, d) => n + d.exercises.reduce((a, ex) => a + f(ex), 0), 0))),
+    keeps: entry => isIndicatedFor(entry, flagged) || (flagged.has('lower_back') && entry.movement_pattern === 'core'),
     roleOf: (ex, entry) => slotRole(ex, entry) ?? 'conditioning', roleFloor: getRoleSetFloor, roleCeiling: r => getRoleSetCeiling(r, false), workingSets: beginnerWorkingSets,
     dayKeepsItsWork: (day, without) => { const left = day.exercises.filter(e => e !== without).map(e => findEntry(e.name)).filter((e): e is ExerciseEntry => !!e)
       const lost = findEntry(without.name)

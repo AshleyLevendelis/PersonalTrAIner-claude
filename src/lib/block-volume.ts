@@ -39,6 +39,8 @@ export interface VolumeRules {
   mayWrite?: (week: MesocycleWeek, day: WorkoutDay) => boolean
   /** An edit road moves sets only: no exercise leaves. */
   setsOnly?: boolean
+  /** Work his injuries put there (a rehab drill, a sore back's bracing): never the one to go. */
+  keeps?: (entry: ExerciseEntry) => boolean
   roleOf: (ex: Exercise, entry: ExerciseEntry) => VolumeRole
   roleFloor: (role: VolumeRole) => number
   roleCeiling: (role: VolumeRole) => number
@@ -120,8 +122,8 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     return false
   }
   /** The week's heaviest work for a movement is never the one to go: dropping it left a lighter version carrying the pattern to the end of the plan. */
-  const heaviest = (s: Slot) => { const at = (o: Slot) => Math.max(...o.rows.map(r => (r.suggested_load_kg ?? 0) * (isPerSideLoad(o.entry) ? 2 : 1) * (1 + (parseInt(r.reps) || 0) / 30))), mine = at(s)
-    return mine > 0 && s.entry.mechanics_tier !== 'tier3_isolation' && slots.every(o => o === s || planeOf(o) !== planeOf(s) || at(o) < mine) }
+  const heaviest = (s: Slot) => { if (rules.keeps?.(s.entry)) return true; const at = (o: Slot) => Math.max(...o.rows.map(r => (r.suggested_load_kg ?? 0) * (isPerSideLoad(o.entry) ? 2 : 1) * (1 + (parseInt(r.reps) || 0) / 30))), mine = at(s)
+    return mine > 0 && (s.entry.mechanics_tier !== 'tier3_isolation' || [...PUSH, ...PULL].includes(s.entry.movement_pattern)) && slots.every(o => o === s || planeOf(o) !== planeOf(s) || at(o) < mine) }
   /** Work with a weight in it comes before the floor version for a spare set, and after it for a cut. */
   const loaded = (s: Slot) => (s.rows.some(r => r.suggested_load_kg) ? 1 : 0)
   const planeOf = (s: Slot) => (s.entry.movement_pattern === 'single_leg' ? 'knee_dominant' : s.entry.movement_pattern)
@@ -246,8 +248,11 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     const under = (before: number[][]) => ledgers.every((l, w) => l.core <= Math.max(band.ceiling, coreWas[w]) && BIG_MUSCLES.every((x, i) => l[x] <= Math.max(band.ceiling, before[w][i])))
     const grows = (s: Slot) => s.role === 'main' || s.rows[0].sets < mainMost(s.day)
     if (!rules.neverGrow && twos.some(s => grows(s) && attempt([[s, 1]], under))) continue
-    if (lead && twos[0] === lead && here.filter(s => s !== lead && s.rows[0].sets > 2 && canGive(s)).sort((a, b) => b.rows[0].sets - a.rows[0].sets || own(b) - own(a))
-      .some(s => attempt([[lead, 1], [s, -1]], before => under(before) && bystanders(x => Math.max(band.floor[x], band.aim))(before)))) continue
+    // (...and so does the week's only squat, hinge, press or pull, from another exercise of its day.)
+    const short = twos.find(s => s === lead || only(s))
+    if (short && here.filter(s => s !== short && !only(s) && s.rows[0].sets > 2 && canGive(s)).sort((a, b) => b.rows[0].sets - a.rows[0].sets || own(b) - own(a))
+      .some(s => attempt([[short, 1], [s, -1]], before => under(before) && bystanders((x, w) => Math.max(band.floor[x], near(w, BIG_MUSCLES.indexOf(x))))(before)
+        && (Object.keys(s.share) as MuscleGroup[]).every(m => s.share[m] !== 1 || !(m in directFirst) || direct(m) >= directFirst[m] - Math.max(1.5, directFirst[m] * 0.15))))) continue
     if (rules.setsOnly || twos.length < 2 || here.length <= (rules.neverGrow ? 3 : 4)) break
     const daysOf = (ps: string[], without?: Slot) => new Set(slots.filter(o => o !== without && ps.includes(o.entry.movement_pattern)).map(o => o.day)).size
     const goes = (loose: boolean) => [...here].sort((a, b) => a.rows[0].sets - b.rows[0].sets || (a.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) - (b.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) || loaded(a) - loaded(b) || own(b) - own(a) || slots.indexOf(b) - slots.indexOf(a)).find(s => {
