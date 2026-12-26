@@ -5981,13 +5981,15 @@ function balanceWeeklyStructure(
       const rows = rowsNow(), sets = (g: MuscleGroup, without?: Exercise) => rows.reduce((n, t) => n + (t.ex === without ? 0 : (muscleShare(t.x)[g] ?? 0) * carries(t.ex, t.x)), 0)
       if (sets(m) <= band.ceiling) break
       const onDay = (i: number) => rows.filter(t => t.i === i).reduce((n, t) => n + (muscleShare(t.x)[m] ?? 0) * carries(t.ex, t.x), 0)
-      const out = rows.filter(t => muscleShare(t.x)[m] === 1 && slotRole(t.ex, t.x) !== 'main' && slotRole(t.ex, t.x) !== 'conditioning' && t.x.mechanics_tier !== 'tier1_compound' && !protectedNames.has(t.ex.name) && !t.ex.superset_label
+      // (Never a movement's heaviest work of the week while a lighter version of it stays: three loaded hinges had gone for a bodyweight one.)
+      const worth = (t: { ex: Exercise; x: ExerciseEntry }) => (t.ex.suggested_load_kg ?? 0) * (isPerSideLoad(t.x) ? 2 : 1)
+      const out = rows.filter(t => muscleShare(t.x)[m]! > 0 && (m === 'core' || classifyForCoverage(t.x.movement_pattern) == null || worth(t) === 0 || rows.some(o => o.ex !== t.ex && planeOf(o.x) === planeOf(t.x) && worth(o) >= worth(t))) && slotRole(t.ex, t.x) !== 'main' && slotRole(t.ex, t.x) !== 'conditioning' && t.x.mechanics_tier !== 'tier1_compound' && !protectedNames.has(t.ex.name) && !t.ex.superset_label
         && rows.filter(o => o.i === t.i).length > 4 && keepsPlane(rows, t)
         && (m !== 'core' || (t.x.movement_pattern === 'core' && new Set(rows.filter(o => o.ex !== t.ex && o.x.movement_pattern === 'core').map(o => o.i)).size >= 2))
         && rows.some(o => o.ex !== t.ex && muscleShare(o.x)[m] === 1)
         && BIG_MUSCLES.every(o => o === m || !muscleShare(t.x)[o] || sets(o, t.ex) >= Math.min(sets(o), band.keep))
         && [dayHoldsDefiningWork, legDayHolds].every(holds => holds(days[t.i].focus, rows.filter(o => o.i === t.i && o.ex !== t.ex).map(o => o.x))))
-        .sort((a, b) => (b.x.mechanics_tier === 'tier3_isolation' ? 1 : 0) - (a.x.mechanics_tier === 'tier3_isolation' ? 1 : 0) || (isExternallyLoaded(a.x) ? 1 : 0) - (isExternallyLoaded(b.x) ? 1 : 0) || onDay(b.i) - onDay(a.i) || b.at - a.at)[0]
+        .sort((a, b) => muscleShare(b.x)[m]! - muscleShare(a.x)[m]! || (b.x.mechanics_tier === 'tier3_isolation' ? 1 : 0) - (a.x.mechanics_tier === 'tier3_isolation' ? 1 : 0) || (isExternallyLoaded(a.x) ? 1 : 0) - (isExternallyLoaded(b.x) ? 1 : 0) || onDay(b.i) - onDay(a.i) || b.at - a.at)[0]
       if (!out) break
       trace.structure_adjusted.push({ exercise: out.ex.name, stage: 'structure', reason: `${m} had ${sets(m)} sets in the week, past its ${band.ceiling}: dropped "${out.ex.name}" from ${days[out.i].day}` })
       days[out.i].exercises = days[out.i].exercises.filter(ex => ex !== out.ex)
