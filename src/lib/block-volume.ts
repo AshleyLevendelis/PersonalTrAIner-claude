@@ -277,6 +277,17 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     slots = slots.filter(s => s !== gone)
   }
 
+  // PUSHING COMES BACK LEVEL WITH PULLING where a short chest or shoulder was fed past it: a row or a pulldown takes a set, beside the
+  // week's work where there is room, else in place of a press set or a set of small work, no muscle going under its floor.
+  if (!rules.neverAdd) for (let guard = 0; guard < 8 && patterns.some(t => sum(t, PULL) > 0 && sum(t, PUSH) > sum(t, PULL)); guard++) {
+    const closer = () => { const was = patterns.map(t => sum(t, PUSH) - sum(t, PULL)), shape = outOf(); return () => patterns.every((t, i) => sum(t, PUSH) - sum(t, PULL) < was[i]) && outOf().every((v, i) => v[1] <= shape[i][1]) }
+    const fine = (before: number[][]) => ledgers.every((l, w) => BIG_MUSCLES.every((x, i) => l[x] <= Math.max(band.ceiling, before[w][i]) && l[x] >= Math.min(before[w][i], Math.max(band.floor[x], x === 'back' ? 0 : 4)))) && (!rules.neverGrow || total.every((n, w) => n <= start[w]))
+    const pulls = slots.filter(s => PULL.includes(s.entry.movement_pattern) && (room(s) || (s.role === 'main' && !s.ramp && s.rows[0].sets < 4))).sort((a, b) => a.rows[0].sets - b.rows[0].sets)
+    const gives = slots.filter(s => canGive(s) && !PULL.includes(s.entry.movement_pattern)).sort((a, b) => (PUSH.includes(a.entry.movement_pattern) ? 0 : 1) - (PUSH.includes(b.entry.movement_pattern) ? 0 : 1) || b.rows[0].sets - a.rows[0].sets)
+    if (!pulls.some(s => attempt([[s, 1]], fine, closer)) && !pulls.some(s => gives.some(g => attempt([[s, 1], [g, -1]], fine, closer)))
+      && !gives.some(g => PUSH.includes(g.entry.movement_pattern) && attempt([[g, -1]], before => fine(before) && ledgers.every(l => l.chest >= band.aim || !g.share.chest), closer))) break
+  }
+
   // 5. A DAY STILL SHORT OF THE TIME HE SET ASIDE takes a fourth set before it takes optional mobility: the exercise whose own muscle
   // has the least, inside its ceiling. Never on low recovery.
   if (rules.minSeconds && !rules.neverGrow && !rules.neverAdd && !rules.setsOnly) for (const day of new Set(slots.map(s => s.day))) for (let guard = 0; guard < 12 && days(day).some(d => estimateRequiredDaySeconds(d) < rules.minSeconds!); guard++) {
