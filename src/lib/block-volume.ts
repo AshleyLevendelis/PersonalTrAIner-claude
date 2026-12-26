@@ -232,12 +232,18 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
   if (rules.threes && !rules.neverAdd) for (const day of new Set(slots.map(s => s.day))) for (let guard = 0; guard < 12; guard++) {
     const here = slots.filter(s => s.day === day), ds = days(day)
     const own = (s: Slot) => Math.max(0, ...(Object.keys(s.share) as MuscleGroup[]).filter(m => s.share[m] === 1).map(most))
-    const twos = here.filter(s => s.role !== 'conditioning' && !s.ramp && !rules.leaveAlone?.has(s.name) && s.rows.every(r => r.sets === 2)).sort((a, b) => (a.role === 'main' ? 0 : 1) - (b.role === 'main' ? 0 : 1) || loaded(b) - loaded(a) || own(a) - own(b))
+    // (The day's main lift, or the compound that opens a day without one.)
+    const lead = here.find(s => s.role === 'main') ?? here.find(s => /compound/.test(s.entry.mechanics_tier) && s.entry.movement_pattern !== 'carry')
+    const pair = (s: Slot) => s.role !== 'conditioning' && !s.ramp && !rules.leaveAlone?.has(s.name) && s.rows.every(r => r.sets === 2)
+    const first3 = (s: Slot) => (s === lead ? 0 : s.role === 'main' ? 1 : 2)
+    const twos = here.filter(pair).sort((a, b) => first3(a) - first3(b) || loaded(b) - loaded(a) || own(a) - own(b))
     if (twos.length === 0) break
     const coreWas = ledgers.map(l => l.core)
     const under = (before: number[][]) => ledgers.every((l, w) => l.core <= Math.max(band.ceiling, coreWas[w]) && BIG_MUSCLES.every((x, i) => l[x] <= Math.max(band.ceiling, before[w][i])))
-    const grows = (s: Slot) => s.role === 'main' || s.rows[0].sets < mainMost(day)
+    const grows = (s: Slot) => s.role === 'main' || s.rows[0].sets < mainMost(s.day)
     if (!rules.neverGrow && twos.some(s => grows(s) && attempt([[s, 1]], under))) continue
+    if (lead && twos[0] === lead && here.filter(s => s !== lead && s.rows[0].sets > 2 && canGive(s)).sort((a, b) => b.rows[0].sets - a.rows[0].sets || own(b) - own(a))
+      .some(s => attempt([[lead, 1], [s, -1]], before => under(before) && bystanders(x => Math.max(band.floor[x], band.aim))(before)))) continue
     if (rules.setsOnly || twos.length < 2 || here.length <= (rules.neverGrow ? 3 : 4)) break
     const daysOf = (ps: string[], without?: Slot) => new Set(slots.filter(o => o !== without && ps.includes(o.entry.movement_pattern)).map(o => o.day)).size
     const goes = (loose: boolean) => [...here].sort((a, b) => a.rows[0].sets - b.rows[0].sets || (a.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) - (b.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) || loaded(a) - loaded(b) || own(b) - own(a) || slots.indexOf(b) - slots.indexOf(a)).find(s => {
@@ -250,12 +256,14 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
       if (group && daysOf([p], s) < (loose && twos.length >= 5 ? 1 : Math.min(2, daysOf([p])))) return false
       if (group && daysOf(group, s) < Math.min(2, daysOf(group))) return false
       if (ds.some((d, i) => !rules.dayKeepsItsWork(d, s.rows[i]))) return false
-      const takers = twos.filter(o => o !== s && grows(o)).sort((a, b) => (mine ? (b.share[mine] ?? 0) - (a.share[mine] ?? 0) : 0) || loaded(b) - loaded(a))
-      // (A day still mostly of pairs may cost a muscle a set and a half on the way, never below its aim.)
-      const kept = bystanders((x, w) => { const was = first[w][BIG_MUSCLES.indexOf(x)]; return loose ? Math.max(band.floor[x], Math.min(was, band.aim), was - Math.max(1.5, was * 0.15)) : Math.max(band.floor[x], near(w, BIG_MUSCLES.indexOf(x))) })
+      // (Its muscle's pair on another day may take one too, so the muscle keeps its week.)
+      const takers = [...twos, ...slots.filter(o => o.day !== day && !!mine && o.share[mine] === 1 && pair(o))].filter(o => o !== s && grows(o)).slice(0, 8).sort((a, b) => (mine ? (b.share[mine] ?? 0) - (a.share[mine] ?? 0) : 0) || loaded(b) - loaded(a))
+      // (A day still mostly of pairs may cost a muscle a set and a half on the way, never its floor.)
+      const kept = bystanders((x, w) => { const was = first[w][BIG_MUSCLES.indexOf(x)]; return loose ? Math.max(band.floor[x], twos.length >= 4 ? 0 : Math.min(was, band.aim), was - Math.max(1.5, was * 0.15)) : Math.max(band.floor[x], near(w, BIG_MUSCLES.indexOf(x))) })
       const sets3 = sets === 3 ? takers.flatMap((a, i) => takers.slice(i + 1).flatMap((b, j) => takers.slice(i + j + 2).map(c => [a, b, c]))) : []
+      const had = daySets(s)
       const shared = [...sets3, ...takers.flatMap((a, i) => takers.slice(i + 1).map(b => [a, b])), ...(sets === 2 ? takers.map(a => [a]) : [])]
-      return shared.some(to => leave(s, to.map(t => [t, 1] as [Slot, number]), before => kept(before) && under(before)))
+      return shared.some(to => leave(s, to.map(t => [t, 1] as [Slot, number]), before => kept(before) && under(before) && daySets(s) >= Math.min(8, had)))
     })
     const gone = goes(false) ?? (twos.length >= 3 ? goes(true) : undefined)
     if (!gone) break
