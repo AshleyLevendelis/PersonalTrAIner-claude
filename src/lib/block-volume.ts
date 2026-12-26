@@ -217,7 +217,6 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
       if (!lift(m, 1, false)) done.add(m)
     }
   }
-  if ((globalThis as any).VOLDBG) console.info(JSON.stringify({ first: first[0], now: read()[0], m: out.moves }))
   out.short = BIG_MUSCLES.filter(m => least(m) < band.floor[m])
 
   // THE LIGHTER WEEK never holds more of an exercise than the loading weeks do, and loses what they lost.
