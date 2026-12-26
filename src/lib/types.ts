@@ -169,6 +169,12 @@ export interface UserProfile {
   enjoyed_training?: string[] | null
   /** NOT A COLUMN: the plan week the running ladder starts, worked out by a rebuild from the plan it replaces (running.ts runningStartWeek). Absent means week 1. */
   running_start_week?: number
+  /** NOT A COLUMN: how many of the last weeks hold training or cardio he logged, worked out by a rebuild (training-base.ts). Absent is not known. */
+  training_base_weeks?: number
+  /** NOT A COLUMN: the plan block (0 = the first) an edit is for, and whether late pregnancy's exercise rules hold in it (edit-week.ts forWeek). Absent: the first block. */
+  plan_week?: { block: number; late: boolean }
+  /** NOT A COLUMN: bodyweight moves he has logged for real (training-base.ts provenMovesOf). Absent is not known. */
+  proven_moves?: readonly string[]
   /** How much he is happy to repeat meals (slice 4e): 'variety' (default) | 'some' | 'same'. Column `meal_variety`, migration 20261113140000, not run. */
   meal_variety?: 'variety' | 'some' | 'same' | null
   /** The starter tier (slice 4b): false hides calories and macros on Nutrition and Home. Column `show_numbers`, same migration. Absent reads as true. */
@@ -350,7 +356,7 @@ export type FatigueCost = 'low' | 'moderate' | 'high'
 export type MesocycleMovementPattern = 'push' | 'pull' | 'hinge' | 'squat' | 'carry' | 'rotation' | 'isolation'
 
 /** Why a stand-in took his lift's place (Exercise.stands_in_for). */
-export type StandInReason = 'pregnancy' | 'injury' | 'kit' | 'ban'
+export type StandInReason = 'pregnancy' | 'injury' | 'kit' | 'ban' | 'health'
 
 export interface Exercise {
   id?: string
@@ -495,6 +501,10 @@ export interface Exercise {
    * the lift she had swapped out). Only a swap writes it; generation never does.
    */
   swapped_for?: string
+  /** He put this exercise on the session himself (session-edit.ts), so a health tick advises about it and never takes it off (hisOwnPick). */
+  added_by_person?: boolean
+  /** An easier version in the main lift's place on day one (exercise-plan.ts slotRole): it keeps the main lift's sets. Generation only. */
+  in_main_place?: true
   /**
    * A STAND-IN'S PROVENANCE (the lead's ruling K3, 11 Dec 2026): this lift took the place of HIS lift `name` because a hard
    * stop ruled that one out (`reason`: her pregnancy weeks, an injury or ease-off, his kit, his never-again list). On

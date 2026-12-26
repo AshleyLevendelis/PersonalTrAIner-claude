@@ -16,7 +16,7 @@
 import { useEffect, useState } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { banBlastRadius, banConfirmLines, type BanOutcome } from '@/lib/screen-ban'
+import { banBlastRadius, banConfirmLines, type BanOutcome, type LostWork } from '@/lib/screen-ban'
 import type { MesocycleWeek } from '@/lib/types'
 import type { DayGuard } from '@/lib/plan-guard'
 
@@ -24,6 +24,7 @@ export function BanExerciseSheet({
   exerciseName,
   mesocycle,
   loadGuard,
+  loses,
   onConfirm,
   onClose,
 }: {
@@ -32,6 +33,8 @@ export function BanExerciseSheet({
   mesocycle: MesocycleWeek[]
   /** Which sessions are already trained (they keep it). The ban itself loads the same guard. */
   loadGuard: (exerciseName: string) => Promise<DayGuard>
+  /** The work a week would lose for good (banLoses), or null. */
+  loses?: (exerciseName: string, guard: DayGuard | null) => LostWork | null
   onConfirm: (exerciseName: string) => Promise<BanOutcome | void> | void
   onClose: () => void
 }) {
@@ -51,8 +54,8 @@ export function BanExerciseSheet({
     // Counted with the trained-day guard, so "N sessions get rebuilt" is the
     // number the ban will change (M35). While it loads, Ban waits.
     loadGuard(exerciseName)
-      .then(guard => { if (live) setLines(banConfirmLines(banBlastRadius(mesocycle, exerciseName, guard))) })
-      .catch(() => { if (live) setLines(banConfirmLines(banBlastRadius(mesocycle, exerciseName, null))) })
+      .then(guard => { if (live) setLines(banConfirmLines(banBlastRadius(mesocycle, exerciseName, guard), loses?.(exerciseName, guard))) })
+      .catch(() => { if (live) setLines(banConfirmLines(banBlastRadius(mesocycle, exerciseName, null), loses?.(exerciseName, null))) })
     return () => { live = false }
     // Keyed on the exercise alone: the plan changing underneath an open sheet
     // (the ban itself) must not rewrite the sentence that was agreed to.

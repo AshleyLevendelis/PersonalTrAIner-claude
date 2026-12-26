@@ -1,11 +1,15 @@
 import { blockSwapWeeks } from './block-swap-until'
-import type { MesocycleWeek, Exercise, UserProfile } from './types'
+import { forWeek } from './edit-week'
+import type { MesocycleWeek, Exercise, UserProfile, WorkoutDay } from './types'
+import { cardioInsideHealth } from './hard-days'
 import type { DayGuard } from './plan-guard'
 import { getSmartReplacements, NEAREST_PATTERN_FALLBACK, type ExerciseEntry, getExerciseEntry, dayLiftPatterns } from './exercise-db'
-import { getConstrainedPool, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS, withCompoundPlaced } from './exercise-plan'
+import { getConstrainedPool, heldBackForPattern, heldBackNow, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS, withCompoundPlaced } from './exercise-plan'
 import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION, impliedMaxKg, weightForMaxKg, printedClimbCapKg, capToPlateKg, loadingMode } from './load-prescription'
 import { getGoalPolicy } from './goal-policies'
 import { resolveLoadFields, primerPrescription } from './warmup'
+import { healthRepFloor } from './health-training'
+import { healthCautionApplies, HEALTH_SET_RPE_CEILING } from './health-conditions'
 import { PHASE_CONFIGS, getPhaseTempo, formatTempo, stepHoldSeconds, phaseOfLabel } from './periodization'
 // Dynamically imported inside recomputeLoad(), not statically here — importing
 // progression-engine.ts pulls in supabase.ts, which reads import.meta.env at
@@ -81,7 +85,17 @@ export function getReplacementCandidates(
   // local re-implementation would disagree with it exactly the way
   // `getExerciseCompatibilityWarnings`'s hand-rolled equipment test once did.
   const pool = getConstrainedPool(profile, exclusions)
-  const wide = getConstrainedPool(profile, exclusions, { skipStyle: true })
+  let wide = getConstrainedPool(profile, exclusions, { skipStyle: true })
+  // THE LAST OF A PATTERN (25 Dec 2026): with no version he can do of the same movement left, the ones the day-one rule holds
+  // back are offered rather than a different movement (a 130 kg beginner's only other row had become a glute bridge).
+  const leaving = getExerciseEntry(exerciseName)
+  const another = (from: readonly ExerciseEntry[]) => leaving ? from.filter(e => e.movement_pattern === leaving.movement_pattern && e.name !== leaving.name && e.mechanics_tier !== 'primer') : []
+  // ...but first the version a ban would find: the easier push-ups and the chest squeeze come into his pool only once nothing
+  // before them is left, so they are read with the outgoing move already gone.
+  if (leaving && leaving.mechanics_tier !== 'primer' && another(wide).length === 0) wide = [...wide, ...another(getConstrainedPool(profile, [...exclusions, leaving.name], { skipStyle: true }))]
+  if (leaving && leaving.mechanics_tier !== 'primer' && another(wide).length === 0) {
+    wide = [...wide, ...heldBackForPattern(profile, exclusions, leaving.movement_pattern).filter(e => !wide.some(w => w.name === e.name))]
+  }
   const onStyle = new Set(pool.map(e => e.name))
   // The flagged joints ride along for the NOTE only — getConstrainedPool has
   // already done every bit of filtering. Without them a cross-training
@@ -202,6 +216,25 @@ export function getReplacementCandidates(
     .sort((a, b) => a.u - b.u || a.i - b.i)
     .map(x => x.c)
   return bySoftPreference(weighted)
+}
+
+/**
+ * THE SAME MOVEMENT FIRST, then the same side of the body's balance (a row for a pulldown, a squat for a lunge), then the rest,
+ * the list's own order inside each: for a road that takes the first of a list nobody is reading. Its order for a person
+ * CHOOSING is his 18 Sep ruling (a like, then weight) and is untouched.
+ */
+export function sameMovementFirst(outgoingName: string, list: ReplacementCandidate[], profile: UserProfile): ReplacementCandidate[] {
+  const from = getExerciseEntry(outgoingName)
+  if (!from) return list
+  const kind = mapMovementPattern(from.movement_pattern)
+  // (A version he cannot do yet, offered because nothing of the movement is left, comes after what he can do for the same side of the
+  // body and before different work: a ban on a 130 kg beginner's raised pike had put full pike push-ups in his first week.)
+  const rank = (e: ExerciseEntry) => {
+    const same = e.movement_pattern === from.movement_pattern
+    if (!same && (kind === 'isolation' || mapMovementPattern(e.movement_pattern) !== kind)) return 4
+    return (heldBackNow(e, profile) ? 2 : 0) + (same ? 0 : 1)
+  }
+  return list.map((c, i) => ({ c, i, r: rank(c.exercise) })).sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.c)
 }
 
 /**
@@ -442,6 +475,8 @@ export async function recomputeLoad(
     // it is a carry (its lever is distance). A lift new to the slot (no previous week) keeps the estimate as its ceiling.
     estimateCeiling: !(previousLoadingWeek?.step && entry.movement_pattern !== 'carry' && entry.prescription_type !== 'distance_load'
       && !printedCeilingHolds(lifterContextOf(profile), entry, hasHealthCondition(profile))),
+    // ...and its step is generation's (25 Dec 2026): a lifter held at the estimate steps as everyone else does.
+    ownHistory: !!previousLoadingWeek?.step && entry.movement_pattern !== 'carry' && entry.prescription_type !== 'distance_load',
   })
   const priced = isMainLiftReset && recommendation?.weightKg == null
     ? { ...load, basis: `New lift — find your working weight this session, then let it ramp from here. ${load.basis}` }
@@ -495,7 +530,7 @@ export function replacementProgramming(
   slot: Exercise,
   entry: ExerciseEntry,
   profile: UserProfile,
-  week: Pick<MesocycleWeek, 'phase_label' | 'week_in_block' | 'is_deload'>,
+  week: Pick<MesocycleWeek, 'phase_label' | 'week_in_block' | 'is_deload'> & { block_number?: number },
   /**
    * The incoming lift takes the day's MAIN-LIFT slot (device test, 29 Nov 2026, B1; CSCS, mine). A compound taking
    * that place does the main lift's work, at the main lift's reps: a Smith squat in for the barbell squat is the
@@ -533,7 +568,7 @@ export function replacementProgramming(
   // A LOADED compound only: a push-up or an air squat in for a barbell lift has no weight to carry the main lift's low
   // reps, so it keeps its own climbing bracket (the review of 29 Nov 2026).
   const compound = (entry.mechanics_tier === 'tier1_compound' || entry.mechanics_tier === 'tier2_compound') && isExternallyLoaded(entry)
-  if (takesMainLift && compound && /^\d+(\s*-\s*\d+)?$/.test(slot.reps)) return { sets: slot.sets, reps: slot.reps, rest: slot.rest, tempo }
+  if (takesMainLift && compound && /^\d+(\s*-\s*\d+)?$/.test(slot.reps) && parseInt(slot.reps) >= healthRepFloor(profile)) return { sets: slot.sets, reps: slot.reps, rest: slot.rest, tempo }
   const own = repRangeForIncomingExercise(entry, profile, week, slot.intensity)
   if (own != null) return { sets: slot.sets, reps: own, rest: slot.rest, tempo }
   // THE WEEK'S PHASE COULD NOT BE READ (a plan row saved under a phase name
@@ -587,6 +622,54 @@ export async function priceAddedLift(
   return recomputeLoad(entry, profile, programming.intensity, programming.sets, programming.reps, false, week?.isCalibrationWeek === true, calibrates(mesocycle), undefined, late ? hold : null, phaseOfLabel(week?.phase_label) ?? undefined)
 }
 
+/** This effort label, no higher than a health tick allows ("RPE 8-9" is "RPE 7-8"); unchanged without one. */
+export function healthEffort<T extends string | undefined>(profile: UserProfile, intensity: T): T {
+  const m = /^RPE (\d+)(?:-(\d+))?$/.exec(intensity ?? '')
+  if (!m || !healthCautionApplies(profile)) return intensity
+  const top = Number(m[2] ?? m[1])
+  if (top <= HEALTH_SET_RPE_CEILING) return intensity
+  return (m[2] ? `RPE ${Math.min(Number(m[1]), HEALTH_SET_RPE_CEILING - 1)}-${HEALTH_SET_RPE_CEILING}` : `RPE ${HEALTH_SET_RPE_CEILING}`) as T
+}
+
+/**
+ * THE HEALTH TICK'S DOSE ON DAYS A ROAD COPIED (the review of wave 1, 25 Dec 2026): a block repeated from before the tick
+ * held bench presses at 4-6 and RPE 8-9. Each such lift is written again at the floor and the effort, through the one
+ * replacement road, so its weight comes down with it. Same week object where nothing was under the floor.
+ */
+export async function healthDoseOnWeek(week: MesocycleWeek, open: (dayName: string) => boolean, profile: UserProfile, planCalibrates: boolean, hold: LatePregnancyHold | null): Promise<MesocycleWeek> {
+  const floor = healthRepFloor(profile)
+  if (floor === 0) return week
+  // A LIFT UNDER THE REP FLOOR, or a counted lift over the effort, is written again at the dose. A HOLD OR A CARRY OVER THE
+  // EFFORT keeps its seconds or metres and is eased by its label (the second review, 25 Dec 2026: a repeated block still held a
+  // loaded carry and long planks at effort 8-9). A warm-up is never a working effort.
+  const counted = (e: Exercise) => (e.prescription_type ?? 'reps') === 'reps' && /^\d+(\s*-\s*\d+)?$/.test(e.reps)
+  const over = (e: Exercise) => e.tier !== 'tier_0_primer' && healthEffort(profile, e.intensity) !== e.intensity
+  const under = (e: Exercise) => counted(e) && e.tier !== 'tier_0_primer' && (parseInt(e.reps) < floor || over(e))
+  const wrong = (e: Exercise) => under(e) || over(e)
+  const eased = (d: WorkoutDay) => cardioInsideHealth(d, profile)
+  if (!week.days.some(d => open(d.day) && (d.exercises.some(wrong) || eased(d) !== d))) return week
+  const days = await Promise.all(week.days.map(async given => {
+    if (!open(given.day)) return given
+    const d = eased(given)
+    if (!d.exercises.some(wrong)) return d
+    const exercises = await Promise.all(d.exercises.map(async e => {
+      const entry = under(e) ? getExerciseEntry(e.name) : undefined
+      if (!entry) return over(e) ? { ...e, intensity: healthEffort(profile, e.intensity) } : e
+      // THE SAME LIFT KEEPS ITS OWN WEIGHT, AT ITS NEW REPS: priced as a replacement, a bench the plan had taken to 35 kg came
+      // back at the empty bar. What the plan printed, read as a max, at the new reps and effort, and never above what it was.
+      // (A lift with a log is priced off the log, as every replacement is.)
+      const atReps = replacementProgramming({ ...e, intensity: healthEffort(profile, e.intensity) }, entry, profile, week, false).reps
+      const max = e.suggested_load_kg ? impliedMaxKg(e.suggested_load_kg, e.reps, e.intensity) : null
+      const kg = max == null ? null : weightForMaxKg(max, atReps, healthEffort(profile, e.intensity))
+      const keeps = kg == null ? undefined : { kg: Math.min(kg, e.suggested_load_kg!) / (week.is_deload ? DELOAD_LOAD_FRACTION : 1), step: false }
+      const built = await buildReplacementSlot(e, entry, profile, week, false, planCalibrates, keeps, hold)
+      return { ...built, substitution: e.substitution, ...(e.superset_label ? { superset_label: e.superset_label } : {}), ...(e.swapped_for ? { swapped_for: e.swapped_for } : {}), ...(e.added_by_person ? { added_by_person: true } : {}), ...(e.stands_in_for ? { stands_in_for: e.stands_in_for } : {}) }
+    }))
+    return { ...d, exercises }
+  }))
+  return { ...week, days }
+}
+
 export async function buildReplacementSlot(
   slot: Exercise,
   entry: ExerciseEntry,
@@ -608,6 +691,8 @@ export async function buildReplacementSlot(
    */
   hold: LatePregnancyHold | null,
 ): Promise<Exercise> {
+  // (A plan made before a health tick, or by an older engine, can hand a slot over at RPE 8-9: capped before it is priced.)
+  slot = { ...slot, intensity: healthEffort(profile, slot.intensity) }
   const programming = replacementProgramming(slot, entry, profile, week, isMainLiftReset)
   // FROM 28 WEEKS PREGNANT THE WEIGHTS HOLD, ON EVERY ROAD THAT WRITES A REPLACEMENT (the lead's reviews of batch 1; his
   // "yes fix all four", 21 Nov 2026): a swap, a ban, a temporary ease-off, a rebuild, a ceiling change and a session
@@ -993,8 +1078,16 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
 
       const oldSlot = day.exercises[idx]
       const alreadyUsedInDay = new Set(day.exercises.filter((_, i) => i !== idx).map(e => e.name))
-      const candidates = getReplacementCandidates(bannedName, profile, exclusions, undefined, dayLiftPatterns(day.exercises.map(e => e.name)))
+      // Read for THIS week's block and dates (forWeek), and the same movement before a different one: a ban takes the exercise he
+      // named, never the week's last row or hinge while another he may do exists.
+      const inWeek = forWeek(profile, week, planCreatedAt)
+      const all = getReplacementCandidates(bannedName, inWeek, exclusions, undefined, dayLiftPatterns(day.exercises.map(e => e.name)))
         .filter(c => !alreadyUsedInDay.has(c.exercise.name))
+      const ordered = sameMovementFirst(bannedName, all, inWeek)
+      // A version he cannot do yet only where the week would otherwise lose that side of the body; else the slot comes out, as the card says.
+      const sideOf = (n: string) => { const x = getExerciseEntry(n); return x && x.mechanics_tier !== 'primer' ? mapMovementPattern(x.movement_pattern) : null }
+      const sideStays = week.days.some(d => d.exercises.some(e => e.name.toLowerCase() !== bannedName.toLowerCase() && sideOf(e.name) === sideOf(bannedName)))
+      const candidates = sideStays ? ordered.filter(c => !heldBackNow(c.exercise, inWeek)) : ordered
 
       if (candidates.length === 0) {
         return { ...day, exercises: clearOrphanedSupersetLabels(day.exercises.filter((_, i) => i !== idx)) }
@@ -1039,6 +1132,7 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
     // The hard-day budget may ease only a day the ban may write (B5f): no guard, nothing eased.
     const open = (d: string) => !!isProtected && !isProtected(week.week_number, d)
     for (const dayName of touched) settled = settleWeek(settled, dayName, profile, { mayChange: open, exclusions }).week
+    settled = await healthDoseOnWeek(settled, d => touched.includes(d), profile, calibrates(mesocycle), hold)
     // A BANNED STATION (P3b, the lead's review item 2): a format's stations are not exercises, so the search above never
     // finds one. Every untrained day of every week has its formats and jump blocks put inside the ban.
     return settleWeekTypes(settled, profile, exclusions, d => !isProtected?.(week.week_number, d))

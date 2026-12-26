@@ -119,7 +119,7 @@ async function main() {
     check('the coach\'s card counts with the same guard',
       loadsGuard.test(coachCard) && /banBlastRadius\(mesocycle, name, isProtected\)/.test(coachCard))
     check('the screen\'s confirm sheet counts with the guard it is handed',
-      /loadGuard\(exerciseName\)\s*\n?\s*\.then\(guard => \{ if \(live\) setLines\(banConfirmLines\(banBlastRadius\(mesocycle, exerciseName, guard\)\)\) \}\)/.test(sheet))
+      /loadGuard\(exerciseName\)\s*\n?\s*\.then\(guard => \{ if \(live\) setLines\(banConfirmLines\(banBlastRadius\(mesocycle, exerciseName, guard\), loses\?\.\(exerciseName, guard\)\)\) \}\)/.test(sheet))
   }
 
   console.log('\n3. A rebuild keeps the bans in every block, not just the first (M40)')

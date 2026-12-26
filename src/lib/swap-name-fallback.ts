@@ -12,7 +12,9 @@ import type { ExerciseResolution } from './set-parse'
 import type { EquipmentAccess, UserProfile } from './types'
 import { searchExerciseCatalogByWords, getExerciseEntry } from './exercise-db'
 import { getReplacementCandidates } from './mesocycle-edit'
-import { getConstrainedPool, isEquipmentAllowed } from './exercise-plan'
+import { isEquipmentAllowed } from './exercise-plan'
+import { swapHardStop } from './swap-advice'
+import { getAppNow, getLocalDateString } from './dev-clock'
 
 /**
  * Implement words a person puts in front of a movement that the catalogue's names leave out ("Dumbbell Step-Up" is
@@ -101,12 +103,14 @@ export function swapNameFallback(input: {
 
   // A lookalike he CAN do is offered first even when it is a different movement: he asked for it by name, and the
   // swap card states what a cross-pattern swap costs the week before the tap (the swap path's own trade-off).
-  // "Can do" is the generator's own pool with every stage but style (kit, injuries, avoid list, skill).
-  const legal = new Set(getConstrainedPool(profile, exclusions, { skipStyle: true }).map(e => e.name.toLowerCase()))
+  // "Can do" is his kit and his hard stops (swapHardStop), never the pool the app picks from (his 28 Nov ruling; the review of
+  // wave 1, 25 Dec 2026): that pool also leaves out what a first block would not start him on.
+  const today = getLocalDateString(getAppNow(profile.id))
+  const legal = (n: string) => { const e = getExerciseEntry(n); return !!e && !e.retired && !e.log_only && isEquipmentAllowed(e, profile) && swapHardStop(e, profile, exclusions, today) === null }
   // A MACHINE VERSION (4 Nov 2026, her "Machines swappable only") is judged as the lift it is a version of: the pool
   // holds catalogue lifts only, so asking it about "Pendulum Squat (Plate-Loaded)" told her an injury kept it out.
   const poolKey = (n: string) => { const e = getExerciseEntry(n); return (e && !e.log_only && e.parent ? e.parent : n).toLowerCase() }
-  const near = lookalikes.filter(n => legal.has(poolKey(n)) || allowedSet.has(n.toLowerCase())).slice(0, 1)
+  const near = lookalikes.filter(n => legal(poolKey(n)) || allowedSet.has(n.toLowerCase())).slice(0, 1)
   const ruledOut = near.length === 0 ? lookalikes[0] ?? null : null
   const ruledEntry = ruledOut ? getExerciseEntry(ruledOut) : undefined
   const ruledOutBy: SwapNameFallback['ruledOutBy'] = !ruledEntry ? null : isEquipmentAllowed(ruledEntry, profile) ? 'injuries' : 'kit'

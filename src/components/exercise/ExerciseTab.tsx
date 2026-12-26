@@ -1,4 +1,6 @@
 import { FailedCardioNotice } from '@/components/exercise/FailedCardioNotice'
+import { forWeek } from '@/lib/edit-week'
+import { banLoses } from '@/lib/screen-ban'
 import { TOUR_ABOUT_TABS, useTourExercise, useTourStage } from '@/lib/tour-stage'
 import { blockSwapEnd, blockSwapEndsOn, lastDayOfBlock } from '@/lib/block-swap-until'
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
@@ -9,7 +11,6 @@ import { lazyWithReload } from '@/lib/chunk-reload'
 import { useAppRoute, programHash } from '@/lib/app-route'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { PlateCalculator } from '@/components/PlateCalculator'
-import { DevTestPanel } from '@/components/DevTestPanel'
 import { isDevAccount } from '@/lib/dev-clock'
 import { TodayPanel } from './TodayPanel'
 // LAZY, like the remove sheet beside it. A dialog nobody has opened has no
@@ -22,6 +23,8 @@ const SessionHistoryDialog = lazyWithReload(() => import('@/components/exercise/
 import type { SwapTarget } from './SwapDialog'
 // THE FULL PROGRAM LOADS WHEN IT IS OPENED (3 Dec 2026, the bundle budget): it is one tap from today, never the first paint.
 const ProgramBrowse = lazyWithReload(() => import('./ProgramBrowse').then(m => ({ default: m.ProgramBrowse })))
+// The testing tools: drawn for a developer's own account alone, so nobody else fetches them (25 Dec 2026, 14 kB off the app chunk).
+const DevTestPanel = lazyWithReload(() => import('@/components/DevTestPanel').then(m => ({ default: m.DevTestPanel })))
 const SwapDialog = lazyWithReload(() => import('./SwapDialog').then(m => ({ default: m.SwapDialog })))
 const RemoveExerciseSheet = lazyWithReload(() => import('./RemoveExerciseSheet').then(m => ({ default: m.RemoveExerciseSheet })))
 const BanExerciseSheet = lazyWithReload(() => import('./BanExerciseSheet').then(m => ({ default: m.BanExerciseSheet })))
@@ -177,6 +180,9 @@ export function ExerciseTab({
     const day = week?.days.find(d => d.day === swapTarget.dayName)
     return day ? dayLiftPatterns(day.exercises.map(e => e.name)) : undefined
   }, [swapTarget, mesocycle, liveWeek])
+  // The swap list reads the week the swap is in: the versions he does by now, and what her weeks rule out (edit-week.ts).
+  const swapProfile = useMemo(() => profile && forWeek(profile, mesocycle?.find(w => w.week_number === (swapTarget?.weekNumber ?? liveWeek)), planCreatedAt),
+    [profile, mesocycle, swapTarget, liveWeek, planCreatedAt])
   // THE KIT, FOR GOOD (H34): the SAVED profile's kit, through the one controller Profile's ticks use.
   const kit = kitController && storedProfile ? { profile: storedProfile, controller: kitController } : null
   // WHEN "REST OF BLOCK" ENDS, said on the swap (runs 3-4, M40b; her 10 Oct
@@ -379,6 +385,7 @@ export function ExerciseTab({
         exerciseName={banTarget}
         mesocycle={mesocycle ?? []}
         loadGuard={name => loadPlanEditContext(profile ?? { id: profileId, injuries: [] }, mesocycle ?? [], planCreatedAt).then(c => c.banGuard(name))}
+        loses={(name, guard) => (profile ? banLoses(mesocycle ?? [], name, profile, exclusions, guard, planCreatedAt) : null)}
         onConfirm={onBanExercise}
         onClose={() => setBanTarget(null)}
       />
@@ -391,7 +398,7 @@ export function ExerciseTab({
     return (
       <>
         {isDevAccount(profile ?? null) && (
-          <DevTestPanel
+          <Suspense fallback={null}><DevTestPanel
             profileId={profileId}
             mesocycle={mesocycle ?? []}
             exercisePlan={plan}
@@ -402,7 +409,7 @@ export function ExerciseTab({
             onOverrideDayChange={onDevOverrideDayChange}
             onBypassLocksChange={onDevBypassLocksChange}
             onLogsSeeded={onLogsSeeded}
-          />
+          /></Suspense>
         )}
         <Suspense fallback={null}><ProgramBrowse
           plan={plan}
@@ -448,7 +455,7 @@ export function ExerciseTab({
         <Suspense fallback={null}><SwapDialog
           target={swapTarget}
           onClose={() => setSwapTarget(null)}
-          profile={profile}
+          profile={swapProfile}
           exclusions={exclusions}
           latestDate={lastDayOfBlock(mesocycle ?? [], swapTarget?.weekNumber ?? liveWeek, planCreatedAt)}
           softExercisePreferences={softExercisePreferences}
@@ -554,7 +561,7 @@ export function ExerciseTab({
       <Suspense fallback={null}><SwapDialog
         target={swapTarget}
         onClose={() => setSwapTarget(null)}
-        profile={profile}
+        profile={swapProfile}
         exclusions={exclusions}
         latestDate={lastDayOfBlock(mesocycle ?? [], swapTarget?.weekNumber ?? liveWeek, planCreatedAt)}
         softExercisePreferences={softExercisePreferences}

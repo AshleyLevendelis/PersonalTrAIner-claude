@@ -1,7 +1,7 @@
 import { TrainingStyle, type TrainingExperience } from './types'
 import { isRegressionFor } from './periodization'
 import { MACHINE_VERSIONS } from './exercise-machine-versions'
-import { exerciseAliasFor, SEARCH_WORDS } from './exercise-aliases'
+import { exerciseAliasFor, plainNameKey, SEARCH_WORDS } from './exercise-aliases'
 
 export type MovementPattern =
   | 'horizontal_push'
@@ -5283,6 +5283,113 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     unilateral: false,
     avg_duration_seconds: 30,
   },
+  // DOABLE ON DAY ONE (25 Dec 2026, plans-to-nine wave 1, item 2; first-block.ts decides who gets them and when). The wall
+  // push-up is the first rung for a beginner most of whose body weight is too much for the arms. The three done on the
+  // fists keep the wrist straight, so a sore wrist still has a push with no kit at all: the wrist participates (it holds)
+  // and is not bent back under load, which is what the wrist flag keeps out. Given only where the plan holds no other push.
+  {
+    name: 'Wall Push-Ups',
+    id: 'wall-push-ups',
+    movement_pattern: 'horizontal_push',
+    mechanics_tier: 'tier2_compound',
+    prescription_type: 'reps',
+    angle_vector: 'diagonal',
+    primary_muscles: ['chest', 'triceps', 'shoulders'],
+    secondary_muscles: ['core'],
+    equipment: ['bodyweight'],
+    joint_stress: 'low',
+    form_cues: ['Hands flat on a wall at chest height, a step back from it', 'Body in one straight line from heels to head', 'Bend the elbows until your nose is near the wall', 'Push away until the arms are straight; step further back to make it harder'],
+    coach_note_swap: 'The first step of the push-up: the same movement with only a little of your weight on your arms.',
+    loads_joints: ['shoulder', 'elbow', 'wrist'],
+    style_tags: ['functional', 'bodybuilding', 'combat', 'hybrid'],
+    substitution_group: 'bench_press',
+    unilateral: false,
+    avg_duration_seconds: 28,
+  },
+  {
+    name: 'Wall Push-Ups (Fists)',
+    id: 'wall-push-ups-fists',
+    movement_pattern: 'horizontal_push',
+    mechanics_tier: 'tier2_compound',
+    prescription_type: 'reps',
+    angle_vector: 'diagonal',
+    primary_muscles: ['chest', 'triceps', 'shoulders'],
+    secondary_muscles: ['core'],
+    equipment: ['bodyweight'],
+    joint_stress: 'low',
+    form_cues: ['Fists on a folded towel against a wall at chest height, knuckles flat, wrists straight', 'Body in one straight line from heels to head', 'Bend the elbows until your nose is near the wall', 'Push away until the arms are straight'],
+    coach_note_swap: 'The wall push-up with straight wrists: nothing bends back.',
+    loads_joints: ['shoulder', 'elbow', 'wrist'],
+    contraindicated_joints: ['shoulder', 'elbow'],
+    style_tags: ['functional', 'bodybuilding', 'combat', 'hybrid'],
+    substitution_group: 'bench_press',
+    unilateral: false,
+    avg_duration_seconds: 28,
+  },
+  {
+    name: 'Incline Push-Ups (Fists)',
+    id: 'incline-push-ups-fists',
+    movement_pattern: 'horizontal_push',
+    mechanics_tier: 'tier2_compound',
+    prescription_type: 'reps',
+    angle_vector: 'diagonal',
+    primary_muscles: ['chest', 'triceps', 'shoulders'],
+    secondary_muscles: ['core'],
+    equipment: ['bodyweight'],
+    joint_stress: 'low',
+    form_cues: ['Fists on a folded towel on a sturdy worktop or step, knuckles flat, wrists straight', 'Body in one straight line from heels to head', 'Lower your chest towards your hands', 'Push back up; a lower surface makes it harder'],
+    coach_note_swap: 'A push-up that keeps the wrists straight, with less of your weight on them.',
+    loads_joints: ['shoulder', 'elbow', 'wrist'],
+    contraindicated_joints: ['shoulder', 'elbow'],
+    style_tags: ['functional', 'bodybuilding', 'combat', 'hybrid'],
+    substitution_group: 'bench_press',
+    unilateral: false,
+    avg_duration_seconds: 28,
+  },
+  {
+    name: 'Push-Ups (Fists)',
+    id: 'push-ups-fists',
+    movement_pattern: 'horizontal_push',
+    mechanics_tier: 'tier2_compound',
+    prescription_type: 'reps',
+    angle_vector: 'horizontal',
+    primary_muscles: ['chest', 'triceps', 'shoulders'],
+    secondary_muscles: ['core'],
+    equipment: ['bodyweight'],
+    joint_stress: 'low',
+    form_cues: ['Fists on a folded towel on the floor, knuckles flat, wrists straight', 'Body in one straight line from heels to head', 'Lower your chest to a fist from the floor', 'Push back up without the hips sagging'],
+    coach_note_swap: 'The full push-up with the wrists straight instead of bent back.',
+    loads_joints: ['shoulder', 'elbow', 'wrist'],
+    contraindicated_joints: ['shoulder', 'elbow'],
+    style_tags: ['functional', 'bodybuilding', 'combat', 'hybrid'],
+    substitution_group: 'bench_press',
+    unilateral: false,
+    avg_duration_seconds: 28,
+  },
+  // THE LAST PUSH LEFT (25 Dec 2026, wave 1): with a sore shoulder and no kit every press is out, and the week held no chest
+  // work at all for sixteen weeks. A still squeeze with the arms in front and the elbows bent trains the chest with nothing
+  // overhead, nothing held and nothing moving at the joint, so it carries no contraindication. Used only where the plan
+  // holds no other push (exercise-plan.ts stageFirstBlockFilter); light and steady, never a maximal effort.
+  {
+    name: 'Cushion Chest Squeeze',
+    id: 'cushion-chest-squeeze',
+    movement_pattern: 'horizontal_push',
+    mechanics_tier: 'tier3_isolation',
+    prescription_type: 'time',
+    angle_vector: 'horizontal',
+    primary_muscles: ['chest'],
+    secondary_muscles: ['shoulders'],
+    equipment: ['bodyweight'],
+    joint_stress: 'low',
+    form_cues: ['Hold a cushion between your forearms in front of your chest, elbows bent and low', 'Squeeze it steadily, about half your effort', 'Keep the arms still and breathe normally', 'Ease off slowly at the end'],
+    coach_note_swap: 'Chest work with the arms still and low, for when pressing is off the list.',
+    loads_joints: ['shoulder'],
+    contraindicated_joints: [],
+    style_tags: ['functional', 'bodybuilding', 'combat', 'hybrid'],
+    substitution_group: 'chest_isometric',
+    unilateral: false,
+    avg_duration_seconds: 30,
+  },
   {
     name: 'Wide Push-Ups',
     id: 'wide-push-ups',
@@ -5301,6 +5408,28 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     substitution_group: 'bench_press',
     unilateral: false,
     avg_duration_seconds: 32,
+  },
+  // THE OVERHEAD PUSH A NEW TRAINEE CAN DO (25 Dec 2026, plans-to-nine wave 1; first-block.ts RAISED_PIKE). The full pike push-up
+  // was the only overhead press with no kit, and it is too hard for a beginner; leaving it out left the week without its
+  // pressing day. With the hands up on a worktop most of the weight stays on the feet, and the angle trains the same lift.
+  {
+    name: 'Pike Push-Ups (Hands Raised)',
+    id: 'pike-push-ups-hands-raised',
+    movement_pattern: 'vertical_push',
+    mechanics_tier: 'tier2_compound',
+    prescription_type: 'reps',
+    angle_vector: 'vertical',
+    primary_muscles: ['shoulders', 'triceps'],
+    secondary_muscles: ['upper chest', 'upper traps', 'core'],
+    equipment: ['bodyweight'],
+    joint_stress: 'low',
+    form_cues: ['Hands on a sturdy worktop or table, feet back, hips bent and high', 'Lower your head towards your hands, only as far as you control', 'Press back up until the arms are straight, hips staying high', 'Walk the feet back to make it easier; use a lower surface to make it harder'],
+    coach_note_swap: 'An overhead press with no kit, with most of your weight still on your feet.',
+    loads_joints: ['shoulder', 'elbow', 'wrist'],
+    style_tags: ['functional', 'bodybuilding', 'combat', 'hybrid'],
+    substitution_group: 'overhead_press',
+    unilateral: false,
+    avg_duration_seconds: 34,
   },
   {
     name: 'Pike Push-Ups',
@@ -6699,12 +6828,12 @@ export function getSmartReplacements(
     const patterns = dayPatterns && dayPatterns.length > 0 ? dayPatterns : (current.primer_pattern_affinity ?? [])
     return patterns.length === 0 ? (e.primer_pattern_affinity ?? []).length > 0 : warmupSuitsDay(e, patterns)
   }
-  const eligible = (e: ExerciseEntry, patterns: MovementPattern[]) => {
+  const eligible = (e: ExerciseEntry, patterns: MovementPattern[], easierToo = false) => {
     if (excludedSet.has(e.name.toLowerCase())) return false
     if (!patterns.includes(e.movement_pattern)) return false
     if (!warmupFits(e)) return false
     if (e.name === current.name) return false
-    if (isRegressionFor(e.name, experience) && !isRegressionFor(current.name, experience)) return false
+    if (!easierToo && isRegressionFor(e.name, experience) && !isRegressionFor(current.name, experience)) return false
     return true
   }
 
@@ -6734,6 +6863,11 @@ export function getSmartReplacements(
   if (candidates.length === 0) {
     const fallback = NEAREST_PATTERN_FALLBACK[current.movement_pattern] ?? []
     if (fallback.length > 0) candidates = pool.filter(e => eligible(e, fallback))
+    // THE EASIER VERSION BEFORE DIFFERENT WORK (25 Dec 2026, the lead's CSCS decision: a travel week still holds a pull). The
+    // easier-version guard is for a gym full of better ones: away with no kit, an intermediate's only row is the towel row, and
+    // refusing it gave her a step-up in every pulling slot and a week with no pulling at all.
+    if (candidates.length === 0) candidates = pool.filter(e => eligible(e, [current.movement_pattern], true))
+    if (candidates.length === 0 && fallback.length > 0) candidates = pool.filter(e => eligible(e, fallback, true))
   }
 
   // THIRD STAGE — see CROSS_TRAINING_LAST_RESORT. Both stages above can come
@@ -7449,6 +7583,13 @@ export function isGenuineDuplicate(a: ExerciseEntry, b: ExerciseEntry): boolean 
     getMovementFamily(a) === getMovementFamily(b) &&
     a.angle_vector === b.angle_vector &&
     a.equipment.some(eq => b.equipment.includes(eq))
+}
+
+/** The one live catalogue exercise whose whole name these words are, however typed (plainNameKey), or undefined. */
+export function entryByPlainName(phrase: string): ExerciseEntry | undefined {
+  const key = plainNameKey(phrase)
+  const hits = key ? EXERCISE_DATABASE.filter(e => !e.retired && plainNameKey(e.name) === key) : []
+  return hits.length === 1 ? hits[0] : undefined
 }
 
 /**

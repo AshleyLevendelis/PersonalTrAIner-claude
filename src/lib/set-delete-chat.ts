@@ -1,4 +1,4 @@
-import { resolveExerciseName } from './set-parse'
+import { resolveLoggedName } from './set-parse'
 import { EXERCISE_DATABASE } from './exercise-db'
 import type { ExerciseSetLog } from './types'
 import { isOwnNumber, saidSet, saidSetNumber } from './circuit-sets'
@@ -95,7 +95,7 @@ export function decideSetDelete(input: { exercisePhrase: string; userSaid: strin
   // A TIE HIS WORDS LEAVE: the model's phrase may settle it among the names he backed (or among all, when he named none).
   if (!name && phrase && (matched.length > 1 || !namedSomething)) {
     const pool = matched.length > 1 ? matched : names
-    const res = resolveExerciseName(phrase, pool)
+    const res = resolveLoggedName(phrase, pool)
     const cands = res.resolution === 'resolved' ? [res.exerciseName] : res.resolution === 'ambiguous' ? res.candidates.map(c => c.name) : []
     const onLog = [...new Set(cands.filter(n => pool.includes(n)))]
     if (onLog.length === 1) name = onLog[0]

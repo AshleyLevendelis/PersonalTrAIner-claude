@@ -270,6 +270,7 @@ function cardioFact(d: DayFacts, today: boolean): string | null {
 }
 function cardioKind(cardio: NonNullable<WorkoutDay['recommendedCardio']>, d: DayFacts): string {
   if (cardio.timing === 'rest_day' || !d.session || d.session.exercises.length === 0) return 'OPTIONAL cardio, rest day'
+  if (isSeparateSession(cardio) && cardio.is_filler) return `An OPTIONAL extra on ${d.status === 'past' ? "that day's" : "today's"} plan (skipping it misses nothing)`
   if (isSeparateSession(cardio)) return `A SEPARATE session on ${d.status === 'past' ? "that day's" : "today's"} plan`
   return 'Conditioning after the lifting'
 }

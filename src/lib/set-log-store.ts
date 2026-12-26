@@ -7,6 +7,7 @@ import { isMissingColumnError } from './missing-column'
 import { isCircuitSet, letGoOfMark } from './circuit-sets'
 import { isConnectionFailure } from './connection-error'
 import { endBudget, END_PATH_LIMIT_MS, type Within } from './time-limit'
+import { BARE_NAME_ID } from './training-base'
 
 /**
  * THE COLUMN'S PLACEHOLDER, not a measurement: a session row is created with
@@ -79,6 +80,8 @@ export interface SaveSetInput {
   addedLoadKg?: number | null
   /** A weighted station of a designed circuit (ExerciseSetLog.circuit). Absent on every other set. */
   circuit?: boolean
+  /** Told as a bare "push ups" (set-parse.ts): marked in the row's own client id, so it never proves the floor push-up. */
+  bareName?: boolean
   /** When it was done, for a set told about a PAST day (noon of that day): stamped now, it read as today's. */
   completedAtIso?: string
 }
@@ -290,7 +293,7 @@ export function retryDeadLetterItem(clientId: string): void {
   saveDeadLetter(items.filter(i => i !== item))
 
   const freshOp: PendingOp = item.op.kind === 'upsert'
-    ? { kind: 'upsert', set: { ...item.op.set, clientId: generateClientId(), attempts: 0, waits: 0 } }
+    ? { kind: 'upsert', set: { ...item.op.set, clientId: (item.op.set.clientId.startsWith(BARE_NAME_ID) ? BARE_NAME_ID : '') + generateClientId(), attempts: 0, waits: 0 } }
     : { kind: 'delete', del: { ...item.op.del, clientId: generateClientId(), attempts: 0, waits: 0 } }
   const ops = loadPending().filter(op => opNaturalKey(op) !== opNaturalKey(freshOp))
   ops.push(freshOp)
@@ -581,7 +584,7 @@ export function saveSet(input: SaveSetInput): ExerciseSetLog | null {
   // A REAL SET UNDER A CIRCUIT'S NUMBER IS A REAL SET (22 Dec 2026): the score lets go of it (letGoOfMark).
   const wasCircuits = !input.circuit && !input.isWarmup && !input.dropIndex && letGoOfMark(input.userId, input.date, input.exerciseId, input.setNumber)
   const set: PendingSet = {
-    clientId: generateClientId(),
+    clientId: (input.bareName ? BARE_NAME_ID : '') + generateClientId(),
     userId: input.userId,
     date: input.date,
     weekNumber: input.weekNumber,
@@ -1715,6 +1718,7 @@ export async function writeHistoricalSession(params: {
     unit?: SetUnit
     isBodyweight?: boolean
     isWarmup?: boolean
+    bareName?: boolean
     /** Historical seeding may carry an added-load figure; omitted from the payload when absent, see addedLoadPayload. */
     addedLoadKg?: number | null
     completedAt: string
@@ -1744,6 +1748,7 @@ export async function writeHistoricalSession(params: {
     is_warmup: s.isWarmup ?? false,
     completed_at: s.completedAt,
     ...addedLoadPayload(s.addedLoadKg ?? null),
+    ...(params.sets.some(x => x.bareName) ? { client_id: s.bareName ? BARE_NAME_ID + generateClientId() : null } : {}),
   }))
   // Same two-target ladder as the live path — seeding must keep working on a
   // database that has not run the drop migration. Seeded rows are never drops,

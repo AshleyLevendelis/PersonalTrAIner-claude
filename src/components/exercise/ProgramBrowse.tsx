@@ -724,7 +724,7 @@ export function ProgramBrowse({
                   {/* Day-level notes the old cards carried — kept, quietly. */}
                   {drawn?.recommendedCardio && (
                     <p className="text-xs text-muted-foreground" data-testid="program-day-cardio">
-                      {isSeparateSession(drawn!.recommendedCardio) ? `${SEPARATE_SESSION_LABEL}: ` : ''}
+                      {isSeparateSession(drawn!.recommendedCardio) ? `${drawn!.recommendedCardio.is_filler ? 'Optional' : SEPARATE_SESSION_LABEL}: ` : ''}
                       {prescriptionLine(drawn!.recommendedCardio)}
                       {drawn!.recommendedCardio.timing === 'post_session' ? ' — after the lifting' : ''}
                     </p>

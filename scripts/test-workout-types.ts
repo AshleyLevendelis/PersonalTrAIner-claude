@@ -186,7 +186,8 @@ console.log('\n[5] Generated plans')
     seen.add(`${p.training_experience}|${p.equipment_access}|${p.session_duration_preference}`)
     const meso = quiet(() => { setRandomSource(seededRngFromKey(`wt|${k}`)); try { return generateMesocycle(p) } finally { resetRandomSource() } })
     const plain = quiet(() => { setRandomSource(seededRngFromKey(`wt|${k}`)); try { return generateMesocycle({ ...p, enjoyed_training: [] }) } finally { resetRandomSource() } })
-    const pool = new Set(quiet(() => getConstrainedPool(p, [], { skipStyle: true })).map(e => e.name))
+    // His pool as it stands in each block: a beginner reaches the harder version in a later one (first-block.ts).
+    const pools = [0, 1, 2, 3].map(block => new Set(quiet(() => getConstrainedPool(p, [], { skipStyle: true, block })).map(e => e.name)))
     const cap = getSessionMaximumSeconds(p.session_duration_preference as never)
     const tag = `${goal}|${picks.join('+')}|${n}d|${p.training_experience}|${p.equipment_access}|${p.session_duration_preference}`
     const blockTypes = new Map<number, Set<string>>()
@@ -195,6 +196,7 @@ console.log('\n[5] Generated plans')
       const fmts = wk.days.flatMap(d => [d.recommendedCardio?.format, d.plannedActivity?.format]).filter(Boolean) as TrainingFormat[]
       formats += fmts.length
       if (sportHeavy) { heavyFormats += fmts.length; heavyHard += fmts.filter(x => !x.eased).length; for (const x of fmts.filter(x => !x.eased)) note("hard format with two hard sport days", `${tag} w${wk.week_number} ${x.kind} deload=${!!wk.is_deload} cal=${!!wk.isCalibrationWeek}`) }
+      const pool = pools[Math.min(3, (wk.block_number ?? 1) - 1)]
       for (const x of fmts) {
         if (x.eased) easedFormats++; else hardFormats++
         if (!x.stations.every(s => pool.has(s))) note('station outside his pool', `${tag} w${wk.week_number}: ${x.stations}`)
@@ -262,7 +264,7 @@ console.log('\n[5] Generated plans')
   check('5m. ...the optional filler pays for it first, and the block goes in after the warm-up drills', r !== roomy && (r.mobilityFiller?.duration ?? 0) < 12 && r.exercises[0].jump_block === true && estimateDaySeconds(r) <= estimateDaySeconds(roomy) + 60, { filler: r.mobilityFiller?.duration })
 }
 {
-  const p = person({ enjoyed_training: ['hiit'], health_conditions: ['pregnancy'] })
+  const p = person({ enjoyed_training: ['hiit'], health_conditions: ['pregnancy'], training_base_weeks: 4 })
   const out = withWorkoutTypes([{ day: 'Monday', focus: 'Lift', exercises: [{ name: 'Goblet Squats', sets: 3, reps: '10', rest: '60s', tier: 'tier_1_primary' }], recommendedCardio: { activity: 'Bike', duration: 12, targetRpe: 7, timing: 'post_session', reason: '' } } as never], p, { ...ctx(), pool: new Set(quiet(() => getConstrainedPool(p, [], { skipStyle: true })).map(e => e.name)) })
   const x = out[0].recommendedCardio!
   check('5n. pregnant: HIIT is an EMOM at RPE 7 with no jumping or impact station', x.format?.kind === 'emom' && x.targetRpe === 7 && !x.format.stations.some(s => /Burpee|Jump|Jacks|High Knees|Slam/.test(s)), x)
@@ -289,28 +291,35 @@ console.log('\n[5] Generated plans')
   const IMPACT = ['Jump Rope', 'Jumping Jacks', 'Burpees', 'High Knees', 'Box Jumps', 'Broad Jumps', 'Skater Bounds', 'Medicine Ball Slams']
   const SWINGS = ['Kettlebell Swings', 'Kettlebell Swing (Heavy)']
   const PREGNANT_NO = [...IMPACT, ...SWINGS, 'Plank', 'Side Plank', 'Plank Shoulder Taps', 'Mountain Climbers', 'Push-Ups', 'Decline Push-Ups', 'Walking Lunges', 'Reverse Lunge (Bodyweight)', 'Dumbbell Reverse Lunge', 'Dead Bug']
-  const cases: { name: string; x: Partial<UserProfile>; never: string[]; maxRpe?: number; noTabata?: boolean }[] = [
+  const tick: { name: string; x: Partial<UserProfile>; never: string[]; maxRpe?: number; noTabata?: boolean }[] = [
     { name: 'pregnant at 20 weeks', x: { gender: 'female' as never, health_conditions: ['pregnancy'], due_date: dueIn(20) } as never, never: PREGNANT_NO, maxRpe: 7, noTabata: true },
     { name: 'pregnant, no due date', x: { gender: 'female' as never, health_conditions: ['pregnancy'] }, never: PREGNANT_NO, maxRpe: 7, noTabata: true },
+    { name: 'a health condition (high blood pressure)', x: { health_conditions: ['high_blood_pressure'] }, never: IMPACT, maxRpe: 7, noTabata: true },
+  ]
+  // EACH HEALTH CASE TWICE: before a base every format is eased (RPE 5), so the effort cap and the Tabata line bind on nothing;
+  // with four logged weeks the real formats are back and the caps are what holds them (`real` counts those).
+  const cases: (typeof tick[number] & { based?: boolean })[] = [...tick, ...tick.map(c => ({ ...c, name: `${c.name}, four weeks logged`, x: { ...c.x, training_base_weeks: 4 } as never, based: true })),
     { name: 'age 66', x: { age: 66 }, never: IMPACT },
     { name: 'hips on the injuries list', x: { injuries: ['hips'] }, never: IMPACT },
     { name: 'a beginner in block 1', x: { training_experience: 'beginner' }, never: [...IMPACT, ...SWINGS], maxRpe: 7, noTabata: true },
     { name: '"Other" on the injuries list', x: { injuries: ['Other: sore calf'] }, never: [...IMPACT, ...SWINGS] },
-    { name: 'a health condition (high blood pressure)', x: { health_conditions: ['high_blood_pressure'] }, never: IMPACT, maxRpe: 7, noTabata: true },
   ]
   const problems: string[] = []
   let formatsSeen = 0
+  const real = new Map<string, number>()
   const rawHadBarred: string[] = []
   for (const c of cases) {
     const p = person({ fitness_goal: 'conditioning' as never, ...c.x })
     const meso = quiet(() => { setRandomSource(seededRngFromKey(`lit|${c.name}`)); try { return generateMesocycle(p) } finally { resetRandomSource() } })
     const raw = new Set(quiet(() => getConstrainedPool(p, [], { skipStyle: true })).map(e => e.name))
+    // (A health condition loses its jumps in the pool itself, health-training.ts, so only the other six bind here.)
     if (c.never.some(n => raw.has(n))) rawHadBarred.push(c.name)
     for (const wk of meso) for (const d of wk.days) {
       if (d.exercises.some(e => e.jump_block)) problems.push(`${c.name}: jump block w${wk.week_number} ${d.day}`)
       for (const a of [d.recommendedCardio, d.plannedActivity]) {
         if (!a?.format) continue
         formatsSeen++
+        if (c.based && !a.format.eased) real.set(c.name, (real.get(c.name) ?? 0) + 1)
         const bad = a.format.stations.filter(s => c.never.includes(s))
         if (bad.length) problems.push(`${c.name}: ${bad} w${wk.week_number}`)
         if (c.maxRpe != null && (a.targetRpe ?? 0) > c.maxRpe) problems.push(`${c.name}: RPE ${a.targetRpe} w${wk.week_number}`)
@@ -319,20 +328,22 @@ console.log('\n[5] Generated plans')
     }
   }
   check('5q. literal cases (pregnant at 20 weeks and with no due date, 66, hips, a beginner in block 1, "Other", a health condition): no jump block, no barred station, effort capped, no Tabata',
-    problems.length === 0 && formatsSeen > 60 && rawHadBarred.length === cases.length, { problems: problems.slice(0, 6), formatsSeen, rawHadBarred })
+    problems.length === 0 && formatsSeen > 60 && rawHadBarred.length === cases.length - 2 && !rawHadBarred.some(n => n.startsWith('a health condition')), { problems: problems.slice(0, 6), formatsSeen, rawHadBarred })
+  check('5q2. ...and the three health cases with four logged weeks do hold real, un-eased formats, so the caps above bind', tick.every(c => (real.get(`${c.name}, four weeks logged`) ?? 0) > 10), [...real])
 }
 
 console.log('\n[6] The wiring')
 {
   const src = readFileSync('src/lib/exercise-plan.ts', 'utf8')
-  const a = src.indexOf('withWorkoutTypes(days, profile'), c = src.indexOf('withCardioDays(days, profile'), b = src.indexOf('...withinHardDayBudget(days, profile.concurrent_activities, isDeload)')
+  const a = src.indexOf('withWorkoutTypes(days, profile'), c = src.indexOf('withCardioDays(days, profile'), b = src.indexOf('withinHardDayBudget(days, profile.concurrent_activities, isDeload)')
   check('6a. generation runs the pass after the cardio days and before the hard-day budget', a > 0 && c > 0 && b > 0 && c < a && a < b)
   check('6b. the same-exercises-all-block pass leaves jump blocks alone', /e\.jump_block \|\| everywhere\(e\.name\)/.test(src))
 }
 
 
 console.log('\n[7] The lead\'s review fixes')
-const PREG = person({ gender: 'female' as never, health_conditions: ['pregnancy'] })
+// (With a base logged, so interval moves are in the raw pool and only the station gate can take them out.)
+const PREG = person({ gender: 'female' as never, health_conditions: ['pregnancy'], training_base_weeks: 4 })
 {
   // 1. The station gate, literal names (pregnant, no due date: the late list from the start).
   const raw = new Set(quiet(() => getConstrainedPool(PREG, [], { skipStyle: true })).map(e => e.name))
@@ -373,10 +384,10 @@ const legDay = (day: string, extra: Partial<WorkoutDay> = {}): WorkoutDay => ({ 
   const kept = settleFormatsAndJumps(days, PREG, { blockIndex: 1 }, n => n !== 'Monday')
   check('7g. a day the road may not change (trained, in progress) is left exactly as it is; nothing to settle returns the same array',
     kept[0] === day && !kept[1].exercises.some(e => e.jump_block) && settleFormatsAndJumps(days, person(), { blockIndex: 1, pool: fullPool }) === days)
-  // Push-Ups sits between Incline (easier) and Decline (harder), both in his pool: the easier one must win.
+  // Push-Ups sits between Knee (easier) and Decline (harder), both in his pool: the easier one must win.
   const banned = settleFormatsAndJumps([day], person(), { blockIndex: 1, pool: new Set([...fullPool].filter(n => n !== 'Seated Cable Row' && n !== 'Push-Ups')) })[0]
   check('7h. a station his pool no longer holds (a never-again ban, a kit change) is replaced from its own ladder, the easier rung when both neighbours are open',
-    fullPool.has('Incline Push-Ups') && fullPool.has('Decline Push-Ups') && banned.recommendedCardio!.format!.stations.join() === 'Goblet Squats,Incline Push-Ups,Dumbbell Rows,Plank' && banned.exercises.some(e => e.jump_block), banned.recommendedCardio!.format!.stations)
+    fullPool.has('Knee Push-Ups') && fullPool.has('Decline Push-Ups') && banned.recommendedCardio!.format!.stations.join() === 'Goblet Squats,Knee Push-Ups,Dumbbell Rows,Plank' && banned.exercises.some(e => e.jump_block), banned.recommendedCardio!.format!.stations)
   // Reasons that are not a station ban: a level, the testing week, a 20-30 minute session (box jumps pass the station gate).
   const jumpsLeft = (pp: UserProfile, c: { blockIndex: number; isCalibrationWeek?: boolean }) => settleFormatsAndJumps([legDay('Monday')], pp, c)[0].exercises.some(e => e.jump_block)
   check('7g2. the settle also takes a jump block off for a novice, in the testing week and on a 20-30 minute session; an allowed intermediate keeps it',

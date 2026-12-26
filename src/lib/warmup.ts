@@ -10,7 +10,7 @@ import {
 } from './load-prescription'
 import { getExerciseEntry, isContraindicatedFor, INJURED_JOINTS } from './exercise-db'
 import { pregnancyExclusion, PELVIC_FLOOR_WARMUP_ITEM } from './pregnancy-rules'
-import { isPregnant } from './health-conditions'
+import { healthCautionApplies, isPregnant } from './health-conditions'
 import { getDurationBudgetSeconds } from './session-duration'
 import type { UserProfile, WorkoutDay } from './types'
 import { kitOf, equipmentTierFor, kitItemForEquipment, type ResolvedKit } from './kit-list'
@@ -682,7 +682,7 @@ export interface WarmupContext {
   budgetSeconds: number
   /** "Pregnant" is ticked (pregnancy-rules.ts): no jumping in the opening item, no drill lying flat. */
   pregnant?: boolean
-  /** A beginner from 60 (older-beginner.ts): no jumping in the opening item, the low-impact twin instead. */
+  /** A beginner from 60 (older-beginner.ts) or a health tick (health-training.ts): no jumping in the opening item, the low-impact twin instead. */
   lowImpact?: boolean
 }
 
@@ -903,7 +903,7 @@ function rebuildWarmupCore(day: WorkoutDay, profile: UserProfile): WorkoutDay {
       experience: profile.training_experience || 'novice',
       budgetSeconds: getWarmupReserveSeconds(budgetSeconds),
       pregnant: isPregnant(profile),
-      lowImpact: isOlderBeginner(profile),
+      lowImpact: isOlderBeginner(profile) || healthCautionApplies(profile),
     })
     const rampByName = new Map(warmup.ramp_ups.map(r => [r.exercise, r]))
     return withRampLaddersKept(day, {

@@ -74,7 +74,7 @@ async function main() {
   const jump = EXERCISE_DATABASE.find(e => !e.retired && pregnancyExclusion(e) === 'impact' && stop(him, 1, e.name) === null)
   check('a jumping move while pregnant: pregnancy', !!jump && stop(pregnant, 1, jump.name) === 'pregnancy', jump?.name)
   const reasons = new Set(EXERCISE_DATABASE.filter(e => !e.retired).flatMap(e => [stop(atHome, 1, e.name), stop(shoulders, 1, e.name), stop(pregnant, 1, e.name)]))
-  check('across the catalogue the reasons are only ban, injury, kit, pregnancy (or none)', [...reasons].every(r => r === null || ['ban', 'injury', 'kit', 'pregnancy'].includes(r)), [...reasons])
+  check('across the catalogue the reasons are only ban, injury, kit, pregnancy or the health tick (or none)', [...reasons].every(r => r === null || ['ban', 'injury', 'kit', 'pregnancy', 'health'].includes(r)), [...reasons])
 
   console.log('\n5. Source')
   const src = strip(readFileSync('src/lib/keep-his-lifts.ts', 'utf8'))

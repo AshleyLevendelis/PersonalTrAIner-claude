@@ -6,10 +6,11 @@
 // imperative-classifier.ts.
 // ---------------------------------------------------------------------------
 
-import { EXERCISE_DATABASE, getExerciseEntry, searchExerciseCatalog, slugifyExerciseName, type ExerciseEntry } from './exercise-db'
+import { EXERCISE_DATABASE, entryByPlainName, getExerciseEntry, searchExerciseCatalog, slugifyExerciseName, type ExerciseEntry } from './exercise-db'
 import { isExternallyLoaded } from './load-prescription'
 import { effortFromWords, EFFORTS, type EffortKey } from './cardio-effort'
-import { exerciseAliasFor, normaliseAliasPhrase } from './exercise-aliases'
+import { exerciseAliasFor, normaliseAliasPhrase, plainNameKey } from './exercise-aliases'
+import { PUSH_LADDER, FIST_LADDER } from './first-block'
 
 export interface ParsedSet {
   setNumber: number
@@ -56,6 +57,8 @@ export interface ParsedSetGroup {
   resolution: ExerciseResolution['resolution']
   exerciseId?: string
   exerciseName?: string
+  /** He said only "push ups": saved as the floor push-up, and never read as proof that he can do one (training-base.ts). */
+  bareName?: boolean
   ambiguousCandidates?: ExerciseEntry[]
   sets: ParsedSet[]
   routesToCardio?: boolean
@@ -335,6 +338,29 @@ function singularLastWord(phrase: string): string {
   return phrase.replace(/(ss|sh|ch|x)es$/i, '$1').replace(/([^s])s$/i, '$1')
 }
 
+/**
+ * "PUSH UPS", SAID ON A DAY WHOSE PLAN HOLDS AN EASIER VERSION (25 Dec 2026, the third review of wave 1): the version on his card,
+ * which is what he was asked to do. Filed under the floor push-up, his row stayed unticked and the one log then "proved" a
+ * move he cannot do. The floor one is what he means when he says so ("full", "floor", "standard" push-ups), or when it is
+ * the one on his plan. Two easier versions on one day are asked about. Null: not a push-up he said that way.
+ */
+const FLOOR_PUSH_UP = /^(?:(?:full|floor|standard|regular|normal|ordinary|proper|strict) (?:body )?(?:push|press) up|(?:push|press) up (?:on|off|from) (?:the )?floor)$/
+const FLOOR_SAID = /\b(?:full|floor|standard|regular|normal|ordinary|proper|strict)(?: body)? (?:push|press) ?ups?\b|\b(?:push|press) ?ups? (?:on|off|from) (?:the )?floor\b/
+const isBarePushUp = (phrase: string): boolean => /^(?:push|press) up$/.test(plainNameKey(phrase))
+function pushUpHeMeans(phrase: string, planNames: readonly string[]): ExerciseResolution | null {
+  const floor = getExerciseEntry('Push-Ups')!
+  if (FLOOR_PUSH_UP.test(plainNameKey(phrase))) return { resolution: 'resolved', exerciseId: floor.id, exerciseName: floor.name, via: 'exact' }
+  if (!isBarePushUp(phrase) || planNames.includes(floor.name)) return null
+  const mine = [...new Set(planNames.filter(n => n !== floor.name && ([...PUSH_LADDER, ...FIST_LADDER] as readonly string[]).includes(n)))].map(n => getExerciseEntry(n)).filter((e): e is ExerciseEntry => !!e)
+  if (mine.length === 0) return null
+  return mine.length === 1 ? { resolution: 'resolved', exerciseId: mine[0].id, exerciseName: mine[0].name, via: 'plan' } : { resolution: 'ambiguous', candidates: [...mine, floor].slice(0, 4) }
+}
+
+/** A name said about work DONE, against what is on the plan or the log: a bare "push ups" is his version of it (pushUpHeMeans). */
+export function resolveLoggedName(phrase: string, names: string[]): ExerciseResolution {
+  return pushUpHeMeans(phrase, names) ?? resolveExerciseName(phrase, names)
+}
+
 export function resolveExerciseName(phrase: string, todaysPlanExerciseNames: string[]): ExerciseResolution {
   const trimmed = phrase.trim()
   // AN EMPTY PHRASE MATCHES NOTHING, and saying so here is not belt-and-braces.
@@ -342,6 +368,17 @@ export function resolveExerciseName(phrase: string, todaysPlanExerciseNames: str
   // `'anything'.includes('')` is true — so a blank phrase silently matched
   // EVERY exercise in today's plan, and on a one-exercise day resolved to it.
   if (!trimmed) return { resolution: 'unknown', exerciseId: '', exerciseName: '' }
+
+  // THE VERSION ON HIS PLAN IS THE ONE HE MEANS (25 Dec 2026, the second review of wave 1). "Pike push ups" from someone whose card
+  // says "Pike Push-Ups (Hands Raised)" is that one: nobody says the bracket. The whole-name match below filed it, as certain,
+  // under the full pike push-up, so his row stayed unticked and the log then "proved" a move he has never done.
+  const key = plainNameKey(trimmed)
+  const versions = todaysPlanExerciseNames.filter(n => /\(/.test(n) && plainNameKey(n.replace(/\s*\([^)]*\)/g, '')) === key)
+  if (versions.length > 0 && !todaysPlanExerciseNames.some(n => plainNameKey(n) === key)) {
+    const mine = [...new Set(versions)].map(n => getExerciseEntry(n)).filter((e): e is ExerciseEntry => !!e)
+    if (mine.length === 1) return { resolution: 'resolved', exerciseId: mine[0].id, exerciseName: mine[0].name, via: 'plan' }
+    if (mine.length > 1) return { resolution: 'ambiguous', candidates: mine.slice(0, 4) }
+  }
 
   // Exact catalog match.
   const exact = getExerciseEntry(trimmed)
@@ -384,6 +421,12 @@ export function resolveExerciseName(phrase: string, todaysPlanExerciseNames: str
     if (EXERCISE_DATABASE.includes(singularEntry)) return { resolution: 'resolved', exerciseId: singularEntry.id, exerciseName: singularEntry.name, via: 'exact' }
     return { resolution: 'ambiguous', candidates: [singularEntry] }
   }
+
+  // THE WHOLE NAME, WRITTEN ANOTHER WAY (25 Dec 2026): "incline push-up", "wall pushup". Certain, because every word is there and
+  // no other catalogue name reads the same; the substring search below had begun to ask "which one?" about a version done
+  // on the fists that he has never been shown.
+  const plain = entryByPlainName(trimmed)
+  if (plain) return { resolution: 'resolved', exerciseId: plain.id, exerciseName: plain.name, via: 'exact' }
 
   // Global search (prefix/substring). A hit is CERTAIN only when the words
   // name it (isCertainCatalogueMatch); anything else is OFFERED, never
@@ -563,7 +606,11 @@ export function parseWorkoutEntries(input: ParseWorkoutInput): ParseWorkoutResul
       }
     }
 
-    const nameRes = resolveExerciseName(tracedPhrase, input.todaysPlanExerciseNames)
+    // (The coach may hand over "push ups" for his "full push-ups": his own words say which.)
+    if (isBarePushUp(tracedPhrase) && FLOOR_SAID.test(normalizeForTracing(input.userSaid ?? ''))) tracedPhrase = 'full push ups'
+    const nameRes = resolveLoggedName(tracedPhrase, input.todaysPlanExerciseNames)
+    // A BARE WORD NEVER PROVES THE FLOOR PUSH-UP (training-base.ts): saved under it on a day whose plan held none, it says so.
+    const bareName = nameRes.resolution === 'resolved' && nameRes.exerciseName === 'Push-Ups' && isBarePushUp(tracedPhrase) && !input.todaysPlanExerciseNames.includes('Push-Ups')
     if (nameRes.resolution === 'ambiguous') {
       return {
         matchedRawPhrase: tracedPhrase,
@@ -676,6 +723,7 @@ export function parseWorkoutEntries(input: ParseWorkoutInput): ParseWorkoutResul
       resolution: nameRes.resolution,
       exerciseId: nameRes.exerciseId,
       exerciseName: nameRes.exerciseName,
+      ...(bareName ? { bareName: true } : {}),
       sets,
       // Non-blocking: proceeds with the default (A-is-sets) reading; the
       // receipt renders the one-tap flip, per §3.1 — this must NOT set

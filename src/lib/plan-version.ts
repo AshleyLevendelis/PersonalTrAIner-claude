@@ -28,9 +28,12 @@ import { planDayDate } from './plan-guard'
  * 2026, Builder D1): the testing week reads a self-reported Advanced as Intermediate, and the ramp's target is the
  * testing week's price, never the bare estimate. 7 (22 Dec 2026): an assisted lift's help carries on from block to block
  * instead of starting again, and holds from 28 weeks pregnant or with no due date; a week's note asks for no harder an
- * effort than its sets.
+ * effort than its sets. 8 (25 Dec 2026, plans-to-nine wave 1): a health tick changes the kind of training (no jumps, no set
+ * under six reps, no heavy blocks, easy cardio until weeks are logged), bodyweight moves start where the person is, a push
+ * in every week, hard cardio in loading weeks only, seven chosen days as six. Not a SAFETY_FIX_VERSIONS version: those carry
+ * a weight on the same exercise, and this one changes which exercises.
  */
-export const PLAN_ENGINE_VERSION = 7
+export const PLAN_ENGINE_VERSION = 8
 
 /**
  * SAFETY FIXES (his ruling 21 Dec 2026, "Apply safety fixes silently", over offer-only and over always-apply). A version

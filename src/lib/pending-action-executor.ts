@@ -1658,9 +1658,10 @@ export async function executeSessionKindToday(
   const done = confirmSessionKindToday(withRow, payload.offer)
   if (!done.ok) return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'session_kind', error: done.refusal }] } }
   // THE RECEIPT SAYS WHICH (fix 8): an added block is on top of the session, not in place of it.
+  const n = payload.offer.session.length, what = payload.offer.steady && n === 0 ? payload.offer.steady.activity.toLowerCase() : `${n} exercises`
   const landed = [payload.offer.added
-    ? `${payload.dayName}: ${payload.offer.label} block added after the session, ${payload.offer.session.length} exercises, about ${payload.offer.minutes} min`
-    : `${payload.dayName}: ${payload.offer.label} session, ${payload.offer.session.length} exercises, about ${payload.offer.minutes} min`]
+    ? `${payload.dayName}: ${payload.offer.label} block added after the session, ${what}, about ${payload.offer.minutes} min`
+    : `${payload.dayName}: ${payload.offer.label} session, ${what}, about ${payload.offer.minutes} min`]
   const failed: { op: string; error: string }[] = []
   const week = done.mesocycle.find(w => w.week_number === payload.weekNumber)
   try { if (profile.id && week) await saveMesocycleWeek(profile.id, week) }

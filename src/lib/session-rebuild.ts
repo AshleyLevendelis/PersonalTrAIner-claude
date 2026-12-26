@@ -1,9 +1,10 @@
 import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold'
 import { isExternallyLoaded } from './load-prescription'
-import { getExerciseEntry, dayLiftPatterns } from './exercise-db'
+import { getExerciseEntry, dayLiftPatterns, NEAREST_PATTERN_FALLBACK, type ExerciseEntry } from './exercise-db'
+import { forWeek } from './edit-week'
 import type { MesocycleWeek, Exercise, UserProfile } from './types'
-import { getReplacementCandidates, buildReplacementSlot, calibrates, isMainLiftSlot } from './mesocycle-edit'
-import { withCompoundPlaced } from './exercise-plan'
+import { getReplacementCandidates, sameMovementFirst, buildReplacementSlot, calibrates, isMainLiftSlot, healthDoseOnWeek } from './mesocycle-edit'
+import { withCompoundPlaced, mapMovementPattern, heldBackNow } from './exercise-plan'
 import { settleWeek, clearOrphanedSupersetLabels } from './settle-week'
 import { dayAnchorExercise } from './session-derive'
 
@@ -94,6 +95,14 @@ function namesInPlay(week: MesocycleWeek, dayName: string): Set<string> {
   return taken
 }
 
+/** Does `to` do the job `from` did: the same movement, the same side of push, pull, squat or hinge, or its nearest relation for small work? */
+function sameJob(from: ExerciseEntry | undefined, to: ExerciseEntry): boolean {
+  if (!from || from.movement_pattern === to.movement_pattern) return true
+  const kind = mapMovementPattern(from.movement_pattern)
+  if (kind !== 'isolation') return mapMovementPattern(to.movement_pattern) === kind
+  return (NEAREST_PATTERN_FALLBACK[from.movement_pattern] ?? []).includes(to.movement_pattern)
+}
+
 /**
  * Rebuild today's session around the lift that carries its progression.
  *
@@ -124,6 +133,8 @@ export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Pr
   }
 
   const taken = namesInPlay(week, dayName)
+  // The versions he does by this block, and what her weeks rule out (edit-week.ts).
+  const inWeek = forWeek(profile, week, planCreatedAt)
   const replaced: SessionRebuildResult['replaced'] = []
   const kept: SessionRebuildResult['kept'] = []
   const next: Exercise[] = []
@@ -134,14 +145,19 @@ export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Pr
     // that stays true is not looking at it.
     if (isKeptMain(slot)) { next.push(slot); continue }
 
-    const candidates = getReplacementCandidates(slot.name, profile, exclusions, undefined, dayLiftPatterns(day.exercises.map(e => e.name)))
+    const candidates = getReplacementCandidates(slot.name, inWeek, exclusions, undefined, dayLiftPatterns(day.exercises.map(e => e.name)))
     // A LOADED LIFT IS NOT REBUILT INTO AN UNLOADED ONE (his 10 Sep ruling; QA, 14 Nov 2026: Leg Extensions became a band
     // knee drill on a full-gym plan, because the one loaded option was already in the week and the list fell through).
     // The swap sheet only OFFERS the unloaded ones; a rebuild picks, so it keeps the lift instead (mine, CSCS: the same
     // lift again beats a rehab drill in a strength slot).
     const outgoing = getExerciseEntry(slot.name)
     const mustBeLoaded = !!outgoing && isExternallyLoaded(outgoing)
-    const pick = candidates.find(c => !taken.has(c.exercise.name) && (!mustBeLoaded || isExternallyLoaded(c.exercise)))
+    // THE SAME KIND OF WORK, OR THE LIFT STAYS (25 Dec 2026, the lead's CSCS decision): a different session is other
+    // exercises for the same job. Taking the first name on the list had given a 130 kg beginner a glute bridge for his only
+    // row, on every day he asked.
+    const pick = sameMovementFirst(slot.name, candidates, inWeek).find(c => !taken.has(c.exercise.name) && (!mustBeLoaded || isExternallyLoaded(c.exercise)) && sameJob(outgoing, c.exercise)
+      // (Nor a version he cannot do yet, which the list offers last, for someone choosing: the lift he has is the better one.)
+      && !heldBackNow(c.exercise, inWeek))
     if (!pick) {
       kept.push({ name: slot.name, reason: mustBeLoaded && candidates.some(c => !taken.has(c.exercise.name))
         ? 'the only other options carry no weight, and this one does'
@@ -168,7 +184,7 @@ export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Pr
   let rebuilt = clearOrphanedSupersetLabels(next)
   for (const r of replaced) rebuilt = withCompoundPlaced(rebuilt, rebuilt.findIndex(e => e.name === r.to), r.from)
   const days = week.days.map(d => (d.day === dayName ? { ...d, exercises: rebuilt } : d))
-  const settled = settleWeek({ ...week, days }, dayName, profile).week
+  const settled = await healthDoseOnWeek(settleWeek({ ...week, days }, dayName, profile).week, d => d === dayName, profile, calibrates(mesocycle), hold)
 
   return {
     mesocycle: holdLatePregnancyWeeks(mesocycle.map(w => (w.week_number === weekNumber ? settled : w)), profile, hold,

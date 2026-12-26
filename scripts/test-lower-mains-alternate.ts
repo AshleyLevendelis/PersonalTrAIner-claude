@@ -79,7 +79,12 @@ console.log('\n4. "Hinge & Legs" is only ever the second lower day, never a stan
   const fixed = buildProfile(generateAllCombinations().find(c => comboKey(c) === 'bodyweight|shoulders|45-60|combat|novice|hypertrophy|moderate|tolerate')!) as UserProfile
   const w2 = quiet(() => { setRandomSource(seededRngFromKey('bodyweight|shoulders|45-60|combat|novice|hypertrophy|moderate|tolerate')); try { return generateMesocycle(fixed) } finally { resetRandomSource() } }).find(w => w.week_number === 2)!
   // (A hypertrophy week's squat day is "Squat & Legs" since the same day: its carry place goes to a press or row.)
-  check('4b. the measured combat week keeps its squat day', w2.days.some(d => d.focus === 'Squat & Carry' || d.focus === 'Squat & Legs') && !w2.days.some(d => d.focus === 'Hinge & Legs'), w2.days.map(d => d.focus))
+  // (Since wave 1 he can press, so the day is a full-body one led by its squat: the property is the squat, not the name.)
+  const ledBySquat = (d: { exercises: { name: string }[] }) => {
+    const main = d.exercises.map(e => getExerciseEntry(e.name)).find(e => e && ['knee_dominant', 'hip_hinge', 'horizontal_push', 'horizontal_pull', 'vertical_push', 'vertical_pull'].includes(e.movement_pattern))
+    return main?.movement_pattern === 'knee_dominant'
+  }
+  check('4b. the measured combat week keeps a day led by a squat', w2.days.some(ledBySquat) && !w2.days.some(d => d.focus === 'Hinge & Legs'), w2.days.map(d => d.focus))
 }
 
 console.log('\n5. A short hypertrophy week feeds chest and back, and a week carries at most once unless the goal wants more (the QA walker, 11 Dec 2026)')

@@ -2,6 +2,191 @@
 
 Newest first. One line each.
 
+- [ ] **PLANS TO NINE, WAVE 1, THE THIRD FIX ROUND (25 DEC 2026), on `claude/plans-to-nine`. NOT merged.** A third independent review found eight
+  faults left. Narrow fixes; decisions the lead's (CSCS). Where the entries below disagree, this is right. No migration. Needs the
+  `chat-gemini` deploy (two why-sheet lines, two moves on the late-pregnancy list).
+  - **"Update my plan" kept a light beginner's lifts out of their own places.** At 46 kg or less the fresh main slot holds an easier version (a
+    lower tier), so her stored bar squat matched nothing: six squat sets a week to none. The main place is now the main place
+    whatever stands in it. Held on FROZEN plans from the tree before the wave (`test:old-plan-rebuild`).
+  - **A stand-in is never itself held back**, takes the kit he has before a rucksack or a band, a weight before body weight whatever its style,
+    and a second one-leg move in the week is a different one. A landmine press, landmine row or T-bar row stays where nothing lighter carries
+    a weight (one end is on the floor: the hands hold about half). BASIS: a strict press with the same bar is the harder lift.
+  - **Six or seven chosen days with two of them cardio** squat and hinge twice a week again: a full-body day takes the second pulling
+    day's place. IT MOVED: hinge days 1 to 2, leg days 1 to 2, pulling about a fifth less. A split he chose, bodybuilding, a conditioning goal and a runner keep theirs.
+  - **"Cardio today" with a health tick or a pregnancy and no machine** is an easy walk of 20 to 30 minutes (march indoors), with Undo; it was
+    refused, and blamed on the kit. BASIS: ACSM starts both with moderate continuous work; no landing, no maximal effort.
+  - **"Push ups 3x12" in the chat** is his plan's version; "full", "floor" or "standard" is the floor one; two easier versions on a day are asked
+    about. A bare word saved under the floor push-up is marked in the set's own id and never proves he can do one.
+  - **The still chest squeeze takes no set from a hinge or a leg lift**, and never outgrows the week's pulls.
+  - A stand-in's new block opens at the higher of what it carried and the app's estimate; the whole walk stays on a short day as an optional extra
+    that says what fits; the swap list offers the version a ban would find; a move he added survives every rebuild, marked as his; the
+    late list holds the bodyweight reverse lunge and step-up; no medicine ball slam as a picked warm-up from 65; chair dips wait for a
+    beginner with a BMI of 35 or more (nearly the whole body on the arms), and the day's push-up versions train the triceps.
+  - **Found on the way**: a health tick's easy conditioning day was given pike push-ups beside a kettlebell that could be pressed.
+  - **MEASURED, 224 people, a week, before the wave then now:** sets 56.6 to 57.1; chest 6.5 to 7.4; back 12.0 to 12.0; shoulders 8.4 to 8.4; quads 12.3 to 12.4;
+    hamstrings 3.6 to 3.7; glutes 10.9 to 11.2; push 6.8 to 7.6; overhead 2.53 to 2.48; row 7.5 to 7.6; pulldown 2.94 to 2.90; hinge 5.2 to 5.4;
+    squat and lunge 10.3 to 10.4; thinnest day 13.1 to 13.4 sets; longest 55.0 to 55.5 minutes; days over the time 0 to 0; days mostly of mobility 0.17 to 0;
+    cardio 35.4 to 35.7 minutes; main lifts on one small weight for sixteen weeks 0.21 a plan to 0.01.
+  - **100 NEW PEOPLE**, five plans each on both trees: 89 comparable; chest 6.2 to 6.4, back 11.1 to 10.9, shoulders 8.1 to 7.8, quads 10.5 to 10.5,
+    hamstrings 3.6 to 3.7, hinge 5.9 to 6.2, squat and lunge 9.1 to 9.1, thinnest day 10.9 to 11.7 sets, cardio 48.9 to 52.9 minutes. 17 read lower somewhere, each read:
+    4 asked for seven days and have one off; 3 have a health tick (a smaller step up a week); 3 weigh 120 kg or more and gave up a move they
+    cannot do yet; 2 have sore wrists and swapped surplus overhead sets for their first chest work; 1 is 49 kg, whose loaded bar
+    twist waits; 1 lost the kettlebell press above, now fixed; 3 are the draw (a dumbbell step-up for a one-leg press, one mobility day in a plan, calves).
+  - **NAMED EXCEPTIONS** (`scripts/nobody-worse/exceptions.ts`, 14 reasons, each fails when no longer needed). New: r258, six-cardio2 and seven-cardio2 (the split above); d250 (low recovery is three
+    quarters of a week that now holds a rest day); eleven beginners whose dumbbell lunge waits a block or two with no weighted one-leg move
+    in the kit; diabetes takes the same smaller step as the other conditions, on purpose. Two reasons in the second round were untrue and are replaced.
+  - **RE-ANCHORED**: `test:session-kind` (no cardio left is a walk, not a refusal); the persona audit's "same movement twice" allows two heights of a push-up.
+  - **THE LAST REVIEW (26 DEC 2026)** read 150 new people and updated 60 stored plans, and found two groups left. *Women who own a bar and nothing
+    else* lost their only loaded row to a towel row for all sixteen weeks (not one block, as this entry had said) on a split whose row was
+    the bar's: a held-back bar row now goes to the landmine or T-bar row, half the bar in the hands, before any row with no weight. That is the one
+    stand-in the app's estimate still calls heavy. *Sore wrists*: the push-ups on the fists were paid for by the week's only squat and hinge (a 138 kg beginner,
+    4 and 4 sets to 2 and 2); the last four sets of each now go last, and he keeps 3 and 3 with six sets of chest he never had.
+    CSCS BASIS: a loaded pull is the one thing that kit can give a back; and legs are the largest muscles, so new chest work comes out of small
+    ones first. Two people join the gate, two checks join `test:third-review`; three deliberate breaks, all caught.
+  - **OPEN**: a barbell-only beginner still benches as push-ups, for a lighter woman in every block; an exercise-list interval is not
+    counted in the gate's cardio minutes; a second push-up on a day can be one version above what he can do, at low reps (as decided before).
+  - **Checks**: new `test:old-plan-rebuild` (21) and `test:third-review` (50); `test:nobody-worse` gains cardio minutes, loaded sets, the second
+    block's weight and "no stand-in held back" on 13 more people (224 compared, about 80 seconds). 41 deliberate breaks: 36 caught at first, 40 after five checks were
+    added or tightened; the last showed a line doing nothing, now deleted. 390-odd gates that read a changed file, `test:audit` and `test:functions-parse` pass.
+    `test:quality` against the committed report: low recovery not lighter 726 to 443 plans, a repeated week 4,568 to 4,447, push and pull out of balance 54 to 35,
+    a lighter implement than the kit allows 5 to 5, conditioning over its share of the session 51 to 58. Size limits set from the day's figures
+    (642 / 799 / 2126 / 4762). 48 browser drivers of the touched screens pass;
+    `verify:session-kind` drives the walk, the day it leaves and its Undo (77 checks; without the Undo line one fails). The full sweep is the lead's
+- [ ] **PLANS TO NINE, WAVE 1, THE SECOND FIX ROUND (25 DEC 2026), on `claude/plans-to-nine`. NOT merged.** A second independent
+  review: some people still got a WORSE plan than the live app. Decisions the lead's (CSCS). Where the entries below disagree, this is right.
+  - **THE CAUSE.** The day-one rules took held-back moves OUT OF THE POOL, and every pass after met the hole: a chest day lost its second
+    press, the week's balance then trimmed the rows to match, a one-leg hinge left with nothing in its place. Now the week is
+    built from the whole pool and each held-back slot is then given the version he can do (`dayOneVersionPicker`): his push-up rung, the
+    nearest move of the same pattern, the same with his style relaxed, for legs the other leg pattern, else the move the plan had.
+  - **THE BAR IS A GATE.** `test:nobody-worse`: 211 invented people, most of the kind the reviews found, three seeded plans each (ten for
+    four), against figures frozen from the tree before the wave. As the wave stood, 124 of the first 210 were over the line; now none,
+    beyond 19 people on a named list with a reason each (it fails when a reason is no longer needed, and never covers more than half).
+  - **Once on the bar, always on the bar**: each block's own reps had been asked alone, so a 48 kg woman squatted 20 kg, then 6, then 22.5.
+    A deadlift or hip thrust takes the empty bar from the second block (the strongest pattern a beginner has; not for a joint on her list that the lift loads).
+  - **No main lift prints one small weight for sixteen weeks.** A goblet squat climbs a real step a block (6, 8, 10, 12), a light press from
+    the third block, held under a share of body weight; any main lift of 12 kg or less that two blocks printed the same takes one step in the third,
+    never past the app's estimate for sets of 8 to 12. BASIS: the smallest step on a small weight is a third to a half as much again, so
+    a 5% gain a block rounds back to nothing for ever. Not where the estimate is a ceiling (a flagged joint, a health tick, pregnancy).
+  - **The last push** (fists, or the still cushion squeeze) goes on two days at most, only where no other press is allowed, and takes the place
+    of small arm work, never of a leg, hinge, pull or overhead lift. A sore elbow with no kit gets incline push-ups from block 1.
+  - **A day of seven sets or fewer on a 45-minute setting or longer** takes a hinge, then a row, then trunk work, before its hour of mobility.
+  - **130 kg with a sore knee**: the lowering step-down starts in block 2; the low step-up or wall sit covers block 1.
+  - **Every edit road reads the week it edits** (`forWeek`: its block, and whether it is past 28 weeks pregnant), offers the same movement
+    first, and ends in one dose (`healthDoseOnWeek`): reps, effort on lifts, holds and carries, and cardio. A ban on his last
+    row says what the week loses; a swap or rebuild keeps it. A travel week keeps a pull. These hard stops were older than the wave.
+  - **A move HE added is his** (`added_by_person`, on the saved exercise, no migration): a health tick no longer takes it off at the next
+    rebuild (it REVERSES "a jump from before the tick is asked again" in the fix round). An injury or pregnancy still does.
+  - **A log proves a move with two sets of six or more in one session**, that exact move only. A spoken name whose bracketed version is
+    on his plan ("pike push ups", with the raised-hands pike on the card) is the plan's version.
+  - The coach's cardio-days card is read off the same six-day week the plan trains; `finisherInsideTime` never fired and is gone.
+  - **MEASURED, the 211, a week, before the wave then now:** sets 56.8 to 57.6; chest 6.6 to 7.5; back 12.1 to 12.1; shoulders 8.4 to 8.4;
+    quads 12.3 to 12.5; hamstrings 3.6 to 3.7; push 6.9 to 7.6; overhead 2.51 to 2.47; row 7.6 to 7.7; pulldown 2.9 to 2.9; hinge 5.2 to
+    5.4; squat and lunge 10.3 to 10.5; thinnest day 13.1 to 13.5 sets; days mostly of mobility 0.19 a plan to 0; main lifts on one small
+    weight for sixteen weeks 0.23 a plan to 0.01.
+  - **220 PEOPLE NEVER LOOKED AT WHILE FIXING**, the same comparison: group averages within 0.3 of a set on
+    every figure, and 180 of 203 not lower on any. The other 23, each looked at: 7 asked for seven days and gained the rest day; 8 have a sore
+    shoulder or back under a small lift that waits for the log (as before the wave); 2 swap arm work for their first chest work (sore wrists, bands);
+    1 is 48 kg with a sore neck (the held squat, climbing); 3 have a hip lift that now starts at a testing week where before it was unloaded or
+    absent in block 1 and jumped to full weight in block 2; 1 has sore hips, so the bar hinge stays shut; 1 is below, open.
+  - **ALSO FOUND ON THE WAY**: an easier version in the main lift's place was trimmed like an accessory, 2 sets for 5 (`in_main_place` keeps
+    the main lift's sets); a health dose on a kept day priced the plan's own bench as a stranger's (35 kg came back at 20): it now keeps
+    its weight, converted to the new reps; an easier leg version no longer becomes a shoulder day's "Main lift".
+  - **OPEN**: a 72-year-old advanced no-kit lifter with a bad back still gets 7 sets and 17 minutes of optional mobility on her chest day (the
+    same before the wave: the week's push against pull takes the third press). (The late-pregnancy twins and the chair dips named here are
+    done in the third round.) A sore-shoulder floor press can still print one weight for sixteen weeks: it moves from the log.
+  - **Checks**: new `test:nobody-worse` (5, about 75 seconds), `test:edit-road-stops` (30: 15 people, four blocks, every edit road),
+    `test:day-one-versions` (21); `test:cardio-days` counts hard sessions by kind and holds the coach's card to the generated week (28 to 33);
+    `verify:seven-days` 9 to 10 (a four-day plan he kept), `verify:ban-running-session` 11 to 13 (the last pull). 49 deliberate breaks, 48
+    caught; the other (both cardio days written as intervals) changes nothing, because the hard-day budget eases the second. Seven older gates were
+    re-anchored where they pinned the old call or the old pool. 35 browser drivers of the touched screens pass. Size limits set from the
+    day's figures (641 / 797 / 2122 / 4756). `test:quality` 11.76 of 12
+    against the committed 11.73: low recovery not lighter 726 to 446 plans, push and pull out of balance 54 to 35, a repeated week 4,568 to
+    4,421, a lighter implement than the kit allows 5 to 42 (0.5%). CORRECTED by the third round: that was a gym beginner's strict press handed to a
+    rucksack (Backpack Overhead Press), not a step-up or split squat; fixed there.
+    `test:audit` passes. The full sweep is the lead's
+- [ ] **PLANS TO NINE, WAVE 1, THE FIX ROUND (25 DEC 2026), on `claude/plans-to-nine`. NOT merged.** An independent review of the
+  entry below confirmed about 32 findings; the lead's bar: nobody comes out with a worse plan than before the wave. Decisions the
+  lead's (CSCS), basis beside each. Where this and the entry below disagree, this is right.
+  - **One thing harder at a time** (progressive overload is one variable at a time): a new push-up version starts at low reps (8, the
+    floor push-up 6; never under 8 while pregnant or 6 with a tick), climbs two a week, and a version kept for another block starts two higher, 20 at most. Nobody goes down a rung.
+    Fists the same at every level. The wave had moved the version AND kept high reps, and gave an advanced lifter wall push-ups.
+  - **Body size never takes a move from an intermediate or advanced lifter** (they have shown they can; only the plyo push-up from a BMI
+    of 35, a landing load), nor a logged move from anyone. A beginner or heavy novice starts assisted; a novice under a BMI of 35 meets
+    pull-up negatives in the third block.
+  - **The bar comes back.** A 52 kg woman squatted 4 kg for sixteen weeks once the wave took the bar away. Now 6 kg goblets or 4 kg a hand,
+    then Barbell Squats at 20 kg from week 5. Held squats are priced at 0.55 of a light lifter's squat up to 22 kg (arms are not what
+    limits her); a hand-weight row or hinge opens at 4 kg a hand, never over her estimate, not from 60; and a hand weight under 6 kg starts
+    each new block at the estimate, because the smallest step on 2 kg doubles it and nothing else would ever move it.
+  - **No kit keeps its split and its pressing day.** Easier push-ups fill it; a pike push-up with the hands raised gives the overhead
+    push back (nothing is left to wave 2 there: the entry below was wrong). Two fist push-ups are one press in push against pull.
+  - **Required work stays inside the time asked, at every length.** Hard rounds after lifting are a finisher that fits (four rounds or six
+    minutes at least) or an optional extra, labelled "Optional", and on 20 to 30 minutes so is cardio set apart from the lifting.
+  - **The training base has one reader** (`training-base.ts`): generation, a rebuild's keep step, a repeated block and the coach. The base
+    brings intervals back at a rebuild (effort 7 at most) and the keep step no longer swaps them away. Runs, circuits and HIIT obey the
+    tick. The coach says "a few steady weeks come first", which is why, never that she is new. "Not read" stays cautious.
+  - **A move he names, or swapped in, goes in** (his 28 Nov "advise, then allow"): refused only by the hard stops and his bans, with one
+    true sentence otherwise; his swap survives a change of goal, style or level. NOT literal for kit he does not have: a named move
+    he has no kit for still gets a stand-in and says so, as before the wave. His to change.
+  - **Seven chosen days are six and a rest day whatever the recovery**; low recovery with three cardio days had none.
+  - **Lowering from the pull-up bar is 3 to 5 slow reps** (6 with a tick): plans asked a 55 kg novice for 13 to 15. Before the wave too.
+  - **A swapped-in push-up climbs the same reps** the plan would have given it (every replace road read its general range).
+  - Names said in the singular or run together ("incline pushup") resolve. Filling a gap in the week never takes the last leg lift.
+  - **MEASURED, the same 384 seeded people, before the wave then now (a week, loading weeks):** sets 53.2 to 53.9; chest 6.0 to 6.4; back
+    9.6 to 9.7; shoulders 0.77 to 0.77; quads 11.0 to 10.8; hamstrings 3.5 to 3.3; glutes 2.6 to 2.7; push 9.3 to 9.7; pull 9.9 to 10.1;
+    overhead 2.46 to 2.48; squat 9.2 to 9.1; hinge 5.1 to 5.0; longest required day 56.3 to 54.0 minutes; days over the time asked 0.27
+    to 0.10; weeks with no push 0.9 a plan to 0; hard cardio in lighter weeks 1.15 to 0, in loading weeks without a tick 5.1 to 5.2.
+    No-kit beginners: push 6.0 to 7.3, pull 6.7 to 7.1, squat 8.9 to 8.7, overhead 1.46 to 1.47, hinge 5.0 to 4.4.
+    BEGINNERS' HAMSTRINGS 3.05 to 2.80: a quarter of a set, left to wave 2's volume floor as decided.
+  - **WHO STILL READS LOWER, each plan read**: injured no-kit novices trade surplus hinges (12 to 15 sets) for pushes; a low-recovery novice
+    goes 25 to 19 sets, his own three-quarter rule finally met; a knee-injured beginner on fat loss 47 to 36, whose required intervals now
+    sit inside his hour. A light beginner's leg day is squats and lunges where a kettlebell deadlift had been the day's second hinge.
+  - **push_pull_imbalance is not comparable for sore wrists with no kit**: a week with no push at all was never counted.
+  - **OPEN:** no-kit people are still told "Rowing Intervals"; rear-delt raises can sit one 2 kg step past a rounded estimate (before the
+    wave too); the still squeeze and fist push-ups deserve a physiotherapist's eye.
+  - **Checks**: `test:day-one` 73 to 146 checks, `test:hard-days`, `test:workout-types` and `test:weekly-progression` on people their rules
+    bind on, `verify:seven-days` 5 to 9 (it reads the strip, and a plan that still trains Sunday). 74 deliberate breaks: 71 caught, nine of
+    them only once a check on somebody the rule binds for was added. Of the other three, one ban guard is a second net (the hard stop
+    already refuses it), one break crashed the gate instead of failing it, and one showed a guard doing nothing, now deleted. FOUND BY THE SWEEP AND FIXED: the ladder's six reps reached pregnant women (8 is the
+    floor), and a 20-30 day ran a minute over after a broken pair took its rest back.
+    `test:quality` 11.77 of 12, against the committed report: a repeated week 4,568 to 4,223 plans, low recovery not lighter 726 to 473,
+    push and pull out of balance 54 to 40 (92 as the wave first stood: two fist presses counted as two), the rest within two plans.
+    Size limits set from the day's figures (637 / 793 / 2112 / 4745) after the testing tools left the app's main file (7 kB).
+- [ ] **PLANS TO NINE, WAVE 1: RIGHT FOR THIS PERSON ON DAY ONE (25 DEC 2026), on `claude/plans-to-nine`. NOT merged.** His words:
+  "We need to get meal and exercise plans to at least a 9 out of 10". Decisions the lead's (CSCS); plan version 8, an offer, never
+  silent. No migration. Needs the `chat-gemini` deploy for the why-sheet lines and the pregnancy lists.
+  - **A health tick (any condition, or a list not read).** Was: effort capped, nothing else, so a 66-year-old with a heart condition
+    had 3-5 rep "Maximal Strength" and "Power" blocks and an inactive beginner hard rowing intervals from week 1. Now no jump, slam
+    or landing move (the same group's move instead), sets of 6 or more, no heavy block, easy steady cardio until there is a base.
+    BASIS: ACSM on hypertension and heart disease is moderate loads, about 8-15 reps, no maximal effort or breath-hold; a 3-5 rep set
+    at RPE 8 is still near 85% of a max. Vigorous cardio follows weeks of regular work (ACSM, AHA). BASE: four of the last six weeks
+    with two or more logged days, read by the plan and the coach alike (the fix round); nothing rebuilds by itself when she reaches it (open, below).
+    THE WEIGHTS: a lifter held at the estimate still took the old fixed 5 kg step, so a man with high blood pressure climbed 5 kg a
+    week beside 2.5 without it. Every held lifter (injured and pregnant too) now takes the step everyone takes.
+  - **Doable on day one.** Body weight and level now choose bodyweight moves: push-up load is about 64% of body weight on the floor,
+    half on the knees, 40% on a worktop (Ebben 2011, Suprak 2011). One version up a block. Five catalogue moves added: wall push-ups,
+    three push-ups on the fists (wrist straight, so not contraindicated for it), and a still cushion squeeze for the chest where a
+    sore shoulder and no kit rule out every press. A beginner whose estimate is under the empty 20 kg bar gets dumbbells or machines.
+  - **Hard cardio.** Heavy legs do not count in a deload, so the budget had room for intervals there and nowhere else. Lighter weeks
+    now hold none; a loading week that lost them all keeps them on a leg day (CORRECTED above: as a finisher that fits the time, or optional). An eased
+    day's note and name now say the eased session (the note still read "max effort"). A runner's runs count as the goal's
+    conditioning. Seven chosen days CRASHED every plan (32 of 32 people; there is no seventh track, and setup accepts seven): now six and a rest.
+  - **WHAT IT COST (384 seeded plans, half with a tick; a week's direct sets before then after):** all weeks 48.0 to 48.9 sets, 44.3 to 44.9
+    minutes; chest 5.8 to 6.2, back 9.2 to 9.3, shoulders 3.8 to 3.7, quads 11.1 to 11.2, hamstrings 2.9 to 2.6, glutes 4.2 to 4.5.
+    Weeks with no push 336 to 0; pull, squat and hinge missing 0 and 0. With a tick: jumps 1,112 to 0, sets under six reps 361 to
+    0, heavy weeks 288 to 0, hard cardio sessions 456 to 0. Hard cardio in lighter weeks 480 to 0; without a tick, in loading weeks
+    456 to 720. PAID BY: beginners' hamstrings 2.4 to 1.9 sets (one-leg hinges gone) and no-kit shoulders 1.3 to 0.7 (no pike
+    push-up): CORRECTED in the fix round above, which restored the shoulders. Two of about 4,600 sessions run under a minute past the maximum.
+    `test:quality` 11.73 to 11.78 of 12, none under the floor: a repeated week 4,568 to 3,926 plans, low recovery not lighter 726 to 433,
+    push and pull out of balance 54 to 92 (not traced). It first showed 16 long leg days losing their optional close-out to the moved
+    intervals, and 30 plans gaining a session; both fixed and held by `test:day-one`. `test:bundle` is 2 to 12 kB over, not raised.
+  - **A RULING IT MET:** "no jumps on any road" against his 28 Nov "advise, then allow" (a health tick is not one of the hard stops).
+    His own swap or add of a jump is allowed, with the plan's existing sentence. His to change.
+  - **OPEN:** the harder cardio comes back only at a rebuild; "Update my plan" keeps his lifts by his 11 Dec identity rule, so a
+    beginner on an older plan keeps full push-ups until he swaps them; a harder version from the LOG is wave 3; no-kit people are
+    still told "Rowing Intervals"; the still squeeze and fist push-ups for sore joints deserve a physiotherapist's eye.
+  Checks: `test:day-one` (73 checks; 54 deliberate breaks, all caught, six only after a check where the thing binds was added), `verify:seven-days`. Re-anchored, each for the behaviour that moved: `test:deload-lighter`
+  (its scan re-run), `test:injury-coverage` (two wiped patterns no longer are), `test:categorize-precedence`, `test:movement-families`,
+  `test:pregnancy-rules`, `test:adaptations-respect-trained`.
 - [ ] **THE COACH MESSAGES, THE WATCH'S THIRD ROUND AND THE PHONE FAULTS JOINED (24 DEC 2026).**
   Three branches made apart, joined on `claude/join-dec24`. What only showed once they were together, all decided by the lead:
   - **His own workout's sets are numbered from 51 (the phone branch); the watch and the coach did not know.** A late plan set from

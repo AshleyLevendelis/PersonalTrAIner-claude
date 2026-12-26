@@ -199,7 +199,14 @@ const CLASS_LIFT = new URLSearchParams(location.search).get('classlift') === '1'
   const next = (dow: number) => { const d = anchorDate(); d.setDate(d.getDate() + ((dow - d.getDay() + 7) % 7 || 7)); return isoOf(d) }
   return { monday: next(1), tuesday: next(2) }
 })()
-const availableIdx = new Set(CLASS_LIFT ? [1, 2, 4, 5] : FREE_TODAY
+// ?seven=1: all seven days chosen (25 Dec 2026, restDayForSeven); the generator decides which one rests.
+// &sunday=1 with it: a plan built before the rule, whose week still trains the Sunday (his Saturday's own session, on the Sunday too).
+const LAST_PULL = new URLSearchParams(location.search).get('lastpull') === '1'
+const SEVEN = new URLSearchParams(location.search).get('seven') === '1'
+// ?seven=six: the same person having chosen Monday to Saturday, so Sunday rests because they chose it.
+const SIX = new URLSearchParams(location.search).get('seven') === 'six'
+const SUNDAY_TRAINED = new URLSearchParams(location.search).get('sunday') === '1'
+const availableIdx = new Set(LAST_PULL ? [todayIdx, (todayIdx + 2) % 7, (todayIdx + 4) % 7] : SEVEN ? [0, 1, 2, 3, 4, 5, 6] : SIX ? [1, 2, 3, 4, 5, 6] : CLASS_LIFT ? [1, 2, 4, 5] : FREE_TODAY
   ? [(todayIdx + 6) % 7, (todayIdx + 2) % 7, (todayIdx + 4) % 7, (todayIdx + 5) % 7]
   : [todayIdx, (todayIdx + 2) % 7, (todayIdx + 4) % 7, (todayIdx + 5) % 7])
 
@@ -411,6 +418,7 @@ const profile: UserProfile = {
   // harness could never see it render.
   created_at: EFFORT_PLAN_AGE > 0 ? (() => { const d = daysAgo(EFFORT_PLAN_AGE); d.setHours(8, 0, 0, 0); return d.toISOString() })() : AWAY > 0 ? (() => { const d = daysAgo(awayPlanAge(AWAY)); d.setHours(8, 0, 0, 0); return d.toISOString() })() : THURSDAY ? (() => { const d = daysAgo(6); d.setHours(18, 30, 0, 0); return d.toISOString() })() : new Date(anchorNowMs() - (JOINED_TODAY ? 0 : 9) * 86400000).toISOString(),
   ...(ABSURD ? { max_dumbbell_kg: STATED_DUMBBELL_KG } : {}),
+  ...(LAST_PULL ? { equipment_access: 'bodyweight' as const, training_experience: 'beginner' as const, weight_kg: 130, height_cm: 180, workout_split_preference: 'ai_recommendation' as const } : {}),
   ...(RUNNER ? { running_goal: '5k', running_base_minutes: 30 } : {}),
   ...(CARDIO_DAYS ? { cardio_days_per_week: 2 } : {}),
   ...(ENJOY.length ? { enjoyed_training: ENJOY, fitness_goal: 'fat_loss' as const } : {}),
@@ -431,12 +439,19 @@ const profile: UserProfile = {
 // no longer ran a cardio day short. &mseed= lets a search pick one; the default is the one that search found.
 const MSEED = new URLSearchParams(location.search).get('mseed') ?? MOBILITY_SEED
 setRandomSource(seededRngFromKey(MOBILITY ? `tour-real-screens|mobility|${MSEED}` : 'tour-real-screens'))
-const generated0 = generateMesocycle(profile)
+// ?seven=1&kept=4: he chose all seven days and said no to the rebuild, so the plan he is on is still his four days'.
+// ?lastpull=1 (25 Dec 2026): 130 kg, new to training, no kit, and the table row already banned, so the towel row is the only pull
+// left. The generator builds the plan; the ban sheet has to say what a ban on it costs.
+const KEPT_FOUR = new URLSearchParams(location.search).get('kept') === '4'
+// (Today among them, or the card that carries the line is not on screen at all; Sunday not.)
+const KEPT_DAYS = [...new Set([todayIdx, 1, 2, 4, 5])].filter(i => i !== 0).slice(0, 4)
+const generated0 = generateMesocycle(KEPT_FOUR ? { ...profile, training_days: DAYS.map((day, i) => ({ day, available: KEPT_DAYS.includes(i) })) } : profile, undefined, LAST_PULL ? ['Table Row'] : undefined)
 // Where the generator put them in week 1, as dates the driver can stand on (read off the plan, never typed).
 // Where his picks landed in the plan's second week (the testing week holds no jumps), as dates the driver can stand on.
 ;(window as unknown as { __typeDays: unknown }).__typeDays = ENJOY.length
   ? (generated0[1]?.days ?? []).map(d => ({ day: d.day, date: planWeekOneDate(d.day, 1), format: d.recommendedCardio?.format?.kind ?? d.plannedActivity?.format?.kind ?? null, eased: !!(d.recommendedCardio?.format?.eased ?? d.plannedActivity?.format?.eased), timing: d.recommendedCardio?.timing ?? null, cls: d.plannedActivity?.format?.kind === 'class', jump: d.exercises.find(e => e.jump_block)?.name ?? null, firstLift: d.exercises.find(e => e.tier !== 'tier_0_primer')?.name ?? null, stations: d.recommendedCardio?.format?.stations ?? d.plannedActivity?.format?.stations ?? [] })).filter(x => x.format || x.jump)
   : null
+;(window as unknown as { __planWeek: unknown }).__planWeek = (generated0[0]?.days ?? []).filter(d => d.exercises.length > 0 || d.plannedActivity).map(d => d.day)
 ;(window as unknown as { __cardioDays: unknown }).__cardioDays = CARDIO_DAYS
   ? (generated0[0]?.days ?? []).filter(d => d.plannedActivity && /^(Cardio intervals|Steady cardio)$/.test(d.plannedActivity.activity))
       .map(d => ({ day: d.day, activity: d.plannedActivity!.activity, date: planWeekOneDate(d.day), rounds: d.plannedActivity!.rounds ?? null, duration: d.plannedActivity!.duration }))
@@ -512,7 +527,11 @@ const tilted = tilt !== 'lopsided' ? generated : generated.map(w => ({
   days: w.days.map(d => d.day === firstTrainingDay ? d
     : { ...d, exercises: d.exercises.map(e => ({ ...e, sets: e.sets * 3 })) }),
 }))
-const thursdayed = !THURSDAY ? tilted : tilted.map(w => w.week_number < 2 ? w : ({
+const withSunday = !SUNDAY_TRAINED ? tilted : tilted.map(w => {
+  const sat = w.days.find(d => d.day === 'Saturday')
+  return sat ? { ...w, days: [...w.days.filter(d => d.day !== 'Sunday'), { ...sat, day: 'Sunday' }] } : w
+})
+const thursdayed = !THURSDAY ? withSunday : withSunday.map(w => w.week_number < 2 ? w : ({
   ...w,
   days: w.days.map(d => d.day === 'Friday' ? { ...d, day: 'Saturday' } : d.day === 'Saturday' ? { ...d, day: 'Friday' } : d),
 }))
@@ -2275,7 +2294,7 @@ function Harness() {
           </ShowNumbersContext.Provider>
         )}
         {activeTab === 'exercise' && (
-          <ExerciseTab plan={planBornAt === profile.created_at ? exercisePlan : editedMeso[0]?.days ?? exercisePlan} mesocycle={editedMeso} exclusions={[]}
+          <ExerciseTab plan={planBornAt === profile.created_at ? exercisePlan : editedMeso[0]?.days ?? exercisePlan} mesocycle={editedMeso} exclusions={LAST_PULL ? ['Table Row'] : []}
             // WHAT App.tsx PASSES (its poolProfile, App.tsx:847): the profile with any running ease-off laid over it, so a
             // driver standing on a day with ?kneeease=1 sees what the app's card sees (B5h, 12 Dec 2026).
             profile={constraintProfile(kitProfile, effectiveConstraints(kitProfile, activeAdaptations, getAppNow(PROFILE_ID)))} profileId={UNSAVED ? undefined as unknown as string : PROFILE_ID} planCreatedAt={planBornAt}

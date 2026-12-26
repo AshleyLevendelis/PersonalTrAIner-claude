@@ -17,7 +17,8 @@
 import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold'
 import type { Exercise, MesocycleWeek, StandInReason, UserProfile, WorkoutDay } from './types'
 import { dayLengthParts, isMovementPrepRow } from './session-duration'
-import { buildReplacementSlot, isMainLiftSlot, calibrates, getReplacementCandidates } from './mesocycle-edit'
+import { buildReplacementSlot, isMainLiftSlot, calibrates, getReplacementCandidates, sameMovementFirst } from './mesocycle-edit'
+import { forWeek } from './edit-week'
 import { getFlaggedJoints, isEquipmentAllowed } from './exercise-plan'
 import { MAIN_LIFT_VARIATIONS, scheduledBaseOf, variationNote } from './main-lift-variation'
 import { getExerciseEntry, isRehabOnly, dayLiftPatterns, isContraindicatedFor } from './exercise-db'
@@ -29,7 +30,8 @@ import { lifterContextOf } from './lifter-context'
 import { constraintProfile } from './effective-constraints'
 import { planDayDate } from './plan-guard'
 import { PREGNANCY_LATE_EXCLUDED, pregnancyExclusion } from './pregnancy-rules'
-import { hasHealthCondition, isPregnant, lateExerciseSwapsApply, healthConditionsKnown } from './health-conditions'
+import { healthLeavesOut } from './health-training'
+import { easyCardioOnly, hasHealthCondition, healthCautionApplies, isPregnant, lateExerciseSwapsApply, healthConditionsKnown } from './health-conditions'
 import { prescribeLoad, roundToPlate, loadingMode, plateStepKg } from './load-prescription'
 import type { PlanEditContext } from './plan-adaptations'
 
@@ -237,7 +239,11 @@ export async function keepHisLifts(
   const stillHis = hardStops(next, opts)
   const stopReason = standInReason(next, opts)
   // WORK COMING BACK: a fresh lift that was not his to do before the change and is now.
-  const comesBack = (profile: UserProfile, weekNumber: number, name: string) => !!opts.before && !stillHis(opts.before, weekNumber, name) && stillHis(profile, weekNumber, name)
+  // ...AND THE HARDER CARDIO HE HAS EARNED (25 Dec 2026): with a health tick and four logged weeks the fresh plan holds timed
+  // intervals, and a plan made before them holds none of his to match, so his other moves went back over every one.
+  const heldIntervals = plan.some(w => w.days.some(d => d.exercises.some(e => getExerciseEntry(e.name)?.prescription_type === 'intervals')))
+  const earned = (profile: UserProfile, name: string) => !heldIntervals && getExerciseEntry(name)?.prescription_type === 'intervals' && healthCautionApplies(profile) && !easyCardioOnly(profile)
+  const comesBack = (profile: UserProfile, weekNumber: number, name: string) => stillHis(profile, weekNumber, name) && ((!!opts.before && !stillHis(opts.before, weekNumber, name)) || earned(profile, name))
   const rehab = (name: string) => { const e = getExerciseEntry(name); return !!e && isRehabOnly(e) }
   for (const week of next) {
     const original = plan.find(w => w.week_number === week.week_number)
@@ -253,7 +259,8 @@ export async function keepHisLifts(
       for (let i = 0; i < day.exercises.length; i++) {
         const current = w.days.find(d => d.day === day.day)!
         const slot = current.exercises[i]
-        if (isMovementPrepRow(slot)) continue
+        // (One he added is back already, from the road itself: carryHerChoices. It takes no slot of the plan's.)
+        if (isMovementPrepRow(slot) || slot.added_by_person) continue
         // An INJURY'S REHAB DRILL is the fresh plan's, never one of his ordinary lifts (and his old drill does not
         // stand in for an ordinary slot).
         if (rehab(slot.name)) continue
@@ -261,7 +268,7 @@ export async function keepHisLifts(
         // His lift for this slot: his main lift for the main slot; otherwise the first of his not yet placed with the
         // same movement, then the same tier. A slot already holding one of his keeps it.
         // HIS SLOT'S ROLE, never a stand-in's own (B6 fourth review, 4): a stand-in still running matches by the slot it holds.
-        const mine = his.exercises.filter(e => !isMovementPrepRow(e) && !rehab(e.name) && !used.has(lower(e.name)) && isMainLiftSlot(roleOf(e)) === main)
+        const mine = his.exercises.filter(e => !isMovementPrepRow(e) && !e.added_by_person && !rehab(e.name) && !used.has(lower(e.name)) && isMainLiftSlot(roleOf(e)) === main)
         const already = mine.find(e => lower(e.name) === lower(slot.name))
         if (!already && comesBack(profile, week.week_number, slot.name)) {
           // The healed joint's work, back as the rebuild said it would be; it stands in for one of his, which is used.
@@ -307,7 +314,7 @@ export async function keepHisLifts(
           continue
         }
         const entry = getExerciseEntry(pick.name)
-        const allowed = entry && stillHis(profile, week.week_number, pick.name)
+        const allowed = entry && (stillHis(profile, week.week_number, pick.name) || hisOwnPick(pick, stopReason(profile, week.week_number, pick.name)))
         if (!allowed || !entry) {
           // Banned, or no longer right for him (an injury, his kit): the new one stays, and the card says it is new. IT
           // REMEMBERS WHOSE PLACE IT TOOK (K3), so his lift comes back on any road once that reason ends.
@@ -319,7 +326,8 @@ export async function keepHisLifts(
           continue
         }
         const built = await buildReplacementSlot(slot, entry, profile, w, main, planCalibrates, undefined, hold)
-        const replaced: Exercise = { ...built, ...(scheduledBaseOf(pick) ? { selection_note: pick.selection_note } : {}), ...(pick.swapped_for ? { swapped_for: pick.swapped_for } : {}), ...(pick.stands_in_for ? { stands_in_for: pick.stands_in_for } : {}) }
+        // (In the main slot, an easier version is marked as the main lift's stand-in: exercise-plan.ts slotRole. applyReplacement drops the mark.)
+        const replaced: Exercise = { ...built, ...(main && !isMainLiftSlot(built) ? { in_main_place: true as const } : {}), ...(scheduledBaseOf(pick) ? { selection_note: pick.selection_note } : {}), ...(pick.swapped_for ? { swapped_for: pick.swapped_for } : {}), ...(pick.stands_in_for ? { stands_in_for: pick.stands_in_for } : {}) }
         w = { ...w, days: w.days.map(d => (d.day === day.day ? { ...d, exercises: d.exercises.map((e, j) => (j === i ? replaced : e)) } : d)) }
         // A WEIGHT THE PLAN HAD MOVED UP TO comes with the lift, converted to the new reps, never into a deload or past a
         // load rule (as the road carries one for a lift it kept by name).
@@ -354,7 +362,7 @@ export async function keepHisLifts(
         const e = queue[k++]
         const g = e && fresh.find(x => lower(x.name) === lower(e.name))
         if (!e || !g) return f
-        return { ...g, ...(e.swapped_for && !g.swapped_for ? { swapped_for: e.swapped_for } : {}), ...(e.stands_in_for && !g.stands_in_for ? { stands_in_for: e.stands_in_for } : {}) }
+        return { ...g, ...(e.swapped_for && !g.swapped_for ? { swapped_for: e.swapped_for } : {}), ...(e.stands_in_for && !g.stands_in_for ? { stands_in_for: e.stands_in_for } : {}), ...(e.added_by_person ? { added_by_person: true } : {}) }
       })
       return { ...d, exercises }
     }) }
@@ -431,7 +439,9 @@ export function carryRampPrices(
 
 /** THE ROLE HIS ROW HAD (stands_in_for.slot): its own, or, when it was itself standing in, the role it inherited. */
 function roleOf(e: Exercise): NonNullable<NonNullable<Exercise['stands_in_for']>['slot']> {
-  return e.stands_in_for?.slot ?? { movement_pattern: e.movement_pattern, tier: e.tier }
+  // AN EASIER VERSION IN THE MAIN LIFT'S PLACE IS THE MAIN SLOT (in_main_place, 25 Dec 2026): read by its own lower tier, a 45 kg
+  // beginner's stored Barbell Squats matched nothing, and "Update my plan" gave their place to one of her lunges.
+  return e.stands_in_for?.slot ?? { movement_pattern: e.movement_pattern, tier: e.in_main_place ? 'tier_1_primary' : e.tier }
 }
 
 /** WHY A HARD STOP RULES A LIFT OUT FOR HIM, for a stand-in's provenance (K3): the same check hardStops makes. */
@@ -439,6 +449,15 @@ function standInReason(weeks: readonly MesocycleWeek[], opts: Pick<KeepOptions, 
   const stop = hardStopFor(weeks, opts)
   // Only ever asked of a lift that failed a stop; 'kit' is never reached for one that passed.
   return (profile, weekNumber, name) => stop(profile, weekNumber, name) ?? 'kit'
+}
+
+/**
+ * A MOVE HE SWAPPED IN OR ADDED HIMSELF STAYS WITH A HEALTH TICK (his 28 Nov 2026 hard stops: a tick advises, it does not
+ * refuse; the lead's CSCS decision, 25 Dec 2026), whichever came first, the move or the tick. An injury, a pregnancy, his
+ * kit and his never-again list still take it off.
+ */
+export function hisOwnPick(e: Pick<Exercise, 'swapped_for' | 'added_by_person'>, reason: StandInReason): boolean {
+  return reason === 'health' && (!!e.swapped_for || !!e.added_by_person)
 }
 
 /**
@@ -525,13 +544,15 @@ export async function stopsOnKeptDays(
   let w = (await bringBackStandIns(week, keptDay, profile, weeks, opts, planCalibrates)).week
   for (const day of w.days) {
     if (!keptDay(day.day) || day.exercises.length === 0) continue
-    if (day.exercises.every(e => allowed(profile, week.week_number, e.name))) continue
+    const stays = (e: Exercise) => allowed(profile, week.week_number, e.name) || hisOwnPick(e, reason(profile, week.week_number, e.name))
+    if (day.exercises.every(stays)) continue
     let exercises = [...day.exercises]
     for (let i = 0; i < exercises.length; i++) {
       const slot = exercises[i]
-      if (allowed(profile, week.week_number, slot.name)) continue
+      if (stays(slot)) continue
       const patterns = dayLiftPatterns(exercises.map(e => e.name))
-      const pick = getReplacementCandidates(slot.name, profile, opts.exclusions, undefined, patterns)
+      const inWeek = forWeek(profile, week, opts.planCreatedAt)
+      const pick = sameMovementFirst(slot.name, getReplacementCandidates(slot.name, inWeek, opts.exclusions, undefined, patterns), inWeek)
         .find(c => allowed(profile, week.week_number, c.exercise.name) && !exercises.some(e => lower(e.name) === lower(c.exercise.name)))
       if (!pick) { exercises = exercises.filter((_, j) => j !== i); i--; continue }
       const built = await buildReplacementSlot(slot, pick.exercise, profile, w, isMainLiftSlot(roleOf(slot)), planCalibrates, undefined, latePregnancyHold(profile, [...weeks], opts.planCreatedAt))
@@ -554,7 +575,8 @@ export async function stopsOnKeptDays(
  *   - a joint on his injuries list or a running ease-off that the lift loads (the swap list's own test,
  *     isContraindicatedFor, which lets a lift indicated for that joint through);
  *   - kit he does not have (isEquipmentAllowed, his kit list included);
- *   - her pregnancy, at every stage, dated per block (pregnancyBans).
+ *   - her pregnancy, at every stage, dated per block (pregnancyBans);
+ *   - a jumping or landing move with a health condition ticked (healthLeavesOut, 25 Dec 2026).
  * NOT his level, the style or the generator's skill gates: those choose what the plan PICKS, never what he may keep (the
  * lead's #4, 12 Dec 2026). A machine version or a near-copy he chose is looked up through getExerciseEntry, which knows
  * them (the callers load the near-copy table first); a name the app cannot find at all is left as it is, since nothing
@@ -572,6 +594,9 @@ export function hardStopFor(weeks: readonly MesocycleWeek[], opts: Pick<KeepOpti
     let bans = pregnancy.get(profile)
     if (!bans) { bans = pregnancyBans(profile, weeks, opts.planCreatedAt); pregnancy.set(profile, bans) }
     if (bans(weekNumber, name)) return 'pregnancy'
+    // A jumping or landing move with a health tick, and timed intervals before a base (health-training.ts): the rebuild
+    // took it out, so it is not put back.
+    if (healthLeavesOut(profile, entry) || (entry.prescription_type === 'intervals' && easyCardioOnly(profile))) return 'health'
     if (isContraindicatedFor(entry, getFlaggedJoints(profile.injuries ?? []))) return 'injury'
     if (!isEquipmentAllowed(entry, profile)) return 'kit'
     return null

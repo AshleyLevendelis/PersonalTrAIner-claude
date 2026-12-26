@@ -56,7 +56,9 @@ for (const c of combos) {
     // press. The check was enforcing the defect. What a coach means: the added compound follows the day's other
     // compounds with no isolation, finisher or trunk work between them, and never leads them. Prep in front of the
     // day's first compound (a rehab drill) is not "later work".
-    const firstCompound = list.findIndex((e, i) => i !== at && isCompound(e.name))
+    // (Two compounds the pass added to a day that had none follow no compound of the day's own: 25 Dec 2026.)
+    const mine = new Set(r.constraint_trace.structure_adjusted.map(o => /added "(.+?)" to (\w+)/.exec(o.reason)).filter(o => o?.[2] === m[2]).map(o => o![1]))
+    const firstCompound = list.findIndex((e, i) => i !== at && isCompound(e.name) && !mine.has(e.name))
     const wrong = firstCompound === -1
       ? list.slice(0, at).some(e => isLaterWork(e.name))
       : at < firstCompound || list.slice(firstCompound, at).some(e => isLaterWork(e.name))

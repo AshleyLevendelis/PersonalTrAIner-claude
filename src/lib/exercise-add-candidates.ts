@@ -65,7 +65,7 @@
 // ---------------------------------------------------------------------------
 import { getConstrainedPool, getExerciseCompatibilityWarnings, mapMovementPattern, hasBetterLoadingPeer, bestEquipmentRank, EQUIPMENT_QUALITY_TIERS, dayHoldsDefiningWork, isWeekSupportLeg } from './exercise-plan'
 import { isExternallyLoaded } from './load-prescription'
-import { EXERCISE_DATABASE, INJURED_JOINTS, isContraindicatedFor, contraindicatedJoints, getExerciseEntry, muscleGroupsOf, type ExerciseEntry, type MuscleGroup } from './exercise-db'
+import { EXERCISE_DATABASE, entryByPlainName, INJURED_JOINTS, isContraindicatedFor, contraindicatedJoints, getExerciseEntry, muscleGroupsOf, type ExerciseEntry, type MuscleGroup } from './exercise-db'
 import { swapHardStop } from './swap-advice'
 import type { WorkoutDay, UserProfile, MesocycleMovementPattern, EquipmentAccess } from './types'
 import { equipmentTierFor } from './kit-list'
@@ -326,7 +326,7 @@ export function resolveAdditionRequest(
   profile: UserProfile,
   exclusions: string[] = [],
 ): ExerciseEntry | null {
-  const wanted = item.trim().toLowerCase()
+  const wanted = (entryByPlainName(item)?.name ?? item).trim().toLowerCase()
   if (!wanted) return null
   const pool = getConstrainedPool(profile, exclusions)
   const exact = pool.find(e => e.name.toLowerCase() === wanted)
@@ -394,7 +394,7 @@ export function nearCopyNote(entry: Pick<ExerciseEntry, 'log_only' | 'parent'>):
 export function resolveAdditionAnywhere(item: string, profile: UserProfile, exclusions: string[], latestDate: string): AdditionResolution {
   const fits = resolveAdditionRequest(item, profile, exclusions)
   if (fits) return { entry: fits, warnings: [] }
-  const wanted = item.trim().toLowerCase()
+  const wanted = (entryByPlainName(item)?.name ?? item).trim().toLowerCase()
   if (!wanted) return null
   // Near-copies are not in the catalogue (they load on their own for the logging search), so none can be added here.
   const live = EXERCISE_DATABASE.filter(e => !e.retired)
