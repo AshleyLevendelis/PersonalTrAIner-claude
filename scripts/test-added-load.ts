@@ -206,7 +206,9 @@ console.log('\n3. Someone who declined their body is never given more')
       (declined?.added_kg ?? 0) <= (stated?.added_kg ?? 0),
       `${declined?.added_kg} vs ${stated?.added_kg}`)
   }
-  check('a declined profile still gets SOMETHING, not silence', (declined?.added_kg ?? 0) > 0, String(declined?.added_kg))
+  // 26 Dec 2026 (the coaches' re-mark): the belt also stops at what their own row says they can move, and the assumed body (50 kg,
+  // a woman of 60) rows less than a pull-up asks, so declining gives plain bodyweight pull-ups, as the same stated body gets.
+  check('a declined profile gets bodyweight, never a guess', declined === null, String(declined?.added_kg))
   // The boundary, named because it is the tightest case and ties rather than
   // clears. ASSUMED_BODY is 50kg, so a stated 50kg trainee and a declining
   // one land on the same number — and below 50kg the declining one would get
@@ -217,7 +219,7 @@ console.log('\n3. Someone who declined their body is never given more')
   // deliberate rather than discovered later.
   const at50 = prescribeAddedLoad(entry, buildProfile({ gender: 'female', weight_kg: 50 }), opts)
   check(`at ASSUMED_BODY's own 50kg the two tie (${declined?.added_kg}kg vs ${at50?.added_kg}kg)`,
-    (declined?.added_kg ?? 0) === (at50?.added_kg ?? -1), `${declined?.added_kg} vs ${at50?.added_kg}`)
+    (declined?.added_kg ?? 0) === (at50?.added_kg ?? 0), `${declined?.added_kg} vs ${at50?.added_kg}`)
 }
 
 // ---------------------------------------------------------------------------

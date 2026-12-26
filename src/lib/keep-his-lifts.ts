@@ -20,7 +20,7 @@ import type { Exercise, MesocycleWeek, StandInReason, UserProfile, WorkoutDay } 
 import { dayLengthParts, isMovementPrepRow } from './session-duration'
 import { buildReplacementSlot, isMainLiftSlot, calibrates, getReplacementCandidates, sameMovementFirst } from './mesocycle-edit'
 import { forWeek } from './edit-week'
-import { getFlaggedJoints, givesWayOnRebuild, heldBackNow, isEquipmentAllowed, isPlacedWithCompounds, withCompoundPlaced } from './exercise-plan'
+import { fillShortDays, getFlaggedJoints, givesWayOnRebuild, heldBackNow, isEquipmentAllowed, isPlacedWithCompounds, withCompoundPlaced } from './exercise-plan'
 import { MAIN_LIFT_VARIATIONS, scheduledBaseOf, variationNote } from './main-lift-variation'
 import { getExerciseEntry, isIndicatedFor, isRehabOnly, dayLiftPatterns, isContraindicatedFor } from './exercise-db'
 import { settleWeek, settlePlanTypes } from './settle-week'
@@ -420,6 +420,7 @@ export async function keepHisLifts(
       if (!was || !!was.is_deload !== !!w.is_deload || weekSets(w.days) <= weekSets(was.days)) continue
       const days = w.days.map(d => ({ ...d, exercises: d.exercises.map(e => ({ ...e })) }))
       capWeekSets(days, weekSets(was.days), d => regenerated(w.week_number, d.day), undefined, !!w.is_deload)
+      if (!w.is_deload) fillShortDays(days.filter(d => regenerated(w.week_number, d.day)), baseProfile)
       capped[i] = { ...w, days }
     }
   }

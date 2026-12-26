@@ -347,8 +347,9 @@ const PREG = person({ gender: 'female' as never, health_conditions: ['pregnancy'
 {
   // 1. The station gate, literal names (pregnant, no due date: the late list from the start).
   const raw = new Set(quiet(() => getConstrainedPool(PREG, [], { skipStyle: true })).map(e => e.name))
-  const NAMES = ['Plank', 'Mountain Climbers', 'Kettlebell Swings', 'Walking Lunges', 'Push-Ups']
-  check('7a. pregnant, no due date: Plank, Mountain Climbers, Kettlebell Swings, Walking Lunges and Push-Ups are in her raw pool and out of the station pool',
+  // (Kettlebell Swings left the raw pool itself on 26 Dec 2026, pregnancy-rules.ts PREGNANCY_UNSUPPORTED.)
+  const NAMES = ['Plank', 'Mountain Climbers', 'Walking Lunges', 'Push-Ups']
+  check('7a. pregnant, no due date: Plank, Mountain Climbers, Walking Lunges and Push-Ups are in her raw pool and out of the station pool',
     NAMES.every(n => raw.has(n)) && NAMES.every(n => !gatedPool(raw, PREG).has(n)) && NAMES.every(n => stationBarred(n, PREG) === 'pregnant') && gatedPool(raw, PREG).has('Goblet Squats'),
     NAMES.map(n => [n, raw.has(n), stationBarred(n, PREG)]))
   check('7b. 66 at any level, and a beginner at 61: skipping, jumping jacks and burpees are out (age); a 34-year-old and a 61-year-old intermediate keep them; swings stay at 66', ['Jump Rope', 'Jumping Jacks', 'Burpees'].every(n => stationBarred(n, person({ age: 66, training_experience: 'advanced' })) === 'age' && stationBarred(n, person({ age: 61, training_experience: 'beginner' })) === 'age' && stationBarred(n, person()) === null && stationBarred(n, person({ age: 61 })) === null) && stationBarred('Kettlebell Swings', person({ age: 66 })) === null)

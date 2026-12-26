@@ -3249,8 +3249,11 @@ export function statedImplementKg(profile: UserProfile, kind: 'dumbbell' | 'sing
 
 const BELT_FROM_LOG_AGE = 70
 const LEG_BELT: ReadonlySet<string> = new Set(['single_leg', 'knee_dominant', 'hip_hinge'])
-/** What a dip or a pull-up moves (the body and the belt) against the same person's bench or row, one rep each: about 1.3 (CSCS). */
-export const BODY_LIFT_OF_BAR = 1.3
+/**
+ * What a dip or a pull-up moves (the body and the belt) against the same person's bench or row, one rep each, at the generous end of the
+ * published strength tables (CSCS): women carry a smaller press for the same dip.
+ */
+const BODY_LIFT_OF_BAR = { male: 1.45, female: 1.6 }
 
 export function prescribeAddedLoad(
   entry: ExerciseEntry,
@@ -3275,10 +3278,11 @@ export function prescribeAddedLoad(
   // FROM 70 THE BELT COMES FROM HIS LOG, NEVER THE CALENDAR (26 Dec 2026, the coaches' re-mark; CSCS): a 71-year-old was given dips
   // with 17.5 kg on a belt beside a 50 kg bench. The card still offers it once he has done every set (addedLoadAllowance).
   if (body.ageYears >= BELT_FROM_LOG_AGE) return null
-  // ...AND NEVER MORE THAN HIS OWN BENCH OR ROW SAYS HE CAN MOVE for these reps, his body included: one person, one strength.
+  // ...AND NEVER MORE THAN HIS OWN BENCH OR ROW SAYS HE CAN MOVE for eight, his body included: one person, one strength. Asked at eight
+  // whatever the week's reps, so the belt holds all block while the reps climb under it.
   const lift = entry.movement_pattern === 'vertical_pull' ? 'row' as const : LEG_BELT.has(entry.movement_pattern) ? null : 'bench' as const
   const room = lift == null ? Infinity
-    : body.weightKg * (estimatedMaxOfBodyweight(lift, profile) * BODY_LIFT_OF_BAR * percentOf1RM(parseRepsMidpoint(options.repRangeLabel) ?? 10, 8) / 100 - 1)
+    : body.weightKg * (estimatedMaxOfBodyweight(lift, profile) * BODY_LIFT_OF_BAR[body.gender] * percentOf1RM(8, 8) / 100 - 1)
   const kg = Math.min(body.weightKg * fraction * movementScale * phaseScale, allowance.maxKg, room)
 
   // Plate-rounded — a number nobody can actually load is worse than no

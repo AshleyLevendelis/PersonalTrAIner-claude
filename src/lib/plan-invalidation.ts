@@ -516,7 +516,7 @@ const LOAD_NEUTRAL_CAUSES: ReadonlySet<PlanInvalidatingField> = new Set<PlanInva
  * MAY THE SAME LIFT COME BACK HEAVIER (no-rise-on-rebuild.ts; 26 Dec 2026)? Only when the change says how strong he is: his level,
  * or a lift he gave at setup.
  */
-export function rebuildMayRaise(field: PlanInvalidatingField | null | undefined): boolean {
+function rebuildMayRaise(field: PlanInvalidatingField | null | undefined): boolean {
   return field === 'training_experience' || (KNOWN_LIFT_FIELDS as readonly string[]).includes(String(field))
 }
 

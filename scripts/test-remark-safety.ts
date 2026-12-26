@@ -213,7 +213,7 @@ void (async () => {
       for (const who of ['advanced', 'lifter']) for (const r of rows(await build(who, s), r => r.e.suggested_added_load_kg > 0 && /Dips|Pull-Ups|Chin-Ups/.test(r.e.name))) {
         belted++
         const reps = Number(r.e.reps.split('-')[0]), body = (P[who].weight_kg + r.e.suggested_added_load_kg) * (1 + reps / 30), lift = load.prescribeLoad(entry(/Dips/.test(r.e.name) ? 'Barbell Bench Press' : 'Barbell Rows'), P[who], { targetRpeLabel: 'RPE 10', repRangeLabel: '1' }).starting_weight_kg
-        if (body > lift * 1.35 + 5) over.push(`${said(who, s, r)} against ${lift}`)
+        if (body > lift * 1.5 + 5) over.push(`${said(who, s, r)} against ${lift}`)
       }
     }
     none('no dip off a bar, a chair or an assisted rig while pregnant, at any stage', bad)

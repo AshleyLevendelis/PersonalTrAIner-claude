@@ -22,7 +22,7 @@ import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, 
 import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
   shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase, noteForEffort } from './periodization'
-import { rebuildLoadForExercise, holdLatePregnancyWeek, helpHolds, planWeekIsLate } from './late-pregnancy-hold'
+import { weekSets, rebuildLoadForExercise, holdLatePregnancyWeek, helpHolds, planWeekIsLate } from './late-pregnancy-hold'
 import { snapPlanStart, planWeekStartDate } from './plan-week'
 import { easyCardioOnly, hasHealthCondition, healthCautionApplies, healthConditionsKnown, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
 import { pregnancyExclusion, pregnancyWarning, type PregnancyReason } from './pregnancy-rules'
@@ -1774,10 +1774,11 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
     const same = (p: MovementPattern) => p === entry.movement_pattern
     // A drill for a sore joint gives way only to another drill for it.
     if (isIndicatedFor(entry, flagged)) return best(anyStyle.filter(c => isIndicatedFor(c, flagged) && c.name !== entry.name), p => LEG_PATTERNS.has(p)) ?? best(pool, same) ?? name
-    // A SORE BACK'S TRUNK SLOT TAKES A BRACE the day does not hold, one the week has not had first, and never the wheel or the hang.
+    // A SORE BACK'S TRUNK SLOT TAKES A BRACE that is not the day's own drill over again (a plank beside a bird dog), one the week has not
+    // had first, and never the wheel or the hang.
     if (soreBackTrunkOut(entry, flagged)) {
-      const braces = anyStyle.filter(c => BACK_BRACES.has(c.name))
-      return best(braces.filter(c => !week.has(c.name)), same) ?? best(braces, same) ?? name
+      const braces = anyStyle.filter(c => BACK_BRACES.has(c.name)), other = braces.filter(c => !day.some(o => isGenuineDuplicate(o, c)))
+      return best(other.filter(c => !week.has(c.name)), same) ?? best(other, same) ?? best(braces, same) ?? name
     }
     const legs = (p: MovementPattern) => LEG_PATTERNS.has(entry.movement_pattern) && LEG_PATTERNS.has(p)
     // (On a day led by something else, first one that does not outrank the lead, whatever the style: a split squat for a lunge had
@@ -9371,6 +9372,12 @@ export function capBeginnerSets(day: WorkoutDay, protectedNames: ReadonlySet<str
   return exercises === day.exercises ? day : { ...day, exercises }
 }
 
+/** The same optional close-out for days a pregnancy hold left under the time asked for, in place (late-pregnancy-hold.ts capWeekSets). */
+export function fillShortDays(days: WorkoutDay[], profile: UserProfile): void {
+  const length = profile.session_duration_preference || '45-60'
+  applyDurationFiller(days, profile, getGoalPolicy(profile.fitness_goal || 'hypertrophy'), getDurationBudgetSeconds(length), getSessionMinimumSeconds(length))
+}
+
 function applyDurationFiller(
   days: WorkoutDay[],
   profile: UserProfile,
@@ -12107,7 +12114,9 @@ export function generateMesocycle(
         const weekLate = planWeekIsLate(profile, planStart, weekCounter)
         // ONE CORE for generation and every edit road (late-pregnancy-hold.ts): an easier week is lighter than the held week
         // before it, and from 28 weeks the reference only ever comes down.
+        const setsBuilt = weekSets(days, findEntry)
         holdLatePregnancyWeek(days, isDeload, weekLate, pregnancyHoldKgByLift, findEntry, isCalibrationWeek, undefined, helpHolds(profile, planWeekStartDate(planStart, weekCounter)))
+        if (!isDeload && weekSets(days, findEntry) < setsBuilt) fillShortDays(days, profile)
       }
       // THE RUNS, last of all, so no lifting pass sizes, trims or balances them (running.ts owns their minutes).
       if (runningGoalOf(profile) && !isStartingOut(profile)) {
