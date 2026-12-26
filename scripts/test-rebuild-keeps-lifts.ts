@@ -262,7 +262,7 @@ async function main() {
   console.log('\n7. Every road is wired')
   {
     const inval = strip(readFileSync('src/lib/plan-invalidation.ts', 'utf8'))
-    check('the shared rebuild keeps his lifts unless told not to', /if \(opts\.keep !== false\)/.test(inval) && /keepAfterRebuild\(mesocycle, fresh, \{ liveWeek: currentWeek, exclusions, profileFor, before: opts\.before, planCreatedAt: context\.calendar\.planCreatedAt, loadCarries: opts\.loadCarries === true \}\)/.test(inval))
+    check('the shared rebuild keeps his lifts unless told not to', /if \(opts\.keep !== false\)/.test(inval) && /keepAfterRebuild\(mesocycle, fresh, \{ liveWeek: currentWeek, exclusions, profileFor, before: opts\.before, planCreatedAt: context\.calendar\.planCreatedAt, loadCarries: opts\.loadCarries === true, mayRaise: opts\.mayRaise \}\)/.test(inval))
     const app = strip(readFileSync('src/App.tsx', 'utf8'))
     check('Profile\'s offer and its card read the same rule for the change that raised them', (app.match(/\.\.\.rebuildKeepFor\((?:p|profile), (?:cause|planInvalidation)\)/g) ?? []).length === 2 && /rebuildPlanFrom\(profile, rebuildPreview\?\.seedKey, planInvalidation\)/.test(app))
     const exec = strip(readFileSync('src/lib/pending-action-executor.ts', 'utf8'))

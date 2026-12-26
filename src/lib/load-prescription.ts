@@ -565,6 +565,19 @@ function parseRepsMidpoint(label: string | undefined): number | null {
 // actual reps/RPE are, relative to that baseline.
 // The two numbers themselves live in working-weight.ts, with the words setup shows and the conversion from a set.
 
+/**
+ * HOW MANY TIMES THEIR OWN WEIGHT THEY COULD PRESS OR ROW ONCE, by the app's own estimate: the weight they told us where they gave
+ * one, else the level's standard for their sex and age (26 Dec 2026). A level not read is a beginner's. Read by the moves whose
+ * load is the body: a push-up, a dip, a belt (first-block.ts, prescribeAddedLoad).
+ */
+export function estimatedMaxOfBodyweight(lift: 'bench' | 'row', profile: Partial<UserProfile>): number {
+  const p = { ...profile, training_experience: knownLevelOf(profile) ?? 'beginner' } as UserProfile
+  const told = lift === 'bench' ? p.known_bench_kg : null, weight = Number(p.weight_kg)
+  if (told != null && told > 0 && weight > 0) return told / (percentOf1RM(KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_RPE) / 100) / weight
+  const body = resolveBodyBasis(p)
+  return STRENGTH_STANDARDS_1RM_PER_BW[lift][body.gender][p.training_experience as TrainingExperience] * ageAdjustment(body.ageYears)
+}
+
 /** Maps an exercise onto a standards category. */
 export function categorize(entry: ExerciseEntry): string | null {
   // A VERSION IS PRICED AS ITS PARENT (4 Nov 2026, her "Machines swappable only"): the rules below read the NAME
@@ -3234,6 +3247,11 @@ export function statedImplementKg(profile: UserProfile, kind: 'dumbbell' | 'sing
   return statedKgForKind(profile, kind)
 }
 
+const BELT_FROM_LOG_AGE = 70
+const LEG_BELT: ReadonlySet<string> = new Set(['single_leg', 'knee_dominant', 'hip_hinge'])
+/** What a dip or a pull-up moves (the body and the belt) against the same person's bench or row, one rep each: about 1.3 (CSCS). */
+export const BODY_LIFT_OF_BAR = 1.3
+
 export function prescribeAddedLoad(
   entry: ExerciseEntry,
   profile: UserProfile,
@@ -3254,7 +3272,14 @@ export function prescribeAddedLoad(
   // that added dips could not silently alter pull-ups.
   const movementScale = entry.added_load_scale ?? 1
   const phaseScale = ADDED_LOAD_PHASE_SCALE[options.phase] ?? 1
-  const kg = Math.min(body.weightKg * fraction * movementScale * phaseScale, allowance.maxKg)
+  // FROM 70 THE BELT COMES FROM HIS LOG, NEVER THE CALENDAR (26 Dec 2026, the coaches' re-mark; CSCS): a 71-year-old was given dips
+  // with 17.5 kg on a belt beside a 50 kg bench. The card still offers it once he has done every set (addedLoadAllowance).
+  if (body.ageYears >= BELT_FROM_LOG_AGE) return null
+  // ...AND NEVER MORE THAN HIS OWN BENCH OR ROW SAYS HE CAN MOVE for these reps, his body included: one person, one strength.
+  const lift = entry.movement_pattern === 'vertical_pull' ? 'row' as const : LEG_BELT.has(entry.movement_pattern) ? null : 'bench' as const
+  const room = lift == null ? Infinity
+    : body.weightKg * (estimatedMaxOfBodyweight(lift, profile) * BODY_LIFT_OF_BAR * percentOf1RM(parseRepsMidpoint(options.repRangeLabel) ?? 10, 8) / 100 - 1)
+  const kg = Math.min(body.weightKg * fraction * movementScale * phaseScale, allowance.maxKg, room)
 
   // Plate-rounded — a number nobody can actually load is worse than no
   // number. Below one plate pair, prescribe plain bodyweight instead.

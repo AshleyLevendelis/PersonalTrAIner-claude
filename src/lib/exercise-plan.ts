@@ -29,7 +29,7 @@ import { pregnancyExclusion, pregnancyWarning, type PregnancyReason } from './pr
 import { WORKOUT_TYPE_WORDS } from './coach-voice'
 import { knownLevelOf } from './training-level'
 import { loadGuidance, printedBackstopShare } from './load-prescription'
-import { barBackNote, DAY_ONE_VERSIONS, firstBlockStart, FIST_LADDER, isStepUpLadder, ladderNote, ladderReps, LAST_PUSH, onPushLadder, PUSH_LADDER, pushRungOrder, pushUpForBlock, RAISED_PIKE, tooEasyNow, tooHardYet } from './first-block'
+import { barBackNote, DAY_ONE_VERSIONS, firstBlockStart, FIST_LADDER, isStepUpLadder, ladderNote, ladderReps, LAST_PUSH, onPushLadder, pastHisPress, PUSH_LADDER, pushRungOrder, pushUpForBlock, RAISED_PIKE, tooEasyNow, tooHardYet } from './first-block'
 import { provenMovesOf } from './training-base'
 import { healthLeavesOut, healthRepFloor, isImpactMove } from './health-training'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
@@ -1302,7 +1302,7 @@ function stagePregnancyFilter(
   for (const ex of pool) {
     const why = leftOut(ex)
     if (!why) { result.push(ex); continue }
-    trace.injury_filtered.push({ exercise: ex.name, stage: 'injury', reason: why === 'impact' ? (pregnant ? 'pregnancy: impact' : 'health condition: impact') : why === 'lying' ? 'pregnancy: lying flat' : 'pregnancy: strains the stomach wall' })
+    trace.injury_filtered.push({ exercise: ex.name, stage: 'injury', reason: why === 'impact' ? (pregnant ? 'pregnancy: impact' : 'health condition: impact') : why === 'lying' ? 'pregnancy: lying flat' : why === 'abdominal' ? 'pregnancy: strains the stomach wall' : 'pregnancy: a dip, a swing or a bar on the back' })
     // SAME GROUP ONLY, as the injury stage. A wider "same movement pattern" fallback was measured (15 Nov 2026) and
     // removed: it brought kettlebell swings, a ballistic hinge, in for a floor glute bridge, which a coach would not add
     // for a pregnant trainee by accident. Plan quality was unchanged without it.
@@ -1637,18 +1637,24 @@ export function stageOlderBeginnerFilter(
  * block. A bar lift she has logged is never too heavy for her.
  */
 export function barTooHeavyFor(entry: ExerciseEntry, profile: UserProfile, blockIndex = 0): boolean {
-  if ((knownLevelOf(profile) ?? 'beginner') !== 'beginner') return false
+  // ...AND THE OVERHEAD PRESS AT ANY LEVEL (26 Dec 2026, the coaches' re-mark): a 47 kg novice pressed the empty bar for 9-11 beside
+  // 4 kg dumbbells. Past beginner it is asked at eight ordinary reps, so only someone well under the bar is kept off it.
+  const trained = (knownLevelOf(profile) ?? 'beginner') !== 'beginner'
+  if (trained && entry.movement_pattern !== 'vertical_push') return false
   const mode = loadingMode(entry)
   if ((mode !== 'barbell' && mode !== 'ez_bar') || !isExternallyLoaded(entry)) return false
   // A bar lift the app has no estimate for (a landmine rotation) can only be the bar itself: not a beginner's.
   if (categorize(entry) == null) return true
   if (provenMovesOf(profile).includes(entry.name)) return false
+  if (trained) return prescribeLoad(entry, blockIndex < 1 ? profile : grownBy(profile), { targetRpeLabel: 'RPE 8', repRangeLabel: '8' }).hold === 'floor'
   if (blockIndex < 1) return prescribeLoad(entry, profile, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '12-15' }).hold === 'floor'
   const phases = phaseSequenceFor(profile), phase = phases[Math.min(blockIndex, phases.length - 1)]
   const reps = repRangeForIncomingExercise(entry, profile, { phase_label: PHASE_CONFIGS[phase].label, week_in_block: 1, is_deload: false })
-  const grown = typeof profile.weight_kg === 'number' ? { ...profile, weight_kg: profile.weight_kg * (1 + printedBackstopShare(profile)) } : profile
-  return prescribeLoad(entry, grown, { targetRpeLabel: resolveTargetRpe(phase, 'beginner', 1, false), repRangeLabel: reps ?? '8-12' }).hold === 'floor'
+  return prescribeLoad(entry, grownBy(profile), { targetRpeLabel: resolveTargetRpe(phase, 'beginner', 1, false), repRangeLabel: reps ?? '8-12' }).hold === 'floor'
 }
+
+/** The same person with the climb their plan prints by a later block (printedBackstopShare), so the estimate grows with it. */
+const grownBy = (profile: UserProfile): UserProfile => (typeof profile.weight_kg === 'number' ? { ...profile, weight_kg: profile.weight_kg * (1 + printedBackstopShare(profile)) } : profile)
 
 /**
  * IS THE BAR STILL TOO HEAVY IN THIS BLOCK? Once a lift has moved up to the bar it never goes back to a lighter implement (the
@@ -1670,7 +1676,32 @@ function heldBack(entry: ExerciseEntry, profile: UserProfile, blockIndex: number
   // (One exception, the lead's: the heaviest beginners' first block has its knee work from the low box step-up or the wall sit,
   // and the slow single-leg step-down joins from the second.)
   if (isIndicatedFor(entry, flagged)) return blockIndex < 1 && entry.name === 'Step-Down (Eccentric)' && firstBlockStart(profile) === 'supported'
-  return tooHardYet(profile, entry, blockIndex) || barStillTooHeavy(entry, profile, blockIndex)
+  return tooHardYet(profile, entry, blockIndex) || soreBackTrunkOut(entry, flagged) || barStillTooHeavy(entry, profile, blockIndex)
+}
+
+/**
+ * A SORE BACK BRACES, IT DOES NOT TWIST OR HANG (26 Dec 2026, the coaches' re-mark; CSCS): the back's drill takes the day's one place
+ * for a plank or a Pallof press, so every other trunk slot had gone to what was left: loaded woodchops on all four training
+ * days and hanging leg raises on two. Those moves, and the ab wheel, are held back, and a brace takes the same slot and sets.
+ */
+export function soreBackTrunkOut(entry: ExerciseEntry, flagged: ReadonlySet<string>): boolean {
+  return flagged.has('lower_back_axial') && entry.movement_pattern === 'core'
+    && (entry.substitution_group === 'core_rotational' || entry.substitution_group === 'core_dynamic' || entry.name === 'Ab Wheel Rollout')
+}
+
+const BACK_BRACES: ReadonlySet<string> = new Set(['Pallof Press', 'Side Plank', 'Bird Dog', 'Dead Bug', 'Plank'])
+
+/**
+ * A MOVE IN HIS SAVED PLAN THAT A REBUILD DOES NOT PUT BACK (26 Dec 2026, the coaches' re-mark), unless he has logged it: a dip, an
+ * explosive push-up or an empty-bar overhead press past his own estimate, a twist or a hanging leg raise on a sore back. The keep
+ * pass had handed each one back over the version the fresh plan chose for him.
+ */
+export function givesWayOnRebuild(entry: ExerciseEntry, profile: UserProfile): boolean {
+  if (provenMovesOf(profile).includes(entry.name)) return false
+  const flagged = getFlaggedJoints(profile.injuries || [])
+  if (soreBackTrunkOut(entry, flagged)) return true
+  const block = profile.plan_week?.block ?? 0
+  return pastHisPress(profile, entry, block) || (entry.movement_pattern === 'vertical_push' && barStillTooHeavy(entry, profile, block))
 }
 
 /** heldBack for a road, in the week its profile carries (edit-week.ts forWeek). */
@@ -1743,6 +1774,11 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
     const same = (p: MovementPattern) => p === entry.movement_pattern
     // A drill for a sore joint gives way only to another drill for it.
     if (isIndicatedFor(entry, flagged)) return best(anyStyle.filter(c => isIndicatedFor(c, flagged) && c.name !== entry.name), p => LEG_PATTERNS.has(p)) ?? best(pool, same) ?? name
+    // A SORE BACK'S TRUNK SLOT TAKES A BRACE the day does not hold, one the week has not had first, and never the wheel or the hang.
+    if (soreBackTrunkOut(entry, flagged)) {
+      const braces = anyStyle.filter(c => BACK_BRACES.has(c.name))
+      return best(braces.filter(c => !week.has(c.name)), same) ?? best(braces, same) ?? name
+    }
     const legs = (p: MovementPattern) => LEG_PATTERNS.has(entry.movement_pattern) && LEG_PATTERNS.has(p)
     // (On a day led by something else, first one that does not outrank the lead, whatever the style: a split squat for a lunge had
     // become a shoulder day's "Main lift", test:day-purpose P10.)

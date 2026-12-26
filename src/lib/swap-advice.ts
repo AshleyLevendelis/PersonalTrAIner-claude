@@ -71,7 +71,7 @@ export function swapHardStop(entry: ExerciseEntry, profile: UserProfile, exclusi
   }
   if (isPregnant(profile)) {
     const kind = pregnancyExclusion(entry)
-    const why = kind === 'impact' ? 'a jumping move' : kind === 'lying' ? 'a move lying flat' : kind === 'abdominal' ? 'a hard ab move' : null
+    const why = kind === 'impact' ? 'a jumping move' : kind === 'lying' ? 'a move lying flat' : kind === 'abdominal' ? 'a hard ab move' : kind === 'unsupported' ? 'a move' : null
     if (why) return `${entry.name} is ${why}, which your plan leaves out while you're pregnant, so I won't swap it in. I can find one that works the same muscles.`
     if (lateExerciseSwapsApply(profile, latestDate) && [entry.name, entry.parent ?? ''].some(n => PREGNANCY_LATE_EXCLUDED.has(n))) {
       return lateInPregnancy(profile, latestDate)

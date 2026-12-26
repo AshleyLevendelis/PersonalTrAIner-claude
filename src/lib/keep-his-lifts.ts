@@ -20,7 +20,7 @@ import type { Exercise, MesocycleWeek, StandInReason, UserProfile, WorkoutDay } 
 import { dayLengthParts, isMovementPrepRow } from './session-duration'
 import { buildReplacementSlot, isMainLiftSlot, calibrates, getReplacementCandidates, sameMovementFirst } from './mesocycle-edit'
 import { forWeek } from './edit-week'
-import { getFlaggedJoints, isEquipmentAllowed, isPlacedWithCompounds, withCompoundPlaced } from './exercise-plan'
+import { getFlaggedJoints, givesWayOnRebuild, heldBackNow, isEquipmentAllowed, isPlacedWithCompounds, withCompoundPlaced } from './exercise-plan'
 import { MAIN_LIFT_VARIATIONS, scheduledBaseOf, variationNote } from './main-lift-variation'
 import { getExerciseEntry, isIndicatedFor, isRehabOnly, dayLiftPatterns, isContraindicatedFor } from './exercise-db'
 import { settleWeek, settlePlanTypes } from './settle-week'
@@ -287,6 +287,11 @@ export async function keepHisLifts(
         // HIS SLOT'S ROLE, never a stand-in's own (B6 fourth review, 4): a stand-in still running matches by the slot it holds.
         const mine = his.exercises.filter(e => !isMovementPrepRow(e) && !e.added_by_person && !rehab(e.name) && !used.has(lower(e.name)) && isMainLiftSlot(roleOf(e)) === main)
         const already = mine.find(e => lower(e.name) === lower(slot.name))
+        // A MOVE OF HIS HE HAS NEVER DONE AND IS NOT READY FOR gives way to the version the fresh plan chose (givesWayOnRebuild), where
+        // that version is one he can do. One he swapped in or added himself is his choice and stays.
+        const inWeek = forWeek(profile, week, opts.planCreatedAt)
+        const ready = (() => { const f = getExerciseEntry(slot.name); return !!f && !heldBackNow(f, inWeek) })()
+        const givesWay = (e: Exercise) => { const x = getExerciseEntry(e.name); return ready && !!x && !e.swapped_for && lower(e.name) !== lower(slot.name) && givesWayOnRebuild(x, inWeek) }
         if (!already && comesBack(profile, week.week_number, slot.name)) {
           // The healed joint's work, back as the rebuild said it would be; it stands in for one of his, which is used.
           const stands = main ? mine[0] : mine.find(e => roleOf(e).movement_pattern && roleOf(e).movement_pattern === slot.movement_pattern) ?? mine.find(e => roleOf(e).tier && roleOf(e).tier === slot.tier)
@@ -300,6 +305,7 @@ export async function keepHisLifts(
         // his old plan had scheduled (that was the old plan's choice, not his). A variation his hard stops rule out falls
         // back to his base. Its price, when it is not his old lift, is the fresh plan's (no weight carries across lifts).
         let want: Exercise | undefined
+        if (main && mine[0] && givesWay(mine[0])) { used.add(lower(mine[0].name)); arrived.push({ week: week.week_number, day: day.day, name: slot.name, replaces: mine[0].name }); continue }
         if (main && mine[0]) {
           const hisBase = scheduledBaseOf(mine[0]) ?? mine[0].name
           const freshVaries = !!scheduledBaseOf(slot)
@@ -316,7 +322,11 @@ export async function keepHisLifts(
         // (21 Dec 2026: his kickback went into the fresh day's other triceps slot while the fresh day's own kickback
         // stayed, so a Tuesday ahead held two Dumbbell Tricep Kickbacks).
         const elsewhere = (e: Exercise) => current.exercises.some((x, j) => j !== i && lower(x.name) === lower(e.name))
-        const spare = mine.filter(e => !elsewhere(e) && trunk(e.name) === trunk(slot.name))
+        const open = mine.filter(e => !elsewhere(e) && !givesWay(e)), alike = open.filter(e => trunk(e.name) === trunk(slot.name))
+        // (Trunk for trunk where he has one; and where his was a twist on a sore back, the brace that replaced it keeps its place.)
+        const twist = trunk(slot.name) ? mine.find(e => trunk(e.name) && givesWay(e)) : undefined
+        const spare = alike.length > 0 || twist ? alike : open
+        if (!main && twist && alike.length === 0 && !already) { used.add(lower(twist.name)); arrived.push({ week: week.week_number, day: day.day, name: slot.name, replaces: twist.name }); continue }
         const pick = (main ? want : undefined) ?? already
           ?? (main ? mine[0] : spare.find(e => roleOf(e).movement_pattern && roleOf(e).movement_pattern === slot.movement_pattern) ?? spare.find(e => roleOf(e).tier && roleOf(e).tier === slot.tier))
         if (!pick) { if (!main && !his.exercises.some(e => lower(e.name) === lower(slot.name))) arrived.push({ week: week.week_number, day: day.day, name: slot.name }); continue }

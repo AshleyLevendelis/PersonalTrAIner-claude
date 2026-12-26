@@ -70,7 +70,17 @@ export const PREGNANCY_ABDOMINAL_STRAIN = new Set([
   'Hanging Leg Raises', 'Ab Wheel Rollout', 'Russian Twist', 'Cable Crunch', 'Ab Crunch Machine',
 ])
 
-export type PregnancyReason = 'impact' | 'lying' | 'abdominal'
+/**
+ * NOT WHILE PREGNANT, AT ANY STAGE (26 Dec 2026, the coaches' re-mark; CSCS). Dips off a bar, a chair or an assisted rig hang the
+ * whole body from a stretched shoulder with loosening joints and a fall under it, and the bump swings the weight forward (the
+ * seated dip machine stays); a kettlebell swing is thrown and caught, which the hinge list has kept out since 22 Nov without
+ * any list saying so; a good morning puts the bar on the back at the far end of the hinge.
+ */
+export const PREGNANCY_UNSUPPORTED = new Set([
+  'Chest Dips', 'Tricep Dips', 'Chair Dips', 'Assisted Dip Machine', 'Kettlebell Swing (Heavy)', 'Kettlebell Swings', 'Good Mornings',
+])
+
+export type PregnancyReason = 'impact' | 'lying' | 'abdominal' | 'unsupported'
 
 // ---------------------------------------------------------------------------
 // FROM 28 WEEKS (his "yes fix all four", 21 Nov 2026; CSCS, mine). Two things grow harder as the bump does: balance
@@ -176,6 +186,7 @@ export function pregnancyExclusion(ex: { name: string; parent?: string | null })
     if (PREGNANCY_IMPACT.has(n)) return 'impact'
     if (PREGNANCY_LYING.has(n)) return 'lying'
     if (PREGNANCY_ABDOMINAL_STRAIN.has(n)) return 'abdominal'
+    if (PREGNANCY_UNSUPPORTED.has(n)) return 'unsupported'
   }
   return null
 }
@@ -186,7 +197,9 @@ export function pregnancyWarning(kind: PregnancyReason): string {
     ? 'A jumping move: your plan leaves these out while you are pregnant.'
     : kind === 'lying'
       ? 'A move lying flat: your plan leaves these out while you are pregnant.'
-      : 'A hard ab move that strains the stomach wall: your plan leaves these out while you are pregnant.'
+      : kind === 'abdominal'
+        ? 'A hard ab move that strains the stomach wall: your plan leaves these out while you are pregnant.'
+        : 'Your plan leaves this move out while you are pregnant.'
 }
 
 // ---------------------------------------------------------------------------
