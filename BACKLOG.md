@@ -7,14 +7,29 @@ Newest first. One line each.
   - **What it does**: one count (first muscle one, others half), one band (floor 4, or 8 for muscle with four long days; ceiling 20, novice 16, beginner 14,
     three quarters on low recovery), one owner a block, last. Two-day weeks are both full body. Pairs become threes. Two pairs of one press are one exercise at four.
     A muscle under its aim of six takes a set from the clock. The back never drifts past one and a half times the chest. BASIS: the coaching rulebook's T2 (fractional sets).
-  - **Measured, 96 invented people, before > after**: a big muscle's week under its floor 5.0% > 1.5%, over its ceiling 12.2% > 0.6%; plans with either 27 and 36 > 11 and 5.
-    229 people against the live app, a week: sets 56.4 > 55.5, chest 6.5 > 7.4, hamstrings 3.6 > 4.5, quads 12.2 > 11.1, back 12.0 > 11.6; longest day 55.2 > 55.7 minutes.
+  - **Measured on 640 invented people, before > after** (week 3): a big muscle under its floor 34.1% > 17.5% of people (healthy, three days or more, 19.4% > 6.5%), over its ceiling 33.4% > 3.3%,
+    by more than two sets 23.6% > 0.5%; of all muscle-weeks 9.2% > 4.2% and 10.3% > 0.5%. A week: sets 59.0 > 56.4, required minutes 172.7 > 168.4. Days over his time 12 > 5; pushing past one and a half
+    times pulling 3 weeks > 0; no movement lost. Making a plan is no slower. Hamstrings are the commonest gap left (83 people, 179 before), then shoulders (30) and glutes (22).
   - **What it takes away**: sets above the ceilings (long sessions most), quad and back sets, third small moves for one area, some arm work (never under three sets).
   - **The comparison's readings** (`nobody-worse/compare.ts`), each printed as a count: over the ceiling before; fed a muscle under its floor; arms only; a new lift at its own
     estimate; low recovery. Each exercise's own weight was measured from the same frozen tree, every older figure identical (18,263 of 18,263). 21 idle exceptions deleted.
   - **Two scorer rules**, `muscle_under_floor` and `muscle_over_ceiling`: Selection scores before 27 Dec 2026 are not comparable. The run prints the rate beside the count.
-  - **NOT covered**: a swap or a ban for the block (it keeps the movement, so the count); people `test:nobody-worse` still names, waiting on the lead; a rear-delt fly counts for no
-    big muscle; the log moving sets (step 2); running plans; the shortfall sentence is on no screen.
+  - **The second part, the lead's list (27 DEC 2026).** Found and fixed in the app: a shortened session took a set off the main lift once everything else was at its floor (his 13 Sep and 28 Nov rulings);
+    the owner could cut the lift the card draws as the main one on a day with none of the top rank; a Shoulders day took a second leg compound, and its one leg move was not last; the abs lost their second trunk
+    move; a pulling day lost its curl for leg work while its shrugs stayed (work a day does not name now goes first, as in every time trim); a leg curl on a back day turned its warm-up into hip and knee
+    drills; knee rehab on days not about legs (his 2 Nov ruling); a low-recovery novice's legs went from twelve sets to five because her sets were counted at three each; two full-body days lost the second row; a fighter
+    lost his second carry; full body twice took a quarter of an hour of intervals (it keeps what is left under the top of his range, 5 to 15 minutes); a bench that is the chest's only work could not take its
+    fourth set; "Update my plan" was offered to someone whose plan would not change.
+  - **Accepted by the lead as named exceptions**: light52-cond, d142, d319, d276, r145. **Four weeks left as named limits**: #383 (back past its ceiling), #415, #493 and #603 (two or three short days, low recovery or a
+    beginner's cap: not every muscle reaches four sets). **`test:nobody-worse` still names eight, a line each for the lead**: d77 (the two sets that went are a shrug, rows the same); d129 (pulling came under its ceiling and
+    pushing with it, chest at 12 to 13); d216 (trunk 26 sets to 16, shoulders over their aim); d263 (no main lift fell: the hinge that opens a new full-body day changes by block); d1121 (knee push-ups went, the four presses
+    hold three sets, chest over its aim); r82 (the front squat is an accessory on one draw, so lighter for more reps); seven-cardio2-man (back 23.5 to 20, one press set with it); bar-m66 (shrugs' half share; overhead press 3 sets to 4).
+  - **CHECKED**: `test:weekly-volume` 78 checks; 16 deliberate breaks, all caught: 14 there, one after its fixture was made to bind, and two by `test:day-purpose` and `test:coach-rhythm`, which were red before the
+    fix. Re-anchored on the property, each run on the tree before this work as well: `kit-list` was the app; `deload-lighter`, `session-shape-rules`, `day-coverage` (a day may lose a small move to the week's ceiling while the muscle keeps
+    six tenths of it), `lighter-today`, `filler-yields`, `pathway` (one spare set), `persona-audit-fixes`, `safety-fix` and `edit-road-stops` were the fixture.
+  - **OPEN**: `test:weekly-progression`: a blood-pressure novice's lateral raise buys reps at 6 kg to 15-18 where its estimate there is 4 kg. The rep rule was not touched; the week that holds the raise is new. NOT traced further.
+  - **NOT covered**: a swap or a ban for the block. More than small: the settle would change other exercises' sets, so the card, its trial and its Undo must all say so; a swap keeps the movement, so the count is
+    nearly the same. Also a rear-delt fly counts for no big muscle; the log moving sets (step 2); running plans; the shortfall sentence is on no screen.
 
 - [ ] **THE RE-MARK'S SAFETY LIST, THE FINAL REVIEW'S LIST (26 DEC 2026), on `claude/plans-safety-prices`. NOT merged.** No blocker found; six faults
   reproduced on its own scripts and fixed. CSCS decisions mine under the delegation. No migration, no new sentence. Where the entries below disagree, this is right.

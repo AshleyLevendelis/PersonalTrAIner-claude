@@ -101,7 +101,7 @@ function rightVersion(road: string, who: string, was: MesocycleWeek, now: Mesocy
     const at = `${who} w${now.week_number} ${d.day} ${e.name}`
     // (A move held back is right only where nothing else of its movement was left to give.)
     // (Nor is a drill for a joint on the list ever too hard after the first block: the plan's own rule, heldBack.)
-    if (tooHardYet(p, x, block) && !(block >= 1 && isIndicatedFor(x, flagged)) && getConstrainedPool(forWeek(p, now, AT), banned, { skipStyle: true }).some(o => o.movement_pattern === x.movement_pattern && o.mechanics_tier !== 'primer' && !d.exercises.some(y => y.name === o.name))) hit(`${road}: a move out of reach this block`, at)
+    if (tooHardYet(p, x, block) && !(block >= 1 && isIndicatedFor(x, getFlaggedJoints(p.injuries ?? []))) && getConstrainedPool(forWeek(p, now, AT), banned, { skipStyle: true }).some(o => o.movement_pattern === x.movement_pattern && o.mechanics_tier !== 'primer' && !d.exercises.some(y => y.name === o.name))) hit(`${road}: a move out of reach this block`, at)
     if ((PUSH_LADDER as readonly string[]).includes(e.name) && tooEasyNow(p, e.name, block)) hit(`${road}: sent back down the push-up ladder`, at)
   }
 }
