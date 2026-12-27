@@ -28,14 +28,20 @@ export function repricedName(entry: Pick<ExerciseEntry, 'name' | 'parent'>): str
   return REPRICED.find(n => n === entry.name || n === entry.parent) ?? null
 }
 
+/** What his sets stand behind on this lift at the bottom of `reps`: his figure is kept for eight, and 167.5 kg for six is no 157.5 in a 6-8 row. */
+export function provenAt(profile: UserProfile, name: string, reps?: string): number {
+  const low = Number(/\d+/.exec(reps ?? '')?.[0] ?? 8)
+  return provenKgOf(profile, name) * (1 + 8 / 30) / (1 + Math.min(12, Math.max(3, low)) / 30)
+}
 /** His sets came within a tenth of it. */
+export const provenLoad = (profile: UserProfile, name: string, kg: number, reps?: string): boolean => provenAt(profile, name, reps) >= kg * 0.9
 const proven = (profile: UserProfile, name: string, kg: number) => provenKgOf(profile, name) >= kg * 0.9
 
 /** Is `kg` on this lift an old guess: over what today's plan could print him at these reps, with no set of his behind it? */
 export function oldGuess(entry: ExerciseEntry, profile: UserProfile, kg: number | null | undefined, row?: Pick<Exercise, 'reps' | 'intensity' | 'weight_set_by_user'>): boolean {
   if (kg == null || kg <= 0 || row?.weight_set_by_user || !repricedName(entry)) return false
   const now = prescribeLoad(entry, profile, { targetRpeLabel: row?.intensity || 'RPE 8', repRangeLabel: row?.reps || '8-10' }).starting_weight_kg
-  return now != null && kg > now * (1 + printedBackstopShare(profile)) + plateStepKg(loadingMode(entry)) && !proven(profile, entry.name, kg)
+  return now != null && kg > now * (1 + printedBackstopShare(profile)) + plateStepKg(loadingMode(entry)) && !provenLoad(profile, entry.name, kg, row?.reps)
 }
 
 /** Does his row wear a heavier belt than the plan built today gives him, with no set of his behind it? */

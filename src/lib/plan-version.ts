@@ -159,10 +159,10 @@ export function pendingSafetyFix(
   return missing.length > 0 ? Math.max(...missing) : null
 }
 
-/** A safety fix he undid is never applied again on its own on this phone (it stays an update he can ask for). */
+/** A safety fix he undid is never applied again on its own on this phone (it stays an update he can ask for); one Undo of two is both, so an older one counts too. */
 const safetyUndoneKey = (profileId: string | undefined) => `fitplan_safety_fix_undone:${profileId ?? 'anon'}`
 function safetyFixUndone(profileId: string | undefined, version: number): boolean {
-  try { return localStorage.getItem(safetyUndoneKey(profileId)) === String(version) } catch { return false }
+  try { return Number(localStorage.getItem(safetyUndoneKey(profileId)) ?? 0) >= version } catch { return false }
 }
 export function rememberSafetyUndone(profileId: string | undefined, version: number): void {
   try { localStorage.setItem(safetyUndoneKey(profileId), String(version)) } catch { /* this phone keeps nothing: asked again next open */ }
