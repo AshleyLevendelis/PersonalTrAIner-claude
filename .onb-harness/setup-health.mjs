@@ -94,6 +94,10 @@ await section(7, 'Only his taps on this card answer it', async () => {
     const after = await values(); const sign = i > 1
     check(`7c${i}. typed "${t}": nothing is recorded, the card stays`, !(after?.healthSymptoms ?? []).length && !after?.currentTraining && (await evj(`!!${card}`)) === true, [after?.healthSymptoms, after?.currentTraining])
     check(`7d${i}. ...${sign ? 'the approved message shows and nothing is sent' : 'and no GP message'}`, (await evj(`!!document.querySelector('[data-testid="gp-first-message"]')`)) === sign && (!sign || (await evj(`window.__onbRequests.length`)) === n), [n, await evj(`window.__onbRequests.length`)])
+    if (i === 3) {
+      const where = await evj(`(() => { const m = [...document.querySelectorAll('[data-testid="gp-first-message"]')], q = document.getElementById('hs-symptoms'), next = document.getElementById('hs-training'); return m.length === 1 && !!q && !!next && !!(q.compareDocumentPosition(m[0]) & 4) && !!(m[0].compareDocumentPosition(next) & 4) })()`)
+      check('7e. the message is there once, under the question it answers', where === true, where)
+    }
     if (i === 3) await shot('dark-typed-symptom')
   }
 })
