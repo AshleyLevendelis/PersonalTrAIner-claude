@@ -2,6 +2,19 @@
 
 Newest first. One line each.
 
+- [x] **VERSION 9 REACHES SAVED PLANS ON ITS OWN (26 DEC 2026).** Under his 21 Dec ruling "Apply
+  safety fixes silently". HIS sentence, approved 27 Dec 2026 ("Yes, use that sentence for the weight fix"): "Your hack squat, belt squat, good morning and weight-belt weights were made lighter to keep you safe.", naming only the
+  kinds that changed ("Your belt squat weights were made lighter to keep you safe."). No migration, no function deploy.
+  - **What it does**: those four kinds, in every week ahead, only ever lighter, only where the figure is the old guess and today's rebuilt plan still holds the same exercise in that block. No exercise,
+    order, set, rep or other weight moves; never a day trained, a weight he set, one forecast from his log, or one his sets stand behind (over what he has lifted, it stops at what he lifted).
+  - **6's trap met** (carrying the rebuild's own deload price put a deload at 44% of the week before): a deload comes down by the share its loading weeks did, or stops at the empty bar.
+  - **A plan missing 6 as well** gets both in one save, each in its own reach, and is told only what moved; one he undid is not brought back by the other. Undo puts back exactly the plan before.
+  - **MEASURED**, 63 saved plans at weeks 1, 6 and 8: 78 of 189 get a lighter weight, nothing heavier, no deload out of step.
+  - **THE REVIEW BEFORE RELEASE (27 DEC 2026)** ran it on 28 invented plans and found two blockers, both fixed: a weight he chose for the whole block is marked on its first week only, so the weeks built on it were cut
+    (140 stayed, 145 went to 82.5): one mark now makes that lift his for the block. And a week done at the bottom of its range (167.5 x 6) read as 157.5 and the weeks after it fell: his sets are now read at the row's own reps, in ordinary rebuilds too.
+    Also: a lift today's plan has swapped away is priced at today's own figure, not left; 6 no longer lowers a row 9 has priced from his sets; one Undo of both is remembered for both.
+  - **LEFT**: dumbbells held on a step-up are not a belt and stay.
+  - **CHECKED**: `test:safety-fix` 67 checks (28 new); 14 deliberate breaks, then 8 more on the review's fixes, all caught.
 - [ ] **THE RE-MARK'S SAFETY LIST, THE FINAL REVIEW'S LIST (26 DEC 2026), on `claude/plans-safety-prices`. NOT merged.** No blocker found; six faults
   reproduced on its own scripts and fixed. CSCS decisions mine under the delegation. No migration, no new sentence. Where the entries below disagree, this is right.
   - **A log that would not load read as "nothing logged"**, so Update printed a hack squat he had done at 170 kg at 87.5. A rebuild now refuses with the words it

@@ -329,8 +329,9 @@ console.log('\n1. The libraries are cached separately from the app')
   // 4772, the plan engine and the coach's reasons in the first chunk, so +1 each.
   // AND THE SAME DAY, its two reviews (what a saved plan keeps, the late-pregnancy versions, the order after an ease-off): MEASURED
   // 645 / 802 / 2135 / 4776.
-  headroom('a deploy re-downloads', appGzip, 646, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 646`, appGzip < 646, appGzip)
+  // AND version 9 reaching saved plans on its own: MEASURED 646 / 802 / 2136 / 4783.
+  headroom('a deploy re-downloads', appGzip, 647, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 647`, appGzip < 647, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -793,7 +794,7 @@ console.log('\n3. Nothing has crept back up')
   // ban's cost line): MEASURED 641 / 797 / 2122 / 4756, all first-chunk plan engine.
   // AND 26 Dec 2026, the third fix round (a stand-in he can do, the split beside two cardio days, his added moves through a rebuild, the
   // push-up he means in the chat): MEASURED 642 / 799 / 2126 / 4762, first-chunk plan engine again, so +1 each.
-  const APP_CHUNK_BUDGET_KB = 2136
+  const APP_CHUNK_BUDGET_KB = 2137
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1333,7 +1334,7 @@ console.log('\n3. Nothing has crept back up')
   // 25 Dec 2026, the two reviews' nine fixes: 4718 measured.
   // RAISED 25 Dec 2026, plans to nine wave 1: 4745 measured, 4756 after its second fix round, 4762 after its third (the note at the app chunk).
   // AND THE SAME DAY, the final review's list (the last of a movement kept on a rebuild, his log's near-copies): MEASURED 4780.
-  const TOTAL_BUDGET_KB = 4781
+  const TOTAL_BUDGET_KB = 4784
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
