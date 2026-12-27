@@ -30,4 +30,13 @@ export const EXCEPTIONS: { who: string[]; figures: string[]; why: string }[] = [
     figures: ['h_shoulders'] },
   { who: ['preg-30wk'], why: 'over 28 weeks pregnant from the first week: a new block no longer adds sets, and its new version of a row or pulldown holds the weight she was on instead of opening heavier',
     figures: ['h_biceps', 'p_hinge', 'sets', 'end_row', 'b2_row', 'b2_pulldown'] },
+  // 27 Dec 2026, each muscle's week (docs/plans/weekly-volume-owner.md), each traced and accepted by the lead.
+  { who: ['light52-cond'], why: 'what fell is shrugs, which the old count read as back work: her rows and pulldowns are as they were',
+    figures: ['m_back'] },
+  { who: ['d142'], why: 'quads were at nine sets and the hamstrings short: a set and a half moved across, quads still over their aim',
+    figures: ['m_quads'] },
+  { who: ['d319'], why: 'her quads were far over the ceiling: the glute, shoulder and arm sets that fell are the halves that came with those sets',
+    figures: ['h_shoulders', 'h_triceps', 'h_glutes'] },
+  { who: ['r145'], why: 'the overhead press is a new lift that climbs from its testing price where the old one opened at the estimate',
+    figures: ['end_overhead', 'b2_overhead'] },
 ]
