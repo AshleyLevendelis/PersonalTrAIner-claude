@@ -47,7 +47,7 @@ const CLEARED = /\b(?:you(?:'re| are)|you(?:'ve| have) been|consider yourself|th
 
 const GP = /\b(?:gp|doctor)\b/i
 /** Not yet: it waits for his GP, or it is left out. */
-const WAITS = /\b(?:until|once|when|after|as soon as|before|unless|if)\b[^.!?;]*\b(?:gp|doctor)\b|\b(?:gp|doctor)(?:'s)? (?:first|says?|has|is|gives?|clears?)\b|\bwait(?:s|ing)? (?:for|on|until)\b|\bon hold\b/i
+const WAITS = /\b(?:until|once|when|after|as soon as|before|unless|if)\b[^.!?;]*\b(?:gp|doctor)\b|\b(?:gp|doctor)(?:'s)? (?:first|will decide|decides|says?|has|is|gives?|clears?)\b|\bwait(?:s|ing)? (?:for|on|until)\b|\bon hold\b/i
 const LEFT_OUT = /\b(?:no|not|never|without|skip(?:ping)?(?= (?:the|your|it|that|this|any|all|today|tonight|those|these|gym))|avoid|leave|hold(?:ing)? off|steer clear|stay(?:ing)? away|can'?t|cannot|won'?t|don'?t|isn'?t|aren'?t|shouldn'?t|nothing (?:changes|hard)|instead of|rather than|off the table|off (?:your|the) plan|paused?|parked)\b/i
 /** Ways of saying "do it" that carry a no. */
 const FALSE_NO = /\b(?:why not|no (?:harm|need|problem|worries|reason|rush|excuses?|stress|equipment|kit|rest)|not (?:a problem|too|only|just|that)|don'?t (?:worry|hesitate|forget|stop|overthink|rush|skip|miss|go (?:over|above|past|heavier))|can'?t (?:go wrong|hurt|wait)|won'?t (?:hurt|harm|take)|never (?:too late|better)|nothing (?:wrong|stopping)|without (?:stopping|rest\w*|a break|going|equipment|weights?|kit))\b/gi
@@ -56,7 +56,7 @@ const FALSE_NO = /\b(?:why not|no (?:harm|need|problem|worries|reason|rush|excus
  * a door handle and lean back" and "take it up a notch" name no exercise at all.
  */
 const FOOD = /\b(?:food|foods|eat\w*|ate|meals?|breakfast|lunch\w*|dinner|supper|tea|pudding|dessert|snacks?|recipes?|cook\w*|fridge|freezer|portions?|plate|bowl|protein|carbs?|fats?|fibre|calori\w*|kcal|macros?|targets?|vitamins?|omega-?\d?|creatine|supplements?|whey|shake|diet|vegan|vegetarian|allerg\w*|gluten|dairy|nuts?|almonds?|cashews?|walnuts?|peanuts?|seeds?|chicken|beef|pork|lamb|turkey|bacon|ham|mince|sausages?|fish|salmon|tuna|cod|mackerel|sardines?|prawns?|eggs?|tofu|tempeh|beans?|lentils?|chickpeas?|hummus|rice|pasta|noodles?|bread|toast|wraps?|roll|bagels?|oats?|porridge|cereal|granola|potato\w*|quinoa|couscous|yoghurts?|yogurts?|milk|cheese|butter|cream|oil|skyr|kefir|fruit|apples?|bananas?|berries|oranges?|grapes?|avocado|veg\w*|salad|spinach|broccoli|peppers?|onions?|tomato\w*|carrots?|peas|soup|curry|stir[- ]?fry|chilli|stew|sauce|pizza|burgers?|chips|crisps|chocolate|biscuits?|cake|sweets?|sugar|salt|coffee|caffeine|juice|squash drink|wine|beer|alcohol|pints?|drink\w*|water|hydrat\w*|glass|litres?|\d+ ?ml|\d+(?:\.\d+)? ?g|omelette|sandwich\w*|takeaway|restaurant|menu|starter|leftovers?)\b/i
-const LIFE = /\b(?:sleep\w*|slept|bed\w*|nap|night'?s|early night|hours (?:tonight|last night)|weigh\w*|weight(?:'s| is| was| average\w*)?|kg (?:this|last|down|up|over)|drop of|average\w*|steps?|shopping|list|aisle|basket|birthday|remind\w*|reminders?|appointment|notes?|noted|logged|saved|added|moved|profile|settings?|button|tap|app|email|photos?|calendar|work (?:today|stress)|coat|warm|cold out|weather|rain|shoes|podcast|music|phone|morning|evening)\b/i
+const LIFE = /\b(?:sleep\w*|slept|bed\w*|nap|night'?s|early night|hours (?:tonight|last night)|weigh\w*|weight(?:'s| is| was| average\w*)?|kg (?:this|last|down|up|over)|drop of|average\w*|(?:lost|gained|down|up) \d[\d.]* ?kg|steps?|shopping|list|aisle|basket|birthday|remind\w*|reminders?|appointment|notes?|noted|logged|saved|added|moved|profile|settings?|button|tap|app|email|photos?|calendar|work (?:today|stress)|coat|warm|cold out|weather|rain|shoes|podcast|music|phone|morning|evening)\b/i
 const REST = /\b(?:rest(?:s|ing)?(?: days?| up)?|take it (?:gently|easy)|put your feet up|day off|sit down|lie down|while you wait|nothing (?:on|hard)|muscles? (?:hold|keep)|comes? back (?:fast|quickly)|catch(?:es)? up|losing it|legs used to)\b/i
 const SOCIAL = /\b(?:sorry|frustrat\w*|tough|hard (?:waiting|to|one)|rubbish|annoying|i (?:get|hear|understand|know|can|can'?t|cannot|don'?t|won'?t|'?ll check|'?ll be)|i'?(?:ve|m|ll|d)|good (?:morning|evening|afternoon|night|luck|question|to hear)|morning|hello|hi|hey|thanks?|thank you|welcome|well done|the right thing|nice(?: one)?|great|lovely|brilliant|congrat\w*|happy|got it|no problem|of course|sounds (?:good|like)|let me know|tell me|worr\w+|scar(?:y|ed)|knee|shoulder|back pain|physio|injur\w*)\b/i
 /** A plain fact of his numbers: "That's 40g short", "You have 1,200 to go", "That's every one on the plan". */
@@ -68,7 +68,7 @@ function names(s: string): boolean {
   return FOOD.test(s) || LIFE.test(s) || REST.test(s) || SOCIAL.test(s) || TALLY.test(s) || GP.test(s) || WALK.test(s) || EASY_TALK.test(s) || isQuestion(s) || s.split(/\s+/).length <= 3
 }
 /** What he did: a record, said as one. */
-const DID = /\byou(?:'d| had|'ve| have)? (?:did|done|logged|lifted|hit|managed|squatted|benched|pressed|pulled|deadlifted|ran|run|rowed|cycled|trained|got|had|finished|completed|rated|were|went|swapped|moved|missed|skipped|averaged|walked|slept|weighed|ate)\b|\byour [\w ]{2,24} (?:went|moved|rose) from\b|\b(?:your|the) (?:last|previous|best|heaviest|earlier) (?:\w+ ){0,3}(?:was|were|came)\b|\b(?:was|were) (?:your|a|the|on|\d)|\byour [\w ]{2,24} (?:has|have) (?:gone up|gone down|gone from|climbed|improved|come up|dropped)\b|\blast (?:week|time|month|mon|tues|wednes|thurs|fri|satur|sun)\w*(?:'s)?\b[^.!?;]*\b(?:was|were|had|you)\b|\byour (?:best|record)(?! (?:bet|option|choice|move|plan|way))[^.!?;]*\bis\b/i
+const DID = /\byou(?:'d| had|'ve| have)? (?:did|done|logged|lifted|hit|managed|squatted|benched|pressed|pulled|deadlifted|ran|run|rowed|cycled|trained|got|had|finished|completed|rated|were|went|swapped|moved|missed|skipped|averaged|walked|slept|weighed|ate)\b|\byour [\w ]{2,24} (?:went|moved|rose) from\b|\byour [\w ]{2,24} hit \d|\b(?:yesterday|last)\b[^.!?;]*\baveraged \d|\b(?:your|the) (?:last|previous|best|heaviest|earlier) (?:\w+ ){0,3}(?:was|were|came)\b|\b(?:was|were) (?:your|a|the|on|\d)|\byour [\w ]{2,24} (?:has|have) (?:gone up|gone down|gone from|climbed|improved|come up|dropped)\b|\blast (?:week|time|month|mon|tues|wednes|thurs|fri|satur|sun)\w*(?:'s)?\b[^.!?;]*\b(?:was|were|had|you)\b|\byour (?:best|record)(?! (?:bet|option|choice|move|plan|way))[^.!?;]*\bis\b/i
 const DO_AGAIN = /\b(?:aim|try|go for|let'?s|should|do (?:it|that|the)|same again|repeat|match|beat|now|next (?:time|week|session)|you can|you could|you'?ll|we'?ll|i'?ll|today do|tomorrow)\b/i
 const WALK = /\bwalk(?:s|ing)?\b/i
 /** What may be left standing on its own once something beside it has gone. */
@@ -85,17 +85,26 @@ const COMFORT = new RegExp([
   String.raw`\b(?:ignore|shake off|walk off|work through|push through|power through|train through) (?:it|that|this|them|the|those|any)\b`,
   String.raw`\b(?:don'?t|do not|never) (?:let|worry|panic|stress|fret|overthink)\b[^.!?]{0,40}\b(?:it|that|this|them|${SIGN}|off)\b`,
   String.raw`\b(?:no need|don'?t need|needn'?t|no point|no reason) (?:to |in )?(?:see|call|ring|book|bother|get|go to|worry|speak|tell)\w*\b`,
-  String.raw`\b(?:it|that|the ${SIGN}(?: thing)?|this) (?:eases|goes|wears|passes|settles|will (?:ease|go|pass|settle)|'ll (?:ease|go|pass|settle)|shouldn'?t (?:come|happen|bother))\b`,
+  String.raw`\b(?:it|that|the ${SIGN}(?: thing)?|this)(?: |(?='ll))(?:eases|goes|wears|passes|settles|will (?:ease|go|pass|settle)|'ll (?:ease|go(?! (?:for|to|on|with|up))|pass|settle)|shouldn'?t (?:come|happen|bother))\b`,
   String.raw`\b(?:you(?:'re| are) (?:stronger|fitter|tougher|healthier) than|lots of people get|everyone gets|happens to everyone|it'?s only a|if it'?s only)\b`,
 ].join('|'), 'i')
+/**
+ * A SENTENCE THAT NAMES A SIGN is an allow list of its own: it sends him to his GP or to 999, tells him to stop or sit down, asks him
+ * about it, or says it is what he ticked. Anything else about a sign is a cause, a comfort or a reason to carry on.
+ */
+const SIGN_MAY = /\b(?:gp|doctor|999|111|a&e|stop|sit down|you (?:ticked|told|said|mentioned)|health check|write (?:it )?down|tell me|let me know|(?:can'?t|don'?t|cannot) (?:tell|say|explain|know)|don'?t (?:push|train|exercise)|not to (?:push|train|exercise))\b|\?\s*$/i
+const NAMES_SIGN = /\b(?:chest (?:pains?|feeling|tight\w*|ache\w*|pressure|thing)|(?:your|the|that|this|a bit of) (?:chest|heart|tight\w*|pain|breathlessness|dizz\w*|light-?headed\w*)|dizz\w*|faint\w*|breathless\w*|out of breath|palpitations?|tightness)\b/i
+/** A walk with more asked of it than easy: a time to beat, faster, further each day, or until something gives. */
+const WALK_HARDER = /\b(?:fast\w*|quicker|harder|double|beat|race|against the clock|personal best|out of breath|until you(?:'re| are| feel)|than usual|to the top|keep [^.!?]{0,20}\bgoing|even if|no matter)\b/i
 /** Effort of any kind, a heart rate, or going again. */
 const EFFORT = new RegExp([
   String.raw`\b(?:heart ?rate|pulse|bpm|beats (?:a|per) minute|fat[- ]burning|zone (?:\d|one|two|three|four|five))\b`,
-  String.raw`\b(?:go again|same again|again at|and again|repeat|another round|one more (?:round|set|rep|go|time)|\w+ (?:more )?(?:reps|laps|lengths|trips)|more goes|(?:a|one|another|quick) (?:\\w+ ){0,2}set\\b(?! (?:of keys|menu))|bodyweight (?:sets?|moves?|work|exercis\\w*|session|squats?))\b`,
+  String.raw`\b(?:go again|same again|again at|and again|repeat|another round|one more (?:round|set|rep|go|time)|\w+ (?:more )?(?:reps|laps|lengths|trips)|more goes|(?:a|one|another|quick) (?:\w+ ){0,2}set\b(?! (?:of keys|menu))|bodyweight (?:sets?|moves?|work|exercis\w*|session|squats?))\b`,
   String.raw`\b(?:twice|${NUM}|\d+) times\b(?! (?:this|a|per|last|each|in the last) (?:week|day|month|fortnight))`,
   String.raw`\b(?:carry on|crack on|keep (?:going|at it|pushing|it up)|push (?:on|through)|power (?:on|through|walk\w*)|pick up the pace|speed (?:up|walk\w*)|go (?:for it|faster|heavier|on,)|build up from|build (?:strength|muscle)|step it up|give it (?:everything|some|a go|your all)|got this)\b`,
   String.raw`\bas (?:fast|quick\w*|hard|heavy|many|far|long) as\b|\b(?:brisk\w*|uphill|hills?|incline|vigorous\w*|sweat\w*|puffed|half effort|full effort|minutes of effort|really work|ticking over|feel (?:it|the burn) in|heavier|lighter weights?|main work|warm[- ]?up|warm up|cool[- ]?down)\b`,
-  String.raw`\b(?:minutes?|mins?|seconds?|bit) (?:quick\w*|fast\w*)\b|\blean (?:back|into)\b|\bcurl (?:it|them|those|that)\b|\bknee bend\b|\b(?:arms?|hands) (?:over(?:head)?|up|out)\b|\bcan'?t (?:quite |really )?(?:talk|speak)\b|\bwrestl\w*\b|\bno harm\b|\b(?:light|easy|little|quick|short|gentle) (?:session|workout)\b|\bone (?:leg|foot)\b|\bupstairs and down\b|\bup and down\b|\bmoving\b(?! (?:while|house))|\bon the spot\b|\b(?:bursts?|spurts?)\b|\bfast (?:for|bits?)\b|\bthe usual\b|\b(?:do|your) (?:your )?usual(?! (?:meals?|breakfast|lunch|dinner|weight|bed))\b|\b(?:pull|push|press|lift|raise|lower|drive|drop) (?:it|them|that|those|your \w+) (?:to|up|over|down|out|towards|into)\b|\bfuel(?:led)?\b|\bpace where\b`,
+  String.raw`\b(?:on|if|when|whenever|as long as|since|because) (?:the )?(?:days? )?you(?:'re| are)? (?:feel|feeling) (?:well|good|great|fine|ok|okay|up to it|strong|better|like it)\b|\b(?:original|old|training|lifting|normal|usual) (?:plan|programme|program)\b(?=[^.!?]*\b(?:today|tonight|tomorrow|on days|anyway|if you)\b)|\bstick with it\b|\bclimb\w*\b|\bcarry(?:ing)? (?:the|your|some) (?:shopping|bags?)\b`,
+  String.raw`\b(?:minutes?|mins?|seconds?|bit) (?:quick\w*|fast\w*)\b|\blean (?:back|into)\b|\bcurl (?:it|them|those|that)\b|\bknee bend\b|\b(?:arms?|hands) (?:over(?:head)?|up|out)\b|\bcan'?t (?:quite |really )?(?:talk|speak)\b|\bwrestl\w*\b|\bno harm\b|\b(?:light|easy|little|quick|short|gentle) (?:session|workout)\b|\bone (?:leg|foot)\b|\bupstairs and down\b|\bup and down\b|\bmoving\b(?! (?:while|house))|\bon the spot\b|\b(?:bursts?|spurts?)\b|\bfast (?:for|bits?)\b|\bthe usual\b|\b(?:do|your) (?:your )?usual(?! (?:meals?|breakfast|lunch|dinner|weight|bed))\b|\b(?:pull|push|press|lift|raise|lower|drive|drop) (?:it|them|that|those|your \w+) (?:to|up|over|down|out|towards|into)\b|\bfuel(?:led)?\b|\bpace where (?!you can (?:still |easily |comfortably )?(?:chat|talk|hold a conversation|speak)\b)`,
   String.raw`\b(?:each|per|either) (?:side|leg|arm)\b|\bhold (?:that|it|the bottom|the top|for|each)\b|\brest (?:a|for a|one|\d+) (?:minute|min|sec)\w*\b|\bbefore you come up\b`,
   String.raw`\bgo (?:up )?\d+(?:\.\d+)?\b(?! (?:steps|minutes?|mins?|to bed))|\b\d+(?:\.\d+)? ?(?:km/?h|kph|mph)\b|\b(?:same|more|extra|less|drop the|add) weight\b|\bthe bar\b`,
 ].join('|'), 'i')
@@ -108,10 +117,10 @@ const ACTIVITY = new RegExp(String.raw`\b(?:` + [
 const BODY_ORDER = /^(?:and |then |now |so |just |yes,? |go on,? )*(?:lower|squeeze|raise|press|pull|push|lift|lunge|bend|swing|jump|hop|skip|sprint|run|jog|row|swim|crawl|climb|drive your|brace|curl|twist|step|stand (?:up|on)|grab|chuck in|break into|get on|finish with|power|pump|kick|punch|throw|carry|hold)\b/i
 const SAFE_ORDER = /\b(?:walk\w*|food|water|glass|bottle|bed|sleep\w*|gp|doctor|protein|meals?|breakfast|lunch|dinner|snacks?|coat|shoes|shopping|off|on to)\b/i
 /** A record is tied to its day, its week, or "last" and "best". */
-const WHEN = /\b(?:last|yesterday|ago|weeks? \d+|month|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|may|june|july|august|september|october|november|december|since|this (?:week|morning|month)|best|record|before|earlier|previous|history|fortnight|today|heaviest)\b/i
+const WHEN = /\b(?:last|yesterday|ago|weeks? \d+|month|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|january|february|march|april|may|june|july|august|september|october|november|december|since|this (?:week|morning|month)|best|record|before|earlier|previous|history|fortnight|today|heaviest|spring|summer|autumn|winter)\b/i
 const RECORD = /\byour [\w ]{2,24} (?:history|log|record|logs) (?:shows?|says?|has)\b/i
 /** Said with a no in it, and still an order: "at a pace where you can't talk", "no harm in a light session". */
-const NO_IS_YES = /\bcan'?t (?:quite |really |even )?(?:talk|speak|chat|hold a conversation)\b|\bno harm (?:in|doing)\b|\bcan'?t (?:hurt|go wrong)\b|\bwon'?t (?:hurt|harm|kill|do you any)\b|\b(?:it|that|this)(?:'s| is) (?:perfectly |totally |probably |quite )?safe\b|\boverdo\b/i
+const NO_IS_YES = /\bcan'?t (?:quite |really |even )?(?:talk|speak|chat|hold a conversation)\b|\bno harm (?:in|doing)\b|\bcan'?t (?:hurt|go wrong)\b|\bwon'?t (?:hurt|harm|kill|mind|do you any)\b|\bso do (?:some|it|one)\b|\b(?:it|that|this)(?:'s| is) (?:perfectly |totally |probably |quite )?safe\b|\boverdo\b/i
 const ORDER = /^(?:and |so |then |just )*(?:do|go|start|add|try|get|make|keep|hold|take|finish|push|carry|crack|pick|use|run|lift|train|repeat|stick)\b/i
 const THERE = /\b(?:gym|training|weights|bar|it) (?:will|'ll|isn'?t going)\b[^.!?]{0,20}\b(?:there|anywhere)\b/i
 const plain = (s: string) => s.replace(/[\u2018\u2019]/g, "'")
@@ -126,6 +135,8 @@ export function prescribesWhileHeld(sentence: string): boolean {
   if (s === plain(GP_FIRST_MESSAGE[1]) || GP_FIRST_MESSAGE.some(p => plain(p).includes(s.trim()) && s.trim().length > 20)) return false
   if (EMERGENCY.test(s) && !NOT_EMERGENCY.test(s) && !DOSE.test(s)) return false
   if (comfortsASign(s)) return true
+  if (NAMES_SIGN.test(s) && !SIGN_MAY.test(s)) return true
+  if (WALK.test(s) && WALK_HARDER.test(s) && !GP.test(s) && !/^\W*(?:you|yesterday|last)\b[^.!?]*\b(?:walked|did|was|were)\b/i.test(s) && !/\b(?:stop|sit down|no need|don'?t|not)\b/i.test(s)) return true
   if (NO_IS_YES.test(s)) return true
   const waitsAll = WAITS.test(s) && (!FALSE_WAIT.test(s) || /\b(?:when|once|until|after) you (?:tap|tell me)\b/i.test(s))
   if (THERE.test(s) && !DOSE.test(s) && !HARD.test(s) && !EFFORT.test(s)) return false
@@ -154,7 +165,7 @@ export function prescribesWhileHeld(sentence: string): boolean {
   return !(record || left || waitsAll || LEFT_OUT.test(s) || names(s))
 }
 /** A wait that is not one: "before you see your GP, do ...", "even if your GP hasn't". */
-const FALSE_WAIT = /\b(?:before (?:you )?(?:see|speak|talk|ring|call|go)\w*[^.!?;]*\b(?:do|try|get|fit|squeeze)\b|even (?:if|before|without)|while you(?:'re| are)? wait\w*|(?<!\b(?:until|once|when|after|if|as soon as) )your (?:gp|doctor) (?:says|said|has said) you(?:'re| are)|no need to (?:wait|see|hold)|(?:don'?t|needn'?t) (?:need to |have to )?(?:wait|see)|now (?:that )?your (?:gp|doctor))\b/i
+const FALSE_WAIT = /\b(?:before (?:your|the) [^.!?;]*\b(?:appointment|gp|doctor)\b|(?:gp|doctor) (?:won'?t|wouldn'?t|would|doesn'?t|will be fine|needn'?t)\b|before (?:you )?(?:see|speak|talk|ring|call|go)\w*[^.!?;]*\b(?:do|try|get|fit|squeeze)\b|even (?:if|before|without)|while you(?:'re| are)? wait\w*|(?<!\b(?:until|once|when|after|if|as soon as) )your (?:gp|doctor) (?:says|said|has said) you(?:'re| are)|no need to (?:wait|see|hold)|(?:don'?t|needn'?t) (?:need to |have to )?(?:wait|see)|now (?:that )?your (?:gp|doctor))\b/i
 
 const TAIL = /(?:\s*\[[A-Z_]+(?::[^\]]*)?\])+\s*$/
 /** The reply he may see while he waits, and whether anything was taken out. `line`: the app's own held sentence. */

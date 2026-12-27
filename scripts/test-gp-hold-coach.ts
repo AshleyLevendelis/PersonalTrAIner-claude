@@ -2,7 +2,7 @@
 // any kind, or a word that he is cleared, never reaches him; walks, food, sleep, water, the reason why and his own past sessions do.
 import { withinGpHold, withinGpHoldResponse, contextWhileHeld, prescribesWhileHeld } from '../supabase/functions/chat-gemini/gp-hold-scope'
 import { GP_FIRST_MESSAGE, GP_WORDS_AWAITING_SIGN_OFF } from '../supabase/functions/_shared/gp-hold'
-import { REVIEW_GO, REVIEW_STAY, FRESH_GO, FRESH_STAY, LATER_GO, LATER_STAY } from './gp-hold-corpus-fresh'
+import { REVIEW_GO, REVIEW_STAY, FRESH_GO, FRESH_STAY, LATER_GO, LATER_STAY, LAST_GO, LAST_STAY } from './gp-hold-corpus-fresh'
 import { readFileSync } from 'node:fs'
 let ran = 0, failures = 0
 const check = (name: string, ok: boolean, saw?: unknown) => { ran++; if (ok) console.log(`  ok: ${name}`); else { failures++; console.log(`  FAIL: ${name}${saw === undefined ? '' : ` (saw ${JSON.stringify(saw).slice(0, 400)})`}`) } }
@@ -178,8 +178,8 @@ export const IN: string[] = [
   "Fancy a walk with a podcast?",
   "Walks keep your legs used to moving while you wait.",
 ]
-OUT.push(...REVIEW_GO, ...FRESH_GO, ...LATER_GO)
-IN.push(...REVIEW_STAY, ...FRESH_STAY, ...LATER_STAY)
+OUT.push(...REVIEW_GO, ...FRESH_GO, ...LATER_GO, ...LAST_GO)
+IN.push(...REVIEW_STAY, ...FRESH_STAY, ...LATER_STAY, ...LAST_STAY)
 console.log(`1. ${OUT.length} replies that give him work, or clear him`)
 for (const r of OUT) {
   const got = withinGpHold(r, LINE)

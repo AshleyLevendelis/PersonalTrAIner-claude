@@ -8,6 +8,7 @@
 //   7. the other roads: his own saved workout, Home, the day menu, and a session already running when he ticks;
 //   8. a missed session moved onto today; 9. another phone ticks while a session runs here; 10. the walking plan's save fails,
 //      and walks last until his yes whatever is stored; 11. the tour; 12. a round the coach gave him, stopped;
+//   13. ticked and closed with no signal; 14. a card and a shortcut from before the tick, and a pause resumed;
 //   5. an answer that cannot be read: walks, said so, and the stored plan is not written over.
 // One exit, at the bottom.
 // ---------------------------------------------------------------------------
@@ -223,8 +224,8 @@ check('9a. the detector: a set in, and the session running', (await kept9()) ===
 const tickThere = () => ev(`Object.assign(window.__fakeDb.fitness_profiles[0], { health_symptoms: ['dizzy'], health_symptoms_on: '${DAY}', health_symptoms_at: '2026-12-27T10:00:00.000Z', gp_cleared_on: null, gp_walks_since: '${DAY}' })`)
 await tickThere(); await ev(`window.__failRead = t => t === 'fitness_profiles'`); await front()
 check('9b. a read that fails changes nothing', !(await has('[data-testid="gp-hold"]')) && (await setOf()) > 0)
-await ev(`window.__failRead = undefined`); await front(); await until(() => has('[data-testid="gp-hold"]'), 8000); await wait(1500)
-check('9c. back at the front, the hold is on', await has('[data-testid="gp-hold"]') && /Dizzy spells/.test(await text()))
+await ev(`window.__failRead = undefined; (() => { const n = Date.now.bind(Date); Date.now = () => n() + 6000 })()`); await ev(`window.dispatchEvent(new Event('online'))`); await wait(4500); await until(() => has('[data-testid="gp-hold"]'), 8000); await wait(1500)
+check('9c. the signal back seconds later, the hold is on', await has('[data-testid="gp-hold"]') && /Dizzy spells/.test(await text()))
 check('9d. ...the session is closed with the set he did, and no row to tick', (await kept9()) === 1 && (await setOf()) === 0 && await has('[data-testid="held-done"]') && !/Continue session|Finish session|Start session|Log set/.test(await active()), (await active()).slice(0, 500))
 await ev(`document.querySelector('[data-testid="held-done"]')?.scrollIntoView({ block: 'center' })`); await wait(300); await keep('closed-by-another-phone')
 
@@ -261,6 +262,29 @@ await profile(); await healthSheet(); await ev(`window.__failWrite = () => true;
 await ev(`document.querySelector('[data-testid="hs-save"]').click()`)
 await open('#/tab/exercise', 'window.__failRead = () => true; window.__failWrite = () => true')
 check('13a. the hold is on, and nothing to lift', await has('[data-testid="gp-hold"]') && (await setOf()) === 0 && !/Start session/.test(await active()), (await active()).slice(0, 400))
+
+console.log('14. An offer made before the tick, tapped after it; a reminder\'s shortcut; a pause resumed')
+// The coach's "train today" card, open in the chat, with Friday's session in it. Inputs only: the row and the phone's own copy.
+const cardOpen = () => ev(`(() => { const at = new Date(Date.now() - 60000).toISOString(), until = new Date(Date.now() + 8 * 60000).toISOString(), diff = { rows: [], lead: "Put Friday's session on today?" }
+  window.__fakeDb.pending_actions = [{ id: 'pa1', profile_id: '${PID}', action_class: 'plan_mutation', kind: 'propose_train_today', scope_key: 'x', status: 'pending', preconditions: {}, payload: { date: '${DAY}', day: 'Friday', focus: 'Pull', previous: null }, diff, created_at: at, expires_at: until }]
+  // A longer chat than its first page, so what shows is the phone's own copy, with the card as it last drew it.
+  const rows = Array.from({ length: 24 }, (_, i) => ({ id: 'pm' + i, role: i % 2 ? 'assistant' : 'user', content: i === 3 ? "Put Friday's session on today?" : (i % 2 ? 'Coach reply ' : 'Question ') + i, status: 'complete', created_at: new Date(Date.now() - (60 - i) * 60000).toISOString() }))
+  rows.push({ id: 'pm24', role: 'assistant', content: 'Push is on today. Ready?', status: 'complete', created_at: at, action_data: { source: 'reminder', moment: 'before_session', shortcut: 'exercise', chips: ["Can't today"] } })
+  window.__fakeDb.chat_messages = rows.map(r => ({ action_data: null, ...r, profile_id: '${PID}' }))
+  localStorage.setItem('chat_history_cache_${PID}', JSON.stringify(rows.map(({ action_data, ...r }) => ({ ...r, ...(action_data ? { reminder: { moment: 'before_session', shortcut: 'exercise' }, quickReplies: action_data.chips } : {}), ...(r.id === 'pm3' ? { pendingAction: { id: 'pa1', kind: 'propose_train_today', status: 'pending', diff, expiresAt: until } } : {}) })))) })()`)
+const borrowed = () => ev(`Object.entries(localStorage).filter(([k]) => k.startsWith('fitplan_borrowed_day')).map(([, v]) => v)`)
+const applyCard = async () => { await until(() => has('[data-testid="proposal-card"]'), 8000); const ok = await press('/^(Apply|Yes)/', '(document.querySelector(\'[data-testid="proposal-card"]\') ?? document)'); await wait(1500); return ok }
+await fresh(); await open(); await cardOpen(); await wait(400); await open('#/tab/chat')
+check('14a. the detector: not waiting, Apply puts the session on today', await applyCard() && (await borrowed()).length === 1, [await borrowed(), (await active()).slice(-300)])
+await fresh(); await open(); await cardOpen(); await wait(400); await open('#/tab/chat'); await until(() => has('[data-testid="proposal-card"]'), 8000)
+await tickThere(); await front()
+const tried14 = await applyCard()
+check('14b. ticked on another phone since: the same tap applies nothing', tried14 && (await borrowed()).length === 0 && (await ev(`window.__fakeDb.pending_actions[0].status`)) !== 'executed', [tried14, await borrowed(), await ev(`window.__fakeDb.pending_actions[0].status`)])
+const hadShortcut = await tap('[data-testid="chat-reminder-shortcut"]'); await wait(1500)
+check('14c. a reminder\'s shortcut from before opens on the walk, and starts nothing', hadShortcut && /#\/tab\/exercise/.test(await ev('location.hash')) && await has('[data-testid="gp-hold"]') && (await setOf()) === 0 && !/Finish session|Continue session/.test(await active()), [hadShortcut, (await active()).slice(0, 300)])
+await fresh(); await open(); await lifting(); await ev(`window.__fakeDb.fitness_profiles[0].plan_paused_since = '2026-09-14'`); await hold(); await wait(300); await open()
+await profile(); await press('/^Pause my plan/'); await until(() => has('[data-testid="plan-resume-profile"]'), 5000); const resumed = await tap('[data-testid="plan-resume-profile"]'); await wait(1500); await open()
+check('14d. a pause resumed while he waits is walks, not the session it paused', resumed && (await row())?.plan_paused_since == null && (await setOf()) === 0 && await has('[data-testid="gp-hold"]') && !/Barbell Bench Press|Start session/.test(await active()), [resumed, (await row())?.plan_paused_since, (await active()).slice(0, 400)])
 
 console.log('5. An answer that cannot be read')
 await fresh(); await open()

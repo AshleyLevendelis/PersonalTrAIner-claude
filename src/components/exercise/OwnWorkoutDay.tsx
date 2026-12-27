@@ -265,8 +265,8 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
                 </button>
               </div>
             ))}
-            <button type="button" data-testid="own-choose-build" onClick={() => setEditing({ plan: newOwnPlan(nowIso()), isNew: true })}
-              className="flex min-h-11 items-center gap-2 px-1 text-[0.875rem] font-semibold text-primary-text">
+            <button type="button" data-testid="own-choose-build" onClick={() => setEditing({ plan: newOwnPlan(nowIso()), isNew: true })} disabled={!!waiting}
+              className="disabled:opacity-50 flex min-h-11 items-center gap-2 px-1 text-[0.875rem] font-semibold text-primary-text">
               <Plus className="size-4" aria-hidden /> Build a new workout
             </button>
           </div>

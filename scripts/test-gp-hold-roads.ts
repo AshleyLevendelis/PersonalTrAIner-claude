@@ -70,6 +70,12 @@ async function main() {
   check('changing the plan meanwhile is answered with the way to get it, not a GP line', G.gpPlanSay(cleared) === G.GP_WORDS_AWAITING_SIGN_OFF.planFirst && G.gpPlanSay(held) === line && G.gpPlanSay({ ...cleared, gp_walks_since: null }) === null && G.gpHoldSay(cleared) === null)
   check('a long wait is read off the day the walks began', G.heldLong({ ...cleared, health_symptoms_on: '2026-10-05', gp_walks_since: '2026-09-10' }, '2026-10-06', '2026-01-01') && G.heldLong({ ...cleared, health_symptoms_on: '2026-09-10', gp_walks_since: '2026-10-05' }, '2026-10-06', '2026-01-01'))
 
+  const { firstSessionLiftsDue } = await import('../src/lib/first-session-lifts')
+  const lifter: any = { age: 35, gender: 'male', height_cm: 180, training_experience: 'intermediate', equipment_access: 'full_gym', weight_kg: 80, fitness_goal: 'hypertrophy', training_style: 'bodybuilding', activity_level: 'moderately_active' }
+  const due = (profile: any, week: any) => firstSessionLiftsDue({ profile, week, dismissed: false, trainedBefore: false } as any)
+  const first = { planCreatedAt: '2026-09-16T06:00:00.000Z', today }
+  check('the first session never asks a hard set of him, waiting or still on walks', due(lifter, weeks[0]) && !due({ ...lifter, ...held }, weeks[0]) && !due({ ...lifter, ...cleared }, W.planUnderGpHold(weeks, { ...lifter, ...cleared }, first)[0]), [due(lifter, weeks[0]), due({ ...lifter, ...held }, weeks[0]), due({ ...lifter, ...cleared }, W.planUnderGpHold(weeks, { ...lifter, ...cleared }, first)[0])])
+
   console.log('3. The doors, run: what is on the phone afterwards')
   const S = await import('../src/lib/gp-hold-store'), { setSupabaseClient } = await import('../src/lib/supabase')
   const quiet: any = new Proxy(() => quiet, { get: (_t, k) => (k === 'then' ? (ok: any) => Promise.resolve({ data: null, error: null }).then(ok) : quiet), apply: () => quiet })

@@ -3622,11 +3622,12 @@ function App() {
   /**
    * THE APP COMES BACK TO THE FRONT (the second review, 27 Dec 2026): another phone may have ticked a sign while this one sat in
    * his pocket with a session open. His answers are read again, at most once a minute, and a hold applies at once, the session
-   * in progress included (useActiveSession closes it with its sets). A read that fails changes nothing. And a walking plan
+   * in progress included (useActiveSession closes it with its sets). A read that fails changes nothing, and is asked again a few
+   * seconds on: no signal at the front and a signal a moment later must not wait out the minute. And a walking plan
    * whose save never landed is saved again.
    */
   const onFront = useRef<() => void>(() => {})
-  const lastFront = useRef(Date.now())
+  const lastFront = useRef(0)
   onFront.current = () => {
     const id = profile?.id
     if (!id || isRestoring || document.visibilityState === 'hidden') return
@@ -3635,6 +3636,7 @@ function App() {
     void (async () => {
       await sendPendingHealthScreen(id)
       const now = await readHealthScreen(id)
+      if (!now) lastFront.current = Date.now() - 55_000
       if (!stillShown(id)) return
       const same = !now || HEALTH_SCREEN_COLUMNS.every(c => String((profile as unknown as Record<string, unknown>)[c] ?? '').slice(0, 19) === String((now as Record<string, unknown>)[c] ?? '').slice(0, 19)) && gpHoldState(profile) === gpHoldState(now)
       if (now && !same) setProfile(prev => (prev && prev.id === id ? withHealthAnswers(prev, now) : prev))
