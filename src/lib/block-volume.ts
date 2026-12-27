@@ -160,7 +160,9 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
   /** A muscle inside its band never pays for another one's cut (one person's chest had gone from eight sets to four). */
   const first = read()
   /** ...nor loses more than a set and a half, or a seventh of its week, to a neighbour's cut while anything else can give. */
-  const near = (w: number, i: number) => (first[w][i] > band.ceiling ? band.keep : Math.max(band.keep, first[w][i] - Math.max(1.5, first[w][i] * 0.15)))
+  // (Less what the days' main lifts took past four sets: those were given on the accessories' account, so the accessories may pay.)
+  const onAccount = BIG_MUSCLES.map(m => slots.filter(isFirstMain).reduce((n, s) => n + (s.share[m] ?? 0) * Math.max(0, s.rows[0].sets - 4), 0))
+  const near = (w: number, i: number) => (first[w][i] > band.ceiling ? band.keep : Math.max(band.keep, first[w][i] - onAccount[i] - Math.max(1.5, first[w][i] * 0.15)))
   const bystanders = (keep: (m: BigMuscle, w: number) => number) => (before: number[][]) => ledgers.every((l, w) => BIG_MUSCLES.every((m, i) => l[m] >= Math.min(before[w][i], keep(m, w))))
   const daySets = (s: Slot) => Math.min(...days(s.day).map(d => rules.workingSets(d)))
   const dayOf = (s: Slot, m: MuscleGroup) => slots.filter(o => o.day === s.day).reduce((n, o) => n + (o.share[m] ?? 0) * o.rows[0].sets, 0)
@@ -183,8 +185,6 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     // The second time round a muscle may give up more, but only its own exercises pay: twelve chest sets had gone to nine because
     // the shoulders they half train were one set over.
     const neighbours = bystanders((x, w) => near(w, BIG_MUSCLES.indexOf(x))), kept = strict ? neighbours : bystanders((x, w) => (x === m ? band.keep : near(w, BIG_MUSCLES.indexOf(x))))
-    // (...and the pushing beside a pull may give a set more than it would for anything else: the two go together or not at all.)
-    const together = strict ? neighbours : bystanders((x, w) => (x === m ? band.keep : Math.max(band.keep, near(w, BIG_MUSCLES.indexOf(x)) - (x === 'chest' || x === 'shoulders' ? 1.5 : 0))))
     const drop = (others: number, wholeOver: boolean) => rules.setsOnly ? undefined : mine.find(s => {
       if (s.share[m] !== 1 || s.role === 'main' || s.role === 'conditioning' || s.ramp || s.paired || rules.required.has(s.name) || heaviest(s)) return false
       const ds = days(s.day)
@@ -201,7 +201,7 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
       gone = drop(1, false)
       // A pull the week's pushing needs beside it goes with a press set: a back at 34 sets had stayed because pushing was level with it.
       if (!gone && mine.some(s => PULL.includes(s.entry.movement_pattern) && canGive(s) && daySets(s) > 10
-        && slots.filter(p => PUSH.includes(p.entry.movement_pattern) && p.role !== 'main' && canGive(p) && daySets(p) > 10).sort((a, b) => (a.rows[0].sets > 3 ? 0 : 1) - (b.rows[0].sets > 3 ? 0 : 1) || paid(a) - paid(b)).some(p => attempt([[s, -1], [p, -1]], together, undefined, !strict)))) continue
+        && slots.filter(p => PUSH.includes(p.entry.movement_pattern) && p.role !== 'main' && canGive(p) && daySets(p) > 10).sort((a, b) => (a.rows[0].sets > 3 ? 0 : 1) - (b.rows[0].sets > 3 ? 0 : 1) || paid(a) - paid(b)).some(p => attempt([[s, -1], [p, -1]], neighbours, undefined, !strict)))) continue
     }
     if (gone) slots = slots.filter(s => s !== gone)
     else stuck.add(m)
@@ -280,7 +280,7 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     // THE WEEK'S ONLY OVERHEAD PRESS IS NEVER LEFT AT TWO beside three times as much pressing to the front: one of those presses, on its
     // day and at two sets itself, makes way and gives it both.
     const over = twos.find(s => s.entry.movement_pattern === 'vertical_push' && only(s)), front = patterns.every(t => (t.horizontal_push ?? 0) >= 8)
-    const way = over && front && twoDays && !rules.setsOnly ? twos.find(s => s !== over && s.entry.movement_pattern === 'horizontal_push' && s.role !== 'main' && !s.paired && !rules.keeps?.(s.entry) && !isFirstMain(s) && leave(s, [[over, 2]], before => under(before) && bystanders(x => Math.max(band.floor[x], x === 'chest' ? band.aim + 1 : band.aim))(before))) : undefined
+    const way = over && front && twoDays && !rules.setsOnly ? twos.find(s => s !== over && s.entry.movement_pattern === 'horizontal_push' && s.role !== 'main' && !s.paired && !rules.keeps?.(s.entry) && !isFirstMain(s) && leave(s, [[over, 2]], before => under(before) && bystanders(x => Math.max(band.floor[x], band.aim))(before))) : undefined
     if (way) { slots = slots.filter(s => s !== way); continue }
     if (rules.setsOnly || twos.length < 2 || here.length <= (rules.neverGrow ? 3 : 4)) break
     // Two sets of one press beside two of another are one exercise at four: the one with a weight in it, else the first.

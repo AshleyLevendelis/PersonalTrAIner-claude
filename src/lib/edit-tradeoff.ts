@@ -83,7 +83,7 @@ export function weeklySetsByMuscle(week: MesocycleWeek | undefined): Partial<Rec
 }
 
 /** Two figures as a person says them: whole sets, rounded down, and never the same number for a change that is one. */
-export function saidSets(before: number, after: number): { before: number; after: number } {
+function saidSets(before: number, after: number): { before: number; after: number } {
   const b = Math.floor(before), a = Math.floor(after)
   return b !== a || before === after ? { before: b, after: a } : before > after ? { before: b + 1, after: a } : { before: b, after: a + 1 }
 }

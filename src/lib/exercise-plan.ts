@@ -6169,6 +6169,19 @@ function balanceWeeklyStructure(
     protectedNames.add(lastPush.name)
   }
 
+  // SPARE TIME IS NEVER LEG WORK ON A DAY NAMED FOR THE UPPER BODY, NOR A HINGE BESIDE ANOTHER HINGE DAY (27 Dec 2026, the lead's CSCS
+  // ruling): a chest day had taken a hip machine and a back day a leg curl for muscles already past their aim, and a
+  // third hinge had landed between two others. Only a muscle the week leaves short (`short`) may have such a day; the time
+  // goes to a fourth set on the day's own work (the owner of the week's sets, step 5) or stays optional. The hinge days
+  // are read round the end of the week, and a sore lower back wants a clear day more.
+  const clearDays = getFlaggedJoints(profile.injuries ?? []).has('lower_back_axial') ? 2 : 1
+  const spareLegsBarred = (i: number, e: ExerciseEntry, short: (m: MuscleGroup) => boolean): boolean => {
+    const own = (['quads', 'hamstrings', 'glutes', 'calves'] as const).find(m => muscleShare(e)[m] === 1)
+    if (UPPER_NAMED.has(days[i].focus as TrackFocus) && own && !short(own)) return true
+    return e.movement_pattern === 'hip_hinge' && days.some((d, j) => { const gap = Math.abs(WEEK_ORDER.indexOf(d.day) - WEEK_ORDER.indexOf(days[i].day))
+      return j !== i && Math.min(gap, 7 - gap) <= clearDays && d.exercises.some(ex => { const x = findEntry(ex.name); return x?.movement_pattern === 'hip_hinge' && x.mechanics_tier !== 'primer' }) })
+  }
+
   for (let dayIdx = 0; dayIdx < days.length; dayIdx++) {
     const track = TRACKS[days[dayIdx].focus as TrackFocus]
     if (!track || days[dayIdx].exercises.length === 0) continue
@@ -6211,7 +6224,8 @@ function balanceWeeklyStructure(
     for (const pattern of ['hip_hinge', 'horizontal_pull', 'core'] as const) {
       if (!isThin() || (pattern === 'horizontal_pull' && pullSets() + 3 > pushSets() * 1.5)) continue
       const twice = days[dayIdx].exercises.filter(ex => { const x = findEntry(ex.name); return x?.movement_pattern === pattern && x.mechanics_tier !== 'primer' }).length >= 2
-      const extra = twice ? undefined : pool.find(e => e.movement_pattern === pattern && (pattern === 'core' ? e.mechanics_tier !== 'primer' : e.mechanics_tier === 'tier2_compound') && !dayFamilies(dayIdx).has(getMovementFamily(e)) && weekAppearances(e.name) < WEEKLY_APPEARANCE_CAP)
+      const extra = twice ? undefined : pool.find(e => e.movement_pattern === pattern && (pattern === 'core' ? e.mechanics_tier !== 'primer' : e.mechanics_tier === 'tier2_compound') && !dayFamilies(dayIdx).has(getMovementFamily(e)) && weekAppearances(e.name) < WEEKLY_APPEARANCE_CAP
+        && !spareLegsBarred(dayIdx, e, m => weekLedger(days)[m] < volumeBand(profile, liftingDayCount(days), new Set()).aim))
       if (extra) addExercise(dayIdx, extra, 'the day held seven sets or fewer on a session of 45 minutes or more')
     }
   }
@@ -6257,14 +6271,6 @@ function balanceWeeklyStructure(
       return at.sets === 3 && x?.mechanics_tier === 'tier2_compound' && x.movement_pattern !== 'carry' && (Object.keys(muscleShare(x)) as MuscleGroup[]).every(m => threes[m] <= band.ceiling * 0.7) ? { ...at, sets: 4 } : at }) })
     const rows = (i: number) => days[i].exercises.map(ex => findEntry(ex.name)).filter((x): x is ExerciseEntry => !!x && Object.keys(muscleShare(x)).length > 0)
     const SMALL: MuscleGroup[] = ['biceps', 'triceps', 'calves'], full = new Set<number>()
-    // SPARE TIME IS NEVER LEG WORK ON A DAY NAMED FOR THE UPPER BODY, NOR A HINGE BESIDE ANOTHER HINGE DAY (27 Dec 2026, the lead's CSCS
-    // ruling): a chest day had taken a hip machine and a back day a leg curl for muscles already past their aim, and a
-    // third hinge had landed between two others. Only a muscle still under its floor may have such a day; the time goes
-    // to a fourth set on the day's own work (the owner of the week's sets, step 5) or stays optional. The hinge days are
-    // read round the end of the week, and a sore lower back wants a clear day more.
-    const upperDay = (i: number) => UPPER_NAMED.has(days[i].focus as TrackFocus), onLegs = (e: ExerciseEntry) => ['quads', 'hamstrings', 'glutes', 'calves'].some(m => muscleShare(e)[m as MuscleGroup] === 1)
-    const clearDays = getFlaggedJoints(profile.injuries ?? []).has('lower_back_axial') ? 2 : 1
-    const besideHinge = (i: number) => days.some((d, j) => { const gap = Math.abs(WEEK_ORDER.indexOf(d.day) - WEEK_ORDER.indexOf(days[i].day)); return j !== i && Math.min(gap, 7 - gap) <= clearDays && rows(j).some(x => x.movement_pattern === 'hip_hinge') })
     for (let guard = 0; guard < 24; guard++) {
       const i = lifting.filter(k => !full.has(k)).map(k => ({ k, s: estimateDaySeconds(loaded(days[k])) })).filter(t => t.s < getSessionMinimumSeconds(length)).sort((a, b) => a.s - b.s)[0]?.k
       if (i == null) break
@@ -6278,8 +6284,7 @@ function balanceWeeklyStructure(
       const fits = (e: ExerciseEntry) => e.mechanics_tier !== 'primer' && e.mechanics_tier !== 'cardio' && e.mechanics_tier !== 'tier1_compound' && e.movement_pattern !== 'carry' && e.movement_pattern !== 'core'
         // (A Shoulders day has its one light leg move: a second is a leg day by another name.)
         && !isWeekSupportLeg(days[i].focus, e) && !kneeRehabOff(i, e) && !betterKitFor(i, e)
-        && !(upperDay(i) && onLegs(e) && !BIG_MUSCLES.some(m => muscleShare(e)[m] === 1 && now[m] < band.floor[m]))
-        && !(e.movement_pattern === 'hip_hinge' && besideHinge(i))
+        && !spareLegsBarred(i, e, m => now[m] < band.floor[m as BigMuscle])
         && !dayForbidden(i).has(e.movement_pattern) && !dayFamilies(i).has(getMovementFamily(e)) && weekAppearances(e.name) < WEEKLY_APPEARANCE_CAP && pushPullOk(e)
         && (Object.entries(muscleShare(e)) as [MuscleGroup, number][]).every(([g, n]) => now[g] + n * 3 <= band.ceiling)
         && rows(i).filter(x => x.substitution_group === e.substitution_group).length < 2
@@ -9331,7 +9336,7 @@ const isHisRow = (ex: Exercise): boolean => !!(ex.added_by_person || ex.swapped_
  * he put there himself, and only with everything at two sets does a small exercise go. Never the day's main lift, a
  * build-up test, a rehab drill, sets he chose, an exercise of his own, nor a pattern's last work of the week. In place.
  */
-export function capRebuiltBlock(weeks: MesocycleWeek[], profile: UserProfile, mayWrite: (w: MesocycleWeek, d: WorkoutDay) => boolean): Set<string> {
+function capRebuiltBlock(weeks: MesocycleWeek[], profile: UserProfile, mayWrite: (w: MesocycleWeek, d: WorkoutDay) => boolean): Set<string> {
   const changed = new Set<string>(), cap = sessionSetCap(profile, profile.training_experience || 'novice')
   if (cap == null) return changed
   const flagged = getFlaggedJoints(profile.injuries ?? [])
@@ -9355,7 +9360,7 @@ export function capRebuiltBlock(weeks: MesocycleWeek[], profile: UserProfile, ma
     const goes = rows.filter(t => !isHisRow(t.ex) && !t.ex.superset_label && t.entry.mechanics_tier !== 'tier1_compound' && !isIndicatedFor(t.entry, flagged) && !last(t.entry)
       && dayHoldsDefiningWork(over.d.focus, rowsLeft(over.d, t.ex)))
       .sort((a, b) => small(a.entry) - small(b.entry) || fed(b.entry) - fed(a.entry) || b.i - a.i)[0]
-    if (!goes || rows.length <= 3) break
+    if (!goes || trainingSlotCount(over.d.exercises.map(ex => findEntry(ex.name))) <= 3) break
     for (const { d } of here) { d.exercises = d.exercises.filter(ex => ex.name !== goes.ex.name); d.warmup = warmupAsDrawn(d.warmup, new Map([[goes.ex.name, 0]])) ?? d.warmup }
     changed.add(dayName)
   }

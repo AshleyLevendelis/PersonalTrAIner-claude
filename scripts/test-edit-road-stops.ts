@@ -230,6 +230,19 @@ void (async () => {
     const heavy = { ...week, days: [{ ...day, exercises: [{ ...day.exercises[0], suggested_load_kg: 40 }] }] }
     const kg = (await quiet(() => healthDoseOnWeek(heavy, () => true, p, true, null, []))).days[0].exercises[0].suggested_load_kg ?? 0
     check(`a 40 kg triple comes back lighter at six or more reps, and no lighter than the reps ask (${kg} kg)`, kg >= 30 && kg < 40, kg)
+
+    // NO WEIGHT NOBODY LIFTED STANDS OVER THE ESTIMATE (27 Dec 2026), its reps and effort already inside the tick's limits or not.
+    const { prescribeLoad } = await import('../src/lib/load-prescription'), { knownWorkingWeightsFor } = await import('../src/lib/exercise-plan')
+    const est = (e: Exercise) => prescribeLoad(getExerciseEntry(e.name)!, p, { targetRpeLabel: e.intensity, repRangeLabel: e.reps, isFirstBlock: false, sets: e.sets, knownWorkingWeights: knownWorkingWeightsFor(p) }).starting_weight_kg!
+    const at = row('Dumbbell Shoulder Press', { reps: '8-10', intensity: 'RPE 7-8', prescription_type: 'reps', load_source: 'estimate', load_from_log: undefined, weight_set_by_user: undefined }), top = est(at)
+    const dose = async (o: Partial<Exercise>, w: Partial<MesocycleWeek> = {}, plan: MesocycleWeek[] = []) => (await quiet(() => healthDoseOnWeek({ ...week, ...w, days: [{ ...day, recommendedCardio: undefined, plannedActivity: undefined, exercises: [{ ...at, suggested_load_kg: top + 6, ...o }] }] } as MesocycleWeek, () => true, p, true, null, plan))).days[0].exercises[0]
+    const plainRow = await dose({}), chosen = await dose({ weight_set_by_user: true }), forecast = await dose({ load_source: 'log_forecast' })
+    check(`a copied weight nobody lifted comes down to the estimate (${top + 6} to ${plainRow.suggested_load_kg} kg), its reps as they were`, plainRow.suggested_load_kg === top && plainRow.reps === '8-10' && (plainRow.per_set_load ?? []).every(x => x.load_kg === top), plainRow)
+    check('...one he chose, or read from his log, is left as it is', chosen.suggested_load_kg === top + 6 && forecast.suggested_load_kg === top + 6, [chosen.suggested_load_kg, forecast.suggested_load_kg])
+    const block3 = (o: Partial<Exercise>) => [{ ...week, week_number: 10, days: [{ ...day, exercises: [{ ...at, suggested_load_kg: top + 6, ...o }] }] }] as MesocycleWeek[]
+    check('...and so are the weeks built on one he chose for the block, marked on its first week only', (await dose({}, {}, block3({ weight_set_by_user: true }))).suggested_load_kg === top + 6)
+    const light = await dose({ suggested_load_kg: Math.round((top + 6) * 0.7), reps: '10-12' }, { is_deload: true }, block3({})), left = await dose({ suggested_load_kg: Math.round((top + 6) * 0.7), reps: '10-12' }, { is_deload: true }, block3({ suggested_load_kg: top }))
+    check('a lighter week comes down by the share its loading week did, and not where that week stayed', light.suggested_load_kg! < Math.round((top + 6) * 0.7) && left.suggested_load_kg === Math.round((top + 6) * 0.7), [top, light.suggested_load_kg, left.suggested_load_kg])
   }
 
   const rows0 = await build(PEOPLE[0].after, `roads|${PEOPLE[0].id}`)
