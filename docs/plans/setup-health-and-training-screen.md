@@ -4,7 +4,8 @@
 research report scored health screening 5.5 of 10). It narrows two rulings of 14 Nov for this one screen: "setup should
 get shorter" and "fold into injuries, no new question". The five condition taps stay on the injuries card.
 
-**The words below are the medical band: he signs them off before they ship.** The build waits for that.
+**The GP and 999 message below is approved: his ruling, 27 Dec 2026, "Yes, use that GP message as written".** Use it word
+for word. Any other new medical wording (the clearance tap's words among it) is still his to sign off before it ships.
 
 ## The screen (right after the injuries card, before kit)
 Title: "Quick check before I plan anything"
@@ -41,4 +42,4 @@ chest pain that doesn't go away, call 999. Until your GP has said you're fine to
 5. Checks: the card in a real browser, a symptom plan on every road, clearing it, the not-known state, all broken on
    purpose; `measure:personas` before and after. Then an independent review.
 
-Built after wave 1 of plans-to-nine lands, on top of it: both change the first block.
+Built after the weekly-volume wave of plans-to-nine lands, on top of it: both change the first block.
