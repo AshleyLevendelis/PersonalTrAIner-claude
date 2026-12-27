@@ -180,7 +180,8 @@ await ev(`(() => { const p = window.__fakeDb.fitness_profiles[0]; p.training_day
 const free = await dayMenu()
 check('7e0. the detector: unheld, the day menu offers a different kind of session', free?.includes('kind'), free)
 await hold(); await wait(300); await open(); const verbs = await dayMenu()
-check('7e. held, it opens on the walk and offers nothing to shorten, ease, rebuild or change', Array.isArray(verbs) && verbs.length > 0 && !verbs.some(v => ['kind', 'shorten', 'lighter', 'rebuild'].includes(v)), verbs)
+const menuSays = await dialogText()
+check('7e. held, it opens on the walk and offers nothing to shorten, ease, rebuild or change', Array.isArray(verbs) && verbs.length > 0 && !verbs.some(v => ['kind', 'shorten', 'lighter', 'rebuild'].includes(v)) && !/Tick the sets/.test(menuSays), [verbs, menuSays])
 await keep('day-menu-held')
 
 const saved7 = JSON.stringify([{ id: 'op1', name: 'Heavy legs', items: [{ kind: 'lift', key: 'a', name: 'Barbell Squats', exerciseId: 'barbell-squats', sets: 5, reps: '5', weight: '100', restSeconds: 120 }, { kind: 'cardio', key: 'b', activity: 'Hill sprints', minutes: '15' }], onDates: [DAY], updatedAt: DAY + 'T06:00:00.000Z' }])

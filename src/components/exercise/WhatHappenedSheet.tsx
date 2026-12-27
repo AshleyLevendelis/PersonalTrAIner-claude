@@ -440,7 +440,7 @@ export function WhatHappenedSheet({
           <div className="space-y-2" data-testid="what-happened-verbs">
             {isDone && <p className="text-sm text-muted-foreground">Nothing to explain — this session is logged.</p>}
             {!isDone && (!hasSession || beforePlan) && !movedAway && <p className="text-sm text-muted-foreground" data-testid="what-happened-nothing-planned">No session was planned for {when}.</p>}
-            {isToday && hasSession && !isDone && (
+            {isToday && hasSession && !isDone && !activityOnly && (
               <p className="text-xs text-muted-foreground">Did it? Tick the sets below — every one you log counts.</p>
             )}
             {verbs.includes('did_elsewhere') && (
