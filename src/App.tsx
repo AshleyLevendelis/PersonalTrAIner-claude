@@ -6,7 +6,7 @@ import { HEALTH_NOT_READ } from '@/lib/health-conditions'
 import { onEasyWalks, planTakenPatch, waitsForGp, withHealthAnswers, clearancePatch, clearanceUndoPatch, gpHoldState, heldLong, GP_WORDS_AWAITING_SIGN_OFF, SYMPTOMS_NOT_READ } from '@/lib/gp-hold'
 import { noteGpHold } from '@/lib/gp-hold-now'
 import { planUnderGpHold, trainingStillStored, setsLoggedToday, walksOnly } from '@/lib/gp-walks'
-import { healthForCopy, healthOnOpening, healthSaveSay, healthScreenFrom, readHealthScreen, saveHealthScreen, sendPendingHealthScreen, keepHealthScreen, setGpClearHandler, HEALTH_SCREEN_COLUMNS, type HealthScreenPatch } from '@/lib/gp-hold-store'
+import { sameHealthAnswers, healthForCopy, healthOnOpening, healthSaveSay, healthScreenFrom, readHealthScreen, saveHealthScreen, sendPendingHealthScreen, keepHealthScreen, setGpClearHandler, HEALTH_SCREEN_COLUMNS, type HealthScreenPatch } from '@/lib/gp-hold-store'
 import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen, forShownProfile, isShown } from '@/lib/rebuild-guards'
 import { startupStep } from '@/lib/startup-step'
 import { likeClash } from '@/lib/named-food-clash'
@@ -277,7 +277,10 @@ function App() {
    * spread is overwritten (or cleared) from the facts on the next pass. With
    * no kit rows `profileWithKit` returns the very object it was given.
    */
-  const [storedProfile, setProfile] = useState<UserProfile | null>(() => (boot?.profile ? healthOnOpening(boot.profile) : null))
+  // The kept copy as it is drawn, with an answer still on this phone laid over it. The start compares with THIS object, not
+  // boot.profile, to know the copy is still what is on screen (stillAsKept).
+  const [bootProfile] = useState(() => (boot?.profile ? healthOnOpening(boot.profile) : null))
+  const [storedProfile, setProfile] = useState<UserProfile | null>(bootProfile)
   const profile = useMemo(
     () => (storedProfile ? profileWithKit(storedProfile, compileKitStatements(memoryFacts)) : null),
     [storedProfile, memoryFacts],
@@ -1716,7 +1719,7 @@ function App() {
       restoredExercises = walksOnly([{ week_number: 1, label: '', days: restoredExercises } as MesocycleWeek])[0].days
     }
     // Sent if it is still the newer answer; where another phone's is, that one stands here too.
-    void sendPendingHealthScreen(ownedId).then(now => { if (now) setProfile(prev => (prev && prev.id === ownedId ? withHealthAnswers(prev, now) : prev)) })
+    void sendPendingHealthScreen(ownedId).then(now => { if (now) setProfile(prev => (prev && prev.id === ownedId && sameHealthAnswers(prev, savedProfile) ? withHealthAnswers(prev, now) : prev)) })
 
     // Living targets (M0): computed on read from the profile + the latest
     // weigh-in, never from the frozen fitness_profiles macro columns (still
@@ -1774,7 +1777,10 @@ function App() {
     // or another person since then keeps theirs, so B6's cross-profile guard stands).
     if (restoreClaimsScreen(!!boot, shownProfileId.current, boot?.profile?.id ?? null)) shownProfileId.current = savedProfile.id ?? null
     setMemoryFacts(cur => (stillAsKept(cur, boot?.facts) ? restoredFacts : cur))
-    setProfile(cur => (stillAsKept(cur, boot?.profile) ? savedProfile : cur))
+    // Whatever else changed on screen meanwhile, his health answers are the server's (with this phone's own kept ones over
+    // them) unless he has answered since the app opened: another phone's tick must not wait for the next time it opens.
+    setProfile(cur => (stillAsKept<UserProfile | null | undefined>(cur, bootProfile) ? savedProfile
+      : cur && cur.id === savedProfile.id && sameHealthAnswers(cur, bootProfile) ? withHealthAnswers(cur, healthScreenFrom(profileRow as unknown as Record<string, unknown>, ownedId)) : cur))
     if (!weighInsUnread) setLatestWeightKg(cur => (stillAsKept(cur, boot?.latestWeightKg) ? restoredWeight : cur))
     // A kept copy's targets beat a guess; with no copy, the anchor is left unset rather than set from a fallback.
     if (!targetsUnread) setTargetWeightAnchorKg(cur => (stillAsKept(cur, boot?.targetWeightAnchorKg) ? effectiveTargetWeight.weightKg ?? null : cur))
@@ -3638,8 +3644,8 @@ function App() {
       const now = await readHealthScreen(id)
       if (!now) lastFront.current = Date.now() - 55_000
       if (!stillShown(id)) return
-      const same = !now || HEALTH_SCREEN_COLUMNS.every(c => String((profile as unknown as Record<string, unknown>)[c] ?? '').slice(0, 19) === String((now as Record<string, unknown>)[c] ?? '').slice(0, 19)) && gpHoldState(profile) === gpHoldState(now)
-      if (now && !same) setProfile(prev => (prev && prev.id === id ? withHealthAnswers(prev, now) : prev))
+      // (Never over an answer he gave while this was being read.)
+      if (now && !sameHealthAnswers(profile, now)) setProfile(prev => (prev && prev.id === id && sameHealthAnswers(prev, profile) ? withHealthAnswers(prev, now) : prev))
       if (now && waitsForGp(now) && !waitsForGp(profile) && gpHoldState(now) === 'held') await rebuildForGpHold({ health_symptoms: now.health_symptoms, health_symptoms_on: now.health_symptoms_on, health_symptoms_at: now.health_symptoms_at, gp_cleared_on: null, gp_walks_since: now.gp_walks_since })
       else if (heldPlanOwed.current && gpHoldState(now ?? profile) === 'held') await rebuildForGpHold({}, true)
     })().catch(console.error)

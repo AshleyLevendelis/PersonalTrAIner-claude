@@ -42,6 +42,8 @@ function keptFor(profileId: string | null | undefined): Kept | null {
     return v && typeof v === 'object' ? v as Kept : null
   } catch { return null }
 }
+/** What was sent has landed: it goes, but never an answer given while it was on its way (that one is still to send). */
+const forgetSent = (profileId: string, sent: Kept) => { if (JSON.stringify(keptFor(profileId)) === JSON.stringify(sent)) forget(profileId) }
 const forget = (profileId: string) => { inMemory.delete(profileId); try { localStorage.removeItem(key(profileId)) } catch { /* nothing kept */ } }
 
 const tickOf = (p: GpFields): Tick => ({ health_symptoms: p.health_symptoms ?? null, health_symptoms_on: p.health_symptoms_on ?? null, health_symptoms_at: p.health_symptoms_at ?? null })
@@ -133,6 +135,11 @@ export function healthScreenFrom(row: Record<string, unknown>, profileId: string
 export function healthOnOpening<T extends GpFields & { id?: string }>(kept: T): T {
   return withHealthAnswers(kept, healthScreenFrom(kept as Record<string, unknown>, kept.id))
 }
+/** Are these the same health answers? (The database writes a moment differently from the app.) */
+export const sameHealthAnswers = (a: HealthScreenRow | null | undefined, b: HealthScreenRow | null | undefined): boolean => {
+  const said = (p: HealthScreenRow | null | undefined, c: string) => String((p as Record<string, unknown> | null | undefined)?.[c] ?? '').slice(0, 19)
+  return gpHoldState(a) === gpHoldState(b) && HEALTH_SCREEN_COLUMNS.every(c => said(a, c) === said(b, c))
+}
 export const healthForCopy = <T extends GpFields>(p: T): T => (gpHoldState(p) === 'not_known' ? { ...p, health_symptoms: 'not read' as unknown as string[] } : p)
 
 /** `how`: saved; kept on this phone (no column yet, or no signal); or neither (open_only). `now`: the answers that stand. */
@@ -170,11 +177,12 @@ export async function saveHealthScreen(profileId: string, patch: HealthScreenPat
   const wrote = writeKept(profileId, kept)
   try {
     const now = await send(profileId, kept, true)
-    forget(profileId)
-    return { how: 'saved', now }
+    forgetSent(profileId, kept)
+    return { how: 'saved', now: healthScreenFrom(now as Record<string, unknown>, profileId) }
   } catch (error) {
     if (!HEALTH_SCREEN_COLUMNS.some(c => isMissingColumnError(error as { code?: string; message?: string }, c)) && !isNetworkFailure(error)) {
-      if (earlier) writeKept(profileId, earlier); else forget(profileId)
+      // (Only while it is still the newest answer here: one given since is that answer's own save to settle.)
+      if (JSON.stringify(keptFor(profileId)) === JSON.stringify(kept)) { if (earlier) writeKept(profileId, earlier); else forget(profileId) }
       throw error
     }
     return { how: wrote ? 'kept' : 'open_only', now: null }
@@ -187,8 +195,8 @@ export async function sendPendingHealthScreen(profileId: string): Promise<Health
   if (!kept) return null
   try {
     const now = await send(profileId, kept)
-    forget(profileId)
-    return now
+    forgetSent(profileId, kept)
+    return healthScreenFrom(now as Record<string, unknown>, profileId)
   } catch (err) { console.error('Health answers kept on this phone still could not be saved:', err); return null }
 }
 

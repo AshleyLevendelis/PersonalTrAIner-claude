@@ -111,6 +111,15 @@ async function main() {
   timers('h').startRound({ ...cfg, prescribed: true }, 'his')
   check('...and one given to him does not run again as "your last round" on Tools (its Resume is verify:gp-hold\'s)', !running('h'))
 
+  // Given to him and stopped before the tick, then sent on after it (a button, or the watch's Resume).
+  const onward = (id: string, tick: boolean, begin: (t: any) => void, stop: 'pauseRound' | 'stop', on: 'resumeRound' | 'start') => {
+    N.noteGpHold({ id, health_symptoms: null } as any); const t: any = timers(id); begin(t); const began = running(id); t[stop](); const halted = !running(id)
+    if (tick) N.noteGpHold({ ...held, id }); t[on](); return began && halted ? running(id) : 'fixture'
+  }
+  const round = (t: any) => t.startRound(cfg, 'plan'), count = (activity: string) => (t: any) => t.startCountdown(60_000, { activity, date: day })
+  check('a stopped round he was given does not go on once he ticks; anybody else\'s does', onward('r1', true, round, 'pauseRound', 'resumeRound') === false && onward('r2', false, round, 'pauseRound', 'resumeRound') === true)
+  check('...nor a jog\'s countdown; a walk\'s does', onward('r3', true, count('Easy jog'), 'stop', 'start') === false && onward('r4', false, count('Easy jog'), 'stop', 'start') === true && onward('r5', true, count('Walk'), 'stop', 'start') === true)
+
   console.log('4. An answer being given now')
   let table: any = {}, down = false
   const plain = ({ from: () => { const q: any = { f: [], p: null }; const a: any = { select: () => a, update: (p: any) => { q.p = p; return a }, eq: (c: string, v: any) => { q.f.push([c, v]); return a }, is: (c: string, v: any) => { q.f.push([c, v]); return a }, maybeSingle: async () => run(), then: (ok: any, no: any) => Promise.resolve(run()).then(ok, no) }
@@ -140,6 +149,16 @@ async function main() {
   check('a tick is written on the phone before it is sent', G.waitsForGp(S.healthScreenFrom({ id: 'p' }, 'p')))
   answer!(); check('...and a real refusal takes it off again', await slow === 'refused' && !G.waitsForGp(S.healthScreenFrom({ id: 'p' }, 'p')))
   table = asIs
+  // TWO ANSWERS ON THEIR WAY AT ONCE: an old one sent as the app opens, and a tick made before that send comes back.
+  store.clear(); table = { id: 'w', health_symptoms: null }
+  S.keepHealthScreen('w', G.symptomPatch([], '2026-12-27', AT(0), {}), {})
+  let gate: (() => void) | null = null, holdNext = true
+  setSupabaseClient({ from: () => { const q: any = { f: [], p: null }; const a: any = { select: () => a, update: (p: any) => { q.p = p; return a }, eq: () => a, is: () => a, maybeSingle: async () => { if (holdNext) { holdNext = false; await new Promise<void>(ok => { gate = ok }) } else if (down) return { data: null, error: { message: 'TypeError: Failed to fetch' } }; return { data: { ...table }, error: null } }, then: (ok: any, no: any) => { table = { ...table, ...q.p }; return Promise.resolve({ error: null }).then(ok, no) } }; return a } } as any)
+  const early = S.sendPendingHealthScreen('w'); await Promise.resolve()
+  down = true; const ticked = await S.saveHealthScreen('w', G.symptomPatch(['dizzy'], '2026-12-27', AT(1), {}), G.symptomPatch([], '2026-12-27', AT(0), {})); down = false
+  gate!(); const landed = await early
+  check('a tick made while an older answer is being sent is kept, and is what stands when that send comes back', ticked.how === 'kept' && G.waitsForGp(landed) && G.waitsForGp(S.healthScreenFrom(table, 'w')), [ticked, landed, table])
+  store.clear(); table = asIs
   // The app's own copy, opened with no signal.
   store.clear(); S.keepHealthScreen('q', G.symptomPatch(['dizzy'], '2026-12-27', AT(0), {}), {})
   check('opened from its own copy, made before the tick, it holds by the answer kept on the phone', G.waitsForGp(S.healthOnOpening({ id: 'q', health_symptoms: null })) && !G.waitsForGp(S.healthOnOpening({ id: 'z', health_symptoms: null })))

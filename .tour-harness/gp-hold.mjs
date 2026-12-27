@@ -9,6 +9,7 @@
 //   8. a missed session moved onto today; 9. another phone ticks while a session runs here; 10. the walking plan's save fails,
 //      and walks last until his yes whatever is stored; 11. the tour; 12. a round the coach gave him, stopped;
 //   13. ticked and closed with no signal; 14. a card and a shortcut from before the tick, and a pause resumed;
+//   15. another phone's answer, read as the app opens from the copy kept here;
 //   5. an answer that cannot be read: walks, said so, and the stored plan is not written over.
 // One exit, at the bottom.
 // ---------------------------------------------------------------------------
@@ -256,6 +257,11 @@ check('12a. no Resume, and it says why', await has('[data-testid="round-held"]')
 check('12b. the program\'s row says walks', /Easy walks/.test(await active()) && !/Hypertrophy|Strength|Adaptation/.test(await active()))
 await open(); check('12c. a rest day suggests a walk, not a ride or a swim', !/Cycle 30|Swim 30/.test(await active()))
 
+// Running when he ticks: the round stops where it is, and so does a jog's countdown; a walk's countdown goes on.
+const running12 = async rec => { await fresh(); await open(); await ev(`localStorage.setItem('fitplan_timers_v1:${PID}', JSON.stringify(Object.assign({ accumulatedMs: 0, startedAtIso: new Date().toISOString(), running: true, laps: [], currentRound: 1, currentPhase: 'work', selectedRoundConfig: null }, ${JSON.stringify(rec)})))`); await open('#/tab/tools'); const before = await ev(`JSON.parse(localStorage.getItem('fitplan_timers_v1:${PID}')).running`); await tickThere(); await front(); return [before, await ev(`JSON.parse(localStorage.getItem('fitplan_timers_v1:${PID}')).running`)] }
+const ran12 = [await running12({ mode: 'round', roundConfig: { rounds: 40, workSeconds: 180, restSeconds: 60, leadInSeconds: 10, prescribed: true } }), await running12({ mode: 'countdown', countdownMs: 3600000, countdownPlanned: { activity: 'Easy jog', date: DAY } }), await running12({ mode: 'countdown', countdownMs: 3600000, countdownPlanned: { activity: 'Walk', date: DAY } })]
+check('12d. a round and a jog\'s countdown running when he ticks are stopped; a walk\'s goes on', JSON.stringify(ran12) === '[[true,false],[true,false],[true,true]]', ran12)
+
 console.log('13. Ticked with no signal, closed at once, opened with no signal')
 await fresh(); await open(); await lifting(); await wait(400); await open(); await wait(1200)
 await profile(); await healthSheet(); await ev(`window.__failWrite = () => true; window.__failRead = () => true`); await tap('[data-symptom="chest_pain"]'); await wait(200)
@@ -285,6 +291,15 @@ check('14c. a reminder\'s shortcut from before opens on the walk, and starts not
 await fresh(); await open(); await lifting(); await ev(`window.__fakeDb.fitness_profiles[0].plan_paused_since = '2026-09-14'`); await hold(); await wait(300); await open()
 await profile(); await press('/^Pause my plan/'); await until(() => has('[data-testid="plan-resume-profile"]'), 5000); const resumed = await tap('[data-testid="plan-resume-profile"]'); await wait(1500); await open()
 check('14d. a pause resumed while he waits is walks, not the session it paused', resumed && (await row())?.plan_paused_since == null && (await setOf()) === 0 && await has('[data-testid="gp-hold"]') && !/Barbell Bench Press|Start session/.test(await active()), [resumed, (await row())?.plan_paused_since, (await active()).slice(0, 400)])
+
+console.log('15. Closed here, ticked or cleared on another phone, opened again from the copy kept here')
+await fresh(); await open(); await lifting(); await wait(400); await open(); await wait(1500)
+const copyThere = () => ev(`!!localStorage.getItem('fitplan_boot_v1')`)
+const had15 = await copyThere() && (await setOf()) > 0
+await tickThere(); await wait(400); await open(); await until(() => has('[data-testid="gp-hold"]'), 6000); await wait(800)
+check('15a. ticked there: held as it opens, with the old copy still on this phone', had15 && await has('[data-testid="gp-hold"]') && (await setOf()) === 0, [had15, (await active()).slice(0, 300)])
+await wait(1500); await ev(`Object.assign(window.__fakeDb.fitness_profiles[0], { gp_cleared_on: '${DAY}' })`); await wait(400); await open(); await wait(1500)
+check('15b. cleared there: the training plan is offered here', !(await has('[data-testid="gp-hold"]')) && await has('[data-testid="gp-build-line"]'), (await active()).slice(0, 300))
 
 console.log('5. An answer that cannot be read')
 await fresh(); await open()
