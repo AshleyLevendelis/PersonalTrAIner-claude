@@ -57,4 +57,10 @@ export const EXCEPTIONS: { who: string[]; figures: string[]; why: string }[] = [
     figures: ['h_shoulders'] },
   { who: ['d263'], why: 'sore knees and shoulders, two full-body days: Tuesday opens with a hinge that is an accessory and changes at each block (a Smith deadlift, then good mornings), so the first weight of the day dips; the day\'s main lift, the barbell floor press, is the same in all four blocks and climbs',
     figures: ['fell'] },
+  { who: ['d45'], why: 'a leg curl left her back day (spare time is no leg work on a day named for the upper body): the one leg day trains the hamstrings itself, and what the glutes lost is the half shares, still at 10 to 11 sets over an aim of six',
+    figures: ['h_glutes'] },
+  { who: ['d81'], why: 'his shoulders stand at their ceiling: the overhead press went from two sets to three and push-ups gave the sets back, chest still at 14 over an aim of six',
+    figures: ['p_push'] },
+  { who: ['heavy140-bb5'], why: 'a leg curl left the Shoulders and Abs day, where the hamstrings no longer needed it: no kit, a beginner at 140 kg, and nothing of the upper body with room for its sets, so the time is optional mobility; every big muscle is over its floor',
+    figures: ['sets'] },
 ]
