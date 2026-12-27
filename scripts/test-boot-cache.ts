@@ -99,7 +99,7 @@ async function main() {
     ['targetWeightAnchorKg', 'boot?.targetWeightAnchorKg'], ['exercisePlan', 'boot?.exercisePlan'], ['mesocycle', 'boot?.mesocycle'],
     ['mesocycleCreatedAt', 'boot?.mesocycleCreatedAt'], ['storedMealPools', 'boot?.pools'], ['exerciseExclusions', 'boot?.exclusions'],
   ] as const) {
-    check(`${name} starts from the kept copy`, new RegExp(`const \\[${name}, set\\w+\\] = useState<[^\\n]*>\\(\\(\\) => ${init.replace(/[.?]/g, m => `\\${m}`)} \\?\\?`).test(app))
+    check(`${name} starts from the kept copy`, new RegExp(`const \\[(?:${name}|stored${name[0].toUpperCase()}${name.slice(1)}), set\\w+\\] = useState<[^\\n]*>\\(\\(\\) => ${init.replace(/[.?]/g, m => `\\${m}`)} \\?\\?`).test(app))
   }
   check('...read once, before any of them, for the stored profile id', /const \[boot\] = useState<BootSnapshot \| null>\(\(\) => \{\s*try \{ return readBootSnapshot\(localStorage\.getItem\(STORAGE_KEY\)\) \}/.test(app)
     && app.indexOf('const [boot]') < app.indexOf('const [memoryFacts'))

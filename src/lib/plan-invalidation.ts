@@ -610,8 +610,7 @@ export async function rebuildFromCurrentWeek(
   try {
     const fresh = await rebuildAgainstProfile(profile, exclusions, mesocycle, forward, { ...context, ...(opts.fromDate ? { fromDate: opts.fromDate } : {}), loadCarries: opts.loadCarries === true }, opts.seedKey, opts.pickFreshWeek)
     let rebuilt = fresh
-    // (Waiting for a GP there is nothing of his to put back: the plan is walks.)
-    if (opts.keep !== false && !waitsForGp(profile)) {
+    if (opts.keep !== false) {
       const { keepAfterRebuild, profileForWeeks } = await import('./keep-his-lifts')
       const profileFor = profileForWeeks(profile, context, fresh, context.calendar.planCreatedAt, context.calendar.today)
       rebuilt = await keepAfterRebuild(mesocycle, fresh, { liveWeek: currentWeek, exclusions, profileFor, before: opts.before, planCreatedAt: context.calendar.planCreatedAt, loadCarries: opts.loadCarries === true, mayRaise: opts.mayRaise })

@@ -10,7 +10,7 @@
 // not retire — see that file's original doc comment for why).
 // ---------------------------------------------------------------------------
 
-import { HealthScreenSection } from '@/components/profile/HealthScreenSection'
+import { SymptomsSection, TrainingNowSection } from '@/components/profile/HealthScreenSection'
 import { symptomsInWords, currentTrainingInWords, waitsForGp } from '@/lib/gp-hold'
 import { saveHealthScreen, keepHealthScreen, HEALTH_SCREEN_NOT_SAVED, type HealthScreenPatch } from '@/lib/gp-hold-store'
 import { PlanUpdateLine } from '@/components/exercise/PlanUpdateLine'
@@ -368,7 +368,7 @@ const HeartZonesSection = lazyWithReload(() => import('@/components/profile/Hear
 const AllergiesEditor = lazyWithReload(() => import('@/components/profile/AllergiesEditor').then(m => ({ default: m.AllergiesEditor })))
 
 type ProfileSheet =
-  | 'body' | 'goal' | 'injuries'
+  | 'body' | 'goal' | 'injuries' | 'healthCheck' | 'trainingNow'
   | 'schedule' | 'equipment' | 'lifts' | 'style' | 'exavoid'
   | 'allergies' | 'diet' | 'likes' | 'avoid' | 'meals' | 'water'
   | 'tone' | 'remembers' | 'appearance' | 'reminders' | 'account' | 'health' | 'testing'
@@ -378,7 +378,7 @@ type ProfileSheet =
 const PRIVATE_SHEETS = new Set<string>(['body', 'goal', 'injuries', 'allergies', 'remembers', 'account'])
 
 const SHEET_TITLE: Record<ProfileSheet, string> = {
-  body: 'Height & weight', goal: 'Goal', injuries: 'Injuries & health',
+  body: 'Height & weight', goal: 'Goal', injuries: 'Injuries & health', healthCheck: 'Health check', trainingNow: 'Training now',
   schedule: 'Schedule', equipment: 'Equipment', lifts: 'Known lifts', style: 'Style & recovery', exavoid: 'Exercises to avoid',
   activity: 'Daily activity', numbers: 'Calories & macros', pause: 'Pause my plan', heart: 'Heart rate & strap', watchdata: 'Watch workouts & sleep', watch: 'Watch app', phoneapp: 'Phone & watch', zones: 'Heart-rate zones',
   allergies: 'Allergies', diet: 'Diet', likes: 'Foods you like', avoid: 'Foods to avoid', meals: 'Meals & shopping', water: 'Water',
@@ -1717,6 +1717,8 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
         )}
         </div>
       )
+      case 'healthCheck': return <SymptomsSection profile={profile} today={getLocalDateString(getAppNow(profileId))} onSave={saveHealthAnswers} />
+      case 'trainingNow': return <TrainingNowSection profile={profile} onSave={saveHealthAnswers} />
       case 'injuries': return (
         <>
         {/* INJURIES MOVED HERE, 6 Sep 2026. It sat between the training
@@ -1798,7 +1800,6 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
             )}
           </div>
         </div>
-        <HealthScreenSection profile={profile} today={getLocalDateString(getAppNow(profileId))} onSave={saveHealthAnswers} />
         {/* WHAT A DOCTOR HAS SAID TO WATCH (his ruling 14 Nov 2026, "Fold into injuries"; health-conditions.ts): the same
             five taps as setup's injuries card, kept apart from the joints above. A change offers the rebuild. */}
         <div className="space-y-2 pt-3" data-testid="profile-health-conditions">
@@ -2558,8 +2559,8 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
               <SheetRow label="Goal" value={[GOAL_OPTIONS.find(o => o.value === profile.fitness_goal)?.label, goalKg != null ? `${goalKg} kg` : null].filter(Boolean).join(' → ') || 'Not set'} onOpen={() => setSheet('goal')} />
               <SheetRow label="Daily activity" value={[ACTIVITY_OPTIONS.find(o => o.value === profile.activity_level)?.label, `${(profile.daily_step_target ?? derivedStepsTargetFor(profile.activity_level)).toLocaleString()} steps`].filter(Boolean).join(' · ')} onOpen={() => setSheet('activity')} />
               <SheetRow label="Injuries & health" value={listOrNone([...activeChangeLines(activeAdaptations ?? [], 'injury', getAppNow(profileId)), ...injuryCodes.map(code => INJURY_OPTIONS.find(o => o.value === code)?.label ?? code), ...unrecognisedInjuries, ...HEALTH_CONDITION_OPTIONS.filter(o => healthConditionsOf(profile).includes(o.value)).map(o => o.label)], 'None')} onOpen={() => setSheet('injuries')} />
-              <SheetRow label="Health check" value={symptomsInWords(profile)} onOpen={() => setSheet('injuries')} />
-              <SheetRow label="Training now" value={currentTrainingInWords(profile.current_training)} onOpen={() => setSheet('injuries')} />
+              <SheetRow label="Health check" value={symptomsInWords(profile)} onOpen={() => setSheet('healthCheck')} />
+              <SheetRow label="Training now" value={currentTrainingInWords(profile.current_training)} onOpen={() => setSheet('trainingNow')} />
             </ProfileGroup>
 
             <ProfileGroup label="Training">

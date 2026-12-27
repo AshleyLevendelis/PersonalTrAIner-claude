@@ -3,7 +3,6 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 const store = new Map<string, string>()
 ;(globalThis as any).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v) }, removeItem: (k: string) => { store.delete(k) } }
-process.env.VITE_SUPABASE_URL ??= 'http://localhost:1'; process.env.VITE_SUPABASE_ANON_KEY ??= 'x'
 
 const warn = console.log; console.log = (...a: unknown[]) => { if (!String(a[0]).startsWith('[')) warn(...a) }; console.warn = () => {}
 let ran = 0, failures = 0
@@ -41,6 +40,7 @@ async function main() {
   check('a row that cannot be read is marked, and a spread keeps the mark', s(row) === 'not_known' && s({ ...row }) === 'not_known')
   check('a row with no such column is never asked', s(G.gpFieldsFromRow({ id: 'x' })) === 'not_asked')
   check('ticking again drops an old clearance', s({ ...held, gp_cleared_on: '2027-01-01', ...G.symptomPatch(['dizzy'], '2027-02-01') }) === 'held')
+  check('...even one from earlier the same day', s({ ...held, gp_cleared_on: '2027-02-01', ...G.symptomPatch(['dizzy'], '2027-02-01') }) === 'held')
   check('"None" and a symptom never stand together', G.toggleSymptom(['none'], 'dizzy').join() === 'dizzy' && G.toggleSymptom(['dizzy', 'breathless'], 'none').join() === 'none')
   check('the message is the approved one, word for word', G.GP_FIRST_MESSAGE.join(' ') === "Please see your GP before you start training, and don't push through any of these. If you get chest pain that doesn't go away, call 999. Until your GP has said you're fine to train, I'll start you with easy walks.")
 
@@ -65,6 +65,8 @@ async function main() {
     check(`from this week, ${keep ? 'keeping his lifts' : 're-picking'}: walks ahead, his own placed sprints with them`, r.ok && ahead.length === 14 && notWalks(ahead).length === 0 && walks(ahead) > 0, notWalks(ahead).slice(0, 4) )
     check('...and the weeks behind it are as they were', JSON.stringify(r.mesocycle?.slice(0, 2)) === JSON.stringify(placed.slice(0, 2)))
   }
+  const givenBack = await I.rebuildFromCurrentWeek({ ...held, equipment_access: 'home_gym' }, [], placed, 3, ctx(), { seedKey: 'k', loadCarries: true, before: { ...base, injuries: ['knees', 'shoulders'] } })
+  check('...nor does work a cleared injury would give back', givenBack.ok && notWalks(givenBack.mesocycle!.filter(w => w.week_number >= 3)).length === 0)
   const kept = await I.rebuildFromCurrentWeek(held, [], placed, 3, ctx({ isProtected: (n: number, d: string) => n === 3 && d === 'Monday' }), { seedKey: 'k' })
   const day3 = (w: any[]) => JSON.stringify(w.find(x => x.week_number === 3)!.days.find((d: any) => d.day === 'Monday'))
   check('a day he trained stays exactly as it was', !!kept.mesocycle && day3(kept.mesocycle) === day3(placed) && notWalks(kept.mesocycle.filter(w => w.week_number > 3)).length === 0)
@@ -146,6 +148,10 @@ async function main() {
   check('hard cardio waits for the next block, and then comes', b1(plan(cond)).some(w => hard(w) > 0) && b1(cn).every(w => hard(w) === 0) && b2(cn).some(w => hard(w) > 0), b1(cn).map(hard))
   const again = await I.rebuildFromCurrentWeek({ ...base, current_training: 'none' }, [], full, 1, ctx({ calendar: { planCreatedAt: '2026-12-28T00:00:00.000Z', today: '2026-12-28', moves: [], closed: new Set(), logged: new Set() } }), { seedKey: 's' })
   check('a rebuild that keeps his lifts does not fill it back up', b1(again.mesocycle ?? []).length === 4 && b1(again.mesocycle!).every((w, i) => w.is_deload || sets(w) <= sets(b1(full)[i]) * 0.8), b1(again.mesocycle ?? []).map(sets))
+  const his = structuredClone(full); for (const w of b1(his)) { const d = w.days.find((x: any) => x.exercises.length > 0); d.exercises.push({ ...d.exercises[d.exercises.length - 1], id: 'mine', name: 'Hammer Curls', sets: 4, superset_label: undefined, added_by_person: true }) }
+  const mine = await I.rebuildFromCurrentWeek({ ...base, current_training: 'none' }, [], his, 1, ctx({ calendar: { planCreatedAt: '2026-12-28T00:00:00.000Z', today: '2026-12-28', moves: [], closed: new Set(), logged: new Set() } }), { seedKey: 's' })
+  const curls = b1(mine.mesocycle ?? []).flatMap(w => w.days.flatMap((d: any) => d.exercises.filter((e: any) => e.name === 'Hammer Curls').map((e: any) => e.sets)))
+  check('...an exercise he added comes back, at the lower block\'s sets', curls.length > 0 && curls.every((n: number) => n <= 2), curls)
   check('once or twice, three times, and never asked are the same plan, byte for byte', [null, 'one_two', 'three_plus'].every(c => JSON.stringify(plan({ ...base, current_training: c, health_symptoms: [] })) === JSON.stringify(full)))
 
 

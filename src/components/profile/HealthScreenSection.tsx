@@ -5,17 +5,18 @@ import { CURRENT_TRAINING_OPTIONS, NONE_OF_THESE, SYMPTOM_CARD_OPTIONS, gpHoldSt
 import type { HealthScreenPatch } from '@/lib/gp-hold-store'
 import type { UserProfile } from '@/lib/types'
 
+const pill = (on: boolean) => ({ borderColor: on ? 'var(--primary)' : 'var(--border)', color: on ? 'var(--primary-text)' : 'var(--foreground)' })
+
 /**
- * Setup's health screen on Profile (gp-hold.ts): the same two questions, saved together. Somebody who set up before it was
+ * Setup's health screen on Profile (gp-hold.ts): the same question, saved when he taps Save. Somebody who set up before it was
  * asked sees "Not answered", and nothing about his plan changes unless he answers.
  */
-export function HealthScreenSection({ profile, today, onSave }: { profile: UserProfile; today: string; onSave: (patch: HealthScreenPatch) => void }) {
+export function SymptomsSection({ profile, today, onSave }: { profile: UserProfile; today: string; onSave: (patch: HealthScreenPatch) => void }) {
   const state = gpHoldState(profile)
   const saved = state === 'not_asked' || state === 'not_known' ? [] : profile.health_symptoms?.length ? [...profile.health_symptoms] : [NONE_OF_THESE]
   const [draft, setDraft] = useState<string[] | null>(null)
   const picked = draft ?? saved
   const moved = draft !== null && [...draft].sort().join() !== [...saved].sort().join()
-  const pill = (on: boolean) => ({ borderColor: on ? 'var(--primary)' : 'var(--border)', color: on ? 'var(--primary-text)' : 'var(--foreground)' })
   return (
     <div className="space-y-4 pt-3" data-testid="profile-health-screen">
       <div className="space-y-2">
@@ -33,6 +34,14 @@ export function HealthScreenSection({ profile, today, onSave }: { profile: UserP
         )}
         {!moved && <GpHoldCard profile={profile} profileId={profile.id} />}
       </div>
+    </div>
+  )
+}
+
+/** ...and how often he trains now. */
+export function TrainingNowSection({ profile, onSave }: { profile: UserProfile; onSave: (patch: HealthScreenPatch) => void }) {
+  return (
+    <div className="pt-3" data-testid="profile-training-now">
       <div className="space-y-2">
         <h3 className="ds-label">How often are you training right now?</h3>
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="How often are you training right now?">
