@@ -410,6 +410,23 @@ async function main() {
     check('the screen knows the switches are live only when the column exists on the row', before.live === false && after.live === true && after.switches.missed_yesterday === false, { before, after })
   }
 
+  console.log('\nWaiting for a GP (gp-hold.ts): read off the profile row, whatever facts the phone sent before the tick')
+  {
+    const tick = { health_symptoms: ['chest_pain'], health_symptoms_on: '2026-12-21', gp_cleared_on: null }
+    let w = world({ profile: tick }), r = await go(w)
+    check('a session, its lift and its weight are not pushed', r.report.sent === 0 && w.pushes.length === 0 && !bubble(w), [r.said, w.pushes])
+    w = world({ profile: { health_symptoms: 'chest pain' } }); r = await go(w)
+    check('an answer that cannot be read holds it too', r.report.sent === 0 && w.pushes.length === 0, r.said)
+    for (const [who, profile] of [['the columns are not there yet', {}], ['none of these', { health_symptoms: [] }], ['cleared since', { ...tick, gp_cleared_on: '2026-12-21' }]] as [string, FakeRow][]) {
+      r = await go(world({ profile })); check(`...and it still goes where ${who}`, r.report.sent === 1, r.said)
+    }
+    r = await go(world({ profile: tick, facts: null }), at(TUE, '19:00'))
+    check('...nor is he asked about a session from the older facts, nor told he has gone quiet', r.report.sent === 0, r.said)
+    const low = { id: 'protein_low', kind: 'other', subject: 'protein', state: '2026-12-21', data: {} }
+    r = await go(world({ profile: tick, facts: packet({ findings: [low], days: {} }) }), at(MON, '18:00'))
+    check('food is still said', r.said?.finding === 'protein_low', r.said)
+  }
+
   console.log(`\nreach-out: ${ran} checks ran`)
   if (failures > 0) { console.error(`reach-out: ${failures} check(s) FAILED`); process.exit(1) }
   console.log('The coach reaches the right person, at their hour, with a fact, and only one waiting.')

@@ -14,6 +14,7 @@ import { coachModelFor } from "../_shared/coach-model.ts";
 import { appDecisionsFor } from "../_shared/app-decisions.ts";
 import { withoutPhotoAllergenClaims, PHOTO_MAX_BASE64, PHOTO_MIME } from "../_shared/photo-safety.ts";
 import { withinMedicalScopeResponse } from "./medical-scope.ts";
+import { contextWhileHeld, withinGpHoldResponse } from "./gp-hold-scope.ts";
 import { writeOpener, writeMoment, writtenDetail, type MomentAsk } from "../_shared/reminder-writer.ts";
 import { voicePass } from "./voice-pass.ts";
 import { fatLossSilenced as fatLossSilencedOn, fatLossQuietOn, markFatLossQuiet, FAT_LOSS_SILENT_FLOOR } from "./fat-loss-silence.ts";
@@ -3434,8 +3435,9 @@ Deno.serve(async (req: Request) => {
   const lifts = await guardPastLifts(door, (request as { context?: { workout_log_history?: unknown } } | null)?.context?.workout_log_history);
   // THE COACH STAYS INSIDE A COACH'S SCOPE (5 Dec 2026, the AI testers: diagnoses, "creatine is safe", "you're all
   // set", a PCOS diet, a post-surgery protocol, a pregnant symptom with no midwife). Its own pass after the reply door,
-  // so the push below carries it too (medical-scope.ts).
-  const guarded = await withoutFreeClaims(await withinMedicalScopeResponse(lifts, request, asked), request);
+  // so the push below carries it too (medical-scope.ts). WAITING FOR A GP comes just before it: work, or a word that he is
+  // cleared, is taken out and the app's own line said (gp-hold-scope.ts), and then "More detail" is never offered on it.
+  const guarded = await withoutFreeClaims(await withinMedicalScopeResponse(await withinGpHoldResponse(lifts, request), request, asked), request);
   // A PHOTO NEVER MAKES A FOOD ALLERGY-SAFE (17 Nov 2026): on a turn with a photo, a "safe" / "X-free" sentence leaves
   // the reply and the app's own line is said instead (_shared/photo-safety.ts). Every other turn passes untouched.
   // "MORE DETAIL" IS OFFERED LAST (the lead's safety review, 6 Dec 2026): only when no pass above changed a word of the
@@ -3517,7 +3519,8 @@ async function answerChatRequest(req: Request): Promise<Response> {
     // EVERY OPTIONAL FIELD MAY BE MISSING (Builder E8, 4 Dec 2026): a person who skipped the body card has no targets, and
     // an older or failed client can send no profile at all. The two objects the prompt reads THROUGH are made objects
     // here, once, so a missing one is an empty one and never a 500; each field read is then guarded where it is used.
-    const context = (body.context && typeof body.context === "object") ? body.context : {};
+    // Waiting for a GP: the facts that recommend training are not sent to the model (gp-hold-scope.ts).
+    const context = contextWhileHeld((body.context && typeof body.context === "object") ? body.context : {});
     if (!context.profile || typeof context.profile !== "object") context.profile = {};
     // SAID IN THE LOG (the lead's review, 5 Dec 2026): a turn with no context or no profile is a client fault worth seeing.
     if (!body.context || typeof body.context !== "object" || Object.keys(context.profile).length === 0) console.log(`context-missing context=${body.context && typeof body.context === "object" ? "present" : "absent"} profile=${Object.keys(context.profile).length === 0 ? "empty" : "present"}`);

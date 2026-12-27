@@ -1858,7 +1858,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         foodQuiet: fatLossQuietNow(profileId, now.getTime()),
         quiet: paused || flagMode === 'quiet',
         quietUntil: redFlag && now.getTime() < redFlag.until ? new Date(redFlag.until).toISOString() : null,
-        speak, readKey: `${coachReadKey}|${watchHeardRevision()}`,
+        speak, readKey: `${coachReadKey}|${watchHeardRevision()}|${waitsForGp(profile) ? 'gp' : ''}`,
       })
       // ANOTHER PERSON BY NOW (a new plan, or another account, while this was being worked out): nothing of theirs is shown.
       if (recentLogsProfileRef.current !== profileId) return

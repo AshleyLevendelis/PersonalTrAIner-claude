@@ -81,6 +81,8 @@ export interface Settings {
   pausedSince: string | null
   /** When the profile was made (their local date): nothing before it was ever planned. */
   createdOn: string | null
+  /** Waiting for a GP, read off the profile row itself (gp-hold.ts): the phone's own facts may be from before the tick. */
+  gpHeld?: boolean
 }
 
 /** Who wrote a message and, when the fixed sentence went, why, with what it was about. */
@@ -252,6 +254,7 @@ export function stateFor(input: {
     plannedPast,
     switches: settings.switches,
     paused: !!settings.pausedSince,
+    gpHeld: !!settings.gpHeld,
     planEnded: !!row?.plan_ends_on && today >= row.plan_ends_on,
     foodQuiet: !!packet?.foodQuiet,
   }
