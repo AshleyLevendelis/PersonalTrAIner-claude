@@ -446,31 +446,35 @@ console.log('\n§5b. A lifter held at the estimate: a swap never climbs past it,
     for (const k of ['select', 'gt', 'gte', 'lte', 'order', 'in', 'not', 'is']) api[k] = () => api
     return api }
   setSupabaseClient({ from } as never)
-  // No testing week (he gave his lifts at setup), so a swapped-in lift opens at the estimate and has nowhere to climb but its reps.
-  const held = profile({ id: 'p-held', training_experience: 'novice', health_conditions: ['high_blood_pressure'], skip_calibration_week: true, known_squat_kg: 80, known_bench_kg: 60, known_deadlift_kg: 100 })
-  const plan = build(held, 'block-swap-reach|held'), est = (e: ExerciseEntry, r: { reps: string; intensity?: string; sets: number }) => prescribeLoad(e, held, { targetRpeLabel: r.intensity ?? '', repRangeLabel: r.reps, isFirstBlock: false, sets: r.sets, knownWorkingWeights: knownWorkingWeightsFor(held) }).starting_weight_kg ?? Infinity
+  // Swaps of a lift whose lever is its reps, for lifters held at the estimate. No testing week for the first (he gave his lifts at
+  // setup), so a swapped-in lift opens at the estimate and has nowhere to climb but its reps, inside it.
   const over: string[] = [], flat: string[] = []
-  let swaps = 0, atTop = 0, logged = 0
-  const low = (r: string) => parseInt(r)
-  for (const d of plan.find(w => w.week_number === 5)!.days) for (let i = 0; i < d.exercises.length; i++) {
-    const e = d.exercises[i]
-    if (e.tier === 'tier_1_primary' || !(typeof e.suggested_load_kg === 'number' && e.suggested_load_kg > 0)) continue
-    for (const c of (await quiet(async () => getReplacementCandidates(e.name, held, []))).filter(x => isExternallyLoaded(x.exercise) && !d.exercises.some(o => o.name === x.exercise.name)).slice(0, 4)) {
-      const run = async () => { const m = await quiet(() => swapExerciseInMesocycle({ mesocycle: plan, profile: held, currentWeekNumber: 5, dayName: d.day, exIndex: i, newExercise: c.exercise, scope: 'permanent' })); return [5, 6, 7].map(n => m.find(w => w.week_number === n)!.days.find(x => x.day === d.day)!.exercises.find(x => x.name === c.exercise.name)!) }
-      rows = []
-      const plain = await run()
-      swaps++
-      if (plain[0].suggested_load_kg === est(c.exercise, plain[0]) && plain[0].suggested_load_kg! > est(c.exercise, { ...plain[2], reps: plain[0].reps.replace(/\d+/g, n => String(Number(n) + 2)) })) atTop++
-      for (const r of plain) if (r.suggested_load_kg! > est(c.exercise, r)) over.push(`${c.exercise.name} ${r.suggested_load_kg}x${r.reps} > ${est(c.exercise, r)}`)
-      // The same swap where he has lifted it, well over the estimate.
-      const kg = Math.round(plain[0].suggested_load_kg! * 1.6 / 2) * 2, ago = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10)
-      rows = [9, 6, 3].flatMap(a => [1, 2, 3].map(k => ({ id: `${a}${k}`, session_id: `s${a}`, user_id: 'p-held', exercise_id: getExerciseId(c.exercise.name), exercise_name: c.exercise.name, set_number: k, weight_kg: kg, reps_completed: low(plain[0].reps), is_bodyweight: false, is_warmup: false, drop_index: 0, date: ago(a), completed_at: `${ago(a)}T10:00:00.000Z`, rpe: null })))
-      const mine = await run()
-      if (mine[0].suggested_load_kg === mine[2].suggested_load_kg && mine[0].suggested_load_kg! > est(c.exercise, mine[0]) && !swapStepsLoad(c.exercise, held, plan.find(w => w.week_number === 6)!, mine[1].intensity)) { logged++; if (low(mine[2].reps) <= low(mine[0].reps)) flat.push(`${c.exercise.name} ${mine.map(r => `${r.suggested_load_kg}x${r.reps}`)}`) }
+  let swaps = 0, heldBack = 0, logged = 0
+  const low = (r: string) => parseInt(r), ago = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10)
+  for (const kgBody of [58, 66, 74, 82, 90, 98]) for (const setup of [true, false]) {
+    const held = profile({ id: 'p-held', training_experience: 'novice', weight_kg: kgBody, health_conditions: ['high_blood_pressure'], ...(setup ? { skip_calibration_week: true, known_squat_kg: kgBody, known_bench_kg: Math.round(kgBody * 0.7), known_deadlift_kg: Math.round(kgBody * 1.2) } : {}) })
+    const plan = build(held, 'block-swap-reach|held'), est = (e: ExerciseEntry, r: { reps: string; intensity?: string; sets: number }) => prescribeLoad(e, held, { targetRpeLabel: r.intensity ?? '', repRangeLabel: r.reps, isFirstBlock: false, sets: r.sets, knownWorkingWeights: knownWorkingWeightsFor(held) }).starting_weight_kg ?? Infinity
+    for (const d of plan.find(w => w.week_number === 5)!.days) for (let i = 0; i < d.exercises.length; i++) {
+      const e = d.exercises[i]
+      if (e.tier !== 'tier_3_isolation' || !(typeof e.suggested_load_kg === 'number' && e.suggested_load_kg > 0)) continue
+      for (const c of (await quiet(async () => getReplacementCandidates(e.name, held, []))).filter(x => isExternallyLoaded(x.exercise) && !d.exercises.some(o => o.name === x.exercise.name)).slice(0, 4)) {
+        const run = async () => { const m = await quiet(() => swapExerciseInMesocycle({ mesocycle: plan, profile: held, currentWeekNumber: 5, dayName: d.day, exIndex: i, newExercise: c.exercise, scope: 'permanent' })); return [5, 6, 7].map(n => m.find(w => w.week_number === n)!.days.find(x => x.day === d.day)!.exercises.find(x => x.name === c.exercise.name)!) }
+        rows = []
+        const plain = await run()
+        swaps++
+        for (const r of plain) if (r.suggested_load_kg! > est(c.exercise, r)) over.push(`${c.exercise.name} ${r.suggested_load_kg}x${r.reps} > ${est(c.exercise, r)}`)
+        if (setup && plain[0].suggested_load_kg === plain[2].suggested_load_kg && low(plain[2].reps) < low(plain[0].reps) + 2) heldBack++
+        // The heaviest weight the estimate allows for the first week's reps and not for the third's, three sessions running: his own lifting.
+        const kg = est(c.exercise, plain[0]), third = plain[0].reps.replace(/\d+/g, n => String(Number(n) + 2))
+        if (setup || swapStepsLoad(c.exercise, held, plan.find(w => w.week_number === 6)!, plain[1].intensity) || est(c.exercise, { ...plain[2], reps: third }) >= kg) continue
+        rows = [9, 6, 3].flatMap(a => [1, 2, 3].map(k => ({ id: `${a}${k}`, session_id: `s${a}`, user_id: 'p-held', exercise_id: getExerciseId(c.exercise.name), exercise_name: c.exercise.name, set_number: k, weight_kg: kg, reps_completed: low(third), is_bodyweight: false, is_warmup: false, drop_index: 0, date: ago(a), completed_at: `${ago(a)}T10:00:00.000Z`, rpe: null })))
+        const mine = await run()
+        if (mine[0].suggested_load_kg === mine[2].suggested_load_kg && mine[2].suggested_load_kg! > est(c.exercise, { ...mine[2], reps: third })) { logged++; if (low(mine[2].reps) < low(third)) flat.push(`${c.exercise.name} ${mine.map(r => `${r.suggested_load_kg}x${r.reps}`)}`) }
+      }
     }
   }
-  check('no swapped-in weight stands over the estimate in any week of the block (the case binds: it opens at the estimate)', swaps >= 10 && atTop >= 2 && over.length === 0, { swaps, atTop, over: over.slice(0, 5) })
-  check('a swapped-in lift whose lever is its reps, logged over the estimate, still climbs them week by week', logged >= 2 && flat.length === 0, { logged, flat: flat.slice(0, 5) })
+  check('no swapped-in weight stands over the estimate in any week of the block (the case binds: some hold their reps back for it)', swaps >= 10 && heldBack >= 2 && over.length === 0, { swaps, heldBack, over: over.slice(0, 5) })
+  check('a swapped-in lift whose lever is its reps climbs them week by week once he has lifted the weight, where a guess was held', logged >= 2 && flat.length === 0, { logged, flat: flat.slice(0, 5) })
   setSupabaseClient(null as never)
 }
 

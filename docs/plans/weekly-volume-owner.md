@@ -211,3 +211,10 @@ Steps 2 and 3 ship together: step 3 alone reaches 24%, step 2 alone adds sets to
 - A per-block decision reads three weeks at once: running and class days must be asked for the shortest week.
 - Generation time: the owner costs about 40 ms a block unoptimised (mostly re-cloning days); hold it to 10.
 - Not measured: running plans, seven-day crash cases, home screens, real people. The counts say the plan is in a sensible range, not that it works better.
+
+## 7. What the review of 27 Dec 2026 changed
+- The top-up gives the day's main lift its sets first: four whatever the ceiling says, five where the accessories can pay (3.2 B takes the excess off them).
+- Spare time puts no leg, hip or calf work on a day named for the upper body, nor a hinge beside another hinge day; a small move never stands for a compound pattern; no improvised version while the better one is his.
+- A day named for pulling keeps two pulls; work added to fill time is the first to go.
+- On rebuilds the owner runs round his own exercises first, then each day is capped and the lighter week held to the loading weeks (3.6).
+- `edit-tradeoff.ts` reads the ledger, so 3.2's "one counter" is now true of the card and the coach's question.
