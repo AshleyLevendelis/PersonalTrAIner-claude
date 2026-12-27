@@ -68,7 +68,7 @@ async function main() {
     && G.symptomPatch([], '2026-09-20', '2026-09-20T09:00:00Z', { ...held, gp_walks_since: '2026-09-15' }).gp_walks_since === '2026-09-15' && G.symptomPatch(['dizzy'], '2026-09-20', '2026-09-20T09:00:00Z', { ...cleared }).gp_walks_since === '2026-09-15')
   check('"None" from somebody never held begins nothing', G.symptomPatch([], '2026-09-20', '2026-09-20T09:00:00Z', {}).gp_walks_since === null)
   check('changing the plan meanwhile is answered with the way to get it, not a GP line', G.gpPlanSay(cleared) === G.GP_WORDS_AWAITING_SIGN_OFF.planFirst && G.gpPlanSay(held) === line && G.gpPlanSay({ ...cleared, gp_walks_since: null }) === null && G.gpHoldSay(cleared) === null)
-  check('a long wait is read off the day the walks began', G.heldLong({ ...cleared, health_symptoms_on: '2026-10-05', gp_walks_since: '2026-09-10' }, '2026-10-06', '2026-01-01'))
+  check('a long wait is read off the day the walks began', G.heldLong({ ...cleared, health_symptoms_on: '2026-10-05', gp_walks_since: '2026-09-10' }, '2026-10-06', '2026-01-01') && G.heldLong({ ...cleared, health_symptoms_on: '2026-09-10', gp_walks_since: '2026-10-05' }, '2026-10-06', '2026-01-01'))
 
   console.log('3. The doors, run: what is on the phone afterwards')
   const S = await import('../src/lib/gp-hold-store'), { setSupabaseClient } = await import('../src/lib/supabase')
@@ -101,11 +101,16 @@ async function main() {
   timers('h').startRound(cfg, 'his')
   check('...and a round he set up himself does', running('h'), getTimerRecord('h'))
 
+  store2()
+  timers('h').startRound({ ...cfg, prescribed: true }, 'his')
+  check('...and one given to him does not run again as "your last round" on Tools (its Resume is verify:gp-hold\'s)', !running('h'))
+
   console.log('4. An answer being given now')
   let table: any = {}, down = false
-  setSupabaseClient({ from: () => { const q: any = { f: [], p: null }; const a: any = { select: () => a, update: (p: any) => { q.p = p; return a }, eq: (c: string, v: any) => { q.f.push([c, v]); return a }, is: (c: string, v: any) => { q.f.push([c, v]); return a }, maybeSingle: async () => run(), then: (ok: any, no: any) => Promise.resolve(run()).then(ok, no) }
+  const plain = ({ from: () => { const q: any = { f: [], p: null }; const a: any = { select: () => a, update: (p: any) => { q.p = p; return a }, eq: (c: string, v: any) => { q.f.push([c, v]); return a }, is: (c: string, v: any) => { q.f.push([c, v]); return a }, maybeSingle: async () => run(), then: (ok: any, no: any) => Promise.resolve(run()).then(ok, no) }
     const run = () => { if (down) return { data: null, error: { message: 'TypeError: Failed to fetch' } }; const hit = q.f.every(([c, v]: any) => (table[c] ?? null) === v); if (q.p) { if (hit) table = { ...table, ...q.p }; return { error: null } } return { data: { ...table }, error: null } }
     return a } } as any)
+  setSupabaseClient(plain)
   const AT = (m: number) => new Date(Date.parse('2026-12-27T10:00:00Z') + m * 60000).toISOString()
   table = { id: 'p', ...G.symptomPatch([], '2026-12-27', AT(10)) }
   let r = await S.saveHealthScreen('p', G.symptomPatch(['chest_pain'], '2026-12-27', AT(5)), { health_symptoms: null })
@@ -122,6 +127,19 @@ async function main() {
   down = true; table = { id: 'p', ...G.symptomPatch(['dizzy'], '2026-12-27', AT(10)), gp_cleared_on: '2026-12-28' }; await S.saveHealthScreen('p', G.planTakenPatch(), { ...table }); down = false
   table = { id: 'p', ...G.symptomPatch(['chest_pain'], '2026-12-29', AT(3000)) }
   await S.sendPendingHealthScreen('p'); check('...and never ends the walks of a later tick', table.gp_walks_since === '2026-12-29' && G.waitsForGp(table), table)
+  // A slow save, and the app closed before it came back.
+  store.clear(); const asIs = table; let answer: (() => void) | null = null
+  setSupabaseClient({ from: () => { const a: any = { select: () => a, update: () => a, eq: () => a, is: () => a, maybeSingle: () => new Promise(ok => { answer = () => ok({ data: null, error: { message: 'permission denied', code: '42501' } }) }) }; return a } } as any)
+  const slow = S.saveHealthScreen('p', G.symptomPatch(['chest_pain'], '2026-12-30', AT(5000), {}), {}).then(() => 'saved', () => 'refused')
+  check('a tick is written on the phone before it is sent', G.waitsForGp(S.healthScreenFrom({ id: 'p' }, 'p')))
+  answer!(); check('...and a real refusal takes it off again', await slow === 'refused' && !G.waitsForGp(S.healthScreenFrom({ id: 'p' }, 'p')))
+  table = asIs
+  // The app's own copy, opened with no signal.
+  store.clear(); S.keepHealthScreen('q', G.symptomPatch(['dizzy'], '2026-12-27', AT(0), {}), {})
+  check('opened from its own copy, made before the tick, it holds by the answer kept on the phone', G.waitsForGp(S.healthOnOpening({ id: 'q', health_symptoms: null })) && !G.waitsForGp(S.healthOnOpening({ id: 'z', health_symptoms: null })))
+  const unread = G.gpFieldsFromRow({ health_symptoms: { a: 1 } })
+  check('an answer that could not be read is still not known out of the copy, never "never asked"', G.gpHoldState(S.healthOnOpening({ id: 'z', ...JSON.parse(JSON.stringify(S.healthForCopy({ ...unread }))) })) === 'not_known')
+  setSupabaseClient(plain)
   down = true; check('a read that fails changes nothing', await S.readHealthScreen('p') === null); down = false
   check('...and one that works brings another phone\'s tick', G.waitsForGp(await S.readHealthScreen('p')))
 }

@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 import type { UserProfile } from './types'
-import { answeredAtMs, gpFieldsFromRow, gpHoldState, waitsForGp, GP_WORDS_AWAITING_SIGN_OFF, SYMPTOMS_NOT_READ, type GpFields, type HealthScreenRow } from './gp-hold'
+import { answeredAtMs, gpFieldsFromRow, gpHoldState, withHealthAnswers, waitsForGp, GP_WORDS_AWAITING_SIGN_OFF, SYMPTOMS_NOT_READ, type GpFields, type HealthScreenRow } from './gp-hold'
 import { isMissingColumnError } from './missing-column'
 import { isNetworkFailure } from './mesocycle-persistence'
 
@@ -125,6 +125,16 @@ export function healthScreenFrom(row: Record<string, unknown>, profileId: string
   return mergeHealthScreen(row, keptFor(profileId)).now
 }
 
+/**
+ * THE APP'S OWN COPY FOR THE NEXT OPEN (boot-cache.ts). It is drawn before the server answers, and with no signal it is all there
+ * is: an answer kept on this phone is laid over it, and one that could not be read is written so that it is still not known
+ * when it comes back (the mark is a symbol, and JSON drops it: it had come back as "never asked", with his lifting under it).
+ */
+export function healthOnOpening<T extends GpFields & { id?: string }>(kept: T): T {
+  return withHealthAnswers(kept, healthScreenFrom(kept as Record<string, unknown>, kept.id))
+}
+export const healthForCopy = <T extends GpFields>(p: T): T => (gpHoldState(p) === 'not_known' ? { ...p, health_symptoms: 'not read' as unknown as string[] } : p)
+
 /** `how`: saved; kept on this phone (no column yet, or no signal); or neither (open_only). `now`: the answers that stand. */
 export interface HealthSave { how: 'saved' | 'kept' | 'open_only'; now: HealthScreenRow | null }
 /** What to tell him, or null when it is saved. */
@@ -155,14 +165,19 @@ async function send(profileId: string, given: Kept, live = false): Promise<Healt
 
 /** Saves an answer. A real refusal throws, with nothing kept. `before`: the answers as they were on screen. */
 export async function saveHealthScreen(profileId: string, patch: HealthScreenPatch, before: GpFields = {}): Promise<HealthSave> {
-  const kept = withAnswer(keptFor(profileId), patch, before)
+  const earlier = keptFor(profileId), kept = withAnswer(earlier, patch, before)
+  // WRITTEN DOWN FIRST, then sent: closed while a slow save was on its way, the tick was on no phone and on no server.
+  const wrote = writeKept(profileId, kept)
   try {
     const now = await send(profileId, kept, true)
     forget(profileId)
     return { how: 'saved', now }
   } catch (error) {
-    if (!HEALTH_SCREEN_COLUMNS.some(c => isMissingColumnError(error as { code?: string; message?: string }, c)) && !isNetworkFailure(error)) throw error
-    return { how: writeKept(profileId, kept) ? 'kept' : 'open_only', now: null }
+    if (!HEALTH_SCREEN_COLUMNS.some(c => isMissingColumnError(error as { code?: string; message?: string }, c)) && !isNetworkFailure(error)) {
+      if (earlier) writeKept(profileId, earlier); else forget(profileId)
+      throw error
+    }
+    return { how: wrote ? 'kept' : 'open_only', now: null }
   }
 }
 

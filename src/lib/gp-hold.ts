@@ -125,7 +125,8 @@ export const clearanceUndoPatch = (p: GpFields, at: string): Required<GpFields> 
 /** Held for three weeks or more, or since setup: training starts again from week 1 rather than part-way up the plan (CSCS). */
 export const LONG_HOLD_DAYS = 21
 export function heldLong(p: GpFields, clearedOn: string, signedUpOn: string | null | undefined): boolean {
-  const on = (p.gp_walks_since ?? p.health_symptoms_on)?.slice(0, 10)
+  // The earlier of the two days: a second tick is dated later than the walks it did not begin.
+  const on = [p.gp_walks_since, p.health_symptoms_on].filter(isDate).map(d => d.slice(0, 10)).sort()[0]
   if (!on) return true
   if (signedUpOn && on <= signedUpOn) return true
   return Date.parse(`${clearedOn.slice(0, 10)}T12:00:00Z`) - Date.parse(`${on}T12:00:00Z`) >= LONG_HOLD_DAYS * 86_400_000

@@ -1,3 +1,4 @@
+import { prescribedStop } from '@/lib/gp-hold-now'
 import { programSummary } from '@/lib/one-page'
 import { useEffect, useMemo, useState, Suspense, type ReactNode } from 'react'
 import { lazyWithReload } from '@/lib/chunk-reload'
@@ -402,7 +403,8 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
   // here, and started exactly as the sheet's own Start starts it — with the
   // countdown she chose, said on the button.
   const prefs = timers.timerPrefs
-  const lastRound = timers.selectedRoundConfig
+  // (Not one the plan or the coach gave him, while he waits for a GP: it would not run. gp-hold-now.ts.)
+  const lastRound = timers.selectedRoundConfig && !(profileId && prescribedStop(profileId, timers.selectedRoundConfig, null)) ? timers.selectedRoundConfig : null
   const lastLine = lastRound ? lastRoundLine(lastRound) : null
   const startLastRound = () => {
     if (!lastRound) return

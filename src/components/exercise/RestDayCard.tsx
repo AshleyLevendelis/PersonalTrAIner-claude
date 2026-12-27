@@ -1,3 +1,4 @@
+import { notedOnWalks } from '@/lib/gp-hold-now'
 import type { TrainAnywayChoice } from '@/lib/train-today'
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { lazyWithReload } from '@/lib/chunk-reload'
@@ -141,7 +142,8 @@ function ActivityLogEntry({ alsoLabel = false, claimed = [], receiptsAbove = fal
     return () => { live = false }
   }, [profileId])
 
-  const picks: CardioPick[] = QUICK_ACTIVITIES.map(({ label, Icon }) => ({
+  // On easy walks (gp-hold.ts) a ride or a swim is not suggested; "Other" still records what he did.
+  const picks: CardioPick[] = QUICK_ACTIVITIES.filter(a => a.label === 'Walk' || !notedOnWalks(profileId)).map(({ label, Icon }) => ({
     label,
     activity: label,
     minutes: defaults[label] ?? DEFAULT_ACTIVITY_MINUTES,

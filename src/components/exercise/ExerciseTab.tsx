@@ -1,5 +1,5 @@
 import { GpHoldCard } from '@/components/GpHold'
-import { waitsForGp } from '@/lib/gp-hold'
+import { onEasyWalks } from '@/lib/gp-hold'
 import { FailedCardioNotice } from '@/components/exercise/FailedCardioNotice'
 import { forWeek } from '@/lib/edit-week'
 import { banLoses } from '@/lib/screen-ban'
@@ -518,17 +518,17 @@ export function ExerciseTab({
             </Suspense>
           )}
           {/* SMARTER BLOCKS (his 15 Dec 2026 "Offer, one tap"): what the app saw and the one change, never applied unasked. */}
-          {smartBlocks && !(profile && waitsForGp(profile)) && (
+          {smartBlocks && !(profile && onEasyWalks(profile)) && (
             <Suspense fallback={null}>
               <SmartBlockOffer smartBlocks={smartBlocks} mesocycle={mesocycle} />
             </Suspense>
           )}
-          {reforecastLine && onReforecastUndo && (
+          {reforecastLine && onReforecastUndo && !(profile && onEasyWalks(profile)) && (
             <Suspense fallback={null}>
               <ReforecastLine line={reforecastLine} onUndo={onReforecastUndo} />
             </Suspense>
           )}
-          {planUpdate && !(profile && waitsForGp(profile)) && (planUpdate.outdated || planUpdate.canUndo()) && (
+          {planUpdate && !(profile && onEasyWalks(profile)) && (planUpdate.outdated || planUpdate.canUndo()) && (
             <Suspense fallback={null}>
               <PlanUpdateLine planUpdate={planUpdate} mesocycle={mesocycle} profileId={profileId} />
             </Suspense>

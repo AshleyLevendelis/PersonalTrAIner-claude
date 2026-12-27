@@ -7,7 +7,7 @@
 // timer-store.ts so a reload resumes correctly.
 // ---------------------------------------------------------------------------
 
-import { prescribedStop, waitsForGpById } from '@/lib/gp-hold-now'
+import { gpHoldSayById, prescribedStop, waitsForGpById } from '@/lib/gp-hold-now'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useDeadlineTick } from './useDeadlineTick'
 import { useWakeLock } from './useWakeLock'
@@ -159,6 +159,8 @@ export interface TimersValue {
   pauseRound: () => void
   /** Round mode only — re-anchors to `now - banked` so the schedule continues where it stopped. */
   resumeRound: () => void
+  /** Why a stopped round may not go on (a round given to him, while he waits for a GP), else null. */
+  resumeRefused: string | null
   /** Round mode only — ends the get-ready countdown early and starts round 1 now. No-op once work has begun. */
   skipLeadIn: () => void
   /**
@@ -687,6 +689,7 @@ export function TimersProvider({ profileId, gpHeld = false, children }: {
     reset,
     pauseRound,
     resumeRound,
+    resumeRefused: profileId && !record.running && record.mode === 'round' && prescribedStop(profileId, record.roundConfig, null) ? gpHoldSayById(profileId) : null,
     skipLeadIn,
     lap,
     startRound,

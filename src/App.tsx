@@ -6,7 +6,7 @@ import { HEALTH_NOT_READ } from '@/lib/health-conditions'
 import { onEasyWalks, planTakenPatch, waitsForGp, withHealthAnswers, clearancePatch, clearanceUndoPatch, gpHoldState, heldLong, GP_WORDS_AWAITING_SIGN_OFF, SYMPTOMS_NOT_READ } from '@/lib/gp-hold'
 import { noteGpHold } from '@/lib/gp-hold-now'
 import { planUnderGpHold, trainingStillStored, setsLoggedToday, walksOnly } from '@/lib/gp-walks'
-import { healthSaveSay, healthScreenFrom, readHealthScreen, saveHealthScreen, sendPendingHealthScreen, keepHealthScreen, setGpClearHandler, HEALTH_SCREEN_COLUMNS, type HealthScreenPatch } from '@/lib/gp-hold-store'
+import { healthForCopy, healthOnOpening, healthSaveSay, healthScreenFrom, readHealthScreen, saveHealthScreen, sendPendingHealthScreen, keepHealthScreen, setGpClearHandler, HEALTH_SCREEN_COLUMNS, type HealthScreenPatch } from '@/lib/gp-hold-store'
 import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen, forShownProfile, isShown } from '@/lib/rebuild-guards'
 import { startupStep } from '@/lib/startup-step'
 import { likeClash } from '@/lib/named-food-clash'
@@ -277,7 +277,7 @@ function App() {
    * spread is overwritten (or cleared) from the facts on the next pass. With
    * no kit rows `profileWithKit` returns the very object it was given.
    */
-  const [storedProfile, setProfile] = useState<UserProfile | null>(() => boot?.profile ?? null)
+  const [storedProfile, setProfile] = useState<UserProfile | null>(() => (boot?.profile ? healthOnOpening(boot.profile) : null))
   const profile = useMemo(
     () => (storedProfile ? profileWithKit(storedProfile, compileKitStatements(memoryFacts)) : null),
     [storedProfile, memoryFacts],
@@ -1228,16 +1228,23 @@ function App() {
     window.location.hash = tabHash('dashboard')
   }, [isRestoring, profile?.id, hash])
 
+  const healthInCopy = useRef<string | null>(null)
   // KEEP THE APP AS IT IS NOW, FOR THE NEXT OPEN (31 Oct 2026, boot-cache.ts). After the start has settled, and
   // again after anything it draws from changes, half a second after the last change.
   useEffect(() => {
     if (isRestoring || !storedProfile?.id) return
-    const t = setTimeout(() => {
+    // A health answer is in the copy at once: closed in the half second after a tick, the app had reopened on his lifting.
+    const healthNow = `${storedProfile.health_symptoms_at}|${storedProfile.gp_cleared_on}|${storedProfile.gp_walks_since}|${gpHoldState(storedProfile)}`
+    const wait = healthInCopy.current === healthNow ? 500 : 0
+    healthInCopy.current = healthNow
+    const keep = () => {
       saveBootSnapshot({
-        profile: storedProfile, facts: memoryFacts, exclusions: exerciseExclusions, macros,
+        profile: healthForCopy(storedProfile), facts: memoryFacts, exclusions: exerciseExclusions, macros,
         latestWeightKg, targetWeightAnchorKg, exercisePlan: storedExercisePlan, mesocycle: storedMesocycle, mesocycleCreatedAt, pools: storedMealPools,
       })
-    }, 500)
+    }
+    if (wait === 0) { keep(); return }
+    const t = setTimeout(keep, wait)
     return () => clearTimeout(t)
   }, [isRestoring, storedProfile, memoryFacts, exerciseExclusions, macros, latestWeightKg, targetWeightAnchorKg, storedExercisePlan, storedMesocycle, mesocycleCreatedAt, storedMealPools])
 
@@ -3828,7 +3835,8 @@ function App() {
   // same labels — only where it renders changed. The remaining messages wait
   // their turn: answering or dismissing the first reveals the next.
   const homeNudge = useMemo<TrainerNudgeProps | null>(() => {
-    const msg = adaptationMessages[0]
+    // On easy walks nothing about his lifts is offered: "start heavier" from before the tick waits with them (gp-hold.ts).
+    const msg = adaptationMessages.find(m => !!m.goalId || !(profile && onEasyWalks(profile)))
     if (!msg) return null
     if (msg.loadSuggestionId) {
       const id = msg.loadSuggestionId
@@ -3852,11 +3860,11 @@ function App() {
       label: 'Dismiss', secondary: true,
       onClick: () => {
         if (msg.goalId) dismissGoalProximity(msg.goalId)
-        setAdaptationMessages(prev => prev.filter((_, idx) => idx !== 0))
+        setAdaptationMessages(prev => prev.filter(m => m !== msg))
       },
     }] }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [adaptationMessages, loadSuggestionBusy])
+  }, [adaptationMessages, loadSuggestionBusy, profile])
 
   const handleReset = async () => {
     setNewPlanResetting(true)
@@ -4747,7 +4755,7 @@ function App() {
               dataVersion={coachDataVersion}
               onOpenExercise={() => { window.location.hash = tabHash('exercise') }}
               revealSpeed={revealSpeed}
-              pendingLoadSuggestions={adaptationMessages.filter(m => m.loadSuggestionId).map(m => m.text)}
+              pendingLoadSuggestions={adaptationMessages.filter(m => m.loadSuggestionId && !onEasyWalks(profile)).map(m => m.text)}
               onAttentionChange={setChatAttention}
               chatVisible={activeTab === 'chat'}
               headerStatus={activeTab === 'chat' ? <OfflineStatusIndicator /> : null}

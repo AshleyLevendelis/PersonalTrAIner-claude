@@ -15,7 +15,7 @@
 // something may have changed, and the facts are worked out again only when what they are made of did. A turn that finds
 // nothing new, every ten minutes, asks only what was said and whether they wrote.
 // ---------------------------------------------------------------------------
-import { waitsForGp } from './gp-hold'
+import { onEasyWalks } from './gp-hold'
 import { isOwnNumber } from './circuit-sets'
 import { supabase } from './supabase'
 import {
@@ -408,7 +408,7 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
   }
   const { after } = facts3
   // Waiting for a GP (gp-hold.ts): the facts sent ahead for the server hold nothing about a session, a lift or the plan either.
-  const gpHeld = waitsForGp(input.profile)
+  const gpHeld = onEasyWalks(input.profile)
   const findings = [...facts3.before, ...after, ...facts3.other].filter(f => !gpHeld || mayGoWhileHeld(f))
 
   // ---- sent ahead, so the server can speak when the app is shut ----------------------

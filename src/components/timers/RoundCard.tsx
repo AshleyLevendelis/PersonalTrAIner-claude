@@ -371,7 +371,7 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
           </Button>
         ) : (
           <>
-            <button
+            {timers.resumeRefused && phase !== 'done' ? <p role="status" className="flex-1 text-[0.8125rem]" data-testid="round-held">{timers.resumeRefused}</p> : <button
               type="button"
               data-round-card-primary
               onClick={onPrimary}
@@ -379,7 +379,7 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
               style={{ height: 44, borderRadius: 12, border: 0, background: phaseColour, color: ink, fontSize: '0.9375rem' }}
             >
               {primaryLabel}
-            </button>
+            </button>}
             {canEndEarly && (
               <button
                 type="button"

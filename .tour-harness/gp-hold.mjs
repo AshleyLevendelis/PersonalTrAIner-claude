@@ -6,6 +6,8 @@
 //   4. the columns not there yet: the hold stands, he is told it did not save, and it still stands after a reload;
 //   3b. "Leave it as it is" goes on offering; the clearance shows its day and an Undo that puts the hold back;
 //   7. the other roads: his own saved workout, Home, the day menu, and a session already running when he ticks;
+//   8. a missed session moved onto today; 9. another phone ticks while a session runs here; 10. the walking plan's save fails,
+//      and walks last until his yes whatever is stored; 11. the tour; 12. a round the coach gave him, stopped;
 //   5. an answer that cannot be read: walks, said so, and the stored plan is not written over.
 // One exit, at the bottom.
 // ---------------------------------------------------------------------------
@@ -145,7 +147,7 @@ check('3d. his yes builds the training plan', back)
 check('3e. the message has gone', !(await has('[data-testid="gp-hold"]')))
 
 console.log('4. The columns not there yet')
-await fresh(); await open('#/tab/exercise', `window.__missingColumns = ['health_symptoms', 'health_symptoms_on', 'health_symptoms_at', 'gp_cleared_on', 'current_training', 'current_training_at']`)
+await fresh(); await open('#/tab/exercise', `window.__missingColumns = ['health_symptoms', 'health_symptoms_on', 'health_symptoms_at', 'gp_cleared_on', 'gp_walks_since', 'current_training', 'current_training_at']`)
 await profile(); await healthSheet(); await tap('[data-symptom="dizzy"]'); await wait(300); await tap('[data-testid="hs-save"]')
 await until(async () => work(await plan()) === 0, 20000)
 check('4a. the plan is held all the same', work(await plan()) === 0, work(await plan()))
@@ -172,6 +174,7 @@ check('7c. ticked mid-workout: no Continue on Home', !/Continue session|Finish s
 await open(); check('7d. ...and none on Exercise', !/Continue session|Finish session|Start session|Finish workout/.test(await text()))
 const dayMenu = async () => { await tap('[aria-label="More options"]'); await wait(600); await tap('[data-testid="what-happened-item"]'); await wait(1000); return ev(`[...document.querySelectorAll('[data-verb]')].map(b => b.getAttribute('data-verb'))`) }
 await fresh(); await open(); await lifting(); await wait(400); await open()
+await ev(`(() => { const p = window.__fakeDb.fitness_profiles[0]; p.training_days = p.training_days.map(d => ({ ...d, available: d.available || d.day === 'Wednesday' })); localStorage.removeItem('fitplan_boot_v1') })()`); await wait(300); await open()
 const free = await dayMenu()
 check('7e0. the detector: unheld, the day menu offers a different kind of session', free?.includes('kind'), free)
 await hold(); await wait(300); await open(); const verbs = await dayMenu()
@@ -190,8 +193,74 @@ await tap('[data-testid="own-start"]'); await wait(700)
 if (await has('[data-testid="own-choose-plan-go"]')) await tap('[data-testid="own-choose-plan-go"]')
 await wait(900)
 check('7i. "Start a workout" does not open his saved lifting', (await setOf()) === 0 && !/Barbell Squats/.test(await dialogText()) && !(await ev(`Object.entries(localStorage).some(([k, v]) => /own_workouts/.test(k) && /Barbell Squats/.test(v))`)))
-check('7j. ...and says why', await has('[data-testid="own-gp-hold"]') || await has('[data-testid="own-plan-stop"]'), (await text()).slice(-400))
+check('7j. ...greyed, with the reason once in the chooser', (await ev(`document.querySelectorAll('[data-testid="own-gp-hold"]').length`)) === 1 && (await ev(`document.querySelector('[data-testid="own-choose-plan-go"]')?.disabled && document.querySelector('[data-testid="own-choose-empty"]')?.disabled`)) === true && !(await has('[data-testid="own-plan-stop"]')), (await text()).slice(-400))
 await keep('own-workout-held')
+
+console.log('8. A missed session moved onto today')
+const press = async (re, scope = 'document') => { const ok = await ev(`(() => { document.querySelectorAll('[data-pr]').forEach(n => n.removeAttribute('data-pr')); const b = [...${scope}.querySelectorAll('button')].filter(b => b.offsetParent).find(b => ${re}.test((b.getAttribute('aria-label') || b.innerText || '').trim())); if (b) b.setAttribute('data-pr', '1'); return !!b })()`); if (ok) await tap('[data-pr]'); await wait(900); return ok }
+const active = async () => (await ev(`(document.querySelector('[role="tabpanel"][data-state="active"]')?.innerText ?? '').replace(/\\s+/g, ' ')`)) ?? ''
+const freeDay = () => ev(`(() => { const w = window.__fakeDb.mesocycle_weeks.find(w => w.week_number === 2); w.days = w.days.filter(d => d.day !== 'Wednesday'); w.days.find(d => d.day === 'Monday').focus = 'MonPush' })()`)
+const moved = () => ev(`(() => { const s = window.__fakeDb.workout_sessions; let r = s.find(x => x.date === '2026-09-14'); if (!r) { r = { id: 'mv', profile_id: '${PID}', user_id: s[0]?.user_id ?? window.__fakeDb.fitness_profiles[0].user_id, date: '2026-09-14' }; s.push(r) } r.moved_to_date = '${DAY}' })()`)
+await fresh(); await open(); await lifting(); await freeDay(); await moved(); await wait(400); await open()
+check('8a. the detector: unheld, Monday\'s session is today\'s, with sets', /MonPush/.test(await active()) && (await setOf()) > 0, (await active()).slice(0, 300))
+await hold(); await wait(300); await open()
+check('8b. held, today is a walk: no lift, no set, no Start', !/MonPush|Barbell Bench Press|Start session/.test(await active()) && (await setOf()) === 0 && /Walk/.test(await active()), (await active()).slice(0, 400))
+await keep('moved-session-held')
+await open('#/tab/dashboard'); check('8c. nor on Home', !/MonPush|Start session/.test(await active()), (await active()).slice(0, 300))
+await fresh(); await open(); await lifting(); await freeDay(); await wait(300); await open(); await press('/^Show the 7 days before/'); await press('/^Monday: missed/')
+check('8d. the detector: unheld, a missed Monday can be done today', /Do it today/.test(await active()), (await active()).slice(0, 500))
+await hold(); await wait(300); await open(); await press('/^Show the 7 days before/'); await press('/^Monday: missed/')
+check('8e. held, it cannot, and says why', /MonPush didn't happen/.test(await active()) && !/Do it today/.test(await active()) && /I'll start you with easy walks/.test(await active()), (await active()).slice(0, 600))
+await keep('missed-day-held')
+
+console.log('9. Another phone ticks while a session is running here')
+const minuteOn = () => ev(`(() => { const n = Date.now.bind(Date); Date.now = () => n() + 61000 })()`), front = async () => { await minuteOn(); await ev(`window.dispatchEvent(new Event('focus'))`); await wait(4500) }
+await fresh(); await open(); await lifting(); await wait(400); await open(); await press('/^Start session$/'); await wait(600)
+await ev(`(() => { const i = [...document.querySelectorAll('[role="tabpanel"][data-state="active"] input')].find(i => /weight/i.test(i.getAttribute('aria-label') || '')); i?.scrollIntoView({ block: 'center' }); i?.focus() })()`)
+await send('Input.insertText', { text: '60' }); await wait(200); await press('/^Save set 1/'); await wait(1200)
+const kept9 = () => ev(`(window.__fakeDb.exercise_set_logs ?? []).filter(l => l.exercise_name === 'Barbell Bench Press' && l.weight_kg === 60).length`)
+check('9a. the detector: a set in, and the session running', (await kept9()) === 1 && /Finish/.test(await text()), await kept9())
+const tickThere = () => ev(`Object.assign(window.__fakeDb.fitness_profiles[0], { health_symptoms: ['dizzy'], health_symptoms_on: '${DAY}', health_symptoms_at: '2026-12-27T10:00:00.000Z', gp_cleared_on: null, gp_walks_since: '${DAY}' })`)
+await tickThere(); await ev(`window.__failRead = t => t === 'fitness_profiles'`); await front()
+check('9b. a read that fails changes nothing', !(await has('[data-testid="gp-hold"]')) && (await setOf()) > 0)
+await ev(`window.__failRead = undefined`); await front(); await until(() => has('[data-testid="gp-hold"]'), 8000); await wait(1500)
+check('9c. back at the front, the hold is on', await has('[data-testid="gp-hold"]') && /Dizzy spells/.test(await text()))
+check('9d. ...the session is closed with the set he did, and no row to tick', (await kept9()) === 1 && (await setOf()) === 0 && await has('[data-testid="held-done"]') && !/Continue session|Finish session|Start session|Log set/.test(await active()), (await active()).slice(0, 500))
+await ev(`document.querySelector('[data-testid="held-done"]')?.scrollIntoView({ block: 'center' })`); await wait(300); await keep('closed-by-another-phone')
+
+console.log('10. The save that makes the plan walks fails; walks last until his yes')
+await fresh(); await open(); await ev(`window.__failWrite = t => t === 'mesocycle_weeks'`)
+await profile(); await healthSheet(); await tap('[data-symptom="chest_pain"]'); await wait(300); await tap('[data-testid="hs-save"]'); await wait(6000)
+check('10a. the detector: the stored plan still holds training', work(await plan()) > 10, work(await plan()))
+await ev(`window.__failWrite = undefined`); await open(); await until(async () => work(await plan()) === 0, 15000)
+check('10b. opened again, it is saved as walks', work(await plan()) === 0, work(await plan()))
+await lifting(); await wait(400); await open(); await tap('[data-testid="gp-clear"]'); await wait(400); await tap('[data-testid="gp-clear-yes"]'); await wait(2500); await dialogTap('/^leave/i'); await wait(600)
+await lifting(); await wait(400); await open()
+check('10c. cleared and left, with lifting in the stored weeks, he is still shown walks', !/Barbell Bench Press|Start session/.test(await active()) && await has('[data-testid="gp-build-line"]') && !!(await row())?.gp_walks_since, (await active()).slice(0, 400))
+await tap('[data-testid="gp-build"]'); await wait(1500); await dialogTap('/rebuild|build|start/i'); await until(async () => (await row())?.gp_walks_since == null, 25000); await wait(1500); await open()
+check('10d. his yes is kept, and the training is back', (await row())?.gp_walks_since == null && !(await has('[data-testid="gp-build-line"]')) && work((await plan())?.filter(w => w.w > 2)) > 10, (await row())?.gp_walks_since)
+
+console.log('11. The tour, held')
+await fresh(); await open(); await lifting(); await hold(); await wait(300); await open(); await profile(); await press('/^Replay the tour/'); await wait(1500)
+const stops = []; let rows11 = 0
+for (let i = 0; i < 30; i++) { const k = await ev(`document.querySelector('[data-tour-step]')?.getAttribute('data-tour-step') ?? null`); if (!k) break; stops.push(k); rows11 += await setOf(); if (!(await tap('[data-tour-next]'))) { await ev(`document.querySelector('[data-tour-nav], [data-tour="navNutrition"]')?.click()`) } await wait(650); if ((await ev(`document.querySelector('[data-tour-step]')?.getAttribute('data-tour-step') ?? null`)) === k) { const tab = { meals: 'nutrition', nutrition: 'nutrition', exercise: 'exercise', tools: 'tools', coach: 'chat', chat: 'chat' }[k]; if (tab) { await ev(`window.location.hash = '#/tab/${tab}'`); await wait(900) } else break } }
+check('11a. it walks past Exercise, and no stop about a lift is on it', stops.includes('exercise') && stops.includes('tools') && !stops.some(k => ['set', 'effort', 'exmenu', 'about-howto', 'about-muscles', 'about-history'].includes(k)), stops)
+check('11b. no set row is ever put up', rows11 === 0, rows11)
+
+console.log('12. A round the coach gave him, stopped when he ticked')
+await fresh(); await open(); await hold(); await wait(200)
+await ev(`localStorage.setItem('fitplan_timers_v1:${PID}', JSON.stringify({ mode: 'round', accumulatedMs: 30000, startedAtIso: null, running: false, laps: [], currentRound: 1, currentPhase: 'work', selectedRoundConfig: null, roundConfig: { rounds: 4, workSeconds: 180, restSeconds: 60, leadInSeconds: 10, prescribed: true } }))`)
+await open('#/tab/tools'); await wait(600)
+check('12a. no Resume, and it says why', await has('[data-testid="round-held"]') && !/\bResume\b/.test(await active()), (await active()).slice(0, 300))
+check('12b. the program\'s row says walks', /Easy walks/.test(await active()) && !/Hypertrophy|Strength|Adaptation/.test(await active()))
+await open(); check('12c. a rest day suggests a walk, not a ride or a swim', !/Cycle 30|Swim 30/.test(await active()))
+
+console.log('13. Ticked with no signal, closed at once, opened with no signal')
+await fresh(); await open(); await lifting(); await wait(400); await open(); await wait(1200)
+await profile(); await healthSheet(); await ev(`window.__failWrite = () => true; window.__failRead = () => true`); await tap('[data-symptom="chest_pain"]'); await wait(200)
+await ev(`document.querySelector('[data-testid="hs-save"]').click()`)
+await open('#/tab/exercise', 'window.__failRead = () => true; window.__failWrite = () => true')
+check('13a. the hold is on, and nothing to lift', await has('[data-testid="gp-hold"]') && (await setOf()) === 0 && !/Start session/.test(await active()), (await active()).slice(0, 400))
 
 console.log('5. An answer that cannot be read')
 await fresh(); await open()

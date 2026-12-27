@@ -468,7 +468,8 @@ export function TodayPanel({
     // (H21) — the finisher, anything unplanned, and anything still waiting on
     // this phone. It never rejects, so a dead connection cannot stop the card.
     const cardio = (await readCardioLogsForDate(profileId!, today)).rows.map(cardioLine)
-    const card = { summary, prs, progressions, cardio }
+    // (Nothing about a next time while he is on easy walks: gp-hold.ts.)
+    const card = { summary, prs, progressions: profile && onEasyWalks(profile) ? [] : progressions, cardio }
     setSummaryData(card)
     if (profileId) saveSessionSummary(profileId, today, card)
     setSummaryOpen(true)
@@ -576,10 +577,11 @@ export function TodayPanel({
   // "1/18 planned sets". Its counts and volume are read again from the sets as they stand; only once the day's sets
   // are known, so a card opened before they load shows what was saved and never a zero.
   const shownSummary = useMemo(() => {
+    if (profile && onEasyWalks(profile) && summaryData?.progressions.length) return { ...summaryData, progressions: [] }
     if (!summaryData || !workout || !setsKnown) return summaryData
     const { planned, prep } = summaryRowsOf(workout)
     return { ...summaryData, summary: summaryAsItStands(summaryData.summary, logs, planned, prep) }
-  }, [summaryData, workout, logs, setsKnown])
+  }, [summaryData, workout, logs, setsKnown, profile])
   // COMPUTED HERE, NEVER STORED (the tightness answer, see handleTightness). The
   // plan's warm-up is untouched; these exist for as long as today's answer does.
   // Injuries still veto a drill, and a drill the warm-up ALREADY holds is never
@@ -2720,7 +2722,7 @@ export function TodayPanel({
               exercise" only where an edit can be saved (the gate onRemove and
               onMove use). */}
           <div className="flex flex-col items-center gap-0.5 pt-2" data-testid="session-foot-actions">
-            {profileId && mesocycle && (
+            {profileId && mesocycle && !ownHeld && (
               <button
                 type="button"
                 data-testid="add-exercise"
