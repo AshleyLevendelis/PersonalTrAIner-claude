@@ -464,6 +464,13 @@ async function main() {
   check('the health answers come only from taps on that card: not the setup coach, not a typed label, not a word said elsewhere', /CARD_ONLY_SLOTS\.includes\(key\)/.test(setup) && /CARD_ONLY_SLOTS\.includes\(pendingDef\.key\)/.test(setup) && /CARD_ONLY_SLOTS\.includes\(def\.key\) \|\|\s*!isSlotApplicable/.test(setup))
   check('the setup coach is told it was answered, never what he ticked', /def\.key === 'healthSymptoms' \? "answered on the app's card"/.test(setup) && /content: m\.forCoach \?\? m\.content/.test(setup) && /message: forCoach \?\? trimmed/.test(setup))
   check('his own workouts never go to the watch while he waits', /isPhoneApp\(\) && profileId && !ownHeld \? ownPlans/.test(code('src/components/exercise/TodayPanel.tsx')) && /!peekDay && !ownHeld/.test(code('src/components/exercise/TodayPanel.tsx')))
+  // FROM SETUP'S ANSWERS TO THE DATABASE: the profile they make, and the row that is inserted.
+  const { assembleProfile, initialSlotValues } = await import('../src/lib/onboarding-slots')
+  const answered = (healthSymptoms: string[], currentTraining: string | null) => assembleProfile({ ...initialSlotValues(), displayName: 'Sam', age: '34', gender: 'male', heightCm: 180, weightKg: 82, fitnessGoal: 'hypertrophy', trainingExperience: 'intermediate',
+    equipment: 'full_gym', trainingDays: ['Mon', 'Thu'], injuries: [], dietaryPreferences: [], trainingStyle: 'hybrid', sessionDuration: '45-60', recoveryCapacity: 'high', mealsPerDay: 3, healthSymptoms, currentTraining } as any)
+  const ticked = answered(['chest_pain'], 'none')
+  check('the profile setup makes holds the sign, its day and moment, and how often he trains', G.waitsForGp(ticked) && ticked.health_symptoms!.join() === 'chest_pain' && !!ticked.health_symptoms_on && !!ticked.health_symptoms_at && ticked.current_training === 'none' && G.gpHoldState(answered(['none'], null)) === 'clear' && G.gpHoldState(answered([], null)) === 'not_asked', ticked)
+  check('...and the sign-up insert writes every one of them', S.HEALTH_SCREEN_COLUMNS.every(c => c === 'gp_cleared_on' ? /\n\s+gp_cleared_on: null,/.test(app) : new RegExp(`\\n\\s+${c}: enrichedProfile\\.${c} \\?\\? null,`).test(app)))
   const sql = readFileSync('supabase/migrations/20261227120000_setup_health_screen.sql', 'utf8')
   check('the migration only adds, and names every column the app writes', S.HEALTH_SCREEN_COLUMNS.every(c => new RegExp(`add column if not exists ${c} `).test(sql)) && !/drop|delete|truncate|alter column/i.test(sql.replace(/--.*$/gm, '')))
 }

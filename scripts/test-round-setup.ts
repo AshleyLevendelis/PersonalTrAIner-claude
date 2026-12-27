@@ -80,7 +80,7 @@ console.log('\n4. Start says the countdown it runs')
   check('"Start · 10s countdown", and "Start now" when off', startLabel(10) === 'Start · 10s countdown' && startLabel(0) === 'Start now')
   const sheet = code('src/components/timers/RoundTimerSheet.tsx')
   check('the button\'s words and the run read the same setting',
-    /startLabel\(prefs\.countdownSeconds\)/.test(sheet) && /timers\.startRound\(\{ \.\.\.config, leadInSeconds: prefs\.countdownSeconds \}\)/.test(sheet))
+    /startLabel\(prefs\.countdownSeconds\)/.test(sheet) && /timers\.startRound\(\{ \.\.\.config, leadInSeconds: prefs\.countdownSeconds \}, 'his'\)/.test(sheet))
   check('full screen opens only on Start, and only when the switch is on',
     /if \(prefs\.openFullScreenOnStart\) timers\.setRoundFullScreen\(true\)/.test(sheet) && (sheet.match(/setRoundFullScreen\(/g) ?? []).length === 1)
   check('Buzz is offered only where the phone can vibrate', /\{canVibrate\(\) && optionChip\('buzz'/.test(sheet))
