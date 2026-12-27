@@ -32,6 +32,8 @@ await wait(900)
 const labels = await ev(`[...document.querySelectorAll('[data-exercise-name="Single-Arm Lat Pulldown"] input')].map(i => i.getAttribute('aria-label'))`)
 check('[2] a working row\'s weight box is "<lift> set 1 weight in kg"', (labels ?? []).includes('Single-Arm Lat Pulldown set 1 weight in kg'), labels)
 check('[2] ...and its reps box "<lift> set 1 reps"', (labels ?? []).includes('Single-Arm Lat Pulldown set 1 reps'), labels)
-check('[2] every box on the card is named (4 boxes, none unnamed)', (labels ?? []).length === 4 && (labels ?? []).every(Boolean), labels)
+// Two boxes a set, however many sets the plan gives it (it was pinned to two sets until 27 Dec 2026).
+const wanted = Array.from({ length: Math.max(2, (labels ?? []).length / 2) }, (_, i) => [`Single-Arm Lat Pulldown set ${i + 1} weight in kg`, `Single-Arm Lat Pulldown set ${i + 1} reps`]).flat()
+check('[2] every box on the card is named, two a set', JSON.stringify(labels) === JSON.stringify(wanted), labels)
 
 await finish('verify:qa-walk-q4: the first-session refusal and the set row speak in his terms')

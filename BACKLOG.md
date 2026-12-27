@@ -75,6 +75,11 @@ Newest first. One line each.
       Two low-recovery people lose their overhead press in a later block (w20, w94). `test:quality` and the full sweep are the lead's.
   - **NOT covered**: a swap or a ban for the block. More than small: the settle would change other exercises' sets, so the card, its trial and its Undo must all say so; a swap keeps the movement, so the count is
     nearly the same. Also a rear-delt fly counts for no big muscle; the log moving sets (step 2); running plans; the shortfall sentence is on no screen.
+  - **The full sweep, 27 Dec 2026 (951 checks)**: two browser checks were bound to the old example plan and were re-anchored, no app
+    change: `verify:qa-walk-q4` counted four boxes (now two a set, however many sets), `verify:pregnancy-audit` looked for a face-down row
+    in a gym plan that no longer holds one (now a no-kit plan, chosen as input). OPEN, first on the next list: after a due date change a few
+    late-pregnancy weights still rise a step at a block edge (older than this work); an ease-off that takes sets off does not say so
+    (wording is Ashley's); a ban, remove or swap can leave a day one set over the cap.
 
 - [x] **VERSION 9 REACHES SAVED PLANS ON ITS OWN (26 DEC 2026).** Under his 21 Dec ruling "Apply
   safety fixes silently". HIS sentence, approved 27 Dec 2026 ("Yes, use that sentence for the weight fix"): "Your hack squat, belt squat, good morning and weight-belt weights were made lighter to keep you safe.", naming only the
