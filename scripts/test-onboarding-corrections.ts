@@ -107,8 +107,8 @@ console.log('\n2. A corrected question gets its buttons back — and nothing els
     /const cardKey = chooseCard\(\{/.test(src) && /host\.slotCard = cardKey/.test(src))
   check('the older copy of a moved card stops rendering, and stays in the record',
     /\? \{ \.\.\.m, slotCardSuperseded: true \}/.test(src)
-    && (src.match(/msg\.slotCard && !msg\.slotCardSuperseded &&/g) ?? []).length === 2,
-    (src.match(/msg\.slotCard && !msg\.slotCardSuperseded &&/g) ?? []).length)
+    && (src.match(/\{(?:msg\.slotCard|isHealthScreenSlot\(msg\.slotCard\)) &&[^\n]*!msg\.slotCardSuperseded &&/g) ?? []).length === 3,
+    (src.match(/!msg\.slotCardSuperseded &&/g) ?? []).length)
 }
 
 console.log('\n3. The turn is judged once it has finished happening')

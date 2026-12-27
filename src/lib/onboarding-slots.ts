@@ -1269,7 +1269,8 @@ export function multiNextLabel(picked: number, required: boolean, secondBoxAnswe
  * where to type.
  */
 export function editPromptFor(def: SlotDef): string {
-  return `Sure — let's change that. ${def.question}` + (def.control === 'text' ? ' Type it in below.' : '')
+  // (The health screen's title is not a question; its first one is.)
+  return `Sure — let's change that. ${def.key === 'healthSymptoms' ? 'Do you ever get any of these?' : def.question}` + (def.control === 'text' ? ' Type it in below.' : '')
 }
 
 /**
