@@ -216,19 +216,19 @@ void (async () => {
     const day = { ...plan0.days[0], exercises: [row('Barbell Bench Press', { reps: '3-5', intensity: 'RPE 8-9', prescription_type: 'reps' }), row("Farmer's Walk", { reps: '50m', intensity: 'RPE 8-9', prescription_type: 'distance_load' as any }), row('Plank', { reps: '40-55s', intensity: 'RPE 8-9', prescription_type: 'time' as any })],
       recommendedCardio: { activity: 'HIIT Metabolic Circuit — 8 rounds of 30s max effort / 30s rest', duration: 25, targetRpe: 8, timing: 'post_session' as const, reason: 'x' }, plannedActivity: { activity: 'Tempo run', duration: 30, targetRpe: 7 } as any }
     const week = { ...plan0, days: [day] }
-    const out = (await quiet(() => healthDoseOnWeek(week, () => true, p, true, null))).days[0]
+    const out = (await quiet(() => healthDoseOnWeek(week, () => true, p, true, null, []))).days[0]
     check('a lift under six reps comes back at six or more', parseInt(out.exercises[0].reps) >= 6, out.exercises[0].reps)
     check('a carry and a hold keep their distance and seconds and come down to effort 8', out.exercises[1].reps === '50m' && out.exercises[2].reps === '40-55s' && out.exercises.every(e => !/9/.test(e.intensity ?? '')), out.exercises.map(e => `${e.reps} ${e.intensity}`))
     check('before a base its hard rounds and its tempo run are easy, for the same minutes', (out.recommendedCardio?.targetRpe ?? 9) <= 5 && out.recommendedCardio?.duration === 25 && (out.plannedActivity?.targetRpe ?? 9) <= 5 && out.plannedActivity?.duration === 30, [out.recommendedCardio, out.plannedActivity])
-    const based = (await quiet(() => healthDoseOnWeek(week, () => true, { ...p, training_base_weeks: 4 }, true, null))).days[0]
+    const based = (await quiet(() => healthDoseOnWeek(week, () => true, { ...p, training_base_weeks: 4 }, true, null, []))).days[0]
     check('with a base they stay hard, at effort 7 and in effort words', based.recommendedCardio?.targetRpe === 7 && !/max effort/i.test(based.recommendedCardio.activity) && based.plannedActivity?.targetRpe === 7, based.recommendedCardio)
-    check('without a tick nothing changes, the same week handed back', (await quiet(() => healthDoseOnWeek(week, () => true, { ...p, health_conditions: [] }, true, null))) === week)
-    check('a day the road may not write is left alone', (await quiet(() => healthDoseOnWeek(week, () => false, p, true, null))) === week)
-    const two = await quiet(() => healthDoseOnWeek({ ...week, days: [day, { ...day, day: 'Shut' }] } as MesocycleWeek, d => d !== 'Shut', p, true, null))
+    check('without a tick nothing changes, the same week handed back', (await quiet(() => healthDoseOnWeek(week, () => true, { ...p, health_conditions: [] }, true, null, []))) === week)
+    check('a day the road may not write is left alone', (await quiet(() => healthDoseOnWeek(week, () => false, p, true, null, []))) === week)
+    const two = await quiet(() => healthDoseOnWeek({ ...week, days: [day, { ...day, day: 'Shut' }] } as MesocycleWeek, d => d !== 'Shut', p, true, null, []))
     check('...and beside a day it may write, only that one is written', two.days[0].exercises[0].reps !== '3-5' && JSON.stringify(two.days[1]) === JSON.stringify({ ...day, day: 'Shut' }))
     // THE SAME LIFT KEEPS ITS WEIGHT AT ITS NEW REPS: priced as a stranger's, a bench the plan had at 40 kg came back at 50.
     const heavy = { ...week, days: [{ ...day, exercises: [{ ...day.exercises[0], suggested_load_kg: 40 }] }] }
-    const kg = (await quiet(() => healthDoseOnWeek(heavy, () => true, p, true, null))).days[0].exercises[0].suggested_load_kg ?? 0
+    const kg = (await quiet(() => healthDoseOnWeek(heavy, () => true, p, true, null, []))).days[0].exercises[0].suggested_load_kg ?? 0
     check(`a 40 kg triple comes back lighter at six or more reps, and no lighter than the reps ask (${kg} kg)`, kg >= 30 && kg < 40, kg)
   }
 

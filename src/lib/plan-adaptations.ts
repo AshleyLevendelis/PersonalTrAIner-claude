@@ -305,7 +305,7 @@ async function substituteSlots(
     // warm-up it builds respects the area being eased off.
     let settled: MesocycleWeek = { ...week, days }
     for (const dayName of changedDays) settled = settleWeek(settled, dayName, candidateProfile, { mayChange: name => changedDays.includes(name) }).week
-    settled = await healthDoseOnWeek(settled, d => changedDays.includes(d), profile, calibrates(mesocycle), hold)
+    settled = await healthDoseOnWeek(settled, d => changedDays.includes(d), profile, calibrates(mesocycle), hold, mesocycle)
     // ...and its week-level passes are not allowed to reach a day this change
     // was not aimed at: a trained day, or one outside the window.
     const result = keepDays({ ...week, days }, settled, name => changedDays.includes(name))
@@ -875,7 +875,7 @@ export async function rebuildAgainstProfile(
       const { stopsOnKeptDays } = await import('./keep-his-lifts')
       const stopped = await stopsOnKeptDays(w, keptOpen, weekProfile, mesocycle, { exclusions, planCreatedAt: context.calendar.planCreatedAt }, calibrates(mesocycle))
       // ...and at the dose a health tick allows (25 Dec 2026): a moved session kept its 3 x 3-4 at effort 8-9.
-      return healthDoseOnWeek(stopped, keptOpen, weekProfile, calibrates(mesocycle), hold)
+      return healthDoseOnWeek(stopped, keptOpen, weekProfile, calibrates(mesocycle), hold, mesocycle)
     }
     if (!dayNames.some(mayChange)) return stops(original)
     const identity = {

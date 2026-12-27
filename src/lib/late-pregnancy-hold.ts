@@ -3,6 +3,7 @@ import { isPregnant, lateExerciseSwapsApply, lateInPregnancy } from './health-co
 import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import { getActiveMesocycleWeek } from './calculations'
 import { planWeekStartDate } from './plan-week'
+import { planDayDate } from './plan-guard'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import { settleFormatsAndJumps } from './workout-types'
@@ -226,6 +227,17 @@ export function helpHolds(profile: Parameters<typeof lateExerciseSwapsApply>[0],
 export function planWeekIsLate(profile: UserProfile, planStart: string | null | undefined, weekNumber: number): boolean {
   const date = planWeekStartDate(planStart, weekNumber)
   return date != null && lateInPregnancy(profile, date)
+}
+
+/**
+ * DOES THIS BLOCK TAKE THE LATE-PREGNANCY SWAPS? (27 Dec 2026: one answer for generation and for pregnancyBans.) Judged by the block's
+ * LAST TRAINING DAY: generation asked the Monday of its last week, so a block that reached 28 weeks on the Wednesday was
+ * written with push-ups and split stances every edit road then refused. No date to read, the safe side: yes.
+ */
+export function blockTakesLateSwaps(profile: UserProfile, planStart: string | null | undefined, days: readonly { weekNumber: number; dayName: string }[]): boolean {
+  if (!isPregnant(profile)) return false
+  const dates = days.map(d => planDayDate(planStart ?? undefined, d.weekNumber, d.dayName)).filter((d): d is string => !!d).sort()
+  return dates.length === 0 || lateExerciseSwapsApply(profile, dates[dates.length - 1])
 }
 
 /** Where a road prices a week: the plan's start (its weeks' dates), today, and the plan around it (for the lifted anchor). */

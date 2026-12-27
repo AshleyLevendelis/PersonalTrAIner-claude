@@ -122,10 +122,10 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
   const read = () => ledgers.map(l => BIG_MUSCLES.map(m => l[m]))
   /** Tries a change; undone unless the whole week stays as balanced as it was and `ok` agrees. */
   let settledShape = uneven(), settledBalance = outOf()
-  const attempt = (s: [Slot, number][], ok: (before: number[][]) => boolean, balanced = () => () => !worse(outOf(), settledBalance)): boolean => {
+  const attempt = (s: [Slot, number][], ok: (before: number[][]) => boolean, balanced = () => () => !worse(outOf(), settledBalance), anyShape = false): boolean => {
     const before = read(), still = balanced()
     for (const [t, by] of s) put(t, by)
-    if (still() && ok(before) && s.every(([t, by]) => by < 0 || inside(t.day)) && uneven() <= settledShape) { settledShape = uneven(); settledBalance = outOf(); for (const [t, by] of s) { out.changed.add(t.day); out.moves.push(`${by > 0 ? '+' : ''}${by} ${t.name} (${t.day})`) } return true }
+    if (still() && ok(before) && s.every(([t, by]) => by < 0 || inside(t.day)) && (anyShape || uneven() <= settledShape)) { settledShape = uneven(); settledBalance = outOf(); for (const [t, by] of s) { out.changed.add(t.day); out.moves.push(`${by > 0 ? '+' : ''}${by} ${t.name} (${t.day})`) } return true }
     for (const [t, by] of s) put(t, -by)
     return false
   }
@@ -169,6 +169,8 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
   // first: fewer exercises at three sets, never five at two (his 10 Dec "fewer exercises with 3+ sets"; a 90-minute chest day
   // had come out with five presses and flyes at two sets each). Else a set off its accessories, the day that trains it most
   // first; else a whole accessory where the day keeps one other, four exercises and ten sets.
+  // (The second time round a muscle past its ceiling matters more than days of one size: a back at twenty-one sets had stayed because
+  // the week's lighter day would have been four sets under the middle one.)
   for (const strict of [true, false]) {
   /** (Chest and overhead presses pay for the pulling's cut in turn, one at four sets before one at three.) */
   const paid = (p: Slot) => { const i = BIG_MUSCLES.findIndex(x => p.share[x] === 1); return i < 0 ? 0 : first[0][i] - ledgers[0][BIG_MUSCLES[i]] }
@@ -181,6 +183,8 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     // The second time round a muscle may give up more, but only its own exercises pay: twelve chest sets had gone to nine because
     // the shoulders they half train were one set over.
     const neighbours = bystanders((x, w) => near(w, BIG_MUSCLES.indexOf(x))), kept = strict ? neighbours : bystanders((x, w) => (x === m ? band.keep : near(w, BIG_MUSCLES.indexOf(x))))
+    // (...and the pushing beside a pull may give a set more than it would for anything else: the two go together or not at all.)
+    const together = strict ? neighbours : bystanders((x, w) => (x === m ? band.keep : Math.max(band.keep, near(w, BIG_MUSCLES.indexOf(x)) - (x === 'chest' || x === 'shoulders' ? 1.5 : 0))))
     const drop = (others: number, wholeOver: boolean) => rules.setsOnly ? undefined : mine.find(s => {
       if (s.share[m] !== 1 || s.role === 'main' || s.role === 'conditioning' || s.ramp || s.paired || rules.required.has(s.name) || heaviest(s)) return false
       const ds = days(s.day)
@@ -193,11 +197,11 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     if (!gone) {
       // (A trunk day's own sets are beside its conditioning rounds, so eight of them are a day's work.)
       const spareSets = (s: Slot) => daySets(s) > (m === 'core' && ownTrunk(s) ? 6 : 10)
-      if (mine.some(s => canGive(s) && spareSets(s) && attempt([[s, -1]], kept))) continue
+      if (mine.some(s => canGive(s) && spareSets(s) && attempt([[s, -1]], kept, undefined, !strict))) continue
       gone = drop(1, false)
       // A pull the week's pushing needs beside it goes with a press set: a back at 34 sets had stayed because pushing was level with it.
       if (!gone && mine.some(s => PULL.includes(s.entry.movement_pattern) && canGive(s) && daySets(s) > 10
-        && slots.filter(p => PUSH.includes(p.entry.movement_pattern) && p.role !== 'main' && canGive(p) && daySets(p) > 10).sort((a, b) => (a.rows[0].sets > 3 ? 0 : 1) - (b.rows[0].sets > 3 ? 0 : 1) || paid(a) - paid(b)).some(p => attempt([[s, -1], [p, -1]], neighbours)))) continue
+        && slots.filter(p => PUSH.includes(p.entry.movement_pattern) && p.role !== 'main' && canGive(p) && daySets(p) > 10).sort((a, b) => (a.rows[0].sets > 3 ? 0 : 1) - (b.rows[0].sets > 3 ? 0 : 1) || paid(a) - paid(b)).some(p => attempt([[s, -1], [p, -1]], together, undefined, !strict)))) continue
     }
     if (gone) slots = slots.filter(s => s !== gone)
     else stuck.add(m)
@@ -388,8 +392,9 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
   for (const w of weeks) if (w.is_deload) for (const d of w.days) {
     if (!out.changed.has(d.day) || !writable(w, d)) continue
     const here = loading.map(l => dayIn(l, d.day)).filter((x): x is WorkoutDay => !!x)
-    d.exercises = d.exercises.filter(e => e.jump_block || here.some(h => h.exercises.some(o => o.name === e.name)))
-      .map(e => { const sets = here.flatMap(h => h.exercises.filter(o => o.name === e.name).map(o => o.sets)); return sets.length && e.sets > Math.min(...sets) ? { ...e, sets: Math.min(...sets) } : e })
+    // (An edit road takes no exercise off, the lighter week's own included.)
+    d.exercises = d.exercises.filter(e => rules.setsOnly || e.jump_block || here.some(h => h.exercises.some(o => o.name === e.name)))
+      .map(e => { const sets = here.flatMap(h => h.exercises.filter(o => o.name === e.name).map(o => o.sets)); return sets.length && !e.sets_by_person && e.sets > Math.min(...sets) ? { ...e, sets: Math.min(...sets) } : e })
   }
   return out
 }

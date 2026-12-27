@@ -54,7 +54,7 @@ export async function holdHardStops(weeks: MesocycleWeek[], written: DayGuard, o
       if (now && JSON.stringify(now) !== JSON.stringify(d)) continue
       w = settleWeek(w, d.day, weekProfile, { weekBalance: false }).week
     }
-    w = await healthDoseOnWeek(w, open, weekProfile, planCalibrates, latePregnancyHold(o.profile, weeks, o.planCreatedAt))
+    w = await healthDoseOnWeek(w, open, weekProfile, planCalibrates, latePregnancyHold(o.profile, weeks, o.planCreatedAt), weeks)
     out.push(JSON.stringify(w.days) === before ? week : w)
   }
   const isWritten = (weekNumber: number, dayName: string) => weekNumber >= o.liveWeek && written(weekNumber, dayName)

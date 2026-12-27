@@ -184,7 +184,7 @@ export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Pr
   let rebuilt = clearOrphanedSupersetLabels(next)
   for (const r of replaced) rebuilt = withCompoundPlaced(rebuilt, rebuilt.findIndex(e => e.name === r.to), r.from)
   const days = week.days.map(d => (d.day === dayName ? { ...d, exercises: rebuilt } : d))
-  const settled = await healthDoseOnWeek(settleWeek({ ...week, days }, dayName, profile).week, d => d === dayName, profile, calibrates(mesocycle), hold)
+  const settled = await healthDoseOnWeek(settleWeek({ ...week, days }, dayName, profile).week, d => d === dayName, profile, calibrates(mesocycle), hold, mesocycle)
 
   return {
     mesocycle: holdLatePregnancyWeeks(mesocycle.map(w => (w.week_number === weekNumber ? settled : w)), profile, hold,
