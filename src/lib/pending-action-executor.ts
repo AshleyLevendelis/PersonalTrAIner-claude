@@ -1453,7 +1453,8 @@ export async function executeVolumeChange(
         landed.push(`Week ${week.week_number}: ${describeVolumeChange(result, day.day)}`)
         touched = day.day
       }
-      return result.day
+      // (His own choice, marked for the weeks this plan has: a rebuild writes its days afresh, and carries no set count across.)
+      return scope === 'today' || !result.changed ? result.day : { ...result.day, exercises: result.day.exercises.map(e => (e.sets !== day.exercises.find(o => o.name === e.name)?.sets ? { ...e, sets_by_person: true } : e)) }
     })
     // THE SHARED TAIL, 13 Sep 2026. This path changes SET COUNTS and re-ran
     // nothing — while enforceSetHierarchy exists precisely to stop an accessory
@@ -1658,9 +1659,10 @@ export async function executeSessionKindToday(
   const done = confirmSessionKindToday(withRow, payload.offer)
   if (!done.ok) return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'session_kind', error: done.refusal }] } }
   // THE RECEIPT SAYS WHICH (fix 8): an added block is on top of the session, not in place of it.
+  const n = payload.offer.session.length, what = payload.offer.steady && n === 0 ? payload.offer.steady.activity.toLowerCase() : `${n} exercises`
   const landed = [payload.offer.added
-    ? `${payload.dayName}: ${payload.offer.label} block added after the session, ${payload.offer.session.length} exercises, about ${payload.offer.minutes} min`
-    : `${payload.dayName}: ${payload.offer.label} session, ${payload.offer.session.length} exercises, about ${payload.offer.minutes} min`]
+    ? `${payload.dayName}: ${payload.offer.label} block added after the session, ${what}, about ${payload.offer.minutes} min`
+    : `${payload.dayName}: ${payload.offer.label} session, ${what}, about ${payload.offer.minutes} min`]
   const failed: { op: string; error: string }[] = []
   const week = done.mesocycle.find(w => w.week_number === payload.weekNumber)
   try { if (profile.id && week) await saveMesocycleWeek(profile.id, week) }

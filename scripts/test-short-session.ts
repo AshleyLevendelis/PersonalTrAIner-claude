@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 import { readFileSync } from 'node:fs'
 import { trimShortSessionSets, buildSupersetPairs } from '../src/lib/exercise-plan'
-import { DURATION_BUDGET_SECONDS, SESSION_MINIMUM_SECONDS, SESSION_MAXIMUM_SECONDS, STEADY_STATE_SECONDS, estimateDaySeconds } from '../src/lib/session-duration'
+import { DURATION_BUDGET_SECONDS, SESSION_MINIMUM_SECONDS, SESSION_MAXIMUM_SECONDS, STEADY_STATE_SECONDS, estimateDaySeconds, dayLengthParts } from '../src/lib/session-duration'
 import { SESSION_BAND_MINUTES } from '../src/lib/onboarding-capture'
 import { DURATION_OPTIONS } from '../src/lib/onboarding-slots'
 import { scorePlan } from '../src/lib/quality-score'
@@ -29,7 +29,7 @@ ok(/enum: \["20-30", "30-45", "45-60", "60-90", "90\+"\]/.test(coach), "the coac
 ok(/20-30 min: the main lift and two accessories, supersetted/.test(coach), "the coach's scaling rules name 20-30")
 
 console.log('§2 A 20-30 plan, across goals, experience and kit (48 seeded plans)')
-let sessions = 0, over = 0, thin = 0, liftingWithBlock = 0, shortRest = 0, badPair = 0, low = 0, pairs = 0, alternates = 0, minScore = 99
+let sessions = 0, finishers = 0, over = 0, thin = 0, liftingWithBlock = 0, shortRest = 0, badPair = 0, low = 0, pairs = 0, alternates = 0, minScore = 99
 for (const goal of GOALS) for (const exp of EXP) for (const eq of EQUIP) {
   const key = `gate:${goal}:${exp}:${eq}`
   const p = shortProfile({ fitness_goal: goal, training_experience: exp, equipment_access: eq, training_days: daysFor(3) })
@@ -43,7 +43,9 @@ for (const goal of GOALS) for (const exp of EXP) for (const eq of EQUIP) {
       sessions++
       if (estimateDaySeconds(day) > 30 * 60) over++
       if (day.focus !== 'Conditioning & Core' && workingOf(day).length < 3) thin++
-      if (day.recommendedCardio?.timing === 'post_session' && day.focus !== 'Conditioning & Core') liftingWithBlock++
+      // A short finisher counted inside the thirty minutes may close a leg day (25 Dec 2026, hard-days.ts withIntervalsKept); a block
+      // that runs the day past them may not.
+      if (day.recommendedCardio?.timing === 'post_session' && day.focus !== 'Conditioning & Core') { finishers++; if (dayLengthParts(day).workMinutes > 30 || !dayLengthParts(day).workMinutes) liftingWithBlock++ }
       for (const ex of day.exercises) {
         const e = getExerciseEntry(ex.name)
         if (ex.rest === 'alternate') alternates++
@@ -65,7 +67,7 @@ for (const goal of GOALS) for (const exp of EXP) for (const eq of EQUIP) {
 ok(sessions > 1000, `the grid ran (${sessions} loading sessions)`, sessions)
 ok(over / sessions <= 0.01, `no more than 1% of sessions run past 30 minutes (${over} of ${sessions})`, over)
 ok(thin === 0, `every lifting day keeps three exercises (${thin} with fewer)`, thin)
-ok(liftingWithBlock === 0, `no lifting day carries a conditioning block on top (${liftingWithBlock})`, liftingWithBlock)
+ok(liftingWithBlock === 0, `no lifting day carries a conditioning block past the thirty minutes (${liftingWithBlock} of ${finishers} with a short finisher)`, liftingWithBlock)
 ok(shortRest === 0, `no second-tier compound rests 30 seconds or less outside a superset (his 18 Sep report) (${shortRest})`, shortRest)
 ok(pairs > 0 && alternates > 0, `supersets exist and keep alternating through the weeks (${pairs} pairs, ${alternates} alternating rows)`, { pairs, alternates })
 ok(badPair === 0, `no superset holds the main lift (${badPair})`, badPair)

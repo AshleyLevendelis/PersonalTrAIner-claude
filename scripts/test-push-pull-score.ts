@@ -1,3 +1,4 @@
+import { DAY_ONE_VERSIONS } from '../src/lib/first-block'
 import { generateMesocycle, setRandomSource, resetRandomSource, getConstrainedPool } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { scorePlan } from '../src/lib/quality-score'
@@ -134,7 +135,8 @@ console.log('\n[5] the line is ONE press — two is a choice the plan could have
   // BANNED UNTIL THE COUNT IS TRUE, not sliced once: banning presses starves
   // the pattern, and the style floor then re-admits one the first list never
   // held — found by the sanity check below reading 3 where it asked for 2.
-  const pressesIn = (ex: string[]) => getConstrainedPool(profile, ex).filter(e => isPress(e.movement_pattern)).map(e => e.name)
+  // (The plan's own pool, as the rule reads it since 25 Dec 2026: a press held back on day one is one he will do.)
+  const pressesIn = (ex: string[]) => getConstrainedPool(profile, ex, { template: true }).filter(e => isPress(e.movement_pattern) && !DAY_ONE_VERSIONS.has(e.name)).map(e => e.name)
   const leaving = (n: number) => {
     const ex: string[] = []
     for (let guard = 0; guard < 40; guard++) {

@@ -202,8 +202,12 @@ console.log('\n  3. A SET THE LIST CANNOT PLACE')
 const said = await until(() => ev(`document.querySelector('[data-testid="watch-sets-waiting"]')?.innerText ?? null`), v => !!v, 20)
 check('3a. said, never guessed', /From your watch: set 1 of Not On The Plan isn.t on today.s list\./.test(said ?? ''), said)
 check('3b. only that one: the two saved sets are not listed', !!said && !!target && !said.includes(target.name))
+// ONE TAP, ONCE THE PAGE HOLDS STILL (25 Dec 2026): right after a save the card above can still be growing, and on a busy
+// machine the tap landed where Dismiss had been. Still one tap: a Dismiss that needs two must fail here.
+const dismissAt = () => ev(`(() => { const b = [...document.querySelectorAll('[data-testid="watch-sets-waiting"] button')].find(b => /Dismiss/.test(b.textContent)); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top) })()`)
+for (let i = 0, still = 0, was = null; i < 40 && still < 4; i++) { const at = await dismissAt(); still = at && at === was ? still + 1 : 0; was = at; await wait(150) }
 await clickAt(`[...document.querySelectorAll('[data-testid="watch-sets-waiting"] button')].find(b => /Dismiss/.test(b.textContent))`)
-await wait(600)
+await until(() => ev(`!document.querySelector('[data-testid="watch-sets-waiting"]')`), v => v === true, 20)
 check('3c. Dismiss takes it away', !!said && (await ev(`!document.querySelector('[data-testid="watch-sets-waiting"]')`)) === true)
 check('3d. and no more sets were saved by it', after != null && (await heroSets()) === after)
 

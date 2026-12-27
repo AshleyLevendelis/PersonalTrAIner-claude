@@ -39,6 +39,7 @@ import { COOL_DOWN_WHY, type CoolDown } from '@/lib/cool-down'
 export const SEPARATE_SESSION_LABEL = 'Separate session'
 export const SEPARATE_SESSION_HEADING = 'Also today'
 export const SEPARATE_SESSION_NOTE = 'Not part of your lifting time. Do it any time today.'
+const SEPARATE_OPTIONAL_NOTE = 'Extra, if you have the time today. Skipping it misses nothing.'
 
 /** `label` leads the row. "Finisher" unless the caller knows better — the
  *  mobility close-out on a day that already had its cardio says "Optional",
@@ -92,8 +93,8 @@ export function FinishSection({ cardio, mobilityFiller, coolDown }: { cardio?: R
       {separate && (
         <>
           <p className="ds-label-compact" data-testid="separate-heading">{SEPARATE_SESSION_HEADING}</p>
-          <FinisherRow cardio={separate} label={SEPARATE_SESSION_LABEL} testid="separate-session-row" withTimer />
-          <p className="text-xs text-muted-foreground" data-testid="separate-note">{SEPARATE_SESSION_NOTE}</p>
+          <FinisherRow cardio={separate} label={separate.is_filler ? 'Optional' : SEPARATE_SESSION_LABEL} testid="separate-session-row" withTimer />
+          <p className="text-xs text-muted-foreground" data-testid="separate-note">{separate.is_filler ? SEPARATE_OPTIONAL_NOTE : SEPARATE_SESSION_NOTE}</p>
         </>
       )}
     </>

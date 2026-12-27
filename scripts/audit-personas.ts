@@ -13,6 +13,7 @@
 //
 //   npx tsx scripts/audit-personas.ts            (4 shards in parallel, ~6,000 profiles)
 //   AUDIT_N=800 npx tsx scripts/audit-personas.ts (a quick run)
+import { PUSH_LADDER } from '../src/lib/first-block'
 import { spawnSync, spawn } from 'node:child_process'
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs'
 import { generateMesocycle, setRandomSource, getConstrainedPool, getFlaggedJoints, beginnerWorkingSets, OPTIONAL_CARDIO_FOCUS, daysDroppedForRecovery } from '../src/lib/exercise-plan'
@@ -190,7 +191,9 @@ const RULES: Rule[] = [
   { id: 'C21', kind: 'coaching', text: 'no session repeats itself: never the same movement twice (two angles, two implements or two planes of one family are fine)', applies: () => true,
     check: (_p, m) => [...new Set(m.flatMap(w => w.days.flatMap(d => { const xs = d.exercises.filter(e => !isPrimer(e.name)).map(e => entry(e.name)).filter((x): x is NonNullable<typeof x> => !!x && x.movement_pattern !== 'cardio')
       const out: string[] = []; xs.forEach((a, i) => xs.slice(i + 1).forEach(b => { if (getMovementFamily(a) !== getMovementFamily(b)) return
-        if (isGenuineDuplicate(a, b)) out.push(`${d.day}: ${a.name} + ${b.name}`) })); return out })))].slice(0, 3) },
+        // (Two heights of a push-up are two efforts, as a day's second press with no kit always is: a 75-year-old with a BMI of 39
+        // has wall and worktop push-ups for one block, now chair dips are held back from her; 25 Dec 2026.)
+        if (isGenuineDuplicate(a, b) && !([a, b].every(e => (PUSH_LADDER as readonly string[]).includes(e.name)))) out.push(`${d.day}: ${a.name} + ${b.name}`) })); return out })))].slice(0, 3) },
 ]
 
 // ---------------------------------------------------------------------------------------------------------------------

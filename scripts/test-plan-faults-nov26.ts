@@ -23,7 +23,7 @@ import type { MesocycleWeek, WorkoutDay, UserProfile } from '../src/lib/types'
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { parseRuleFrequency, ruleMoves, isLargeRise } from './quality-rule-moves'
+import { parseRuleFrequency, ruleMoves, isLargeRise, isNewRule } from './quality-rule-moves'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
 let failures = 0, ran = 0
@@ -218,11 +218,12 @@ console.log('\n6. The scorer says what was decided')
   check('...and nobody else is let off: an advanced lifter left with one conditioning day fails as before', rulesOf(longAdvanced, stripped).includes('conditioning_frequency_mismatch'))
 
   // (b) A lift already at the lightest its implement goes cannot be "too heavy for the main lift".
-  const landmine = combo('full_gym', ['lower_back'], '90+', 'combat', 'beginner', 'fat_loss', 'moderate', 'tolerate')
+  // (A novice since 25 Dec 2026: a beginner whose estimate is under the bar is no longer given one, test:day-one 2b.)
+  const landmine = combo('full_gym', [], '60-90', 'combat', 'novice', 'fat_loss', 'moderate', 'tolerate')
   const lm = planFor(landmine)
   const day = lm[0].days.find(d => d.exercises.some(e => e.name === 'Landmine Press'))
   const press = day?.exercises.find(e => e.name === 'Landmine Press')
-  check('the fixture binds: a beginner\'s Landmine Press sits at the empty bar', press?.suggested_load_kg === 20, press?.suggested_load_kg)
+  check('the fixture binds: a novice\'s Landmine Press sits at the empty bar', press?.suggested_load_kg === 20, press?.suggested_load_kg)
   check('...and is not scored as outweighing the bench press', !rulesOf(landmine).includes('load_incoherent'))
   const heavier: MesocycleWeek[] = lm.map(w => ({ ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (e.name === 'Landmine Press' ? { ...e, suggested_load_kg: 27.5 } : e)) })) }))
   check('...but the same press ABOVE the bar is', rulesOf(landmine, heavier).includes('load_incoherent'))
@@ -249,9 +250,17 @@ console.log('\n7. The scorer says which rules moved, and a large rise fails')
   check('a big rule moving a little is not (4,061 to 4,300 is under a quarter)', !isLargeRise({ rule: 'x', was: 4061, now: 4300 }))
   check('a small rule doubling is not (40 to 90 is under 100 plans)', !isLargeRise({ rule: 'x', was: 40, now: 90 }))
   check('a fall is never a failure', !isLargeRise({ rule: 'x', was: 1613, now: 93 }))
+  // A RULE WRITTEN SINCE THE REPORT HAS NO BASELINE (27 Dec 2026): the scorer of that day says whether it existed. One it held at 0
+  // plans leaves no line in the report either, and a rise in that one is the very thing this gate is for.
+  const then = "violatedRules.add('known_at_zero'); violatedRules.add('frozen_week')"
+  check('a rule the scorer of that day did not have is new', isNewRule('selection/written_since', was, then))
+  check('...and one it had at no plans at all is not: 0 to 520 still fails', !isNewRule('selection/known_at_zero', was, then) && isLargeRise({ rule: 'selection/known_at_zero', was: 0, now: 520 }))
+  check('...nor one the report counts, whatever the scorer says', !isNewRule('progression/frozen_week', was, 'nothing here'))
+  check('...and with no scorer to ask, every rule is known', !isNewRule('selection/written_since', was, null) && !isNewRule('selection/written_since', was, ''))
   const runner = readFileSync(join(__dirname, 'run-quality-score.ts'), 'utf8').replace(/\/\/.*$/gm, '')
   check('the runner fails on a large rise and reads the report from git before overwriting it',
     /rises\.length > 0/.test(runner) && /failed = [^\n]*rises\.length > 0/.test(runner) && runner.indexOf("'show', 'HEAD:quality-report.txt'") > 0 && runner.indexOf("'show', 'HEAD:quality-report.txt'") < runner.indexOf('fs.writeFileSync(outputPath'))
+  check('...and leaves only a new rule out of them, printed as one', /rises = moves\.filter\(m => isLargeRise\(m\) && !fresh\(m\.rule\)\)/.test(runner) && /fresh\(m\.rule\) \? '   NEW RULE, no baseline'/.test(runner))
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed`)

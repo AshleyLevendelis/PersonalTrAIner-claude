@@ -10,7 +10,7 @@ import {
 } from './load-prescription'
 import { getExerciseEntry, isContraindicatedFor, INJURED_JOINTS } from './exercise-db'
 import { pregnancyExclusion, PELVIC_FLOOR_WARMUP_ITEM } from './pregnancy-rules'
-import { isPregnant } from './health-conditions'
+import { healthCautionApplies, isPregnant } from './health-conditions'
 import { getDurationBudgetSeconds } from './session-duration'
 import type { UserProfile, WorkoutDay } from './types'
 import { kitOf, equipmentTierFor, kitItemForEquipment, type ResolvedKit } from './kit-list'
@@ -682,7 +682,7 @@ export interface WarmupContext {
   budgetSeconds: number
   /** "Pregnant" is ticked (pregnancy-rules.ts): no jumping in the opening item, no drill lying flat. */
   pregnant?: boolean
-  /** A beginner from 60 (older-beginner.ts): no jumping in the opening item, the low-impact twin instead. */
+  /** A beginner from 60 (older-beginner.ts) or a health tick (health-training.ts): no jumping in the opening item, the low-impact twin instead. */
   lowImpact?: boolean
 }
 
@@ -731,8 +731,13 @@ export function buildWarmup(ctx: WarmupContext): WarmupBlock {
 
   // Which joints is this session actually going to load?
   const targetJoints = new Set<string>()
+  // A leg curl or a calf raise at the end of a chest or back day is not what that session warms up for: its hip and knee
+  // drills had taken the place of the shoulder ones before pull-ups (27 Dec 2026). A sore knee, hip or ankle still gets its own.
+  const has = (ps: string[]) => ctx.patterns.some(p => ps.includes(p))
+  const tail = has(['horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull']) && !has(['knee_dominant', 'hip_hinge', 'single_leg']) && !ctx.injuries.includes('knees')
   for (const p of ctx.patterns) {
-    for (const j of PATTERN_JOINTS[p] ?? []) targetJoints.add(j)
+    const small = tail && ['isolation_quad', 'isolation_hamstring', 'isolation_calf'].includes(p)
+    for (const j of PATTERN_JOINTS[p] ?? []) if (!small || ctx.injuries.includes(`${j}s`)) targetJoints.add(j)
   }
 
   const haveEquipment = drillKitAvailable(ctx.equipment, ctx.kit ?? null)
@@ -903,7 +908,7 @@ function rebuildWarmupCore(day: WorkoutDay, profile: UserProfile): WorkoutDay {
       experience: profile.training_experience || 'novice',
       budgetSeconds: getWarmupReserveSeconds(budgetSeconds),
       pregnant: isPregnant(profile),
-      lowImpact: isOlderBeginner(profile),
+      lowImpact: isOlderBeginner(profile) || healthCautionApplies(profile),
     })
     const rampByName = new Map(warmup.ramp_ups.map(r => [r.exercise, r]))
     return withRampLaddersKept(day, {

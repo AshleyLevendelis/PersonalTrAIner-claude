@@ -169,6 +169,12 @@ export interface UserProfile {
   enjoyed_training?: string[] | null
   /** NOT A COLUMN: the plan week the running ladder starts, worked out by a rebuild from the plan it replaces (running.ts runningStartWeek). Absent means week 1. */
   running_start_week?: number
+  /** NOT A COLUMN: how many of the last weeks hold training or cardio he logged, worked out by a rebuild (training-base.ts). Absent is not known. */
+  training_base_weeks?: number
+  /** NOT A COLUMN: the plan block (0 = the first) an edit is for, and whether late pregnancy's exercise rules hold in it (edit-week.ts forWeek). Absent: the first block. */
+  plan_week?: { block: number; late: boolean }
+  /** NOT A COLUMN: bodyweight moves he has logged for real (training-base.ts provenMovesOf). Absent is not known. */
+  proven_moves?: readonly string[]
   /** How much he is happy to repeat meals (slice 4e): 'variety' (default) | 'some' | 'same'. Column `meal_variety`, migration 20261113140000, not run. */
   meal_variety?: 'variety' | 'some' | 'same' | null
   /** The starter tier (slice 4b): false hides calories and macros on Nutrition and Home. Column `show_numbers`, same migration. Absent reads as true. */
@@ -350,9 +356,15 @@ export type FatigueCost = 'low' | 'moderate' | 'high'
 export type MesocycleMovementPattern = 'push' | 'pull' | 'hinge' | 'squat' | 'carry' | 'rotation' | 'isolation'
 
 /** Why a stand-in took his lift's place (Exercise.stands_in_for). */
-export type StandInReason = 'pregnancy' | 'injury' | 'kit' | 'ban'
+export type StandInReason = 'pregnancy' | 'injury' | 'kit' | 'ban' | 'health'
 
 export interface Exercise {
+  /**
+   * He asked for this many sets ("more" or "less" for a day): the owner of the week's volume leaves them as they are (block-volume.ts)
+   * in the plan's own weeks. A rebuild writes the row afresh and the mark goes with it: a rebuild carries which lifts are
+   * his, never the prescription (the lead's ruling, 11 Dec 2026).
+   */
+  sets_by_person?: boolean
   id?: string
   name: string
   sets: number
@@ -495,6 +507,14 @@ export interface Exercise {
    * the lift she had swapped out). Only a swap writes it; generation never does.
    */
   swapped_for?: string
+  /** He put this exercise on the session himself (session-edit.ts), so a health tick advises about it and never takes it off (hisOwnPick). */
+  added_by_person?: boolean
+  /** Generation only, never saved: the sets a low-recovery week is over by, or -1 on work put in for a short muscle (block-volume.ts takes as many off elsewhere). */
+  week_over?: number
+  /** Generation only, never saved: put in because the day had time to spare, so the first to go where a block's longer rests leave none. */
+  spare_work?: boolean
+  /** An easier version in the main lift's place on day one (exercise-plan.ts slotRole): it keeps the main lift's sets. Generation only. */
+  in_main_place?: true
   /**
    * A STAND-IN'S PROVENANCE (the lead's ruling K3, 11 Dec 2026): this lift took the place of HIS lift `name` because a hard
    * stop ruled that one out (`reason`: her pregnancy weeks, an injury or ease-off, his kit, his never-again list). On
@@ -822,6 +842,8 @@ export interface ConstraintTrace {
   time_cap_adjusted: ConstraintTraceEntry[]
   exclusion_filtered: ConstraintTraceEntry[]
   /** Weekly-aggregate corrections (push:pull balance, squat/hinge/push/pull pattern coverage) that no single day's own selection can see — see balanceWeeklyStructure in exercise-plan.ts. */
+  /** Exercises the weekly-volume step put in: the low-recovery trim keeps them and takes other work instead. */
+  volume_added?: string[]
   structure_adjusted: ConstraintTraceEntry[]
   pool_size_after_each_stage: { equipment: number; injury: number; style: number; skill: number; final: number }
 }

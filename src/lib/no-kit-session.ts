@@ -38,8 +38,8 @@ const SLOT_OF: Partial<Record<MovementPattern | string, Slot>> = {
 
 /** Each slot's moves, the best first; a beginner starts at the easier end. */
 const MOVES: Record<Slot, { beginner: string[]; rest: string[]; advanced?: string[] }> = {
-  push: { beginner: ['Incline Push-Ups', 'Knee Push-Ups'], rest: ['Push-Ups', 'Decline Push-Ups', 'Close-Grip Push-Ups', 'Incline Push-Ups'], advanced: ['Decline Push-Ups', 'Archer Push-Ups', 'Push-Ups'] },
-  vpush: { beginner: ['Incline Push-Ups'], rest: ['Pike Push-Ups', 'Decline Push-Ups', 'Push-Ups'] },
+  push: { beginner: ['Incline Push-Ups', 'Knee Push-Ups', 'Wall Push-Ups'], rest: ['Push-Ups', 'Decline Push-Ups', 'Close-Grip Push-Ups', 'Incline Push-Ups'], advanced: ['Decline Push-Ups', 'Archer Push-Ups', 'Push-Ups'] },
+  vpush: { beginner: ['Pike Push-Ups (Hands Raised)', 'Incline Push-Ups', 'Wall Push-Ups'], rest: ['Pike Push-Ups', 'Decline Push-Ups', 'Push-Ups'] },
   pull: { beginner: ['Towel Row', 'Prone Y-T Raises'], rest: ['Towel Row', 'Table Row', 'Prone Y-T Raises'] },
   squat: { beginner: ['Box Squat (Bodyweight)', 'Air Squat'], rest: ['Split Squat (Bodyweight)', 'Reverse Lunge (Bodyweight)', 'Tempo Air Squat', 'Air Squat'], advanced: ['Pistol Squat Progression', 'Split Squat (Bodyweight)', 'Reverse Lunge (Bodyweight)'] },
   hinge: { beginner: ['Glute Bridge', 'Bodyweight Good Morning'], rest: ['Single-Leg RDL (Bodyweight)', 'Single-Leg Glute Bridge', 'Glute Bridge'], advanced: ['Single-Leg RDL (Bodyweight)', 'Sliding Leg Curl', 'Single-Leg Glute Bridge'] },

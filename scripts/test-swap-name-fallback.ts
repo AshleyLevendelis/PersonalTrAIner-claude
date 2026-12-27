@@ -112,7 +112,7 @@ async function main() {
   const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
   const builder = chat.slice(chat.indexOf('const buildExerciseSwapProposal = async'), chat.indexOf('const scope: SwapScope', chat.indexOf('const buildExerciseSwapProposal = async')))
   check('the swap builder answers an unresolved name with swapNameFallback, on the person\'s pool profile, exclusions and the day\'s lifts',
-    /if \(!newEntry\) \{\s*return \{ ok: false, reason: swapNameFallback\(\{ typed: newItem, oldExercise: oldEx\.name, resolution: newResolved, profile: poolProfile, exclusions: exerciseExclusions, dayPatterns: dayLiftPatterns\(day\.exercises\.map\(e => e\.name\)\) \}\)\.text \}/.test(builder), builder.slice(-600))
+    /if \(!newEntry\) \{\s*return \{ ok: false, reason: swapNameFallback\(\{ typed: newItem, oldExercise: oldEx\.name, resolution: newResolved, profile: poolIn\(on\.weekNumber\), exclusions: exerciseExclusions, dayPatterns: dayLiftPatterns\(day\.exercises\.map\(e => e\.name\)\) \}\)\.text \}/.test(builder), builder.slice(-600))
   check('the dead-end sentence is gone from the chat', !/try another name for it/.test(chat))
 
   console.log(`\n${ran} checks ran`)

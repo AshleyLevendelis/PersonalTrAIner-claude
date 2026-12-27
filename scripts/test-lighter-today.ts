@@ -173,7 +173,9 @@ console.log('\n7. The reviewer\'s cases: a change between two steps, a third ste
   check('...and it is no longer marked made lighter', !!backDay && !backDay.lightened_today, backDay?.lightened_today)
   // (b) A THIRD STEP on a day already under the floor says "under", never "at".
   const s2 = again?.ok ? again.mesocycle : MESO
-  const s3 = planLighterToday({ mesocycle: s2, profile: PROFILE, weekNumber: WEEK.week_number, dayName: DAY.day, sayDay: 'Today' })
+  // (Stepped until the step before has gone UNDER the floor: a day of three-set exercises takes one step more to get there, 27 Dec 2026.)
+  let s3 = planLighterToday({ mesocycle: s2, profile: PROFILE, weekNumber: WEEK.week_number, dayName: DAY.day, sayDay: 'Today' })
+  if (s3.ok && s3.lines.some(l => /already at the fewest/.test(l))) s3 = planLighterToday({ mesocycle: s3.mesocycle, profile: PROFILE, weekNumber: WEEK.week_number, dayName: DAY.day, sayDay: 'Today' })
   check('a third step on a day under the floor says it is already UNDER the fewest sets', s3.ok && s3.lines.some(l => /^Today's session is already under the fewest sets the plan uses/.test(l)) && !s3.lines.some(l => /already at the fewest/.test(l)), s3.ok ? s3.lines : s3.refusal)
   // (c) HEAVIER from under the floor adds ONE set, never a jump to the floor.
   // Constructed so it binds: every training exercise two under its floor (never under one).

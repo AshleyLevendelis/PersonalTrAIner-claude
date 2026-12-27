@@ -2,7 +2,6 @@ import type { FitnessGoal, TrainingExperience, WorkoutDay, Exercise, UserProfile
 import { getMovementFamily, meetsCapabilityRequirement, isBallisticMovement, type ExerciseEntry, getExerciseEntry } from './exercise-db'
 import { getExperienceConfig, isSkillAppropriate } from './experience-config'
 import { isExternallyLoaded, preservesRelativeLoad } from './load-prescription'
-import { PREGNANCY_REP_FLOOR } from './pregnancy-rules'
 
 // ---------------------------------------------------------------------------
 // PERIODIZATION
@@ -454,6 +453,10 @@ const REGRESSION_VARIATIONS = new Set([
   // asking to swap their push-ups would be offered knee push-ups as a
   // sideways step, which is the regression this list exists to refuse.
   'Knee Push-Ups',
+  'Wall Push-Ups',
+  'Wall Push-Ups (Fists)',
+  'Incline Push-Ups (Fists)',
+  'Pike Push-Ups (Hands Raised)',
   'Pull-Up Negatives',
   // 21 Nov 2026 (his "yes fix all five"): the counterweight takes bodyweight OFF a dip, so past novice it is the
   // easier version of the dip, offered to an advanced lifter beside a seated dip machine and real dips.
@@ -739,9 +742,9 @@ export const ASSISTANCE_REP_FLOOR = 6
  * day's main lift and to the assistance floor for everything else. ONE function, read by generation, by the swap
  * helper and by the base assignment, because three copies of this had to agree.
  */
-export function repFloorFor(experienceMinReps: number, phase: Pick<PhaseConfig, 'main_lift_rep_floor'> | null, isMainLift: boolean, pregnant = false): number {
-  // Pregnant: 8 reps or more on every working set (pregnancy-rules.ts PREGNANCY_REP_FLOOR says why).
-  return Math.max(experienceMinReps, isMainLift ? (phase?.main_lift_rep_floor ?? 0) : ASSISTANCE_REP_FLOOR, pregnant ? PREGNANCY_REP_FLOOR : 0)
+export function repFloorFor(experienceMinReps: number, phase: Pick<PhaseConfig, 'main_lift_rep_floor'> | null, isMainLift: boolean, healthFloor = 0): number {
+  // The health tick's own floor (health-training.ts healthRepFloor: 8 while pregnant, 6 with any other condition).
+  return Math.max(experienceMinReps, isMainLift ? (phase?.main_lift_rep_floor ?? 0) : ASSISTANCE_REP_FLOOR, healthFloor)
 }
 
 /** Shifts a rep range up or down while keeping its spread. */

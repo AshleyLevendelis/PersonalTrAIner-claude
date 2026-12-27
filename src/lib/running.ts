@@ -1,3 +1,4 @@
+import { easyCardioOnly } from './health-conditions'
 import type { UserProfile, WorkoutDay, PlannedActivity } from '@/lib/types'
 import { PATHWAY_RUN_FOCUS } from '@/lib/pathway'
 import { addDays } from '@/lib/session-move'
@@ -187,6 +188,8 @@ export interface LadderOptions {
   /** The longest he says he runs non-stop now, in minutes (told to the coach). 20+ starts past walk-run. */
   baseMinutes?: number | null
   age?: number | null
+  /** A health tick before a training base (health-conditions.ts easyCardioOnly, 25 Dec 2026): every run Easy, no steady or hard one. */
+  easyOnly?: boolean
 }
 
 interface LadderState {
@@ -238,13 +241,13 @@ function qualityFor(goal: RunningGoal, s: LadderState, ladderWeek: number): RunS
   return steadySession(s.easy + 5, steady)
 }
 
-function weekFromState(goal: RunningGoal, s: LadderState, ladderWeek: number): RunSession[] {
+function weekFromState(goal: RunningGoal, s: LadderState, ladderWeek: number, easyOnly = false): RunSession[] {
   if (s.walkRunStep !== null) {
     const one = walkRunSession(s.walkRunStep)
     return [one, { ...one }, { ...one }]
   }
-  const strides = goal !== 'run_20' && s.long >= 26
-  const quality = qualityFor(goal, s, ladderWeek)
+  const strides = goal !== 'run_20' && s.long >= 26 && !easyOnly
+  const quality = easyOnly ? null : qualityFor(goal, s, ladderWeek)
   const easy = WARM_UP_WALK + s.easy
   return [
     easySession(easy),
@@ -277,7 +280,7 @@ export function runningWeek(goal: RunningGoal, ladderWeek: number, opts: LadderO
     if (w % 4 !== 0) s = advance(goal, s)
   }
   const lighter = week % 4 === 0
-  const plain = weekFromState(goal, s, week)
+  const plain = weekFromState(goal, s, week, opts.easyOnly)
   return { sessions: lighter ? lighten(plain, goal, s) : plain, lighter, stage: stageOf(goal, s) }
 }
 
@@ -505,13 +508,13 @@ function runDay(day: string, s: RunSession): WorkoutDay {
 export function withRunDays(
   days: WorkoutDay[],
   ladderWeek: number,
-  profile: Pick<UserProfile, 'running_goal' | 'training_days' | 'running_base_minutes' | 'age'>,
+  profile: Pick<UserProfile, 'running_goal' | 'training_days' | 'running_base_minutes' | 'age'> & Partial<Pick<UserProfile, 'id' | 'health_conditions' | 'training_base_weeks'>>,
 ): WorkoutDay[] {
   const goal = runningGoalOf(profile)
   if (!goal || ladderWeek < 1) return days
   const available = (profile.training_days ?? []).filter(d => d.available).map(d => d.day)
   const split = chooseRunningDays(available, goal)
-  const week = runningWeek(goal, ladderWeek, { baseMinutes: profile.running_base_minutes, age: profile.age })
+  const week = runningWeek(goal, ladderWeek, { baseMinutes: profile.running_base_minutes, age: profile.age, easyOnly: easyCardioOnly(profile) })
   const sessions = fitSessions(week, split.runDays)
   // A run day takes the whole day: whatever the lifting plan left there (an active-recovery suggestion) goes, but a
   // day carrying exercises is never dropped (lifting days are chosen apart from run days, so none should be there).
@@ -532,7 +535,7 @@ const PATHWAY_RUNNING_FROM_WEEK = 3
 export function pathwayWithRuns(
   days: WorkoutDay[],
   weekNumber: number,
-  profile: Pick<UserProfile, 'running_goal' | 'running_base_minutes' | 'age' | 'running_start_week'>,
+  profile: Pick<UserProfile, 'running_goal' | 'running_base_minutes' | 'age' | 'running_start_week'> & Partial<Pick<UserProfile, 'id' | 'health_conditions' | 'training_base_weeks'>>,
 ): WorkoutDay[] {
   const goal = runningGoalOf(profile)
   const start = Math.max(PATHWAY_RUNNING_FROM_WEEK, profile.running_start_week ?? 1)
@@ -541,7 +544,7 @@ export function pathwayWithRuns(
   const afterStrength = (d: WorkoutDay) => d.exercises.length > 0 && !!d.recommendedCardio
   const picks = days.map((d, i) => ({ d, i })).filter(x => walkOnly(x.d) || afterStrength(x.d)).slice(0, 3)
   if (picks.length === 0) return days
-  const week = runningWeek(goal, weekNumber - start + 1, { baseMinutes: profile.running_base_minutes, age: profile.age })
+  const week = runningWeek(goal, weekNumber - start + 1, { baseMinutes: profile.running_base_minutes, age: profile.age, easyOnly: easyCardioOnly(profile) })
   // The long run on the last walk-only day (never after a circuit); the hard session, if any, on a walk-only day too.
   const longAt = [...picks].reverse().find(x => walkOnly(x.d)) ?? picks[picks.length - 1]
   const qualityAt = picks.find(x => x !== longAt && walkOnly(x.d) && picks.length === 3) ?? null

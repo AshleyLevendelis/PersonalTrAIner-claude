@@ -48,7 +48,8 @@ console.log('\n1. The lists, and nothing in the catalogue left undecided')
     // when his "yes fix all three" left them out for a different reason: they strain the stomach wall (PREGNANCY_ABDOMINAL_STRAIN).
     'shoulders up on a bench, hips moving (a hip thrust is not flat)': ['Hip Thrust', 'Dumbbell Hip Thrust', 'Machine Hip Thrust', 'Smith Machine Hip Thrust'],
     'hands and feet on the floor, nothing lying on the front (push-up and plank positions)': ['Push-Ups', 'Incline Push-Ups', 'Deficit Push-Ups', 'Archer Push-Ups',
-      'Knee Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Decline Push-Ups', 'Mountain Climbers', 'Plank', 'Plank Shoulder Taps', 'Bird Dog'],
+      'Knee Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Decline Push-Ups', 'Push-Ups (Fists)', 'Incline Push-Ups (Fists)', 'Mountain Climbers', 'Plank', 'Plank Shoulder Taps', 'Bird Dog'],
+    'standing at a wall': ['Wall Push-Ups', 'Wall Push-Ups (Fists)'],
     'side-lying or side-on': ['Side-Lying Hip Abduction', 'Clamshell', 'Side Plank', 'Copenhagen Plank'],
     'a step onto a box, not a jump': ['Low Box Step-Up', 'Box Squat (Bodyweight)'],
   }
@@ -100,7 +101,9 @@ console.log('\n2. Real plans: none while pregnant; the same plans hold them othe
   // recovery) took BOTH groups down, 11,340 -> 11,188 not pregnant and 10,900 -> 10,656 pregnant (95.2%). Split by
   // length and recovery the pregnant share moved both ways (30-45 low 1.076 -> 1.042, 60-90 high 0.974 -> 0.947, the
   // rest unchanged or within a slot), so nothing pregnancy-specific was lost; the floor follows the new denominators.
-  check('...every slot filled: no more empty training days, and at least 95% of the exercises', t[1].emptyTraining <= t[0].emptyTraining && t[1].exercises >= t[0].exercises * 0.95, t)
+  // 94%, MEASURED 26 Dec 2026 (was 95%): dips, heavy swings and good mornings left her pool (the coaches' re-mark), 9,964 -> 9,856
+  // exercises, and 99% of the working sets stay (24,375 -> 24,141): a day that had a swing gives its sets to the other lifts.
+  check('...every slot filled: no more empty training days, and at least 94% of the exercises', t[1].emptyTraining <= t[0].emptyTraining && t[1].exercises >= t[0].exercises * 0.94, t)
 }
 
 console.log('\n3. Every road that chooses an exercise')
@@ -127,7 +130,7 @@ console.log('\n3. Every road that chooses an exercise')
   const sorePool = getConstrainedPool({ ...sore, health_conditions: ['pregnancy'] } as UserProfile)
   check('...and with sore shoulders, no replacement loads the shoulder', sorePool.every(e => !isContraindicatedFor(e, new Set(['shoulder']))), sorePool.filter(e => isContraindicatedFor(e, new Set(['shoulder']))).map(e => e.name))
   const src = strip(fs.readFileSync('src/lib/exercise-plan.ts', 'utf8'))
-  check('generation and the shared pool both run the pregnancy stage', (src.match(/pool = stagePregnancyFilter\(pool, equipmentOnly, isPregnant\(profile\), (throwaway|trace), getFlaggedJoints\(profile\.injuries \|\| \[\]\)\)/g) ?? []).length === 2)
+  check('generation and the shared pool both run the pregnancy stage', (src.match(/pool = stagePregnancyFilter\(pool, equipmentOnly, isPregnant\(profile\), (throwaway|trace), getFlaggedJoints\(profile\.injuries \|\| \[\]\), healthCautionApplies\(profile\)\)/g) ?? []).length === 2)
   const w = getExerciseCompatibilityWarnings(getExerciseEntry('Box Jumps')!, { ...base, health_conditions: ['pregnancy'] } as UserProfile)
   check('a pick from the whole catalogue says the plan leaves it out', w.some(x => /jumping move: your plan leaves these out while you are pregnant/.test(x)) && !getExerciseCompatibilityWarnings(getExerciseEntry('Box Jumps')!, base).some(x => /pregnant/.test(x)), w)
 }
@@ -322,7 +325,8 @@ console.log('\n12. The pregnancy audit, 22 Nov 2026 (his "A, and build fixes 2 a
     const w1 = m[0], count = (w: typeof w1, pat: string) => w.days.reduce((n, d) => n + d.exercises.filter(e => pattern(e.name) === pat).length, 0)
     for (const w of m.filter(x => !x.is_deload && (pregnancyWeeksOn(dueIn(24), weekDate(x.week_number)) ?? 0) >= 28)) {
       if (count(w, 'horizontal_pull') < count(w1, 'horizontal_pull')) rowsShort++
-      if (count(w, 'isolation_calf') < count(w1, 'isolation_calf')) calfShort++
+      // (A calf raise that went in only for spare time may go where a later block's rests leave none: 26 Dec 2026. The week keeps one.)
+      if (count(w, 'isolation_calf') < Math.min(1, count(w1, 'isolation_calf'))) calfShort++
     }
     for (const w of m) for (const d of w.days) for (const e of d.exercises) if (NEAR.test(e.name) && (pregnancyWeeksOn(dueIn(24), weekDate(w.week_number)) ?? 0) < 28) earlyNear++
   }
@@ -392,6 +396,29 @@ console.log('\n13. No due date: the 28-week exercise swaps apply, the weight hol
   const stop = swapHardStop(rotary, mum({}), [], today)
   check('no due date: swapping in Rotary Torso Machine is refused, saying why and where to add the date', !!stop && /due date/.test(stop) && /won't swap it in/.test(stop), stop)
   check('...and with an early due date it is not refused for this', swapHardStop(rotary, mum({ due_date: dueIn(20) }), [], today) === null)
+}
+
+console.log('\n14. A block that reaches 28 weeks part-way through its last week takes the late versions, as every edit road judges it (27 Dec 2026)')
+{
+  const { pregnancyBans } = await import('../src/lib/keep-his-lifts')
+  const start = '2026-09-07T08:00:00.000Z', named = (l: string[]) => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => ({ day, available: l.includes(day) }))
+  // 28 weeks falls on Wednesday 28 October, inside week 8 (Monday 26th): the Monday reads as not late, the block's last training day as late.
+  const who = (o: Record<string, unknown>) => ({ id: undefined, age: 31, gender: 'female', height_cm: 166, weight_kg: 66, activity_level: 'moderate', preferred_time: 'evening', bmr: 1450, tdee: 2100, workout_split_preference: 'ai_recommendation', weekly_schedule: {}, dietary_preferences: [], concurrent_activities: [], macro_calculation_mode: 'STANDARD_STATIC', coaching_persona: 'supportive', recovery_capacity: 'moderate', conditioning_preference: 'tolerate',
+    fitness_goal: 'hypertrophy', injuries: [], training_style: 'hybrid', session_duration_preference: '45-60', training_days: named(['Monday', 'Tuesday', 'Thursday', 'Friday']), health_conditions: ['pregnancy'], due_date: '2027-01-20', start_preference: 'train', ...o }) as unknown as UserProfile
+  const held: string[] = [], listed: string[] = []
+  let binds = 0
+  for (const eq of ['full_gym', 'home_gym', 'minimalist', 'bodyweight']) for (const exp of ['novice', 'intermediate']) {
+    const make = (due: string) => { const p = who({ equipment_access: eq, training_experience: exp, due_date: due }); setRandomSource(seededRngFromKey(`mid28${eq}${exp}`)); try { return { p, m: generateMesocycle(p, undefined, [], undefined, start) } } finally { resetRandomSource() } }
+    const { p, m } = make('2027-01-20'), banned = pregnancyBans(p, m, start)
+    for (const w of m) for (const d of w.days) for (const e of d.exercises) if (banned(w.week_number, e.name)) held.push(`${eq}/${exp} w${w.week_number} ${e.name}`)
+    // Read off the list itself as well: generation and the bans share one judge, so asking only the bans would agree with a wrong one.
+    for (const w of m.filter(w => w.week_number >= 5 && w.week_number <= 8)) for (const d of w.days) for (const e of d.exercises) if (PREGNANCY_LATE_EXCLUDED.has(e.name)) listed.push(`${eq}/${exp} w${w.week_number} ${e.name}`)
+    // The same plan with the 28 weeks a fortnight later: block 2 keeps those moves, so there was something to swap.
+    for (const w of make('2027-02-03').m.filter(w => w.week_number >= 5 && w.week_number <= 8)) for (const d of w.days) for (const e of d.exercises) if (PREGNANCY_LATE_EXCLUDED.has(e.name)) binds++
+  }
+  check('no week of the plan holds a move the edit roads would refuse her (3 to 8 rows a week before)', held.length === 0, held.slice(0, 6))
+  check('...and the block that reaches 28 weeks holds none of the late-pregnancy list, whoever is asked', listed.length === 0, listed.slice(0, 6))
+  check('...while two weeks earlier that block still holds some (the check binds)', binds > 0, binds)
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed.`)

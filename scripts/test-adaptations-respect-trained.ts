@@ -261,8 +261,15 @@ async function main() {
     const travelling = { ...constraintProfile(sam, { temporaryInjuries: ['knees'], temporaryEquipment: null }), equipment_access: 'bodyweight' } as UserProfile
     const triceps = pickAutomaticReplacement('Band Tricep Kickback', travelling, [], new Set())
     check('a triceps slot with nothing related left is DROPPED, not filled with a squat', triceps === null || triceps.exercise.movement_pattern.startsWith('isolation') || triceps.exercise.movement_pattern === 'horizontal_push', triceps?.exercise.name)
-    const press = pickAutomaticReplacement('Dumbbell Floor Press', travelling, [], new Set())
-    check('a compound slot the injury has emptied still takes different work, and the row says why', !!press && press.kind === 'cross' && press.note.length > 10, { name: press?.exercise.name, kind: press?.kind, note: press?.note })
+    // (25 Dec 2026: a sore shoulder with no kit now keeps one chest move, the still squeeze, so the floor press is no longer
+    // an emptied slot; a vertical pull is, with no bar and no band.)
+    const floorPress = pickAutomaticReplacement('Dumbbell Floor Press', travelling, [], new Set())
+    check('a floor press with every press ruled out takes the one push left, and stays chest work', floorPress?.exercise.name === 'Cushion Chest Squeeze' && floorPress.kind === 'same', floorPress?.exercise.name)
+    // (...and a vertical pull now takes the nearest pull there is, a towel row, so the emptied slots are found by the
+    // property: every compound this person's travel week could hand over that comes back as different work.)
+    const emptied = EXERCISE_DATABASE.filter(e => /_compound$/.test(e.mechanics_tier)).map(e => pickAutomaticReplacement(e.name, travelling, [], new Set())).filter(p => p?.kind === 'cross')
+    const press = emptied[0]
+    check(`a compound slot the injury has emptied still takes different work, and the row says why (${emptied.length} moves)`, emptied.length > 0 && emptied.every(p => p!.note.length > 10), emptied.slice(0, 3).map(p => [p!.exercise.name, p!.note]))
     check('...and that work is not something the eased-off knee rules out', !!press && !loadsKnee(press.exercise.name), press?.exercise.name)
 
     // A substitute already used this week is avoided when a fresh one exists.
@@ -420,7 +427,7 @@ async function main() {
       /banOnScreen\(\{[\s\S]{0,200}profile: poolProfile \?\? profile,/.test(app)
         && /banExerciseFromMesocycle\(\{\s*mesocycle, profile, bannedName/.test(screenBan))
     check('the coach is handed the pool profile and the adaptations', /<ChatAssistant[\s\S]{0,200}poolProfile=\{poolProfile \?\? profile\}\s*activeAdaptations=\{activeAdaptations\}/.test(app))
-    check('the coach\'s add, session rebuild and ban use it', /resolveAdditionAnywhere\(item, poolProfile, exerciseExclusions, editReachesUntil\('permanent', on\.weekNumber\)\)/.test(chat) && /rebuildDayAroundMainLift\(\{\s*mesocycle, profile: poolProfile,/.test(chat) && /executeSessionRebuild\(poolProfile,/.test(chat) && /executeExerciseBan\(poolProfile,/.test(chat) && /executeExerciseAdd\(poolProfile,/.test(chat))
+    check('the coach\'s add, session rebuild and ban use it', /const poolIn = \(weekNumber: number\) => forWeek\(poolProfile,/.test(chat) && /resolveAdditionAnywhere\(item, poolIn\(on\.weekNumber\), exerciseExclusions, editReachesUntil\('permanent', on\.weekNumber\)\)/.test(chat) && /rebuildDayAroundMainLift\(\{\s*mesocycle, profile: poolProfile,/.test(chat) && /executeSessionRebuild\(poolProfile,/.test(chat) && /executeExerciseBan\(poolProfile,/.test(chat) && /executeExerciseAdd\(poolProfile,/.test(chat))
     check('the coach\'s context line is built with the adaptations', /buildCoachInjuriesSummary\(profile, activeAdaptations, getAppNow\(profile\.id\)\)/.test(chat))
     check('a profile write in the coach still uses the saved profile', /executeLastingInjury\(profile, mesocycle, payload,/.test(chat) && /executeInjuryRecovered\(profile, payload\)/.test(chat) && !/onProfileChanged\(\{ injuries: [^}]*poolProfile/.test(chat))
     check('Profile lists active adaptations under Injuries, with End now', /<h3 className="ds-label">Injuries<\/h3>[\s\S]{0,700}<ActiveAdaptationLines[\s\S]{0,200}onEnd=\{onEndAdaptation\}/.test(profileScreen))

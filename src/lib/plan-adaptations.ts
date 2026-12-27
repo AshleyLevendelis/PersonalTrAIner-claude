@@ -13,10 +13,12 @@ import { withinHardDayBudget } from './hard-days'
 import { latePregnancyHold, holdLatePregnancyWeeks, type LatePregnancyHold } from './late-pregnancy-hold'
 import { REBUILD_READ_FAILED } from './rebuild-guards'
 import { runningStartWeek } from './running'
+import { withTrainingBase } from './training-base'
 import type { MesocycleWeek, Exercise, UserProfile, EquipmentAccess, WorkoutDay } from './types'
 import { getExerciseEntry, isContraindicatedFor, dayLiftPatterns } from './exercise-db'
-import { getFlaggedJoints, isEquipmentAllowed, isLegPattern, isLegDay, withCompoundPlaced } from './exercise-plan'
+import { capWrittenDays, reconcilePerSetLoads, sessionSetCap, getFlaggedJoints, soreBackTrunkOut, isEquipmentAllowed, isLegPattern, isLegDay, mapTier, withCompoundPlaced, withLaterCompoundsPlaced } from './exercise-plan'
 import {
+  healthDoseOnWeek,
   pickAutomaticReplacement,
   pickDaysOwnWork,
   buildReplacementSlot,
@@ -25,6 +27,7 @@ import {
   isMainLiftSlot,
   getReplacementCandidates,
 } from './mesocycle-edit'
+import { forWeek } from './edit-week'
 import { settleWeek, settleWeekTypes, settlePlanTypes } from './settle-week'
 import {
   comparePlanDays, planWeeksOnDate, weekdayIndex, NOTHING_TRAINED, planDayDate,
@@ -69,6 +72,8 @@ export interface PlanEditContext {
   loadCarries?: boolean
   /** A read this context rests on failed (plan-edit-context.ts). Every rebuild road refuses on it (R3). */
   readFailed?: boolean
+  /** Weeks of the last six with training or cardio logged (training-base.ts). Absent is not known: no base. */
+  trainingBaseWeeks?: number
 }
 
 /**
@@ -107,6 +112,13 @@ export interface AdaptationDayChange {
    * readiness check-in, his own edit) is his and stays, or its Undo breaks. Absent on records stored before 16 Dec 2026.
    */
   formatLeft?: { recommendedCardio: string | null; plannedActivity: string | null }
+  /**
+   * SETS IT TOOK OFF EXERCISES THAT STAYED (27 Dec 2026), as they were and as it left them: ending it gives them back wherever a row still
+   * holds what it was left with. Absent on older records, and where nothing changed.
+   */
+  sets?: { name: string; was: number; left: number }[]
+  /** The most sets a day could hold before it, null for no cap: a lower one by the time it ends (a new injury) holds the day it gives back. */
+  setCapBefore?: number | null
 }
 
 /** A format field's fingerprint: the whole field, keys sorted (canonical.ts), so it reads the same after a jsonb round trip
@@ -205,6 +217,8 @@ async function substituteSlots(
   const weeks = await Promise.all(mesocycle.map(async week => {
     const isTarget = (dayName: string) => targets.has(`${week.week_number}|${dayName}`)
     if (!week.days.some(d => isTarget(d.day))) return week
+    // The versions he does by this block, and what her weeks rule out (edit-week.ts).
+    const inWeek = forWeek(candidateProfile, week, context.calendar.planCreatedAt)
 
     // DAYS IN ORDER WITHIN A WEEK, SLOTS IN ORDER WITHIN A DAY. Both orders
     // carry information the next pick reads: a slot must not take a movement
@@ -238,8 +252,10 @@ async function substituteSlots(
         // move: the knee ease-off had put a Spanish squat and a heavy swing on a shoulders day (live test, 19 Oct). A
         // leg day still gets a knee-friendly leg move through the ordinary pick below.
         const pick = (isLegPattern(entry.movement_pattern) && !isLegDay(day.focus)
-          ? pickDaysOwnWork(day.focus, entry, candidateProfile, exclusions, onDay, usedThisWeek)
-          : pickAutomaticReplacement(slot.name, candidateProfile, exclusions, onDay, usedThisWeek, dayLiftPatterns(day.exercises.map(e => e.name))))
+          ? pickDaysOwnWork(day.focus, entry, inWeek, exclusions, onDay, usedThisWeek)
+          : pickAutomaticReplacement(slot.name, inWeek, exclusions, onDay, usedThisWeek, dayLiftPatterns(day.exercises.map(e => e.name))))
+        // (A trunk move that only gives way, never one the joint rules out, stays where nothing replaces it.)
+        if (!pick && soreBackTrunkOut(entry, getFlaggedJoints(candidateProfile.injuries ?? [])) && !isContraindicatedFor(entry, getFlaggedJoints(candidateProfile.injuries ?? []))) { exercises.push(slot); continue }
         if (!pick) {
           // Dropping is the honest outcome — a session listing the same lift
           // twice, or a squat where a kickback was, is not an extra exercise.
@@ -283,6 +299,7 @@ async function substituteSlots(
       // 30 Nov 2026). The put-back finds a stand-in by NAME, so moving it changes nothing the put-back reads.
       let kept = clearOrphanedSupersetLabels(exercises.filter((e): e is Exercise => e !== null))
       for (const sl of slots) if (sl.became) kept = withCompoundPlaced(kept, kept.findIndex(e => e.name === sl.became), sl.was.name)
+      for (const sl of slots) if (sl.became) kept = withLaterCompoundsPlaced(kept, sl.became, sl.was.name)
       days.push({ ...day, exercises: kept })
       changes.push({ weekNumber: week.week_number, dayName: day.day, was: day, became: [], slots })
     }
@@ -295,6 +312,7 @@ async function substituteSlots(
     // warm-up it builds respects the area being eased off.
     let settled: MesocycleWeek = { ...week, days }
     for (const dayName of changedDays) settled = settleWeek(settled, dayName, candidateProfile, { mayChange: name => changedDays.includes(name) }).week
+    settled = await healthDoseOnWeek(settled, d => changedDays.includes(d), profile, calibrates(mesocycle), hold, mesocycle)
     // ...and its week-level passes are not allowed to reach a day this change
     // was not aimed at: a trained day, or one outside the window.
     const result = keepDays({ ...week, days }, settled, name => changedDays.includes(name))
@@ -341,10 +359,58 @@ export async function substituteForInjury(params: SubstituteForInjuryParams): Pr
     if (!entry) return false
     // Contraindication, not participation — a rehab movement for the injured
     // joint must NOT be substituted away. See exercise-db.ts's three-state tag.
-    return isContraindicatedFor(entry, flaggedJoints)
+    // ...AND A TWIST OR A HANGING LEG RAISE ON A SORE BACK gives way to a brace while it eases (26 Dec 2026, exercise-plan.ts soreBackTrunkOut).
+    return isContraindicatedFor(entry, flaggedJoints) || soreBackTrunkOut(entry, flaggedJoints)
   }
 
-  return substituteSlots(mesocycle, profile, targetDays, exclusions, conflicts, candidateProfile, context)
+  const eased = await substituteSlots(mesocycle, profile, targetDays, exclusions, conflicts, candidateProfile, context)
+  return withinSetCap(eased, base, candidateProfile)
+}
+
+const capOf = (p: UserProfile): number | null => sessionSetCap(p, p.training_experience || 'novice')
+/**
+ * THE DAYS IT WROTE, INSIDE THE SET CAP THE SORE AREA BRINGS (the lead's CSCS ruling, 27 Dec 2026), and the record of every set that went
+ * with them, so ending it is the plan's own day again. Only days it changed: a trained or running day never was one.
+ */
+function withinSetCap(eased: SubstitutionResult, before: UserProfile, candidate: UserProfile): SubstitutionResult {
+  const wrote = new Set(eased.changes.map(c => `${c.weekNumber}|${c.dayName}`))
+  if (wrote.size === 0) return eased
+  const mesocycle = capWrittenDays(eased.mesocycle, candidate, (n, day) => wrote.has(`${n}|${day}`))
+  const touchedSlots = [...eased.touchedSlots]
+  const changes = eased.changes.map(c => {
+    const read = (weeks: MesocycleWeek[]) => weeks.find(w => w.week_number === c.weekNumber)!.days.find(d => d.day === c.dayName)!.exercises
+    const now = read(mesocycle), names = now.map(e => e.name), slots = [...c.slots]
+    for (const gone of read(eased.mesocycle).filter(e => !names.includes(e.name))) {
+      const at = slots.findIndex(s => s.became === gone.name), position = c.was.exercises.findIndex(e => e.name === gone.name)
+      if (at >= 0) {
+        slots[at] = { ...slots[at], became: null }
+        const said = touchedSlots.findIndex(t => t.weekNumber === c.weekNumber && t.dayName === c.dayName && t.after === gone.name)
+        if (said >= 0) touchedSlots[said] = { ...touchedSlots[said], after: null, note: undefined }
+      } else if (position >= 0) {
+        slots.push({ position, was: c.was.exercises[position], became: null })
+        touchedSlots.push({ weekNumber: c.weekNumber, dayName: c.dayName, position, before: gone.name, after: null })
+      }
+    }
+    const sets = c.was.exercises.flatMap(w => { const e = now.find(x => x.name === w.name); return e && e.sets !== w.sets ? [{ name: w.name, was: w.sets, left: e.sets }] : [] })
+    return { ...c, became: names, slots, ...(sets.length > 0 ? { sets } : {}), setCapBefore: capOf(before) }
+  })
+  touchedSlots.sort(comparePlanDays)
+  return { ...eased, mesocycle, touchedSlots, changes }
+}
+
+/**
+ * The day's exercises with the sets this change took off given back, each only where the row still holds what it was left with (his own
+ * change since stays his).
+ */
+function withSetsBack(exercises: Exercise[], change: AdaptationDayChange): Exercise[] {
+  if (!change.sets?.length) return exercises
+  return exercises.map(e => {
+    const was = change.sets!.find(s => s.name === e.name)
+    if (!was || e.sets !== was.left || e.sets_by_person) return e
+    const own = change.was.exercises.find(x => x.name === e.name)
+    // (Its set-by-set weights too, where the weight is still the one they were written for.)
+    return { ...e, sets: was.was, ...(own?.per_set_load && own.suggested_load_kg === e.suggested_load_kg && own.reps === e.reps ? { per_set_load: own.per_set_load } : {}) }
+  })
 }
 
 /** A whole-day change (a rebuild) as the record an adaptation stores. */
@@ -441,6 +507,15 @@ export function revertAdaptationChanges(
     if (mine.length === 0) return week
     let working = week
     const settle: string[] = []
+    /** The day given back, inside a set cap that came down while the change ran (another sore area, still there). Never for one it always had. */
+    const heldAgain = (change: AdaptationDayChange): void => {
+      const now = capOf(profileFor(week.week_number))
+      const days = working.days.map(d => (d.day === change.dayName ? { ...d, exercises: d.exercises.map(e => ({ ...e })) } : d))
+      reconcilePerSetLoads(days.filter(d => d.day === change.dayName))
+      working = { ...working, days }
+      if (change.setCapBefore === undefined || now == null || (change.setCapBefore != null && now >= change.setCapBefore)) return
+      working = capWrittenDays([working], profileFor(week.week_number), (_, day) => day === change.dayName)[0]
+    }
     for (const change of mine) {
       let day = working.days.find(d => d.day === change.dayName)
       if (!day) { keptEdits++; continue }
@@ -499,8 +574,10 @@ export function revertAdaptationChanges(
         // What the ease-off ADDED (a rehab drill, a stand-in it did not record per slot) goes once every lift of his is back:
         // the day is then his day again. While one of his is still ruled out, they stay with it, and the day is settled.
         if (!all) for (const left of current.values()) out.push(left)
-        if (back.length === 0 && all) continue
-        working = { ...working, days: working.days.map(d => (d.day === change.dayName ? { ...d, exercises: clearOrphanedSupersetLabels(out) } : d)) }
+        const whole = withSetsBack(out, change)
+        if (back.length === 0 && all && whole.every((e, i) => e === out[i])) continue
+        working = { ...working, days: working.days.map(d => (d.day === change.dayName ? { ...d, exercises: clearOrphanedSupersetLabels(whole) } : d)) }
+        heldAgain(change)
         for (const name of back) restored.push({ weekNumber: week.week_number, dayName: change.dayName, name })
         changedWeeks.add(week.week_number)
         if (all) { restoredDays++; exact.push({ weekNumber: week.week_number, dayName: change.dayName }) }
@@ -508,7 +585,7 @@ export function revertAdaptationChanges(
         continue
       }
       if (change.slots.length === 0) { keptEdits++; continue }
-      const exercises = [...day.exercises]
+      const exercises = withSetsBack([...day.exercises], change), setsBack = exercises.some((e, i) => e !== day!.exercises[i])
       let put = 0
       for (const slot of change.slots) {
         if (exercises.some(e => e.name === slot.was.name)) continue
@@ -532,9 +609,10 @@ export function revertAdaptationChanges(
         if (at !== -1) { exercises[at] = slot.was; put++ }
       }
       if (put < change.slots.length) keptEdits++
-      if (put === 0) continue
+      if (put === 0 && !setsBack) continue
       for (const slot of change.slots) if (exercises.includes(slot.was)) restored.push({ weekNumber: week.week_number, dayName: change.dayName, name: slot.was.name })
       working = { ...working, days: working.days.map(d => (d.day === change.dayName ? { ...d, exercises: clearOrphanedSupersetLabels(exercises) } : d)) }
+      heldAgain(change)
       settle.push(change.dayName)
       changedWeeks.add(week.week_number)
     }
@@ -757,7 +835,7 @@ export async function rebuildForInjury(params: RebuildForInjuryParams): Promise<
  * than hidden.
  */
 export async function rebuildAgainstProfile(
-  clone: UserProfile,
+  given: UserProfile,
   exclusions: string[],
   mesocycle: MesocycleWeek[],
   weekNumbers: number[] | undefined,
@@ -788,6 +866,8 @@ export async function rebuildAgainstProfile(
   // R3 (the lead, 11 Dec 2026): NEVER PLANNED ON A FAILED READ. Every rebuild road comes through here, so one refusal
   // covers them all; each caller already says a rebuild that throws did not happen.
   if (context.readFailed) throw new Error(REBUILD_READ_FAILED)
+  // His logged weeks ride on the profile for every step below, generation and the kept days alike (withTrainingBase).
+  const clone = withTrainingBase(given, context.trainingBaseWeeks)
   const targetWeeks = weekNumbers ? new Set(weekNumbers) : null
   const { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource } = await import('./exercise-plan')
   const { seededRngFromKey } = await import('./seeded-random')
@@ -859,7 +939,9 @@ export async function rebuildAgainstProfile(
     const stops = async (w: MesocycleWeek) => {
       if (!dayNames.some(keptOpen)) return w
       const { stopsOnKeptDays } = await import('./keep-his-lifts')
-      return stopsOnKeptDays(w, keptOpen, weekProfile, mesocycle, { exclusions, planCreatedAt: context.calendar.planCreatedAt }, calibrates(mesocycle))
+      const stopped = await stopsOnKeptDays(w, keptOpen, weekProfile, mesocycle, { exclusions, planCreatedAt: context.calendar.planCreatedAt }, calibrates(mesocycle))
+      // ...and at the dose a health tick allows (25 Dec 2026): a moved session kept its 3 x 3-4 at effort 8-9.
+      return healthDoseOnWeek(stopped, keptOpen, weekProfile, calibrates(mesocycle), hold, mesocycle)
     }
     if (!dayNames.some(mayChange)) return stops(original)
     const identity = {
@@ -872,10 +954,10 @@ export async function rebuildAgainstProfile(
     const spliced = keepDays(original, restoreDisplacedSessions(original, identity, mayChange), mayChange)
     // THE WEEK'S HARD DAYS ON THE SPLICED WEEK (B5e, the lead's review F6): fresh days beside his kept ones can put the
     // app's hard cardio next to a kept heavy leg day; only the days this rebuild may change are eased.
-    const settled = await stops(await carryHerChoices(original, spliced, weekProfile, exclusions, mayChange, calibrates(mesocycle), context.loadCarries === true, hold))
+    const settled = await stops(await carryHerChoices(original, spliced, weekProfile, exclusions, mayChange, calibrates(mesocycle), context.loadCarries === true, hold, { weeks: mesocycle, planCreatedAt: context.calendar.planCreatedAt }))
     const days = withinHardDayBudget(settled.days, weekProfile.concurrent_activities, !!settled.is_deload, mayChange)
     return days.every((d, j) => d === settled.days[j]) ? settled : { ...settled, days }
-  })), clone, hold, (weekNumber, day) => context.isProtected(weekNumber, day) || beforeStart(weekNumber, day))
+  })), clone, hold, (weekNumber, day) => context.isProtected(weekNumber, day) || beforeStart(weekNumber, day), true)
 }
 
 /**
@@ -887,6 +969,8 @@ export async function rebuildAgainstProfile(
  *   2. A WEIGHT THE PLAN HAD ALREADY MOVED UP TO — a calibration anchor, an accepted "beat the target" offer. Kept
  *      when the same lift sits in the same week at the same reps; never downward, never into a deload (a deload is
  *      defined by being lighter); a lift at different reps starts from its estimate, as a new prescription should.
+ *   3. AN EXERCISE HE ADDED (25 Dec 2026): back on its day, marked as his (added_by_person), unless a hard stop rules it
+ *      out. The keep step had treated it as one more lift to match, so 17 of 25 were dropped by the next rebuild.
  *
  * Only days the rebuild changed are touched, and each touched day goes through the same tail as any edit.
  * Basis (CSCS): progression is built on the loads already earned; resetting them is a regression nobody asked
@@ -901,9 +985,14 @@ async function carryHerChoices(
   planCalibrates: boolean,
   loadCarries: boolean,
   hold: LatePregnancyHold | null,
+  plan: { weeks: readonly MesocycleWeek[]; planCreatedAt: string | undefined },
 ): Promise<MesocycleWeek> {
   const { patchBlockFromLiftedKg } = await import('./beat-target-offer')
-  const { loadRuleApplies, earnedMainKg, carriedMark } = await import('./keep-his-lifts')
+  const { loadRuleApplies, earnedMainKg, carriedMark, hardStopFor, hisOwnPick } = await import('./keep-his-lifts')
+  // HIS SWAP IS JUDGED BY HIS HARD STOPS, never by what the app would pick (his 28 Nov ruling; the review of wave 1, 25 Dec
+  // 2026): the first-block pool holds no floor push-up for a beginner, and a goal change dropped the one he had chosen.
+  const stop = hardStopFor(plan.weeks, { exclusions, planCreatedAt: plan.planCreatedAt })
+  const mayReturn = (row: Pick<Exercise, 'swapped_for' | 'added_by_person'>, name: string) => { const why = stop(profile, next.week_number, name); return why === null || hisOwnPick(row, why) }
   const lower = (n: string) => n.toLowerCase()
   const swaps = new Map<string, string>()
   const earned = new Map<string, { kg: number; reps: string; row: Exercise }>()
@@ -916,7 +1005,8 @@ async function carryHerChoices(
       }
     }
   }
-  if (swaps.size === 0 && earned.size === 0) return next
+  const added = original.days.filter(d => mayChange(d.day)).flatMap(d => d.exercises.filter(e => e.added_by_person).map(row => ({ row, day: d })))
+  if (swaps.size === 0 && earned.size === 0 && added.length === 0) return next
   const banned = new Set(exclusions.map(lower))
   let week = next
   const touched = new Set<string>()
@@ -927,9 +1017,9 @@ async function carryHerChoices(
       const slot = current.exercises[exIndex]
       const herChoice = swaps.get(lower(slot.name))
       if (herChoice && !banned.has(lower(herChoice)) && !current.exercises.some(e => lower(e.name) === lower(herChoice))) {
-        const allowed = getReplacementCandidates(slot.name, profile, exclusions, undefined, dayLiftPatterns(current.exercises.map(e => e.name))).find(c => lower(c.exercise.name) === lower(herChoice))
-        if (allowed) {
-          const replaced: Exercise = { ...(await buildReplacementSlot(slot, allowed.exercise, profile, week, isMainLiftSlot(slot), planCalibrates, undefined, hold)), swapped_for: slot.name }
+        const choice = getExerciseEntry(herChoice)
+        if (choice && !choice.retired && mayReturn({ swapped_for: slot.name }, herChoice)) {
+          const replaced: Exercise = { ...(await buildReplacementSlot(slot, choice, profile, week, isMainLiftSlot(slot), planCalibrates, undefined, hold)), swapped_for: slot.name }
           // Placed by the one rule (withCompoundPlaced), so a rebuild replaying his swap keeps the press with the
           // compounds. It only ever moves EARLIER, so no slot after this one shifts and the loop skips none.
           const placed = withCompoundPlaced(clearOrphanedSupersetLabels(current.exercises.map((e, i) => (i === exIndex ? replaced : e))), exIndex, slot.name)
@@ -952,6 +1042,22 @@ async function carryHerChoices(
         if (r.patched) touched.add(day.day)
       }
     }
+  }
+  // HIS ADDED EXERCISES, last, so no slot above moves under the loop: his day, else the day its session moved to, else the first.
+  const open = week.days.filter(d => mayChange(d.day) && d.exercises.length > 0)
+  for (const { row, day } of added) {
+    const to = open.find(d => d.day === day.day) ?? open.find(d => lower(d.focus) === lower(day.focus)) ?? open[0]
+    const entry = getExerciseEntry(row.name)
+    if (!to || !entry || !mayReturn(row, row.name)) continue
+    const current = week.days.find(d => d.day === to.day)!
+    const has = current.exercises.some(e => lower(e.name) === lower(row.name))
+    const { stands_in_for: _s, superset_label: _l, in_main_place: _m, ...his } = row
+    const back: Exercise = loadCarries && !loadRuleApplies(week, profile, row.name, row.suggested_load_kg) ? his
+      : { ...(await buildReplacementSlot(his as Exercise, entry, profile, week, false, planCalibrates, undefined, hold)), added_by_person: true }
+    const { insertByTier } = await import('./session-edit')
+    const exercises = has ? current.exercises.map(e => (lower(e.name) === lower(row.name) ? { ...e, added_by_person: true } : e)) : insertByTier(current.exercises, back, mapTier(entry.mechanics_tier))
+    week = { ...week, days: week.days.map(d => (d.day === to.day ? { ...d, exercises } : d)) }
+    if (!has) touched.add(to.day)
   }
   for (const dayName of touched) week = settleWeek(week, dayName, profile, { mayChange }).week
   // THE TAIL WORKS ON THE WHOLE WEEK, so the kept days are put back after it (his report 17 Nov 2026: a rebuild card

@@ -215,6 +215,13 @@ export interface LoadPrescriptionOptions {
    */
   estimateCeiling?: boolean
   /**
+   * THE PREVIOUS WEEK IS THIS LIFT'S OWN (25 Dec 2026, plans-to-nine wave 1; the lead's CSCS decision). A lifter held at the
+   * estimate steps toward it one real step a week, the step everyone else takes: the old fixed step (5 kg on any bar) had
+   * a man with high blood pressure climbing 5 kg a week beside 2.5 kg for the same man without it. A lift new to the slot
+   * keeps the fixed step.
+   */
+  ownHistory?: boolean
+  /**
    * Verified working weights from onboarding ("I know my numbers"). When the
    * exercise's movement family has an entry here, it replaces the
    * standards-table estimate as the anchor — real, self-reported data, not
@@ -557,6 +564,19 @@ function parseRepsMidpoint(label: string | undefined): number | null {
 // tested 1RM. Used only to scale a known weight to whatever THIS week's
 // actual reps/RPE are, relative to that baseline.
 // The two numbers themselves live in working-weight.ts, with the words setup shows and the conversion from a set.
+
+/**
+ * HOW MANY TIMES THEIR OWN WEIGHT THEY COULD PRESS OR ROW ONCE, by the app's own estimate: the weight they told us where they gave
+ * one, else the level's standard for their sex and age (26 Dec 2026). A level not read is a beginner's. Read by the moves whose
+ * load is the body: a push-up, a dip, a belt (first-block.ts, prescribeAddedLoad).
+ */
+export function estimatedMaxOfBodyweight(lift: 'bench' | 'row', profile: Partial<UserProfile>): number {
+  const p = { ...profile, training_experience: knownLevelOf(profile) ?? 'beginner' } as UserProfile
+  const told = lift === 'bench' ? p.known_bench_kg : null, weight = Number(p.weight_kg)
+  if (told != null && told > 0 && weight > 0) return told / (percentOf1RM(KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_RPE) / 100) / weight
+  const body = resolveBodyBasis(p)
+  return STRENGTH_STANDARDS_1RM_PER_BW[lift][body.gender][p.training_experience as TrainingExperience] * ageAdjustment(body.ageYears)
+}
 
 /** Maps an exercise onto a standards category. */
 export function categorize(entry: ExerciseEntry): string | null {
@@ -2264,6 +2284,37 @@ function resolveParentOneRepMaxKg(lift: LiftFamily, profile: UserProfile): numbe
 }
 
 /**
+ * A HELD SQUAT FOR A LIGHT LIFTER (25 Dec 2026, plans-to-nine wave 1; the lead's CSCS decision: a stand-in for a bar squat is a
+ * working load, never a 2-4 kg toy). A goblet squat's 0.35 of the back squat, and a dumbbell front squat's 0.4, are a strong
+ * lifter's: the arms give out holding the weight long before the legs do. Someone who squats 26 kg is not limited by holding
+ * 12, so below what arms hold easily (HELD_SQUAT_ARM_LIMIT_KG, as a max) the share is the legs' own 0.55, and it falls back
+ * to the table's as the squat grows. Above a squat max of about 63 kg nothing changes. Never while a stated squat prices it.
+ */
+const HELD_SQUAT_SHARE = 0.55
+const HELD_SQUAT_ARM_LIMIT_KG = 22
+/** The lightest a held squat is worth doing in a testing week, where the estimate is above it. */
+const LIGHTEST_HELD_SQUAT_KG = 6
+/**
+ * AND THE SAME FOR A HAND-WEIGHT ROW OR HINGE THAT STANDS IN FOR THE BAR: the testing week's discount took a light beginner from
+ * an estimate of 5 kg a hand to 2, a toy on the strongest pulling and hinging muscles she has. In total, both hands; never
+ * above her estimate, and never from 60 or where the lift works a joint on her list (those keep the whole discount).
+ */
+const LIGHTEST_ROW_OR_HINGE_KG = 8
+function testingWeekLeastKg(entry: ExerciseEntry, profile: UserProfile): number {
+  if (heldSquatFactor(entry, profile) > 1) return LIGHTEST_HELD_SQUAT_KG
+  const mode = loadingMode(entry)
+  const strongPattern = entry.movement_pattern === 'horizontal_pull' || entry.movement_pattern === 'hip_hinge'
+  return strongPattern && /_compound$/.test(entry.mechanics_tier) && (mode === 'dumbbell' || mode === 'single_implement')
+    && !((profile.age ?? 60) >= 60) && flaggedJointLoadFactor(entry, profile) === 1 ? LIGHTEST_ROW_OR_HINGE_KG : 0
+}
+function heldSquatFactor(entry: ExerciseEntry, profile: UserProfile): number {
+  const table = entry.name === 'Dumbbell Front Squat' ? 0.4 : categorize(entry) === 'goblet_squat' ? 0.35 : null
+  if (table == null) return 1
+  const squat = resolveParentOneRepMaxKg('squat', profile)
+  return squat > 0 ? Math.max(1, Math.min(HELD_SQUAT_SHARE * squat, HELD_SQUAT_ARM_LIMIT_KG) / (table * squat)) : 1
+}
+
+/**
  * Resolves a COMPOUND standards category (a real lift, or a derived-family
  * scale of one) to the 1RM the standards model implies for this profile.
  * percentOf1RM() then converts that into an actual working weight for the
@@ -2355,8 +2406,30 @@ export const FLAGGED_JOINT_LOAD_FACTOR = 0.8
  */
 const LOAD_EASED_JOINTS = new Set(['knee'])
 
+/**
+ * A LEG MACHINE FOR A SORE BACK STARTS AT WHAT HE COULD SQUAT (26 Dec 2026, the coaches' re-mark; CSCS). The leg press and belt
+ * squat are what is left when the squat goes, and their price ignored the back: 160 kg on the belt, 190 on the press. The pelvis
+ * rolls under at the bottom of a heavy press, which is how a sore back is hurt on one. As a share of his squat: the belt and
+ * hack squat at most the squat itself, the leg press at most 1.3 of it.
+ */
+const BACK_LEG_MACHINE_OF_SQUAT = { squatting: 1.0, pressing: 1.3 }
+function soreBackLegMachineFactor(entry: ExerciseEntry, injured: ReadonlySet<string>): number {
+  if (!injured.has('lower_back_axial') || categorize(entry) !== 'leg_press') return 1
+  const share = variantPriceFraction(entry)
+  return Math.min(1, (share < 1 ? BACK_LEG_MACHINE_OF_SQUAT.squatting : BACK_LEG_MACHINE_OF_SQUAT.pressing) / (DERIVED_COMPOUND_SCALE.leg_press.scale * share))
+}
+
+/** Is this lift priced lighter for something on his injuries list (a weight he had before it does not come along)? */
+export function easedForInjury(entry: ExerciseEntry, profile: Pick<UserProfile, 'injuries'>): boolean {
+  return flaggedJointLoadFactor(entry, profile) < 1
+}
+
 function flaggedJointLoadFactor(entry: ExerciseEntry, profile: Pick<UserProfile, 'injuries'>): number {
-  const flagged = new Set((profile.injuries ?? []).flatMap(code => INJURED_JOINTS[code] ?? []).filter(j => LOAD_EASED_JOINTS.has(j)))
+  const injured = new Set((profile.injuries ?? []).flatMap(code => INJURED_JOINTS[code] ?? []))
+  return Math.min(soreBackLegMachineFactor(entry, injured), easedJointFactor(entry, injured))
+}
+function easedJointFactor(entry: ExerciseEntry, injured: ReadonlySet<string>): number {
+  const flagged = new Set([...injured].filter(j => LOAD_EASED_JOINTS.has(j)))
   if (flagged.size === 0) return 1
   if ((entry.indicated_joints ?? []).some(j => flagged.has(j))) return 1
   return (entry.loads_joints ?? []).some(j => flagged.has(j)) ? FLAGGED_JOINT_LOAD_FACTOR : 1
@@ -2415,6 +2488,16 @@ function withReadableLevel(profile: UserProfile): UserProfile {
   const level = knownTrainingLevel(raw)
   if (level === raw) return profile
   return { ...profile, training_experience: (level ?? 'beginner') as TrainingExperience }
+}
+
+/**
+ * THE LINE BEHIND A LIFT'S WEIGHT: the level's general words, then the number's own basis. A HOLD WITH NO WEIGHT has no weight to pick,
+ * no reps to count and no tempo to slow (the review of wave 1, 25 Dec 2026: a still cushion squeeze told a beginner "the weight is
+ * too heavy"), so it gets its own words.
+ */
+export function loadGuidance(general: string, entry: ExerciseEntry | undefined, basis: string): string {
+  if (entry?.prescription_type === 'time' && !isExternallyLoaded(entry)) return 'Hold still and keep breathing normally. Stop when your position slips; when the top of the range feels steady, add a few seconds.'
+  return `${general} ${basis}`
 }
 
 export function prescribeLoad(
@@ -2540,7 +2623,13 @@ export function prescribeLoad(
     } else {
       // The testing week reads an unproven Advanced as Intermediate (pricedLevel, D1).
       const tableProfile = options.isCalibrationWeek ? { ...profile, training_experience: pricedLevel(profile.training_experience) } : profile
-      const oneRepMax = resolveCompoundOneRepMaxKg(category, tableProfile)
+      const tableMax = resolveCompoundOneRepMaxKg(category, tableProfile)
+      // A LEG MACHINE NEVER OPENS OVER WHAT THE SQUAT HE TOLD US STANDS FOR (26 Dec 2026): the table prices it, and a stated squat
+      // below the table's lowers it. Only ever lowers: a strong squat is not proof of a machine he has never touched.
+      const statedSquat = category === 'leg_press' ? options.knownWorkingWeights?.squat : undefined
+      const statedMax = statedSquat != null && statedSquat > 0
+        ? statedSquat / (percentOf1RM(KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_RPE) / 100) * DERIVED_COMPOUND_SCALE.leg_press.scale : null
+      const oneRepMax = tableMax != null && statedMax != null ? Math.min(tableMax, statedMax) : tableMax
       if (oneRepMax != null) {
         estimate = (oneRepMax * percentOf1RM(repsMidpoint, rpeMidpoint)) / 100
       } else {
@@ -2554,6 +2643,7 @@ export function prescribeLoad(
     }
     // A lighter variant takes its share of the price, here and nowhere else (see variantPriceFraction).
     estimate *= variantPriceFraction(entry)
+    if (!fromKnownWeight) estimate *= heldSquatFactor(entry, profile)
     // A lift that works a joint on the injuries list starts lighter (15 Nov 2026, his ruling for a knee).
     estimate *= flaggedJointLoadFactor(entry, profile)
 
@@ -2576,7 +2666,7 @@ export function prescribeLoad(
       // FROM 60, AT MOST 0.70 (the lead's review of b1575ff, MUST 4; CSCS, mine): tendon and joint tolerance falls faster
       // with age than the strength tables do, and an overclaimed level costs more to an older trainee, so an
       // intermediate or advanced lifter from 60 tests at the novice's margin. A beginner keeps 0.55.
-      estimate *= testingWeekFactor(profile)
+      estimate = Math.max(estimate * testingWeekFactor(profile), Math.min(estimate, testingWeekLeastKg(entry, profile)))
     }
 
     // A per-side prescription is half the standard's total — two-implement
@@ -2615,7 +2705,7 @@ export function prescribeLoad(
       const ceilingHolds = options.estimateCeiling !== false
       // Past the estimate, one real step a week: the main lift's percentage step (2.5 kg on a 90 kg bench, 5 on a squat),
       // an accessory's smallest real step (its 7.5% would be a second plate every week).
-      const stepped = options.unverifiedPreviousLoadingWeekKg + (ceilingHolds
+      const stepped = options.unverifiedPreviousLoadingWeekKg + (ceilingHolds && !options.ownHistory
         ? unverifiedRampStepKg(entry)
         : printedWeeklyStepKg(entry, category, options.unverifiedPreviousLoadingWeekKg))
       // WHEN THE STEP OVERSHOOTS, THE RAMP HAS ARRIVED and this weight stops
@@ -3157,6 +3247,14 @@ export function statedImplementKg(profile: UserProfile, kind: 'dumbbell' | 'sing
   return statedKgForKind(profile, kind)
 }
 
+const BELT_FROM_LOG_AGE = 70
+const LEG_BELT: ReadonlySet<string> = new Set(['single_leg', 'knee_dominant', 'hip_hinge'])
+/**
+ * What a dip or a pull-up moves (the body and the belt) against the same person's bench or row, one rep each, at the generous end of the
+ * published strength tables (CSCS): women carry a smaller press for the same dip.
+ */
+const BODY_LIFT_OF_BAR = { male: 1.45, female: 1.6 }
+
 export function prescribeAddedLoad(
   entry: ExerciseEntry,
   profile: UserProfile,
@@ -3177,7 +3275,15 @@ export function prescribeAddedLoad(
   // that added dips could not silently alter pull-ups.
   const movementScale = entry.added_load_scale ?? 1
   const phaseScale = ADDED_LOAD_PHASE_SCALE[options.phase] ?? 1
-  const kg = Math.min(body.weightKg * fraction * movementScale * phaseScale, allowance.maxKg)
+  // FROM 70 THE BELT COMES FROM HIS LOG, NEVER THE CALENDAR (26 Dec 2026, the coaches' re-mark; CSCS): a 71-year-old was given dips
+  // with 17.5 kg on a belt beside a 50 kg bench. The card still offers it once he has done every set (addedLoadAllowance).
+  if (body.ageYears >= BELT_FROM_LOG_AGE) return null
+  // ...AND NEVER MORE THAN HIS OWN BENCH OR ROW SAYS HE CAN MOVE for eight, his body included: one person, one strength. Asked at eight
+  // whatever the week's reps, so the belt holds all block while the reps climb under it.
+  const lift = entry.movement_pattern === 'vertical_pull' ? 'row' as const : LEG_BELT.has(entry.movement_pattern) ? null : 'bench' as const
+  const room = lift == null ? Infinity
+    : body.weightKg * (estimatedMaxOfBodyweight(lift, profile) * BODY_LIFT_OF_BAR[body.gender] * percentOf1RM(8, 8) / 100 - 1)
+  const kg = Math.min(body.weightKg * fraction * movementScale * phaseScale, allowance.maxKg, room)
 
   // Plate-rounded — a number nobody can actually load is worse than no
   // number. Below one plate pair, prescribe plain bodyweight instead.

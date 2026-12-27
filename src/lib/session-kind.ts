@@ -1,8 +1,9 @@
+import { forWeek } from './edit-week'
 import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold'
-import type { Exercise, MesocycleWeek, TrainingStyle, UserProfile, WorkoutDay } from './types'
-import { getExerciseEntry, getVolumeRole, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MechanicsTier, type MovementPattern } from './exercise-db'
+import type { Exercise, MesocycleWeek, PlannedActivity, TrainingStyle, UserProfile, WorkoutDay } from './types'
+import { getExerciseEntry, getVolumeRole, isContraindicatedFor, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MechanicsTier, type MovementPattern } from './exercise-db'
 import {
-  getConstrainedPool, getFlaggedJoints, isEquipmentAllowed, allowedEquipmentFor, orderCandidates, clampToVolumeRole, getRoleSetCeiling,
+  barTooHeavyFor, getConstrainedPool, getFlaggedJoints, isEquipmentAllowed, allowedEquipmentFor, orderCandidates, clampToVolumeRole, getRoleSetCeiling,
   setRandomSource, resetRandomSource, STYLE_CONFIGS, POOL_WIDE_IMPLEMENT_TIERS,
 } from './exercise-plan'
 import { buildReplacementSlot, calibrates, isMainLiftSlot } from './mesocycle-edit'
@@ -16,6 +17,11 @@ import { equipmentTierFor } from './kit-list'
 import { estimateDaySeconds, getDurationBudgetSeconds, getSessionMaximumSeconds, isMovementPrepRow } from './session-duration'
 import { seededRngFromKey } from './seeded-random'
 import { resolveExerciseName } from './set-parse'
+import { designerStopParts, STOP_WORDS } from './designer-stops'
+import { swapHardStop } from './swap-advice'
+import { easyCardioOnly } from './health-conditions'
+import { planDayDate } from './plan-guard'
+import { getAppNow, getLocalDateString } from './dev-clock'
 import { ask, SCOPE, logOnlyRefusal } from './coach-voice'
 import { SESSION_KINDS, kindTodayOf, plural, nextTimeDue, type SessionKind, type KindTodayMarker } from './session-kind-marker'
 export { SESSION_KINDS, sessionKindsFor, sessionKindFrom, kindTodayOf, describeKindToday, type SessionKind, type SessionKindOption, type KindTodayMarker } from './session-kind-marker'
@@ -69,6 +75,8 @@ export interface SessionKindOffer {
   /** The week to write: today's new session, settled, with its marker. */
   week: MesocycleWeek
   session: Exercise[]
+  /** The easy steady session, where the exercise list holds no cardio he can do (easySteadyFor); on the day beside `session`. */
+  steady?: { activity: string; duration: number }
   minutes: number
   /** Over the length she set, because of what she asked for by name. */
   overLength: boolean
@@ -141,6 +149,16 @@ interface Block {
 const T1: MechanicsTier = 'tier1_compound'
 const T2: MechanicsTier = 'tier2_compound'
 const T3: MechanicsTier = 'tier3_isolation'
+
+/**
+ * CARDIO WITH NOTHING IN THE EXERCISE LIST FOR IT IS A WALK (25 Dec 2026, the lead's CSCS decision). With a health tick or a
+ * pregnancy and no machine, every cardio move left is an interval or a jump, so asking for cardio was refused, and blamed
+ * on the kit. Easy steady minutes at talking pace need none: what a coach gives these people first. No landing in it.
+ */
+function easySteadyFor(minutes: number): PlannedActivity {
+  return { activity: 'Brisk walk', duration: Math.max(20, Math.min(30, Math.round(minutes / 5) * 5)), targetRpe: 4,
+    reason: 'Easy and steady, at a pace where you can still talk in full sentences. No room to walk? March on the spot indoors for the same minutes.' }
+}
 
 /** The cardio machines, the same closed set fixedUnitPrescription prices as machine intervals, plus the elliptical. */
 const CARDIO_MACHINES = ['treadmill', 'stationary bike', 'rowing machine', 'elliptical machine']
@@ -287,15 +305,23 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
   }
 
   const style: TrainingStyle = option.style ?? (profile.training_style || 'hybrid')
-  const styleProfile: UserProfile = { ...profile, training_style: style }
+  // (In the week it is for: the versions he does by then, and what her weeks rule out, edit-week.ts.)
+  const styleProfile: UserProfile = forWeek({ ...profile, training_style: style }, week, p.planCreatedAt)
   const exclusions = p.exclusions
   // THE POOL IS HERS: kit, injuries (the pool profile carries any running
   // ease-off), avoids and skill all remove. Only the style stage changes, to
   // the kind's own; cardio is not a style, so its pool skips that stage.
-  const pool = getConstrainedPool(styleProfile, exclusions, { skipStyle: option.style == null })
-  // A move she NAMES may be off-style — "you asked for it, you get it" — but
-  // never off-kit, off-injury, avoided or beyond her level.
-  const namedPool = getConstrainedPool(styleProfile, exclusions, { skipStyle: true })
+  const block = Math.max(0, (week.block_number ?? 1) - 1)
+  const pool = getConstrainedPool(styleProfile, exclusions, { skipStyle: option.style == null, block })
+  // A MOVE HE NAMES IS JUDGED BY HIS HARD STOPS AND HIS KIT, never by the pool the app picks from (his 28 Nov ruling, "advise,
+  // then allow"; the review of wave 1, 25 Dec 2026): the pool now leaves out jumps with a health tick and anything a first
+  // block would not start him on, and an advanced lifter asking for push-ups was told they were "above the level your plan
+  // is set at". What the plan would not have picked goes in with one true sentence about it.
+  const date = planDayDate(p.planCreatedAt ?? undefined, weekNumber, dayName) ?? getLocalDateString(getAppNow(profile.id))
+  const { advice: adviceOn } = designerStopParts(profile, exclusions, date, block)
+  const saidOf = (entry: ExerciseEntry): string | null => adviceOn(entry)?.kept
+    ?? (barTooHeavyFor(entry, profile, block) ? STOP_WORDS.emptyBarKept(entry.name) : null)
+    ?? (entry.prescription_type === 'intervals' && easyCardioOnly(profile) ? STOP_WORDS.hardCardioKept(entry.name) : null)
   const plannedMain = planned.exercises.find(isMainLiftSlot)?.name ?? null
   const recipe = RECIPES[kind]
 
@@ -327,19 +353,20 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
     const entry = copy && !copy.retired ? copy : undefined
     if (!entry) { asked.push({ said, reason: `There's no ${said} in the app's exercise list, so it isn't in ${daysSession}.` }); continue }
     const poolName = entry.parent ?? entry.name
-    if (!namedPool.some(e => e.name === poolName)) {
+    const stop = swapHardStop(entry, profile, exclusions, date)
+    if (stop || !isEquipmentAllowed(entry, profile)) {
       if (exclusions.some(x => x.toLowerCase() === entry.name.toLowerCase() || x.toLowerCase() === poolName.toLowerCase())) {
         asked.push({ said, reason: `${entry.name} ${plural(entry.name) ? 'are' : 'is'} on your exercises to avoid, so I've left ${plural(entry.name) ? 'them' : 'it'} out.` })
-      } else if (!isEquipmentAllowed(entry, profile)) {
+      } else if (!stop) {
         const allow = allowedEquipmentFor(profile)
         const missing = allow ? entry.equipment.filter(eq => !allow.has(eq)) : entry.equipment
         const move: AskedMove = { said, reason: `${entry.name} ${plural(entry.name) ? 'need' : 'needs'} ${kitWords(missing)}, which ${missing.length > 1 || plural(missing[0] ?? '') ? "aren't" : "isn't"} in your kit` }
         asked.push(move)
         lacking.set(move, entry)
-      } else if (getConstrainedPool({ ...styleProfile, injuries: [] }, exclusions, { skipStyle: true }).some(e => e.name === poolName)) {
+      } else if (isContraindicatedFor(entry, getFlaggedJoints(profile.injuries ?? []))) {
         asked.push({ said, reason: `${entry.name} ${plural(entry.name) ? 'are' : 'is'} kept out by the injury on your profile, so I've left ${plural(entry.name) ? 'them' : 'it'} out.` })
       } else {
-        asked.push({ said, reason: `${entry.name} ${plural(entry.name) ? 'are' : 'is'} above the level your plan is set at, so I've left ${plural(entry.name) ? 'them' : 'it'} out.` })
+        asked.push({ said, reason: stop.replace(/swap it in/g, 'put it in') })
       }
       continue
     }
@@ -352,6 +379,8 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
     if (home) claimed.set(home.id, entry)
     else if (!extras.some(e => e.name === entry.name)) extras.push(entry)
     asked.push({ said, included: entry.name })
+    const about = saidOf(entry)
+    if (about) advice.push(about)
   }
 
   // RANKED BY THE APP'S OWN RANKER, seeded so the trial and the confirm are the
@@ -542,7 +571,15 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
     })
   }
   // An added block can be ONE piece (twenty minutes steady on a machine is a whole block); a session needs two.
-  if (working(chosen) < (addedMode ? 1 : 2)) {
+  // (A plank on its own is no cardio either: that was the "block" a started session was offered.)
+  const holdsCardio = chosen.some(x => getExerciseEntry(x.ex.name)?.mechanics_tier === 'cardio')
+  const steady = kind === 'cardio' && (!holdsCardio || working(chosen) < (addedMode ? 1 : 2)) ? easySteadyFor((addedMode ? ADDED_BLOCK_SECONDS : target) / 60) : null
+  if (steady && addedMode && live.recommendedCardio && !live.recommendedCardio.is_filler && live.recommendedCardio.duration >= steady.duration) {
+    return { ok: false, refusal: `${isToday ? "Today's" : `${sayDay}'s`} session already ends with ${live.recommendedCardio.duration} minutes of cardio, so that's the one to do.` }
+  }
+  // (With nothing he named in it, the walk is the whole session: no warm-up move in front of it.)
+  if (steady) chosen = chosen.filter(x => x.required)
+  if (!steady && working(chosen) < (addedMode ? 1 : 2)) {
     return { ok: false, refusal: `I can't build a ${option.label.toLowerCase()} session from what your kit, injuries and exercises to avoid leave, so ${dayName} stays as planned.` }
   }
   // THE TIME LEFT GOES ON WORK, the way generation's own duration top-up does
@@ -591,14 +628,15 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
     delete kept.kind_today
     const addedMarker: KindTodayMarker = {
       kind, label: option.label, planned: kept, droppedMainLift: null,
-      addedAfter: block.map(e => e.name),
+      addedAfter: [...block.map(e => e.name), ...(steady ? [steady.activity] : [])],
       ...(marker ? { replaced: marker } : {}),
     }
-    if (block.length === 0) return { ok: false, refusal: `I can't build a ${option.label.toLowerCase()} block from what your kit, injuries and exercises to avoid leave that isn't already in ${daysSession}.` }
+    if (block.length === 0 && !steady) return { ok: false, refusal: `I can't build a ${option.label.toLowerCase()} block from what your kit, injuries and exercises to avoid leave that isn't already in ${daysSession}.` }
     const addedExercises = [...live.exercises, ...block]
     addedMarker.addedLeft = exerciseFingerprint(addedExercises)
-    const addedDay: WorkoutDay = { ...live, exercises: addedExercises, kind_today: addedMarker }
-    const blockSeconds = estimateDaySeconds({ day: dayName, focus: addedDay.focus, exercises: block })
+    const addedDay: WorkoutDay = { ...live, exercises: addedExercises, kind_today: addedMarker,
+      ...(steady ? { recommendedCardio: { activity: steady.activity, duration: steady.duration, targetRpe: steady.targetRpe!, timing: 'post_session' as const, reason: steady.reason! } } : {}) }
+    const blockSeconds = estimateDaySeconds({ day: dayName, focus: addedDay.focus, exercises: block }) + (steady?.duration ?? 0) * 60
     return {
       ok: true,
       offer: {
@@ -606,6 +644,7 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
         baseSignature: signatureOf(live, null),
         week: { ...week, days: week.days.map(d => (d.day === dayName ? addedDay : d)) },
         session: block,
+        ...(steady ? { steady } : {}),
         minutes: Math.round(blockSeconds / 60),
         overLength: blockSeconds > ceiling,
         plannedFocus: live.focus,
@@ -625,7 +664,8 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
   const unmarked = { ...planned }
   delete unmarked.kind_today
   const settled = settleWeek({ ...week, days: week.days.map(d => (d.day === dayName ? fresh : d)) }, dayName, profile)
-  const today = settled.week.days.find(d => d.day === dayName)!
+  const settledDay = settled.week.days.find(d => d.day === dayName)!
+  const today = steady ? { ...settledDay, ...(settledDay.exercises.length ? {} : { focus: steady.activity }), plannedActivity: steady } : settledDay
   const markerOut: KindTodayMarker = { kind, label: option.label, planned: unmarked, droppedMainLift: plannedMain }
   const unheldWeek: MesocycleWeek = {
     ...week,
@@ -634,7 +674,7 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
   const finalWeek: MesocycleWeek = holdLatePregnancyWeeks(mesocycle.map(w => (w.week_number === weekNumber ? unheldWeek : w)), profile, hold,
     (w, d) => !(w === weekNumber && d === dayName))
     .find(w => w.week_number === weekNumber) ?? unheldWeek
-  const seconds = estimateDaySeconds(today)
+  const seconds = estimateDaySeconds(settledDay) + (steady?.duration ?? 0) * 60
 
   return {
     ok: true,
@@ -646,6 +686,7 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
       baseSignature: signatureOf(live, null),
       week: finalWeek,
       session: today.exercises,
+      ...(steady ? { steady } : {}),
       minutes: Math.round(seconds / 60),
       overLength: seconds > ceiling,
       plannedFocus: planned.focus,
@@ -730,7 +771,7 @@ export function buildSessionKindTodayProposal(offer: SessionKindOffer, when: str
   const lead = offer.added
     ? ask(`add a ${offer.label.toLowerCase()} block after ${when === 'today' ? "today's" : `${when}'s`} session`)
     : ask(`make ${when} a ${offer.label.toLowerCase()} session instead of ${offer.plannedFocus}`)
-  const items = offer.session.map(sessionItem)
+  const items = [...offer.session.map(sessionItem), ...(offer.steady ? [{ name: offer.steady.activity, dose: `${offer.steady.duration} min, easy: you can talk in full sentences. Or march on the spot indoors` }] : [])]
   const lines = items.map(i => `${i.name} — ${i.dose}`)
   // THE REASONS FIRST (advise, then allow): a rest day, a started session.
   const notes: string[] = [...offer.advice]

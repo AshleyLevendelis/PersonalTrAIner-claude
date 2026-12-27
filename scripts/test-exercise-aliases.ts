@@ -163,14 +163,14 @@ console.log('\n7. A guessed BODYWEIGHT name is confirmed before it can log 0 kg'
   check('it asks which, offering Sissy Squat, and writes nothing',
     p.needsClarification === true && g.resolution === 'ambiguous' && g.sets.length === 0
       && (g.ambiguousCandidates ?? []).some(c => c.name === 'Sissy Squat'), g)
-  // Naming the whole exercise is not a guess. "burpee", not "burpees": the
-  // plural IS the catalogue name, resolves exactly, and never reaches the rule.
-  const burpeeRes = resolveExerciseName('burpee', [])
-  check('fixture: "burpee" is a catalogue guess (not exact) landing on a bodyweight entry',
-    burpeeRes.resolution === 'resolved' && burpeeRes.via === 'search' && !isExternallyLoaded(getExerciseEntry(burpeeRes.exerciseName)!), burpeeRes)
-  const b = parseWorkoutEntries({ entries: [entry('burpee 3x10', 'burpee', '3x10')], todaysPlanExerciseNames: [], userSaid: 'did burpee 3x10' })
-  check('"burpee 3x10" still logs straight away — the words name the whole exercise',
-    b.needsClarification !== true && b.groups[0].exerciseName === 'Burpees' && b.groups[0].sets.length === 3, b.groups[0])
+  // Naming the whole exercise is not a guess. The brackets are the catalogue's, not his, so the search finds it: a singular ("burpee")
+  // is the exercise's own name since 25 Dec 2026 and never reaches the rule.
+  const wholeRes = resolveExerciseName('cossack squat', [])
+  check('fixture: "cossack squat" is a catalogue guess (not exact) landing on a bodyweight entry',
+    wholeRes.resolution === 'resolved' && wholeRes.via === 'search' && !isExternallyLoaded(getExerciseEntry(wholeRes.exerciseName)!), wholeRes)
+  const b = parseWorkoutEntries({ entries: [entry('cossack squat 3x10', 'cossack squat', '3x10')], todaysPlanExerciseNames: [], userSaid: 'did cossack squat 3x10' })
+  check('"cossack squat 3x10" still logs straight away — the words name the whole exercise',
+    b.needsClarification !== true && b.groups[0].exerciseName === 'Cossack Squat (Bodyweight)' && b.groups[0].sets.length === 3, b.groups[0])
   // A LOADED guess is not held up: the weight question that follows names it.
   const loadedGuess = resolveExerciseName('skull', [])
   check('fixture: "skull" is a catalogue guess landing on a loaded entry',

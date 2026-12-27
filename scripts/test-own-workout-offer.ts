@@ -153,7 +153,7 @@ check('...but once he has changed it (put it on another day) Undo leaves it, and
 console.log('\n3. The coach and the card')
 const chat = strip(readFileSync(join(ROOT, 'src/components/ChatAssistant.tsx'), 'utf8'))
 const card = chat.slice(chat.indexOf('const buildOwnWorkoutProposal'), chat.indexOf('const buildRestDayProposal'))
-check('the card is planned by the offer, with the pool profile, his bans and the app\'s today', card.length > 500 && /planOwnWorkoutOffer\(\{/.test(card) && /profile: poolProfile, exclusions: exerciseExclusions/.test(card) && /today: activeSession\.date/.test(card))
+check('the card is planned by the offer, with the pool profile, his bans and the app\'s today', card.length > 500 && /planOwnWorkoutOffer\(\{/.test(card) && /profile: poolThen, exclusions: exerciseExclusions/.test(card) && /const poolThen = poolIn\(planWeeksOnDate\(/.test(card) && /const poolIn = \(weekNumber: number\) => forWeek\(poolProfile,/.test(chat) && /today: activeSession\.date/.test(card))
 check('...a refusal is said, never a card', /if \(!offer\.ok\) return offer/.test(card) && /propose_own_workout'\) \{\s*const ow = buildOwnWorkoutProposal[\s\S]{0,300}else refusal = ow\.reason/.test(chat))
 check('...on a day with a plan session, it says the plan\'s session stays', /It's a separate workout: today's \$\{todaySession\} stays on your plan\./.test(card))
 check('Apply and Undo go through the store functions', /const ok = !stale && !stopNow && applyOwnWorkout\(profile\.id, payload,/.test(chat) && /const stopNow = stale \? null : ownWorkoutStopAtApply\(payload, poolProfile, exerciseExclusions, activeSession\.date\)/.test(chat) && /const back = undoOwnWorkout\(profile\.id,/.test(chat))

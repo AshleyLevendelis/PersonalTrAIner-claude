@@ -1,12 +1,13 @@
 import type { UserProfile, MesocycleWeek, WorkoutDay, Exercise } from './types'
 import { blockTakesVariation, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
 import { getMovementFamily, isGenuineDuplicate, getVolumeRole, isIndicatedFor, type ExerciseEntry, getExerciseEntry } from './exercise-db'
-import { getConstrainedPool, generateMesocycle, beginnerWorkingSets, primerPatternsForTrack, getAffinityPrimerPool, getFlaggedJoints, CARDIO_RESERVED_SHARE, bestEquipmentRank, EQUIPMENT_QUALITY_TIERS, isEquipmentQualityExempt, worseKitOnSession, TRACKS, dayHoldsDefiningWork, pullHeavyIsPrescribed, COMBAT_CARRY_DAYS } from './exercise-plan'
+import { getConstrainedPool, generateMesocycle, beginnerWorkingSets, primerPatternsForTrack, getAffinityPrimerPool, getFlaggedJoints, CARDIO_RESERVED_SHARE, bestEquipmentRank, EQUIPMENT_QUALITY_TIERS, isEquipmentQualityExempt, worseKitOnSession, TRACKS, dayHoldsDefiningWork, pullHeavyIsPrescribed, COMBAT_CARRY_DAYS, sessionSetCap } from './exercise-plan'
+import { BIG_MUSCLES, directMuscles, liftingDayCount, volumeBand, volumeExcess, volumeGaps, type VolumeGap } from './weekly-volume'
 import { getGoalPolicy, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS } from './goal-policies'
 import { EXPERIENCE_RPE_CEILING } from './periodization'
 import { setRandomSource, resetRandomSource } from './exercise-plan'
 import { seededRngFromKey } from './seeded-random'
-import { DURATION_BUDGET_SECONDS, getSessionMinimumSeconds, getSessionMaximumSeconds, estimateDaySeconds, estimateSlotsSeconds, parseRestSeconds } from './session-duration'
+import { DURATION_BUDGET_SECONDS, getSessionMinimumSeconds, getSessionMaximumSeconds, estimateDaySeconds, estimateRequiredDaySeconds, estimateSlotsSeconds, parseRestSeconds } from './session-duration'
 import { getEquipmentFloorKg, labelModeForEntry, isExternallyLoaded, categorize, pairPriceFactor } from './load-prescription'
 import { effectiveRecoveryCapacity } from './concurrent-activity'
 import { equipmentTierFor } from './kit-list'
@@ -40,6 +41,8 @@ export interface DimensionResult {
   label: string
   points: number
   deductions: Deduction[]
+  /** Selection only: muscle-weeks read, and how many fell outside their band (weekly-volume.ts), so a rate can stand beside the count of plans. */
+  volume?: { muscleWeeks: number; under: number; over: number }
 }
 
 export type DimensionKey = 'timeFit' | 'structure' | 'progression' | 'selection' | 'goalAlignment' | 'primerFit'
@@ -1105,6 +1108,24 @@ function scoreSelection(profile: UserProfile, mesocycle: MesocycleWeek[], exclus
     violatedRules.add('lower_mains_not_alternated')
     deductions.push({ rule: 'lower_mains_not_alternated', weekNumber: 1, detail: `Every lower-body main lift this week is a ${lowerMains[0] === 'knee_dominant' ? 'squat' : 'hinge'} (${lowerMains.length} days) though the equipment allows the other` })
   }
+  // EVERY BIG MUSCLE'S WEEK INSIDE ITS BAND (wave 2, 27 Dec 2026; the lead's CSCS design, weekly-volume.ts): the one ledger, every loading
+  // week. One deduction a plan each way, naming the worst muscle, its figure and its week. Under the floor is not scored
+  // where nothing he may do trains the muscle (floor 0), where low recovery holds the week's size, or where no lifting day
+  // has room for another set. NEW: Selection scores before 27 Dec 2026 are not comparable.
+  let volume: DimensionResult['volume']
+  {
+    const loading = mesocycle.filter(w => !w.is_deload && w.days.some(d => d.exercises.length > 0)), days = liftingDayCount(week1?.days ?? [])
+    const band = volumeBand(profile, days, directMuscles(pool)), cap = sessionSetCap(profile, profile.training_experience || 'novice') ?? Infinity
+    const most = getSessionMaximumSeconds(profile.session_duration_preference || '45-60')
+    const full = (w: MesocycleWeek) => w.days.every(d => d.exercises.length === 0 || beginnerWorkingSets(d) >= cap || estimateRequiredDaySeconds(d) + 150 > most)
+    const low = effectiveRecoveryCapacity(profile) === 'low'
+    const under = low ? [] : volumeGaps(loading.filter(w => !full(w)), band), over = volumeExcess(loading, band)
+    volume = { muscleWeeks: loading.length * BIG_MUSCLES.filter(m => band.floor[m] > 0).length, under: under.length, over: over.length }
+    const say = (rule: string, g: VolumeGap | undefined, words: string) => { if (!g) return
+      violatedRules.add(rule); deductions.push({ rule, weekNumber: g.week, detail: `${g.muscle} has ${g.sets} sets in week ${g.week}, ${words} ${g.floor}` }) }
+    say('muscle_under_floor', [...under].sort((a, b) => (a.sets - a.floor) - (b.sets - b.floor))[0], 'under its')
+    say('muscle_over_ceiling', [...over].sort((a, b) => b.sets - a.sets)[0], 'over its')
+  }
   // A SHORT HYPERTROPHY WEEK FEEDS CHEST AND BACK, AND CARRIES AT MOST ONCE (the QA walker, 11 Dec 2026; CSCS, mine):
   // a 20-30 minute, four-day hypertrophy week had about 4 chest and 6 back working sets against 15 for legs, with carries
   // on two days, and nothing here could see it (push:pull compares the two upper sides, never legs). Flagged where chest
@@ -1230,7 +1251,7 @@ function scoreSelection(profile: UserProfile, mesocycle: MesocycleWeek[], exclus
     }
   }
 
-  return { label: 'Selection', points: scoreFromViolatedRules(violatedRules.size), deductions }
+  return { label: 'Selection', points: scoreFromViolatedRules(violatedRules.size), deductions, volume }
 }
 
 // ---------------------------------------------------------------------------

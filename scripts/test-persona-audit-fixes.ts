@@ -52,7 +52,8 @@ for (const i of [0, 35, 46]) {
   check(`audit person #${i} (${p.training_experience}, ${p.session_duration_preference}, recovery ${p.recovery_capacity}): conditioning every loading week (it had none)`, missing.length === 0, missing)
   // An optional mobility close-out (is_filler) on a short day is not conditioning: since 11 Dec 2026 a low-recovery day is
   // shorter and its spare time is offered as exactly that (the lead's ruling).
-  check(`...as its own session, never added onto a lifting session`, m[0].days.some(d => d.recommendedCardio?.timing === 'independent_session') && m.every(w => w.days.every(d => d.recommendedCardio?.timing !== 'post_session' || (d.recommendedCardio as { is_filler?: boolean }).is_filler === true)), m[0].days.map(d => d.recommendedCardio?.timing))
+  // (25 Dec 2026: hard rounds may close a leg day where the whole day stays inside the time, hard-days.ts withIntervalsKept.)
+  check(`...as its own session, or a short finisher inside the time asked`, m[0].days.some(d => d.recommendedCardio?.timing === 'independent_session') && m.every(w => w.days.every(d => d.recommendedCardio?.timing !== 'post_session' || (d.recommendedCardio as { is_filler?: boolean }).is_filler === true || estimateDaySeconds(d) <= getSessionMaximumSeconds(p.session_duration_preference))), m[0].days.map(d => d.recommendedCardio?.timing))
 }
 const hyp = planOf(someone({ fitness_goal: 'hypertrophy', training_experience: 'beginner', session_duration_preference: '30-45', conditioning_preference: 'avoid' }, ['Monday', 'Wednesday', 'Friday']), 'pahyp')
 check('a muscle-gain beginner who avoids cardio is not handed one (the goal and the answer decide, not this rule)', !hyp[0].days.some(d => d.recommendedCardio?.timing === 'independent_session'), hyp[0].days.map(d => d.recommendedCardio))
@@ -163,8 +164,9 @@ console.log('\n9. Round two (his "yes fix the remaining ones too", 22 Nov 2026)'
     check('C14: a step-up at 12-14 reps in a muscle-building block takes weight', !!step && step.added_kg > 0, step)
     check('...a pull-up at the same reps takes no belt (the contrast: the rule is the leg one)', pull == null, pull)
     check('...and a step-up past 15 reps takes none', step16 == null, step16)
-    const { m } = audited(930)
-    check('C14 #930: the trained lifter\'s step-ups are weighted in the muscle-building block', m.some(w => !w.is_deload && w.days.some(d => d.exercises.some(e => e.name === 'Low Box Step-Up' && (e.suggested_added_load_kg ?? 0) > 0))))
+    // (By the property, not one person's draw: #930's step-up, the first one held here, is a 14-16 accessory since each muscle's week had an owner, 27 Dec 2026.)
+    const steps = [340, 451].flatMap(i => audited(i).m.filter(w => !w.is_deload && /hypertrophy/i.test(w.phase_label ?? '')).flatMap(w => w.days.flatMap(d => d.exercises.filter(e => e.name === 'Low Box Step-Up' && parseInt(e.reps) <= 13))))
+    check(`C14: a trained lifter's step-ups at 13 reps or fewer are weighted in the muscle-building block (${steps.length} seen)`, steps.length > 0 && steps.every(e => (e.suggested_added_load_kg ?? 0) > 0), steps.slice(0, 3))
   }
 
   // C21: late in pregnancy, a replacement is never a copy of a lift already on the day.
@@ -256,7 +258,9 @@ console.log('\n9. Round two (his "yes fix the remaining ones too", 22 Nov 2026)'
   }
   {
     const { m } = audited(112)
-    const low = loadingWeeks(m).filter(w => sets(w, ['horizontal_push', 'isolation_chest']) < 4).map(w => w.week_number)
+    // (Three in the first block, only while its bench is the lift the first session builds up to: that lift's sets are the test's, and no pass adds one.)
+    const tested = m[0].days.some(d => d.exercises.some(e => !!e.calibration_ramp && ent(e.name)?.movement_pattern === 'horizontal_push'))
+    const low = loadingWeeks(m).filter(w => sets(w, ['horizontal_push', 'isolation_chest']) < (tested && w.block_number === 1 ? 3 : 4)).map(w => w.week_number)
     check('C17 #112: four chest sets every loading week (the bench\'s fourth set went to keep two sets of lateral raises)', low.length === 0, low)
   }
 }

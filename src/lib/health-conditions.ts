@@ -20,6 +20,7 @@
 // ---------------------------------------------------------------------------
 
 import { allergiesOf, allergyRestrictions } from './allergies'
+import { trainingBaseOf } from './training-base'
 
 export const HEALTH_CONDITION_OPTIONS: { value: string; icon: string; label: string }[] = [
   { value: 'high_blood_pressure', icon: '🩺', label: 'High blood pressure' },
@@ -47,7 +48,8 @@ export function healthConditionsOf(profile: { health_conditions?: readonly strin
  * missing column with [] so the plan can build, and marks the profile (a symbol key: spreads keep it, JSON and the
  * database never see it), the way LEVEL_NOT_READ and INJURIES_NOT_READ do. Pregnancy lives in this list, so the
  * training-load readers (the printed climb, catch-up, the set effort cap, a rebuild's carried weight) treat not known
- * as holding. Exercise-choice readers (pregnancy swaps, jump gates, rep floors) still read the list as written.
+ * as holding. Since 25 Dec 2026 the jump rule and the six-rep floor hold too (health-training.ts); the pregnancy swaps
+ * still read the list as written.
  */
 export const HEALTH_NOT_READ: unique symbol = Symbol('health-not-read')
 export function healthConditionsKnown(profile: { health_conditions?: readonly string[] | null } | null | undefined): boolean {
@@ -75,6 +77,18 @@ export function healthCautionApplies(profile: { health_conditions?: readonly str
 
 export function hasHealthCondition(profile: { health_conditions?: readonly string[] | null } | null | undefined): boolean {
   return healthConditionsOf(profile).length > 0
+}
+
+/** Weeks with training or cardio logged before anyone with a health tick is given hard cardio (ACSM: build the easy base first). */
+export const CARDIO_BASE_WEEKS = 4
+
+/**
+ * EASY, STEADY CARDIO ONLY (docs/plans/plans-to-nine.md wave 1; the lead's CSCS decision, 25 Dec 2026): a condition ticked
+ * or a list not read, and fewer than CARDIO_BASE_WEEKS of logged weeks (training-base.ts trainingBaseOf, the one place
+ * every road and the coach read it from; not known is easy).
+ */
+export function easyCardioOnly(profile: { id?: string; health_conditions?: readonly string[] | null; training_base_weeks?: number } | null | undefined): boolean {
+  return healthCautionApplies(profile) && trainingBaseOf(profile) < CARDIO_BASE_WEEKS
 }
 
 /** Pregnant (the "Pregnant" tap, or said in setup): the plan's pregnancy rules and the held calorie target read this. */

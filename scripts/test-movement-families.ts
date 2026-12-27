@@ -55,7 +55,7 @@ const DELIBERATE_SPLITS: Record<string, { why: string; families: Record<string, 
   bench_press: {
     why: 'A push-up is not a bench press (bodyweight, closed chain). And since 9 Oct 2026 a neutral-grip dumbbell press is not a flat barbell or floor press: different implement, grip, bar path and loaded range — a coach programmes a barbell/floor press and a dumbbell press in one session routinely. Decided as a CSCS coach; it is what gives a shoulder-flagged chest day a second press.',
     families: {
-      bench_press: ['Barbell Bench Press', 'Smith Machine Bench Press', 'Dumbbell Bench Press', 'Barbell Floor Press', 'Dumbbell Floor Press', 'Incline Dumbbell Press', 'Incline Machine Press', 'Incline Push-Ups', 'Deficit Push-Ups', 'Archer Push-Ups', 'Chest Press Machine', 'Knee Push-Ups', 'Wide Push-Ups', 'Single-Arm Dumbbell Bench Press', 'Incline Barbell Bench Press', 'Close-Grip Bench Press', 'Dumbbell Squeeze Press', 'Close-Grip Push-Ups', 'Decline Push-Ups'],
+      bench_press: ['Barbell Bench Press', 'Smith Machine Bench Press', 'Dumbbell Bench Press', 'Barbell Floor Press', 'Dumbbell Floor Press', 'Incline Dumbbell Press', 'Incline Machine Press', 'Incline Push-Ups', 'Deficit Push-Ups', 'Archer Push-Ups', 'Chest Press Machine', 'Knee Push-Ups', 'Wall Push-Ups', 'Wall Push-Ups (Fists)', 'Incline Push-Ups (Fists)', 'Push-Ups (Fists)', 'Wide Push-Ups', 'Single-Arm Dumbbell Bench Press', 'Incline Barbell Bench Press', 'Close-Grip Bench Press', 'Dumbbell Squeeze Press', 'Close-Grip Push-Ups', 'Decline Push-Ups'],
       neutral_grip_press: ['Neutral-Grip Dumbbell Press'],
       push_up: ['Push-Ups'],
     },

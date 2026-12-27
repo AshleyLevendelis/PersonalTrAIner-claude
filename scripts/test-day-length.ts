@@ -140,7 +140,7 @@ function main() {
   check('…and prints that string, not a number it words itself', /data\.session\.sessionLength/.test(dash) && !/~\{data\.session\.estimatedMinutes\}/.test(dash) && !/~\$\{data\.session\.estimatedMinutes\}/.test(dash))
   const finisher = src('src/components/exercise/FinisherRow.tsx')
   check('the Exercise tab draws what follows the lifting through ONE component, which asks whether it is separate before calling it a finisher',
-    /<FinishSection /.test(panel) && !/<FinisherRow /.test(panel) && /isSeparateSession\(cardio\)/.test(finisher) && /label=\{SEPARATE_SESSION_LABEL\}/.test(finisher))
+    /<FinishSection /.test(panel) && !/<FinisherRow /.test(panel) && /isSeparateSession\(cardio\)/.test(finisher) && /label=\{separate\.is_filler \? 'Optional' : SEPARATE_SESSION_LABEL\}/.test(finisher))
 
   console.log('\n4. The note under a day that is missing what its name promises')
   const named = (...names: string[]) => names.map(n => ({ name: n, sets: 3, reps: '10', rest: '60s' }))

@@ -13,6 +13,8 @@ import { generateMesocycle, setRandomSource } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import type { MesocycleWeek, UserProfile } from '../src/lib/types'
 import { RUNNERS } from './running-personas'
+import { planCardioDays } from '../src/lib/coach-routes/cardio-days'
+import { recommendCardioDays } from '../src/lib/cardio-days-advice'
 
 let failures = 0
 let ran = 0
@@ -89,7 +91,16 @@ const cardio = (w: MesocycleWeek | undefined) => (w?.days ?? []).filter(isCardio
 const lifts = (w: MesocycleWeek | undefined) => (w?.days ?? []).filter(d => d.exercises.length > 0)
 check(`two cardio days asked on ${four} days: every week two cardio days and ${four - 2} lifting days`, plan2.length > 0 && plan2.every(w => cardio(w).length === 2 && lifts(w).length === four - 2),
   plan2.slice(0, 3).map(w => `${cardio(w).length}c${lifts(w).length}l`))
-check('...one intervals and one steady, every week', plan2.every(w => cardio(w).filter(d => d.plannedActivity?.activity === INTERVALS_ACTIVITY).length === 1 && cardio(w).filter(d => d.plannedActivity?.activity === STEADY_ACTIVITY).length === 1))
+// WHAT EACH WEEK HOLDS, COUNTED BY KIND (tightened 25 Dec 2026: "some hard work in every loading week" was met by an optional
+// extra alone, and "every cardio day is steady or intervals" was the filter itself). A loading week: one interval day and one
+// steady day, both required; what the leg day adds after lifting is counted apart, required and optional separately.
+const kindOf = (w: MesocycleWeek, activity: string) => cardio(w).filter(d => d.plannedActivity?.activity === activity).length
+const afterLifting = (w: MesocycleWeek, optional: boolean) => w.days.filter(d => (d.recommendedCardio?.targetRpe ?? 0) >= 7 && !!d.recommendedCardio?.is_filler === optional).length
+const loadingWeeks = plan2.filter(w => !w.is_deload), lighterWeeks = plan2.filter(w => w.is_deload)
+console.log(`  (a loading week: intervals day ${loadingWeeks.map(w => kindOf(w, INTERVALS_ACTIVITY)).join('')}, steady day ${loadingWeeks.map(w => kindOf(w, STEADY_ACTIVITY)).join('')}, hard rounds after lifting ${loadingWeeks.map(w => afterLifting(w, false)).join('')}, optional ones ${loadingWeeks.map(w => afterLifting(w, true)).join('')})`)
+check('every loading week has exactly one interval day, asked for and required, and exactly one steady day', loadingWeeks.length > 0 && loadingWeeks.every(w => kindOf(w, INTERVALS_ACTIVITY) === 1 && kindOf(w, STEADY_ACTIVITY) === 1), loadingWeeks.map(w => [kindOf(w, INTERVALS_ACTIVITY), kindOf(w, STEADY_ACTIVITY)]))
+check('the interval day is the hard one (effort 7 or more), the steady day is not', loadingWeeks.every(w => cardio(w).every(d => ((d.plannedActivity?.targetRpe ?? 0) >= 7) === (d.plannedActivity?.activity === INTERVALS_ACTIVITY))), loadingWeeks.map(w => cardio(w).map(d => d.plannedActivity?.targetRpe)))
+check('a lighter week holds no hard cardio at all', lighterWeeks.length > 0 && lighterWeeks.every(w => w.days.every(d => (d.plannedActivity?.targetRpe ?? 0) < 7 && (d.recommendedCardio?.targetRpe ?? 0) < 7)))
 check('a cardio day carries no lifting, and no day appears twice', plan2.every(w => cardio(w).every(d => d.exercises.length === 0) && new Set(w.days.map(d => d.day)).size === w.days.length))
 check('the interval day starts the round timer, the steady day a countdown', plan2.every(w => cardio(w).every(d => d.plannedActivity?.activity === INTERVALS_ACTIVITY ? !!plannedRoundsOf(d.plannedActivity) : plannedTimedMinutes(d.plannedActivity) != null)))
 const firstBlock = plan2.filter(w => w.block_number === 1)
@@ -110,6 +121,32 @@ setRandomSource(seededRngFromKey('cardio-none'))
 const none = quiet(() => generateMesocycle({ ...base, cardio_days_per_week: 0 }))
 check('none asked: every training day lifts, as before', none.every(w => cardio(w).length === 0 && lifts(w).length === four))
 check('and the split is null when none is asked or a running goal is set', cardioSplitFor({ ...base, cardio_days_per_week: 0 }) === null && cardioSplitFor({ ...base, running_goal: '5k' }) === null && !!cardioSplitFor(base))
+
+// THE COACH'S CARD NAMES THE DAYS THE PLAN THEN TRAINS (25 Dec 2026, the second review of the wave): for someone who chose all seven
+// days it named seven, and the plan trains six; on low recovery it named lifting days the plan rests. The card's own words
+// are read and held against the week generated from the card's own patch.
+console.log('\n4. The card and the plan')
+{
+  const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  const wrong: string[] = []
+  let read = 0, sevens = 0
+  for (const n of [4, 5, 7]) for (const recovery_capacity of ['low', 'moderate'] as const) for (const asked of [1, 2, 3]) {
+    const p = { ...base, cardio_days_per_week: 0, concurrent_activities: [], recovery_capacity, training_days: DAYS.map((day, i) => ({ day, available: i < n })) } as UserProfile
+    const card = planCardioDays(p, asked)
+    if (!card.ok) { wrong.push(`${n} ${recovery_capacity} ${asked}: ${card.reason}`); continue }
+    const named = (head: string) => (card.lines.find(l => l.startsWith(head)) ?? '').replace(head, '').match(/[A-Z][a-z]+day/g)?.sort().join() ?? ''
+    setRandomSource(seededRngFromKey('card'))
+    const week = quiet(() => generateMesocycle({ ...p, ...card.patch }))[1]
+    const does = (list: { day: string }[]) => list.map(d => d.day).sort().join()
+    read++
+    if (n === 7 && cardio(week).length + lifts(week).length <= 6) sevens++
+    if (named('Cardio:') !== does(cardio(week)) || named('Lifting:') !== does(lifts(week))) wrong.push(`${n} days, ${recovery_capacity}, ${asked} asked: card ${named('Cardio:')} / ${named('Lifting:')}, plan ${does(cardio(week))} / ${does(lifts(week))}`)
+  }
+  check(`the card names exactly the days the plan trains, four, five and seven chosen (${read} cards)`, read === 18 && wrong.length === 0, wrong)
+  check('...and a seven-day person has a day off in every one', sevens === 6, sevens)
+  const seven = { ...base, cardio_days_per_week: 0, concurrent_activities: [], training_days: DAYS.map(day => ({ day, available: true })) } as UserProfile
+  check('the recommendation counts six training days for seven chosen', JSON.stringify(recommendCardioDays(seven)) === JSON.stringify(recommendCardioDays({ ...seven, training_days: seven.training_days!.map((d, i) => ({ ...d, available: i < 6 })) })))
+}
 
 // Every way of choosing, by brute force, independent of the chooser's own scoring.
 function everySplit(days: string[], count: number, intervals: number): { lift: Set<number>; hard: number[] }[] {

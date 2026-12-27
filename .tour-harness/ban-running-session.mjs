@@ -69,4 +69,18 @@ await tapExpr(byText('Done'))
 await wait(900)
 check(`3c. ${logged}, already started, stays on today`, ((await exerciseNames()) ?? []).includes(logged), await exerciseNames())
 await shoot('ban-running-session-after')
+
+// THE LAST PULL OF THE WEEK (25 Dec 2026): a ban does what he asked, and says what his weeks lose before the tap.
+await load('&lastpull=1')
+await until(`document.querySelectorAll('[data-exercise-name]').length > 0`, 12000)
+await wait(1000)
+const held = (await exerciseNames()) ?? []
+const row = await banVia('Towel Row')
+check('4a. a ban on the only row he has says his weeks will hold no pulling', row.sheet && /only pulling exercise your kit and injuries leave/.test(row.said) && /no rowing or pulling/.test(row.said), { ...row, held })
+await shoot('ban-last-pull')
+await tapExpr(q('[data-testid="ban-confirm-no"]'))
+await wait(500)
+const other = ((await exerciseNames()) ?? []).find(n => /Push-Up|Squat \(|Step-Up/.test(n)) ?? 'NO-ROW'
+const spare = await banVia(other)
+check(`4b. ...and a ban on ${other} says nothing of the kind`, spare.sheet && !/your weeks will have no/.test(spare.said), spare)
 finish()

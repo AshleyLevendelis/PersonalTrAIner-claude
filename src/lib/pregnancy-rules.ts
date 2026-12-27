@@ -57,7 +57,19 @@ export const PREGNANCY_ABDOMINAL_STRAIN = new Set([
   'Hanging Leg Raises', 'Ab Wheel Rollout', 'Russian Twist', 'Cable Crunch', 'Ab Crunch Machine',
 ])
 
-export type PregnancyReason = 'impact' | 'lying' | 'abdominal'
+/**
+ * NOT WHILE PREGNANT, AT ANY STAGE (26 Dec 2026, the coaches' re-mark; CSCS). Dips off a bar, a chair or an assisted rig hang the
+ * whole body from a stretched shoulder with loosening joints and a fall under it, and the bump swings the weight forward (the
+ * seated dip machine stays); a kettlebell swing is thrown and caught, which the hinge list has kept out since 22 Nov without
+ * any list saying so; a good morning puts the bar on the back at the far end of the hinge.
+ */
+export const PREGNANCY_UNSUPPORTED = new Set([
+  'Chest Dips', 'Tricep Dips', 'Chair Dips', 'Assisted Dip Machine', 'Kettlebell Swing (Heavy)', 'Kettlebell Swings', 'Good Mornings',
+  // (filed as Romanian deadlifts, so their parent never said so)
+  'Dumbbell Good Morning', 'Dumbbell Seated Good Morning', 'Dumbbell Single-Leg Good Morning',
+])
+
+export type PregnancyReason = 'impact' | 'lying' | 'abdominal' | 'unsupported'
 
 // ---------------------------------------------------------------------------
 // FROM 28 WEEKS (his "yes fix all four", 21 Nov 2026; CSCS, mine). Two things grow harder as the bump does: balance
@@ -71,16 +83,18 @@ export const PREGNANCY_LATE_EXCLUDED: ReadonlySet<string> = new Set([
   'Bulgarian Split Squats', 'Walking Lunges', 'Dumbbell Lateral Lunge', 'Lateral Lunge (Bodyweight)', 'Dumbbell Reverse Lunge',
   'Barbell Reverse Lunge', 'Split Squat (Bodyweight)', 'Smith Machine Split Squat', 'Single-Leg Dumbbell RDL',
   'Single-Leg RDL (Bodyweight)', 'Step-Down (Eccentric)', 'Step-Ups', 'Pistol Squat Progression',
+  // ...and the same two without a weight in the hands (25 Dec 2026): the low box step-up and the box squat stay
+  'Reverse Lunge (Bodyweight)', 'Step-Ups (Bodyweight)',
   // face-down trunk and push-up positions
   'Plank', 'Plank Shoulder Taps', 'Copenhagen Plank', 'Mountain Climbers', 'Push-Ups', 'Decline Push-Ups',
-  'Archer Push-Ups', 'Deficit Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Knee Push-Ups',
+  'Archer Push-Ups', 'Deficit Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Knee Push-Ups', 'Push-Ups (Fists)',
   // a row held in that position, one hand at a time: a plank with less support (22 Nov 2026, found reading the persona
   // audit's plans: a woman 31 weeks pregnant had Renegade Rows while Plank Shoulder Taps were already out)
   'Renegade Row',
   // ...and crawled on hands and feet (the same plank, moving)
   'Bear Crawl',
   // head below the hips, weight through the arms
-  'Pike Push-Ups',
+  'Pike Push-Ups', 'Pike Push-Ups (Hands Raised)',
   // 22 NOV 2026, THE PREGNANCY AUDIT (his "build fixes 2 and 3"; CSCS, mine): near-copies of the above that got through.
   // A renegade row is a plank with a row; a reverse Nordic leans back on the knees, loading the stretched stomach wall;
   // a Cossack squat is a deep side lunge; a standing one-leg calf raise is single-leg balance work; landmine and machine
@@ -99,7 +113,7 @@ export const PREGNANCY_LATE_REPLACEMENTS: Readonly<Record<LateReplacementKind, r
   // 28 weeks a hinge day became a second squat day and 114 of the audit's pregnant plans had weeks with no hinge at all.
   // CSCS, mine: both feet down, upright, nothing swung (a swing is ballistic, kept out since 15 Nov).
   hinge: ['Romanian Deadlifts', 'Kettlebell Deadlift', 'Smith Machine Romanian Deadlift', 'Cable Pull-Through', 'Bodyweight Good Morning', 'Bodyweight Hip Hinge to Wall'],
-  push: ['Incline Push-Ups', 'Chest Press Machine', 'Incline Dumbbell Press', 'Incline Machine Press'],
+  push: ['Incline Push-Ups', 'Chest Press Machine', 'Incline Dumbbell Press', 'Incline Machine Press', 'Incline Push-Ups (Fists)', 'Wall Push-Ups'],
   core: ['Side Plank', 'Bird Dog', 'Pallof Press', 'Cable Woodchops', 'Dumbbell Woodchop'],
   // 22 Nov 2026: a row stays a row (seated or one arm braced, never face-down or chest-on-a-bench); a calf raise stays a
   // calf raise on both feet; a quad isolation stays one.
@@ -131,7 +145,7 @@ export function lateReplacementKind(name: string, pattern: string): LateReplacem
 export const DOMING_CUE = 'Stop if your stomach domes down the middle'
 const DOMING_WATCH: ReadonlySet<string> = new Set([
   'Plank', 'Plank Shoulder Taps', 'Copenhagen Plank', 'Mountain Climbers', 'Push-Ups', 'Decline Push-Ups', 'Archer Push-Ups',
-  'Deficit Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Knee Push-Ups', 'Incline Push-Ups', 'Pike Push-Ups',
+  'Deficit Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Knee Push-Ups', 'Incline Push-Ups', 'Pike Push-Ups', 'Pike Push-Ups (Hands Raised)', 'Push-Ups (Fists)',
   'Renegade Row', 'Bear Crawl', 'Reverse Nordic Curl',
 ])
 /** The doming line for this exercise, or null: only while she is pregnant, on face-down and push-up work. */
@@ -161,6 +175,7 @@ export function pregnancyExclusion(ex: { name: string; parent?: string | null })
     if (PREGNANCY_IMPACT.has(n)) return 'impact'
     if (PREGNANCY_LYING.has(n)) return 'lying'
     if (PREGNANCY_ABDOMINAL_STRAIN.has(n)) return 'abdominal'
+    if (PREGNANCY_UNSUPPORTED.has(n)) return 'unsupported'
   }
   return null
 }
@@ -171,7 +186,9 @@ export function pregnancyWarning(kind: PregnancyReason): string {
     ? 'A jumping move: your plan leaves these out while you are pregnant.'
     : kind === 'lying'
       ? 'A move lying flat: your plan leaves these out while you are pregnant.'
-      : 'A hard ab move that strains the stomach wall: your plan leaves these out while you are pregnant.'
+      : kind === 'abdominal'
+        ? 'A hard ab move that strains the stomach wall: your plan leaves these out while you are pregnant.'
+        : 'Your plan leaves this move out while you are pregnant.'
 }
 
 // ---------------------------------------------------------------------------

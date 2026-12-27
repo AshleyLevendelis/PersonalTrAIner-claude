@@ -1,4 +1,5 @@
 import { classDayLiftLine } from '@/lib/hard-days'
+import { forWeek } from '@/lib/edit-week'
 import { latePregnancyHold } from '@/lib/late-pregnancy-hold'
 import { onSessionFinishRequest, takeSessionFinishRequest } from '@/lib/session-finish-channel'
 import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
@@ -103,7 +104,7 @@ import type { ReasonAnswer } from './EditReasonStep'
 // the tap and the sheet's cost line. The 13 kB is recorded in test:bundle.
 import { warmUpNowAfterWork, removeExerciseFromSession, removeVerbFor, isAddedSession, removeAddedSession, deleteAddedSessionQuestion, moveExerciseInSession, addExerciseToSession, peerProgrammingFor, restDayAdditionNote, type SessionEditResult } from '@/lib/session-edit'
 import { describeEditImpact } from '@/lib/session-balance-cost'
-import { shortenOrFloor, mapTier, daysDroppedForRecovery } from '@/lib/exercise-plan'
+import { shortenOrFloor, mapTier, daysDroppedForRecovery, restDayForSeven } from '@/lib/exercise-plan'
 import { rebuildDayAroundMainLift } from '@/lib/session-rebuild'
 // The builder is FETCHED WHEN USED: only the marker and its sentence are drawn on
 // every render, and they live in an import-free module (test:bundle, 20 Oct 2026).
@@ -1386,6 +1387,11 @@ export function TodayPanel({
   // The same never-again list generation decided the class day on (P3d item H), and a change to it re-reads (P3e item 3).
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const recoveryRestDays = useMemo(() => (profile ? daysDroppedForRecovery(profile, exclusions) : []), [profile, exclusionsKey])
+  // SEVEN CHOSEN DAYS ARE SIX AND A REST DAY (exercise-plan.ts restDayForSeven, 25 Dec 2026), said only where the plan he is
+  // on trains exactly the other six: one built before it may still train that day, and a four-day plan he kept trains four.
+  const seventhDay = profile && recoveryRestDays.length === 0 ? restDayForSeven(profile) : null
+  const trainedDays = (currentMesoWeekObj?.days ?? []).filter(d => d.exercises.length > 0 || d.plannedActivity).map(d => d.day)
+  const seventhRests = !!seventhDay && trainedDays.length === 6 && !trainedDays.includes(seventhDay)
   const [volumeBusy, setVolumeBusy] = useState(false)
   const [volumeError, setVolumeError] = useState<string | null>(null)
   /**
@@ -1941,6 +1947,18 @@ export function TodayPanel({
   useEffect(() => subscribeTodayChange(() => setTodayChangeSeen(n => n + 1)), [])
   void todayChangeSeen
   const plannedToday = workout?.plannedActivity
+  /** A different kind today, and the way back: on the session's own page, and on the day that became a walk (no exercises). */
+  const kindNote = (
+    <>
+      {kindTodayOf(workout) && mesocycle && (
+        <div className="space-y-1 rounded-lg border border-border/60 p-3" data-testid="kind-today-note">
+          <p className="text-xs text-muted-foreground">{describeKindToday(mesocycle, liveWeek, todayRef.planDayName)}</p>
+          <Button size="sm" variant="outline" className="min-h-11" disabled={kindBusy} onClick={() => void kindUndo()} data-testid="kind-today-undo">{kindTodayOf(workout)?.addedAfter ? 'Take the added block off' : 'Put my planned session back'}</Button>
+        </div>
+      )}
+      {kindError && <p className="text-xs text-destructive" data-testid="kind-today-error">{kindError}</p>}
+    </>
+  )
   const watchTodayCardio = isPhoneApp() && !peekDay && !isMovedAway && !todayCell?.swappedForActivity && plannedToday
     ? watchCardioOf(withTodayChange(plannedToday, readTodayChange(profileId ?? 'anon', today, plannedToday.activity))) : null
 
@@ -2059,7 +2077,7 @@ export function TodayPanel({
             : { dayName: eref.sayDay, day: sessionDay ?? { day: eref.planDayName, focus: 'Rest', exercises: [] }, note: restDayAdditionNote(eref.sayDay, 'today'), blockNote: restDayAdditionNote(eref.sayDay, 'permanent'), noBlock: eref.date < today }
         })() : null}
         onClose={() => { setAddOpen(false); setEditRefOverride(null) }}
-        profile={profile}
+        profile={addOpen && profile ? forWeek(profile, mesocycle?.find(w => w.week_number === eref.weekNumber), planCreatedAt) : profile}
         exclusions={exclusions}
         latestDate={lastDayOfBlock(mesocycle ?? [], eref.weekNumber, planCreatedAt)}
         onConfirm={addExercise}
@@ -2340,6 +2358,7 @@ export function TodayPanel({
           onAddExercise={() => setAddOpen(true)}
         />
       ) : isActiveRecovery ? (
+        <div className="space-y-3">
         <ActiveRecoveryCard
           workout={workout!}
           weekTally={{ done: weekTrain.sessionsDone, planned: weekTrain.sessionsPlanned, left: weekTrain.sessionsLeft }}
@@ -2352,6 +2371,8 @@ export function TodayPanel({
           onTrainAnyway={setBorrowedDayName}
           onAddExercise={() => setAddOpen(true)}
         />
+        {kindNote}
+        </div>
       ) : (
         <div className="space-y-3">
           {/* SAY IT ON THE DAY IT HAPPENED. Ashley told the coach she had done
@@ -2452,6 +2473,11 @@ export function TodayPanel({
               <span className="text-sm">{`Your recovery is set to low, so you train 4 days a week, not ${4 + recoveryRestDays.length}: ${recoveryRestDays.join(' and ')} ${recoveryRestDays.length > 1 ? 'are rest days' : 'is a rest day'}. Change recovery on Profile to train them all.`}</span>
             </InsightBanner>
           )}
+          {seventhRests && (
+            <InsightBanner tone="ai" data-testid="seventh-day-rests">
+              <span className="text-sm">{`You chose all seven days, so your plan trains six and rests ${seventhDay}: a full day off each week is when the other six do their work.`}</span>
+            </InsightBanner>
+          )}
           {volume && (
             <InsightBanner tone="ai" className="flex items-center justify-between gap-3" data-testid="second-sport-volume">
               <span className="text-sm">
@@ -2484,13 +2510,7 @@ export function TodayPanel({
           {dayEditError && <p className="text-xs text-destructive" data-testid="day-edit-error">{dayEditError}</p>}
           {/* A DIFFERENT KIND TODAY, said where the session is, with the way
               back. Read off the stored marker, so it survives a reload. */}
-          {kindTodayOf(workout) && mesocycle && (
-            <div className="space-y-1 rounded-lg border border-border/60 p-3" data-testid="kind-today-note">
-              <p className="text-xs text-muted-foreground">{describeKindToday(mesocycle, liveWeek, todayRef.planDayName)}</p>
-              <Button size="sm" variant="outline" className="min-h-11" disabled={kindBusy} onClick={() => void kindUndo()} data-testid="kind-today-undo">{kindTodayOf(workout)?.addedAfter ? 'Take the added block off' : 'Put my planned session back'}</Button>
-            </div>
-          )}
-          {kindError && <p className="text-xs text-destructive" data-testid="kind-today-error">{kindError}</p>}
+          {kindNote}
           {/* MADE LIGHTER TODAY: the way back (2 Nov 2026), read off the stored planned day so it survives a reload. The
               hero's line already says it was made lighter; this is only the button, so it is said once. */}
           {workout?.lightened_from && (
