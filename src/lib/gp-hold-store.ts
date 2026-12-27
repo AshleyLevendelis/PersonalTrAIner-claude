@@ -16,7 +16,7 @@ import { isNetworkFailure } from './mesocycle-persistence'
 
 export const HEALTH_SCREEN_COLUMNS = ['health_symptoms', 'health_symptoms_on', 'health_symptoms_at', 'gp_cleared_on', 'current_training', 'current_training_at'] as const
 export type HealthScreenPatch = HealthScreenRow
-export const HEALTH_SCREEN_NOT_SAVED = GP_WORDS_AWAITING_SIGN_OFF.notSaved
+const HEALTH_SCREEN_NOT_SAVED = GP_WORDS_AWAITING_SIGN_OFF.notSaved
 
 type Tick = Pick<GpFields, 'health_symptoms' | 'health_symptoms_on' | 'health_symptoms_at'>
 interface Kept {
@@ -62,7 +62,7 @@ function withAnswer(kept: Kept | null, patch: HealthScreenPatch, before: GpField
 }
 
 /** The server's answers with what this phone kept laid over them, and what of it is still worth keeping. Pure. */
-export function mergeHealthScreen(row: Record<string, unknown>, kept: Kept | null): { now: HealthScreenRow; kept: Kept | null; changed: boolean } {
+function mergeHealthScreen(row: Record<string, unknown>, kept: Kept | null): { now: HealthScreenRow; kept: Kept | null; changed: boolean } {
   const read = gpFieldsFromRow(row)
   if (!kept) return { now: read, kept: null, changed: false }
   const now: HealthScreenRow & { [SYMPTOMS_NOT_READ]?: boolean } = { ...read }

@@ -7,8 +7,7 @@
 // timer-store.ts so a reload resumes correctly.
 // ---------------------------------------------------------------------------
 
-import { waitsForGpById } from '@/lib/gp-hold-now'
-import { isWalkName } from '@/lib/gp-hold'
+import { prescribedStop, waitsForGpById } from '@/lib/gp-hold-now'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useDeadlineTick } from './useDeadlineTick'
 import { useWakeLock } from './useWakeLock'
@@ -44,11 +43,6 @@ const nowMs = () => commandAnchor ?? Date.now()
 
 /** Who set a round up: him, on a tool of his own, or the app and the coach for him. */
 export type RoundFrom = 'his' | 'plan'
-/** A round or countdown given to him (never one he set up himself), while he waits for a GP. A planned walk is allowed. */
-function prescribedStop(profileId: string, round: RoundConfig | null, countdownFor: { activity: string } | null | undefined): boolean {
-  if (!(round?.prescribed || round?.planned) && !(countdownFor && !isWalkName(countdownFor.activity))) return false
-  return waitsForGpById(profileId)
-}
 import { playTimerCue } from '@/lib/timer-cues'
 import {
   computeStopwatchElapsedMs,

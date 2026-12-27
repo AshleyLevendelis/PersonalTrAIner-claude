@@ -1,4 +1,4 @@
-import { gpHoldSay, type GpFields } from './gp-hold'
+import { gpHoldSay, isWalkName, type GpFields } from './gp-hold'
 
 // ---------------------------------------------------------------------------
 // IS THE PERSON ON THIS PHONE WAITING FOR A GP (gp-hold.ts), for a function that holds only his id: the ones that start a
@@ -17,3 +17,8 @@ export const gpHoldSayById = (profileId: string | null | undefined): string | nu
 export const waitsForGpById = (profileId: string | null | undefined): boolean => gpHoldSayById(profileId) !== null
 /** Noted, and held: for a line of display that must not change merely because nothing has been noted yet. */
 export const notedAsHeld = (profileId: string | null | undefined): boolean => !!profileId && !!said.get(profileId)
+/** A round or countdown given to him (never one he set up himself), while he waits for a GP. A planned walk is allowed. */
+export function prescribedStop(profileId: string, round: { prescribed?: unknown; planned?: unknown } | null, countdownFor: { activity: string } | null | undefined): boolean {
+  if (!(round?.prescribed || round?.planned) && !(countdownFor && !isWalkName(countdownFor.activity))) return false
+  return waitsForGpById(profileId)
+}
