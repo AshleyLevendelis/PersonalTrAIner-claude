@@ -14,15 +14,17 @@ import { isNetworkFailure } from './mesocycle-persistence'
 //   - a clearance names the tick it answers (its day, its moment, its signs) and clears no other.
 // ---------------------------------------------------------------------------
 
-export const HEALTH_SCREEN_COLUMNS = ['health_symptoms', 'health_symptoms_on', 'health_symptoms_at', 'gp_cleared_on', 'current_training', 'current_training_at'] as const
+export const HEALTH_SCREEN_COLUMNS = ['health_symptoms', 'health_symptoms_on', 'health_symptoms_at', 'gp_cleared_on', 'gp_walks_since', 'current_training', 'current_training_at'] as const
 export type HealthScreenPatch = HealthScreenRow
 const HEALTH_SCREEN_NOT_SAVED = GP_WORDS_AWAITING_SIGN_OFF.notSaved
 
 type Tick = Pick<GpFields, 'health_symptoms' | 'health_symptoms_on' | 'health_symptoms_at'>
 interface Kept {
   /** `over`: the answer that was on screen when he gave this one (null: it could not be read). */
-  symptoms?: Tick & { over?: Tick | null }
+  symptoms?: Tick & { gp_walks_since?: string | null; over?: Tick | null }
   clearance?: { on: string; tick: Tick }
+  /** His yes to the training plan, and the answers it was said over: it ends no later tick's walks. */
+  taken?: { tick: Tick }
   training?: Pick<HealthScreenRow, 'current_training' | 'current_training_at'>
 }
 
@@ -54,34 +56,46 @@ function withAnswer(kept: Kept | null, patch: HealthScreenPatch, before: GpField
   if (Array.isArray(patch.health_symptoms)) {
     // Never dated at or before the answer it replaces, whatever this phone's clock says.
     const mine = answeredAtMs(patch.health_symptoms_at), last = answeredAtMs(before.health_symptoms_at)
-    next.symptoms = { ...tickOf(patch), ...(mine != null && last != null && mine <= last ? { health_symptoms_at: new Date(last + 1).toISOString() } : {}),
+    next.symptoms = { ...tickOf(patch), gp_walks_since: patch.gp_walks_since ?? null, ...(mine != null && last != null && mine <= last ? { health_symptoms_at: new Date(last + 1).toISOString() } : {}),
       over: gpHoldState(before) === 'not_known' ? null : tickOf(before) }
   } else if (patch.gp_cleared_on) next.clearance = { on: patch.gp_cleared_on, tick: tickOf(before) }
+  else if (patch.gp_walks_since === null) next.taken = { tick: tickOf(before) }
   if (patch.current_training !== undefined) next.training = { current_training: patch.current_training, current_training_at: patch.current_training_at ?? null }
   return next
 }
 
-/** The server's answers with what this phone kept laid over them, and what of it is still worth keeping. Pure. */
-function mergeHealthScreen(row: Record<string, unknown>, kept: Kept | null): { now: HealthScreenRow; kept: Kept | null; changed: boolean } {
+/**
+ * The server's answers with what this phone kept laid over them, and what of it is still worth keeping. Pure.
+ * `live`: he is giving the answer NOW. Then no clock is asked. A tick wins over whatever is there (and is dated after it); "None"
+ * wins too, except over a tick this phone had not read, which stands and is shown. Times decide only between answers kept and
+ * sent late: a phone whose clock ran ten minutes fast had made a tick being made now lose to an older "None".
+ */
+function mergeHealthScreen(row: Record<string, unknown>, kept: Kept | null, live = false): { now: HealthScreenRow; kept: Kept | null; changed: boolean } {
   const read = gpFieldsFromRow(row)
   if (!kept) return { now: read, kept: null, changed: false }
   const now: HealthScreenRow & { [SYMPTOMS_NOT_READ]?: boolean } = { ...read }
   const left: Kept = {}
   if (kept.symptoms) {
     const { over, ...tick } = kept.symptoms
+    const wins = live && !sameTick(tick, read) && (waitsForGp(tick) || !waitsForGp(read))
     const mine = answeredAtMs(tick.health_symptoms_at), theirs = answeredAtMs(read.health_symptoms_at), state = gpHoldState(read)
     const given = state === 'not_asked' || (state === 'not_known' ? over === null : !!over && sameTick(over, read))
-    const newer = given ? true : mine != null && theirs != null && mine !== theirs ? mine > theirs : null
+    const newer = given || wins ? true : live && waitsForGp(read) ? false : mine != null && theirs != null && mine !== theirs ? mine > theirs : null
     // The same moment, or one that cannot be read: the answer that holds the plan stands, his over theirs only when it holds.
     if (newer === true || (newer === null && waitsForGp(tick) && !waitsForGp(read))) {
-      Object.assign(now, tick, { gp_cleared_on: null })
+      const at = wins && mine != null && theirs != null && mine <= theirs ? new Date(theirs + 1).toISOString() : tick.health_symptoms_at
+      Object.assign(now, tick, { health_symptoms_at: at, gp_cleared_on: null, gp_walks_since: tick.gp_walks_since ?? null })
       delete now[SYMPTOMS_NOT_READ]
-      left.symptoms = kept.symptoms
+      left.symptoms = { ...kept.symptoms, health_symptoms_at: at }
     }
   }
   if (kept.clearance && gpHoldState(now) === 'held' && sameTick(kept.clearance.tick, now)) {
     now.gp_cleared_on = kept.clearance.on
     left.clearance = kept.clearance
+  }
+  if (kept.taken && !waitsForGp(now) && now.gp_walks_since && sameTick(kept.taken.tick, now)) {
+    now.gp_walks_since = null
+    left.taken = kept.taken
   }
   if (kept.training) {
     const mine = answeredAtMs(kept.training.current_training_at), theirs = answeredAtMs(read.current_training_at)
@@ -90,7 +104,7 @@ function mergeHealthScreen(row: Record<string, unknown>, kept: Kept | null): { n
       left.training = kept.training
     }
   }
-  const changed = !!(left.symptoms || left.clearance || left.training)
+  const changed = !!(left.symptoms || left.clearance || left.taken || left.training)
   return { now, kept: changed ? left : null, changed }
 }
 
@@ -118,16 +132,18 @@ export const healthSaveSay = (how: HealthSave['how']): string | null =>
   how === 'saved' ? null : how === 'kept' ? HEALTH_SCREEN_NOT_SAVED : GP_WORDS_AWAITING_SIGN_OFF.notKept
 
 /** Read, merged, sent only over the answer that was read, then read again: another phone's newer answer is never written over. */
-async function send(profileId: string, kept: Kept): Promise<HealthScreenRow> {
+async function send(profileId: string, given: Kept, live = false): Promise<HealthScreenRow> {
+  let kept = given
   for (let tries = 0; ; tries++) {
     const { data: row, error } = await supabase.from('fitness_profiles').select('*').eq('id', profileId).maybeSingle()
     if (error) throw error
     if (!row) throw new Error('no profile to save the health answers to')
-    const m = mergeHealthScreen(row as Record<string, unknown>, kept)
+    const m = mergeHealthScreen(row as Record<string, unknown>, kept, live)
     if (!m.kept) return m.now
+    kept = m.kept
     if (tries >= 3) throw new Error('the health answers would not settle')
     const out: HealthScreenPatch = {
-      ...(m.kept.symptoms || m.kept.clearance ? { ...tickOf(m.now), gp_cleared_on: m.now.gp_cleared_on ?? null } : {}),
+      ...(m.kept.symptoms || m.kept.clearance || m.kept.taken ? { ...tickOf(m.now), gp_cleared_on: m.now.gp_cleared_on ?? null, gp_walks_since: m.now.gp_walks_since ?? null } : {}),
       ...(m.kept.training ?? {}),
     }
     const was = (row as Record<string, unknown>).health_symptoms_at
@@ -141,7 +157,7 @@ async function send(profileId: string, kept: Kept): Promise<HealthScreenRow> {
 export async function saveHealthScreen(profileId: string, patch: HealthScreenPatch, before: GpFields = {}): Promise<HealthSave> {
   const kept = withAnswer(keptFor(profileId), patch, before)
   try {
-    const now = await send(profileId, kept)
+    const now = await send(profileId, kept, true)
     forget(profileId)
     return { how: 'saved', now }
   } catch (error) {
@@ -159,6 +175,14 @@ export async function sendPendingHealthScreen(profileId: string): Promise<Health
     forget(profileId)
     return now
   } catch (err) { console.error('Health answers kept on this phone still could not be saved:', err); return null }
+}
+
+/** His health answers as the server has them now, with this phone's own kept ones over them; null when they could not be read. */
+export async function readHealthScreen(profileId: string): Promise<HealthScreenRow | null> {
+  try {
+    const { data, error } = await supabase.from('fitness_profiles').select('*').eq('id', profileId).maybeSingle()
+    return error || !data ? null : healthScreenFrom(data as Record<string, unknown>, profileId)
+  } catch { return null }
 }
 
 /** ONE FUNCTION FOR EVERY "My GP says I'm fine to train" (Exercise, Profile, the coach's card): App's, set per person. */

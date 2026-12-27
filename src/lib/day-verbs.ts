@@ -45,6 +45,10 @@ export interface DayVerbInput {
    * asks for sets, so it is not offered; logging the activity is the activity card's own job.
    */
   activityOnly?: boolean
+  /** The day is an easy walk and nothing else: there is nothing in it to shorten, ease, rebuild or change the kind of. */
+  walkDay?: boolean
+  /** False where the session may go nowhere: training missed before he began waiting for a GP (gp-held-day.ts). */
+  canMove?: boolean
 }
 
 /**
@@ -63,7 +67,7 @@ export function dayVerbs(d: DayVerbInput): DayVerb[] {
   if (d.isPast && !d.activityOnly) out.push('did_elsewhere')
   if (!d.partlyLogged) {
     if ((d.isPast || d.isToday) && !d.declared.missed) out.push('missed')
-    out.push('move')
+    if (d.canMove !== false) out.push('move')
     if (!d.declared.rest) out.push('rest')
     if ((d.isPast || d.isToday) && !d.declared.swapped) out.push('something_else')
   }
@@ -72,6 +76,7 @@ export function dayVerbs(d: DayVerbInput): DayVerb[] {
   // the ongoing volume change's job, not this one's. Both are also gated on
   // the caller supplying a handler, so a surface that cannot edit the plan
   // never shows a control that would do nothing.
+  if (d.walkDay) return out
   if (d.isToday && !d.declared.rest && !d.declared.missed && !d.declared.swapped) {
     if (d.canShorten) out.push('shorten')
     if (d.canLighter) out.push('lighter')

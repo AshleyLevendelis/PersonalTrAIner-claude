@@ -190,12 +190,12 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
 
       {/* HIS SAVED WORKOUTS PUT ON THIS DAY: Start today, Log it on a past day, take it off a day ahead. */}
       {onThisDay.map(p => (
-        <div key={p.id} className="flex min-h-[60px] items-center gap-3 rounded-2xl bg-card px-4 py-3" data-testid="own-day-planned" data-name={p.name}>
+        <div key={p.id} className={`flex min-h-[60px] items-center gap-3 rounded-2xl bg-card px-4 py-3 ${waiting && !planIsWalking(p) ? 'opacity-50' : ''}`} data-testid="own-day-planned" data-name={p.name}>
           <span className="min-w-0 flex-1">
             <span className="block text-[0.65625rem] font-semibold uppercase tracking-[.18em] text-[color:var(--role-ai-text)]">Planned · your workout</span>
             <span className="mt-0.5 block truncate text-[1rem] font-semibold">{p.name}</span>
-            {/* Waiting for a GP: its name stays, what it asks for and its Start do not. */}
-            <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-planned-summary">{waiting && !planIsWalking(p) ? waiting : circuitCardLine(p) ?? planSummary(p)}</span>
+            {/* Waiting for a GP: greyed, with no Start. The message above it, or the chooser's line, says why, once. */}
+            <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-planned-summary">{waiting && !planIsWalking(p) ? null : circuitCardLine(p) ?? planSummary(p)}</span>
           </span>
           {waiting && !ahead && !planIsWalking(p) ? null : ahead ? (
             <button type="button" data-testid="own-day-unplan" onClick={() => takeOff(p)} className="min-h-11 shrink-0 px-2 text-[0.8125rem] text-muted-foreground">Take off</button>
@@ -249,14 +249,14 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
           )}
           <div className="flex flex-col gap-1.5">
             {!ahead && (
-              <button type="button" data-testid="own-choose-empty" onClick={startEmpty} className="flex min-h-[52px] items-center gap-3 rounded-xl bg-card px-3.5 text-left">
+              <button type="button" data-testid="own-choose-empty" onClick={startEmpty} disabled={!!waiting} className="disabled:opacity-50 flex min-h-[52px] items-center gap-3 rounded-xl bg-card px-3.5 text-left">
                 <Plus className="size-4 shrink-0" aria-hidden />
                 <span className="flex-1"><span className="block text-[0.9375rem] font-semibold">Empty workout</span><span className="block text-[0.75rem] text-muted-foreground">Add exercises as you go</span></span>
               </button>
             )}
             {plans.map(p => (
               <div key={p.id} className="flex min-h-[52px] items-center gap-2 rounded-xl bg-card pl-3.5" data-testid="own-choose-plan" data-name={p.name}>
-                <button type="button" data-testid="own-choose-plan-go" onClick={() => pick(p)} className="flex min-h-[52px] flex-1 flex-col justify-center text-left">
+                <button type="button" data-testid="own-choose-plan-go" onClick={() => pick(p)} disabled={!!waiting && !planIsWalking(p)} className="disabled:opacity-50 flex min-h-[52px] flex-1 flex-col justify-center text-left">
                   <span className="text-[0.9375rem] font-semibold">{p.name}</span>
                   <span className="text-[0.75rem] text-muted-foreground">{circuitCardLine(p) ?? planSummary(p)}</span>
                 </button>

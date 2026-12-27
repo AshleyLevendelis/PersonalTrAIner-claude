@@ -105,8 +105,8 @@ async function main() {
   const { weekRole } = await import('../src/lib/week-role'), { weekNoteText } = await import('../src/lib/week-note')
   check('...on the week strip and the program too', seen.filter(w => w.week_number >= 3).every(w => weekRole(w).label === 'Easy walks' && !LIFTY.test(weekNoteText(w))), seen.map(w => weekRole(w).label))
   check('a week wholly behind him keeps its words', JSON.stringify(seen[0]) === JSON.stringify(running[0]))
-  const { heldWalksAhead, heldWalksSince, isHeldWeek } = await import('../src/lib/gp-walks')
-  check('walks still ahead are known for what they are, and from when; his own plan has none', heldWalksAhead(seen, now.planCreatedAt, now.today) && heldWalksSince(seen, now.planCreatedAt) === '2027-01-12' && !heldWalksAhead(running, now.planCreatedAt, now.today) && !heldWalksAhead(seen, now.planCreatedAt, '2028-01-01'), heldWalksSince(seen, now.planCreatedAt))
+  const { trainingStillStored, isHeldWeek } = await import('../src/lib/gp-walks')
+  check('a stored plan with training still ahead is known as a save that is owed; walks are not', trainingStillStored(running, now.planCreatedAt, now.today) && !trainingStillStored(seen, now.planCreatedAt, now.today) && !trainingStillStored(running, now.planCreatedAt, '2028-01-01'))
   const rebuilt = back.mesocycle!.filter(w => w.week_number >= 3)
   check('building training back gives each week its own phase words again', rebuilt.every(w => !isHeldWeek(w) && w.phase_label === running.find(r => r.week_number === w.week_number)!.phase_label) && rebuilt.some(w => w.is_deload), rebuilt.map(w => w.phase_label).slice(0, 4))
   check('walks already are left as the same object', (() => { const w = plan(held); return planUnderGpHold(w, held, now) === w })())
@@ -314,7 +314,7 @@ async function main() {
   // that does not ask the reader in its own body must be named here, with how it is held; anything new fails until it is.
   const { allRoads, roadsIn } = await import('./gp-roads')
   const ASKS = /waitsForGp|gpHoldSay|planStopsOn|prescribedStop|asHeld|gpHeld|planUnderGpHold|waitsForGpById/
-  const DOOR = 'goes through a door that asks for itself', SHOWN = 'writes the stored plan, which every screen is handed as walks (planUnderGpHold)', RECORD = 'a record of what he did, or a mark on a day', HIS = 'a timer he sets up himself'
+  const DOOR = 'goes through a door that asks for itself', SHOWN = 'writes the stored plan, which every screen is handed as walks (planUnderGpHold)', RECORD = 'a record of what he did', RESOLVED = 'a mark on a day; what the day then shows comes from sessionForDate, which is walks from today on (test:gp-hold-roads 1)', HIS = 'a timer he sets up himself'
   const LIST: Record<string, string> = {
     'App.tsx#save': SHOWN,
     'App.tsx#handleOnboardingComplete': SHOWN,
@@ -340,6 +340,7 @@ async function main() {
     'components/exercise/PlannedRoundsStart.tsx#PlannedRoundsStart': DOOR,
     'components/exercise/PlannedRoundsStart.tsx#PlannedTimedStart': DOOR,
     'components/exercise/TodayPanel.tsx#kindConfirm': DOOR,
+    'components/exercise/TodayPanel.tsx#start': DOOR,
     'components/exercise/WatchLink.tsx#WatchLink': DOOR,
     'components/timers/RoundCard.tsx#onPrimary': HIS,
     'components/timers/RoundCard.tsx#RoundCard': HIS,
@@ -362,10 +363,10 @@ async function main() {
     'lib/circuit-day.ts#closeWorkout': DOOR,
     'lib/circuit-day.ts#reopenWorkout': DOOR,
     'lib/daily-tracking.ts#markSessionCompleted': RECORD,
-    'lib/daily-tracking.ts#setDeliberateRest': RECORD,
-    'lib/daily-tracking.ts#setSessionMove': RECORD,
-    'lib/daily-tracking.ts#setMarkedMissed': RECORD,
-    'lib/daily-tracking.ts#setSwappedForActivity': RECORD,
+    'lib/daily-tracking.ts#setDeliberateRest': RESOLVED,
+    'lib/daily-tracking.ts#setSessionMove': RESOLVED,
+    'lib/daily-tracking.ts#setMarkedMissed': RESOLVED,
+    'lib/daily-tracking.ts#setSwappedForActivity': RESOLVED,
     'lib/health-heart.ts#syncHeartFromHealth': RECORD,
     'lib/health-heart.ts#fillHeartFromStrap': RECORD,
     'lib/kit-change.ts#recordKitStatement': SHOWN,
@@ -465,7 +466,7 @@ async function main() {
   const callers = files('src').filter(f => /\bgenerateMesocycle\(/.test(code(f))).map(f => f.replace('src/', '')).sort()
   check('the callers of generation are the ones this gate knows', JSON.stringify(callers) === JSON.stringify(['App.tsx', 'components/ChatAssistant.tsx', 'components/exercise/TodayPanel.tsx', 'lib/dev-constraint-audit.ts', 'lib/exercise-plan.ts', 'lib/plan-adaptations.ts', 'lib/plan-restart.ts', 'lib/quality-score.ts']), callers)
   const chat = code('src/components/ChatAssistant.tsx')
-  check('the chat holds a card when it is built, offered by the app, and applied', /offerWordsProblem\(result\.proposal\.kind, userSaid, \{ hedged: [^,]*, gpHold: gpHoldSay\(profile\)/.test(chat) && /if \(gpHoldSay\(profile\) && \(gpGated\(kind\)/.test(chat) && /!\(gpHoldSay\(profile\) && \(gpGated\(pending\.kind\)/.test(chat))
+  check('the chat holds a card when it is built, offered by the app, and applied', /offerWordsProblem\(result\.proposal\.kind, userSaid, \{ hedged: [^,]*, gpHold: gpPlanSay\(profile\)/.test(chat) && /if \(gpPlanSay\(profile\) && \(gpGated\(kind\)/.test(chat) && /!\(gpPlanSay\(profile\) && \(gpGated\(pending\.kind\)/.test(chat))
   check('no interval timer under a coach reply while he waits', /!waitsForGp\(profile\) \? parseTimerSuggestion/.test(chat))
   check('an applied circuit\'s Start in the chat is not drawn, and could not run if it were', /undoToken && !waitsForGp\(profile\) && \(\(\) => \{\s*const cc = /.test(chat) && /startRound\(circuitRoundConfig\(cc, intervalLeadIn\), 'plan'\)/.test(chat))
   const srv = code('supabase/functions/chat-gemini/index.ts')

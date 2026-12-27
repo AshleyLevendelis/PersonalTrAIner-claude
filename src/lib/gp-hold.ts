@@ -38,6 +38,11 @@ export interface GpFields {
   /** The moment this answer was made, for telling which of two phones' answers is the newer (gp-hold-store.ts). */
   health_symptoms_at?: string | null
   gp_cleared_on?: string | null
+  /**
+   * The day his easy walks began, kept until he says yes to the training plan offered after his GP is happy. It is his own
+   * history, never read off what the stored weeks hold (a save that failed, or an older app, may have left lifting in them).
+   */
+  gp_walks_since?: string | null
 }
 export type HealthScreenRow = GpFields & { current_training?: CurrentTraining | null; current_training_at?: string | null }
 export type GpHoldState = 'not_asked' | 'clear' | 'held' | 'cleared' | 'not_known'
@@ -62,6 +67,11 @@ export function waitsForGp(p: Asked): boolean {
   return s === 'held' || s === 'not_known'
 }
 
+/** ON EASY WALKS: waiting, or cleared and the training plan not said yes to yet. What the plan he is shown is built from. */
+export const onEasyWalks = (p: Asked): boolean => waitsForGp(p) || (!!p && !!p.gp_walks_since)
+/** His yes to the training plan, once nothing holds: the walks end here. */
+export const planTakenPatch = (): GpFields => ({ gp_walks_since: null })
+
 /** A moment as milliseconds, or null: a time that cannot be read never makes an answer the newer one. */
 export const answeredAtMs = (v: unknown): number | null => {
   const t = isDate(v) ? Date.parse(v) : NaN
@@ -76,6 +86,7 @@ export function gpFieldsFromRow(row: Record<string, unknown>): Required<HealthSc
     health_symptoms_on: isDate(row.health_symptoms_on) ? row.health_symptoms_on : null,
     health_symptoms_at: answeredAtMs(row.health_symptoms_at) != null ? String(row.health_symptoms_at) : null,
     gp_cleared_on: isDate(row.gp_cleared_on) ? row.gp_cleared_on : null,
+    gp_walks_since: isDate(row.gp_walks_since) ? row.gp_walks_since : null,
     current_training_at: answeredAtMs(row.current_training_at) != null ? String(row.current_training_at) : null,
     current_training: CURRENT_TRAINING_OPTIONS.find(o => o.value === row.current_training)?.value ?? null,
   }
@@ -97,8 +108,10 @@ export function withHealthAnswers<T extends HealthScreenRow>(p: T, patch: Health
  */
 export function symptomPatch(picked: readonly string[], today: string, at: string, before?: Asked): Required<GpFields> {
   const codes = picked.filter(c => c !== NONE_OF_THESE)
-  const since = codes.length > 0 && gpHoldState(before) === 'held' ? before?.health_symptoms_on : null
-  return { health_symptoms: codes, health_symptoms_on: since ?? today, health_symptoms_at: at, gp_cleared_on: null }
+  const held = gpHoldState(before) === 'held', since = codes.length > 0 && held ? before?.health_symptoms_on : null
+  // Taking the tick off ends the wait, not the walks: those end with his yes to the plan.
+  const walks = before?.gp_walks_since ?? (held ? before?.health_symptoms_on : null) ?? (codes.length > 0 ? today : null)
+  return { health_symptoms: codes, health_symptoms_on: since ?? today, health_symptoms_at: at, gp_cleared_on: null, gp_walks_since: walks }
 }
 /** What "My GP says I'm fine to train" writes: never a day before the tick it answers (he may have flown west since). */
 export function clearancePatch(today: string, before: Asked): GpFields {
@@ -107,12 +120,12 @@ export function clearancePatch(today: string, before: Asked): GpFields {
 }
 /** Taking a clearance back: the same signs, waiting since the same day, answered now. */
 export const clearanceUndoPatch = (p: GpFields, at: string): Required<GpFields> =>
-  ({ health_symptoms: p.health_symptoms ?? null, health_symptoms_on: p.health_symptoms_on ?? null, health_symptoms_at: at, gp_cleared_on: null })
+  ({ health_symptoms: p.health_symptoms ?? null, health_symptoms_on: p.health_symptoms_on ?? null, health_symptoms_at: at, gp_cleared_on: null, gp_walks_since: p.gp_walks_since ?? p.health_symptoms_on ?? null })
 
 /** Held for three weeks or more, or since setup: training starts again from week 1 rather than part-way up the plan (CSCS). */
 export const LONG_HOLD_DAYS = 21
 export function heldLong(p: GpFields, clearedOn: string, signedUpOn: string | null | undefined): boolean {
-  const on = p.health_symptoms_on?.slice(0, 10)
+  const on = (p.gp_walks_since ?? p.health_symptoms_on)?.slice(0, 10)
   if (!on) return true
   if (signedUpOn && on <= signedUpOn) return true
   return Date.parse(`${clearedOn.slice(0, 10)}T12:00:00Z`) - Date.parse(`${on}T12:00:00Z`) >= LONG_HOLD_DAYS * 86_400_000
@@ -172,6 +185,7 @@ export const GP_WORDS_AWAITING_SIGN_OFF = {
   clearUndo: 'Undo, keep me on easy walks',
   buildLine: "You're still on easy walks.",
   buildTap: 'Build me a training plan',
+  planFirst: 'You\'re still on easy walks. Tap "Build me a training plan" on Exercise first, then I can change it.',
   trainingBack: (days: string) => `Training comes back on ${days}.`,
   restartDetail: "You've been on easy walks, so I'll start you from week 1, with a first week to find your weights. Everything you have already logged stays exactly as it is.",
 } as const
@@ -181,6 +195,11 @@ export function gpHoldSay(p: Asked): string | null {
   const s = gpHoldState(p)
   return s === 'held' ? GP_FIRST_MESSAGE[1] : s === 'not_known' ? GP_WORDS_AWAITING_SIGN_OFF.notKnown : null
 }
+/**
+ * ...and for a change to the PLAN, also while he is on easy walks with his GP happy: the training plan comes first (its own offer),
+ * and a change written now would land in weeks he is not shown.
+ */
+export const gpPlanSay = (p: Asked): string | null => gpHoldSay(p) ?? (onEasyWalks(p) ? GP_WORDS_AWAITING_SIGN_OFF.planFirst : null)
 /** Is this refusal the hold's own sentence? Said whole wherever it is shown, never reworded into "can't be picked". */
 export const isGpHoldSay = (said: string): boolean => said === GP_FIRST_MESSAGE[1] || said === GP_WORDS_AWAITING_SIGN_OFF.notKnown
 /**

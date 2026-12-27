@@ -1,4 +1,4 @@
-import { gpHoldSay, isWalkName, type GpFields } from './gp-hold'
+import { gpHoldSay, isWalkName, onEasyWalks, type GpFields } from './gp-hold'
 
 // ---------------------------------------------------------------------------
 // IS THE PERSON ON THIS PHONE WAITING FOR A GP (gp-hold.ts), for a function that holds only his id: the ones that start a
@@ -6,8 +6,11 @@ import { gpHoldSay, isWalkName, type GpFields } from './gp-hold'
 // App and every screen handed his profile note it as they draw. NOTHING NOTED YET IS NOT KNOWN, and not known is held.
 // ---------------------------------------------------------------------------
 const said = new Map<string, string | null>()
+const walking = new Set<string>()
 export function noteGpHold(profile: (GpFields & { id?: string }) | null | undefined): void {
-  if (profile?.id) said.set(profile.id, gpHoldSay(profile))
+  if (!profile?.id) return
+  said.set(profile.id, gpHoldSay(profile))
+  if (onEasyWalks(profile)) walking.add(profile.id); else walking.delete(profile.id)
 }
 /** Why nothing hard may start for him, or null when nothing holds. */
 export const gpHoldSayById = (profileId: string | null | undefined): string | null => {
@@ -22,3 +25,5 @@ export function prescribedStop(profileId: string, round: { prescribed?: unknown;
   if (!(round?.prescribed || round?.planned) && !(countdownFor && !isWalkName(countdownFor.activity))) return false
   return waitsForGpById(profileId)
 }
+/** Noted, and on easy walks: waiting, or cleared with the training plan not said yes to yet. */
+export const notedOnWalks = (profileId: string | null | undefined): boolean => !!profileId && walking.has(profileId)

@@ -25,6 +25,7 @@
 //     "(more not shown)": never a line cut in half.
 // ---------------------------------------------------------------------------
 
+import { shownOnDate } from './gp-held-day'
 import { computeSessionSummary, summaryAsItStands, honestSessionMinutes, filterLoggableSets, isDropRow, type SessionSummary } from './session-derive'
 import { isMovementPrepRow, isSeparateSession } from './session-duration'
 import { readingFor, type SessionPRHit } from './pr-engine'
@@ -56,7 +57,8 @@ export function resolveTodaysWorkout(
 ): WorkoutDay | undefined {
   return cell?.movedTo
     ? undefined
-    : (cell?.session ?? undefined) ?? (!borrowedDayName && practice ? practice : liveWeekPlan.find(d => d.day === effectiveDayName))
+    // (Another day's session borrowed onto today is an easy walk while he waits for a GP: gp-held-day.ts.)
+    : (cell?.session ?? undefined) ?? shownOnDate(!borrowedDayName && practice ? practice : liveWeekPlan.find(d => d.day === effectiveDayName))
 }
 
 /** A cardio row as the screens hold it. */

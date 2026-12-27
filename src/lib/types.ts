@@ -153,6 +153,8 @@ export interface UserProfile {
   current_training_at?: string | null
   /** The day he said his GP is happy for him to train. */
   gp_cleared_on?: string | null
+  /** His easy walks since this day, until he says yes to the training plan (gp-hold.ts onEasyWalks). */
+  gp_walks_since?: string | null
   /** How often he trains now: 'none' starts the first block with fewer sets. */
   current_training?: 'none' | 'one_two' | 'three_plus' | null
   /** When they agreed to help test the app (tester toolkit, 25 Nov 2026); null when not a tester. */

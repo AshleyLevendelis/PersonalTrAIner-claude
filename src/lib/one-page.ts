@@ -4,6 +4,7 @@
 // Pure, so a gate can ask them: the share each ring fills, Home's "% of today's targets", the Exercise
 // week meter, and the Program row's phase bar read off the plan's own blocks. docs/plans/one-page-tabs.md.
 // ---------------------------------------------------------------------------
+import { isHeldWeek } from './gp-walks'
 import type { MesocycleWeek } from './types'
 import { sessionSetCount } from './session-count'
 import { countsTowardWeekTally, type TrainingWeekDay } from '@/hooks/useTrainingWeek'
@@ -68,7 +69,8 @@ export function programSummary(mesocycle: MesocycleWeek[], liveWeek: number): Pr
   const segments: PhaseSegment[] = [...byBlock.entries()].sort((a, b) => a[0] - b[0]).map(([block, ws]) => {
     const first = ws[0].week_number
     const last = ws[ws.length - 1].week_number
-    const named = ws.find(w => !w.is_deload && w.phase_label) ?? ws.find(w => w.phase_label)
+    // While he is on easy walks the block he is in is called that, whatever its first week was (gp-walks.ts).
+    const named = ws.find(w => w.week_number >= liveWeek && isHeldWeek(w) && w.phase_label) ?? ws.find(w => !w.is_deload && w.phase_label) ?? ws.find(w => w.phase_label)
     const state: PhaseSegment['state'] = liveWeek > last ? 'done' : liveWeek < first ? 'future' : 'current'
     const fill = state === 'done' ? 1 : state === 'future' ? 0 : (liveWeek - first + 1) / ws.length
     return { block, label: sentenceCase(named?.phase_label ?? `Block ${block}`), state, fill }

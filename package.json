@@ -21,6 +21,7 @@
     "test:strap-live": "tsx scripts/test-strap-live.ts",
     "test:heart-trends": "tsx scripts/test-heart-trends.ts",
     "test:gp-hold": "tsx scripts/test-gp-hold.ts",
+    "test:gp-hold-roads": "tsx scripts/test-gp-hold-roads.ts",
     "test:gp-hold-coach": "tsx scripts/test-gp-hold-coach.ts",
     "test:health-conditions": "tsx scripts/test-health-conditions.ts",
     "test:first-session-lifts": "tsx scripts/test-first-session-lifts.ts",

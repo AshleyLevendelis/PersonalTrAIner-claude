@@ -7,6 +7,8 @@ alter table public.fitness_profiles add column if not exists health_symptoms_on 
 alter table public.fitness_profiles add column if not exists health_symptoms_at timestamptz;
 -- The day he said his GP is happy for him to train. Cleared again when a symptom is ticked.
 alter table public.fitness_profiles add column if not exists gp_cleared_on date;
+-- The day his easy walks began; null again once he says yes to the training plan offered when his GP is happy.
+alter table public.fitness_profiles add column if not exists gp_walks_since date;
 -- 'none' | 'one_two' | 'three_plus'; null = never asked.
 alter table public.fitness_profiles add column if not exists current_training text;
 alter table public.fitness_profiles add column if not exists current_training_at timestamptz;

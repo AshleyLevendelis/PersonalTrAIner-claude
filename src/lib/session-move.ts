@@ -20,6 +20,8 @@
 // ---------------------------------------------------------------------------
 import type { WorkoutDay } from './types'
 import { dayHasSession } from './day-verbs'
+import { isHeldRecord, shownOnDate } from './gp-held-day'
+import { GP_FIRST_MESSAGE } from './gp-hold'
 
 const DAY_MS = 86_400_000
 export const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -120,7 +122,7 @@ export type MoveTarget =
       /** Set only when they named a day that was NOT free, so the offer can say why it names another. */
       requestedDayName?: string
     }
-  | { ok: false; reason: 'no_session' | 'no_free_day'; message: string }
+  | { ok: false; reason: 'no_session' | 'no_free_day' | 'waiting_for_gp'; message: string }
 
 export interface MoveTargetInput {
   /** The day whose session is moving. */
@@ -173,6 +175,10 @@ export function resolveMoveTarget(input: MoveTargetInput, depth = 0): MoveTarget
   // invisible to the plan's own row. So a moved session could never be moved
   // again, and she could not say she had missed it.
   const resolved = sessionForDate({ date: fromDate, plan, moves: existing })
+
+  // WAITING FOR A GP: a training session gone by moves nowhere. One place, so "Do it today", the day menu, the coach's card and an
+  // old offer applied late all refuse it.
+  if (isHeldRecord(resolved.day)) return { ok: false, reason: 'waiting_for_gp', message: GP_FIRST_MESSAGE[1] }
 
   if (resolved.movedTo) {
     const home = resolved.movedTo
@@ -426,10 +432,13 @@ export function sessionForDate(input: {
   const onto = moves.find(m => m.toDate === date)
   if (onto) {
     const source = plan.find(d => d.day === dayNameOf(onto.fromDate)) ?? null
+    // WAITING FOR A GP (gp-held-day.ts): a missed session brought forward is not that session, it is an easy walk, and says so.
+    const shown = shownOnDate(source, date)
+    if (shown !== source) return { day: shown?.waiting_for_gp && own?.waiting_for_gp ? own : shown, movedFrom: null, movedTo: null }
     // The day it came from, not the day it landed on: this IS that session,
     // and calling it by the new weekday would quietly rename the work.
     return { day: source, movedFrom: { date: onto.fromDate, dayName: dayNameOf(onto.fromDate) }, movedTo: null }
   }
 
-  return { day: own, movedFrom: null, movedTo: null }
+  return { day: shownOnDate(own, date), movedFrom: null, movedTo: null }
 }

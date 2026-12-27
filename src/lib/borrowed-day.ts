@@ -20,6 +20,7 @@
 // preference of this size does not earn a migration. Every read and write is
 // guarded — a blocked storage loses the memory, never the screen.
 // ---------------------------------------------------------------------------
+import { isHeldRecord } from './gp-held-day'
 import type { WorkoutDay } from './types'
 
 const key = (profileId: string, date: string) => `fitplan_borrowed_day_v1:${profileId}:${date}`
@@ -82,7 +83,7 @@ export function trainAnywayOptions(input: {
     trained.add(cell.session?.day ?? borrowed ?? cell.dayName)
   }
   return input.plan
-    .filter(d => d.exercises.length > 0 && d.day !== input.todayName && !trained.has(d.day))
+    .filter(d => d.exercises.length > 0 && d.day !== input.todayName && !trained.has(d.day) && !isHeldRecord(d))
     .map(d => ({ day: d.day, label: d.focus ? `${d.day} · ${d.focus}` : d.day }))
 }
 

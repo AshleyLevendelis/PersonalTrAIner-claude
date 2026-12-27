@@ -168,7 +168,7 @@ export function detectPlanInvalidation(
   // THE HEALTH SCREEN (gp-hold.ts). Ticking holds the plan at once; clearing offers the plan his other answers earn.
   if ('health_symptoms' in patch || 'gp_cleared_on' in patch) {
     const held = waitsForGp({ ...before, ...patch }), was = waitsForGp(before)
-    if (held) return { field: 'health_symptoms', title: '', detail: '', gpHold: { health_symptoms: patch.health_symptoms ?? before.health_symptoms, health_symptoms_on: patch.health_symptoms_on ?? before.health_symptoms_on ?? null, health_symptoms_at: patch.health_symptoms_at ?? before.health_symptoms_at ?? null, gp_cleared_on: null } }
+    if (held) return { field: 'health_symptoms', title: '', detail: '', gpHold: { health_symptoms: patch.health_symptoms ?? before.health_symptoms, health_symptoms_on: patch.health_symptoms_on ?? before.health_symptoms_on ?? null, health_symptoms_at: patch.health_symptoms_at ?? before.health_symptoms_at ?? null, gp_cleared_on: null, gp_walks_since: patch.gp_walks_since ?? before.gp_walks_since ?? null } }
     if (was) return gpClearedOffer({ ...before, ...patch }, heldLong(before, patch.gp_cleared_on ?? patch.health_symptoms_on ?? '', before.created_at ? getLocalDateString(new Date(before.created_at)) : null))
   }
   if ('current_training' in patch && startsLower(before) !== startsLower(patch)) {

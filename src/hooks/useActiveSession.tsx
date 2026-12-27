@@ -37,7 +37,7 @@ import { markSessionCompleted, isSessionClosedOn } from '@/lib/daily-tracking'
 import { subscribeOwnWorkouts, closeOwnWorkoutsWhileHeld } from '@/lib/own-workout'
 import { readRecording } from '@/lib/recording-store'
 import { isWalkName } from '@/lib/gp-hold'
-import { waitsForGpById } from '@/lib/gp-hold-now'
+import { gpHoldSayById } from '@/lib/gp-hold-now'
 import { isPlanSet, withOwnMarks } from '@/lib/own-day'
 import { isOwnNumber } from '@/lib/circuit-sets'
 import { filterLoggableSets, trainingMinutes } from '@/lib/session-derive'
@@ -156,7 +156,8 @@ export interface ActiveSessionValue extends ActiveSessionIdentity, RestState {
    * after an explicit Finish tap or a silent stale auto-close. */
   status: 'idle' | 'running' | 'finished'
   startedAtIso: string | null
-  startSession: () => void
+  /** Null when it started, else why it may not (waiting for a GP). */
+  startSession: () => string | null
   /** Starts today's session as of an earlier moment (a weights workout started on the watch, 10 Dec 2026). */
   startSessionAt: (atIso: string) => void
   finishSession: (at?: { finishedAtIso?: string; startedAtIso?: string }) => Promise<FinishSessionResult | null>
@@ -657,10 +658,12 @@ export function ActiveSessionProvider({
   }, [refresh, patchRecord, logOwnSet, identity.profileId, identity.date])
 
   // --- Explicit start/finish (Part 1) -----------------------------------
-  const startSession = useCallback((atIso?: string) => {
-    if (!identity.profileId || !identity.date) return
+  const startSession = useCallback((atIso?: string): string | null => {
+    if (!identity.profileId || !identity.date) return null
     // WAITING FOR A GP (gp-hold.ts): no session starts, from any button, the chat or the watch. A walk has no session to start.
-    if (waitsForGpById(identity.profileId)) return
+    // The reason comes back, so the button that asked can say it.
+    const refused = gpHoldSayById(identity.profileId)
+    if (refused) return refused
     // A start from the watch is as of its moment, never later than now (the button passes an event, never a string).
     const appNow = getAppNow(identity.profileId).getTime()
     const at = typeof atIso === 'string' ? Date.parse(atIso) : NaN
@@ -682,6 +685,7 @@ export function ActiveSessionProvider({
     void ensureSessionSynced(identity.profileId, identity.date, 'training', {
       startedAt: now, weekNumber: identity.liveWeek, day: identity.dayName,
     }).catch(console.error)
+    return null
   }, [identity.profileId, identity.date, identity.dayName, identity.liveWeek, patchRecord])
 
   const finishSession = useCallback(async (at?: { finishedAtIso?: string; startedAtIso?: string }): Promise<FinishSessionResult | null> => {

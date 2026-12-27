@@ -44,6 +44,9 @@ export const TOUR_ABOUT_TABS: Record<string, 'howto' | 'summary' | 'history'> = 
 /** The Exercise stops that need a set on screen, so a day with none puts up the practice day for them. */
 export const TOUR_PRACTICE_STOPS = new Set(['exercise', 'set', 'effort', 'exmenu', 'about-howto', 'about-muscles', 'about-history', 'daymenu', 'whathappened', 'startworkout'])
 
+/** The stops about a lift's sets, left out while he is on easy walks (gp-hold.ts): no lifting is put up, practice or not. */
+export const TOUR_LIFT_STOPS = new Set(['set', 'effort', 'exmenu', 'about-howto', 'about-muscles', 'about-history'])
+
 let stage: string | null = null
 let practiceDay: string | null = null
 let anchorExercise: string | null = null

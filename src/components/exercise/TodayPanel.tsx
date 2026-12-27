@@ -1,4 +1,4 @@
-import { waitsForGp } from '@/lib/gp-hold'
+import { onEasyWalks, waitsForGp } from '@/lib/gp-hold'
 import { noteGpHold } from '@/lib/gp-hold-now'
 import { classDayLiftLine } from '@/lib/hard-days'
 import { forWeek } from '@/lib/edit-week'
@@ -536,7 +536,8 @@ export function TodayPanel({
     && !(plainCell && (plainCell.state === 'done' || plainCell.state === 'rest_chosen' || !!plainCell.swappedForActivity || !!plainCell.markedMissed))
   // EACH DATE IN ITS OWN PLAN WEEK (device test, 29 Nov 2026, B2): on a Sunday the next session is next week's.
   const planOn = (date: string) => planDaysForDate(date, today, liveWeekPlan, mesocycle, planCreatedAt).days
-  const tourPractice = !borrowedDayName && !!tourStage && TOUR_PRACTICE_STOPS.has(tourStage) && !plainHasSets
+  // (Never for somebody on easy walks: no lifting is put in front of him, practice included; gp-hold.ts.)
+  const tourPractice = !(profile && onEasyWalks(profile)) && !borrowedDayName && !!tourStage && TOUR_PRACTICE_STOPS.has(tourStage) && !plainHasSets
     ? nextTrainingDay(today, planOn)
     : null
   const tourPracticeDay = tourPractice?.dayName ?? null
@@ -625,6 +626,9 @@ export function TodayPanel({
   const pausedToday = todayCell?.state === 'paused'
   const [resumeBusy, setResumeBusy] = useState(false)
   const [resumeError, setResumeError] = useState<string | null>(null)
+  /** Start, and why it did not when it may not (gp-hold.ts): never a button that does nothing and says nothing. */
+  const [startRefused, setStartRefused] = useState<string | null>(null)
+  const start = () => setStartRefused(startSession())
   const notThisSession = !!swappedToday || !!setAsideToday || pausedToday
 
   // MOVED, the third thing that can have happened to today. Same source as the
@@ -1743,16 +1747,19 @@ export function TodayPanel({
       {status === 'idle' && (
         // A swapped day keeps the way in and loses the pretence: "Start" on a
         // session she has already replaced is the app telling her it did not hear.
+        <>
         <Button
           ref={heroStartRef}
           className={notThisSession ? 'mt-4 h-[52px] w-full text-[0.9375rem] font-semibold' : `mt-4 ${PRIMARY_CTA_CLASS}`}
           style={notThisSession ? undefined : PRIMARY_CTA_STYLE}
           variant={notThisSession ? 'outline' : 'default'}
-          onClick={startSession}
+          onClick={start}
           data-testid="hero-start"
         >
           {notThisSession ? 'Train it anyway' : 'Start session'}
         </Button>
+        {startRefused && <p role="alert" className="mt-2 text-[0.8125rem]" data-testid="start-refused">{startRefused}</p>}
+        </>
       )}
       {/* THE READINESS CHECK-IN (his 15 Dec 2026 "When signs look off", one tap since his 24 Dec "this big wall of
           questioning"): under Start, drawn only when the app sees signs, before today's session starts; the controller
@@ -2399,14 +2406,15 @@ export function TodayPanel({
             </InsightBanner>
           )}
           {/* THE LIFT NUMBERS, ASKED AT THE FIRST SESSION (his ruling 14 Nov 2026, "Ask at the first session"). */}
-          <FirstSessionLiftsCard
+          {/* (Not while he is on easy walks: his numbers would build a training plan nobody may give him yet.) */}
+          {!(profile && onEasyWalks(profile)) && <FirstSessionLiftsCard
             profile={storedProfile ?? profile}
             profileId={profileId}
             today={today}
             week={currentMesoWeekObj}
             workingSetsToday={logs.filter(l => isPlanSet(l) && (l.drop_index ?? 0) === 0).length}
             onSave={onFirstSessionLifts}
-          />
+          />}
           {/* THE BLOCKS SHE LOGGED OFF THE TIMER, COUNTED AS TODAY'S WORKOUT in one tap (her ruling A,
               8 Oct 2026). Gone once it is counted: the swapped line below says so instead. */}
           <CircuitOffer
@@ -2661,7 +2669,8 @@ export function TodayPanel({
             </Suspense>
           )}
           <div ref={setListEl} data-today-exercises>
-          <ExerciseList
+          {/* WAITING FOR A GP: what he had done today stays as a record; no row he could tick is drawn (27 Dec 2026). */}
+          {ownHeld ? <HeldDone workout={workout!} logs={planLogs} /> : <ExerciseList
             onBuildUpDrawn={reportBuildUp}
             onLiftsOpen={setOpenLifts}
             workout={workout!}
@@ -2693,7 +2702,7 @@ export function TodayPanel({
               const restSeconds = parseRestSeconds(restStr)
               if (restSeconds > 0) startRest(label, restSeconds, targetSetNumber, next)
             }}
-          />
+          />}
           </div>
           {/* "Finish" for what ends the session; "Also today" for a session the
               plan set apart from it. FinishSection decides which is which. */}
@@ -2790,7 +2799,7 @@ export function TodayPanel({
             className={notThisSession ? 'h-[52px] w-full text-[0.9375rem] font-semibold' : PRIMARY_CTA_CLASS}
             style={notThisSession ? undefined : PRIMARY_CTA_STYLE}
             variant={notThisSession ? 'outline' : 'default'}
-            onClick={startSession}
+            onClick={start}
           >
             {notThisSession ? 'Train it anyway' : 'Start session'}
           </Button>
@@ -3119,6 +3128,20 @@ function ExerciseList({
   )
 }
 
+
+/** Today's lifts he had logged before he ticked a sign: what was done, in words, with nothing to press. */
+function HeldDone({ workout, logs }: { workout: WorkoutDay; logs: readonly { exercise_name: string; is_warmup?: boolean | null }[] }) {
+  const done = workout.exercises.map(e => ({ name: e.name, sets: logs.filter(l => l.exercise_name === e.name && !l.is_warmup).length })).filter(e => e.sets > 0)
+  return (
+    <ul className="flex flex-col" data-testid="held-done">
+      {done.map(e => (
+        <li key={e.name} className="flex min-h-11 items-center justify-between gap-3 text-[0.9375rem]" style={{ borderBottom: '1px solid var(--hairline)' }}>
+          <span className="min-w-0 truncate">{e.name}</span><span className="shrink-0 text-[0.8125rem] text-muted-foreground">{e.sets} {e.sets === 1 ? 'set' : 'sets'} done</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 /**
  * The bottom of the range, beside its twin. Needed by the progression engine
