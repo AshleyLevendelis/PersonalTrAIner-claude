@@ -4,6 +4,8 @@
 //   2. a symptom ticked on Profile: easy walks on every screen and in the database, trained days kept, no Undo;
 //   3. "My GP says I'm fine to train" on Exercise: offered, and only a yes builds the plan;
 //   4. the columns not there yet: the hold stands, he is told it did not save, and it still stands after a reload;
+//   3b. "Leave it as it is" goes on offering; the clearance shows its day and an Undo that puts the hold back;
+//   7. the other roads: his own saved workout, Home, the day menu, and a session already running when he ticks;
 //   5. an answer that cannot be read: walks, said so, and the stored plan is not written over.
 // One exit, at the bottom.
 // ---------------------------------------------------------------------------
@@ -69,6 +71,11 @@ const healthSheet = async () => { await ev(`(() => { const b = [...document.quer
 const OUT = new URL('../docs/design/setup-health-2026-12-25/built/', import.meta.url).pathname
 const keep = async name => { const s = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(`${OUT}${name}.png`, Buffer.from(s.result.data, 'base64')) }
 
+const PID = '00000000-0000-4000-8000-00000000b007', DAY = '2026-09-16'
+const dialogText = () => ev(`(([...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [role="menu"]')].pop()?.innerText) ?? '').replace(/\\s+/g, ' ')`)
+const dialogTap = async re => { const ok = await ev(`(() => { document.querySelectorAll('[data-dt]').forEach(n => n.removeAttribute('data-dt')); const d = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [role="menu"]')].pop(); const b = [...(d?.querySelectorAll('button, [role="menuitem"]') ?? [])].find(b => ${re}.test((b.textContent || '').trim())); if (b) b.setAttribute('data-dt', '1'); return !!b })()`); if (ok) await tap('[data-dt]'); return ok }
+const hold = () => ev(`(() => { Object.assign(window.__fakeDb.fitness_profiles[0], { health_symptoms: ['chest_pain'], health_symptoms_on: '2026-09-15', health_symptoms_at: '2026-09-15T08:00:00.000Z', gp_cleared_on: null }); localStorage.removeItem('fitplan_boot_v1') })()`)
+
 console.log('1. Never asked')
 await fresh(); await open()
 const start = await plan()
@@ -98,6 +105,7 @@ await keep('profile-held')
 await open()
 check('2f. Exercise shows the message and the tap', await has('[data-testid="gp-hold"]') && await has('[data-testid="gp-clear"]'))
 check('2g. ...and a walk, with no set to tick', /Walk/.test(await text()) && (await setOf()) === 0, await setOf())
+check('2g2. the signs he ticked are named above it, in the chip\'s own words', (await ev(`document.querySelector('[data-testid="gp-signs"]')?.textContent`)) === 'Chest pain or tightness')
 await keep('exercise-held')
 // His lifting plan put straight back in the database, as a failed rebuild or an old Undo would leave it.
 await lifting()
@@ -105,28 +113,83 @@ await wait(600); await open()
 check('2h. lifting put back in the database still shows as walks', !/Barbell Bench Press/.test(await text()) && (await setOf()) === 0)
 
 console.log('3. "My GP says I\'m fine to train"')
-await tap('[data-testid="gp-clear"]'); await wait(2500)
-const offered = await text()
+await tap('[data-testid="gp-clear"]'); await wait(500)
+check('3. the tap asks once, and nothing is noted yet', await has('[data-testid="gp-clear-ask"]') && (await row())?.gp_cleared_on == null)
+await keep('clear-asks')
+await tap('[data-testid="gp-clear-no"]'); await wait(400)
+check('3-. "Not yet" leaves the hold as it was', await has('[data-testid="gp-clear"]') && (await row())?.gp_cleared_on == null)
+await tap('[data-testid="gp-clear"]'); await wait(400); await tap('[data-testid="gp-clear-yes"]'); await wait(2500)
+const offered = await dialogText()
 check('3a. it OFFERS the plan', /Build you a training plan\?/.test(offered))
 check('3b. the clearance is saved with its day', !!(await row())?.gp_cleared_on)
 check('3c. nothing is rebuilt before he says yes', work((await plan())?.filter(w => w.w > 2)) === 0)
+check('3c2. the offer names days, never a list of exercises', /Training comes back on/.test(offered) && !/Press|Squat|Row|Curl|Deadlift/i.test(offered), offered.slice(0, 400))
 await keep('cleared-offer')
+// LEAVE, THEN REOPEN: he is never stranded on walks.
+check('3f. there is a "Leave it as it is"', await dialogTap('/^leave/i')); await wait(800); await open()
+check('3g. opened again, Exercise goes on offering it', await has('[data-testid="gp-build-line"]') && !(await has('[data-testid="gp-hold"]')))
+await keep('exercise-build-line')
+await profile(); await healthSheet()
+check('3h. Health check shows the clearance and its day', /16 Sep/.test(await ev(`document.querySelector('[data-testid="gp-cleared-on"]')?.textContent ?? ''`)), await ev(`document.querySelector('[data-testid="gp-cleared-on"]')?.textContent ?? null`))
+await ev(`document.querySelector('[data-testid="gp-cleared"]')?.scrollIntoView({ block: 'center' })`); await wait(300); await keep('health-check-cleared')
+await tap('[data-testid="gp-clear-undo"]'); await until(async () => (await row())?.gp_cleared_on == null, 8000); await wait(800)
+check('3i. Undo puts the hold back', (await row())?.gp_cleared_on == null && JSON.stringify((await row())?.health_symptoms) === '["chest_pain"]')
+await open()
+check('3j. ...on Exercise too', await has('[data-testid="gp-clear"]') && !(await has('[data-testid="gp-build-line"]')))
+await tap('[data-testid="gp-clear"]'); await wait(400); await tap('[data-testid="gp-clear-yes"]'); await wait(2500); await dialogTap('/^leave/i'); await wait(800)
+await tap('[data-testid="gp-build"]'); await wait(1500)
+check('3k. "Build me a training plan" brings the offer back', /Build you a training plan\?/.test(await dialogText()))
 await ev(`(() => { const d = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].pop(); const b = [...(d?.querySelectorAll('button') ?? [])].find(b => /rebuild|build|yes/i.test(b.textContent || '')); if (b) b.setAttribute('data-yes', '1') })()`)
 await tap('[data-yes]'); const back = await until(async () => work((await plan())?.filter(w => w.w > 2)) > 10, 25000)
 check('3d. his yes builds the training plan', back)
 check('3e. the message has gone', !(await has('[data-testid="gp-hold"]')))
 
 console.log('4. The columns not there yet')
-await fresh(); await open('#/tab/exercise', `window.__missingColumns = ['health_symptoms', 'health_symptoms_on', 'gp_cleared_on', 'current_training']`)
+await fresh(); await open('#/tab/exercise', `window.__missingColumns = ['health_symptoms', 'health_symptoms_on', 'health_symptoms_at', 'gp_cleared_on', 'current_training', 'current_training_at']`)
 await profile(); await healthSheet(); await tap('[data-symptom="dizzy"]'); await wait(300); await tap('[data-testid="hs-save"]')
 await until(async () => work(await plan()) === 0, 20000)
 check('4a. the plan is held all the same', work(await plan()) === 0, work(await plan()))
 check('4b. he is told it was not saved', /couldn't be saved to your account yet/.test(await text()))
 check('4c. nothing pretends to be stored', (await row())?.health_symptoms == null)
+await ev(`(() => { const b = [...document.querySelectorAll('[role="dialog"] button')].find(b => /^\\s*‹?\\s*Profile\\s*$/.test(b.textContent || '')); if (b) b.setAttribute('data-pb', '1') })()`); await tap('[data-pb]'); await wait(900); await ev(`(() => { const b = [...document.querySelectorAll('button')].find(b => /^\\s*Training now/.test(b.textContent || '')); if (b) b.setAttribute('data-tn', '1') })()`); await tap('[data-tn]'); await wait(900)
+await dialogTap('/^Not at the moment$/'); await wait(300); await dialogTap('/^Save/'); await wait(1500)
 await wait(500); await open()
 check('4d. it still holds after the app is opened again', await has('[data-testid="gp-hold"]') && (await setOf()) === 0)
 await wait(1500)
 check('4e. and once the columns are there it is saved', JSON.stringify((await row())?.health_symptoms) === '["dizzy"]', (await row())?.health_symptoms)
+
+check('4f. ...with the second answer he gave while the first was only on the phone', (await row())?.current_training === 'none', (await row())?.current_training)
+
+console.log('7. The other roads')
+await fresh(); await open(); await lifting(); await wait(600); await open()
+check('7a. the detector: unheld, today can be started', /Start session/.test(await text()))
+await ev(`[...document.querySelectorAll('button')].find(b => /^Start session$/.test((b.textContent || '').trim()))?.click()`); await wait(1200)
+const running = () => ev(`Object.entries(localStorage).filter(([k]) => /active_session/.test(k)).map(([, v]) => v).join('')`)
+check('7b. ...and is running', /"(status|state)":"(active|in_progress)"|startedAt/.test(await running()), (await running()).slice(0, 200))
+await profile(); await healthSheet(); await tap('[data-symptom="chest_pain"]'); await wait(300); await tap('[data-testid="hs-save"]')
+await until(async () => work(await plan()) === 0, 20000); await wait(1500); await open('#/tab/dashboard')
+check('7c. ticked mid-workout: no Continue on Home', !/Continue session|Finish session|Start session/.test(await text()), (await text()).slice(0, 300))
+await open(); check('7d. ...and none on Exercise', !/Continue session|Finish session|Start session|Finish workout/.test(await text()))
+await ev(`document.querySelector('[aria-label="More options"]')?.scrollIntoView({ block: 'center' })`); await tap('[aria-label="More options"]'); await wait(600)
+await tap('[data-testid="what-happened-item"]'); await wait(1000)
+const verbs = await dialogText()
+check('7e. the day menu opens and offers no different kind of session', /What happened/.test(verbs) && !(await has('[data-verb="kind"]')), verbs.slice(0, 300))
+await keep('day-menu-held')
+
+const saved7 = JSON.stringify([{ id: 'op1', name: 'Heavy legs', items: [{ kind: 'lift', key: 'a', name: 'Barbell Squats', exerciseId: 'barbell-squats', sets: 5, reps: '5', weight: '100', restSeconds: 120 }, { kind: 'cardio', key: 'b', activity: 'Hill sprints', minutes: '15' }], onDates: [DAY], updatedAt: DAY + 'T06:00:00.000Z' }])
+const ownInstead = async () => { await fresh(); await open(); await lifting(); await ev(`(() => { const s = window.__fakeDb.workout_sessions; let r = s.find(x => x.date === '${DAY}'); if (!r) { r = { id: 'zz', profile_id: '${PID}', user_id: s[0]?.user_id, date: '${DAY}' }; s.push(r) } r.swapped_for_activity = 'Heavy legs' })()`); await ev(`localStorage.setItem('fitplan_own_plans_v1:${PID}', ${JSON.stringify(saved7)})`); await wait(400) }
+await ownInstead(); await open('#/tab/dashboard'); await wait(800)
+check('7f. the detector: unheld, Home starts his own workout', await has('[data-testid="home-start-own"]'))
+await ownInstead(); await hold(); await wait(300); await open('#/tab/dashboard'); await wait(800)
+check('7g. held, Home has no Start and shows the walk', !(await has('[data-testid="home-start-own"]')) && !/Start Heavy legs/.test(await text()) && /[Ww]alk/.test(await text()), (await text()).slice(0, 400))
+await keep('home-held')
+await open(); check('7h. nor has the day', !(await ev(`[...document.querySelectorAll('[data-testid^="own-"]')].some(n => n.tagName === 'BUTTON' && /^(Start|Continue|Log it)$/.test((n.textContent || '').trim()))`)))
+await tap('[data-testid="own-start"]'); await wait(700)
+if (await has('[data-testid="own-choose-plan-go"]')) await tap('[data-testid="own-choose-plan-go"]')
+await wait(900)
+check('7i. "Start a workout" does not open his saved lifting', (await setOf()) === 0 && !/Barbell Squats/.test(await dialogText()) && !(await ev(`Object.entries(localStorage).some(([k, v]) => /own_workouts/.test(k) && /Barbell Squats/.test(v))`)))
+check('7j. ...and says why', await has('[data-testid="own-plan-stop"]'), (await text()).slice(-400))
+await keep('own-workout-held')
 
 console.log('5. An answer that cannot be read')
 await fresh(); await open()

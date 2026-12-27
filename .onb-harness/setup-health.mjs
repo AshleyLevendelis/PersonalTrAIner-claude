@@ -75,6 +75,48 @@ await section(5, 'The coach cannot answer it for him', async () => {
   check('5b. nothing is recorded', (v?.healthSymptoms ?? []).length === 0 && !v?.currentTraining, [v?.healthSymptoms, v?.currentTraining])
   check('5c. the card is still there to answer', (await evj(`!!${card}`)) === true)
 })
+const typeIt = async text => {
+  await ev(`(document.querySelector('textarea') ?? [...document.querySelectorAll('input')].filter(i => i.id !== 'hs-sport').pop()).focus()`)
+  await send('Input.insertText', { text }); await wait(250)
+  for (const type of ['rawKeyDown', 'char', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, ...(type === 'char' ? { text: '\r' } : {}) })
+  await wait(1500)
+}
+const state = async (st, q = {}) => { await send('Page.navigate', { url: `${origin}/?state=${st}&n=${Math.random()}` }); await wait(1800); await ev(`window.__onbQueue.push(${JSON.stringify({ reply: 'Thanks.', actions: [], ...q })})`) }
+const pressed = () => evj(`[...(${card}?.querySelectorAll('[aria-pressed=true],[aria-checked=true]') ?? [])].map(b => b.textContent.trim())`)
+await section(7, 'Only his taps on this card answer it', async () => {
+  await state('injuries', { actions: [{ name: 'set_slot', args: { slot_key: 'injuries', value: 'none' } }, { name: 'present_slot', args: { slot_key: 'healthSymptoms' } }] })
+  await typeIt('Not at the moment')
+  const v = await values()
+  check('7a. "Not at the moment" typed about injuries answers no question here', !v?.currentTraining && !(v?.healthSymptoms ?? []).length, [v?.currentTraining, v?.healthSymptoms])
+  check('7b. ...and the card opens with nothing ticked', !!(await evj(`!!${card}`)) && (await pressed())?.length === 0, await pressed())
+  for (const [i, t] of ['None of these', 'no', 'Chest pain or tightness', 'I get chest pain sometimes', 'Dizzy spells or fainting'].entries()) {
+    await state('health'); const n = await evj(`window.__onbRequests.length`); await typeIt(t)
+    const after = await values(); const sign = i > 1
+    check(`7c${i}. typed "${t}": nothing is recorded, the card stays`, !(after?.healthSymptoms ?? []).length && !after?.currentTraining && (await evj(`!!${card}`)) === true, [after?.healthSymptoms, after?.currentTraining])
+    check(`7d${i}. ...${sign ? 'the approved message shows and nothing is sent' : 'and no GP message'}`, (await evj(`!!document.querySelector('[data-testid="gp-first-message"]')`)) === sign && (!sign || (await evj(`window.__onbRequests.length`)) === n), [n, await evj(`window.__onbRequests.length`)])
+    if (i === 3) await shot('dark-typed-symptom')
+  }
+})
+await section(8, 'The coach is never told which sign', async () => {
+  await state('health', { actions: [{ name: 'present_slot', args: { slot_key: 'trainingDays' } }] })
+  await tap('Chest pain or tightness'); await tap('Not at the moment'); await tap('Next →'); await wait(1200)
+  const sent = await evj(`JSON.stringify(window.__onbRequests.slice(-1)[0] ?? null)`)
+  check('8a. it is told the card was answered', /answered on the app's card/.test(sent ?? ''), sent?.slice(0, 500))
+  check('8b. ...and nothing of what he ticked', !!sent && !/chest|dizz|breath/i.test(sent), sent?.match(/.{60}(chest|dizz|breath).{40}/i)?.[0])
+})
+await section(9, 'Changed from the summary', async () => {
+  const row = async () => { await ev(`(() => { const r = [...document.querySelectorAll('[data-review-row]')].find(r => /Health check/.test(r.textContent ?? '')); r?.scrollIntoView({ block: 'center' }); (r?.matches('button') ? r : r?.querySelector('button') ?? r)?.click() })()`); await wait(900) }
+  const save = async () => { await ev(`(${card}?.querySelector('[data-slot-next],[data-slot-save]') ?? [...(${card}?.querySelectorAll('button') ?? [])].find(b => /^(Save|Next)/.test(b.textContent.trim())))?.click()`); await wait(1200) }
+  await state('review'); await row()
+  check('9a. the row opens the card with his answers on it', JSON.stringify(await pressed()) === '["None of these","Three times or more"]', await pressed())
+  await tap('Chest pain or tightness'); await save()
+  check('9b. a sign ticked there is kept', JSON.stringify((await values())?.healthSymptoms) === '["chest_pain"]', (await values())?.healthSymptoms)
+  check('9c. ...and the summary says it', /Health check:?\s*Chest pain or tightness/.test(await evj(`document.body.innerText`)))
+  await row()
+  check('9d. opened again, his tick is still on it', (await pressed())?.includes('Chest pain or tightness') && !(await pressed())?.includes('None of these'), await pressed())
+  await tap('Dizzy spells or fainting'); await save()
+  check('9e. adding one keeps the other', JSON.stringify([...((await values())?.healthSymptoms ?? [])].sort()) === '["chest_pain","dizzy"]', (await values())?.healthSymptoms)
+})
 await section(6, 'On paper', async () => {
   await open(); await ev(`document.documentElement.setAttribute('data-canvas', 'light'); document.documentElement.setAttribute('data-theme', 'azure')`)
   const ids = await evj(`[...document.styleSheets].flatMap(s => { try { return [...s.cssRules] } catch { return [] } }).map(r => r.selectorText ?? '').filter(t => /data-canvas="?light/.test(t)).length`)
