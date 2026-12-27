@@ -205,10 +205,11 @@ console.log('\n[4] adding volume makes the padding give way, not the request')
   // with the filler the heavier day runs past the maximum, without it it fits.
   // Fails loudly if none is found, so it cannot pass vacuously.
   let found: { key: string; profile: UserProfile; day: WorkoutDay } | null = null
-  outer: for (const dur of ['45-60', '30-45', '60-90']) {
+  // (Kit, level and recovery joined the search 27 Dec 2026: spare time buys work first now, so fewer days are mostly padding.)
+  outer: for (const [kit, level, rec] of ['full_gym', 'home_gym', 'minimalist', 'bodyweight'].flatMap(k => ['intermediate', 'novice', 'advanced'].flatMap(l => ['high', 'moderate'].map(r => [k, l, r])))) for (const dur of ['45-60', '30-45', '60-90']) {
     for (const style of ['hybrid', 'bodybuilding', 'functional']) {
       for (const goal of ['hypertrophy', 'functional', 'fat_loss']) {
-        const key = `full_gym|none|${dur}|${style}|intermediate|${goal}|high|tolerate`
+        const key = `${kit}|none|${dur}|${style}|${level}|${goal}|${rec}|tolerate`
         const { profile, meso } = plan(key)
         const max = getSessionMaximumSeconds(dur as never)
         for (const d of meso[0].days) {

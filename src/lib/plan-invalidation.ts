@@ -593,7 +593,7 @@ export async function rebuildFromCurrentWeek(
     {
       const { settleRebuiltVolume } = await import('./exercise-plan')
       const { constraintProfile } = await import('./effective-constraints')
-      rebuilt = settleRebuiltVolume(rebuilt, constraintProfile(profile, context.constraints), exclusions, { fromWeek: currentWeek, planCreatedAt: context.calendar.planCreatedAt,
+      rebuilt = settleRebuiltVolume(rebuilt, constraintProfile(profile, context.constraints), exclusions, { fromWeek: currentWeek, fresh, planCreatedAt: context.calendar.planCreatedAt,
         mayWrite: (n, day) => !context.isProtected?.(n, day) && JSON.stringify(rebuilt.find(w => w.week_number === n)?.days.find(d => d.day === day)?.exercises) !== JSON.stringify(mesocycle.find(w => w.week_number === n)?.days.find(d => d.day === day)?.exercises) })
     }
     const daysOf = (weeks: MesocycleWeek[], n: number) => JSON.stringify(weeks.find(w => w.week_number === n)?.days ?? null)

@@ -5934,6 +5934,10 @@ function balanceWeeklyStructure(
     }
   }
 
+  /** Knee rehab stays on days about legs (his 2 Nov ruling), whatever muscle it would feed. */
+  const soreKnee = getFlaggedJoints(profile.injuries ?? []).has('knee') ? new Set(['knee']) : null
+  const kneeRehabOff = (i: number, e: ExerciseEntry) => !!soreKnee && isIndicatedFor(e, soreKnee) && !isLegTrack(days[i].focus as TrackFocus)
+
   // EVERY BIG MUSCLE THE WEEK CAN REACH HAS WORK OF ITS OWN (26 Dec 2026, wave 2; the lead's CSCS design). Asked by movement
   // pattern alone, a week could hold a squat, a hinge, two presses and two pulls and still leave the hamstrings or the
   // shoulders at two sets: of 70 gaps traced, 41 had no direct exercise for the muscle at all. So a big muscle whose week
@@ -5998,9 +6002,9 @@ function balanceWeeklyStructure(
       const worth = (t: { ex: Exercise; x: ExerciseEntry }) => (t.ex.suggested_load_kg ?? 0) * (isPerSideLoad(t.x) ? 2 : 1)
       const out = rows.filter(t => muscleShare(t.x)[m]! > 0 && (m === 'core' || classifyForCoverage(t.x.movement_pattern) == null || worth(t) === 0 || rows.some(o => o.ex !== t.ex && planeOf(o.x) === planeOf(t.x) && worth(o) >= worth(t))) && slotRole(t.ex, t.x) !== 'main' && slotRole(t.ex, t.x) !== 'conditioning' && t.x.mechanics_tier !== 'tier1_compound' && !protectedNames.has(t.ex.name) && (!t.ex.superset_label || m === 'core')
         && rows.filter(o => o.i === t.i).length > 4 && keepsPlane(rows, t)
-        // (Trunk work, or a carry on a day not named for it, while two other days still brace or one other still carries.)
+        // (Trunk work, or a carry on a day not named for it, while two other days still brace or one other still carries: two for a fighter.)
         && (m !== 'core' || (t.x.movement_pattern === 'core' && new Set(rows.filter(o => o.ex !== t.ex && o.x.movement_pattern === 'core').map(o => o.i)).size >= 2)
-          || (t.x.movement_pattern === 'carry' && !/Carry/.test(days[t.i].focus) && rows.some(o => o.ex !== t.ex && o.x.movement_pattern === 'carry')))
+          || (t.x.movement_pattern === 'carry' && !/Carry/.test(days[t.i].focus) && rows.filter(o => o.ex !== t.ex && o.x.movement_pattern === 'carry').length >= (profile.training_style === 'combat' ? COMBAT_CARRY_DAYS : 1)))
         && rows.some(o => o.ex !== t.ex && muscleShare(o.x)[m] === 1)
         && BIG_MUSCLES.every(o => o === m || !muscleShare(t.x)[o] || sets(o, t.ex) >= Math.min(sets(o), band.keep))
         && [dayHoldsDefiningWork, legDayHolds].every(holds => holds(days[t.i].focus, rows.filter(o => o.i === t.i && o.ex !== t.ex).map(o => o.x))))
@@ -6031,7 +6035,7 @@ function balanceWeeklyStructure(
       const trains = (i: number) => days[i].exercises.some(ex => { const x = findEntry(ex.name); return !!x && muscleShare(x)[m] === 1 })
       // (Never a leg compound on a day named for the shoulders, chest or arms alone: a leg curl or extension there.)
       const upperOnly = (i: number) => /^(Shoulders|Chest|Arms|Back)/.test(days[i].focus)
-      const suits = (i: number, e: ExerciseEntry) => muscleShare(e)[m] === 1 && !(upperOnly(i) && ['quads', 'hamstrings', 'glutes'].includes(m) && e.mechanics_tier !== 'tier3_isolation') && e.mechanics_tier !== 'tier1_compound' && e.movement_pattern !== 'carry' && e.movement_pattern !== 'core'
+      const suits = (i: number, e: ExerciseEntry) => muscleShare(e)[m] === 1 && !kneeRehabOff(i, e) && !(upperOnly(i) && ['quads', 'hamstrings', 'glutes'].includes(m) && e.mechanics_tier !== 'tier3_isolation') && e.mechanics_tier !== 'tier1_compound' && e.movement_pattern !== 'carry' && e.movement_pattern !== 'core'
         && !dayFamilies(i).has(getMovementFamily(e)) && !days[i].exercises.some(ex => ex.name === e.name)
         && days.reduce((n, d) => n + (d.exercises.some(ex => ex.name === e.name) ? 1 : 0), 0) < WEEKLY_APPEARANCE_CAP
       // A day its track allows; only a week of three days or fewer puts small work (an isolation lift) on any other.
@@ -6050,7 +6054,7 @@ function balanceWeeklyStructure(
         // (On low recovery an exercise ends at two or three sets, never three: counted at three, a novice's four leg exercises became two.)
         const low3 = (t: { ex: Exercise; x: ExerciseEntry }) => (lowRecovery ? Math.min(2.5, carries(t.ex, t.x)) : carries(t.ex, t.x)), real = (o: BigMuscle) => (lowRecovery ? rowsNow().reduce((n, t) => n + (muscleShare(t.x)[o] ?? 0) * low3(t), 0) : now[o])
         const rows = rowsNow(), base = rows.map(r => ({ x: r.x, sets: r.ex.sets }))
-        const order = namedSlotOrder(days[i].focus), named = (x: ExerciseEntry) => { const k = order.indexOf(x.movement_pattern); return k < 0 ? 99 : k }
+        const order = namedSlotOrder(days[i].focus, profile.training_style || 'hybrid'), named = (x: ExerciseEntry) => { const k = order.indexOf(x.movement_pattern); return k < 0 ? 99 : k }
         // (What the day does not name first, then its last-named work, as every time trim takes it.)
         const spare = [...rows].reverse().sort((a, b) => named(b.x) - named(a.x)).find(t => t.i === i && slotRole(t.ex, t.x) !== 'main' && slotRole(t.ex, t.x) !== 'conditioning' && t.x.mechanics_tier !== 'tier1_compound' && !protectedNames.has(t.ex.name) && !t.ex.superset_label
           // A second exercise for its muscle this week, and every muscle it helps stays at its aim (or where it was, if less) without it.
@@ -6253,7 +6257,7 @@ function balanceWeeklyStructure(
         return c === 'push' ? push + 3 <= pull : c === 'pull' ? pull + 3 <= push * 1.5 : true }
       const fits = (e: ExerciseEntry) => e.mechanics_tier !== 'primer' && e.mechanics_tier !== 'cardio' && e.mechanics_tier !== 'tier1_compound' && e.movement_pattern !== 'carry' && e.movement_pattern !== 'core'
         // (A Shoulders day has its one light leg move: a second is a leg day by another name.)
-        && !isWeekSupportLeg(days[i].focus, e)
+        && !isWeekSupportLeg(days[i].focus, e) && !kneeRehabOff(i, e)
         && !dayForbidden(i).has(e.movement_pattern) && !dayFamilies(i).has(getMovementFamily(e)) && weekAppearances(e.name) < WEEKLY_APPEARANCE_CAP && pushPullOk(e)
         && (Object.entries(muscleShare(e)) as [MuscleGroup, number][]).every(([g, n]) => now[g] + n * 3 <= band.ceiling)
         && rows(i).filter(x => x.substitution_group === e.substitution_group).length < 2
@@ -9261,7 +9265,7 @@ export function settleWeeksVolume(
     neverGrow: effectiveRecoveryCapacity(profile) === 'low', threes: length !== '20-30', minSeconds: length !== '20-30' ? getSessionMinimumSeconds(length) : undefined, takeOff: Math.max(...[(ex: Exercise) => Math.max(0, ex.week_over ?? 0), (ex: Exercise) => (ex.week_over === -1 ? ex.sets : 0)].map(f => loading[0].days.reduce((n, d) => n + d.exercises.reduce((a, ex) => a + f(ex), 0), 0))),
     keeps: entry => entry.movement_pattern === 'core' && isIndicatedFor(entry, flagged),
     roleOf: (ex, entry) => slotRole(ex, entry) ?? 'conditioning', roleFloor: getRoleSetFloor, roleCeiling: r => getRoleSetCeiling(r, false),
-    namedAt: (day, entry) => { const k = namedSlotOrder(day.focus).indexOf(entry.movement_pattern); return k < 0 ? 99 : k },
+    namedAt: (day, entry) => { const k = namedSlotOrder(day.focus, profile.training_style || 'hybrid').indexOf(entry.movement_pattern); return k < 0 ? 99 : k },
     // (A Shoulders day's borrowed leg move: three sets at most, and fewer than the day's own biggest where that has four.)
     mostSets: (day, ex) => { const x = findEntry(ex.name); if (!x || !isWeekSupportLeg(day.focus, x)) return Infinity
       const own = Math.max(0, ...day.exercises.filter(e => { const o = findEntry(e.name); return !!o && o.mechanics_tier !== 'primer' && !isWeekSupportLeg(day.focus, o) }).map(e => e.sets)); return Math.max(2, Math.min(3, own)) },
@@ -9312,7 +9316,7 @@ function keepFinisher(weeks: MesocycleWeek[], profile: UserProfile, mayWrite?: (
  */
 export function settleRebuiltVolume(
   weeks: MesocycleWeek[], profile: UserProfile, exclusions: string[],
-  opts: { fromWeek: number; planCreatedAt?: string; mayWrite: (weekNumber: number, dayName: string) => boolean; profileFor?: (weekNumber: number) => UserProfile },
+  opts: { fromWeek: number; /** The weeks as generation settled them, before his lifts went back on: a week that still trains every muscle the same is left alone. */ fresh?: readonly MesocycleWeek[]; planCreatedAt?: string; mayWrite: (weekNumber: number, dayName: string) => boolean; profileFor?: (weekNumber: number) => UserProfile },
 ): MesocycleWeek[] {
   if (isStartingOut(profile)) return weeks
   const writes = (w: MesocycleWeek, d: WorkoutDay) => !d.lightened_today && opts.mayWrite(w.week_number, d.day)
@@ -9321,6 +9325,8 @@ export function settleRebuiltVolume(
     // (A day this road may not write is handed over as the object it is, and comes back as it: the plan update tells a kept day by that.)
     const ahead = weeks.filter(w => w.block_number === block && w.week_number >= opts.fromWeek && !w.is_deload).map(w => ({ ...w, days: w.days.map(d => (writes(w, d) ? structuredClone(d) : d)) }))
     if (ahead.length === 0) continue
+    const same = (w: MesocycleWeek) => { const f = opts.fresh?.find(o => o.week_number === w.week_number); if (!f) return false; const a = weekLedger(w.days), b = weekLedger(f.days); return (Object.keys(a) as MuscleGroup[]).every(m => a[m] === b[m]) }
+    if (ahead.every(same)) continue
     // Only a block his own lifts left outside the band: a week inside it is as generation settled it.
     const band = volumeBand(profile, liftingDayCount(ahead[0].days), directMuscles(getConstrainedPool(profile, exclusions)))
     if (volumeGaps(ahead, band).length === 0 && volumeExcess(ahead, band).length === 0) continue
