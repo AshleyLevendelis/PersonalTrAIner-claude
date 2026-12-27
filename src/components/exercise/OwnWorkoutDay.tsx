@@ -207,7 +207,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
         </div>
       ))}
 
-      {planStop && <p role="alert" className="px-1 text-[0.8125rem] text-[color:var(--role-warn-text)]" data-testid="own-plan-stop">{planStop}</p>}
+      {planStop && !(choosing && waiting === planStop) && <p role="alert" className="px-1 text-[0.8125rem] text-[color:var(--role-warn-text)]" data-testid="own-plan-stop">{planStop}</p>}
 
       {choosing ? (
         <div className="rounded-2xl bg-[color:var(--surface-deep)] p-3" data-testid="own-chooser" data-tour={tourShows ? 'ownchooser' : undefined}

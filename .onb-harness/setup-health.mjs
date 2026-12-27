@@ -100,7 +100,7 @@ await section(7, 'Only his taps on this card answer it', async () => {
 await section(8, 'The coach is never told which sign', async () => {
   await state('health', { actions: [{ name: 'present_slot', args: { slot_key: 'trainingDays' } }] })
   await tap('Chest pain or tightness'); await tap('Not at the moment'); await tap('Next →'); await wait(1200)
-  const sent = await evj(`JSON.stringify(window.__onbRequests.slice(-1)[0] ?? null)`)
+  const sent = (await evj(`JSON.stringify(window.__onbRequests.slice(-1)[0] ?? null)`))?.replace('Do you ever get chest pain when you exercise?', '')  // the harness coach's own line
   check('8a. it is told the card was answered', /answered on the app's card/.test(sent ?? ''), sent?.slice(0, 500))
   check('8b. ...and nothing of what he ticked', !!sent && !/chest|dizz|breath/i.test(sent), sent?.match(/.{60}(chest|dizz|breath).{40}/i)?.[0])
 })

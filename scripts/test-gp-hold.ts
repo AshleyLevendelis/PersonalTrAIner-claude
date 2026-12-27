@@ -243,14 +243,26 @@ async function main() {
   table = { id: 'p1', ...none('2026-12-01') }; between = () => { table = { id: 'p1', ...T1 } }
   const raced = await S.saveHealthScreen('p1', none('2027-01-02'), none('2026-12-01'))
   check('a tick made on another phone between the read and the write is not written over', table.health_symptoms.join() === 'chest_pain' && G.waitsForGp(raced.now), [table, raced])
+  table = { id: 'p1', ...none('2026-12-01') }; between = () => { table = { id: 'p1', ...none('2026-12-02') } }
+  await S.saveHealthScreen('p1', tickAt('2027-01-02'), none('2026-12-01'))
+  check('...and an older one that slips in between does not lose his: it is read again and sent again', table.health_symptoms.join() === 'dizzy' && store.size === 0, table)
   table = { id: 'p1', ...none('2026-12-01') }
   const ok1 = await S.saveHealthScreen('p1', tickAt('2027-01-02'), none('2026-12-01'))
   check('an ordinary answer is saved, with its moment', ok1.how === 'saved' && table.health_symptoms.join() === 'dizzy' && table.health_symptoms_at === AT('2027-01-02'), table)
   const okC = await S.saveHealthScreen('p1', G.clearancePatch('2027-01-03', table), { ...table })
   check('...and its clearance beside it', okC.how === 'saved' && table.gp_cleared_on === '2027-01-03' && table.health_symptoms.join() === 'dizzy' && s(okC.now) === 'cleared', table)
   down = true; const off = await S.saveHealthScreen('p1', tickAt('2027-01-09'), { ...table }); await S.saveHealthScreen('p1', { current_training: 'none', current_training_at: AT('2027-01-10') }, { ...table }); down = false
+  const roomy = (globalThis as any).localStorage
+  ;(globalThis as any).localStorage = { ...roomy, setItem: () => { throw new Error('full') } }; down = true
+  const lost = await S.saveHealthScreen('p7', tickAt('2027-01-09'), none('2027-01-01')); down = false; (globalThis as any).localStorage = roomy
+  check('no signal and a full phone: it says it was not kept anywhere, and holds all the same', lost.how === 'open_only' && G.waitsForGp(S.healthScreenFrom({ id: 'p7' }, 'p7')), lost)
   await S.sendPendingHealthScreen('p1')
   check('with no signal it is kept, a second save beside it, and both go when the signal is back', off.how === 'kept' && table.health_symptoms_at === AT('2027-01-09') && table.gp_cleared_on === null && table.current_training === 'none' && store.size === 0, table)
+
+  const { refusalTurn } = await import('../src/lib/refusal-turn')
+  const asked = (kind: string, p: any) => refusalTurn({ kind, said: 'How long should my sessions be?', answer: null, refusal: 'How long would you like?', profile: p })
+  check('asked how long, how often or which style, the app recommends no training of its own to somebody waiting', ['propose_session_length', 'propose_schedule_change', 'propose_style_change', 'propose_cardio_session'].every(k => asked(k, { ...base, ...T1 }) === 'How long would you like?' && asked(k, base) !== 'How long would you like?')
+    && asked('propose_water_target', { ...base, ...T1 }) === asked('propose_water_target', base), asked('propose_water_target', { ...base, ...T1 }))
 
   console.log('8. Not training at the moment')
   const now0 = plan({ ...base, current_training: 'none' }), full = plan(base)

@@ -56,7 +56,6 @@ function withAnswer(kept: Kept | null, patch: HealthScreenPatch, before: GpField
     const mine = answeredAtMs(patch.health_symptoms_at), last = answeredAtMs(before.health_symptoms_at)
     next.symptoms = { ...tickOf(patch), ...(mine != null && last != null && mine <= last ? { health_symptoms_at: new Date(last + 1).toISOString() } : {}),
       over: gpHoldState(before) === 'not_known' ? null : tickOf(before) }
-    delete next.clearance
   } else if (patch.gp_cleared_on) next.clearance = { on: patch.gp_cleared_on, tick: tickOf(before) }
   if (patch.current_training !== undefined) next.training = { current_training: patch.current_training, current_training_at: patch.current_training_at ?? null }
   return next

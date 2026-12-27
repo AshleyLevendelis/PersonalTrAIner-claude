@@ -327,7 +327,7 @@ async function main() {
   const card = strip(readFileSync('src/components/timers/RoundCard.tsx', 'utf8'))
   const field = strip(readFileSync('src/components/timers/RoundField.tsx', 'utf8'))
   check('the card and the full screen both carry the AMRAP\'s +1 round and the For Time\'s Done', [card, field].every(t => /data-round-tally/.test(t) && /timers\.addRoundTally\(1\)/.test(t) && /forTimeDone \? 'Done'/.test(t) && /if \(forTimeDone\) \{ logScored\(\); return \}/.test(t)))
-  check('the receipt\'s Start runs each format through circuitRoundConfig, its label naming the format (circuitPillShape: AMRAP / EMOM / For time, test:live-report-dec20)', /timers\.startRound\(circuitRoundConfig\(cc, intervalLeadIn\)\)/.test(chat) && /`\$\{circuitPillShape\(cc\)\} · \$\{startLabel\(intervalLeadIn\)\}`/.test(chat))
+  check('the receipt\'s Start runs each format through circuitRoundConfig, its label naming the format (circuitPillShape: AMRAP / EMOM / For time, test:live-report-dec20)', /timers\.startRound\(circuitRoundConfig\(cc, intervalLeadIn\), 'plan'\)/.test(chat) && /`\$\{circuitPillShape\(cc\)\} · \$\{startLabel\(intervalLeadIn\)\}`/.test(chat))
 
   console.log('\n11. A score, its log, its sets and its workout move together (the audit of 22 Dec 2026)')
   {
@@ -345,6 +345,7 @@ async function main() {
     const args = (rounds: number, over: Record<string, unknown> = {}) => ({ profileId: P, date: D, name: NAME, config, score: { kind: 'amrap' as const, rounds, reps: 0 }, entries: stationEntriesFor(config), effort: null, timerMinutes: 14, liveWeek: 2, taken: () => [1, 2, 3, ...setsNow()], logOwnSet: own, nowIso: `${D}T10:00:00Z`, ...over })
     const logs = async () => (await readCardioLogsForDate(P, D)).rows
     const setsNow = () => getLocalSetsForDate(P, D).rows.map(r => r.set_number).sort((a, b) => a - b)
+    ;(await import('../src/lib/gp-hold-now')).noteGpHold({ id: P, health_symptoms: null }) // not waiting for a GP
     const own1 = newOwnWorkout(D, 'live', `${D}T09:30:00Z`)
     saveOwnWorkout(P, { ...own1, name: NAME })
     const first = await saveCircuitScore(args(4))

@@ -96,7 +96,7 @@ console.log('\n2. A profile that failed to save still gets the app')
   // names no table, policy or error code.
   const warnCalls = [...handler.matchAll(/setUnsavedProfileWarning\(([\s\S]*?)\)\n/g)].map(m => m[1])
   const banner = /const PROFILE_NOT_SAVED_BANNER = "([^"]+)"/.exec(code)?.[1] ?? ''
-  check('the banner is the app\'s own sentence, never an error\'s message', warnCalls.some(a => a.trim() === 'PROFILE_NOT_SAVED_BANNER') && warnCalls.every(a => /^(PROFILE_NOT_SAVED_BANNER|WORKOUT_TYPE_WORDS\.picksNotSaved|HEALTH_SCREEN_NOT_SAVED)$/.test(a.trim())) && !/\.message/.test(warnCalls.join(' ')), warnCalls)
+  check('the banner is the app\'s own sentence, never an error\'s message', warnCalls.some(a => a.trim() === 'PROFILE_NOT_SAVED_BANNER') && warnCalls.every(a => /^(PROFILE_NOT_SAVED_BANNER|WORKOUT_TYPE_WORDS\.picksNotSaved|healthSaveSay\(wrote \? 'kept' : 'open_only'\))$/.test(a.trim())) && !/\.message/.test(warnCalls.join(' ')), warnCalls)
   check('...which says it plainly, and that the plan goes on a reload', /^Couldn't save your profile\. Check your connection and try again\./.test(banner) && /won't be here if you reload/.test(banner) && !/row-level|policy|table|violates|42501|fitness_profiles/i.test(banner), banner)
   check('...and the detail still goes to the log', /console\.error\('Saving profile failed:', insertError\)/.test(handler))
   // ...and the setup screen's own error the same way (the lead's ask, 4 Dec 2026).
