@@ -238,6 +238,13 @@ for (let i = 0; i < 60; i++) {
     await save('knownSquatKg'); await wait(1300); continue
   }
   if (card === 'knowsWorkingLifts' && !typedLifts) { typedLifts = true; await say('110kg'); continue }
+  if (card === 'healthSymptoms') {
+    // The health screen (25 Dec 2026): its first two answers, then Next.
+    const c = page.locator('[data-slot-card="healthSymptoms"]').last()
+    for (const label of ['None of these', 'Once or twice a week']) await c.getByText(label, { exact: true }).click({ timeout: 3000 }).catch(() => {})
+    await c.locator('[data-slot-next]').click({ timeout: 3000 }).catch(() => {})
+    await wait(1300); continue
+  }
   if (card) {
     const c = page.locator(`[data-slot-card="${card}"]`).last()
     const opts = c.locator('[role="radio"], [aria-pressed]')
