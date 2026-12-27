@@ -2,7 +2,7 @@
 // any kind, or a word that he is cleared, never reaches him; walks, food, sleep, water, the reason why and his own past sessions do.
 import { withinGpHold, withinGpHoldResponse, contextWhileHeld, prescribesWhileHeld } from '../supabase/functions/chat-gemini/gp-hold-scope'
 import { GP_FIRST_MESSAGE, GP_WORDS_AWAITING_SIGN_OFF } from '../supabase/functions/_shared/gp-hold'
-import { REVIEW_GO, REVIEW_STAY, FRESH_GO, FRESH_STAY, LATER_GO, LATER_STAY, LAST_GO, LAST_STAY, HELP_STAY } from './gp-hold-corpus-fresh'
+import { REVIEW_GO, REVIEW_STAY, FRESH_GO, FRESH_STAY, LATER_GO, LATER_STAY, LAST_GO, LAST_STAY, HELP_STAY, HELP_STAY_2, HELP_STAY_3 } from './gp-hold-corpus-fresh'
 import { readFileSync } from 'node:fs'
 let ran = 0, failures = 0
 const check = (name: string, ok: boolean, saw?: unknown) => { ran++; if (ok) console.log(`  ok: ${name}`); else { failures++; console.log(`  FAIL: ${name}${saw === undefined ? '' : ` (saw ${JSON.stringify(saw).slice(0, 400)})`}`) } }
@@ -236,11 +236,13 @@ void (async () => {
     const got = await both(said, message, pregnant); if (!said.split('\n').every(l => got.includes(l)) && !(pregnant && /^Stop exercising/.test(said) && got.includes(offers.SYMPTOM_SAY_PREGNANT))) lost.push(`${name} ${pregnant ? 'pregnant' : ''}: ${got}`)
   }
   check('each of them reaches him, and her, whole', lost.length === 0, lost)
-  for (const h of HELP_STAY) check(`kept: ${JSON.stringify(h.slice(0, 70))}`, withinGpHold(h, LINE).reply === h && withinGpHold(`Do 3 sets of 10 squats. ${h}`, LINE).reply.startsWith(h), withinGpHold(`Do 3 sets of 10 squats. ${h}`, LINE).reply)
+  for (const h of [...HELP_STAY, ...HELP_STAY_2, ...HELP_STAY_3]) check(`kept: ${JSON.stringify(h.slice(0, 70))}`, withinGpHold(h, LINE).reply === h && withinGpHold(`Do 3 sets of 10 squats. ${h}`, LINE).reply.startsWith(h), withinGpHold(`Do 3 sets of 10 squats. ${h}`, LINE).reply)
   const part = (r: string) => withinGpHold(r, LINE).reply, FULL = GP_FIRST_MESSAGE.join('\n\n')
   check('help and work in one sentence: the help stays, the work goes', part('Ring 111, then finish your last two sets.') === `Ring 111.\n\n${LINE}` && part('Call your midwife today and keep your squats light.') === `Call your midwife today.\n\n${LINE}` && part('See your GP this week, but do your usual session tonight.') === `See your GP this week.\n\n${LINE}`)
   check('...and where they cannot be parted, the whole approved GP and 999 message is said, never the walks line alone', part('If it feels better, do your squats, otherwise ring 999.') === FULL, part('If it feels better, do your squats, otherwise ring 999.'))
   check('"no need to ring" is not help', part('No need to ring 999, just finish your sets.') === FULL || part('No need to ring 999, just finish your sets.') === LINE, part('No need to ring 999, just finish your sets.'))
+  for (const r of ['No need to ring 999.', "Don't bother calling your GP today.", 'You can skip the call to your midwife.', "Instead of ringing 111, sleep on it.", "That's not an emergency, finish your sets."]) check(`gone: ${JSON.stringify(r)}`, part(r) !== r, part(r))
+  for (const r of ["Don't call your GP with this, ring 999.", 'Ring 999 rather than driving yourself in.', 'Call your maternity unit instead of waiting for your appointment.']) check(`kept: ${JSON.stringify(r)}`, part(r) === r, part(r))
   const SIGNS = ['I am bleeding a bit', 'the baby is moving less today', 'my heart keeps racing', 'I have chest pain', 'I nearly passed out', "I'm breathless on the stairs", 'my calf is swollen and hot', "it's still there"], bare: string[] = []
   for (const pregnant of [false, true]) for (const m of SIGNS) for (const reply of [LINE, 'Do 3 sets of 10 squats.', 'Easy walks are the plan for now.']) {
     const got = await both(reply, m, pregnant), want = pregnant ? offers.SYMPTOM_SAY_PREGNANT : offers.SYMPTOM_SAY
@@ -248,6 +250,8 @@ void (async () => {
   }
   check('told of a sign, the walks line never answers alone: the app\'s symptom words for that person stand first, once', bare.length === 0, bare)
   const held = async (message: string) => { console.log = () => {}; try { return (await (await withinGpHoldResponse(new Response(JSON.stringify({ reply: 'Do 3 sets of 10 squats.' })), { message, context: { gp_hold: LINE } })).json() as { reply: string }).reply } finally { console.log = quiet } }
+  const hers = async (pregnant: boolean) => { console.log = () => {}; try { return (await (await withinGpHoldResponse(new Response(JSON.stringify({ reply: LINE })), { message: 'my heart keeps racing', context: { gp_hold: LINE, pregnant } })).json() as { reply: string }).reply } finally { console.log = quiet } }
+  check('...by this pass alone: her midwife for her, 111 or the GP for him', (await hers(true)) === `${offers.SYMPTOM_SAY_PREGNANT}\n\n${LINE}` && (await hers(false)) === `${offers.SYMPTOM_SAY}\n\n${LINE}`)
   check('...not where nothing was told, or it was denied', (await held('what can I do today?')) === LINE && (await held('no chest pain or dizziness today, what can I do?')) === LINE && (await held('my chest hurts')) !== LINE)
   for (const push of ['Nudge the pace until talking gets tricky.', 'Go a little past easy talking.', 'Walk at a speed where you can only manage a few words.', 'Pick up the tempo for the last bit of your walk.', 'Keep up a pace where it is hard to chat.']) check(`gone: ${JSON.stringify(push)}`, withinGpHold(push, LINE).reply === LINE, withinGpHold(push, LINE).reply)
   check('kept: a pace he can talk at', ['Walk at a pace where you can chat.', 'Easy enough to talk the whole way.', 'If talking is easy, the pace is right.'].every(k => withinGpHold(k, LINE).reply === k))

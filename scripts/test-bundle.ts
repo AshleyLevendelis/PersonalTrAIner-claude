@@ -333,8 +333,9 @@ console.log('\n1. The libraries are cached separately from the app')
   // MOVED AGAIN 27 Dec 2026: 661 -> 663. The review's list (his own exercises, the caps and the lighter week on rebuilds, the tick's ceiling on copied days). MEASURED 662 that day.
   // AND AGAIN THE SAME DAY: 663 -> 666. The second review's list (one big day, half pairs, rehab last, an unread log, the ease-off's set cap and its way back, late blocks). MEASURED 665.
   // AND the hold's second review the same day (one answer to what is on a date, walks until his yes, answers re-read at the front): MEASURED 676.
-  headroom('a deploy re-downloads', appGzip, 677, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 677`, appGzip < 677, appGzip)
+  // AND its third review the same day (a plan built on another phone, a returning sign, a failed read asked again): MEASURED 677.
+  headroom('a deploy re-downloads', appGzip, 678, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 678`, appGzip < 678, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -807,7 +808,8 @@ console.log('\n3. Nothing has crept back up')
   // AND 27 Dec 2026, setup's health screen and the GP hold (gp-hold.ts, gp-walks.ts, the Profile rows): measured, plus 1.
   // AND the same day, the independent review of the hold (its doors, two phones, clearing): measured, plus 1.
   // AND the hold's second review the same day (one answer to what is on a date, walks until his yes, answers re-read at the front): MEASURED 2226.
-  const APP_CHUNK_BUDGET_KB = 2227
+  // AND its third review the same day (a plan built on another phone, a returning sign, a failed read asked again): MEASURED 2228.
+  const APP_CHUNK_BUDGET_KB = 2229
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1353,7 +1355,8 @@ console.log('\n3. Nothing has crept back up')
   // AND 27 Dec 2026, setup's health screen and the GP hold (gp-hold.ts, gp-walks.ts, the Profile rows): measured, plus 1.
   // AND the same day, the independent review of the hold (its doors, two phones, clearing): measured, plus 1.
   // AND the hold's second review the same day (one answer to what is on a date, walks until his yes, answers re-read at the front): MEASURED 4888.
-  const TOTAL_BUDGET_KB = 4889
+  // AND its third review the same day (a plan built on another phone, a returning sign, a failed read asked again): MEASURED 4890.
+  const TOTAL_BUDGET_KB = 4891
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

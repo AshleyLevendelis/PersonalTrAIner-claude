@@ -126,3 +126,21 @@ corpus (295 out, 301 kept), and a fresh round would still find some: it is a net
 sheets that edit a saved workout still open while he waits (nothing can be added or started); a paused plan on a walk day shows no
 "Plan paused" card on Exercise, for anybody on a walking plan (Profile has Resume).
 
+## After the third review (27 Dec 2026)
+- **Help is never taken out of a held reply.** A sentence that sends them to 999, 111, A&E, a GP, midwife or maternity unit, says a thing needs
+  checking, or tells them to stop, stays whole, alone or beside work. With work in the same sentence the help stays and the work goes; where
+  the two cannot be parted the full approved GP and 999 message is said. When their own message tells of a sign (bleeding, the baby moving
+  less, a racing heart, chest pain, fainting, breathlessness, a swollen calf, "still there") the walks line never answers alone: the
+  app's ruled symptom words stand first, the pregnant ones for her. The gate puts 23 app safety lines through both server passes, him
+  and her. HONEST COUNTS, three fresh rounds: 1 of 30, 3 of 20 and 2 of 15 help sentences were lost the first time; none now.
+- **A sign that comes back**: once cleared, Health check asks again from nothing.
+- **Freed on another phone**: this one takes that phone's plan with the answer, offers nothing, and never builds over it (any rebuild asks
+  first while he is on walks). Unsent changes to his walks are dropped with them.
+- **His yes** refused by the database is kept and sent later, and the plan he is shown is the one built.
+- **A failed read asks again by itself** (5, 10, 20, 40, then 60 seconds), only in front.
+- **Sign-up before the migration** drops the seven columns together, one retry.
+- One verb, "Build". The missed card says only that. A session the hold closed offers no cool-down and no separate workout, and says the
+  held line. The GP message comes before the week's note, and a typed sign's message sits under its question.
+- **New words, not medical, for sign-off**: "Your training plan was already built on another phone, so that's the plan here now. Make your
+  change again and I'll build it in.", "Build my plan", "Building...", "Your plan is built".
+

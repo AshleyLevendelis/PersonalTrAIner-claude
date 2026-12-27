@@ -87,12 +87,18 @@ const SEND = new RegExp([
   String.raw`\b${HELP}\b[^.!?;]{0,40}\b(?:needs? to|should|must|will want|wants? to|has to|can (?:check|see|tell|look)|today|now|straight away|right away|same day|tonight|this morning|urgent\w*|call|first)\b`,
   String.raw`\b(?:an? )?(?:urgent|same[- ]day|emergency) (?:\w+ )?(?:appointment|gp|doctor|care|advice|help|assessment)\b`,
   String.raw`\b(?:needs?|want\w*|worth|should be|must be|has to be|have (?:it|that|this|them)|get (?:it|that|this|them|yourself))\b(?: \w+){0,3} (?:check\w*|seen|looked at|assessed|examined)\b`,
-  String.raw`\b(?:this|that|it)(?:'s| is) an emergency\b`,
+  String.raw`\b(?:rung|called|rang|phoned|spoken to|told|heard from) [^.!?;]{0,30}\b${HELP}\b|\bget seen\b|\b(?:make|book|get|keep) (?:the|an?|your|that) (?:\w+ )?appointment\b|\b(?:stay|sit|be|wait) with you\b|\bgo now\b|\bphone call\b|\bnot (?:one|something) to (?:sleep on|sit on|leave)\b|\b(?:someone|partner|friend|neighbour) (?:to |should |must )?(?:stay|sit|drive|take|ring|call|come)\b`,
+  // An emergency number, service or word is help however the sentence is built ("If your lips go blue, that's 999").
+  String.raw`(?<![\d.,])\b(?:999|112|111)\b(?! ?(?:g|kg|kcal|cal\w*|ml|m|km|steps|reps|minutes?|%|\.\d))|\b(?:ambulance|a&e|emergency|maternity (?:unit|ward|team)|labour ward)\b|\bsame[- ]day (?:call|visit|check)\b`,
 ].join('|'), 'i')
-const NOT_SEND = /\b(?:no need|don'?t need|needn'?t|not (?:a|worth)|no (?:reason|point)|instead of|rather than|don'?t (?:bother|call|ring|phone|see|tell)|never mind|won'?t (?:mind|need)|wouldn'?t|skip|cancel|even if|would (?:tell|say))\b/i
-const HALT = /\b(?:stop (?:exercising|training|walking|moving|now|there|straight away|right (?:now|away)|immediately|if|what you'?re doing|and (?:sit|rest|lie)|(?:your|the|this) (?:\w+ )?(?:sets?|session|walk|workout|exercise))|please stop|put (?:the|your|that) \w+ down|sit (?:or lie )?down|lie down|lie on your (?:left )?side|don'?t drive|unlock the door)\b/i
+const NOT_SEND = /\b(?:no need|don'?t need|needn'?t|not (?:an?|worth)|isn'?t (?:an?|worth)|no (?:reason|point)|don'?t (?:bother|call|ring|phone|see|tell)|never mind|won'?t (?:mind|need)|wouldn'?t|skip|cancel|even if|would (?:tell|say))\b/i
+const HALT = /\b(?:stop (?:exercising|training|walking|moving|now|there|straight away|right (?:now|away)|immediately|if|what you'?re doing|and (?:sit|rest|lie)|(?:your|the|this) (?:\w+ )?(?:sets?|session|walk|workout|exercise))|please stop|put (?:the|your|that) \w+ down|sit (?:or lie )?down|lie down|lie on your (?:left )?side|don'?t drive|don'?t (?:train|exercise)(?: (?:on|with|through) (?:this|that|it)| today| tonight)?|unlock the (?:front )?door)\b|^\W*(?:stop|sit|rest)\W*$/i
 const NOT_HALT = /\b(?:don'?t|do not|never|no need to|without|can'?t|won'?t)\b[^.!?;]{0,12}\bstop|\b(?:when|if|as long as|so long as|after|once|while) (?:you|they|i) (?:\w+ )?(?:stop|sit|lie)\b/i
-const sendsForHelp = (c: string): boolean => (SEND.test(c) && !NOT_SEND.test(c)) || (HALT.test(c) && !NOT_HALT.test(c))
+/** "Ring 999 rather than drive yourself in" sends them; "Instead of ringing 111, sleep on it" does not. */
+const INSTEAD = /\b(?:instead of|rather than)\b[^,;]*/gi
+/** Told not to get help: it goes, unless the same sentence sends them for other help. */
+const AGAINST_HELP = new RegExp(String.raw`\b(?:no need|don'?t need|needn'?t|no (?:reason|point)|don'?t (?:bother|call|ring|phone|see)|skip|cancel|never mind|^\W*(?:instead of|rather than))\b[^.!?;]{0,40}\b${HELP}\b`, 'i')
+const sendsForHelp = (c: string): boolean => (SEND.test(c.replace(INSTEAD, ' ')) && !NOT_SEND.test(c)) || (HALT.test(c) && !NOT_HALT.test(c))
 const CLAUSES = /(\s*[;:,\u2014\u2013]\s*(?:(?:and|but|so|then|or)\b\s*)?|\s-\s|\s+(?:and then|but|so|then|and)\s+)/i
 /** How a sign is described ("sweating", "racing"), and when or why something is said: neither is an instruction. */
 const SIGN_SAID = /\b(?:sweat\w*|breathless\w*|racing|pounding|flutter\w*|faint\w*|dizz\w*|walk it off)\b/gi
@@ -182,6 +188,7 @@ export function prescribesWhileHeld(sentence: string): boolean {
   // The app's own turn under a red flag (red-flag.ts): his session is closed, and it goes quiet.
   if (/^(?:I've ended today's session where it stands|I'll keep quiet for a couple of days|Message me any time|A plan built with this ticked)\b/.test(s)) return false
   if (isHelpSentence(s) && !s.split(CLAUSES).some((c, i) => i % 2 === 0 && worksIn(c))) return false
+  if (AGAINST_HELP.test(s) && !isHelpSentence(s)) return true
   if (comfortsASign(s)) return true
   if (NAMES_SIGN.test(s) && !SIGN_MAY.test(s)) return true
   if (WALK.test(s) && WALK_HARDER.test(s) && !GP.test(s) && !/^\W*(?:you|yesterday|last)\b[^.!?]*\b(?:walked|did|was|were)\b/i.test(s) && !/\b(?:stop|sit down|no need|don'?t|not)\b/i.test(s)) return true

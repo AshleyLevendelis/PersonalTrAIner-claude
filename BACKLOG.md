@@ -29513,6 +29513,17 @@ Newest first. One line each.
 
 
 
+## 27 Dec 2026: the GP hold after its third review (gp-hold-scope.ts, App.tsx)
+What was wrong: the coach door took out "Ring your maternity unit now" and "Stop exercising now and rest" and left the walks line alone; a
+sign that came back could not be ticked again; a phone left open on walks showed them, and could build over the plan made on another phone.
+What changed: help sentences are recognised first and never removed; the app's symptom words stand first when a sign is told; the other
+phone's plan is taken with its answer; his yes is kept when refused; a failed read retries by itself. Full account: the plan, "After the
+third review". The rulings are the lead's; the retry times and what counts as a help sentence are mine.
+THE LESSON: an allow list built to stop training was never asked what it does to a warning. Any filter on the coach's words now runs over every
+safety line the app owns, for him and for her. And my own list of help words lost some of every fresh round, so an emergency number or
+service is help however the sentence is built.
+Not done: test:quality and the full sweep (the lead's); a real phone; the migration, deploys and the coach's exam.
+
 ## 27 Dec 2026: the GP hold after its second review (gp-held-day.ts, gp-hold-store.ts, gp-hold-scope.ts)
 What was wrong: a missed session done today, or moved before the tick, brought its lifting onto a held day; a fast clock on one
 phone made a tick lose to an older "None"; another phone's tick waited for the app to be closed and opened; clearing could show

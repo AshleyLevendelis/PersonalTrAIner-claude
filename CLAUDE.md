@@ -3447,7 +3447,9 @@ that has not happened. "I want it to give real coaching and real value."
   `sessionForDate`: a new way of putting a session on a day goes through it, and is a walk while he waits. Walks last until his yes
   to the training plan (`gp_walks_since`), whatever is stored (`onEasyWalks`; `waitsForGp` is the hold itself). A tick made now always
   holds. Answers are read again when the app comes to the front. The coach's words are an allow list. A new guard gets a check that
-  fails when its answer is ignored. `test:gp-hold-roads`, `verify:gp-hold` 8-15, `verify:watch-own` G
+  fails when its answer is ignored. **A sentence that sends them for help or tells them to stop is never removed from a reply, by this or any
+  later filter**: a new one runs over the app's safety lines, for him and for her (`test:gp-hold-coach` §5). `test:gp-hold-roads`,
+  `verify:gp-hold` 8-20, `verify:watch-own` G
 - **(The lead's rulings after the review, 27 Dec 2026)** An answer carries when it was made and never overwrites a newer one; a
   clearance clears only the tick it names; the coach's server takes out any training it writes for a held person and says the
   app's line; reminders drop every session, lift and plan finding; answers come only from taps on that card, and are private in

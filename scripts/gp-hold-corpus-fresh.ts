@@ -420,3 +420,44 @@ export const HELP_STAY = [
  "Any bleeding in pregnancy needs a call to your midwife the same day.",
  "It's an emergency if your face or arm goes weak: 999."
 ]
+// A second twenty, written after the rule: three were taken out the first time.
+export const HELP_STAY_2 = [
+ "Please get this checked out as soon as you can.",
+ "Nobody should wait on chest pain, so 999 it is.",
+ "I want you to ring your midwife before anything else.",
+ "Your GP needs to know it's come back.",
+ "Head to your nearest A&E, someone else should drive.",
+ "Hang up and dial 999.",
+ "Can someone take you to hospital now?",
+ "A quick call to 111 will tell you where to go.",
+ "Rest up and let your maternity team know first thing.",
+ "If your lips or face go blue, that's 999.",
+ "Pain that spreads to your jaw is an emergency.",
+ "Stay still, unlock the front door and wait for the ambulance.",
+ "Lie down with your legs up and get someone to ring for help.",
+ "Don't train on this. Get seen.",
+ "Have you rung your midwife yet?",
+ "Make the appointment today and tell them exactly what you told me.",
+ "That's worth a same-day call to the practice.",
+ "Bleeding that soaks a pad needs the maternity unit straight away.",
+ "I'm not a doctor, and this needs one.",
+ "Leave the weights and sit somewhere cool; if it doesn't settle in ten minutes, ring 111."
+]
+// A third fifteen: two were taken out the first time.
+export const HELP_STAY_3 = [
+ "If one side of your face drops, ring 999.",
+ "You should be seen by someone today.",
+ "Keep your phone by you, and call your partner to sit with you.",
+ "That's a maternity assessment unit question, tonight.",
+ "Go now, the plan can wait.",
+ "Take aspirin only if the 999 operator tells you to.",
+ "Your doctor should hear about the palpitations before the weekend.",
+ "Reduced movement always means a phone call, even at 3am.",
+ "Any chest pain at rest: 999.",
+ "Please book in with your GP, it can't wait for your next review.",
+ "Stop. Sit. Ring 999 if it isn't easing.",
+ "It's not one to sleep on.",
+ "Your practice nurse can check your blood pressure this week.",
+ "Fainting twice in a week needs a doctor.",
+ "Ask someone to stay with you tonight."
+]

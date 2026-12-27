@@ -235,7 +235,7 @@ console.log('\n6. The app signs in BEFORE it reads, and stamps what it writes')
     // that object with pending columns TAKEN AWAY (never added to), and the owner is never one of the columns taken.
     && inserts.length >= 1 && inserts.every(v => v === 'profileInsert' || v === 'pending')
     && /let pending: Record<string, unknown> = profileInsert\b/.test(app)
-    && /const \{ \[column\]: _notYet, \.\.\.without \} = pending\s*\n\s*pending = without/.test(app)
+    && /const gone = goneWith\(column, pending\)\s*\n\s*pending = Object\.fromEntries\(Object\.entries\(pending\)\.filter\(\(\[c\]\) => !gone\.includes\(c\)\)\)/.test(app)
     && !/PENDING_COLUMNS = \[[^\]]*owner_id/.test(app), { insert: insert.slice(0, 200), inserts })
   check('...from a sign-in performed first', insertAt > 0 && app.lastIndexOf('ensureSignedIn(', insertAt) > 0)
 
