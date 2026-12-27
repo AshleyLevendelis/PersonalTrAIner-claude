@@ -9124,6 +9124,8 @@ export function sizeBlockToRestBudget(
   protectedNames: Set<string>,
   policy: GoalPolicy,
   trimLog?: ConstraintTraceEntry[],
+  /** A shortening he asked for: these keep every set, whatever is left to give (his 13 Sep and 28 Nov rulings). */
+  wholeNames?: ReadonlySet<string>,
 ): WorkoutDay[] {
   return blockDays.map(day => {
     if (day.exercises.length === 0) return day
@@ -9167,7 +9169,7 @@ export function sizeBlockToRestBudget(
           const floor = role ? getRoleSetFloor(role) : 2
           return { i, sets: ex.sets, entry, role, floor }
         })
-        .filter(t => t.entry && t.entry.mechanics_tier !== 'primer' && t.entry.mechanics_tier !== 'cardio' && t.sets > t.floor)
+        .filter(t => t.entry && t.entry.mechanics_tier !== 'primer' && t.entry.mechanics_tier !== 'cardio' && t.sets > t.floor && !wholeNames?.has(exercises[t.i].name))
       if (trimmable.length === 0) break
       const protectedRoles = new Set(['main', 'conditioning'])
       const nonProtected = trimmable.filter(t => !t.role || !protectedRoles.has(t.role))
@@ -9421,7 +9423,9 @@ export function shortenDayTo(
   // there is no block-level adjustment still to come. The estimate reads what
   // the day actually says. Sized from the YIELDED day, which by now carries no
   // filler at all — the work alone is over the budget.
-  const [sized] = sizeBlockToRestBudget([yielded], 0, budgetSeconds, mainLiftNamesOf(yielded), policy)
+  // (With every accessory at its floor the trim had gone on to the main lift: a four-set bench came out at three, 27 Dec 2026.)
+  const mains = mainLiftNamesOf(yielded)
+  const [sized] = sizeBlockToRestBudget([yielded], 0, budgetSeconds, mains, policy, undefined, mains)
 
   // COPIED BEFORE THE MUTATING TRIM. sizeBlockToRestBudget returns a new day,
   // but the exercises it did not touch are the caller's own objects — the
@@ -9439,8 +9443,7 @@ export function shortenDayTo(
   let note: string | undefined
   if (pastFloor && estimateDaySeconds(shortened) > budgetSeconds + 120) {
     const primers = new Set(shortened.exercises.filter(e => findEntry(e.name)?.mechanics_tier === 'primer').map(e => e.name))
-    const mains = shortened.exercises.filter(e => mainLiftNamesOf(yielded).has(e.name))
-    let keep = [...mains]
+    let keep = shortened.exercises.filter(e => mains.has(e.name))
     const lean = (k: typeof keep): WorkoutDay => ({ ...shortened, exercises: shortened.exercises.filter(e => primers.has(e.name) || k.includes(e)).map(e => ({ ...e })) })
     let leanDay = lean(keep)
     while (keep.length > 1 && estimateDaySeconds(leanDay) > budgetSeconds) { keep = keep.slice(0, -1); leanDay = lean(keep) }
