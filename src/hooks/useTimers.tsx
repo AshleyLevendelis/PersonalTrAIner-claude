@@ -40,6 +40,8 @@ import { useWakeLock } from './useWakeLock'
 // tapped on the watch, read onto this phone's clock (watch-sync.ts watchCommandAnchor), so a start that waited here
 // with the app asleep is anchored where the watch put it, and both read the same time.
 let commandAnchor: number | null = null
+const nowMs = () => commandAnchor ?? Date.now()
+
 /** Who set a round up: him, on a tool of his own, or the app and the coach for him. */
 export type RoundFrom = 'his' | 'plan'
 /** A round or countdown given to him (never one he set up himself), while he waits for a GP. A planned walk is allowed. */
@@ -47,8 +49,6 @@ function prescribedStop(profileId: string, round: RoundConfig | null, countdownF
   if (!(round?.prescribed || round?.planned) && !(countdownFor && !isWalkName(countdownFor.activity))) return false
   return waitsForGpById(profileId)
 }
-
-const nowMs = () => commandAnchor ?? Date.now()
 import { playTimerCue } from '@/lib/timer-cues'
 import {
   computeStopwatchElapsedMs,

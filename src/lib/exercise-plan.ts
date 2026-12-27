@@ -9300,7 +9300,7 @@ export function sizeBlockToRestBudget(
  */
 export function settleWeeksVolume(
   weeks: MesocycleWeek[], profile: UserProfile, exclusions: string[],
-  opts: Pick<VolumeRules, 'required'> & Partial<Pick<VolumeRules, 'neverAdd' | 'leaveAlone' | 'mayWrite' | 'setsOnly'>>,
+  opts: Pick<VolumeRules, 'required'> & Partial<Pick<VolumeRules, 'neverAdd' | 'leaveAlone' | 'mayWrite' | 'setsOnly'>> & { /** The weeks before these ones, as they stand. */ before?: readonly MesocycleWeek[] },
 ): VolumeSettlement | null {
   const loading = weeks.filter(w => !w.is_deload), length = profile.session_duration_preference || '45-60'
   if (loading.length === 0) return null
@@ -9326,10 +9326,11 @@ export function settleWeeksVolume(
       return dayHoldsDefiningWork(day.focus, left) && (legDayHolds(day.focus, left) || !legDayHolds(day.focus, day.exercises.map(e => findEntry(e.name)).filter((e): e is ExerciseEntry => !!e))) && !(lost && FUNDAMENTAL_PATTERNS.has(mapMovementPattern(lost.movement_pattern)) && !left.some(e => mapMovementPattern(e.movement_pattern) === mapMovementPattern(lost.movement_pattern))) },
   })
   for (const w of weeks) for (const d of w.days) for (const ex of d.exercises) { delete ex.week_over; delete ex.spare_work }
-  // NOT TRAINING AT THE MOMENT: the first block starts lower, once the owner has chosen its exercises, so nothing after this
-  // fills it back up (lowerFirstBlock). A muscle may sit under its floor in that block only.
+  // HOW OFTEN HE TRAINS NOW (easeIntoTraining), once the owner has chosen the block's exercises, so nothing after this fills it
+  // back up. A muscle may sit under its floor in those weeks only.
   const lower = isLowerBlock(profile, weeks)
-  if (lower) { lowerFirstBlock(weeks, opts.mayWrite); for (const w of weeks) for (const d of w.days) if (d.exercises.length > 0) settled.changed.add(d.day) }
+  if (easesIn(profile)) for (const d of easeIntoTraining(weeks, profile, opts.before ?? [], opts.mayWrite)) settled.changed.add(d)
+  if (lower) for (const w of weeks) for (const d of w.days) if (d.exercises.length > 0) settled.changed.add(d.day)
   tidySettledDays(weeks, settled.changed, profile, opts.mayWrite)
   keepFinisher(weeks, profile, opts.mayWrite)
   if (lower) easeFirstBlock(weeks, opts.mayWrite)
@@ -9341,26 +9342,74 @@ const isLowerBlock = (profile: UserProfile, weeks: readonly MesocycleWeek[]): bo
 function easeFirstBlock(weeks: MesocycleWeek[], mayWrite?: (w: MesocycleWeek, d: WorkoutDay) => boolean): void {
   for (const w of weeks) w.days.forEach((d, i) => { if (!mayWrite || mayWrite(w, d)) w.days[i] = easyFirstBlockDay(d) })
 }
+/** The rows of a day that hold working sets he has not chosen himself, in the units they are cut by: an exercise, or a pair done together. */
+function setUnits(d: WorkoutDay): { rows: Exercise[]; main: boolean }[] {
+  const isMain = (ex: Exercise) => { const e = findEntry(ex.name); return !!e && slotRole(ex, e) === 'main' }
+  const main = d.exercises.find(isMain) ?? dayAnchorExercise(d.exercises)
+  const units = new Map<string, { rows: Exercise[]; main: boolean }>()
+  d.exercises.forEach((ex, i) => {
+    if (!isWorkRow(ex) || ex.sets_by_person || typeof ex.sets !== 'number' || findEntry(ex.name)?.mechanics_tier === 'cardio') return
+    const key = ex.superset_label ? `pair ${ex.superset_label[0]}` : `row ${i}`, u = units.get(key) ?? { rows: [], main: false }
+    u.rows.push(ex); u.main ||= ex === main
+    units.set(key, u)
+  })
+  return [...units.values()]
+}
+const weekWorkSets = (w: Pick<MesocycleWeek, 'days'>): number => w.days.reduce((n, d) => n + d.exercises.reduce((a, ex) => a + (isWorkRow(ex) && typeof ex.sets === 'number' && findEntry(ex.name)?.mechanics_tier !== 'cardio' ? ex.sets : 0), 0), 0)
 /**
- * THE FIRST BLOCK OF SOMEONE NOT TRAINING AT THE MOMENT (gp-hold.ts startsLower; 27 Dec 2026, CSCS): his level still picks the
- * exercises, and each holds the sets a returning lifter starts on: three on the day's main lift, two on the rest (ACSM's
- * one to three sets for the untrained and detrained; the soreness and the tendon load are what volume buys first). A cap,
- * so it reads the same however often a rebuild asks it. The next block is the plan he would have had. Never a warm-up
- * drill, and never sets he chose himself. In place.
+ * A WEEK BROUGHT DOWN TO A NUMBER OF SETS: one at a time off whatever has most, accessories before the day's main lift, the fullest
+ * day first, never under `floor` (the main lift's own is `mainFloor`). Only ever takes off, so every cap that binds still does.
  */
-function lowerFirstBlock(weeks: MesocycleWeek[], mayWrite?: (w: MesocycleWeek, d: WorkoutDay) => boolean): void {
-  for (const w of weeks) for (const d of w.days) {
-    if (mayWrite && !mayWrite(w, d)) continue
-    const isMain = (ex: Exercise) => { const e = findEntry(ex.name); return !!e && slotRole(ex, e) === 'main' }
-    const main = d.exercises.find(isMain) ?? dayAnchorExercise(d.exercises)
-    for (const ex of d.exercises) {
-      if (!isWorkRow(ex) || ex.sets_by_person || typeof ex.sets !== 'number') continue
-      // (A pair is done together, so the main lift's partner keeps its count.)
-      const withMain = ex === main || (!!main?.superset_label && ex.superset_label?.[0] === main.superset_label[0])
-      ex.sets = Math.min(ex.sets, withMain && !w.is_deload ? 3 : 2)
-    }
+function cutWeekTo(w: MesocycleWeek, target: number, floor: number, mainFloor: number, mayWrite?: (w: MesocycleWeek, d: WorkoutDay) => boolean): void {
+  const units = w.days.flatMap((d, i) => (mayWrite && !mayWrite(w, d) ? [] : setUnits(d).map((u, k) => ({ ...u, day: d, i, k }))))
+  const top = (u: { rows: Exercise[] }) => Math.max(...u.rows.map(r => r.sets))
+  const dayTotal = (d: WorkoutDay) => weekWorkSets({ days: [d] })
+  for (let left = weekWorkSets(w) - Math.floor(target), guard = 0; left > 0 && guard < 400; guard++) {
+    const next = units.filter(u => top(u) > (u.main ? mainFloor : floor))
+      .sort((a, b) => Number(a.main) - Number(b.main) || top(b) - top(a) || dayTotal(b.day) - dayTotal(a.day) || b.k - a.k || a.i - b.i)[0]
+    if (!next) return
+    for (const r of next.rows) if (r.sets > (next.main ? mainFloor : floor)) { r.sets -= 1; left -= 1 }
   }
 }
+/** The most a week's sets rise by while he comes back to his full plan (CSCS: about a quarter more work a week). */
+const COMING_BACK_STEP = 1.25
+/**
+ * HOW OFTEN HE TRAINS NOW SHAPES HOW HE STARTS (setup's health screen; gp-hold.ts; the lead's CSCS rulings, 27 Dec 2026). A cap each
+ * time, so it reads the same however often a rebuild asks it, and only ever down: low recovery, a beginner's 18, pregnancy, a
+ * health tick and the volume owner's ceilings all bind first. Never a warm-up drill, and never sets he chose himself. In place.
+ *
+ * NOT AT THE MOMENT: his level still picks the exercises, and the first block holds the sets a returning lifter starts on: three on the
+ * day's main lift, two on the rest (ACSM's one to three sets for the untrained and detrained; the soreness and the tendon load
+ * are what volume buys first), with a lighter week of about two thirds of that. The next block climbs back to the full plan by no
+ * more than a quarter a week (it had gone up by half and more in one week).
+ * ONCE OR TWICE A WEEK, with four or more lifting days: twice the days he is used to, so weeks 1 and 2 hold everything but the
+ * main lift at two sets, full from week 3. With three days or fewer it is deliberately no change.
+ */
+function easeIntoTraining(weeks: MesocycleWeek[], profile: UserProfile, before: readonly MesocycleWeek[], mayWrite?: (w: MesocycleWeek, d: WorkoutDay) => boolean): Set<string> {
+  const block = weeks[0]?.block_number ?? 1, changed = new Set<string>()
+  const was = new Map(weeks.flatMap(w => w.days.map(d => [d, weekWorkSets({ days: [d] })] as const)))
+  const capAt = (w: MesocycleWeek, mainCap: number, cap: number) => { for (const d of w.days) if (!mayWrite || mayWrite(w, d)) for (const u of setUnits(d)) for (const ex of u.rows) ex.sets = Math.min(ex.sets, u.main ? mainCap : cap) }
+  const spanOf = (list: readonly MesocycleWeek[]) => Math.max(0, ...list.filter(w => !w.is_deload).map(weekWorkSets))
+  if (startsLower(profile) && block === 1) {
+    for (const w of weeks) capAt(w, 3, 2)
+    const loading = spanOf(weeks) || spanOf(before)
+    for (const w of weeks) if (w.is_deload && loading > 0) cutWeekTo(w, loading * 2 / 3, 1, 2, mayWrite)
+  } else if (startsLower(profile) && block === 2) {
+    const from = spanOf(before.filter(w => w.block_number === 1))
+    if (from > 0) for (const w of weeks) if (!w.is_deload) cutWeekTo(w, from * COMING_BACK_STEP ** (w.week_in_block ?? 1), 2, 3, mayWrite)
+  } else if (profile.current_training === 'one_two' && block === 1 && liftingDayCount((weeks.find(w => !w.is_deload) ?? weeks[0]).days) >= 4) {
+    for (const w of weeks) if (!w.is_deload && w.week_number <= 2) capAt(w, Infinity, 2)
+  }
+  // THE LIGHTER WEEK NEVER HOLDS MORE OF AN EXERCISE THAN THE LOADING WEEKS AHEAD OF IT.
+  for (const w of weeks) if (w.is_deload) for (const d of w.days) if (!mayWrite || mayWrite(w, d)) for (const u of setUnits(d)) for (const ex of u.rows) {
+    const held = weeks.filter(l => !l.is_deload).flatMap(l => l.days.filter(x => x.day === d.day).flatMap(x => x.exercises.filter(o => o.name === ex.name).map(o => o.sets)))
+    if (held.length > 0 && block <= 2) ex.sets = Math.min(ex.sets, Math.min(...held))
+  }
+  for (const [d, n] of was) if (weekWorkSets({ days: [d] }) !== n) changed.add(d.day)
+  return changed
+}
+/** Does how often he trains now change how he starts? Never asked, and "Three times or more", are not touched at all. */
+const easesIn = (profile: UserProfile): boolean => startsLower(profile) || profile.current_training === 'one_two'
 /** Days whose sets just moved: their optional close-out is sized again and their per-set chips matched to the new counts, in place. */
 function tidySettledDays(weeks: MesocycleWeek[], changed: ReadonlySet<string>, profile: UserProfile, mayWrite?: (w: MesocycleWeek, d: WorkoutDay) => boolean): void {
   if (changed.size === 0) return
@@ -9484,10 +9533,12 @@ export function settleRebuiltVolume(
       run({ neverAdd, leaveAlone: his })
       if (his.size > 0 && volumeExcess(loading, band).length > 0) run({ neverAdd: true })
     }
-    // THE FIRST BLOCK THAT STARTS LOWER STAYS LOWER: his own lifts went back on at the sets they had (lowerFirstBlock).
-    if (isLowerBlock(who, ahead)) {
-      lowerFirstBlock(ahead, writes); easeFirstBlock(ahead, writes)
-      for (const w of ahead) { reconcilePerSetLoads(w.days.filter(d => writes(w, d))); for (const d of w.days) if (writes(w, d)) changed.add(d.day) }
+    // HOW HE STARTS STAYS AS IT IS: his own lifts went back on at the sets they had (easeIntoTraining).
+    if (easesIn(who)) {
+      const eased = easeIntoTraining(ahead, who, out.filter(w => w.week_number < ahead[0].week_number), writes)
+      if (isLowerBlock(who, ahead)) { easeFirstBlock(ahead, writes); for (const w of ahead) for (const d of w.days) if (writes(w, d)) eased.add(d.day) }
+      for (const w of ahead) reconcilePerSetLoads(w.days.filter(d => eased.has(d.day) && writes(w, d)))
+      for (const d of eased) changed.add(d)
     }
     const capped = capRebuiltBlock(ahead, who, writes)
     // THE LIGHTER WEEK NEVER HOLDS MORE OF AN EXERCISE THAN THE LOADING WEEKS AHEAD OF IT, whatever put it there; sets he chose are his.
@@ -12885,7 +12936,7 @@ export function generateMesocycle(
     if (!isStartingOut(profile)) {
       const mine = weeks.slice(blockStartIndex), sets = () => mine.filter(w => !w.is_deload).map(w => weekSets(w.days, findEntry))
       const before = sets()
-      const owned = settleWeeksVolume(mine, profile, exclusions, { required: blockRequired, neverAdd: isPregnant(profile) && mine.some(w => planWeekIsLate(profile, planStart, w.week_number)) })
+      const owned = settleWeeksVolume(mine, profile, exclusions, { required: blockRequired, before: weeks.slice(0, blockStartIndex), neverAdd: isPregnant(profile) && mine.some(w => planWeekIsLate(profile, planStart, w.week_number)) })
       for (const m of owned?.moves ?? []) { const off = /^dropped (.+) \((\w+)\)$/.exec(m); if (off) trimLog?.push({ exercise: off[1], stage: 'structure', reason: `each muscle's week took it off ${off[2]}, block ${blockIndex + 1}` }) }
       if (isPregnant(profile)) {
         // (Against the block before it, whose weeks stand as they are.)

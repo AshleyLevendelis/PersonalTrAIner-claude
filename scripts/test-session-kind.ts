@@ -141,7 +141,7 @@ for (const [label, o] of [['cardio', cardio], ['functional', functional], ['body
   check(`${label}: and it is named, with when it is back`, o?.droppedMainLift?.name === mainName && o?.droppedMainLift?.backOn === 'next Monday', o?.droppedMainLift)
 }
 {
-  const written = cardio ? confirmSessionKindToday(M_FULL, cardio) : null
+  const written = cardio ? confirmSessionKindToday(M_FULL, cardio, FULL) : null
   const m = written && written.ok ? written.mesocycle : null
   check('confirm writes', !!m)
   check('every OTHER week is byte for byte the same — the main lift is back next time at the weight it had',
@@ -364,11 +364,11 @@ console.log('\n10. The shared tail ran on the new day')
 console.log('\n11. Confirm writes the offer or nothing; Undo puts it back exactly')
 // ---------------------------------------------------------------------------
 {
-  const written = cardio ? confirmSessionKindToday(M_FULL, cardio) : null
+  const written = cardio ? confirmSessionKindToday(M_FULL, cardio, FULL) : null
   const m = written && written.ok ? written.mesocycle : []
   check('confirm writes exactly the week the offer showed', J(m.find(w => w.week_number === 2)) === J(cardio?.week))
   const changed = M_FULL.map(w => (w.week_number !== 2 ? w : { ...w, days: w.days.map(d => (d.day !== 'Monday' ? d : { ...d, exercises: d.exercises.slice(1) })) }))
-  const stale = cardio ? confirmSessionKindToday(changed, cardio) : null
+  const stale = cardio ? confirmSessionKindToday(changed, cardio, FULL) : null
   check('a day that changed since the offer is refused, not overwritten', !!stale && !stale.ok && /changed since/.test(stale.refusal), stale)
   const back = undoSessionKindToday(m, 2, 'Monday', 0)
   check('Undo restores the planned day byte for byte', back.ok && J(dayIn(back.mesocycle, 2, 'Monday')) === J(planned), back.ok ? null : back)
@@ -382,7 +382,7 @@ console.log('\n11. Confirm writes the offer or nothing; Undo puts it back exactl
   // A SECOND KIND ON A SWAPPED DAY starts from the PLANNED day.
   const second = offerOf(await plan(m, FULL, 'functional'))
   check('a second request on a swapped day is built from the planned day', kindTodayOf(dayIn([second?.week ?? M_FULL[0]], 2, 'Monday'))?.planned && J(kindTodayOf(dayIn([second!.week], 2, 'Monday'))!.planned) === J(planned), second?.droppedMainLift)
-  const w2 = second ? confirmSessionKindToday(m, second) : null
+  const w2 = second ? confirmSessionKindToday(m, second, FULL) : null
   const back2 = w2 && w2.ok ? undoSessionKindToday(w2.mesocycle, 2, 'Monday', 0) : null
   check('...so its Undo goes all the way back to the planned session', !!back2 && back2.ok && J(dayIn(back2.mesocycle, 2, 'Monday')) === J(planned))
   const same = await plan(m, FULL, 'cardio')
@@ -490,7 +490,7 @@ console.log('\n15. Advise, then allow (fix 8): an added block on a started sessi
   const funcAdd = await call({ logged: 2, kind: 'functional' })
   check('a functional block takes no explosive warm-up and no second heavy main lift', funcAdd.ok && funcAdd.offer.session.every(e => !isMovementPrepRow(e) && getEntryTier(e.name) !== 'tier1_compound'), funcAdd.ok ? funcAdd.offer.session.map(e => [e.name, getEntryTier(e.name)]) : funcAdd)
   // (b) UNDO OF AN ADDED BLOCK
-  const written = off ? confirmSessionKindToday(M_FULL, off) : null
+  const written = off ? confirmSessionKindToday(M_FULL, off, FULL) : null
   const m2 = written?.ok ? written.mesocycle : M_FULL
   const u1 = undoSessionKindToday(m2, 2, 'Monday', 2, live.exercises.slice(0, 1).map(e => e.name))
   check('Undo takes the block off while none of IT is logged, leaving the started session exactly', u1.ok && J(dayIn(u1.mesocycle, 2, 'Monday')) === J(live), u1.ok ? undefined : u1)
@@ -507,7 +507,7 @@ console.log('\n15. Advise, then allow (fix 8): an added block on a started sessi
   check('the same kind on a day carrying an added block (nothing logged now) replaces the day, never "already"', againKind.ok && !againKind.offer.added && J(kindTodayOf(againKind.offer.week.days.find(d => d.day === 'Monday'))?.planned.exercises) === J(live.exercises), againKind.ok ? undefined : againKind)
   const twice = await call({ logged: 2, meso: m2, kind: 'functional' })
   check('a SECOND added block goes on after the first, the reason first', twice.ok && twice.offer.added && /^A cardio block is already added after today's session; this adds a functional block after that\./.test(twice.offer.advice[0] ?? ''), twice.ok ? twice.offer.advice : twice)
-  const m2t = twice.ok ? (confirmSessionKindToday(m2, twice.offer) as { ok: true; mesocycle: MesocycleWeek[] }).mesocycle : m2
+  const m2t = twice.ok ? (confirmSessionKindToday(m2, twice.offer, FULL) as { ok: true; mesocycle: MesocycleWeek[] }).mesocycle : m2
   const uT = undoSessionKindToday(m2t, 2, 'Monday', 2, [live.exercises[0].name])
   check('...and its Undo takes off only the second block, leaving the first exactly', uT.ok && J(dayIn(uT.mesocycle, 2, 'Monday')) === J(dayIn(m2, 2, 'Monday')), uT.ok ? undefined : uT)
   // HIS OWN STYLE after a started session is added as a block, never redirected to a choice the menu hides.
@@ -515,9 +515,9 @@ console.log('\n15. Advise, then allow (fix 8): an added block on a started sessi
   check('a block of his own style is added to a started session, not refused', own.ok && own.offer.added, own)
   // A day swapped to another kind and then started takes a block; Undo gives back the swapped day, marker and all.
   const swappedOffer = offerOf(await call({ kind: 'functional' }))
-  const m3 = swappedOffer ? (confirmSessionKindToday(M_FULL, swappedOffer) as { ok: true; mesocycle: MesocycleWeek[] }).mesocycle : M_FULL
+  const m3 = swappedOffer ? (confirmSessionKindToday(M_FULL, swappedOffer, FULL) as { ok: true; mesocycle: MesocycleWeek[] }).mesocycle : M_FULL
   const onSwapped = await call({ logged: 2, meso: m3, kind: 'cardio' })
-  const m4 = onSwapped.ok ? (confirmSessionKindToday(m3, onSwapped.offer) as { ok: true; mesocycle: MesocycleWeek[] }).mesocycle : m3
+  const m4 = onSwapped.ok ? (confirmSessionKindToday(m3, onSwapped.offer, FULL) as { ok: true; mesocycle: MesocycleWeek[] }).mesocycle : m3
   const u4 = undoSessionKindToday(m4, 2, 'Monday', 2, [])
   check('a swapped day, started, takes a block; Undo gives back the swapped day with its own marker', onSwapped.ok && u4.ok && J(dayIn(u4.mesocycle, 2, 'Monday')) === J(dayIn(m3, 2, 'Monday')), u4)
   // ...and a new kind on that day (nothing logged now) starts from the day AS PLANNED, never the swapped session.
@@ -527,7 +527,7 @@ console.log('\n15. Advise, then allow (fix 8): an added block on a started sessi
   const restDay = dayIn(M_FULL, 2, 'Tuesday')!
   const rest = await call({ day: 'Tuesday', say: 'Tuesday' })
   check('a rest day takes a session, the recovery cost first, in the day\'s name', rest.ok && /^Tuesday is a rest day, there to let you recover\./.test(rest.offer.advice[0] ?? ''), rest.ok ? rest.offer.advice : rest)
-  const mR = rest.ok ? (confirmSessionKindToday(M_FULL, rest.offer) as { ok: true; mesocycle: MesocycleWeek[] }).mesocycle : M_FULL
+  const mR = rest.ok ? (confirmSessionKindToday(M_FULL, rest.offer, FULL) as { ok: true; mesocycle: MesocycleWeek[] }).mesocycle : M_FULL
   const uR = undoSessionKindToday(mR, 2, 'Tuesday', 0)
   check('...and Undo gives the rest day back exactly', rest.ok && uR.ok && J(dayIn(uR.mesocycle, 2, 'Tuesday')) === J(restDay), uR)
   // A PLANNED ACTIVITY day is a training day, never called a recovery day.
@@ -538,7 +538,7 @@ console.log('\n15. Advise, then allow (fix 8): an added block on a started sessi
   // never this week's.
   const nextDay = M_FULL.find(w => w.week_number === 3)!.days.find(d => d.exercises.length > 3)!
   const nx = await planSessionKindToday({ mesocycle: M_FULL, profile: FULL, weekNumber: 3, dayName: nextDay.day, kind: 'cardio', moves: [], exclusions: [], loggedSets: 0, sayDay: nextDay.day })
-  const mNx = nx.ok ? (confirmSessionKindToday(M_FULL, nx.offer) as { ok: true; mesocycle: MesocycleWeek[] }).mesocycle : M_FULL
+  const mNx = nx.ok ? (confirmSessionKindToday(M_FULL, nx.offer, FULL) as { ok: true; mesocycle: MesocycleWeek[] }).mesocycle : M_FULL
   check('a next-week day\'s kind is written to week 3\'s row, and week 2\'s row is untouched', nx.ok && nx.offer.weekNumber === 3 && kindTodayOf(dayIn(mNx, 3, nextDay.day))?.kind === 'cardio' && J(mNx.find(w => w.week_number === 2)) === J(M_FULL.find(w => w.week_number === 2)), nx.ok ? nx.offer.weekNumber : nx)
   const uNx = undoSessionKindToday(mNx, 3, nextDay.day, 0, [])
   check('...and its Undo clears it there, leaving the plan as it was', uNx.ok && J(uNx.mesocycle) === J(M_FULL), uNx.ok ? undefined : uNx)

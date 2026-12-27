@@ -42,6 +42,7 @@ const store = new Map<string, string>()
   clear: () => store.clear(), key: () => null, length: 0,
 } as Storage
 import type { UserProfile } from '../src/lib/types'
+import { noteGpHold } from '../src/lib/gp-hold-now'
 
 let ran = 0
 let failures = 0
@@ -275,7 +276,7 @@ function main() {
   // config builder, and that builder runs a rounds circuit as every station a round, tagged with its name and day.
   {
     const cfg = circuitRoundConfig({ name: '30-minute circuit', date: '2026-09-16', stations: 5, rounds: 4, workSeconds: 40, restSeconds: 20 }, 10)
-    check('the circuit\'s Start runs the round timer, every station a round, tagged with its name and day (one-tap log)', startAt > 0 && /timers\.startRound\(circuitRoundConfig\(cc, intervalLeadIn\)\)/.test(startBlock)
+    check('the circuit\'s Start runs the round timer, every station a round, tagged with its name and day (one-tap log)', startAt > 0 && /timers\.startRound\(circuitRoundConfig\(cc, intervalLeadIn\), 'plan'\)/.test(startBlock)
       && cfg.rounds === 20 && cfg.workSeconds === 40 && cfg.restSeconds === 20 && cfg.leadInSeconds === 10 && cfg.planned?.activity === '30-minute circuit' && cfg.planned?.date === '2026-09-16' && !cfg.style, cfg)
   }
   check('...only on its own day, and never over a running timer', /result\?\.circuit\?\.date === activeSession\.date/.test(startBlock) && /if \(liveTimer\) \{ openTimers\(\); return \}/.test(startBlock))
@@ -410,6 +411,8 @@ function main() {
 
   console.log('\n19. A weekly "instead", taken off or undone (M9)')
   const PID = 'p-undo'
+// Nobody here is waiting for a GP (gp-hold-now.ts: nothing noted is held).
+for (const id of [PID]) noteGpHold({ id, health_symptoms: null })
   const wk: OwnWorkoutPayload = { id: 'wk1', mode: 'plan', date: '2026-12-21', name: 'Weekly circuit', items: [{ kind: 'lift', name: 'Push-Ups', sets: 3, reps: '10', weight: '' }], repeatDates: ['2026-12-21', '2026-12-24', '2026-12-28'], designed: true }
   check('applied: saved on every date', applyOwnWorkout(PID, wk, '2026-12-18T10:00:00Z', () => []) && JSON.stringify(ownPlans(PID).find(p => p.id === 'wk1')?.onDates) === JSON.stringify(wk.repeatDates))
   setPlanOnDate(PID, 'wk1', '2026-12-24', false, '2026-12-18T11:00:00Z')

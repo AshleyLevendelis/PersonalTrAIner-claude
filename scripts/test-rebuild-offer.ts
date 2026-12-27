@@ -388,8 +388,9 @@ console.log('\n4. Nothing rebuilds without somebody saying yes')
   // which is exactly what the ordering exists to prevent.
   const offerCalls = [...profileScreen.matchAll(/onPlanInvalidated\?\.\(/g)].map(m => m.index ?? -1)
   // The health screen (gp-hold.ts, 27 Dec 2026) saves through its own function, which raises it once saved or once kept on the phone.
-  const healthSave = profileScreen.indexOf('saveHealthScreen(profileId, patch).then(')
-  check('...raised from exactly one place for a field, and from the health screen\'s own save', offerCalls.length === 3 && healthSave > 0 && offerCalls[0] < healthSave && offerCalls.slice(1).every(i => i > healthSave), offerCalls.length)
+  const healthSave = profileScreen.indexOf('const landed = ('), healthChain = profileScreen.slice(profileScreen.indexOf('saveHealthScreen(profileId, patch, before).then('))
+  check('...raised from exactly one place for a field, and from the health screen\'s own save', offerCalls.length === 2 && healthSave > 0 && offerCalls[0] < healthSave && offerCalls[1] > healthSave
+    && /^saveHealthScreen\(profileId, patch, before\)\.then\(done => landed\(done\.how, done\.now\)\)\.catch\(/.test(healthChain) && (profileScreen.match(/\blanded\(/g) ?? []).length === 2, offerCalls.length)
   const thenAt = profileScreen.indexOf('updateProfileField(profileId, patch).then(')
   check('...only once the save actually landed',
     thenAt > 0 && offerCalls.every(i => i > thenAt), { thenAt, offerCalls })

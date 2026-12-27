@@ -107,7 +107,7 @@ void (async () => {
       const day = r.ok ? r.offer.week.days.find(d => d.day === r.offer.dayName)! : null, said = r.ok ? buildSessionKindTodayProposal(r.offer, 'today') : null
       check(`${name}: an easy walk of 20 to 30 minutes, no exercise and no jump in it, and the card says so`, !!day && day.exercises.length === 0 && /walk/i.test(day.plannedActivity?.activity ?? '') && day.plannedActivity!.duration >= 20 && day.plannedActivity!.duration <= 30 && (day.plannedActivity!.targetRpe ?? 9) <= 4
         && said!.items.some(i => /walk/i.test(i.name) && /march/i.test(i.dose)) && said!.notes.some(n => n === `About ${day.plannedActivity!.duration} minutes.`), r.ok ? said : r.refusal)
-      const done = r.ok ? confirmSessionKindToday(m, r.offer) : null, back = r.ok && done?.ok ? undoSessionKindToday(done.mesocycle, 2, r.offer.dayName, 0) : null
+      const done = r.ok ? confirmSessionKindToday(m, r.offer, p) : null, back = r.ok && done?.ok ? undoSessionKindToday(done.mesocycle, 2, r.offer.dayName, 0) : null
       check(`...${name}: Undo puts the planned session back exactly`, !!back && back.ok && JSON.stringify(back.mesocycle) === JSON.stringify(m))
       const started = await ask(p, m, { loggedSets: 3 }), live = m[1].days.find(d => d.exercises.length)!
       const after = started.ok ? started.offer.week.days.find(d => d.day === live.day)! : null
