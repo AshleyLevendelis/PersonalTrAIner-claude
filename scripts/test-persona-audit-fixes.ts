@@ -258,8 +258,9 @@ console.log('\n9. Round two (his "yes fix the remaining ones too", 22 Nov 2026)'
   }
   {
     const { m } = audited(112)
-    // (Not the first block: its bench carries the first session's build-up, and its sets are the test's.)
-    const low = loadingWeeks(m).filter(w => sets(w, ['horizontal_push', 'isolation_chest']) < (w.days.some(d => d.exercises.some(e => e.calibration_ramp === 'first')) || w.block_number === 1 ? 3 : 4)).map(w => w.week_number)
+    // (Three in the first block, only while its bench is the lift the first session builds up to: that lift's sets are the test's, and no pass adds one.)
+    const tested = m[0].days.some(d => d.exercises.some(e => !!e.calibration_ramp && ent(e.name)?.movement_pattern === 'horizontal_push'))
+    const low = loadingWeeks(m).filter(w => sets(w, ['horizontal_push', 'isolation_chest']) < (tested && w.block_number === 1 ? 3 : 4)).map(w => w.week_number)
     check('C17 #112: four chest sets every loading week (the bench\'s fourth set went to keep two sets of lateral raises)', low.length === 0, low)
   }
 }

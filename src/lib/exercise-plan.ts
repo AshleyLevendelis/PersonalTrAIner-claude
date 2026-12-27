@@ -12701,7 +12701,8 @@ export function generateMesocycle(
     if (!isStartingOut(profile)) {
       const mine = weeks.slice(blockStartIndex), sets = () => mine.filter(w => !w.is_deload).map(w => weekSets(w.days, findEntry))
       const before = sets()
-      settleWeeksVolume(mine, profile, exclusions, { required: blockRequired, neverAdd: isPregnant(profile) && mine.some(w => planWeekIsLate(profile, planStart, w.week_number)) })
+      const owned = settleWeeksVolume(mine, profile, exclusions, { required: blockRequired, neverAdd: isPregnant(profile) && mine.some(w => planWeekIsLate(profile, planStart, w.week_number)) })
+      for (const m of owned?.moves ?? []) { const off = /^dropped (.+) \((\w+)\)$/.exec(m); if (off) trimLog?.push({ exercise: off[1], stage: 'structure', reason: `each muscle's week took it off ${off[2]}, block ${blockIndex + 1}` }) }
       if (isPregnant(profile)) recountWeekSetsHeld(pregnancyHoldKgByLift, before, sets())
     }
   })

@@ -27,7 +27,6 @@ import { seededRngFromKey } from '../src/lib/seeded-random'
 import { daysMissingNamedIsolation } from '../src/lib/quality-score'
 import { getExerciseEntry } from '../src/lib/exercise-db'
 import type { UserProfile, MesocycleWeek, WorkoutDay } from '../src/lib/types'
-import { volumeBand, weekLedger } from '../src/lib/weekly-volume'
 
 let failures = 0
 const check = (name: string, ok: boolean, detail?: unknown) => {
@@ -103,15 +102,16 @@ function thighBalanceSwapped(structure: { exercise: string; reason: string }[], 
 }
 
 /**
- * THE WEEK'S CEILING TOOK IT (27 Dec 2026, docs/plans/weekly-volume-owner.md; the lead's CSCS design). A muscle past its ceiling
- * gives up whole small exercises, so a day can lose its shrug, raise, extension or second plank by design. That is no loss
- * only while the muscle still holds six tenths of the ceiling or more in the week. An arm or a calf is never excused.
+ * EACH MUSCLE'S WEEK TOOK IT (27 Dec 2026, docs/plans/weekly-volume-owner.md; the lead's CSCS design). A muscle past its ceiling gives
+ * up whole small exercises, and a day of pairs gives one up so the rest get three sets, so a day can lose its shrug, raise,
+ * extension or second plank by design. Read off the generator's OWN records of what it took off that day (the base week's
+ * structure trace and the block's trim log), never guessed from the week's sets: "the week still holds plenty of it" excused a
+ * raise whatever had taken it. An arm or a calf is never excused.
  */
-const MUSCLE_OF: Record<string, 'quads' | 'back' | 'shoulders' | 'hamstrings' | 'core'> = { isolation_quad: 'quads', isolation_trap: 'back', isolation_shoulder: 'shoulders', isolation_hamstring: 'hamstrings', core: 'core' }
-function weekHoldsPlenty(week: MesocycleWeek | undefined, profile: UserProfile, lost: string[]): boolean {
-  if (!week) return false
-  const has = weekLedger(week.days), { ceiling } = volumeBand(profile, 4, new Set())
-  return lost.every(p => MUSCLE_OF[p] && has[MUSCLE_OF[p]] >= ceiling * 0.6)
+const EXCUSABLE = new Set(['isolation_quad', 'isolation_trap', 'isolation_shoulder', 'isolation_hamstring', 'core'])
+function weekTook(records: { exercise: string; reason: string }[], day: string, pattern: string): boolean {
+  return EXCUSABLE.has(pattern) && records.some(t => (t.reason === `each muscle's week took it off ${day}, block 1` || (/ sets in the week, past its \d+: dropped /.test(t.reason) && t.reason.endsWith(` from ${day}`)))
+    && getExerciseEntry(t.exercise)?.movement_pattern === pattern)
 }
 
 console.log('\n6. The measured rate, across a real grid')
@@ -154,12 +154,13 @@ console.log('\n6. The measured rate, across a real grid')
           const seedKey = `day-coverage:${process.env.SEED_SALT ?? ''}:${workout_split_preference}:${equipment_access}:${training_experience}:${session_duration_preference}`
           // The 30-45 classification reads the generator's own swap record, from the same seed (thighBalanceSwapped).
           let structure: { exercise: string; reason: string }[] = []
-          if (PRIORITY_HELD.has(session_duration_preference)) {
+          if (!EXEMPT.has(session_duration_preference)) {
             setRandomSource(seededRngFromKey(seedKey))
             try { structure = generateExercisePlan(profile).constraint_trace?.structure_adjusted ?? [] } catch { /* judged on the plan alone */ } finally { resetRandomSource() }
           }
           setRandomSource(seededRngFromKey(seedKey))
-          try { meso = generateMesocycle(profile) } catch { continue } finally { resetRandomSource() }
+          const log: Parameters<typeof generateMesocycle>[3] & object = []
+          try { meso = generateMesocycle(profile, undefined, [], log) } catch { continue } finally { resetRandomSource() }
           const wk = meso.find(w => w.week_number === 1)
           const L = byLength.get(session_duration_preference) ?? { days: 0, hits: 0 }
           byLength.set(session_duration_preference, L)
@@ -174,7 +175,7 @@ console.log('\n6. The measured rate, across a real grid')
           for (const h of daysMissingNamedIsolation(meso)) {
             L.hits++
             if (exempt) continue
-            const short = h.lost.filter(p => !weekHoldsPlenty(wk, profile, [p]))
+            const short = h.lost.filter(p => !weekTook([...structure, ...log], h.day, p))
             if (short.length === 0) { byCeiling++; continue }
             if (PRIORITY_HELD.has(session_duration_preference)) {
               const slots = (TRACKS as Record<string, { slots: { tier: string; patterns: string[]; required?: boolean }[] }>)[h.focus].slots.filter(sl => sl.tier === 'tier3_isolation')
@@ -199,7 +200,7 @@ console.log('\n6. The measured rate, across a real grid')
   for (const [len, L] of byLength) console.log(`  ${len}${EXEMPT.has(len) ? ' (exempt: by design)' : ''}: ${L.hits} of ${L.days} days (${(L.days ? L.hits / L.days * 100 : 0).toFixed(1)}%)`)
   check('every session length produced days to measure, the exempt one included', ['20-30', '30-45', '45-60', '60-90'].every(k => (byLength.get(k)?.days ?? 0) > 50), Object.fromEntries(byLength))
   console.log(`  measured (45-60 and 60-90): ${hits} of ${days} days (${(rate * 100).toFixed(1)}%), ${inversions} of them priority inversions`)
-  console.log(`  the week's ceiling took it, the muscle still at six tenths of that or more: ${byCeiling} days`)
+  console.log(`  each muscle's week took it, on the generator's own record: ${byCeiling} days`)
   // The 30-45 named-slot loss is information, not a ceiling (the lead's (a)): capacity at 30-45 is the trim working.
   { const L = byLength.get('30-45'); console.log(`  30-45 named-slot loss (information): ${L?.hits ?? 0} of ${L?.days ?? 0} days (${L?.days ? (L.hits / L.days * 100).toFixed(1) : '0.0'}%)`) }
   // THE HEAVY BLOCK, WEEK 9 (F10): the block's real-rest trim (sizeBlockToRestBudget, Phase B) also cuts by the track's

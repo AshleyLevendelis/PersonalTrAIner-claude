@@ -49,7 +49,7 @@ export const EXCEPTIONS: { who: string[]; figures: string[]; why: string }[] = [
     figures: ['h_shoulders', 'h_triceps', 'sets'] },
   { who: ['d1121'], why: 'chest was over its aim: one lot of knee push-ups gave its sets to shoulders, back and arms, and chest is still over its aim',
     figures: ['m_chest', 'p_push'] },
-  { who: ['r82'], why: 'on one draw the front squat is an accessory in the second block, so it opens lower; her squat sets are the same',
+  { who: ['r82'], why: 'on one draw the front squat is an accessory in the second block, so it opens lower: she squats twice the sets, and the last block ends at the same weight',
     figures: ['b2_legs'] },
   { who: ['seven-cardio2-man'], why: 'his back was over its ceiling at 29 sets: it came down to 20 and pressing came down beside it, chest still at 12 or more',
     figures: ['loaded_push'] },
