@@ -3,7 +3,7 @@ import { WORKOUT_TYPE_WORDS } from '@/lib/coach-voice'
 import { LEVEL_NOT_READ } from '@/lib/training-level'
 import { INJURIES_NOT_READ } from '@/lib/injuries-known'
 import { HEALTH_NOT_READ } from '@/lib/health-conditions'
-import { waitsForGp, clearancePatch, startsLower } from '@/lib/gp-hold'
+import { waitsForGp, clearancePatch, gpHoldState, SYMPTOMS_NOT_READ } from '@/lib/gp-hold'
 import { planUnderGpHold, setsLoggedToday, walksOnly } from '@/lib/gp-walks'
 import { healthScreenFrom, saveHealthScreen, sendPendingHealthScreen, keepHealthScreen, setGpClearHandler, noteGpHold, HEALTH_SCREEN_COLUMNS, HEALTH_SCREEN_NOT_SAVED } from '@/lib/gp-hold-store'
 import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen, forShownProfile, isShown } from '@/lib/rebuild-guards'
@@ -1450,6 +1450,7 @@ function App() {
     // TODAY IS A DAY IT WAS USED (his ruling 26 Nov 2026): an account unused for two years is deleted, warned first.
     void markProfileActive(profileRow.id, todayLocal(), typeof profileRow.last_active_on === 'string' ? profileRow.last_active_on : null)
 
+    const healthScreen = healthScreenFrom(profileRow, profileRow.id)
     const savedProfile: UserProfile = {
       id: profileRow.id,
       // Number(null) is 0, not undefined — that silently turned "never given"
@@ -1489,7 +1490,10 @@ function App() {
       health_conditions: Array.isArray(profileRow.health_conditions) ? profileRow.health_conditions : [],
       // Setup's health screen (gp-hold.ts): absent or null is never asked; unreadable is marked; an answer this phone still
       // has to send is laid over them, so a tick that has not reached the server still holds the plan.
-      ...healthScreenFrom(profileRow, profileRow.id),
+      health_symptoms: healthScreen.health_symptoms ?? null,
+      health_symptoms_on: healthScreen.health_symptoms_on ?? null,
+      gp_cleared_on: healthScreen.gp_cleared_on ?? null,
+      current_training: healthScreen.current_training ?? null,
       // The due date (pregnancy, 15 Nov 2026), absent before its migration: read as none.
       due_date: typeof profileRow.due_date === 'string' ? profileRow.due_date : null,
       // The allergy card (18 Nov 2026), absent before its migration: read as none.
@@ -1582,6 +1586,7 @@ function App() {
     if (!profileRow.training_experience) (savedProfile as { [LEVEL_NOT_READ]?: boolean })[LEVEL_NOT_READ] = true
     if (!Array.isArray(profileRow.injuries)) (savedProfile as { [INJURIES_NOT_READ]?: boolean })[INJURIES_NOT_READ] = true
     if (!Array.isArray(profileRow.health_conditions)) (savedProfile as { [HEALTH_NOT_READ]?: boolean })[HEALTH_NOT_READ] = true
+    if (gpHoldState(healthScreen) === 'not_known') (savedProfile as { [SYMPTOMS_NOT_READ]?: boolean })[SYMPTOMS_NOT_READ] = true
 
     const restoredExclusions: string[] = profileRow.exercise_exclusions || []
     setExerciseExclusions(restoredExclusions)

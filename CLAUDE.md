@@ -3435,6 +3435,17 @@ that has not happened. "I want it to give real coaching and real value."
    and say so in BACKLOG.
 7. **Adding a line is cheap; removing one is Ashley's decision, recorded.**
 
+### His rulings of 25 and 27 Dec 2026, the health screen in setup (`docs/plans/setup-health-and-training-screen.md`)
+- **"Yes, add the screen to setup"**, and the GP and 999 message approved word for word (`gp-hold.ts GP_FIRST_MESSAGE`).
+  While chest pain, dizzy spells or breathlessness is ticked and not cleared, NO ROAD prescribes strength work, intervals
+  or hard cardio: easy walks only (no home strength, runs or swims either). **ONE READER, `waitsForGp`: a new road that can
+  put training in front of him asks it**, and App hands every screen `planUnderGpHold`, never the stored plan. Not read is
+  held and said, never "none"; never asked is not held. Ticking on Profile rebuilds at once (no Undo); "My GP says I'm fine
+  to train" (words awaiting his sign-off) only OFFERS the plan; the coach offers that same tap and never clears it. An
+  answer the database cannot take is kept on the phone and still holds. "Not at the moment" (CSCS, mine) starts the first
+  block at three sets on the main lift and two on the rest, with easy cardio. `test:gp-hold`, `verify:gp-hold`,
+  `verify:setup-health`. Needs migration 20261227120000 and the `onboarding-chat` and `chat-gemini` deploys
+
 ## Instruction handling
 
 - "Report only", "investigate", "propose", "don't build" mean exactly that. Wait for an explicit "build it". An acknowledgement, a thumbs-up, or encouraging prose around a prompt is NOT approval.

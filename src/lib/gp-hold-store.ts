@@ -17,7 +17,7 @@ export const HEALTH_SCREEN_NOT_SAVED = "Your health answers couldn't be saved to
 
 const key = (profileId: string) => `fitplan_health_screen_pending_${profileId}`
 
-export function pendingHealthScreen(profileId: string | null | undefined): HealthScreenPatch | null {
+function pendingHealthScreen(profileId: string | null | undefined): HealthScreenPatch | null {
   if (!profileId) return null
   try {
     const raw = localStorage.getItem(key(profileId))

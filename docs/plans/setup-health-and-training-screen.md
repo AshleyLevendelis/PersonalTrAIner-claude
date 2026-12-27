@@ -43,3 +43,20 @@ chest pain that doesn't go away, call 999. Until your GP has said you're fine to
    purpose; `measure:personas` before and after. Then an independent review.
 
 Built after the weekly-volume wave of plans-to-nine lands, on top of it: both change the first block.
+
+## As built (27 Dec 2026)
+| Road | How it is held |
+|---|---|
+| Generation, first plan, restart, the flat base week | `isStartingOut` asks `waitsForGp`; `generateMesocycle` ends in `walksOnly` |
+| Every rebuild (Profile offers, injury, kit, ceilings, days, goal, weight basis, ease-offs, plan update, repeat a block) | `rebuildAgainstProfile` ends in `walksOnly`, placed, moved and owed sessions with it; not read: refuses |
+| Whatever is stored (failed rebuild, Undo, offline week, another phone) | App hands every screen, the watch and the coach `planUnderGpHold` |
+| Swap, add (screen and coach), his own workout's picker, the designer | `swapHardStop`, the one stop they all ask |
+| Own workouts: start, put on a day, chat card, one left open | `planStopsOn`, `ownWorkoutStopAtApply`, `OwnWorkoutDay` / `OwnWorkoutNow` |
+| Watch: today, week ahead, his own workouts, a circuit start | the held plan; none of his own sent; `waitsForGpById` in the timers |
+| Coach cards: session kind, rebuild, train today, cardio, shorten, readiness, block decision, plan update, volume, own workout, circuits | `gpGated` in `offerWordsProblem` (server and phone), again when the app offers, again at Apply |
+| Conditioning week, interval timer under a coach reply | `conditioningTurn` and its two siblings; no timer button |
+| Coach's own words | the safety record's "WAITING FOR THEIR GP" line (model behaviour: the exam's to judge) |
+| Block and plan-update offers on Exercise | not drawn |
+
+Words awaiting his sign-off: `GP_WORDS_AWAITING_SIGN_OFF` (the clearance button; "I couldn't read your health answers...") and
+`HEALTH_SCREEN_NOT_SAVED`, in `gp-hold.ts` and `gp-hold-store.ts`.

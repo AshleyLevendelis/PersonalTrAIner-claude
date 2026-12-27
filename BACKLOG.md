@@ -29508,7 +29508,18 @@ Newest first. One line each.
 
 
 
-## 25 Dec 2026: one short health and training screen in setup (his "Yes, add the screen to setup"; PLANNED, not built)
+## 27 Dec 2026: the health and training screen in setup, BUILT (gp-hold.ts, gp-walks.ts, HealthScreenCard, GpHold)
+What was wrong: nobody was asked about chest pain, fainting or breathlessness, so the app could write heavy sets for them.
+Decided unprompted (CSCS, mine, each reversible): while held the plan is walks ONLY, not the pathway's home strength, runs
+or swims (a dizzy spell in water is worse than on a pavement); a set already ticked mid-session stays and the rest is not
+asked for; "Not at the moment" caps block 1 at three sets on the main lift, two elsewhere, easy cardio (ACSM: one to three
+sets for the untrained and detrained), and block 2 is the plan he would have had; a sport typed on the card is stored at
+Profile's own Easy 0.4 / Hard 0.8. The view App hands out is held as well as the stored plan, so a failed rebuild, an old
+Undo or an offline week cannot show lifting. THE LESSON: the first version of the browser check looked for set rows on a
+rest day, where there are none, and passed; it now proves the detector on somebody not waiting first.
+Not done: naming a symptom in free chat still takes the existing red-flag road; the watch's own cardio list is not held.
+
+## 25 Dec 2026: one short health and training screen in setup (his "Yes, add the screen to setup"; built 27 Dec, above)
 From the research report: setup never asks about chest pain, fainting or breathlessness, whether someone trains now, or
 their sport. Asked one question with a recommendation; he said yes. It narrows his 14 Nov "shorter setup" and "fold into
 injuries" for this one screen. A symptom means the GP line and the walking start until he says his GP has cleared him,
