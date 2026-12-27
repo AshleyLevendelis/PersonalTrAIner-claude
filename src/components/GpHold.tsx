@@ -7,7 +7,7 @@ import { requestGpClear } from '@/lib/gp-hold-store'
 export function GpFirstMessage() {
   return (
     <div role="status" data-testid="gp-first-message" className="w-full space-y-3 rounded-2xl border p-4 text-[0.9375rem]/[1.45] text-foreground"
-      style={{ borderColor: 'color-mix(in srgb, var(--warning) 45%, transparent)', background: 'var(--card)' }}>
+      style={{ borderColor: 'var(--role-warn-border)', background: 'var(--card)' }}>
       {GP_FIRST_MESSAGE.map(p => <p key={p}>{p}</p>)}
     </div>
   )

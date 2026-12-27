@@ -45,7 +45,7 @@ export const CURRENT_TRAINING_OPTIONS: { value: CurrentTraining; icon: string; l
 export const SYMPTOMS_NOT_READ: unique symbol = Symbol('symptoms-not-read')
 
 export interface GpFields {
-  health_symptoms?: readonly string[] | null
+  health_symptoms?: string[] | null
   health_symptoms_on?: string | null
   gp_cleared_on?: string | null
 }

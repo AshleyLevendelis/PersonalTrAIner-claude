@@ -207,6 +207,21 @@ if (state === 'meals-card') {
   ))
 }
 
+if (state === 'health') {
+  // THE HEALTH SCREEN (his ruling 25 Dec 2026): injuries just answered; the coach asks the next thing in its own words.
+  const { trainingDays: _a, sessionDuration: _b, trainingStyle: _c, conditioningPreference: _d, kitTicks: _e, ...before } = SAM_SO_FAR
+  void _a; void _b; void _c; void _d; void _e
+  const b = { ...before, equipment: 'full_gym', injuries: [] }
+  seed(draft(
+    [
+      { role: 'user', content: 'Nothing bothers me' },
+      { role: 'assistant', content: 'Noted. Do you ever get chest pain when you exercise?', slotCard: 'healthSymptoms' },
+    ],
+    b,
+    Object.keys(b),
+  ))
+}
+
 if (state === 'injuries') {
   // THE INJURIES CARD WITH THE HEALTH TAPS (his ruling 14 Nov 2026, "Fold into injuries"): goal, experience and
   // equipment answered; the injuries card is the app's next question.
