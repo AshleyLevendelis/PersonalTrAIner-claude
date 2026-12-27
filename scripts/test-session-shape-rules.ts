@@ -90,9 +90,13 @@ const outOfBand: string[] = []
 // WIDENED 11 Dec 2026 (the lead's review T1): with each plane its own pattern and "elsewhere" counted in days, the trim
 // takes a press or a pull far less often, and the 45-60 sample alone took none (the check went vacuous). The longer
 // sessions, where it still does, are in the sample.
-for (const du of ['45-60', '60-90', '90+']) for (const eq of ['full_gym', 'home_gym', 'minimalist', 'bodyweight']) for (const st of ['functional', 'hybrid', 'combat']) for (const ex of ['novice', 'advanced']) {
-  const key = du === '45-60' ? `shape|band|${eq}|${st}|${ex}` : `shape|band|${du}|${eq}|${st}|${ex}`
-  const res = quiet(() => { setRandomSource(seededRngFromKey(key)); try { return generateExercisePlan(base({ recovery: 'low', equipment: eq, style: st, experience: ex, duration: du } as never)) } finally { resetRandomSource() } })
+// WIDENED 27 Dec 2026 (weekly volume): a week no longer starts with more than it needs, so the trim takes a press or a pull from
+// 39 of 288 low-recovery templates where it took 74, and none of the four-day three-style sample: three and five days, and
+// bodybuilding, are in it.
+const WEEKS: Record<string, string[]> = { '': [], '3|': ['Monday', 'Wednesday', 'Friday'], '5|': ['Monday', 'Tuesday', 'Wednesday', 'Friday', 'Saturday'] }
+for (const wk of Object.keys(WEEKS)) for (const du of ['45-60', '60-90', '90+']) for (const eq of ['full_gym', 'home_gym', 'minimalist', 'bodyweight']) for (const st of ['functional', 'hybrid', 'combat', 'bodybuilding']) for (const ex of ['novice', 'advanced']) {
+  const key = wk + (du === '45-60' ? `shape|band|${eq}|${st}|${ex}` : `shape|band|${du}|${eq}|${st}|${ex}`)
+  const res = quiet(() => { setRandomSource(seededRngFromKey(key)); try { const p = base({ recovery: 'low', equipment: eq, style: st, experience: ex, duration: du } as never); return generateExercisePlan(wk ? { ...p, training_days: p.training_days.map(d => ({ ...d, available: WEEKS[wk].includes(d.day) })) } : p) } finally { resetRandomSource() } })
   const dropped = res.constraint_trace.structure_adjusted.filter(t => /low recovery trains about three quarters/.test(t.reason)).map(t => getExerciseEntry(t.exercise)?.movement_pattern ?? '')
   if (!dropped.some(p => PUSHP.includes(p) || PULLP.includes(p))) continue
   tookPressOrPull++
@@ -105,7 +109,7 @@ for (const du of ['45-60', '60-90', '90+']) for (const eq of ['full_gym', 'home_
   const tookPress = dropped.some(p => PUSHP.includes(p)), tookPull = dropped.some(p => PULLP.includes(p))
   if ((tookPress && pull > push * 1.5) || (tookPull && pull < push)) outOfBand.push(`${key} push ${push} pull ${pull}`)
 }
-check('2d4. a press the trim takes never leaves the week pull-heavy (over 1.5x), a pull never push-heavy', tookPressOrPull > 0 && outOfBand.length === 0, { tookPressOrPull, outOfBand })
+check('2d4. a press the trim takes never leaves the week pull-heavy (over 1.5x), a pull never push-heavy', tookPressOrPull >= 8 && outOfBand.length === 0, { tookPressOrPull, outOfBand })
 check('2d3. ...by dropping whole exercises (said in the plan\'s trace), never a main lift', droppedForRecovery.length > 0
   && droppedForRecovery.every(n => { const en = getExerciseEntry(n); return !!en && getVolumeRole(en) !== 'main' && en.mechanics_tier !== 'tier1_compound' }), droppedForRecovery)
 // THE SELECTION'S CAP, read as the median day: a later balance pass (a pull added to a pressing week, a thin day's trunk

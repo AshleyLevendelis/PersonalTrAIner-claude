@@ -145,6 +145,12 @@ console.log('\n[1] The profiles the measurement named')
     'bodyweight|shoulders|30-45|functional|beginner|hypertrophy|low|tolerate',
     'bodyweight|knees|45-60|bodybuilding|beginner|conditioning|low|love',
     'bodyweight|neck|45-60|functional|beginner|fat_loss|low|love',
+    // Re-derived the same way 27 Dec 2026 (each muscle's week: the first key above now holds a three-set exercise, so its lighter
+    // week has a set to shed). Five keys in the corner; four of them.
+    'bodyweight|wrists|45-60|bodybuilding|beginner|conditioning|low|tolerate',
+    'bodyweight|shoulders|45-60|bodybuilding|beginner|fat_loss|low|tolerate',
+    'bodyweight|wrists|30-45|functional|beginner|fat_loss|low|tolerate',
+    'bodyweight|shoulders+wrists|45-60|bodybuilding|beginner|hypertrophy|low|love',
   ]
 
   let pairsSeen = 0

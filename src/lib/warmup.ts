@@ -731,7 +731,12 @@ export function buildWarmup(ctx: WarmupContext): WarmupBlock {
 
   // Which joints is this session actually going to load?
   const targetJoints = new Set<string>()
+  // A leg curl or a calf raise at the end of a chest or back day is not what that session warms up for: its hip and knee
+  // drills had taken the place of the shoulder ones before pull-ups (27 Dec 2026). A sore knee still gets its own.
+  const has = (ps: string[]) => ctx.patterns.some(p => ps.includes(p))
+  const tail = has(['horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull']) && !has(['knee_dominant', 'hip_hinge', 'single_leg']) && !ctx.injuries.includes('knees')
   for (const p of ctx.patterns) {
+    if (tail && ['isolation_quad', 'isolation_hamstring', 'isolation_calf'].includes(p)) continue
     for (const j of PATTERN_JOINTS[p] ?? []) targetJoints.add(j)
   }
 

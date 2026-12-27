@@ -44,6 +44,8 @@ export interface VolumeRules {
   roleOf: (ex: Exercise, entry: ExerciseEntry) => VolumeRole
   roleFloor: (role: VolumeRole) => number
   roleCeiling: (role: VolumeRole) => number
+  /** The most sets an exercise may hold on its day, where the day is not about it. */
+  mostSets?: (day: WorkoutDay, ex: Exercise) => number
   workingSets: (day: WorkoutDay) => number
   /** True where the day would still be what its name says without this exercise. */
   dayKeepsItsWork: (day: WorkoutDay, without: Exercise) => boolean
@@ -105,7 +107,7 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
   const his = (name: string) => !!rules.leaveAlone?.has(name) || slots.some(o => o.name === name && o.rows.some(r => r.sets_by_person))
   const isFirstMain = (s: Slot) => firstMain.has(`${s.day}|${s.name}`)
   const room = (s: Slot) => s.role !== 'main' && s.role !== 'conditioning' && !s.ramp && !his(s.name)
-    && s.rows.every(r => r.sets < rules.roleCeiling(s.role)) && s.rows.every(r => r.sets < mainMost(s.day))
+    && s.rows.every(r => r.sets < rules.roleCeiling(s.role)) && s.rows.every((r, i) => !rules.mostSets || r.sets < rules.mostSets(days(s.day)[i], r)) && s.rows.every(r => r.sets < mainMost(s.day))
   const inside = (day: string) => days(day).every(d => rules.workingSets(d) <= rules.setCap && estimateRequiredDaySeconds(d) <= rules.maxSeconds)
   /** The lowest a set may be cut to: a day's main lift never; a day's second one to three, and never under an accessory of its day. */
   const canGive = (s: Slot) => {

@@ -6053,7 +6053,8 @@ function balanceWeeklyStructure(
           && (classifyForCoverage(t.x.movement_pattern) == null || rows.some(o => o.ex !== t.ex && classifyForCoverage(o.x.movement_pattern) === classifyForCoverage(t.x.movement_pattern)))
           // ...and no movement the week held is lost, nor taken from its second day (an overhead press, a row, a squat).
           && keepsPlane(rows, t)
-          && !(t.x.movement_pattern === 'core' && rows.filter(o => o.x.movement_pattern === 'core').length <= 2) && t.x.movement_pattern !== 'carry'
+          // (A day named for the abs or the core keeps the two trunk moves it is named for.)
+          && !(t.x.movement_pattern === 'core' && (rows.filter(o => o.x.movement_pattern === 'core').length <= 2 || (/Abs|Core/.test(days[i].focus) && rows.filter(o => o.i === i && o.x.movement_pattern === 'core').length <= 2))) && t.x.movement_pattern !== 'carry'
           && dayHoldsDefiningWork(days[i].focus, [...days[i].exercises.filter(o => o !== t.ex).map(o => findEntry(o.name)).filter((o): o is ExerciseEntry => !!o), pick])
           && (pushPull(base) || !pushPull([...base.filter((_, k) => rows[k] !== t), { x: pick, sets: t.ex.sets }])))
         if (!spare) return false
@@ -6244,6 +6245,8 @@ function balanceWeeklyStructure(
         const c = classifyForBalance(e.movement_pattern), push = n(['horizontal_push', 'vertical_push']), pull = n(['horizontal_pull', 'vertical_pull'])
         return c === 'push' ? push + 3 <= pull : c === 'pull' ? pull + 3 <= push * 1.5 : true }
       const fits = (e: ExerciseEntry) => e.mechanics_tier !== 'primer' && e.mechanics_tier !== 'cardio' && e.mechanics_tier !== 'tier1_compound' && e.movement_pattern !== 'carry' && e.movement_pattern !== 'core'
+        // (A Shoulders day has its one light leg move: a second is a leg day by another name.)
+        && !isWeekSupportLeg(days[i].focus, e)
         && !dayForbidden(i).has(e.movement_pattern) && !dayFamilies(i).has(getMovementFamily(e)) && weekAppearances(e.name) < WEEKLY_APPEARANCE_CAP && pushPullOk(e)
         && (Object.entries(muscleShare(e)) as [MuscleGroup, number][]).every(([g, n]) => now[g] + n * 3 <= band.ceiling)
         && rows(i).filter(x => x.substitution_group === e.substitution_group).length < 2
@@ -6260,6 +6263,11 @@ function balanceWeeklyStructure(
       if (estimateDaySeconds(day) > thinBudgetSeconds || beginnerWorkingSets(day) > setCap) { days[i].exercises = kept; trace.structure_adjusted.pop(); full.add(i) }
     }
     function working(i: number): boolean { return rows(i).length < cap }
+  }
+  // THE LEG MOVE A SHOULDERS DAY BORROWS IS WRITTEN LAST, after everything the day is named for, whatever joined the day since.
+  for (const d of days) {
+    const borrowed = d.exercises.filter(ex => { const x = findEntry(ex.name); return !!x && !ex.superset_label && x.mechanics_tier !== 'primer' && isWeekSupportLeg(d.focus, x) })
+    if (borrowed.length > 0) d.exercises = [...d.exercises.filter(ex => !borrowed.includes(ex)), ...borrowed]
   }
 }
 
@@ -9245,7 +9253,11 @@ export function settleWeeksVolume(
     maxSeconds: getSessionMaximumSeconds(length), setCap: sessionSetCap(profile, profile.training_experience || 'novice') ?? Infinity,
     neverGrow: effectiveRecoveryCapacity(profile) === 'low', threes: length !== '20-30', minSeconds: length !== '20-30' ? getSessionMinimumSeconds(length) : undefined, takeOff: Math.max(...[(ex: Exercise) => Math.max(0, ex.week_over ?? 0), (ex: Exercise) => (ex.week_over === -1 ? ex.sets : 0)].map(f => loading[0].days.reduce((n, d) => n + d.exercises.reduce((a, ex) => a + f(ex), 0), 0))),
     keeps: entry => entry.movement_pattern === 'core' && isIndicatedFor(entry, flagged),
-    roleOf: (ex, entry) => slotRole(ex, entry) ?? 'conditioning', roleFloor: getRoleSetFloor, roleCeiling: r => getRoleSetCeiling(r, false), workingSets: beginnerWorkingSets,
+    roleOf: (ex, entry) => slotRole(ex, entry) ?? 'conditioning', roleFloor: getRoleSetFloor, roleCeiling: r => getRoleSetCeiling(r, false),
+    // (A Shoulders day's borrowed leg move: three sets at most, and fewer than the day's own biggest where that has four.)
+    mostSets: (day, ex) => { const x = findEntry(ex.name); if (!x || !isWeekSupportLeg(day.focus, x)) return Infinity
+      const own = Math.max(0, ...day.exercises.filter(e => { const o = findEntry(e.name); return !!o && o.mechanics_tier !== 'primer' && !isWeekSupportLeg(day.focus, o) }).map(e => e.sets)); return Math.max(2, Math.min(3, own)) },
+    workingSets: beginnerWorkingSets,
     dayKeepsItsWork: (day, without) => { const left = day.exercises.filter(e => e !== without).map(e => findEntry(e.name)).filter((e): e is ExerciseEntry => !!e)
       const lost = findEntry(without.name)
       return dayHoldsDefiningWork(day.focus, left) && (legDayHolds(day.focus, left) || !legDayHolds(day.focus, day.exercises.map(e => findEntry(e.name)).filter((e): e is ExerciseEntry => !!e))) && !(lost && FUNDAMENTAL_PATTERNS.has(mapMovementPattern(lost.movement_pattern)) && !left.some(e => mapMovementPattern(e.movement_pattern) === mapMovementPattern(lost.movement_pattern))) },
