@@ -15,7 +15,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   window.$ratio = (a, b) => { const L = c => { const l = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }); return .2126 * l[0] + .7152 * l[1] + .0722 * l[2] }; const p = L(a), q = L(b); return (Math.max(p, q) + .05) / (Math.min(p, q) + .05) }
   window.$onTop = e => { const r = e?.getBoundingClientRect(); if (!r?.width) return false; const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (e === t || e.contains(t)) }
 ` })
-const PICK = { fitnessGoal: ['Muscle growth'], trainingExperience: ['Some experience'], equipment: ['Full gym'], trainingDays: ['Mon', 'Wed', 'Fri', 'Sat'], trainingStyle: ['Hybrid'], recoveryCapacity: ['Getting by'], gender: ['Male'], mealsPerDay: ['3 meals'] }
+const PICK = { fitnessGoal: ['Muscle growth'], trainingExperience: ['Some experience'], equipment: ['Full gym'], trainingDays: ['Mon', 'Wed', 'Fri', 'Sat'], trainingStyle: ['Hybrid'], recoveryCapacity: ['Getting by'], gender: ['Male'], mealsPerDay: ['3 meals'], healthSymptoms: ['None of these', 'Once or twice a week'] }
 const CARD = `$all('[data-slot-card]').pop()`
 const tapIn = (scope, re) => ev(`(() => { const b = [...(${scope}?.querySelectorAll('button, label, [role=radio], [role=checkbox]') ?? [])].find(e => [e.innerText, e.getAttribute('aria-label')].some(t => ${re}.test((t ?? '').trim()))); b?.click(); return !!b })()`)
 const type = async (expr, text) => { await ev(`(() => { const e = ${expr}; if (e) { e.focus(); e.select?.() } })()`); await send('Input.insertText', { text }); await wait(120) }
@@ -86,4 +86,18 @@ for (const [w, h, f, name] of [[390, 844, 16, '390'], [360, 740, 16, '360'], [39
   check(`S8. ...with Generate in sight and tappable, ${name}`, s.review?.gOnTop === true && s.review.g.h >= 44 && s.review.g.b <= s.review.foot, s.review)
   check(`S9. ...and its last row can be read clear of it, ${name}`, s.end?.onTop === true, s.end)
 }
+// SETUP FROM THE WELCOME SCREEN TO A WALKING PLAN (27 Dec 2026, gp-hold.ts): the same walk, a symptom ticked, and Generate.
+console.log('  a symptom ticked')
+PICK.healthSymptoms = ['Chest pain or tightness', 'Not at the moment']
+const h = await walk(390, 844, 16)
+const summary = await ev(`$all('[data-review-row]').map(r => r.innerText.replace(/\\s+/g, ' ')).join(' | ')`)
+check('H1. the summary lists both answers', /Health check: Chest pain or tightness/.test(summary) && /Training now: Not at the moment/.test(summary), summary.slice(0, 300))
+await ev(`window.__before = (window.__fakeDb?.fitness_profiles ?? []).length`)
+await ev(`$all('button').find(b => /Generate My Plan/.test(b.innerText))?.click()`)
+const weeks = await until(() => ev(`(() => { const me = (window.__fakeDb?.fitness_profiles ?? []).slice(-1)[0]?.id; return (window.__fakeDb?.mesocycle_weeks ?? []).filter(r => r.profile_id === me && window.__fakeDb.fitness_profiles.length > (window.__before ?? 0)).map(r => ({ w: r.week_number, days: r.days, first: r.profile_id })) })()`), v => (v ?? []).length >= 16, 80) ?? []
+const days = weeks.flatMap(x => x.days ?? [])
+check('H2. the plan it saves is sixteen weeks of easy walks and nothing else', weeks.length === 16 && days.length >= 48 && days.every(d => (d.exercises ?? []).length === 0 && !d.recommendedCardio && d.plannedActivity?.activity === 'Walk'), days.find(d => d.plannedActivity?.activity !== 'Walk'))
+const row = await ev(`(() => { const p = (window.__fakeDb?.fitness_profiles ?? []).slice(-1)[0]; return p ? [p.health_symptoms, p.health_symptoms_on, p.current_training, p.gp_cleared_on] : null })()`)
+check('H3. the profile keeps the symptom, its day and how often he trains', JSON.stringify(row?.[0]) === '["chest_pain"]' && !!row?.[1] && row?.[2] === 'none' && row?.[3] == null, row)
+check('H4. every row of the walk was met', !!h.review)
 await finish('Setup reads as it should.')
