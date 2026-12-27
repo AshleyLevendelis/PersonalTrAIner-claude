@@ -467,6 +467,7 @@ async function main() {
   const chat = code('src/components/ChatAssistant.tsx')
   check('the chat holds a card when it is built, offered by the app, and applied', /offerWordsProblem\(result\.proposal\.kind, userSaid, \{ hedged: [^,]*, gpHold: gpHoldSay\(profile\)/.test(chat) && /if \(gpHoldSay\(profile\) && \(gpGated\(kind\)/.test(chat) && /!\(gpHoldSay\(profile\) && \(gpGated\(pending\.kind\)/.test(chat))
   check('no interval timer under a coach reply while he waits', /!waitsForGp\(profile\) \? parseTimerSuggestion/.test(chat))
+  check('an applied circuit\'s Start in the chat is not drawn, and could not run if it were', /undoToken && !waitsForGp\(profile\) && \(\(\) => \{\s*const cc = /.test(chat) && /startRound\(circuitRoundConfig\(cc, intervalLeadIn\), 'plan'\)/.test(chat))
   const srv = code('supabase/functions/chat-gemini/index.ts')
   check('the coach\'s server holds the same cards and is told', /offerWordsProblem\(name, message, \{ hedged: isHedged\(message\), gpHold:/.test(srv) && /WAITING FOR THEIR GP/.test(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')))
   const setup = code('src/components/onboarding/ConversationalOnboarding.tsx')
