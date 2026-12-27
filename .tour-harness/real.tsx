@@ -428,6 +428,8 @@ const profile: UserProfile = {
   ...(FATLOSS === 'break' ? { calorie_adjustment: { trimKcal: 150, changes: 1, last: { kind: 'trim' as const, on: isoOf(daysAgo(25)) } } } : {}),
   // ?pregnant=1&due=YYYY-MM-DD (the pregnancy audit, 22 Nov 2026): the Pregnant tick and a due date, as INPUT. The plan is
   // the generator's own for her.
+  // &nokit=1 (27 Dec 2026): she trains with no kit, so push-ups are hers; the gym plan need not hold a face-down row.
+  ...(new URLSearchParams(location.search).get('nokit') === '1' ? { equipment_access: 'bodyweight' as const } : {}),
   ...(PREGNANT ? { gender: 'female' as const, health_conditions: ['pregnancy'], due_date: DUE_DATE } : {}),
 } as UserProfile
 

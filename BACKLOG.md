@@ -29545,6 +29545,12 @@ FIRST drawing of the week; it now waits for a steady week, as section 4 has sinc
 measured in the app: on a slow phone Nutrition may draw a week and change some dishes a moment later, once picks and likes
 are read. Queue: hold the first drawing until they are.
 
+- **The full sweep, 27 Dec 2026 (951 checks)**: two browser checks were bound to the old example plan and were re-anchored, no app
+  change: `verify:qa-walk-q4` counted four boxes (now two a set, however many sets), `verify:pregnancy-audit` looked for a face-down row
+  in a gym plan that no longer holds one (now a no-kit plan, chosen as input). OPEN, first on the next list: after a due date change a few
+  late-pregnancy weights still rise a step at a block edge (older than this work); an ease-off that takes sets off does not say so
+  (wording is Ashley's); a ban, remove or swap can leave a day one set over the cap.
+
 ## CIRCUIT SCORING: HIS REQUEST 19 DEC 2026, "build the circuit scoring after the current work"
 
 From Gemini's survey of circuit loggers (SugarWOD, Hevy and others), weighed by the lead against what the designer
