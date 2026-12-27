@@ -323,7 +323,7 @@ async function main() {
       const [free, his1, later] = [await moved(base9, first.w.week_number, {}), await moved(once, first.w.week_number, {}), await moved(once, first.w.week_number + 1, {})]
       check(`a weight he set for the block is his for all of it, the weeks after the marked one and the deload too (${free.length} rows would move)`, free.length >= 3 && his1.length === 0 && later.length === 0, [free, his1, later])
       // (A 6-8 block as the older engine printed one: a step a loading week.)
-      const top6 = first.e.suggested_load_kg!, climbs = base9.map(w => (w.block_number !== first.w.block_number || w.is_deload ? w : { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (e.name === name9 ? { ...e, reps: '6-8', suggested_load_kg: top6 * (1 + 0.03 * (w.week_number - first.w.week_number)) } : e)) })) }))
+      const top6 = first.e.suggested_load_kg!, climbs = base9.map(w => (w.block_number !== first.w.block_number || w.is_deload ? w : { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (e.name === name9 ? { ...e, reps: '6-8', suggested_load_kg: Math.round(top6 * (1 + 0.055 * (w.week_number - first.w.week_number)) / 2.5) * 2.5 } : e)) })) }))
       const low = 6, did = provenKgFrom([{ exercise_name: name9, weight_kg: top6, reps_completed: low }])
       mem.clear(); noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: did }); const kept = (await go(man, climbs, first.w.week_number + 1)).after; noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: {} })
       const after = mine9.map(x => [x.w.week_number, at9(climbs, x).suggested_load_kg, at9(kept, x).suggested_load_kg]).filter(([, was, now]) => was !== now)
@@ -333,6 +333,10 @@ async function main() {
       mem.clear(); noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: half }); const flat = (await go(man, taller, first.w.week_number)).after; noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: {} })
       const line9 = rows9(flat, r => r.w.block_number === first.w.block_number && !r.w.is_deload && r.e.name === name9 && !!r.e.suggested_load_kg).map(r => r.e.suggested_load_kg!)
       check('a week far over what he did comes down to the week he did, never under it', line9.length >= 3 && line9.every(k => k <= line9[0] && k >= line9[0] * 0.98) && line9[0] === first.e.suggested_load_kg, line9)
+      const w1st = first.w.week_number, spike = climbs.map(w => (w.week_number !== w1st + 2 || w.is_deload ? w : { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (e.name === name9 ? { ...e, suggested_load_kg: top6 * 1.6 } : e)) })) }))
+      mem.clear(); noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: did }); const eased = (await go(man, spike, w1st)).after; noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: {} })
+      const kgOf = (m: MesocycleWeek[], n: number) => rows9(m, r => r.w.week_number === n && r.e.name === name9)[0]?.e.suggested_load_kg ?? 0
+      check('...and the week a step over what he did stays as printed, the far one coming down to it', kgOf(eased, w1st + 1) === kgOf(spike, w1st + 1) && kgOf(eased, w1st + 2) < top6 * 1.6 && kgOf(eased, w1st + 2) >= kgOf(spike, w1st + 1) * 0.96, [1, 2].map(k => [kgOf(spike, w1st + k), kgOf(eased, w1st + k)]))
       // The same block where the plan built today holds another exercise: today's own price, not left at the old guess.
       const other9 = mine9[0].w.days.length > 0 ? carryRepriced(base9, base9.map(w => ({ ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.filter(e => e.name !== name9) })) })), (n) => n >= first.w.week_number, man) : null
       const left = mine9.filter(x => x.w.week_number >= first.w.week_number).map(x => [x.e.suggested_load_kg!, at9(other9!.weeks, x).suggested_load_kg!])

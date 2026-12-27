@@ -10,9 +10,11 @@ Newest first. One line each.
   - **6's trap met** (carrying the rebuild's own deload price put a deload at 44% of the week before): a deload comes down by the share its loading weeks did, or stops at the empty bar.
   - **A plan missing 6 as well** gets both in one save, each in its own reach, and is told only what moved; one he undid is not brought back by the other. Undo puts back exactly the plan before.
   - **MEASURED**, 63 saved plans at weeks 1, 6 and 8: 78 of 189 get a lighter weight, nothing heavier, no deload out of step.
-  - **LEFT**: a good morning in a block where today's plan has given the slot to another exercise (two of three draws of a 55 kg woman with only a bar, 32.5 kg) stays until she taps Update, by the same-exercise rule; dumbbells held
-    on a step-up are not a belt and stay too.
-  - **CHECKED**: `test:safety-fix` 59 checks (20 new); 14 deliberate breaks, all caught, three after a check that binds was added. `verify:plan-update` passes.
+  - **THE REVIEW BEFORE RELEASE (27 DEC 2026)** ran it on 28 invented plans and found two blockers, both fixed: a weight he chose for the whole block is marked on its first week only, so the weeks built on it were cut
+    (140 stayed, 145 went to 82.5): one mark now makes that lift his for the block. And a week done at the bottom of its range (167.5 x 6) read as 157.5 and the weeks after it fell: his sets are now read at the row's own reps, in ordinary rebuilds too.
+    Also: a lift today's plan has swapped away is priced at today's own figure, not left; 6 no longer lowers a row 9 has priced from his sets; one Undo of both is remembered for both.
+  - **LEFT**: dumbbells held on a step-up are not a belt and stay.
+  - **CHECKED**: `test:safety-fix` 67 checks (28 new); 14 deliberate breaks, then 8 more on the review's fixes, all caught.
 - [ ] **THE RE-MARK'S SAFETY LIST, THE FINAL REVIEW'S LIST (26 DEC 2026), on `claude/plans-safety-prices`. NOT merged.** No blocker found; six faults
   reproduced on its own scripts and fixed. CSCS decisions mine under the delegation. No migration, no new sentence. Where the entries below disagree, this is right.
   - **A log that would not load read as "nothing logged"**, so Update printed a hack squat he had done at 170 kg at 87.5. A rebuild now refuses with the words it

@@ -455,7 +455,6 @@ export function carryRepriced(
     /** What the rebuilt plan says at his own reps, never over his figure nor under what his sets have shown. */
     const priced = (r: Row): number | null => {
       const was = r.e.suggested_load_kg!
-      if (!r.week.is_deload && provenLoad(profile, entry.name, was, r.e.reps)) return was
       const kg = r.twin ? earnedMainKg(r.twin, r.e.reps) : r.week.is_deload ? null : prescribeLoad(entry, profile, { targetRpeLabel: r.e.intensity || 'RPE 8', repRangeLabel: r.e.reps }).starting_weight_kg
       return !kg ? null : Math.min(was, Math.max(kg, provenAt(profile, entry.name, r.e.reps), held))
     }
