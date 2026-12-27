@@ -20,6 +20,7 @@
     "test:heart-strap": "tsx scripts/test-heart-strap.ts",
     "test:strap-live": "tsx scripts/test-strap-live.ts",
     "test:heart-trends": "tsx scripts/test-heart-trends.ts",
+    "test:gp-hold": "tsx scripts/test-gp-hold.ts",
     "test:health-conditions": "tsx scripts/test-health-conditions.ts",
     "test:first-session-lifts": "tsx scripts/test-first-session-lifts.ts",
     "test:band-slots": "tsx scripts/test-band-slots.ts",

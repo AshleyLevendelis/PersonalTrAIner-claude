@@ -9306,16 +9306,11 @@ export function settleWeeksVolume(
   if (loading.length === 0) return null
   const pool = getConstrainedPool(profile, exclusions, { block: Math.max(0, (weeks[0].block_number ?? 1) - 1) })
   const flagged = getFlaggedJoints(profile.injuries ?? [])
-  // NOT TRAINING AT THE MOMENT: the first block starts lower and nothing fills it back up (lowerFirstBlock); a muscle may sit
-  // under its floor in that block only.
-  const lower = isLowerBlock(profile, weeks)
-  if (lower) lowerFirstBlock(weeks, opts.mayWrite)
-  const wholeBand = volumeBand(profile, liftingDayCount(loading[0].days), directMuscles(pool))
   const settled = settleBlockVolume(weeks, {
-    ...opts, neverAdd: lower || opts.neverAdd === true,
-    band: lower ? { ...wholeBand, floor: { chest: 0, back: 0, quads: 0, hamstrings: 0, glutes: 0, shoulders: 0 }, aim: 0 } : wholeBand,
+    neverAdd: false, ...opts,
+    band: volumeBand(profile, liftingDayCount(loading[0].days), directMuscles(pool)),
     maxSeconds: getSessionMaximumSeconds(length), setCap: sessionSetCap(profile, profile.training_experience || 'novice') ?? Infinity,
-    neverGrow: lower || effectiveRecoveryCapacity(profile) === 'low', threes: !lower && length !== '20-30', minSeconds: !lower && length !== '20-30' ? getSessionMinimumSeconds(length) : undefined, takeOff: Math.max(...[(ex: Exercise) => Math.max(0, ex.week_over ?? 0), (ex: Exercise) => (ex.week_over === -1 ? ex.sets : 0)].map(f => loading[0].days.reduce((n, d) => n + d.exercises.reduce((a, ex) => a + f(ex), 0), 0))),
+    neverGrow: effectiveRecoveryCapacity(profile) === 'low', threes: length !== '20-30', minSeconds: length !== '20-30' ? getSessionMinimumSeconds(length) : undefined, takeOff: Math.max(...[(ex: Exercise) => Math.max(0, ex.week_over ?? 0), (ex: Exercise) => (ex.week_over === -1 ? ex.sets : 0)].map(f => loading[0].days.reduce((n, d) => n + d.exercises.reduce((a, ex) => a + f(ex), 0), 0))),
     keeps: entry => entry.movement_pattern === 'core' && isIndicatedFor(entry, flagged),
     roleOf: (ex, entry) => slotRole(ex, entry) ?? 'conditioning', roleFloor: getRoleSetFloor, roleCeiling: r => getRoleSetCeiling(r, false),
     namedAt: (day, entry) => { const k = namedSlotOrder(day.focus, profile.training_style || 'hybrid').indexOf(entry.movement_pattern); return k < 0 ? 99 : k },
@@ -9331,7 +9326,10 @@ export function settleWeeksVolume(
       return dayHoldsDefiningWork(day.focus, left) && (legDayHolds(day.focus, left) || !legDayHolds(day.focus, day.exercises.map(e => findEntry(e.name)).filter((e): e is ExerciseEntry => !!e))) && !(lost && FUNDAMENTAL_PATTERNS.has(mapMovementPattern(lost.movement_pattern)) && !left.some(e => mapMovementPattern(e.movement_pattern) === mapMovementPattern(lost.movement_pattern))) },
   })
   for (const w of weeks) for (const d of w.days) for (const ex of d.exercises) { delete ex.week_over; delete ex.spare_work }
-  if (lower) for (const w of weeks) for (const d of w.days) if (d.exercises.length > 0) settled.changed.add(d.day)
+  // NOT TRAINING AT THE MOMENT: the first block starts lower, once the owner has chosen its exercises, so nothing after this
+  // fills it back up (lowerFirstBlock). A muscle may sit under its floor in that block only.
+  const lower = isLowerBlock(profile, weeks)
+  if (lower) { lowerFirstBlock(weeks, opts.mayWrite); for (const w of weeks) for (const d of w.days) if (d.exercises.length > 0) settled.changed.add(d.day) }
   tidySettledDays(weeks, settled.changed, profile, opts.mayWrite)
   keepFinisher(weeks, profile, opts.mayWrite)
   if (lower) easeFirstBlock(weeks, opts.mayWrite)
