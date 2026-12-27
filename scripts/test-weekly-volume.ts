@@ -164,7 +164,7 @@ void (async () => {
 
   console.log('\n9. The roads that call it, and what the owner may not take (27 Dec 2026, second part)')
   { const W = block(() => [day('Mon', [row('Chest Press Machine', 4), row('Neutral-Grip Dumbbell Press', 4), row('Cable Flyes', 4), row('Lat Pulldown', 4), row('Dumbbell Rows', 4)])])
-    settleBlockVolume(W, rules({ band: band({ ceiling: 8, keep: 6, floor: only(0, 'x') }) })); check('the lift the card draws as the main one keeps its sets on a day with none of the top rank', setsOf(W[0], 'Mon', 'Chest Press Machine') === 4 && weekLedger(W[0].days).chest < 12, W[0].days[0].exercises.map((e: any) => e.name + e.sets)) }
+    settleBlockVolume(W, rules({ band: band({ ceiling: 5, keep: 0, floor: only(0, 'x') }) })); check('the lift the card draws as the main one keeps its sets on a day with none of the top rank', setsOf(W[0], 'Mon', 'Chest Press Machine') === 4 && weekLedger(W[0].days).chest < 12, W[0].days[0].exercises.map((e: any) => e.name + e.sets)) }
   { const make = () => block(() => [day('Mon', [row('Dumbbell Bench Press', 4), row('Neutral-Grip Dumbbell Press', 2), row('Dumbbell Rows', 4)]), day('Thu', [row('Goblet Squats', 3), row('Dumbbell Squeeze Press', 2), row('Dumbbell Shoulder Press', 2), row('Lat Pulldown', 4), row('Dumbbell Hip Thrust', 3)])])
     const W = make(), cap = Math.max(...W[0].days.map(beginnerWorkingSets)); settleBlockVolume(W, rules({ setCap: cap, band: band({ ...none, aim: 0 }) }))
     check('the only overhead press of two days is not left at two beside eight sets to the front', setsOf(W[0], 'Thu', 'Dumbbell Shoulder Press') >= 3, W[0].days.map((d: any) => d.exercises.map((e: any) => e.name + e.sets))) }

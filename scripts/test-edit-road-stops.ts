@@ -10,7 +10,7 @@
 // ---------------------------------------------------------------------------
 import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource, getFlaggedJoints, isEquipmentAllowed, mapMovementPattern, getConstrainedPool } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
-import { getExerciseEntry, isContraindicatedFor } from '../src/lib/exercise-db'
+import { getExerciseEntry, isContraindicatedFor, isIndicatedFor } from '../src/lib/exercise-db'
 import { banExerciseFromMesocycle, getReplacementCandidates, healthDoseOnWeek, sameMovementFirst } from '../src/lib/mesocycle-edit'
 import { rebuildDayAroundMainLift } from '../src/lib/session-rebuild'
 import { planSessionKindToday } from '../src/lib/session-kind'
@@ -100,7 +100,8 @@ function rightVersion(road: string, who: string, was: MesocycleWeek, now: Mesocy
     if (!x || had.has(e.name)) continue
     const at = `${who} w${now.week_number} ${d.day} ${e.name}`
     // (A move held back is right only where nothing else of its movement was left to give.)
-    if (tooHardYet(p, x, block) && getConstrainedPool(forWeek(p, now, AT), banned, { skipStyle: true }).some(o => o.movement_pattern === x.movement_pattern && o.mechanics_tier !== 'primer' && !d.exercises.some(y => y.name === o.name))) hit(`${road}: a move out of reach this block`, at)
+    // (Nor is a drill for a joint on the list ever too hard after the first block: the plan's own rule, heldBack.)
+    if (tooHardYet(p, x, block) && !(block >= 1 && isIndicatedFor(x, flagged)) && getConstrainedPool(forWeek(p, now, AT), banned, { skipStyle: true }).some(o => o.movement_pattern === x.movement_pattern && o.mechanics_tier !== 'primer' && !d.exercises.some(y => y.name === o.name))) hit(`${road}: a move out of reach this block`, at)
     if ((PUSH_LADDER as readonly string[]).includes(e.name) && tooEasyNow(p, e.name, block)) hit(`${road}: sent back down the push-up ladder`, at)
   }
 }
