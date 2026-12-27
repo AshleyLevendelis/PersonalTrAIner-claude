@@ -58,5 +58,40 @@ Built after the weekly-volume wave of plans-to-nine lands, on top of it: both ch
 | Coach's own words | the safety record's "WAITING FOR THEIR GP" line (model behaviour: the exam's to judge) |
 | Block and plan-update offers on Exercise | not drawn |
 
-Words awaiting his sign-off: `GP_WORDS_AWAITING_SIGN_OFF` (the clearance button; "I couldn't read your health answers...") and
-`HEALTH_SCREEN_NOT_SAVED`, in `gp-hold.ts` and `gp-hold-store.ts`.
+## After the independent review (27 Dec 2026)
+THE PROPERTY: while a sign is ticked and not cleared, nothing in the app may prescribe or start strength work, intervals or
+hard cardio; an unreadable answer is "not known", never "none"; an answer is never lost or overwritten by an older one.
+
+**The check sits in the lowest shared functions, not at the call sites.** `startSession`, `startRound` / `startCountdown` /
+their resumes, `saveOwnWorkout` (a live one is saved finished), `setPlanOnDate`, `startRecording`, `planSessionKindToday` and
+`confirmSessionKindToday` each ask `waitsForGpById` or the reader. Nothing noted yet is held. `scripts/gp-roads.ts` reads the
+code and lists every function that writes a session, opens a live one, starts a round or replaces a day (116 today);
+`test:gp-hold` §9 fails on a new one that neither asks nor is named with how it is held.
+- **A walk is a closed list of names** (`WALK_NAMES`) at effort 4 or under, never "any name with walk in it".
+- **A workout already running when he ticks**: its sets stay, it closes as finished short, no Continue.
+- **Left alone, on purpose**: timers he sets up himself on Tools, and the watch's own cardio list. His own tools, not
+  prescriptions. A round given by the plan, the coach or a saved workout is a prescription (`startRound(config, 'plan')`).
+
+**Two phones** (`gp-hold-store.ts`): an answer carries when it was made (`health_symptoms_at`, `current_training_at`). A kept
+answer is laid over the server's, or sent, only when newer; a tie or an unreadable time keeps the hold. A clearance names the
+tick it answers (signs, day, moment) and clears no other. Sending reads, writes only over the answer it read, and reads again.
+A phone that could not keep it says so.
+
+**The coach's own words** (`gp-hold-scope.ts`): on a held person the server takes out a sentence giving sets by reps, a load,
+rounds, intervals, a run, a class or a lift, or saying he is cleared, and says the app's held line; the facts that contradict
+it are not sent; the app's own "how long / how often" recommendations stop too. `test:gp-hold-coach`, 84 lines that must go
+and 80 that must stay. When in doubt it goes ("The gym will still be there in a fortnight" is lost). The reminders read the
+hold off the profile row and send only protein, birthday and the red-flag check-in.
+
+**Clearing**: the tap asks once, then notes it; dated the later of today and the tick. Health check shows it with an Undo that
+puts the hold back. Held since setup, or 21 days or more: the restart road (week 1, testing week). Less: rebuilt in place.
+"Leave it as it is" leaves a line on Exercise and Health check for as long as walks are ahead. The offer names days only.
+
+**How often he trains now** (CSCS): "Not at the moment" holds block 1 at three sets / two, its lighter week at about two thirds of
+that, and block 2 climbs by a quarter a week at most to the full plan. "Once or twice a week" with four or more lifting days
+holds accessories at two sets in weeks 1 and 2. **With three days or fewer it changes nothing, deliberately**: three full-body days
+is one more than he does, and the testing week is already light. Every other cap binds first. Never asked and "Three times or
+more" are byte-identical to before (80 varied people).
+
+**Words awaiting his sign-off**, all in one place, `GP_WORDS_AWAITING_SIGN_OFF` in `gp-hold.ts`, plus the week name "Easy walks"
+in `gp-walks.ts`. The GP and 999 message itself is approved and unchanged.

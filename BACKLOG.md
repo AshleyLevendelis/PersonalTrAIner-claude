@@ -29513,6 +29513,28 @@ Newest first. One line each.
 
 
 
+## 27 Dec 2026: the GP hold after an independent review (gp-hold.ts and its doors)
+What was wrong: the hold was checked at the screens, so a road that did not come through one of them skipped it: "A different
+kind of session today", a saved workout already on a day, Home's Start and Continue for his own workout, an applied circuit's
+Start, and any activity with "walk" in its name. An old answer kept on one phone could overwrite a newer one from another, a
+clearance could clear a tick it never answered, the coach could still write "5 x 5 at 80 kg" in words, reminders still named
+his session, and a typed "Not at the moment" about injuries answered the training question.
+What changed: the check moved into the lowest shared functions, with the list of them derived from the code; answers are
+timed and compared; the coach's replies and the reminders are held in code; clearing asks once, can be undone, and never
+strands him. Full account: `docs/plans/setup-health-and-training-screen.md`, "After the independent review".
+Decided by the lead (CSCS): block 2 climbs by about a quarter a week (big jumps in volume are where returning lifters get sore
+and stop); the lighter week is two thirds of its loading weeks; 21 days without lifting restarts at week 1 with a testing week
+(strength holds about three weeks, then old weights are a guess); "once or twice a week" eases only when four or more days
+double what he does. Decided by me: the walk list is closed; a line said while in doubt is taken out of the coach's reply; the
+app's own "how long, how often" recommendations stop while he waits (found re-running the reviewer's script: written on the
+phone, so the server's door could not see it).
+THE LESSON: a hold checked where a thing is SHOWN is one new caller from being skipped; put it where the thing STARTS, and
+derive the list of starts. And my own day-menu check first passed on a rest day, where that choice is never offered to anyone:
+each browser check now shows the thing for somebody not waiting first.
+Not done: test:quality and the full sweep (the lead's); a real phone; the migration and deploys; whether the coach writes a
+good reply unaided on a held turn is the exam's.
+
+
 ## 27 Dec 2026: the health and training screen in setup, BUILT (gp-hold.ts, gp-walks.ts, HealthScreenCard, GpHold)
 What was wrong: nobody was asked about chest pain, fainting or breathlessness, so the app could write heavy sets for them.
 Decided unprompted (CSCS, mine, each reversible): while held the plan is walks ONLY, not the pathway's home strength, runs
