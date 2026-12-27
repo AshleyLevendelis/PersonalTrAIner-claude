@@ -258,6 +258,10 @@ async function main() {
       lines.push(`  ${rule.padEnd(46)} ${String(n).padStart(6)}  ${((n / scored.length) * 100).toFixed(1)}%`)
     }
   }
+  // A plan has hundreds of muscle-weeks to trip on, so "how many plans" is not "how often": both, from one run (27 Dec 2026).
+  const volume = scored.map(s => s.result.dimensions.selection.volume).filter(v => !!v).reduce((a, v) => ({ muscleWeeks: a.muscleWeeks + v!.muscleWeeks, under: a.under + v!.under, over: a.over + v!.over }), { muscleWeeks: 0, under: 0, over: 0 })
+  const share = (n: number) => `${n} of ${volume.muscleWeeks} (${((n / Math.max(1, volume.muscleWeeks)) * 100).toFixed(1)}%)`
+  lines.push(`  a big muscle's week: under its floor ${share(volume.under)}; over its ceiling ${share(volume.over)}`)
   lines.push('')
   lines.push('-'.repeat(80))
   lines.push('10 WORST-SCORING PLANS')
