@@ -9,7 +9,7 @@ Newest first. One line each.
     A muscle under its aim of six takes a set from the clock. The back never drifts past one and a half times the chest. BASIS: the coaching rulebook's T2 (fractional sets).
   - **Measured on 640 invented people, before > after** (week 3): a big muscle under its floor 34.1% > 17.5% of people (healthy, three days or more, 19.4% > 6.5%), over its ceiling 33.4% > 3.3%,
     by more than two sets 23.6% > 0.5%; of all muscle-weeks 9.2% > 4.2% and 10.3% > 0.5%. A week: sets 59.0 > 56.4, required minutes 172.7 > 168.4. Days over his time 12 > 5; pushing past one and a half
-    times pulling 3 weeks > 0; no movement lost. Making a plan is no slower. Hamstrings are the commonest gap left (83 people, 179 before), then shoulders (30) and glutes (22).
+    times pulling 3 weeks > 0; no movement lost. Making a plan takes about a tenth longer (311 to 340 ms). Hamstrings are the commonest gap left (83 people, 179 before), then shoulders (30) and glutes (22).
   - **What it takes away**: sets above the ceilings (long sessions most), quad and back sets, third small moves for one area, some arm work (never under three sets).
   - **The comparison's readings** (`nobody-worse/compare.ts`), each printed as a count: over the ceiling before; fed a muscle under its floor; arms only; a new lift at its own
     estimate; low recovery. Each exercise's own weight was measured from the same frozen tree, every older figure identical (18,263 of 18,263). 21 idle exceptions deleted.
@@ -25,8 +25,8 @@ Newest first. One line each.
     pushing with it, chest at 12 to 13); d216 (trunk 26 sets to 16, shoulders over their aim); d263 (no main lift fell: the hinge that opens a new full-body day changes by block); d1121 (knee push-ups went, the four presses
     hold three sets, chest over its aim); r82 (the front squat is an accessory on one draw, so lighter for more reps); seven-cardio2-man (back 23.5 to 20, one press set with it); bar-m66 (shrugs' half share; overhead press 3 sets to 4).
   - **CHECKED**: `test:weekly-volume` 78 checks; 16 deliberate breaks, all caught: 14 there, one after its fixture was made to bind, and two by `test:day-purpose` and `test:coach-rhythm`, which were red before the
-    fix. Re-anchored on the property, each run on the tree before this work as well: `kit-list` was the app; `deload-lighter`, `session-shape-rules`, `day-coverage` (a day may lose a small move to the week's ceiling while the muscle keeps
-    six tenths of it), `lighter-today`, `filler-yields`, `pathway` (one spare set), `persona-audit-fixes`, `safety-fix` and `edit-road-stops` were the fixture.
+    fix. Each was run on the tree before this work too, where it passes. `kit-list`, `day-purpose`, `coach-rhythm`, `rehab-prescribed`, `plan-pack-fixes` and `plan-update` were the app, and are fixed; `deload-lighter`, `session-shape-rules`, `day-coverage` (a day may lose a small move to the week's ceiling while the muscle keeps
+    six tenths of it), `lighter-today`, `filler-yields`, `pathway` (one spare set), `persona-audit-fixes`, `safety-fix` and `edit-road-stops` were the fixture, re-anchored on the property. Size limits 660 / 816 / 2179 / 4824, each measured 1 kB under.
   - **OPEN**: `test:weekly-progression`: a blood-pressure novice's lateral raise buys reps at 6 kg to 15-18 where its estimate there is 4 kg. The rep rule was not touched; the week that holds the raise is new. NOT traced further.
   - **NOT covered**: a swap or a ban for the block. More than small: the settle would change other exercises' sets, so the card, its trial and its Undo must all say so; a swap keeps the movement, so the count is
     nearly the same. Also a rear-delt fly counts for no big muscle; the log moving sets (step 2); running plans; the shortfall sentence is on no screen.

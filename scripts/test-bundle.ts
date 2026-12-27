@@ -329,8 +329,9 @@ console.log('\n1. The libraries are cached separately from the app')
   // 4772, the plan engine and the coach's reasons in the first chunk, so +1 each.
   // AND THE SAME DAY, its two reviews (what a saved plan keeps, the late-pregnancy versions, the order after an ease-off): MEASURED
   // 645 / 802 / 2135 / 4776.
-  headroom('a deploy re-downloads', appGzip, 646, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 646`, appGzip < 646, appGzip)
+  // MOVED 27 Dec 2026: 646 -> 660. The owner of each muscle's week and its roads (block-volume.ts, weekly-volume.ts, the template step). MEASURED 659.
+  headroom('a deploy re-downloads', appGzip, 660, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 660`, appGzip < 660, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -514,9 +515,10 @@ console.log('\n2b. The coach is not on the path to first paint')
   // RAISED 22 Dec 2026 for the weights, rest timer, circuits and screens joined onto main (a held weight said on the card,
   // the circuit's own score and sets, the rest bar, every swap option priced): the line above was main's, MEASURED
   // 630 / 786 / 2088 / 4585 on the join, so +1 each.
-  headroom('first paint fetches', firstLoadGzip, 803, 'kB gzipped')
+  // MOVED 27 Dec 2026: 803 -> 816. The owner of each muscle's week and its roads (block-volume.ts, weekly-volume.ts, the template step). MEASURED 815.
+  headroom('first paint fetches', firstLoadGzip, 816, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 803, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 816, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -793,7 +795,8 @@ console.log('\n3. Nothing has crept back up')
   // ban's cost line): MEASURED 641 / 797 / 2122 / 4756, all first-chunk plan engine.
   // AND 26 Dec 2026, the third fix round (a stand-in he can do, the split beside two cardio days, his added moves through a rebuild, the
   // push-up he means in the chat): MEASURED 642 / 799 / 2126 / 4762, first-chunk plan engine again, so +1 each.
-  const APP_CHUNK_BUDGET_KB = 2136
+  // MOVED 27 Dec 2026: 2136 -> 2179. The owner of each muscle's week and its roads (block-volume.ts, weekly-volume.ts, the template step). MEASURED 2178.
+  const APP_CHUNK_BUDGET_KB = 2179
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1333,7 +1336,8 @@ console.log('\n3. Nothing has crept back up')
   // 25 Dec 2026, the two reviews' nine fixes: 4718 measured.
   // RAISED 25 Dec 2026, plans to nine wave 1: 4745 measured, 4756 after its second fix round, 4762 after its third (the note at the app chunk).
   // AND THE SAME DAY, the final review's list (the last of a movement kept on a rebuild, his log's near-copies): MEASURED 4780.
-  const TOTAL_BUDGET_KB = 4781
+  // MOVED 27 Dec 2026: 4781 -> 4824. The owner of each muscle's week and its roads (block-volume.ts, weekly-volume.ts, the template step). MEASURED 4823.
+  const TOTAL_BUDGET_KB = 4824
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
