@@ -218,3 +218,5 @@ Steps 2 and 3 ship together: step 3 alone reaches 24%, step 2 alone adds sets to
 - A day named for pulling keeps two pulls; work added to fill time is the first to go.
 - On rebuilds the owner runs round his own exercises first, then each day is capped and the lighter week held to the loading weeks (3.6).
 - `edit-tradeoff.ts` reads the ledger, so 3.2's "one counter" is now true of the card and the coach's question.
+- The second review, the same day: spare work stops at 1.4 times the week's middle day and twenty leg and hip sets (`spareWorkFits`); a day's compounds reach three sets before its isolation work (`compoundsFirst`); on low recovery a main lift's four sets are promised once per muscle a week.
+- From 28 weeks pregnant `holdLateWeekSets` runs after the owner: no block above the week before it, a light one included. An ease-off's days take the rebuilds' set cap (`capWrittenDays`) and its record gives every set back when it ends.
