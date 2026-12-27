@@ -17,6 +17,8 @@
  *   6  the carry itself: same exercise only, never heavier, never his own weight, nothing added or removed
  *   7  the full update keeps one of each exercise on a day (the duplicate found tracing it, keep-his-lifts.ts)
  *   8  the wiring: App applies it once the server's plan is in; the line says it with Undo
+ *   9  version 9 (26 Dec 2026): the hack squat, belt squat, good morning and weight belt nobody lifted, every week ahead, block by
+ *      block, with version 6 or without it. ITS SENTENCE IS PROPOSED, NOT YET HIS
  * Every check runs every time; one exit.
  */
 import { readFileSync } from 'node:fs'
@@ -26,10 +28,15 @@ import { seededRngFromKey } from '../src/lib/seeded-random'
 import { buildDayGuard, type PlanCalendar } from '../src/lib/plan-guard'
 import { NO_ACTIVE_ADAPTATIONS } from '../src/lib/effective-constraints'
 import type { PlanEditContext } from '../src/lib/plan-adaptations'
-import { makePlanUpdateController, carryPrescription } from '../src/lib/plan-update'
+import { makePlanUpdateController, carryPrescription, carryRepriced, repricedLine } from '../src/lib/plan-update'
+import { getExerciseEntry } from '../src/lib/exercise-db'
+import { getEquipmentFloorKg, prescribeAddedLoad, prescribeLoad } from '../src/lib/load-prescription'
+import { phaseOfLabel } from '../src/lib/periodization'
+import { noteTrainingHistory, provenKgFrom } from '../src/lib/training-base'
 import {
   PLAN_ENGINE_VERSION, SAFETY_FIX_VERSIONS, SAFETY_FIX_REACH, pendingSafetyFix, stampEngineVersion, makeLazyPlanUpdateController,
   planIsOlder, type PlanUpdateMemory,
+  rememberSafetyUndone, safetyFixSettled,
 } from '../src/lib/plan-version'
 import type { Exercise, MesocycleWeek, UserProfile } from '../src/lib/types'
 
@@ -86,20 +93,20 @@ async function main() {
   const reset = () => { memory = { landing: null }; live = old; saves = []; shown = 0; paused = false; readFails = false; saveFails = false; mem.clear() }
 
   console.log('\n1. Which versions are safety fixes, and when one is pending')
-  check('version 6 (D1, the testing week\'s first-session weights) is marked a safety fix, 7 (22 Dec), 8 (25 Dec), 9 (26 Dec) and 10 (27 Dec, each muscle\'s week) are offers; every marked version exists',
-    PLAN_ENGINE_VERSION === 10 && SAFETY_FIX_VERSIONS.includes(6) && !SAFETY_FIX_VERSIONS.includes(7) && !SAFETY_FIX_VERSIONS.includes(8) && !SAFETY_FIX_VERSIONS.includes(9) && !SAFETY_FIX_VERSIONS.includes(10) && SAFETY_FIX_VERSIONS.every(v => v >= 1 && v <= PLAN_ENGINE_VERSION), SAFETY_FIX_VERSIONS)
+  check('versions 6 (the testing week\'s first-session weights) and 9 (26 Dec, four kinds of weight) are safety fixes, 7, 8 and 10 (27 Dec, each muscle\'s week) are offers; every marked version exists',
+    PLAN_ENGINE_VERSION === 10 && SAFETY_FIX_VERSIONS.join() === '6,9' && SAFETY_FIX_VERSIONS.every(v => v >= 1 && v <= PLAN_ENGINE_VERSION && !!SAFETY_FIX_REACH[v]), SAFETY_FIX_VERSIONS)
   check('a plan ahead below a safety version has it pending; one at today\'s version has none',
-    pendingSafetyFix(old, ahead) === 6 && pendingSafetyFix(current, ahead) === null, [pendingSafetyFix(old, ahead), pendingSafetyFix(current, ahead)])
+    pendingSafetyFix(old, ahead) === 9 && pendingSafetyFix(current, ahead) === null, [pendingSafetyFix(old, ahead), pendingSafetyFix(current, ahead)])
   check('ANOTHER VERSION STAYS AN OFFER: with no safety version above the plan\'s, nothing is pending (the offer is unchanged)',
     pendingSafetyFix(old, ahead, undefined, [4, 5]) === null && pendingSafetyFix(old, ahead, undefined, []) === null && pendingSafetyFix(old, ahead, undefined, [5, 6]) === 6)
-  const behind = old.map(w => ({ ...w, days: w.days.map(d => ({ ...d, engine_version: w.week_number === 1 && d.day === 'Monday' ? 5 : 6 })) }))
+  const behind = old.map(w => ({ ...w, days: w.days.map(d => ({ ...d, engine_version: w.week_number === 1 && d.day === 'Monday' ? 5 : PLAN_ENGINE_VERSION })) }))
   check('days behind him never make a fix pending; a day the update may not change does not either',
     pendingSafetyFix(behind, ahead) === null && pendingSafetyFix(old, ahead, () => false) === null)
   check('the lazy controller (App\'s) says a fix is pending in the testing week, where the OFFER is held back',
-    makeLazyPlanUpdateController(liveOf(old)).safetyFix === 6 && !makeLazyPlanUpdateController(liveOf(old)).outdated && makeLazyPlanUpdateController(liveOf(current)).safetyFix === null)
+    makeLazyPlanUpdateController(liveOf(old)).safetyFix === 9 && !makeLazyPlanUpdateController(liveOf(old)).outdated && makeLazyPlanUpdateController(liveOf(current)).safetyFix === null)
   const week2 = { ...liveOf(old), liveWeek: 2, today: '2026-12-29' }
   check('past the testing week a pending fix is applied, never offered as well (the offer line waits for a version that is not a fix)',
-    makeLazyPlanUpdateController(week2).safetyFix === 6 && !makeLazyPlanUpdateController(week2).outdated && !makePlanUpdateController(week2).outdated)
+    makeLazyPlanUpdateController(week2).safetyFix === 9 && !makeLazyPlanUpdateController(week2).outdated && !makePlanUpdateController(week2).outdated)
 
   check('EVERY SAFETY VERSION SAYS WHERE IT LIVES AND WHAT IT CARRIES; 6 is the testing week alone, weight alone',
     SAFETY_FIX_VERSIONS.every(v => !!SAFETY_FIX_REACH[v]) && SAFETY_FIX_REACH[6]?.weeks === 'testing_week' && SAFETY_FIX_REACH[6]?.setsAndReps === false, SAFETY_FIX_REACH)
@@ -158,10 +165,10 @@ async function main() {
   check('a paused plan is left alone (applied when it runs again)', p === null && saves.length === 0 && makeLazyPlanUpdateController(liveOf(old)).safetyFix === null)
   reset(); readFails = true
   const r = await silently(() => makePlanUpdateController(liveOf(old)).applySafetyFix())
-  check('a failed read of what is trained: nothing written, nothing said, tried again on the next open', r === null && saves.length === 0 && shown === 0 && memory.landing === null && makeLazyPlanUpdateController(liveOf(old)).safetyFix === 6)
+  check('a failed read of what is trained: nothing written, nothing said, tried again on the next open', r === null && saves.length === 0 && shown === 0 && memory.landing === null && makeLazyPlanUpdateController(liveOf(old)).safetyFix === 9)
   reset(); saveFails = true
   const s = await silently(() => makePlanUpdateController(liveOf(old)).applySafetyFix())
-  check('a save that fails: nothing shown, nothing said as done, tried again on the next open', s === null && shown === 0 && memory.landing === null && makeLazyPlanUpdateController(liveOf(old)).safetyFix === 6)
+  check('a save that fails: nothing shown, nothing said as done, tried again on the next open', s === null && shown === 0 && memory.landing === null && makeLazyPlanUpdateController(liveOf(old)).safetyFix === 9)
 
   console.log('\n4. Undo, and a fix he undid')
   reset()
@@ -172,7 +179,7 @@ async function main() {
   check('A FIX HE UNDID IS NEVER APPLIED AGAIN ON ITS OWN on this phone (it stays an ordinary update he can ask for)',
     makeLazyPlanUpdateController(liveOf(old)).safetyFix === null && (await silently(() => makePlanUpdateController(liveOf(old)).applySafetyFix())) === null && saves.length === 2)
   mem.clear()
-  check('...for this profile and this version only', makeLazyPlanUpdateController(liveOf(old)).safetyFix === 6)
+  check('...for this profile and this version only', makeLazyPlanUpdateController(liveOf(old)).safetyFix === 9)
 
   console.log('\n5. Nothing to carry')
   reset()
@@ -230,8 +237,168 @@ async function main() {
   const upd = code('src/lib/plan-update.ts')
   const fix = upd.slice(upd.indexOf('async applySafetyFix()'), upd.indexOf('async plan()'))
   check('the fix is a trial of the update\'s own road under its guards, and only the CARRY reaches his plan',
-    /await build\(live, context, /.test(fix) && /changeable\(context\)/.test(fix) && /carryPrescription\(live\.mesocycle, built\.next/.test(fix)
+    /await build\(live, context, /.test(fix) && /changeable\(context\)/.test(fix) && /carryPrescription\(weeks, built\.next/.test(fix)
     && /live\.save\(carried\.weeks\)/.test(fix) && !/live\.save\(built\.next\)/.test(fix) && /safety: v/.test(fix) && /rememberSafetyUndone\(/.test(upd))
+
+  console.log('\n9. Version 9: four kinds of weight nobody had lifted, in every week ahead')
+  {
+    const NINE = '2026-09-07T08:00:00.000Z', KIND = /^(Hack Squat|Belt Squat|Good Mornings)$/, BELT = /^(Chest Dips|Tricep Dips|Pull-Ups|Chin-Ups)$/
+    const man = { ...ashley, id: 'p-nine', age: 31, height_cm: 181, weight_kg: 88, training_style: 'bodybuilding', fitness_goal: 'hypertrophy', recovery_capacity: 'high', session_duration_preference: '60-90', created_at: NINE, training_days: days(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']) } as unknown as UserProfile
+    const date9 = (w: number) => new Date(Date.parse(NINE) + (w - 1) * 7 * 864e5).toISOString().slice(0, 10)
+    const make = (p: UserProfile, seed: string) => silently(() => { setRandomSource(seededRngFromKey(`nine:${seed}`)); try { return generateMesocycle(p, generateExercisePlan(p, []).plan, [], undefined, NINE) } finally { resetRandomSource() } })
+    /** As the older engine saved it: those lifts at twice today's price, a heavier belt, both marked "from your log" as its rebuilds did. */
+    const older = (m: MesocycleWeek[], v: number, only?: string) => m.map(w => ({ ...w, days: w.days.map(d => ({ ...d, engine_version: v, exercises: d.exercises.map(e => {
+      if (KIND.test(e.name) && (!only || only === e.name) && e.suggested_load_kg) { const k = e.suggested_load_kg * 2; return { ...e, suggested_load_kg: k, suggested_load: `${k}kg`, per_set_load: e.per_set_load?.map(x => ({ ...x, load_kg: x.load_kg * 2, display: `${x.load_kg * 2}kg` })), load_from_log: true } }
+      if (BELT.test(e.name) && !only && !w.is_deload && !w.isCalibrationWeek) return { ...e, suggested_added_load_kg: (e.suggested_added_load_kg ?? 0) + 15 }
+      return v < 6 && w.isCalibrationWeek && e.suggested_load_kg ? { ...e, suggested_load_kg: e.suggested_load_kg * 1.5 } : e
+    }) })) }))
+    const go = async (p: UserProfile, plan: MesocycleWeek[], week: number, trained: (n: number, d: string) => boolean = () => false) => {
+      memory = { landing: null }
+      const c: PlanCalendar = { planCreatedAt: NINE, today: date9(week), moves: [] }, out9: { saves: MesocycleWeek[][] } = { saves: [] }
+      const l = (m: MesocycleWeek[]) => ({ profile: p, mesocycle: m, planCreatedAt: NINE, exclusions: [] as string[], liveWeek: week, today: date9(week), paused: false, loadContext: async () => ({ isProtected: trained, constraints: NO_ACTIVE_ADAPTATIONS, calendar: c, constrainedUntil: null }), save: async (w: MesocycleWeek[]) => { out9.saves.push(w) }, show: () => {}, memory, now: () => 1_000_000 })
+      const said = await silently(() => makePlanUpdateController(l(plan)).applySafetyFix())
+      return { said: said?.text ?? null, after: out9.saves[0] ?? plan, saves: out9.saves, live: l }
+    }
+    type R9 = { w: MesocycleWeek; day: string; i: number; e: Exercise }
+    const rows9 = (m: MesocycleWeek[], keep: (r: R9) => boolean) => m.flatMap(w => w.days.flatMap(d => d.exercises.map((e, i) => ({ w, day: d.day, i, e })))).filter(keep)
+    const at9 = (m: MesocycleWeek[], r: R9) => m.find(w => w.week_number === r.w.week_number)!.days.find(d => d.day === r.day)!.exercises[r.i]
+    const lineOf = (...k: Parameters<typeof repricedLine>[0] extends ReadonlySet<infer K> ? K[] : never) => repricedLine(new Set(k))
+    check('the sentence names only what changed: one kind, two, all four',
+      lineOf('belt squat') === 'Your belt squat weights were made lighter to keep you safe.' && lineOf('weight-belt', 'hack squat') === 'Your hack squat and weight-belt weights were made lighter to keep you safe.'
+      && lineOf('good morning', 'weight-belt', 'belt squat', 'hack squat') === SAFETY_FIX_REACH[9].line && SAFETY_FIX_REACH[9].line === 'Your hack squat, belt squat, good morning and weight-belt weights were made lighter to keep you safe.')
+
+    noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: {} })
+    const heavy: unknown[] = [], up: unknown[] = [], other: unknown[] = [], share: unknown[] = [], wrongSaid: unknown[] = [], past: unknown[] = [], stays: unknown[] = []
+    let lifted = 0, belts = 0, deloads = 0
+    for (const seed of ['a', 'b', 'c', 'd']) for (const week of [1, 6]) {
+      mem.clear()
+      const was = older(await make(man, seed), 8), r = await go(man, was, week, (n, d) => n === week && d === 'Monday'), kinds = new Set<string>()
+      for (const x of rows9(was, () => true)) {
+        const now = at9(r.after, x), a = x.e.suggested_load_kg ?? 0, b = now.suggested_load_kg ?? 0, c = x.e.suggested_added_load_kg ?? 0, d = now.suggested_added_load_kg ?? 0
+        if (b > a || d > c || now.per_set_load?.some(q => q.load_kg > b)) up.push([seed, week, x.w.week_number, x.e.name, a, b, c, d])
+        const moved = JSON.stringify(now) !== JSON.stringify(x.e), entry = getExerciseEntry(x.e.name)
+        if (moved && (x.w.week_number < week || (x.w.week_number === week && x.day === 'Monday'))) past.push([seed, x.w.week_number, x.day, x.e.name])
+        if (moved && !(KIND.test(x.e.name) || (BELT.test(x.e.name) && c > 0))) other.push([seed, x.w.week_number, x.e.name])
+        if (now.name !== x.e.name || now.sets !== x.e.sets || now.reps !== x.e.reps || now.rest !== x.e.rest) stays.push([seed, x.w.week_number, x.e.name])
+        if (moved) kinds.add(KIND.test(x.e.name) ? ({ 'Hack Squat': 'hack squat', 'Belt Squat': 'belt squat' } as Record<string, string>)[x.e.name] ?? 'good morning' : 'weight-belt')
+        if (x.w.week_number <= week || x.w.is_deload || x.w.isCalibrationWeek || !entry) continue
+        if (KIND.test(x.e.name) && a) { const today = prescribeLoad(entry, man, { targetRpeLabel: x.e.intensity ?? 'RPE 8', repRangeLabel: x.e.reps }).starting_weight_kg!
+          // (Only a lift today's plan still holds in that block: the rest is the offer's.)
+          if (b < a) { lifted++; if (b > today * 1.25 + 5) heavy.push([seed, week, x.w.week_number, x.e.name, a, b, today]) } }
+        if (BELT.test(x.e.name) && c) { if (d < c) belts++; const phase = phaseOfLabel(x.w.phase_label)!; if (d > (prescribeAddedLoad(entry, man, { repRangeLabel: x.e.reps, phase, isDeload: false })?.added_kg ?? 0)) heavy.push([seed, week, x.w.week_number, x.e.name, c, d]) }
+      }
+      for (const x of rows9(was, q => !!q.w.is_deload && q.w.week_number > week && KIND.test(q.e.name) && !!q.e.suggested_load_kg)) {
+        const before = rows9(was, q => q.w.week_number === x.w.week_number - 1 && q.e.name === x.e.name && !!q.e.suggested_load_kg).pop(); if (!before || before.w.week_number < week) continue
+        const now = at9(r.after, x).suggested_load_kg!, load = at9(r.after, before).suggested_load_kg!
+        deloads++; if (now > getEquipmentFloorKg(getExerciseEntry(x.e.name)!) && Math.abs(now / load - x.e.suggested_load_kg! / before.e.suggested_load_kg!) > 0.1) share.push([seed, x.w.week_number, x.e.name, before.e.suggested_load_kg, x.e.suggested_load_kg, load, now])
+      }
+      if (r.said !== (kinds.size ? repricedLine(kinds as never) : null) || r.saves.length !== (kinds.size ? 1 : 0)) wrongSaid.push([seed, week, r.said, [...kinds]])
+    }
+    check(`the four kinds come down to what today's plan would print (${lifted} lifts, ${belts} belts)`, heavy.length === 0 && lifted >= 20 && belts >= 20, [heavy.length, ...heavy.slice(0, 5)])
+    check('...nothing is ever heavier, a set of it included', up.length === 0, up.slice(0, 5))
+    check('...no other lift moves, and no name, order, sets, reps or rest', other.length === 0 && stays.length === 0, [...other.slice(0, 4), ...stays.slice(0, 4)])
+    check(`...a deload stays the same step under its block (${deloads} read)`, share.length === 0 && deloads >= 8, share.slice(0, 5))
+    check('...no week behind him and no trained day', past.length === 0, past.slice(0, 5))
+    check('...one save, and the sentence names exactly the kinds that moved', wrongSaid.length === 0, wrongSaid.slice(0, 3))
+
+    // His own: a weight he set, one forecast from his log, one his sets stand behind.
+    mem.clear()
+    const base9 = older(await make(man, 'a'), 8), first = rows9(base9, r => r.w.week_number >= 5 && !r.w.is_deload && KIND.test(r.e.name) && !!r.e.suggested_load_kg)[0], name9 = first.e.name
+    const mark = (m: MesocycleWeek[], more: Partial<Exercise>) => m.map(w => ({ ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (e.name === name9 ? { ...e, ...more } : e)) })) }))
+    const held = async (m: MesocycleWeek[], kg: Record<string, number> = {}) => { mem.clear(); noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: kg }); const r = await go(man, m, 2); noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: {} }); return rows9(m, x => x.w.week_number >= 2 && x.e.name === name9 && !!x.e.suggested_load_kg).filter(x => at9(r.after, x).suggested_load_kg !== x.e.suggested_load_kg).length }
+    const [plain, setByHim, forecast, proven] = [await held(base9), await held(mark(base9, { weight_set_by_user: true })), await held(mark(base9, { load_source: 'log_forecast' })), await held(base9, { [name9]: 400 })]
+    check(`a weight he set, one forecast from his log and one his sets stand behind all stay (${name9}, ${plain} would move)`, plain > 0 && setByHim === 0 && forecast === 0 && proven === 0, [plain, setByHim, forecast, proven])
+    const some = first.e.suggested_load_kg! * 0.7
+    noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: { [name9]: some } }); mem.clear()
+    const partly = (await go(man, base9, 5)).after, part = at9(partly, first).suggested_load_kg!
+    const down9 = rows9(base9, r => !!r.w.is_deload && r.w.block_number === first.w.block_number && r.e.name === name9)[0], step9 = [at9(partly, down9).suggested_load_kg! / Math.max(...rows9(partly, r => !r.w.is_deload && r.w.block_number === first.w.block_number && r.e.name === name9).map(r => r.e.suggested_load_kg ?? 0)), down9.e.suggested_load_kg! / Math.max(...rows9(base9, r => !r.w.is_deload && r.w.block_number === first.w.block_number && r.e.name === name9).map(r => r.e.suggested_load_kg ?? 0))]
+    noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: {} })
+    check('...and one over what he has lifted comes down to what he has, no further', part < first.e.suggested_load_kg! && part > some * 0.93, [first.e.suggested_load_kg, some, part])
+    check('...its deload the same step under it as before (6\'s trap)', Math.abs(step9[0] - step9[1]) <= 0.08, step9)
+    // THE REVIEW, 27 Dec 2026: his weight for a block is marked on its first week only; and a set is worth what it is at the row's reps.
+    {
+      const mine9 = rows9(base9, r => r.w.block_number === first.w.block_number && r.e.name === name9 && !!r.e.suggested_load_kg)
+      const once = base9.map(w => (w !== first.w ? w : { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (e === first.e ? { ...e, weight_set_by_user: true } : e)) })) }))
+      const moved = async (m: MesocycleWeek[], from: number, kg: Record<string, number>) => { mem.clear(); noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: kg }); const r = await go(man, m, from); noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: {} }); return mine9.filter(x => x.w.week_number >= from).filter(x => at9(r.after, x).suggested_load_kg !== x.e.suggested_load_kg).map(x => [x.w.week_number, x.e.suggested_load_kg, at9(r.after, x).suggested_load_kg]) }
+      const [free, his1, later] = [await moved(base9, first.w.week_number, {}), await moved(once, first.w.week_number, {}), await moved(once, first.w.week_number + 1, {})]
+      check(`a weight he set for the block is his for all of it, the weeks after the marked one and the deload too (${free.length} rows would move)`, free.length >= 3 && his1.length === 0 && later.length === 0, [free, his1, later])
+      // (A 6-8 block as the older engine printed one: a step a loading week.)
+      const top6 = first.e.suggested_load_kg!, climbs = base9.map(w => (w.block_number !== first.w.block_number || w.is_deload ? w : { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (e.name === name9 ? { ...e, reps: '6-8', suggested_load_kg: Math.round(top6 * (1 + 0.055 * (w.week_number - first.w.week_number)) / 2.5) * 2.5 } : e)) })) }))
+      const low = 6, did = provenKgFrom([{ exercise_name: name9, weight_kg: top6, reps_completed: low }])
+      mem.clear(); noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: did }); const kept = (await go(man, climbs, first.w.week_number + 1)).after; noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: {} })
+      const after = mine9.map(x => [x.w.week_number, at9(climbs, x).suggested_load_kg, at9(kept, x).suggested_load_kg]).filter(([, was, now]) => was !== now)
+      check(`the block done as printed, ${top6} kg for the ${low} its range starts at, is not dropped after it`, after.length === 0 && did[name9] < top6, [did, after])
+      const half = provenKgFrom([{ exercise_name: name9, weight_kg: first.e.suggested_load_kg! * 0.93, reps_completed: Number(/\d+/.exec(first.e.reps)![0]) }]), top = Math.max(...mine9.filter(x => !x.w.is_deload).map(x => x.e.suggested_load_kg!))
+      const taller = base9.map(w => (w.block_number !== first.w.block_number || w === first.w || w.is_deload ? w : { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (e.name === name9 ? { ...e, suggested_load_kg: top * 1.5 } : e)) })) }))
+      mem.clear(); noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: half }); const flat = (await go(man, taller, first.w.week_number)).after; noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: {} })
+      const line9 = rows9(flat, r => r.w.block_number === first.w.block_number && !r.w.is_deload && r.e.name === name9 && !!r.e.suggested_load_kg).map(r => r.e.suggested_load_kg!)
+      check('a week far over what he did comes down to the week he did, never under it', line9.length >= 3 && line9.every(k => k <= line9[0] && k >= line9[0] * 0.98) && line9[0] === first.e.suggested_load_kg, line9)
+      const w1st = first.w.week_number, spike = climbs.map(w => (w.week_number !== w1st + 2 || w.is_deload ? w : { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (e.name === name9 ? { ...e, suggested_load_kg: top6 * 1.6 } : e)) })) }))
+      mem.clear(); noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: did }); const eased = (await go(man, spike, w1st)).after; noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: {} })
+      const kgOf = (m: MesocycleWeek[], n: number) => rows9(m, r => r.w.week_number === n && r.e.name === name9)[0]?.e.suggested_load_kg ?? 0
+      check('...and the week a step over what he did stays as printed, the far one coming down to it', kgOf(eased, w1st + 1) === kgOf(spike, w1st + 1) && kgOf(eased, w1st + 2) < top6 * 1.6 && kgOf(eased, w1st + 2) >= kgOf(spike, w1st + 1) * 0.96, [1, 2].map(k => [kgOf(spike, w1st + k), kgOf(eased, w1st + k)]))
+      // The same block where the plan built today holds another exercise: today's own price, not left at the old guess.
+      const other9 = mine9[0].w.days.length > 0 ? carryRepriced(base9, base9.map(w => ({ ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.filter(e => e.name !== name9) })) })), (n) => n >= first.w.week_number, man) : null
+      const left = mine9.filter(x => x.w.week_number >= first.w.week_number).map(x => [x.e.suggested_load_kg!, at9(other9!.weeks, x).suggested_load_kg!])
+      check('a lift today\'s plan has swapped away is priced too, its deload with it', left.length >= 3 && left.every(([a, b]) => b < a), left)
+      // 6 after 9 leaves what 9 priced from his sets.
+      const settledRow = ex('Hack Squat', 105), one9 = wk([settledRow]), lowTwin = wk([ex('Hack Squat', 70)])
+      check('6 never takes down again a row 9 has just priced', carryPrescription(one9, lowTwin, () => true, false, new Set([settledRow])).changed.length === 0 && carryPrescription(one9, lowTwin, () => true, false).changed.length === 1)
+      check('...and is handed them by the controller', /settled = one\.rows/.test(fix) && /r\.setsAndReps, settled\)/.test(fix))
+      mem.clear(); rememberSafetyUndone('p-u', 9)
+      check('one Undo of both is remembered for both, and never for a later one', safetyFixSettled('p-u', 6, NINE) && safetyFixSettled('p-u', 9, NINE) && !safetyFixSettled('p-u', 10, NINE))
+      mem.clear()
+    }
+    // Only the deload of the block left ahead: judged on the weight it came from.
+    const de = rows9(base9, r => !!r.w.is_deload && r.e.name === name9 && !!r.e.suggested_load_kg)[0], deload = async (kg: Record<string, number>) => { mem.clear(); noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: kg }); return at9((await go(man, base9, de.w.week_number)).after, de).suggested_load_kg! }
+    const [guessed, his9] = [await deload({}), await deload({ [name9]: (de.e.suggested_load_kg ?? 0) / 0.7 })]
+    noteTrainingHistory(man.id!, { baseWeeks: 6, provenMoves: [], provenKg: {} })
+    check('...a deload left on its own comes down when its block was a guess, and stays when he lifted that block', guessed < de.e.suggested_load_kg! && his9 === de.e.suggested_load_kg, [de.e.suggested_load_kg, guessed, his9])
+
+    const dePrice = prescribeLoad(getExerciseEntry(name9)!, man, { targetRpeLabel: de.e.intensity ?? 'RPE 8', repRangeLabel: de.e.reps }).starting_weight_kg!, near = Math.round(dePrice * 1.05 / 2.5) * 2.5
+    const nearly = base9.map(w => (w.week_number !== de.w.week_number ? w : { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (e.name === name9 ? { ...e, suggested_load_kg: near } : e)) })) }))
+    mem.clear()
+    check('...and one that looks ordinary for a loading week is still too much for a deload', at9((await go(man, nearly, de.w.week_number)).after, de).suggested_load_kg! < near, [dePrice, near])
+    // A figure a step over today's is not the old guess: the offer's, never a silent change.
+    mem.clear()
+    const slight = (await make(man, 'a')).map(w => ({ ...w, days: w.days.map(d => ({ ...d, engine_version: 8, exercises: d.exercises.map(e => (KIND.test(e.name) && e.suggested_load_kg ? { ...e, suggested_load_kg: e.suggested_load_kg + 2.5 } : e)) })) })), slightly = await go(man, slight, 2)
+    check('a weight one step over today\'s price is left to the offer', slightly.said === null && slightly.saves.length === 0, slightly.said)
+
+    const today9 = await make(man, 'a'), halved = today9.map(w => ({ ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (KIND.test(e.name) && e.suggested_load_kg ? { ...e, suggested_load_kg: e.suggested_load_kg / 2 } : e)) })) }))
+    check('...even where the rebuild happens to print it lighter still', carryRepriced(today9, halved, () => true, man).changed.length === 0 && carryRepriced(older(today9, 8), halved, () => true, man).changed.length > 0)
+
+    // One kind only, and a plan missing 6 as well.
+    let one: string | null = null
+    for (const seed of ['a', 'b', 'c', 'd', 'e', 'f']) { if (one) break; mem.clear(); const m = await make(man, seed); if (rows9(m, r => r.e.name === 'Belt Squat' && !!r.e.suggested_load_kg).length > 0) one = (await go(man, older(m, 8, 'Belt Squat'), 2)).said }
+    check('a plan with only its belt squat at the old price says only that', one === 'Your belt squat weights were made lighter to keep you safe.', one)
+    mem.clear()
+    const both = older(await make(man, 'a'), 5), b = await go(man, both, 1), wk1 = (m: MesocycleWeek[]) => rows9(m, r => r.w.week_number === 1 && !!r.e.suggested_load_kg), kinds9 = rows9(both, r => KIND.test(r.e.name) || (BELT.test(r.e.name) && !!r.e.suggested_added_load_kg)).filter(r => JSON.stringify(at9(b.after, r)) !== JSON.stringify(r.e))
+    check('A PLAN MISSING BOTH: one save, both sentences, the oldest first', b.saves.length === 1 && !!b.said?.startsWith(SAFETY_FIX_REACH[6].line + ' Your ') && b.said.split('keep you safe.').length === 3, b.said)
+    check('...6 reaches only the testing week and 9 its own kinds after it', wk1(both).filter(r => at9(b.after, r).suggested_load_kg! < r.e.suggested_load_kg!).length > 5 && kinds9.some(r => r.w.week_number > 1)
+      && rows9(both, r => r.w.week_number > 1 && !KIND.test(r.e.name) && !BELT.test(r.e.name)).every(r => JSON.stringify(at9(b.after, r)) === JSON.stringify(r.e)))
+    mem.clear(); mem.set(`fitplan_safety_fix_undone:${man.id}`, '6')
+    const undone = await go(man, both, 1)
+    check('...one he has already undone is not brought back by the other', !!undone.said && !undone.said.includes(SAFETY_FIX_REACH[6].line) && rows9(both, r => r.w.week_number === 1 && !KIND.test(r.e.name)).every(r => JSON.stringify(at9(undone.after, r)) === JSON.stringify(r.e)), undone.said)
+    mem.clear()
+    const again9 = await go(man, both, 1), backTo = await silently(() => makePlanUpdateController(again9.live(again9.after)).undo())
+    check('Undo puts back exactly the plan before, and neither is tried again', backTo.ok && JSON.stringify(again9.saves[1]) === JSON.stringify(both) && makeLazyPlanUpdateController(again9.live(both)).safetyFix === null, backTo)
+    mem.clear()
+    const now9 = await go(man, (await make(man, 'b')).map(w => ({ ...w, days: w.days.map(d => ({ ...d, engine_version: 8 })) })), 2)
+    check('a plan already at today\'s prices: nothing written, nothing said', now9.said === null && now9.saves.length === 0, now9.said)
+
+    // THREE PLANS, THREE ANSWERS (27 Dec 2026, version 10 an ordinary offer on top of 9).
+    const says = (at: Awaited<ReturnType<typeof go>>, m: MesocycleWeek[]) => { const c = makeLazyPlanUpdateController(at.live(m)); return [c.safetyFix, c.outdated] }
+    const stamped = (m: MesocycleWeek[], v: number) => m.map(w => ({ ...w, days: w.days.map(d => ({ ...d, engine_version: v })) }))
+    mem.clear()
+    const eight = older(await make(man, 'a'), 8), before8 = says(now9, eight), got8 = await go(man, eight, 2), after8 = says(got8, got8.after), twice8 = await go(man, got8.after, 2)
+    check('A VERSION 8 PLAN: the silent fix first and once, then the offer', before8.join() === '9,false' && got8.saves.length === 1 && !!got8.said && after8.join() === ',true' && twice8.saves.length === 0 && twice8.said === null, [before8, got8.saves.length, after8, twice8.saves.length, twice8.said])
+    mem.clear()
+    const nineOld = stamped(eight, 9), says9 = says(now9, nineOld), got9 = await go(man, nineOld, 2)
+    check('A VERSION 9 PLAN: only the offer, whatever its weights', says9.join() === ',true' && got9.saves.length === 0 && got9.said === null, [says9, got9.said])
+    mem.clear()
+    const tenOld = stamped(eight, 10), says10 = says(now9, tenOld), got10 = await go(man, tenOld, 2)
+    check('A VERSION 10 PLAN: nothing at all', says10.join() === ',false' && got10.saves.length === 0 && got10.said === null, [says10, got10.said])
+  }
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.log(`${failures} failure(s)`); process.exit(1) }
   console.log('A safety fix reaches his plan on its own, and he is told, with Undo.')

@@ -20,7 +20,12 @@
 // or eased off means no offer and no write. "Up to date" is decided by VERSION (plan-version.ts), never by a diff.
 // ---------------------------------------------------------------------------
 
-import type { Exercise, MesocycleWeek, WorkoutDay } from './types'
+import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
+import { getExerciseEntry } from './exercise-db'
+import { DELOAD_LOAD_FRACTION, prescribeAddedLoad, prescribeLoad } from './load-prescription'
+import { phaseOfLabel } from './periodization'
+import { lowerTo } from './no-rise-on-rebuild'
+import { oldBelt, oldGuess, provenAt, provenLoad, repricedName } from './repriced-lifts'
 import { rebuildFromCurrentWeek } from './plan-invalidation'
 import { describeRebuild } from './rebuild-card'
 import { cardioLabel } from './why-cardio'
@@ -29,7 +34,7 @@ import { fingerprintWeeks, undoStillFits } from './offer-still-holds'
 import { keepHisLifts, shapeOf, earnedMainKg, profileForWeeks } from './keep-his-lifts'
 import {
   PLAN_ENGINE_VERSION, inTestingWeek, landingStillUndoable, planIsOlder, stampEngineVersion, pendingSafetyFix, safetyFixToApply,
-  rememberSafetyUndone, rememberSafetyChecked, SAFETY_FIX_REACH, type PlanAhead, type PlanUpdateController, type PlanUpdateLive,
+  rememberSafetyUndone, rememberSafetyChecked, safetyFixSettled, SAFETY_FIX_REACH, type PlanAhead, type PlanUpdateController, type PlanUpdateLive,
 } from './plan-version'
 
 export { PLAN_ENGINE_VERSION, PLAN_UPDATE_UNDO_MS, dayEngineVersion, stampEngineVersion, planIsOlder, type PlanUpdateLanding, type PlanUpdateController } from './plan-version'
@@ -350,7 +355,7 @@ const harder = (from: Exercise, to: Exercise): boolean =>
  * prescription changed are listed (an Undo and the "trained since" check read them).
  */
 export function carryPrescription(
-  his: MesocycleWeek[], rebuilt: MesocycleWeek[], mayCarry: (weekNumber: number, dayName: string) => boolean, withVolume: boolean,
+  his: MesocycleWeek[], rebuilt: MesocycleWeek[], mayCarry: (weekNumber: number, dayName: string) => boolean, withVolume: boolean, settled?: ReadonlySet<Exercise>,
 ): { weeks: MesocycleWeek[]; changed: { weekNumber: number; dayName: string }[] } {
   const fields: readonly (keyof Exercise)[] = withVolume ? [...WEIGHT_FIELDS, ...VOLUME_FIELDS] : WEIGHT_FIELDS
   const changed: { weekNumber: number; dayName: string }[] = []
@@ -369,7 +374,7 @@ export function carryPrescription(
         const n = seenCount.get(key) ?? 0
         seenCount.set(key, n + 1)
         const twin = rd.exercises.filter(x => x.name.trim().toLowerCase() === key)[n]
-        if (!twin || weightIsHis(e) || harder(e, twin)) return e
+        if (!twin || weightIsHis(e) || settled?.has(e) || harder(e, twin)) return e
         const next: Exercise = { ...e }
         // A field the rebuild leaves unset is not a change (its road drops some it does not use): his stays.
         for (const f of fields) if (twin[f] !== undefined) (next as unknown as Record<string, unknown>)[f] = twin[f]
@@ -386,6 +391,98 @@ export function carryPrescription(
   })
   return { weeks, changed }
 }
+
+/** What version 9 can lighten, in its sentence's order, and that sentence naming only the ones that changed in this plan. */
+export const REPRICED_KINDS = ['hack squat', 'belt squat', 'good morning', 'weight-belt'] as const
+export type RepricedKind = (typeof REPRICED_KINDS)[number]
+export function repricedLine(changed: ReadonlySet<RepricedKind>): string {
+  const names = REPRICED_KINDS.filter(k => changed.has(k))
+  return `Your ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]} weights were made lighter to keep you safe.`
+}
+
+/**
+ * VERSION 9'S CARRY (26 Dec 2026): the hack squat, belt squat, good morning and weight belt the older engine priced far too high, in every
+ * week ahead, only ever lighter, and nothing else of his plan. A lift is taken A BLOCK AT A TIME, where one of his figures there is the
+ * old guess, no set of his behind it (oldGuess, oldBelt: the row's "from your log" mark is not asked, older rebuilds put it on
+ * weights nobody lifted):
+ *   - each loading week takes the rebuilt plan's weight, read across to HIS reps, which stay; where that block now holds another
+ *     exercise, today's own price for the lift. Never under what he has lifted, at the reps that row asks;
+ *   - a deload comes down by the share the loading week before it did, so it stays the same step down (6's trap: the rebuild
+ *     re-prices a deload on its own, and carrying that one put it at 44% of the week before);
+ *   - a belt takes what today's plan gives him for his own reps, or comes off.
+ * A weight he set or one forecast from his log makes that lift his FOR THE BLOCK (27 Dec 2026, the review: only the first week carries the
+ * mark, so the 140 he chose stayed and the weeks built on it fell to 82.5). One his sets stand behind stays; so does a
+ * dumbbell held on a step-up, which is no belt.
+ */
+export function carryRepriced(
+  his: MesocycleWeek[], rebuilt: MesocycleWeek[], mayCarry: (weekNumber: number, dayName: string) => boolean, profile: UserProfile,
+): { weeks: MesocycleWeek[]; changed: { weekNumber: number; dayName: string }[]; kinds: Set<RepricedKind>; rows: ReadonlySet<Exercise> } {
+  interface Row { week: MesocycleWeek; day: WorkoutDay; e: Exercise; kind: RepricedKind; twin?: Exercise }
+  const lower = (s: string) => s.trim().toLowerCase(), mine = (e: Exercise) => !!e.weight_set_by_user || e.load_source === 'log_forecast'
+  const lift = (w: MesocycleWeek, e: Exercise) => `${w.block_number ?? 0}|${lower(e.name)}`
+  const hisOwn = new Set(his.flatMap(w => w.days.flatMap(d => d.exercises.filter(mine).map(e => lift(w, e)))))
+  const groups = new Map<string, Row[]>()
+  for (const week of his) for (const day of week.days) {
+    if (!mayCarry(week.week_number, day.day) || placedByHim(day)) continue
+    for (const e of day.exercises) {
+      const entry = getExerciseEntry(e.name)
+      if (!entry || hisOwn.has(lift(week, e))) continue
+      const belt = (e.suggested_added_load_kg ?? 0) > 0 && !LEGS.has(entry.movement_pattern), name = repricedName(entry)
+      const kind = belt ? 'weight-belt' as const : name === 'Hack Squat' ? 'hack squat' as const : name === 'Belt Squat' ? 'belt squat' as const : name ? 'good morning' as const : null
+      if (!kind || (!belt && !(e.suggested_load_kg! > 0))) continue
+      const at = rebuilt.find(w => w.week_number === week.week_number), same = (d: WorkoutDay | undefined) => d?.exercises.find(x => lower(x.name) === lower(e.name))
+      const twin = same(at?.days.find(d => d.day === day.day)) ?? at?.days.map(same).find(x => x)
+      const key = `${week.block_number ?? 0}|${kind}|${lower(e.name)}`
+      groups.set(key, [...(groups.get(key) ?? []), { week, day, e, kind, twin }])
+    }
+  }
+  const next = new Map<Exercise, Exercise>(), kinds = new Set<RepricedKind>()
+  const put = (r: Row, to: Exercise | null) => { if (to) { next.set(r.e, to); kinds.add(r.kind) } }
+  for (const rows of groups.values()) {
+    if (rows[0].kind === 'weight-belt') {
+      for (const r of rows) {
+        const phase = phaseOfLabel(r.week.phase_label), entry = getExerciseEntry(r.e.name)!
+        const today = phase ? prescribeAddedLoad(entry, profile, { repRangeLabel: r.e.reps, phase, isDeload: !!r.week.is_deload, isCalibrationWeek: r.week.isCalibrationWeek }) : null
+        if (!oldBelt(r.e, { suggested_added_load_kg: today?.added_kg }, profile)) continue
+        put(r, { ...r.e, suggested_added_load_kg: today?.added_kg ?? null, load_guidance: today?.basis })
+      }
+      continue
+    }
+    const entry = getExerciseEntry(rows[0].e.name)!
+    // (With only the deload left ahead, it is judged on the loading weight it came from.)
+    const onlyDeload = rows.every(r => r.week.is_deload)
+    if (!rows.some(r => !!r.week.is_deload === onlyDeload && oldGuess(entry, profile, r.e.suggested_load_kg! / (onlyDeload ? DELOAD_LOAD_FRACTION : 1), r.e))) continue
+    /** The heaviest of these weeks his sets stand behind: the ones after it are not dropped under it. */
+    const held = Math.max(0, ...rows.filter(r => !r.week.is_deload && provenLoad(profile, entry.name, r.e.suggested_load_kg!, r.e.reps)).map(r => r.e.suggested_load_kg!))
+    /** What the rebuilt plan says at his own reps, never over his figure nor under what his sets have shown. */
+    const priced = (r: Row): number | null => {
+      const was = r.e.suggested_load_kg!
+      const kg = r.twin ? earnedMainKg(r.twin, r.e.reps) : r.week.is_deload ? null : prescribeLoad(entry, profile, { targetRpeLabel: r.e.intensity || 'RPE 8', repRangeLabel: r.e.reps }).starting_weight_kg
+      return !kg ? null : Math.min(was, Math.max(kg, provenAt(profile, entry.name, r.e.reps), held))
+    }
+    const loading = rows.filter(r => !r.week.is_deload), shares = loading.flatMap(r => { const kg = priced(r); return kg == null ? [] : [kg / r.e.suggested_load_kg!] })
+    const share = shares.length > 0 ? Math.min(...shares) : null
+    let last: number | null = null
+    for (const r of rows) {
+      const was = r.e.suggested_load_kg!
+      const kg: number | null = r.week.is_deload ? (last != null ? was * last : loading.length > 0 ? (share == null ? null : was * share) : priced(r)) : priced(r) ?? (share == null ? null : was * share)
+      const to: Exercise | null = kg == null ? null : lowerTo(r.e, kg)
+      if (!r.week.is_deload) last = to ? to.suggested_load_kg! / was : 1
+      if (to) put(r, { ...r.e, suggested_load_kg: to.suggested_load_kg, suggested_load: to.suggested_load, ...(to.per_set_load ? { per_set_load: to.per_set_load } : {}), load_from_log: undefined, load_source: r.twin?.load_source ?? 'estimate' })
+    }
+  }
+  const changed: { weekNumber: number; dayName: string }[] = []
+  const weeks = his.map(w => {
+    if (!w.days.some(d => d.exercises.some(e => next.has(e)))) return w
+    return { ...w, days: w.days.map(d => {
+      if (!d.exercises.some(e => next.has(e))) return d
+      changed.push({ weekNumber: w.week_number, dayName: d.day })
+      return { ...d, exercises: d.exercises.map(e => next.get(e) ?? e) }
+    }) }
+  })
+  return { weeks, changed, kinds, rows: new Set(next.values()) }
+}
+const LEGS: ReadonlySet<string> = new Set(['single_leg', 'knee_dominant', 'hip_hinge'])
 
 // ---------------------------------------------------------------------------
 // THE CONTROLLER: one trial, one confirm, one undo, for every surface.
@@ -438,11 +535,11 @@ export function makePlanUpdateController(live: PlanUpdateLive): PlanUpdateContro
         const v = pendingSafetyFix(live.mesocycle, ahead, mayChange)
         if (v == null) return null
         // WHERE THE FIX LIVES, AND WHAT IT CARRIES (plan-version.ts SAFETY_FIX_REACH): every version the plan is missing.
-        const missing = Object.keys(SAFETY_FIX_REACH).map(Number).filter(x => x <= v && pendingSafetyFix(live.mesocycle, ahead, mayChange, [x]) === x)
+        // (One he undid, or already had, is not carried again because a newer one is missing too.)
+        const missing = Object.keys(SAFETY_FIX_REACH).map(Number).filter(x => x <= v && pendingSafetyFix(live.mesocycle, ahead, mayChange, [x]) === x && !safetyFixSettled(live.profile.id, x, live.planCreatedAt))
         const reach = missing.map(x => SAFETY_FIX_REACH[x])
-        const withVolume = reach.some(r => r.setsAndReps)
-        const everyWeek = reach.some(r => r.weeks === 'all')
-        const dayAhead = (weekNumber: number, dayName: string) => {
+        const anywhere = reach.some(r => r.weeks === 'all')
+        const dayAhead = (weekNumber: number, dayName: string, everyWeek = anywhere) => {
           if (weekNumber < live.liveWeek) return false
           if (!everyWeek && !live.mesocycle.find(w => w.week_number === weekNumber)?.isCalibrationWeek) return false
           const date = planDayDate(live.planCreatedAt, weekNumber, dayName)
@@ -455,13 +552,27 @@ export function makePlanUpdateController(live: PlanUpdateLive): PlanUpdateContro
         }
         const built = await build(live, context, seedFor(live.profile.id, live.today))
         if ('error' in built) return null
-        const carried = carryPrescription(live.mesocycle, built.next, dayAhead, withVolume)
+        // EACH VERSION CARRIES ITS OWN PART, the newest first, every one only ever lighter, and only those that moved something are said.
+        let weeks = live.mesocycle
+        // (A row 9 has priced is settled: 6 would take one he had lifted down again.)
+        let settled: ReadonlySet<Exercise> | undefined
+        const said: string[] = [], touched = new Map<string, { weekNumber: number; dayName: string }>()
+        for (const r of [...reach].reverse()) {
+          const inReach = (weekNumber: number, dayName: string) => dayAhead(weekNumber, dayName, r.weeks === 'all')
+          const one = r.only === 'repriced' ? carryRepriced(weeks, built.next, inReach, live.profile) : carryPrescription(weeks, built.next, inReach, r.setsAndReps, settled)
+          if (one.changed.length === 0) continue
+          weeks = one.weeks
+          if ('rows' in one) settled = one.rows as ReadonlySet<Exercise>
+          for (const c of one.changed) touched.set(`${c.weekNumber}|${c.dayName}`, c)
+          said.unshift('kinds' in one ? repricedLine(one.kinds as Set<RepricedKind>) : r.line)
+        }
+        const carried = { weeks, changed: weeks.flatMap(w => w.days.flatMap(d => touched.get(`${w.week_number}|${d.day}`) ?? [])) }
         if (carried.changed.length === 0) { rememberSafetyChecked(live.profile.id, v, live.planCreatedAt); return null }
         await live.save(carried.weeks)
         rememberSafetyChecked(live.profile.id, v, live.planCreatedAt)
         live.memory.trial = undefined
         // THE LINE NAMES THE FIX (his ruling 21 Dec 2026, "Name the fix"): each version's own sentence.
-        const text = reach.map(r => r.line).join(' ')
+        const text = said.join(' ')
         live.memory.landing = {
           previous: live.mesocycle,
           after: fingerprintWeeks(carried.weeks),

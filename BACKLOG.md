@@ -2,7 +2,7 @@
 
 Newest first. One line each.
 
-- [ ] **SOMEBODY IN CHARGE OF WEEKLY VOLUME (27 DEC 2026, wave 2), on `claude/plans-weekly-volume`. NOT merged.** Nothing added up a muscle's week. Design:
+- [ ] **SOMEBODY IN CHARGE OF WEEKLY VOLUME (27 DEC 2026, wave 2), on `claude/plans-weekly-volume`. NOT merged to `main`; it holds `claude/silent-weight-fix`.** Nothing added up a muscle's week. Design:
   `docs/plans/weekly-volume-owner.md`. Decisions the lead's (CSCS); no migration; `PLAN_ENGINE_VERSION` 10, an ordinary offer.
   - **What it does**: one count (first muscle one, others half), one band (floor 4, or 8 for muscle with four long days; ceiling 20, novice 16, beginner 14,
     three quarters on low recovery), one owner a block, last. Two-day weeks are both full body. Pairs become threes. Two pairs of one press are one exercise at four.
@@ -21,16 +21,34 @@ Newest first. One line each.
     lost his second carry; full body twice took a quarter of an hour of intervals (it keeps what is left under the top of his range, 5 to 15 minutes); a bench that is the chest's only work could not take its
     fourth set; "Update my plan" was offered to someone whose plan would not change.
   - **Accepted by the lead as named exceptions**: light52-cond, d142, d319, d276, r145. **Four weeks left as named limits**: #383 (back past its ceiling), #415, #493 and #603 (two or three short days, low recovery or a
-    beginner's cap: not every muscle reaches four sets). **`test:nobody-worse` still names eight, a line each for the lead**: d77 (the two sets that went are a shrug, rows the same); d129 (pulling came under its ceiling and
+    beginner's cap: not every muscle reaches four sets). **The eight `test:nobody-worse` named, a line each**: d77 (the two sets that went are a shrug, rows the same); d129 (pulling came under its ceiling and
     pushing with it, chest at 12 to 13); d216 (trunk 26 sets to 16, shoulders over their aim); d263 (no main lift fell: the hinge that opens a new full-body day changes by block); d1121 (knee push-ups went, the four presses
     hold three sets, chest over its aim); r82 (the front squat is an accessory on one draw, so lighter for more reps); seven-cardio2-man (back 23.5 to 20, one press set with it); bar-m66 (shrugs' half share; overhead press 3 sets to 4).
   - **CHECKED**: `test:weekly-volume` 78 checks; 16 deliberate breaks, all caught: 14 there, one after its fixture was made to bind, and two by `test:day-purpose` and `test:coach-rhythm`, which were red before the
-    fix. Each was run on the tree before this work too, where it passes. `kit-list`, `day-purpose`, `coach-rhythm`, `rehab-prescribed`, `plan-pack-fixes` and `plan-update` were the app, and are fixed; `deload-lighter`, `session-shape-rules`, `day-coverage` (a day may lose a small move to the week's ceiling while the muscle keeps
-    six tenths of it), `lighter-today`, `filler-yields`, `pathway` (one spare set), `persona-audit-fixes`, `safety-fix` and `edit-road-stops` were the fixture, re-anchored on the property. Size limits 660 / 816 / 2179 / 4824, each measured 1 kB under.
-  - **OPEN**: `test:weekly-progression`: a blood-pressure novice's lateral raise buys reps at 6 kg to 15-18 where its estimate there is 4 kg. The rep rule was not touched; the week that holds the raise is new. NOT traced further.
+    fix. Each was run on the tree before this work too, where it passes. `kit-list`, `day-purpose`, `coach-rhythm`, `rehab-prescribed`, `plan-pack-fixes` and `plan-update` were the app, and are fixed; `deload-lighter`, `session-shape-rules`, `day-coverage` (a day may lose a small move to the week's ceiling), `lighter-today`, `filler-yields`, `pathway` (one spare set), `persona-audit-fixes`, `safety-fix` and `edit-road-stops` were the fixture, re-anchored on the property. Size limits 661 / 817 / 2181 / 4830, each measured 1 kB under with version 9's own reach merged in.
+  - **THE LATERAL RAISE, TRACED (27 DEC 2026).** Generation priced it right (4 kg at 13-16 and 14-17). The never-drops floor then put last week's 6 kg back beside this week's higher reps, for everybody, and never asked whether
+    the estimate is a ceiling for this person. The new week only gave him a lateral raise in block 3 to show it. The fault is older: on 187 invented people with high blood pressure, 651 of 28,423 loading rows stood a plate over the
+    estimate before wave 2. Now, for anyone held at the estimate (a health condition, pregnancy, a flagged joint, not known), the reps give way down to last week's own, a repeat, and only then the weight (`insideEstimate`, one function
+    for generation, a swap and a ban): 0 of 28,303, and 0 of 1,905 rows after a ban or a swap (6 before). COST: those people's small lifts buy fewer reps until something is logged. Two breaks, both caught.
+  - **THE EIGHT, NAMED (27 DEC 2026)**: seven as the lead accepted them. d263: Tuesday's opening hinge is an accessory and changes by block; the day's main lift, the barbell floor press, is the same in all four blocks and climbs.
+  - **THREE LOOSENED CHECKS READ AGAIN (27 DEC 2026)**: `day-coverage` excused 88 lost slots because the week held plenty of that muscle; it now excuses only what the generator's own record says it took off (61), and 6 of 270 days
+    count (2.2%). `pathway` allows one spare set on three days in the plan, not on every day. `persona-audit-fixes` #112 allows three chest sets in block 1 only while its bench is the testing week's lift. Each fails on the fault it was written for.
   - **NOT covered**: a swap or a ban for the block. More than small: the settle would change other exercises' sets, so the card, its trial and its Undo must all say so; a swap keeps the movement, so the count is
     nearly the same. Also a rear-delt fly counts for no big muscle; the log moving sets (step 2); running plans; the shortfall sentence is on no screen.
 
+- [x] **VERSION 9 REACHES SAVED PLANS ON ITS OWN (26 DEC 2026).** Under his 21 Dec ruling "Apply
+  safety fixes silently". HIS sentence, approved 27 Dec 2026 ("Yes, use that sentence for the weight fix"): "Your hack squat, belt squat, good morning and weight-belt weights were made lighter to keep you safe.", naming only the
+  kinds that changed ("Your belt squat weights were made lighter to keep you safe."). No migration, no function deploy.
+  - **What it does**: those four kinds, in every week ahead, only ever lighter, only where the figure is the old guess and today's rebuilt plan still holds the same exercise in that block. No exercise,
+    order, set, rep or other weight moves; never a day trained, a weight he set, one forecast from his log, or one his sets stand behind (over what he has lifted, it stops at what he lifted).
+  - **6's trap met** (carrying the rebuild's own deload price put a deload at 44% of the week before): a deload comes down by the share its loading weeks did, or stops at the empty bar.
+  - **A plan missing 6 as well** gets both in one save, each in its own reach, and is told only what moved; one he undid is not brought back by the other. Undo puts back exactly the plan before.
+  - **MEASURED**, 63 saved plans at weeks 1, 6 and 8: 78 of 189 get a lighter weight, nothing heavier, no deload out of step.
+  - **THE REVIEW BEFORE RELEASE (27 DEC 2026)** ran it on 28 invented plans and found two blockers, both fixed: a weight he chose for the whole block is marked on its first week only, so the weeks built on it were cut
+    (140 stayed, 145 went to 82.5): one mark now makes that lift his for the block. And a week done at the bottom of its range (167.5 x 6) read as 157.5 and the weeks after it fell: his sets are now read at the row's own reps, in ordinary rebuilds too.
+    Also: a lift today's plan has swapped away is priced at today's own figure, not left; 6 no longer lowers a row 9 has priced from his sets; one Undo of both is remembered for both.
+  - **LEFT**: dumbbells held on a step-up are not a belt and stay.
+  - **CHECKED**: `test:safety-fix` 67 checks (28 new); 14 deliberate breaks, then 8 more on the review's fixes, all caught.
 - [ ] **THE RE-MARK'S SAFETY LIST, THE FINAL REVIEW'S LIST (26 DEC 2026), on `claude/plans-safety-prices`. NOT merged.** No blocker found; six faults
   reproduced on its own scripts and fixed. CSCS decisions mine under the delegation. No migration, no new sentence. Where the entries below disagree, this is right.
   - **A log that would not load read as "nothing logged"**, so Update printed a hack squat he had done at 170 kg at 87.5. A rebuild now refuses with the words it
