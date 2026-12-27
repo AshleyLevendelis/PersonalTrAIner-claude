@@ -1,3 +1,4 @@
+import { SYMPTOM_CARD_OPTIONS, CURRENT_TRAINING_OPTIONS, NONE_OF_THESE, symptomPatch, type CurrentTraining } from './gp-hold'
 import { ENJOYED_ACTIVITY_OPTIONS, type EnjoyedActivity } from './pathway'
 import { RUNNING_GOAL_OPTIONS, isRunningGoal } from './running'
 import { ALLERGEN_FOOD_PATTERNS } from './allergen-words'
@@ -448,6 +449,9 @@ export interface OnboardingSlotValues {
   trainingStyle: TrainingStyle | null
   trainingExperience: TrainingExperience | null
   injuries: string[]
+  /** The health screen (gp-hold.ts): the symptoms ticked, or ['none']. Empty is not answered. */
+  healthSymptoms: string[]
+  currentTraining: CurrentTraining | null
   dietaryPreferences: string[]
   age: string
   gender: 'male' | 'female' | null
@@ -531,6 +535,8 @@ export function initialSlotValues(): OnboardingSlotValues {
     trainingStyle: null,
     trainingExperience: null,
     injuries: [],
+    healthSymptoms: [],
+    currentTraining: null,
     dietaryPreferences: [],
     age: '',
     gender: null,
@@ -1005,6 +1011,11 @@ export const ONBOARDING_SLOTS: SlotDef[] = [
   // the joints and then five taps for what a doctor has said to watch; the answer holds both and assembleProfile
   // splits them, joints to `injuries` (the injury filter) and conditions to `health_conditions` (health-conditions.ts).
   { key: 'injuries', question: "Anything I should work around? Niggles, old injuries, or something a doctor's asked you to watch.", why: "I'll keep out anything likely to aggravate it.", inputHint: 'Anything that bothers you?', shortLabel: 'Injuries and health', control: 'multi', required: false, options: INJURY_CARD_OPTIONS, destination: 'column', validate: isSubsetOf(INJURY_CARD_OPTIONS) },
+  // THE HEALTH SCREEN (his ruling 25 Dec 2026, "Yes, add the screen to setup"; docs/plans/setup-health-and-training-screen.md):
+  // right after injuries, one screen for both and the sport (HealthScreenCard). Required, so no Skip and never a default.
+  // Only his own taps fill them (CARD_ONLY_SLOTS): a coach's set_slot shows the card instead.
+  { key: 'healthSymptoms', question: 'Quick check before I plan anything', why: 'So your plan starts at the right level for you.', inputHint: 'Tap your answers above', shortLabel: 'Health check', control: 'multi', required: true, options: SYMPTOM_CARD_OPTIONS, destination: 'column', validate: v => Array.isArray(v) && v.length > 0 && isSubsetOf(SYMPTOM_CARD_OPTIONS)(v) && !(v.length > 1 && v.includes(NONE_OF_THESE)) },
+  { key: 'currentTraining', question: 'How often are you training right now?', inputHint: 'Tap your answers above', shortLabel: 'Training now', control: 'single', required: true, options: CURRENT_TRAINING_OPTIONS, destination: 'column', validate: v => CURRENT_TRAINING_OPTIONS.some(o => o.value === v) },
   // AFTER injuries, which must stay in the opening block (her ruling: the only question whose absence can hurt),
   // and still right behind equipment: the ticks start from that answer (picksHomeKit, defaultKitTicks).
   { key: 'kitTicks', question: "Tick everything you've got.", why: 'Every exercise will use kit you own.', inputHint: 'Tick everything you have', shortLabel: 'Your kit', control: 'multi', required: false, requiredIf: kitTicksAsked, options: KIT_TICK_OPTIONS, destination: 'user_facts', validate: isSubsetOf(KIT_TICK_OPTIONS) },
@@ -1169,6 +1180,11 @@ export const ONBOARDING_SLOTS: SlotDef[] = [
  * days are read in code (setup-sports.ts) and never taken from the model.
  */
 export const APP_ONLY_SLOTS: readonly SlotKey[] = ['otherSports']
+
+/** Answered on their own card by his own taps, never by the coach's set_slot (which shows the card instead) or a typed guess. */
+export const CARD_ONLY_SLOTS: readonly SlotKey[] = ['healthSymptoms', 'currentTraining']
+/** The slots the health screen's one card answers: any of them opens it. */
+export const isHealthScreenSlot = (key: string | null | undefined): boolean => key === 'healthSymptoms' || key === 'currentTraining'
 
 /**
  * DAILY ACTIVITY IS ASKED, NEVER GUESSED FROM A JOB (15 Nov 2026, the coeliac nurse: "nurse, 3 night shifts a week" was
@@ -1580,6 +1596,9 @@ export function assembleProfile(data: OnboardingSlotValues): UserProfile {
     // Joints only: a health condition is not a joint, and the injury filter would read it as an unknown injury.
     injuries: data.injuries.filter(c => !isHealthCondition(c)),
     health_conditions: data.injuries.filter(isHealthCondition),
+    // The health screen (gp-hold.ts). Not answered stays absent, never "none".
+    ...(data.healthSymptoms?.length ? symptomPatch(data.healthSymptoms, todayLocal()) : {}),
+    current_training: data.currentTraining ?? undefined,
     display_name: data.displayName.trim(),
     // WHAT THEY SAID ABOUT THEIR KIT, if they volunteered it (the kitList
     // slot). Attached the one way a kit reaches a profile, so the FIRST plan
@@ -1661,6 +1680,7 @@ export function numericGroupFor(key: SlotKey): SlotKey[] {
 const SCREEN_COMPANIONS: Partial<Record<SlotKey, SlotKey>> = {
   trainingDays: 'sessionDuration',
   dietaryPreferences: 'dislikedFoods',
+  healthSymptoms: 'currentTraining',
 }
 
 /** The question answered on the same screen as this card, if any. */

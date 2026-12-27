@@ -58,6 +58,10 @@ export async function sendPendingHealthScreen(profileId: string): Promise<void> 
 /** ONE FUNCTION FOR EVERY "My GP says I'm fine to train" (Exercise, Profile, the coach's card): App's, set per person. */
 let handler: { profileId: string; clear: () => Promise<string | null> } | null = null
 export function setGpClearHandler(profileId: string, clear: () => Promise<string | null>): void { handler = { profileId, clear } }
+/** Whether the person on this phone is waiting, for a road that holds only his id (a timer started from the watch). */
+const waiting = new Map<string, boolean>()
+export function noteGpHold(profileId: string, waits: boolean): void { waiting.set(profileId, waits) }
+export const waitsForGpById = (profileId: string): boolean => waiting.get(profileId) === true
 /** Null when done, else the sentence to show. */
 export async function requestGpClear(profileId?: string): Promise<string | null> {
   if (!handler || (profileId && handler.profileId !== profileId)) return "That can't be changed until your profile has loaded."

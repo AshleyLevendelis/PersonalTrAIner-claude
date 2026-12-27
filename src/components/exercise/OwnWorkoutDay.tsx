@@ -1,3 +1,4 @@
+import { gpHoldSay, isWalkName } from '@/lib/gp-hold'
 import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
 import { shortDate as shortDateLabel } from '@/lib/day-labels'
 import { Suspense, useEffect, useState } from 'react'
@@ -96,7 +97,9 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
   const onThisDay = plans.filter(p => p.onDates.includes(date) && !done.some(w => w.planId === p.id) && !atTop(p.name))
 
   const begin = (w: OwnWorkout) => { saveOwnWorkout(profileId, w); setChoosing(false); setOpen(w) }
-  const startEmpty = () => begin(newOwnWorkout(date, isToday ? 'live' : 'after', nowIso()))
+  // WAITING FOR A GP (gp-hold.ts): from today on, an easy walk is what starts here, and it says why. A past day is a record.
+  const waiting = profile && date >= today ? gpHoldSay(profile) : null
+  const startEmpty = () => waiting ? setPlanStop(waiting) : begin(newOwnWorkout(date, isToday ? 'live' : 'after', nowIso()))
   // A SAVED WORKOUT STARTED: its sets numbered after the day's. Today the session's own logs say what is taken; a past
   // day is read first (a failed read numbers from the workout alone, and the log's write renumbers within itself).
   const startPlan = async (p: OwnPlan) => {
@@ -198,13 +201,14 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
           aria-disabled={tourShows || undefined} style={tourShows ? { pointerEvents: 'none' } : undefined}
           onClickCapture={tourShows ? e => { e.preventDefault(); e.stopPropagation() } : undefined}
           onKeyDownCapture={tourShows ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation() } } : undefined}>
+          {waiting && <p className="mb-3 text-[0.8125rem]" data-testid="own-gp-hold">{waiting}</p>}
           <p className="ds-label-compact mb-2">{ahead ? 'Put one of your workouts on this day' : 'Which workout?'}</p>
           {/* CARDIO FIRST: pick one, press Start. Today only (a recording is now), and never over one already open. */}
           {isToday && !recording && (
             <div className="mb-3" data-testid="own-choose-cardio">
               <p className="mb-1.5 text-[0.75rem] text-muted-foreground">Cardio · timed, with your heart rate, and your steps when it’s on foot</p>
               <div role="radiogroup" aria-label="Cardio workout" className="flex flex-wrap gap-1.5">
-                {[...cardioKindsFor(equipmentAccess), { label: 'Something else', activity: 'other' }].map(k => {
+                {[...cardioKindsFor(equipmentAccess), { label: 'Something else', activity: 'other' }].filter(k => !waiting || isWalkName(k.activity)).map(k => {
                   const on = cardioPick === k.activity
                   return (
                     <button key={k.activity} type="button" role="radio" aria-checked={on} data-cardio-kind={k.activity} onClick={() => setCardioPick(on ? null : k.activity)}
@@ -320,14 +324,16 @@ export function OwnWorkoutNow({ profileId, today, weekNumber, planHasSession, eq
 }) {
   const session = useActiveSession()
   const instead = useOwnInstead(profileId, today, swappedFor)
+  const held = !!profile && !!gpHoldSay(profile)
   const [now, setNow] = useState<OwnWorkout[]>([])
   const [open, setOpen] = useState<OwnWorkout | null>(null)
   useEffect(() => {
     if (!profileId) return
-    const read = () => setNow(ownWorkoutsOn(profileId, today).filter(w => isOwnWorkoutNow(w, today)))
+    // (Waiting for a GP, one left open asks for no more sets here; what he saved in it is in his history.)
+    const read = () => setNow(held ? [] : ownWorkoutsOn(profileId, today).filter(w => isOwnWorkoutNow(w, today)))
     read()
     return subscribeOwnWorkouts(read)
-  }, [profileId, today])
+  }, [profileId, today, held])
   // ITS REST GOES WITH IT (22 Dec 2026: the bar ran on after Finish, on every tab): finished here or on the watch, removed,
   // or closed with nothing saved.
   const { restLabel, dismissRest } = useActiveSession()

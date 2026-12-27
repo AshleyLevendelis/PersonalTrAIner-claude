@@ -71,7 +71,10 @@ const ASKS: Record<SlotKey, Asks> = {
   // ("at a gym, at home, or a bit of both?", "where are you planning to train?") and the buttons stopped coming.
   equipment: /equipment|\bkit\b|where (do|will|would|are) you (be |going to |planning (to|on) )*(train|training|work ?out|do(ing)? (your )?(workouts?|training|sessions))|access to|gym or (at )?home|home or (the |a )?gym|be at a gym\b|train(ing)? at a gym\b|gym member|\bgym\b.{0,40}\bhome\b|\bhome\b.{0,40}\bgym\b|what (have|do) you (got|have) to (train|work) with/i,
   startPreference: /where (do|would) you (want|like) to start|ease in|straight in|kick things off/i,
-  injuries: /injur|niggle|bother|\bache|\bpain|\bhurts?\b|work(ing)? around|play(s|ing)? up|dodgy|doctor|\bGP\b|health condition/i,
+  // (Chest pain, dizziness and breathlessness are the health screen's, below.)
+  injuries: [/injur|niggle|bother|\bache|\bpain|\bhurts?\b|work(ing)? around|play(s|ing)? up|dodgy|doctor|\bGP\b|health condition/i, /chest pain|dizz|faint|out of breath|short of breath|quick check before/i],
+  healthSymptoms: /quick check before|chest pain|dizz|faint(ing|ed)?\b|out of breath|short of breath/i,
+  currentTraining: /training right now|training at the moment|(currently|already) (training|exercising|working out)|how often (are|do) you (train|exercis|work)/i,
   knowsWorkingLifts: /know (your|what you).{0,40}(numbers|lifts|weights|squat|bench|dead)|working (lifts|weights)|your numbers/i,
   knownSquatKg: /squat|working weights?/i,
   knownBenchKg: /bench/i,

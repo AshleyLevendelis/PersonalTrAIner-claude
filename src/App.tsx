@@ -5,7 +5,7 @@ import { INJURIES_NOT_READ } from '@/lib/injuries-known'
 import { HEALTH_NOT_READ } from '@/lib/health-conditions'
 import { waitsForGp, clearancePatch, startsLower } from '@/lib/gp-hold'
 import { planUnderGpHold, setsLoggedToday, walksOnly } from '@/lib/gp-walks'
-import { healthScreenFrom, saveHealthScreen, sendPendingHealthScreen, keepHealthScreen, setGpClearHandler, HEALTH_SCREEN_COLUMNS, HEALTH_SCREEN_NOT_SAVED } from '@/lib/gp-hold-store'
+import { healthScreenFrom, saveHealthScreen, sendPendingHealthScreen, keepHealthScreen, setGpClearHandler, noteGpHold, HEALTH_SCREEN_COLUMNS, HEALTH_SCREEN_NOT_SAVED } from '@/lib/gp-hold-store'
 import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen, forShownProfile, isShown } from '@/lib/rebuild-guards'
 import { startupStep } from '@/lib/startup-step'
 import { likeClash } from '@/lib/named-food-clash'
@@ -3547,7 +3547,7 @@ function App() {
     if (offer) setPlanInvalidation(offer)
     return null
   }
-  if (profile?.id) setGpClearHandler(profile.id, handleGpClear)
+  if (profile?.id) { setGpClearHandler(profile.id, handleGpClear); noteGpHold(profile.id, waitsForGp(profile)) }
   /** Every change that may rebuild the plan comes through here: automatic ones run, the rest are offered. */
   const handlePlanInvalidated = (inv: PlanInvalidation) => {
     // A SYMPTOM WAS TICKED: walks at once, through the one rebuild road, with no question and nothing to undo while the tick

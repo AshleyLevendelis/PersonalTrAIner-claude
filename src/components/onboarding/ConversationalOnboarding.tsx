@@ -7,7 +7,9 @@ import { MessageCircle, Send, Check, AlertTriangle, Mic } from 'lucide-react'
 import { splitQuestion } from '@/lib/onboarding-question'
 import { useViewportInset } from '@/hooks/useViewportInset'
 import { keepsComposerFocus, refocusComposer } from '@/lib/composer-focus'
+import { describeActivity } from '@/lib/concurrent-activity'
 import { SlotChipsCard } from './SlotChipsCard'
+import { HealthScreenCard, type HealthScreenAnswer } from './HealthScreenCard'
 import { SlotNumericCard } from './SlotNumericCard'
 import {
   ONBOARDING_SLOTS,
@@ -19,6 +21,8 @@ import {
   isSlotRequired,
   isSlotApplicable,
   canDeclineSlot,
+  CARD_ONLY_SLOTS,
+  isHealthScreenSlot,
   NEVER_BLOCKING_SLOTS,
   APP_ONLY_SLOTS, namesActivityLevel,
   assembleProfile,
@@ -1055,6 +1059,11 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
         // Only the app fills these, from her own words (APP_ONLY_SLOTS): a
         // sport's days are never taken from the model.
         if (APP_ONLY_SLOTS.includes(key)) continue
+        // THE HEALTH SCREEN IS ANSWERED ON ITS CARD, by his own taps (gp-hold.ts): the coach naming an answer shows the card.
+        if (CARD_ONLY_SLOTS.includes(key)) {
+          if (!ws.confirmed.has('healthSymptoms') || !ws.confirmed.has('currentTraining')) presentRequests.push('healthSymptoms')
+          continue
+        }
         // Daily activity only from his own words naming a level; otherwise the four choices are shown (namesActivityLevel).
         if (key === 'activityLevel' && !namesActivityLevel(userText)) {
           if (!presentRequests.includes('activityLevel')) presentRequests.push('activityLevel')
@@ -1920,6 +1929,22 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
     void sendMessage(label, ws)
   }
 
+  /** The health screen's Next: its answers together, one turn. */
+  const handleResolveHealth = (a: HealthScreenAnswer) => {
+    const ws = makeWorkingState()
+    if (!applySlot(ws, 'healthSymptoms', a.symptoms, values, false) || !applySlot(ws, 'currentTraining', a.training, values, false)) return
+    const known = parseSportsSlot(values.otherSports) ?? []
+    const rest = known.slice(1)
+    if (a.sport || a.sportCleared) {
+      const sports = a.sport ? mergeSports(rest, [a.sport]) : rest
+      applySlot(ws, 'otherSports', sports.length > 0 ? formatSportsSlot(sports) : '', values, false)
+    }
+    ws.resolveCards.add('healthSymptoms')
+    const said = [displaySlotValue(getSlotDef('healthSymptoms')!, ws.values), displaySlotValue(getSlotDef('currentTraining')!, ws.values), ...(a.sport ? [describeActivity(a.sport)] : [])].join(' · ')
+    if (settleEdit(ws, said)) return
+    void sendMessage(said, ws)
+  }
+
   const handleResolveMulti = (key: SlotKey, companion?: { key: SlotKey; value: string }) => {
     const def = getSlotDef(key)
     if (!def) return
@@ -2472,10 +2497,11 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
                   // opens with a sentence or two ("Nice — four days works.")
                   // before it; those read as the lead-in, small, and only the
                   // question itself is set large.
-                  const [lead, ask, after] = splitQuestion(msg.content)
+                  // (The health screen's headline is the app's own title, whoever asked and however.)
+                  const [lead, ask, after] = isHealthScreenSlot(cardOnScreen) ? ['', getSlotDef('healthSymptoms')!.question, ''] : splitQuestion(msg.content)
                   // WHY I'M ASKING, and the line between the halves (his "build it", 22 Nov 2026): only on the question
                   // on screen, so the transcript above stays a conversation.
-                  const askedKey = (msg.slotCard ?? msg.asksSlot) as SlotKey | undefined
+                  const askedKey = (isHealthScreenSlot(cardOnScreen) ? 'healthSymptoms' : msg.slotCard ?? msg.asksSlot) as SlotKey | undefined
                   const why = askedKey ? whyFor(askedKey, values, confirmed) : null
                   const firstFood = !!askedKey && FOOD_SLOTS.includes(askedKey) && !FOOD_SLOTS.some(k => confirmed.has(k))
                   // ONE CONTAINER for both halves: the card under it belongs to
@@ -2510,7 +2536,10 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
                     onResolve={handleResolveNumeric}
                   />
                 )}
-                {msg.slotCard && !msg.slotCardSuperseded && cardDrawn(i) && (
+                {isHealthScreenSlot(msg.slotCard) && !msg.slotCardSuperseded && !msg.slotCardResolved && cardDrawn(i) && (
+                  <HealthScreenCard symptoms={values.healthSymptoms ?? []} training={values.currentTraining ?? null} sport={(parseSportsSlot(values.otherSports) ?? [])[0] ?? null} busy={busy} onDone={handleResolveHealth} />
+                )}
+                {msg.slotCard && !isHealthScreenSlot(msg.slotCard) && !msg.slotCardSuperseded && cardDrawn(i) && (
                   <SlotChipsCard
                     slotKey={msg.slotCard}
                     values={values}

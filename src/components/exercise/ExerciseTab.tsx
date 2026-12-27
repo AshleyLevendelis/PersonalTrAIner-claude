@@ -1,3 +1,5 @@
+import { GpHoldCard } from '@/components/GpHold'
+import { waitsForGp } from '@/lib/gp-hold'
 import { FailedCardioNotice } from '@/components/exercise/FailedCardioNotice'
 import { forWeek } from '@/lib/edit-week'
 import { banLoses } from '@/lib/screen-ban'
@@ -494,6 +496,7 @@ export function ExerciseTab({
           {/* A cardio log that failed to sync used to be invisible and
               unrecoverable — the store's retry/discard functions had no caller. */}
           <FailedCardioNotice />
+          {profile && <GpHoldCard profile={profile} profileId={profileId} />}
           {/* A temporary change to the plan says so here for as long as it runs,
               with the way to end it (M25). The same component as Profile's. */}
           <ActiveAdaptationLines
@@ -512,7 +515,7 @@ export function ExerciseTab({
             </Suspense>
           )}
           {/* SMARTER BLOCKS (his 15 Dec 2026 "Offer, one tap"): what the app saw and the one change, never applied unasked. */}
-          {smartBlocks && (
+          {smartBlocks && !(profile && waitsForGp(profile)) && (
             <Suspense fallback={null}>
               <SmartBlockOffer smartBlocks={smartBlocks} mesocycle={mesocycle} />
             </Suspense>
@@ -522,7 +525,7 @@ export function ExerciseTab({
               <ReforecastLine line={reforecastLine} onUndo={onReforecastUndo} />
             </Suspense>
           )}
-          {planUpdate && (planUpdate.outdated || planUpdate.canUndo()) && (
+          {planUpdate && !(profile && waitsForGp(profile)) && (planUpdate.outdated || planUpdate.canUndo()) && (
             <Suspense fallback={null}>
               <PlanUpdateLine planUpdate={planUpdate} mesocycle={mesocycle} profileId={profileId} />
             </Suspense>

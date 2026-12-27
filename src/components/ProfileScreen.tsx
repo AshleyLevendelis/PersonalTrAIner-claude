@@ -10,6 +10,9 @@
 // not retire — see that file's original doc comment for why).
 // ---------------------------------------------------------------------------
 
+import { HealthScreenSection } from '@/components/profile/HealthScreenSection'
+import { symptomsInWords, currentTrainingInWords, waitsForGp } from '@/lib/gp-hold'
+import { saveHealthScreen, keepHealthScreen, HEALTH_SCREEN_NOT_SAVED, type HealthScreenPatch } from '@/lib/gp-hold-store'
 import { PlanUpdateLine } from '@/components/exercise/PlanUpdateLine'
 import type { PlanUpdateController } from '@/lib/plan-version'
 import { WATER_UNITS, WATER_UNIT_LABEL, quickWaterChips } from '@/lib/water-units'
@@ -1269,6 +1272,26 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
     })
   }
 
+  /**
+   * THE HEALTH SCREEN'S ANSWERS (gp-hold.ts). The plan follows a tick from the tap, saved or not: one that could not be saved
+   * is kept on the phone and said. Anything else that is refused goes back, as every field does.
+   */
+  const saveHealthAnswers = (patch: HealthScreenPatch) => {
+    if (!profileId) return
+    const before = profile, invalidation = detectPlanInvalidation(before, patch)
+    const holds = waitsForGp({ ...before, ...patch }) && 'health_symptoms' in patch
+    onProfileChanged(patch)
+    saveHealthScreen(profileId, patch).then(how => {
+      if (how === 'kept') setSaveError(HEALTH_SCREEN_NOT_SAVED)
+      if (invalidation) onPlanInvalidated?.(invalidation)
+    }).catch(err => {
+      console.error('Saving the health answers failed', err)
+      if (holds) { keepHealthScreen(profileId, patch); setSaveError(HEALTH_SCREEN_NOT_SAVED); if (invalidation) onPlanInvalidated?.(invalidation); return }
+      onProfileChanged(Object.fromEntries(Object.keys(patch).map(k => [k, before[k as keyof UserProfile]])) as Partial<UserProfile>)
+      setSaveError("Couldn't save that change — it's been reverted. Check your connection and try again.")
+    })
+  }
+
   // "Fat loss · 4 days/week · Home gym" — read off the profile, never stored.
   // Every part is dropped rather than guessed at when its field is unset, so
   // an activity-format profile (no equipment tier) shows two facts, not a
@@ -1775,6 +1798,7 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
             )}
           </div>
         </div>
+        <HealthScreenSection profile={profile} today={getLocalDateString(getAppNow(profileId))} onSave={saveHealthAnswers} />
         {/* WHAT A DOCTOR HAS SAID TO WATCH (his ruling 14 Nov 2026, "Fold into injuries"; health-conditions.ts): the same
             five taps as setup's injuries card, kept apart from the joints above. A change offers the rebuild. */}
         <div className="space-y-2 pt-3" data-testid="profile-health-conditions">
@@ -2534,6 +2558,8 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
               <SheetRow label="Goal" value={[GOAL_OPTIONS.find(o => o.value === profile.fitness_goal)?.label, goalKg != null ? `${goalKg} kg` : null].filter(Boolean).join(' → ') || 'Not set'} onOpen={() => setSheet('goal')} />
               <SheetRow label="Daily activity" value={[ACTIVITY_OPTIONS.find(o => o.value === profile.activity_level)?.label, `${(profile.daily_step_target ?? derivedStepsTargetFor(profile.activity_level)).toLocaleString()} steps`].filter(Boolean).join(' · ')} onOpen={() => setSheet('activity')} />
               <SheetRow label="Injuries & health" value={listOrNone([...activeChangeLines(activeAdaptations ?? [], 'injury', getAppNow(profileId)), ...injuryCodes.map(code => INJURY_OPTIONS.find(o => o.value === code)?.label ?? code), ...unrecognisedInjuries, ...HEALTH_CONDITION_OPTIONS.filter(o => healthConditionsOf(profile).includes(o.value)).map(o => o.label)], 'None')} onOpen={() => setSheet('injuries')} />
+              <SheetRow label="Health check" value={symptomsInWords(profile)} onOpen={() => setSheet('injuries')} />
+              <SheetRow label="Training now" value={currentTrainingInWords(profile.current_training)} onOpen={() => setSheet('injuries')} />
             </ProfileGroup>
 
             <ProfileGroup label="Training">

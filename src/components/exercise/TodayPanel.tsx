@@ -1,3 +1,4 @@
+import { waitsForGp } from '@/lib/gp-hold'
 import { classDayLiftLine } from '@/lib/hard-days'
 import { forWeek } from '@/lib/edit-week'
 import { latePregnancyHold } from '@/lib/late-pregnancy-hold'
@@ -1890,8 +1891,10 @@ export function TodayPanel({
   const [ownSeen, setOwnSeen] = useState(0)
   useEffect(() => { const a = subscribeOwnWorkouts(() => setOwnSeen(n => n + 1)); const b = subscribeOwnPlans(() => setOwnSeen(n => n + 1)); return () => { a(); b() } }, [])
   void ownSeen
-  const watchOwnPlans = isPhoneApp() && profileId ? ownPlans(profileId) : []
-  const watchOwn = ownMod && isPhoneApp() && profileId && !peekDay
+  // (Waiting for a GP, none of his own workouts go to the watch: the plan's walk does.)
+  const ownHeld = !!profile && waitsForGp(profile)
+  const watchOwnPlans = isPhoneApp() && profileId && !ownHeld ? ownPlans(profileId) : []
+  const watchOwn = ownMod && isPhoneApp() && profileId && !peekDay && !ownHeld
     ? ownMod.watchOwnToday({ today, planShown: planOnWatchToday && !!workout && (workout.exercises.length > 0 || !!workout.plannedActivity) && !isMovedAway, workouts: loadOwnWorkouts(profileId), plans: watchOwnPlans })
     : null
   watchOwnInsteadRef.current = watchOwn?.mode === 'instead'

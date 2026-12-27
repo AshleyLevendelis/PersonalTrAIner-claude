@@ -12,6 +12,7 @@
 // guard against double-execution, that's the claim's job.
 // ---------------------------------------------------------------------------
 
+import { gpHoldSay, isWalkName } from './gp-hold'
 import { lighterTypesDay } from './training-format'
 import { isWorkoutType } from './enjoyed-training'
 import { plansWithinHardDayBudget } from './hard-days'
@@ -1760,6 +1761,9 @@ export async function executeCardioSession(
   }
   // EVERY SESSION OF THE TAP (one, or the conditioning week's several), each on its own free day.
   const all = [payload, ...(payload.also ?? []).map(a => ({ ...payload, ...a, also: undefined }))]
+  // WAITING FOR A GP (gp-hold.ts): an easy walk goes on, nothing else does.
+  const waiting = gpHoldSay(profile)
+  if (waiting && !all.every(a => isWalkName(a.activity) && (a.targetRpe ?? 3) <= 3)) return { mesocycle, preImage, receipt: { landed, failed: [{ op: 'add', error: waiting }] } }
   // THE SAME ANSWER THE SAVER USES, asked rather than re-derived (test:silent-writes §6).
   const touched = new Set(weeksTouchedByScope(mesocycle, payload.weekNumber, payload.scope).map(w => w.week_number))
   let next = mesocycle
