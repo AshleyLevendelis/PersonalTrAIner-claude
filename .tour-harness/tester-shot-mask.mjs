@@ -55,9 +55,9 @@ const openProfile = async () => {
 const closeProfile = async () => { await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await wait(500) }
 // The same capture with one mark taken off (and put back), so a blank reading cannot be an empty region.
 const unmasked = async (sel, attr, selectors) => {
-  await ev(`(() => { const e = document.querySelector('${sel}'); if (e) { e.dataset.__was = '1'; e.removeAttribute('${attr}') } })()`)
+  await ev(`(() => { const e = document.querySelector('${sel}'); if (e) { e.dataset.__was = '1'; '${attr}'.split(' ').forEach(a => e.removeAttribute(a)) } })()`)
   const out = await stats(`await ${CAPTURE}`, selectors)
-  await ev(`(() => { const e = document.querySelector('[data-__was]'); if (e) { e.setAttribute('${attr}', ''); delete e.dataset.__was } })()`)
+  await ev(`(() => { const e = document.querySelector('[data-__was]'); if (e) { '${attr}'.split(' ').forEach(a => e.setAttribute(a, '')); delete e.dataset.__was } })()`)
   return out
 }
 
@@ -90,7 +90,7 @@ await wait(500)
 const kneeOn = await ev(`/knee/i.test(document.querySelector('[data-profile-sheet="injuries"]')?.innerText ?? '')`)
 check('A3. the Injuries & health sheet is open with the knee in it', kneeOn === true)
 const a4 = await stats(`await ${CAPTURE}`, ['[data-profile-sheet="injuries"]'])
-const a4u = await unmasked('[data-profile-sheet="injuries"]', 'data-tester-private', ['[data-profile-sheet="injuries"]'])
+const a4u = await unmasked('[data-profile-sheet="injuries"]', 'data-tester-private data-no-log', ['[data-profile-sheet="injuries"]'])
 check(`A4. the injuries sheet comes out blank (spread ${a4?.[0]?.sd}, under ${BLANK})`, a4?.[0]?.sd < BLANK, a4)
 check(`A5. ...and with the private mark off, it shows (spread ${a4u?.[0]?.sd}, over ${TEXT})`, a4u?.[0]?.sd > TEXT, a4u)
 await shoot('shot-mask-1-injuries')
