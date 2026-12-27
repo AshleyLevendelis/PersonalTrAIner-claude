@@ -95,22 +95,26 @@ async function main() {
   console.log('\n2. The start (App.tsx)')
   const app = read('src/App.tsx')
   for (const [name, init] of [
-    ['memoryFacts', 'boot?.facts'], ['storedProfile', 'boot?.profile'], ['macros', 'boot?.macros'], ['latestWeightKg', 'boot?.latestWeightKg'],
+    ['memoryFacts', 'boot?.facts'], ['macros', 'boot?.macros'], ['latestWeightKg', 'boot?.latestWeightKg'],
     ['targetWeightAnchorKg', 'boot?.targetWeightAnchorKg'], ['exercisePlan', 'boot?.exercisePlan'], ['mesocycle', 'boot?.mesocycle'],
     ['mesocycleCreatedAt', 'boot?.mesocycleCreatedAt'], ['storedMealPools', 'boot?.pools'], ['exerciseExclusions', 'boot?.exclusions'],
   ] as const) {
     check(`${name} starts from the kept copy`, new RegExp(`const \\[(?:${name}|stored${name[0].toUpperCase()}${name.slice(1)}), set\\w+\\] = useState<[^\\n]*>\\(\\(\\) => ${init.replace(/[.?]/g, m => `\\${m}`)} \\?\\?`).test(app))
   }
+  // THE PROFILE'S KEPT COPY IS WRAPPED (27 Dec 2026: a health answer still on this phone is laid over it), so the object it starts
+  // from is the one the refresh must compare with. Compared with boot.profile, the server's profile was never taken at all.
+  check('storedProfile starts from the kept copy, by one object', /const \[bootProfile\] = useState\(\(\) => \(boot\?\.profile \? healthOnOpening\(boot\.profile\) : null\)\)/.test(app) && /const \[storedProfile, setProfile\] = useState<UserProfile \| null>\(bootProfile\)/.test(app))
   check('...read once, before any of them, for the stored profile id', /const \[boot\] = useState<BootSnapshot \| null>\(\(\) => \{\s*try \{ return readBootSnapshot\(localStorage\.getItem\(STORAGE_KEY\)\) \}/.test(app)
     && app.indexOf('const [boot]') < app.indexOf('const [memoryFacts'))
   check('with a copy there is no loading screen to begin with', /const \[isRestoring, setIsRestoring\] = useState\(\(\) => !boot\)/.test(app))
   check('with no copy, every server answer goes in (stillAsKept answers yes)', /const stillAsKept = <T,>\(cur: T, kept: T \| undefined\): boolean => !boot \|\| Object\.is\(cur, kept\)/.test(app))
   const settersAt = app.indexOf('const keptMeso = boot?.mesocycle')
   const setters = settersAt < 0 ? '' : app.slice(settersAt, app.indexOf('setIsRestoring(false)', settersAt))
-  for (const [setter, kept] of [['setMemoryFacts', 'facts'], ['setProfile', 'profile'], ['setLatestWeightKg', 'latestWeightKg'], ['setTargetWeightAnchorKg', 'targetWeightAnchorKg'],
+  for (const [setter, kept] of [['setMemoryFacts', 'facts'], ['setLatestWeightKg', 'latestWeightKg'], ['setTargetWeightAnchorKg', 'targetWeightAnchorKg'],
     ['setMacros', 'macros'], ['setMealPools', 'pools'], ['setExercisePlan', 'exercisePlan'], ['setMesocycle', 'mesocycle']] as const) {
     check(`the refresh swaps ${kept} in only where the screen still shows the copy`, new RegExp(`${setter}\\(cur => \\(stillAsKept\\(cur, boot\\?\\.${kept}\\) \\?`).test(setters))
   }
+  check('the refresh swaps the profile in where the screen still shows that same object', /setProfile\(cur => \(stillAsKept<[^>]*>\(cur, bootProfile\) \? savedProfile/.test(setters))
   check('...and the plan\'s start date too', /setMesocycleCreatedAt\(cur => \(stillAsKept\(cur, boot\?\.mesocycleCreatedAt\) \?/.test(app))
   check('a plan that comes back EMPTY while the copy had one leaves the copy', /const freshMesoMissing = restoredMesocycle\.length === 0 && keptMeso\.length > 0/.test(setters) && /if \(!freshMesoMissing\) \{\s*setExercisePlan/.test(setters))
   check('meals that could not be read leave the copy\'s meals', /if \(!\(restoredPools\.failed && boot\)\) setMealPools/.test(setters))
@@ -129,7 +133,7 @@ async function main() {
       awaitProfile !== -1 && all.every(n => at(n) !== -1 && at(n) < awaitProfile), all.map(at).concat(awaitProfile))
     check('...and nothing later in the start asks them again', !/await getLatestWeightKg\(/.test(app) && !/await getEffectiveTargetWeightKg\(/.test(app) && (app.match(/readPools\(ownedId\)/g) ?? []).length === 1)
   }
-  check('the copy is kept again after the start settles and after anything it holds changes', /if \(isRestoring \|\| !storedProfile\?\.id\) return\s*const t = setTimeout\(\(\) => \{\s*saveBootSnapshot\(\{/.test(app))
+  check('the copy is kept again after the start settles and after anything it holds changes', /if \(isRestoring \|\| !storedProfile\?\.id\) return[\s\S]{0,700}?const keep = \(\) => \{\s*saveBootSnapshot\(\{[\s\S]{0,500}?if \(wait === 0\) \{ keep\(\); return \}\s*const t = setTimeout\(keep, wait\)/.test(app))
 
   console.log('\n3. Home')
   const dash = read('src/components/Dashboard.tsx')
