@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url'
 import { BIG_MUSCLES, directMuscles, liftingDayCount, muscleShare, volumeBand, volumeExcess, volumeGaps, weekLedger, type VolumeBand } from '../src/lib/weekly-volume'
 import { settleBlockVolume, type VolumeRules } from '../src/lib/block-volume'
 import { EXERCISE_DATABASE, getExerciseEntry, getVolumeRole } from '../src/lib/exercise-db'
-import { beginnerWorkingSets, getConstrainedPool, getRoleSetCeiling, getRoleSetFloor, getSplitForDays, sessionSetCap, legDayHolds } from '../src/lib/exercise-plan'
+import { compare } from './nobody-worse/compare'
+import { describeEditImpact } from '../src/lib/session-balance-cost'
+import { scorePlan } from '../src/lib/quality-score'
+import { beginnerWorkingSets, settleRebuiltVolume, getConstrainedPool, getRoleSetCeiling, getRoleSetFloor, getSplitForDays, sessionSetCap, legDayHolds } from '../src/lib/exercise-plan'
 import { estimateRequiredDaySeconds, getSessionMaximumSeconds } from '../src/lib/session-duration'
 import { effectiveRecoveryCapacity } from '../src/lib/concurrent-activity'
 import { recountWeekSetsHeld } from '../src/lib/late-pregnancy-hold'
@@ -124,6 +127,34 @@ void (async () => {
   const plan = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/lib/exercise-plan.ts'), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')
   const at = plan.indexOf('settleWeeksVolume(mine'), end = plan.indexOf('return weeks', at)
   check('nothing after the owner adds a set', at > 0 && end > at && !/sets \+= |sets\+\+|enforceWeeklyPatternBalance\(/.test(plan.slice(at, end)))
+
+  console.log('\n7. The aim, the merge, and the roads that change a plan (27 Dec 2026)')
+  { const W = block(() => [day('Mon', [row('Romanian Deadlifts', 4), row('Dumbbell Floor Press', 2, { suggested_load_kg: 20 }), row('Incline Push-Ups', 2), row('Dumbbell Rows', 4), row('Barbell Squats', 4)])])
+    settleBlockVolume(W, rules({ band: band({ ...none, aim: 0 }) })); check('two pairs of one press are the loaded one at four', setsOf(W[0], 'Mon', 'Dumbbell Floor Press') === 4 && !has(W, 'Mon', 'Incline Push-Ups'), W[0].days[0].exercises.map((e: any) => e.name + e.sets)) }
+  { const make = () => block(() => [day('Mon', [row('Barbell Squats', 4), row('Dumbbell Shoulder Press', 3), row('Dumbbell Rows', 3)]), day('Thu', [row('Barbell Bench Press', 4), row('Lat Pulldown', 4), row('Dumbbell Rows', 3)])]), b = band({ floor: only(3, 'shoulders'), aim: 6 })
+    const W = make(); settleBlockVolume(W, rules({ band: b, maxSeconds: 1e9 })); const L = make(); settleBlockVolume(L, rules({ band: b, maxSeconds: 1e9, neverGrow: true }))
+    check('a muscle under its aim takes a set from the clock, and never on low recovery', setsOf(W[0], 'Mon', 'Dumbbell Shoulder Press') === 4 && setsOf(L[0], 'Mon', 'Dumbbell Shoulder Press') === 3, [setsOf(W[0], 'Mon', 'Dumbbell Shoulder Press'), setsOf(L[0], 'Mon', 'Dumbbell Shoulder Press')])
+    const H = make(); for (const w of H) w.days[0].exercises[1].sets_by_person = true; settleBlockVolume(H, rules({ band: b, maxSeconds: 1e9 })); check('sets he chose himself are left as they are', H.every(w => setsOf(w, 'Mon', 'Dumbbell Shoulder Press') === 3)) }
+  { const over = () => block(() => [day('Mon', [row('Barbell Bench Press', 4), row('Dumbbell Bench Press', 4), row('Chest Press Machine', 4), row('Pec Deck Machine', 4), row('Cable Crossover', 4), row('Dumbbell Rows', 4), row('Lat Pulldown', 4)]), day('Thu', [row('Incline Barbell Bench Press', 4), row('Dumbbell Bench Press', 4), row('Barbell Rows', 4), row('Lat Pulldown', 4)])]) as any[]
+    const who = { ...volumePerson(3).profile, injuries: [], training_experience: 'intermediate', recovery_capacity: 'high', concurrent_activities: [], health_conditions: [], pregnant: false, equipment_access: 'full_gym', start_preference: 'train', session_duration_preference: '90+' }
+    const was = over(), sum = weekLedger(was[0].days).chest, out = settleRebuiltVolume(was, who as any, [], { fromWeek: 2, mayWrite: (_n, d) => d === 'Mon' })
+    check(`a rebuilt block ends inside the band, sets only (chest ${sum} > ${weekLedger(out[1].days).chest})`, sum > 20 && weekLedger(out[1].days).chest < sum && out[1].days[0].exercises.length === was[1].days[0].exercises.length)
+    check('...and a week behind him and a day it may not write come back as the very objects they were', out[0] === was[0] && out[1].days[1] === was[1].days[1])
+    const b4 = { ...was[0], days: [day('Mon', [row('Barbell Bench Press', 4), row('Dumbbell Rows', 4), row('Lat Pulldown', 2)])] }, after = { ...b4, days: [day('Mon', [row('Barbell Bench Press', 4), row('Dumbbell Rows', 3)])] }
+    check('the card says when an edit takes a muscle under four sets', describeEditImpact(b4 as any, { ...b4, days: [day('Mon', [row('Barbell Bench Press', 3), row('Dumbbell Rows', 4)])] } as any, 'Mon').cost === 'That takes your chest to 3 sets this week. The plan aims for 4 or more.' && describeEditImpact(b4 as any, b4 as any, 'Mon').cost === null, [describeEditImpact(b4 as any, after as any, 'Mon').cost, describeEditImpact(b4 as any, { ...b4, days: [day('Mon', [row('Barbell Bench Press', 3), row('Dumbbell Rows', 4)])] } as any, 'Mon').cost])
+    const score = (d: any[]) => scorePlan(who as any, block(() => d) as any, 'v', { skipComparisons: true }).dimensions.selection
+    const hi = score(over()[0].days), lo = score([day('Mon', [row('Barbell Bench Press', 4), row('Dumbbell Rows', 4)])]), says = (r: any, k: string) => r.deductions.some((x: any) => x.rule === k)
+    check('the scorer names a muscle over its ceiling and one under its floor, with a rate', says(hi, 'muscle_over_ceiling') && says(lo, 'muscle_under_floor') && !says(lo, 'muscle_over_ceiling') && hi.volume!.over === 3 && lo.volume!.muscleWeeks === 18, [hi.volume, lo.volume])
+    check('...and never blames low recovery for a small week', !says(scorePlan({ ...who, recovery_capacity: 'low' } as any, block(() => [day('Mon', [row('Barbell Bench Press', 4), row('Dumbbell Rows', 4)])]) as any, 'v', { skipComparisons: true }).dimensions.selection, 'muscle_under_floor')) }
+
+  console.log('\n8. What test:nobody-worse reads as a loss (the lead\'s readings, 26 Dec 2026)')
+  { const m = { sets: 60, cardio: 0, days: 4, thinnest: 14, h_chest: 8, h_back: 10, h_quads: 10, h_hams: 6, h_glutes: 9, h_shoulders: 8, h_triceps: 10, h_biceps: 9, m_back: 10, m_quads: 10, p_row: 6, b4_legs: 100, r4_legs: 100, 'k4_legs|Barbell Squats': 100, over: 0, idle: 0, fell: 0, stuck: 0 } as any
+    const lim = { ceiling: 20, keep: 8, floor: 4, aim: 6 }, said = (now: any, o: any = {}) => compare(m, { ...m, ...now }, { ...lim, ...o }).map(f => f.figure).join()
+    check('an arms-only fall is no loss while each arm muscle holds three', said({ h_triceps: 5 }) === '' && said({ h_triceps: 2.9 }) === 'h_triceps', [said({ h_triceps: 5 }), said({ h_triceps: 2.9 })])
+    check('...and is one where the back fell too', said({ h_triceps: 5, m_back: 6, h_back: 6 }).includes('h_triceps') && said({ h_triceps: 5, m_back: 6, h_back: 6 }).includes('m_back'))
+    check('a new lift at its own estimate is no loss; the same lift lighter is, and so is a heavy lift gone with nothing new', said({ b4_legs: 60, 'k4_legs|Leg Press': 60 }) === '', said({ b4_legs: 60, 'k4_legs|Leg Press': 60 }))
+    check('...the same lift lighter is named beside a new one', said({ b4_legs: 60, 'k4_legs|Barbell Squats': 60, 'k4_legs|Leg Press': 60 }) === 'end_legs' && said({ b4_legs: 60, 'k4_legs|Barbell Squats': 60 }) === 'end_legs')
+    check('a low-recovery week may be smaller while every big muscle is fed, and not where one is short', said({ sets: 48 }, { low: true }) === '' && said({ sets: 48 }) === 'sets' && said({ sets: 48, h_hams: 3 }, { low: true }) === 'sets', [said({ sets: 48 }, { low: true }), said({ sets: 48 }), said({ sets: 48, h_hams: 3 }, { low: true })]) }
   console.log(`\nweekly-volume: ${ran} checks ran, ${failures} failed`)
   process.exit(failures > 0 ? 1 : 0)
 })()

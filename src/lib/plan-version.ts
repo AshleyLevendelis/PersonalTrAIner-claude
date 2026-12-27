@@ -33,9 +33,10 @@ import { planDayDate } from './plan-guard'
  * in every week, hard cardio in loading weeks only, seven chosen days as six. Not a SAFETY_FIX_VERSIONS version: those carry
  * a weight on the same exercise, and this one changes which exercises. 9 (26 Dec 2026, the coaches' re-mark): first weights for hack
  * and belt squats and good mornings, a sore back's trunk work, dips, belts, the overhead press for someone under the bar, and
- * the pregnancy holds. An offer too, for the same reason.
+ * the pregnancy holds. An offer too, for the same reason. 10 (27 Dec 2026, wave 2): every big muscle's week inside its band of
+ * sets, two full-body days for a two-day week, exercises at three sets. An ordinary offer, never a safety fix.
  */
-export const PLAN_ENGINE_VERSION = 9
+export const PLAN_ENGINE_VERSION = 10
 
 /**
  * SAFETY FIXES (his ruling 21 Dec 2026, "Apply safety fixes silently", over offer-only and over always-apply). A version

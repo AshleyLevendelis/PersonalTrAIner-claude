@@ -52,6 +52,9 @@ export const APP_DECISIONS: AppDecision[] = [
   { area: 'Warm-up', anchor: { file: 'src/lib/warmup.ts', token: 'shortenRampsToFit' }, also: ['short session', '20 minutes', '30 minutes', 'warmup'],
     rule: 'In a 20-30 minute session the first lift\'s build-up drops its empty-bar set and anything above 85%, and each later lift gets one build-up set at about 70%.',
     why: 'A short session still needs to feel the weight before working, but a long ramp would eat the time meant for the work.' },
+  { area: 'Sets', anchor: { file: 'src/lib/weekly-volume.ts', token: 'export function volumeBand' }, also: ['volume', 'how many sets', 'chest sets', 'back sets', 'fewer sets', 'more sets', 'muscle'],
+    rule: 'Each big muscle is counted over the week: a set counts one for the muscle it trains first and half for the others. The plan keeps each at 4 sets or more (8 when muscle is the goal and you train four or more long days) and at 20 or fewer (16 for a novice, 14 for a beginner, three quarters of that on low recovery). Your injuries, kit and time can still keep one lower.',
+    why: 'Below about four sets a muscle gets little reason to change, and past about twenty the extra sets add more tiredness than progress, so the work goes where the week is short.' },
   { area: 'Warm-up', anchor: { file: 'src/lib/exercise-plan.ts', token: 'shortenWarmupToFit' }, also: ['warmup', 'short session', 'stretches'],
     rule: 'In a 20-30 minute session the warm-up is trimmed to about five minutes before any working set is cut; build-up sets, pelvic floor work and the balance hold are never cut.',
     why: 'A coach warms up for about five minutes in a session that short, instead of spending a third of it before the first working set.' },
@@ -523,7 +526,7 @@ export const APP_DECISIONS: AppDecision[] = [
   { area: 'Weekly structure', anchor: { file: 'src/lib/exercise-plan.ts', token: 'isSecondFloorPull' }, also: ['deadlift', 'lower back'],
     rule: 'A week has at most one heavy deadlift from the floor; the second hip day is a Romanian deadlift, hip thrust or squat.',
     why: 'A heavy floor pull is the hardest thing in a week on the lower back.' },
-  { area: 'Weekly structure', anchor: { file: 'src/lib/exercise-plan.ts', token: 'CORE_FLOOR_PER_WEEK' }, also: ['core', 'abs', 'trunk', 'plank'],
+  { area: 'Weekly structure', anchor: { file: 'src/lib/exercise-plan.ts', token: 'CORE_FLOOR_PER_WEEK' }, also: ['core', 'abs', 'trunk', 'plank'], numbersFrom: [{ file: 'src/lib/exercise-plan.ts', token: 'const CORE_REP_FLOOR' }],
     rule: 'Every week has trunk work at least twice, starting with stability moves (Pallof press, bird dog, dead bug, side plank, plank), at 8 reps or more.',
     why: 'A coach gives trunk work at least twice a week; its job is holding position, not a heavy low-rep set.' },
   { area: 'Weekly structure', anchor: { file: 'src/lib/session-kind.ts', token: 'planSessionKindToday' }, also: ['cardio today', 'different session'],
@@ -862,6 +865,7 @@ export const APP_DECISIONS: AppDecision[] = [
 
 /** Files that mention a coaching decision but make none of their own; each with the reason. */
 export const APP_DECISIONS_EXEMPT: Record<string, string> = {
+  'src/lib/block-volume.ts': 'moves sets to hold the weekly band; the band and the count it holds have their own entry (weekly-volume.ts)',
   'src/lib/screen-ban.ts': 'the words of a ban and which movement the week loses; the plan rules it reads have their own entries',
   'src/lib/training-base.ts': 'counts logged weeks for the health-training.ts rule, which has its own entry',
   'src/lib/plan-update.ts': 'the update road and the silent safety fix\'s carry; the rule it applies is on the sheet under plan-version.ts SAFETY_FIX_REACH',

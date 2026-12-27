@@ -2,6 +2,20 @@
 
 Newest first. One line each.
 
+- [ ] **SOMEBODY IN CHARGE OF WEEKLY VOLUME (27 DEC 2026, wave 2), on `claude/plans-weekly-volume`. NOT merged.** Nothing added up a muscle's week. Design:
+  `docs/plans/weekly-volume-owner.md`. Decisions the lead's (CSCS); no migration; `PLAN_ENGINE_VERSION` 10, an ordinary offer.
+  - **What it does**: one count (first muscle one, others half), one band (floor 4, or 8 for muscle with four long days; ceiling 20, novice 16, beginner 14,
+    three quarters on low recovery), one owner a block, last. Two-day weeks are both full body. Pairs become threes. Two pairs of one press are one exercise at four.
+    A muscle under its aim of six takes a set from the clock. The back never drifts past one and a half times the chest. BASIS: the coaching rulebook's T2 (fractional sets).
+  - **Measured, 96 invented people, before > after**: a big muscle's week under its floor 5.0% > 1.5%, over its ceiling 12.2% > 0.6%; plans with either 27 and 36 > 11 and 5.
+    229 people against the live app, a week: sets 56.4 > 55.5, chest 6.5 > 7.4, hamstrings 3.6 > 4.5, quads 12.2 > 11.1, back 12.0 > 11.6; longest day 55.2 > 55.7 minutes.
+  - **What it takes away**: sets above the ceilings (long sessions most), quad and back sets, third small moves for one area, some arm work (never under three sets).
+  - **The comparison's readings** (`nobody-worse/compare.ts`), each printed as a count: over the ceiling before; fed a muscle under its floor; arms only; a new lift at its own
+    estimate; low recovery. Each exercise's own weight was measured from the same frozen tree, every older figure identical (18,263 of 18,263). 21 idle exceptions deleted.
+  - **Two scorer rules**, `muscle_under_floor` and `muscle_over_ceiling`: Selection scores before 27 Dec 2026 are not comparable. The run prints the rate beside the count.
+  - **NOT covered**: a swap or a ban for the block (it keeps the movement, so the count); people `test:nobody-worse` still names, waiting on the lead; a rear-delt fly counts for no
+    big muscle; the log moving sets (step 2); running plans; the shortfall sentence is on no screen.
+
 - [ ] **THE RE-MARK'S SAFETY LIST, THE FINAL REVIEW'S LIST (26 DEC 2026), on `claude/plans-safety-prices`. NOT merged.** No blocker found; six faults
   reproduced on its own scripts and fixed. CSCS decisions mine under the delegation. No migration, no new sentence. Where the entries below disagree, this is right.
   - **A log that would not load read as "nothing logged"**, so Update printed a hack squat he had done at 170 kg at 87.5. A rebuild now refuses with the words it

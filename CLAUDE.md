@@ -191,6 +191,10 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   silently open a session, and the pain boundary is enforced on the screen
   only. `tightness`, `verify:tightness`
 - No plan below the quality floor — `quality` (floor 7.2/12; 0 below)
+- **Every big muscle's week is counted one way and kept in a band** (the lead's CSCS, 26 Dec 2026): the first muscle a set trains counts one, the
+  others half; at least 4 sets (8 for muscle with four long days), at most 20 (novice 16, beginner 14, low recovery three quarters). One owner
+  a block (`block-volume.ts`), last, on every loading week; a rebuild and the plan update end inside it too; a today-only edit never re-plans
+  the week. `test:weekly-volume`, `measure:weekly-volume`
 - **Age and level choose WHICH exercises, never how much — his requests 21 Nov 2026** ("fix those five issues for
   beginners over 60", then "fix the logic for all users off all ages so it's proper cscs level"; CSCS mine, basis in
   `older-beginner.ts`): a beginner from 60 gets no technique, barbell, hanging or jumping lift and balance work from 60;
