@@ -22,7 +22,9 @@ const GROUP: Record<string, string> = { horizontal_push: 'chest', isolation_ches
  * THE WEEK HOLDS NO MORE SETS THAN `most`, in place: one set at a time off the row with the most, small moves and trunk work before
  * the lifts and the day's main lift last. Never under two (one for a small move in a lighter week), and no exercise leaves the week.
  */
-export function capWeekSets(days: WorkoutDay[], most: number, writable: (day: WorkoutDay) => boolean = () => true, findEntry: (name: string) => ExerciseEntry | undefined = getExerciseEntry, lighterWeek = false): void {
+export function capWeekSets(days: WorkoutDay[], most: number, writable: (day: WorkoutDay) => boolean = () => true, findEntry: (name: string) => ExerciseEntry | undefined = getExerciseEntry, lighterWeek = false,
+  /** Rows that keep every set they have. */
+  keeps: (e: Exercise) => boolean = () => false): void {
   const rank = (e: Exercise) => (e.tier === 'tier_1_primary' || e.in_main_place ? 2 : findEntry(e.name)?.mechanics_tier === 'tier3_isolation' ? 0 : 1)
   const groupOf = (e: Exercise) => GROUP[findEntry(e.name)?.movement_pattern ?? '']
   for (let over = weekSets(days, findEntry) - most; over > 0; over--) {
@@ -30,7 +32,7 @@ export function capWeekSets(days: WorkoutDay[], most: number, writable: (day: Wo
     const held = new Map<string, number>()
     for (const e of days.flatMap(d => d.exercises)) { const g = groupOf(e); if (g) held.set(g, (held.get(g) ?? 0) + setsOf(e, findEntry)) }
     const last = (e: Exercise) => { const g = groupOf(e); return g != null && held.get(g)! <= 4 ? 1 : 0 }
-    const rows = days.filter(writable).flatMap(d => d.exercises).filter(e => setsOf(e, findEntry) > (lighterWeek && rank(e) === 0 ? 1 : 2))
+    const rows = days.filter(writable).flatMap(d => d.exercises).filter(e => !keeps(e) && setsOf(e, findEntry) > (lighterWeek && rank(e) === 0 ? 1 : 2))
       .sort((a, b) => last(a) - last(b) || b.sets - a.sets || rank(a) - rank(b))
     const row = rows.find(e => e.sets > 3 && !last(e)) ?? rows.sort((a, b) => last(a) - last(b) || rank(a) - rank(b) || b.sets - a.sets)[0]
     if (!row) return
@@ -315,4 +317,34 @@ export function recountWeekSetsHeld(heldByLift: Map<string, number>, before: rea
     const v = heldByLift.get(key), i = v == null ? -1 : before.lastIndexOf(v)
     if (i >= 0 && after[i] < v!) heldByLift.set(key, after[i])
   }
+}
+
+/**
+ * FROM 28 WEEKS A BLOCK NEVER HOLDS MORE SETS THAN THE WEEK SHE CAME INTO IT WITH (27 Dec 2026, the lead's CSCS ruling): each block is built
+ * to its own size, so one had gone from 56 sets a week to 65 at 32 weeks. Read last, once every week is settled: each loading
+ * week from 28 weeks against the loading week before it. The sets come off the small work, never a day's main lift, a
+ * movement's only exercise that week, sets she chose or anything under two; a week she made shorter herself is no
+ * measure. The lighter week then holds no more of an exercise than its block's loading weeks. In place; returns the days it changed.
+ */
+export function holdLateWeekSets(weeks: readonly MesocycleWeek[], profile: UserProfile, planStart: string | null | undefined, writable: (week: MesocycleWeek, day: WorkoutDay) => boolean = () => true): Map<number, Set<string>> {
+  const changed = new Map<number, Set<string>>(), mark = (w: MesocycleWeek, d: WorkoutDay) => changed.set(w.week_number, (changed.get(w.week_number) ?? new Set()).add(d.day))
+  if (!isPregnant(profile)) return changed
+  let before: number | null = null
+  const inOrder = [...weeks].sort((a, b) => a.week_number - b.week_number)
+  for (const w of inOrder) {
+    if (w.is_deload || w.days.some(d => d.shortened_to_minutes != null || d.lightened_today || d.kind_today)) continue
+    if (before != null && planWeekIsLate(profile, planStart, w.week_number) && weekSets(w.days) > before) {
+      const was = new Map(w.days.map(d => [d.day, weekSets([d])]))
+      const alone = (e: Exercise) => { const p = getExerciseEntry(e.name)?.movement_pattern; return w.days.flatMap(d => d.exercises).filter(o => setsOf(o, getExerciseEntry) > 0 && getExerciseEntry(o.name)?.movement_pattern === p).length <= 1 }
+      capWeekSets(w.days, before, d => writable(w, d), undefined, false, e => e.tier === 'tier_1_primary' || !!e.in_main_place || !!e.sets_by_person || !!e.calibration_ramp || alone(e))
+      for (const d of w.days) if (weekSets([d]) !== was.get(d.day)) mark(w, d)
+    }
+    before = weekSets(w.days)
+  }
+  for (const w of inOrder) if (w.is_deload) for (const d of w.days) for (const e of d.exercises) {
+    if (e.sets_by_person || setsOf(e, getExerciseEntry) === 0 || !writable(w, d)) continue
+    const held = inOrder.filter(l => l.block_number === w.block_number && changed.get(l.week_number)?.has(d.day)).flatMap(l => l.days.filter(x => x.day === d.day).flatMap(x => x.exercises.filter(o => o.name === e.name).map(o => o.sets)))
+    if (held.length > 0 && e.sets > Math.min(...held)) { e.sets = Math.min(...held); mark(w, d) }
+  }
+  return changed
 }

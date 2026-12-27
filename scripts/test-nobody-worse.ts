@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { PEOPLE } from './nobody-worse/people'
 import type { Measure } from './nobody-worse/measure'
 import { compare, limitsFor, EXCUSED } from './nobody-worse/compare'
-import { EXCEPTIONS } from './nobody-worse/exceptions'
+import { ACCEPTED, EXCEPTIONS, withinAccepted } from './nobody-worse/exceptions'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 let ran = 0, failures = 0
@@ -63,6 +63,7 @@ void (async () => {
   }
 
   console.log('\n2. Person by person')
+  const further: string[] = []
   const worse: string[] = [], used = new Set<string>()
   let compared = 0
   for (const k of Object.keys(EXCUSED)) EXCUSED[k as keyof typeof EXCUSED] = 0
@@ -74,8 +75,13 @@ void (async () => {
       // An exception covers a fall of up to half, and never a rise in days stuck, over time or idle (fewer idle days is no fall at all).
       // One day a week whose first weight dips may be named: the figure reads the day's first loaded compound, which can be an accessory.
       const e = EXCEPTIONS.find(x => x.who.includes(p.id) && x.figures.includes(f.figure) && (f.figure === 'idle' || f.now >= f.was / 2) && (!(f.now > f.was) || (f.figure === 'fell' && f.now <= 1)))
-      if (e) used.add(`${p.id}|${f.figure}`)
-      return !e
+      if (!e) return true
+      used.add(`${p.id}|${f.figure}`)
+      // ...and only as far as the value it was accepted at.
+      if (withinAccepted(p.id, f)) return false
+      further.push(`${p.id}|${f.figure}: ${f.now}`)
+      f.said += ` (accepted at ${ACCEPTED[`${p.id}|${f.figure}`] ?? 'no value yet'})`
+      return true
     })
     if (left.length > 0) {
       const q = p.profile
@@ -89,6 +95,13 @@ void (async () => {
   for (const e of EXCEPTIONS) console.log(`  - ${e.who.length} ${e.who.length === 1 ? 'person' : 'people'} (${e.who.join(', ')}): ${e.why} [${e.figures.join(', ')}]`)
   // An exception nobody in it needs any more is out of date.
   const idle = EXCEPTIONS.flatMap(e => e.who.filter(w => !e.figures.some(f => used.has(`${w}|${f}`))))
+  const stale = Object.keys(ACCEPTED).filter(k => !used.has(k))
+  check(`every exception holds the value it was accepted at, and none that nobody uses (${used.size})`, further.length === 0 && stale.length === 0, { further, stale })
+  {
+    // Proven on one: the line that covers her fall today does not cover one set more.
+    const [k, at] = Object.entries(ACCEPTED).find(([n]) => n === 'd129|p_push') ?? ['', 0], [who, figure] = k.split('|')
+    check('a further fall than the one accepted is no longer covered', at > 0 && withinAccepted(who, { figure, was: 16, now: at }) && !withinAccepted(who, { figure, was: 16, now: at - 1 }) && !withinAccepted(who, { figure: 'm_back', was: 16, now: 16 }), [k, at])
+  }
   check(`every exception is still needed by the person it names (${new Set(EXCEPTIONS.flatMap(e => e.who)).size} people)`, idle.length === 0, idle)
 
   // THE TABLE, printed every run: the whole group, a week, before the wave and now.

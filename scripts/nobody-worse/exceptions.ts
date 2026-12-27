@@ -57,10 +57,66 @@ export const EXCEPTIONS: { who: string[]; figures: string[]; why: string }[] = [
     figures: ['h_shoulders'] },
   { who: ['d263'], why: 'sore knees and shoulders, two full-body days: Tuesday opens with a hinge that is an accessory and changes at each block (a Smith deadlift, then good mornings), so the first weight of the day dips; the day\'s main lift, the barbell floor press, is the same in all four blocks and climbs',
     figures: ['fell'] },
-  { who: ['d45'], why: 'a leg curl left her back day (spare time is no leg work on a day named for the upper body): the one leg day trains the hamstrings itself, and what the glutes lost is the half shares, still at 10 to 11 sets over an aim of six',
-    figures: ['h_glutes'] },
-  { who: ['d81'], why: 'his shoulders stand at their ceiling: the overhead press went from two sets to three and push-ups gave the sets back, chest still at 14 over an aim of six',
-    figures: ['p_push'] },
+  { who: ['d45'], why: 'a leg curl left her back day (spare time is no leg work on a day named for the upper body): the one leg day trains the hamstrings itself, what the glutes lost is the half shares, still at 10 to 11 sets over an aim of six; and work that fills time stops at twenty leg and hip sets on that day (it had 25), so her hinging is six sets a week over a floor of four',
+    figures: ['h_glutes', 'p_hinge'] },
   { who: ['heavy140-bb5'], why: 'a leg curl left the Shoulders and Abs day, where the hamstrings no longer needed it: no kit, a beginner at 140 kg, and nothing of the upper body with room for its sets, so the time is optional mobility; every big muscle is over its floor',
     figures: ['sets'] },
 ]
+
+/**
+ * WHAT EACH OF THEM WAS ACCEPTED AT (27 Dec 2026, the lead's ruling): the figure the day the line was agreed, by person and figure. A line
+ * excuses the fall that was read, not a further one: past its value test:nobody-worse fails again and it is read afresh.
+ */
+export const ACCEPTED: Record<string, number> = {
+  'd23|end_legs': 78.6, 'd23|b2_legs': 71.8,
+  'd45|h_glutes': 10.4, 'd45|p_hinge': 6,
+  'd68|h_shoulders': 10.7,
+  'd77|m_back': 8, 'd77|end_legs': 40,
+  'd99|stuck': 1,
+  'd101|b2_legs': 27.5,
+  'd103|days': 5,
+  'd110|b2_legs': 14.3,
+  'd129|p_push': 13.3,
+  'd142|m_quads': 7.3,
+  'd172|b2_legs': 14.3,
+  'd185|end_legs': 29, 'd185|b2_legs': 23.7,
+  'd216|h_shoulders': 7, 'd216|h_triceps': 6, 'd216|sets': 64.3,
+  'd233|end_legs': 161.9, 'd233|b2_legs': 149.7,
+  'd242|loaded_legs': 4.3, 'd242|b2_legs': 14.3,
+  'd252|thinnest': 7,
+  'd276|idle': 24,
+  'd279|b2_legs': 16,
+  'd319|h_shoulders': 10.5, 'd319|h_triceps': 8.8, 'd319|h_glutes': 12.7,
+  'd346|end_overhead': 52.4,
+  'd347|b2_legs': 135.8,
+  'd350|b2_legs': 14.3,
+  'd47|end_legs': 48.9, 'd47|b2_legs': 42,
+  'd53|end_legs': 62.5, 'd53|b2_legs': 62.1,
+  'd143|end_legs': 43.9, 'd143|b2_legs': 35.8,
+  'd263|fell': 1,
+  'd55|sets': 95.4, 'd55|days': 6,
+  'd218|m_chest': 7.9, 'd218|h_shoulders': 10, 'd218|h_biceps': 5, 'd218|p_push': 7.9, 'd218|sets': 74.8, 'd218|days': 5,
+  'd301|sets': 48.8, 'd301|days': 4, 'd301|d_push': 1,
+  'd315|days': 6, 'd315|d_overhead': 1,
+  'd1121|m_chest': 6.4, 'd1121|p_push': 6.4,
+  'light52-cond|m_back': 6.8,
+  'heavy130-minimalist|b2_legs': 20.1,
+  'heavy130-knee-gym|end_legs': 79.4, 'heavy130-knee-gym|b2_legs': 70.3,
+  'heavy140-bb5|sets': 57.2,
+  'heart-beginner-full_gym|b2_overhead': 17.9, 'heart-beginner-full_gym|end_legs': 54.5,
+  'bp-advanced|end_pulldown': 79.1, 'bp-advanced|b2_pulldown': 73.7,
+  'diabetes-cond|end_hinge': 96.8,
+  'preg-30wk|sets': 48,
+  'r82|b2_legs': 13.5,
+  'r145|end_overhead': 46.9, 'r145|b2_overhead': 40.1,
+  'r258|cardio': 70, 'r258|days': 4, 'r258|d_overhead': 1.1,
+  'seven-cardio2-man|m_chest': 12.1, 'seven-cardio2-man|h_biceps': 10.3, 'seven-cardio2-man|p_push': 12.6, 'seven-cardio2-man|loaded_push': 11.6, 'seven-cardio2-man|days': 4, 'seven-cardio2-man|d_overhead': 1,
+  'six-cardio2|d_pulldown': 1,
+  'bar-m66|h_shoulders': 5.2,
+}
+const MORE_IS_WORSE = ['idle', 'fell', 'stuck', 'over', 'held']
+/** Is this figure no worse than the one that was accepted? Nothing recorded: no. */
+export const withinAccepted = (who: string, f: { figure: string; was: number; now: number }, accepted: Record<string, number> = ACCEPTED): boolean => {
+  const at = accepted[`${who}|${f.figure}`]
+  return at != null && (MORE_IS_WORSE.includes(f.figure) ? f.now <= at + 0.05 : f.now >= at - 0.05)
+}

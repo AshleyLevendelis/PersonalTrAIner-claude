@@ -16,6 +16,7 @@ import { endAdaptationEarly, type PlanAdaptationRow, type LivePlan } from '../sr
 import { getExerciseEntry, isContraindicatedFor } from '../src/lib/exercise-db'
 import { getFlaggedJoints } from '../src/lib/exercise-plan'
 import type { AdaptationRecord } from '../src/lib/plan-adaptations'
+import type { PlanCalendar } from '../src/lib/plan-guard'
 import type { Exercise, MesocycleWeek, UserProfile } from '../src/lib/types'
 
 let failures = 0
@@ -122,6 +123,34 @@ async function main() {
   const refused = await silently(() => endAdaptationEarly(sam.id!, 'a1', live({ readFailed: true })))
   check('nothing ends', refused.mesocycle === null)
   check('...nothing is claimed and nothing is written', !calls.includes('plan_adaptations:update') && !calls.includes('mesocycle_weeks:upsert'), calls)
+
+  console.log('\n5. A sore back on a long day: inside its set cap while it eases, the plan\'s own sets back when it ends')
+  {
+    const { substituteForInjury, revertAdaptationChanges, withFormatsLeft, untrainedPlanContext } = await import('../src/lib/plan-adaptations')
+    const { beginnerWorkingSets } = await import('../src/lib/exercise-plan')
+    const long = { ...sam, id: undefined, session_duration_preference: '90+', training_days: DAYS.map(d => ({ day: d, available: ['Monday', 'Thursday'].includes(d) })) } as unknown as UserProfile
+    setRandomSource(seededRngFromKey('ease-off-long')); const own: MesocycleWeek[] = await silently(() => generateMesocycle(long)); resetRandomSource()
+    const second = own.find(w => w.week_number === 2)!, hand = second.days.find(d => d.exercises.length > 0)!, small = hand.exercises.filter(e => { const x = getExerciseEntry(e.name); return !!x && x.mechanics_tier !== 'primer' && !isContraindicatedFor(x, getFlaggedJoints(['lower_back'])) }).at(-2)!
+    const given = own.map(w => (w !== second ? w : { ...w, days: w.days.map(d => (d !== hand ? d : { ...d, exercises: d.exercises.map(e => (e === small ? { ...e, sets: 4, sets_by_person: true as const, per_set_load: undefined } : e)) })) }))
+    const calendar: PlanCalendar = { planCreatedAt: CREATED, today: new Date().toISOString().slice(0, 10), moves: [] } as never
+    const context = { ...untrainedPlanContext(calendar), isProtected: (w: number, d: string) => w === 3 && d === 'Monday' }
+    const targetDays = [2, 3].flatMap(n => given.find(w => w.week_number === n)!.days.map(d => ({ weekNumber: n, dayName: d.day })))
+    const r = await silently(() => substituteForInjury({ mesocycle: given, profile: long, injuryCode: 'lower_back', targetDays, exclusions: [], context }))
+    const dayOf = (m: MesocycleWeek[], n: number, d: string) => m.find(w => w.week_number === n)!.days.find(x => x.day === d)!
+    const wrote = r.changes.map(c => [beginnerWorkingSets(c.was), beginnerWorkingSets(dayOf(r.mesocycle, c.weekNumber, c.dayName))])
+    check('every day it changed was over 22 sets and is inside it now', wrote.length >= 3 && wrote.every(([was, now]) => was > 22 && now <= 22), wrote)
+    check('...a day already trained is left as it was, and so are the sets he chose', dayOf(r.mesocycle, 3, 'Monday') === dayOf(given, 3, 'Monday') && dayOf(r.mesocycle, 2, hand.day).exercises.find(e => e.name === small.name)?.sets === 4, small.name)
+    const stored = JSON.parse(JSON.stringify({ version: 2, days: [], changes: withFormatsLeft(r.changes, r.mesocycle) })) as AdaptationRecord
+    const rowsOf = (d: { exercises: Exercise[] }) => d.exercises.map(e => `${e.name} ${e.sets} ${(e.per_set_load ?? []).length}`).join('; ')
+    const ended5 = await silently(() => revertAdaptationChanges(r.mesocycle, stored, [2, 3], context.isProtected, long, () => true))
+    check('ending it gives back every exercise and every set the plan had', r.changes.every(c => rowsOf(dayOf(ended5.mesocycle, c.weekNumber, c.dayName)) === rowsOf(c.was)), r.changes.map(c => [rowsOf(c.was), rowsOf(dayOf(ended5.mesocycle, c.weekNumber, c.dayName))])[0])
+    const cut = r.changes.flatMap(c => (c.sets ?? []).map(s => ({ ...s, n: c.weekNumber, d: c.dayName })))[0]
+    const mine = r.mesocycle.map(w => (w.week_number !== cut.n ? w : { ...w, days: w.days.map(d => (d.day !== cut.d ? d : { ...d, exercises: d.exercises.map(e => (e.name === cut.name ? { ...e, sets: cut.left + 3, sets_by_person: true as const } : e)) })) }))
+    const kept = await silently(() => revertAdaptationChanges(mine, stored, [2, 3], context.isProtected, long, () => true))
+    check('...but not over sets he has chosen since', dayOf(kept.mesocycle, cut.n, cut.d).exercises.find(e => e.name === cut.name)?.sets === cut.left + 3, cut)
+    const stillSore = await silently(() => revertAdaptationChanges(r.mesocycle, stored, [2, 3], context.isProtected, long, () => true, [], () => true, () => ({ ...long, injuries: ['lower_back'] })))
+    check('...and with a sore back on his list by then, the days it gives back stay inside 22', r.changes.every(c => beginnerWorkingSets(dayOf(stillSore.mesocycle, c.weekNumber, c.dayName)) <= 22), r.changes.map(c => beginnerWorkingSets(dayOf(stillSore.mesocycle, c.weekNumber, c.dayName))))
+  }
 
   console.log(`\n${ran} checks ran, ${failures} failed`)
   if (failures > 0) process.exit(1)

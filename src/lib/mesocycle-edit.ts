@@ -416,11 +416,12 @@ export async function recomputeLoad(
    * passes it, so a strength or power week's per-set ramp prints on a swapped or banned-in lift too.
    */
   phase?: string,
-): Promise<LoadPrescription & { findWeightPrice?: true; fromLog?: true }> {
+): Promise<LoadPrescription & { findWeightPrice?: true; fromLog?: true; logUnread?: true }> {
   // A WARM-UP MOVE IS PRICED FROM THE PERSON, as generation prices it (24 Nov 2026, warmup.ts primerPrescription):
   // never the testing week's discount, never its own halved weight read back as last week's.
   if (entry.mechanics_tier === 'primer') return primerPrescription(entry, profile, sets)
   const repHigh = parseRepsHigh(reps)
+  let logUnread = false
   let recommendation = null as Awaited<ReturnType<typeof import('./progression-engine').getDoubleProgressionRecommendation>>
   if (profile.id && repHigh != null) {
     const { getDoubleProgressionRecommendation } = await import('./progression-engine')
@@ -428,7 +429,7 @@ export async function recomputeLoad(
     // (a session cut short holds, L8) and the bottom of its range, so a swapped-in lift moves as the card moves it.
     const low = reps.match(/^(\d+)/)
     recommendation = await getDoubleProgressionRecommendation(profile.id, entry.name, new Date().toISOString().split('T')[0], repHigh,
-      { prescribedSets: sets, ...(low ? { repRangeLow: parseInt(low[1], 10) } : {}), ...(lifterContextOf(profile) ?? {}) })
+      { prescribedSets: sets, onReadFail: () => { logUnread = true }, ...(low ? { repRangeLow: parseInt(low[1], 10) } : {}), ...(lifterContextOf(profile) ?? {}) })
   }
   let lifted: { kg: number; afterDeload: boolean; resumeKg?: number } | undefined
   if (holdAtLifted && recommendation?.weightKg != null && recommendation.lastWeightKg != null) {
@@ -485,6 +486,7 @@ export async function recomputeLoad(
     : load
   // (Said to the caller, never written on the plan: a price that is his own lifting is no guess to hold to the estimate.)
   if (recommendation?.weightKg != null) return { ...priced, fromLog: true }
+  if (logUnread) return { ...priced, logUnread: true }
   return findWeightPrice && priced.starting_weight_kg != null ? { ...priced, findWeightPrice: true } : priced
 }
 
@@ -670,7 +672,9 @@ async function guessesInsideEstimate(week: MesocycleWeek, open: (dayName: string
       const kg = week.is_deload ? e.suggested_load_kg * share(e.name) : overEstimate(e, profile, week)
       if (kg == null || kg >= e.suggested_load_kg) return e
       const entry = getExerciseEntry(e.name)!
-      if ((await recomputeLoad(entry, profile, e.intensity || '', e.sets, e.reps, false)).fromLog) return e
+      // (A log that could not be read is not one that holds nothing: the weight stays until it can be, 27 Dec 2026.)
+      const read = await recomputeLoad(entry, profile, e.intensity || '', e.sets, e.reps, false)
+      if (read.fromLog || read.logUnread) return e
       const lower = { ...e }
       rebuildLoadForExercise(lower, entry, kg)
       changed = true
@@ -943,8 +947,9 @@ export function applyReplacement(
 // re-exported here so its several importers did not all have to change. It had
 // to move: the shared tail calls it, and this file now calls the shared tail,
 // which would otherwise be an import cycle between the two.
-export { clearOrphanedSupersetLabels } from './settle-week'
-import { clearOrphanedSupersetLabels, settleWeek, settleWeekTypes } from './settle-week'
+export { clearOrphanedSupersetLabels } from './superset-labels'
+import { settleWeek, settleWeekTypes } from './settle-week'
+import { clearOrphanedSupersetLabels } from './superset-labels'
 import { equipmentTierFor } from './kit-list'
 import { lifterContextOf, printedCeilingHolds } from './lifter-context'
 import { hasHealthCondition } from './health-conditions'

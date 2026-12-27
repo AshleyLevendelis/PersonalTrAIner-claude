@@ -5,7 +5,8 @@ import { forWeek } from './edit-week'
 import type { MesocycleWeek, Exercise, UserProfile } from './types'
 import { getReplacementCandidates, sameMovementFirst, buildReplacementSlot, calibrates, isMainLiftSlot, healthDoseOnWeek } from './mesocycle-edit'
 import { withCompoundPlaced, mapMovementPattern, heldBackNow } from './exercise-plan'
-import { settleWeek, clearOrphanedSupersetLabels } from './settle-week'
+import { settleWeek } from './settle-week'
+import { clearOrphanedSupersetLabels } from './superset-labels'
 import { dayAnchorExercise } from './session-derive'
 
 // ---------------------------------------------------------------------------

@@ -135,3 +135,21 @@ export function volumeExcess(weeks: readonly MesocycleWeek[], band: VolumeBand):
   return weeks.filter(w => !w.is_deload).flatMap(w => { const l = weekLedger(w.days)
     return BIG_MUSCLES.filter(m => l[m] > band.ceiling).map(muscle => ({ muscle, sets: l[muscle], floor: band.ceiling, week: w.week_number })) })
 }
+
+/**
+ * SPARE TIME NEVER PILES ONTO ONE DAY (27 Dec 2026, the lead's CSCS ruling): a week of 12, 25, 34 and 10 sets had grown on one leg day,
+ * nine of its ten exercises legs. Work that fills time may take a day to 1.4 times the week's middle lifting day and no
+ * further, and to twenty sets for the legs and hips together; the time past that stays optional.
+ */
+export const SPARE_LEG_SETS = 20
+const SPARE_DAY_SHARE = 1.4
+export function spareWorkFits(day: { sets: number; legs: number }, week: readonly number[], isLeg: boolean): boolean {
+  // (The middle one as the owner of the week's sets reads it, `uneven`: of four days the second smallest, so two big days never excuse each other.)
+  const mid = [...week].sort((a, b) => a - b)[Math.floor((week.length - 1) / 2)] ?? 0
+  return day.sets <= mid * SPARE_DAY_SHARE + 1e-9 && (!isLeg || day.legs <= SPARE_LEG_SETS)
+}
+const LEG_WORK = new Set(['hip_hinge', 'isolation_hamstring', 'isolation_hip', 'isolation_quad', 'knee_dominant', 'single_leg', 'isolation_calf'])
+/** Work for the legs or hips, by its movement. */
+export const isLegWork = (e: Pick<ExerciseEntry, 'movement_pattern'>): boolean => LEG_WORK.has(e.movement_pattern)
+/** A day's sets for the legs and hips together. */
+export const legSets = (day: Pick<WorkoutDay, 'exercises'>): number => day.exercises.reduce((n, ex) => { const e = getExerciseEntry(ex.name); return n + (e && e.mechanics_tier !== 'primer' && e.mechanics_tier !== 'cardio' && ex.tier !== 'tier_0_primer' && isLegWork(e) ? ex.sets : 0) }, 0)

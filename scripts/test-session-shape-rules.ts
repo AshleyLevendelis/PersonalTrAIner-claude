@@ -127,9 +127,10 @@ check('2f. low recovery trains fewer exercises than high, not thinner ones', low
 // THE TOP-UP REACHES LOW RECOVERY (measured: 26 low-recovery plans, 2,084 weekly sets with it, 2,025 without, all of
 // the difference in 90+ sessions, where time is left after the floor).
 const lowLong = gen(base({ recovery: 'low', duration: '90+', experience: 'advanced' } as never), 'shape|lowlong')
-// (Its main lifts first since 27 Dec 2026, the lead's ruling: the small work took the time before, and stays at three now.)
+// (Its main lifts first since 27 Dec 2026, the lead's ruling: the small work took the time before, and stays at three
+// or more now, save one small move a day where the week or the clock has no room for its third.)
 const lowMains = loadingWeek(lowLong).days.flatMap(d => { const m = d.exercises.find(e => getExerciseEntry(e.name)?.mechanics_tier === 'tier1_compound'); return m ? [m.sets] : [] })
-check('2g. a low-recovery long session is topped up past the 3-set floor, its main lifts first', lowMains.length >= 2 && lowMains.some(s => s >= 4) && accessorySets(lowLong).every(s => s <= Math.max(...lowMains)), { lowMains, small: accessorySets(lowLong) })
+check('2g. a low-recovery long session is topped up past the 3-set floor, its main lifts first and its accessories at three', lowMains.length >= 2 && lowMains.some(s => s >= 4) && accessorySets(lowLong).every(s => s <= Math.max(...lowMains)) && loadingWeek(lowLong).days.every(d => { const under = d.exercises.filter(e => !isMovementPrepRow(e) && e.sets < 3); return under.length <= 1 && under.every(e => getExerciseEntry(e.name)?.mechanics_tier === 'tier3_isolation') }), { lowMains, small: accessorySets(lowLong) })
 
 console.log('\n[3] The warm-up: build-up by pattern and intensity, 8-10 minutes with the prep drill (item 9)')
 check('3a. heavy work (6 or fewer) builds up in three rungs, moderate in two, light in one', rampSchemeFor('4-6', 'advanced', false).length === 3 && rampSchemeFor('8-10', 'advanced', false).length === 2 && rampSchemeFor('15-20', 'advanced', false).length === 1)
