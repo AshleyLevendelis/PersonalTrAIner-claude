@@ -9603,7 +9603,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // "MY GP SAYS I'M FINE" (gp-hold.ts): said in the chat it clears nothing; the app offers the same tap.
       else if (waitsForGp(profile) && saysGpCleared(userText)) await offerFromApp('propose_gp_clear', {
         scopeKey: `${profile.id}:propose_gp_clear`, preconditions: {}, payload: {},
-        diff: { lead: `Tap Apply to tell me: "${GP_WORDS_AWAITING_SIGN_OFF.clearTap}". Then I'll offer to build your training plan.`, rows: [], unchanged: [], rationale: userText, reversible: false },
+        diff: { lead: `"${GP_WORDS_AWAITING_SIGN_OFF.clearTap}": shall I note that, and offer your training plan?`, rows: [], unchanged: [], rationale: userText, reversible: false },
       })
       // A CONDITION A DOCTOR SAID TO WATCH (his ruling 4 Dec 2026, "Offer it"): offered, never saved silently.
       else if (conditionsSaid(userText).some(c => !healthConditionsOf(profile).includes(c))) {
