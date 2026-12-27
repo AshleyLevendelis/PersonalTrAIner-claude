@@ -4,8 +4,8 @@ import type { MesocycleWeek, Exercise, UserProfile, WorkoutDay } from './types'
 import { cardioInsideHealth } from './hard-days'
 import type { DayGuard } from './plan-guard'
 import { getSmartReplacements, NEAREST_PATTERN_FALLBACK, type ExerciseEntry, getExerciseEntry, dayLiftPatterns } from './exercise-db'
-import { getConstrainedPool, heldBackForPattern, heldBackNow, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS, withCompoundPlaced } from './exercise-plan'
-import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION, impliedMaxKg, weightForMaxKg, printedClimbCapKg, capToPlateKg, loadingMode } from './load-prescription'
+import { insideEstimate, getConstrainedPool, heldBackForPattern, heldBackNow, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS, withCompoundPlaced } from './exercise-plan'
+import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION, impliedMaxKg, weightForMaxKg, printedClimbCapKg, capToPlateKg, loadingMode, roundToPlate } from './load-prescription'
 import { getGoalPolicy } from './goal-policies'
 import { resolveLoadFields, primerPrescription } from './warmup'
 import { healthRepFloor } from './health-training'
@@ -686,7 +686,7 @@ export async function buildReplacementSlot(
    * generation's unverified ramp does, or holds it while the reps climb, rather than restarting at the calibration
    * price; and a deload is 70% of it. Undefined for a one-off edit, which prices as before.
    */
-  previousLoadingWeek: { kg: number; step: boolean; capHeld?: 'backstop' | 'estimate' } | undefined,
+  previousLoadingWeek: { kg: number; step: boolean; reps?: string; capHeld?: 'backstop' | 'estimate' } | undefined,
   /**
    * THE LATE-PREGNANCY HOLD'S CONTEXT for this plan (latePregnancyHold; null when she is not pregnant). Required, so no
    * road can leave it out: the week's date is read from the plan start, the one answer (the lead's R1).
@@ -702,7 +702,17 @@ export async function buildReplacementSlot(
   // week never rises above the loading week before it, and a deload stays 70% of it, is the pass every road ends with
   // (holdLatePregnancyWeeks), not this slot's: one week alone cannot see the weeks around it.
   const late = !week.is_deload && weekIsLate(profile, hold, week.week_number)
-  const fresh = await recomputeLoad(entry, profile, slot.intensity || '', programming.sets, programming.reps, isMainLiftReset, week.isCalibrationWeek === true, planCalibrates, week.is_deload ? undefined : previousLoadingWeek, late ? hold : null, phaseOfLabel(week.phase_label) ?? undefined)
+  const priceAt = (reps: string, previous = previousLoadingWeek) => recomputeLoad(entry, profile, slot.intensity || '', programming.sets, reps, isMainLiftReset, week.isCalibrationWeek === true, planCalibrates, week.is_deload ? undefined : previous, late ? hold : null, phaseOfLabel(week.phase_label) ?? undefined)
+  let fresh = await priceAt(programming.reps)
+  // A WEIGHT HELD WHILE THE REPS CLIMB STAYS INSIDE THE ESTIMATE for a lifter held at it, as generation's does (insideEstimate).
+  const was = week.is_deload || week.isCalibrationWeek || previousLoadingWeek?.step ? undefined : previousLoadingWeek
+  if (was?.reps && fresh.starting_weight_kg != null && fresh.starting_weight_kg === roundToPlate(was.kg, loadingMode(entry))
+    && printedCeilingHolds(lifterContextOf(profile), entry, hasHealthCondition(profile))) {
+    const kept = insideEstimate(entry, profile, programming.reps, parseInt(was.reps), fresh.starting_weight_kg,
+      { targetRpeLabel: slot.intensity || '', isFirstBlock: false, sets: programming.sets, phase: phaseOfLabel(week.phase_label) ?? undefined, knownWorkingWeights: knownWorkingWeightsFor(profile) })
+    if (kept?.reps) programming.reps = kept.reps
+    if (kept) fresh = await priceAt(programming.reps, { ...was, kg: kept.reps ? was.kg : kept.topKg, capHeld: 'estimate' })
+  }
   // A DELOAD STAYS A DELOAD. recomputeLoad prices a lift at its full working
   // weight whatever the week, so a swap made "for the rest of the block" used
   // to write the recovery week at the same weight as the weeks before it —
@@ -956,7 +966,7 @@ export async function swapExerciseInMesocycle(params: SwapExerciseParams): Promi
   // lift now climbs the same way (CSCS, 10 Nov 2026: progressive overload, never past the estimate), and its deload is
   // 70% of the last loading week, as generation does it.
   const replacedByWeek = new Map<number, MesocycleWeek>()
-  let previousLoadingKg: number | undefined
+  let previousLoadingKg: number | undefined, previousReps: string | undefined
   for (const weekNumber of [...targetWeekNumbers].sort((a, b) => a - b)) {
     const week = mesocycle.find(w => w.week_number === weekNumber)
     const day = week?.days.find(d => d.day === dayName)
@@ -971,7 +981,7 @@ export async function swapExerciseInMesocycle(params: SwapExerciseParams): Promi
     // week before it, logged number or not, and the first late week is held at what she LIFTED; the deload is still 70%
     // of it. The lifted anchor is buildReplacementSlot's and the week-to-week hold the pass at the end (holdLatePregnancyWeeks).
     const previous = previousLoadingKg != null
-      ? { kg: previousLoadingKg, step: swapStepsLoad(newExercise, profile, week, slot.intensity, isMainLift) }
+      ? { kg: previousLoadingKg, reps: previousReps, step: swapStepsLoad(newExercise, profile, week, slot.intensity, isMainLift) }
       : undefined
     const built = await buildReplacementSlot(slot, newExercise, profile, week, isMainLift, planCalibrates, previous, hold)
     const replaced: Exercise = { ...built, swapped_for: slot.swapped_for ?? slot.name }
@@ -995,7 +1005,7 @@ export async function swapExerciseInMesocycle(params: SwapExerciseParams): Promi
     // priced (load coherence), and stepping from the unsettled number printed a Single-Arm Dumbbell Bench Press at
     // 14 kg then 18 kg, two steps in one week. Read back by name: the compound placement can move the row.
     const shown = settled.days.find(d => d.day === dayName)?.exercises.find(e => e.name === replaced.name)?.suggested_load_kg
-    if (!week.is_deload && typeof shown === 'number' && shown > 0) previousLoadingKg = shown
+    if (!week.is_deload && typeof shown === 'number' && shown > 0) { previousLoadingKg = shown; previousReps = replaced.reps }
   }
   // The pass writes only the days this swap wrote (a day trained, a week before today's: never).
   return holdLatePregnancyWeeks(mesocycle.map(week => replacedByWeek.get(week.week_number) ?? week), profile, hold,
@@ -1114,7 +1124,7 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
             return capped.kg
           })()
       const previous = carriedKg == null || week.isCalibrationWeek ? undefined
-        : { kg: carriedKg, step: sameBlock && swapStepsLoad(replacement, profile, week, oldSlot.intensity, isMainLiftSlot(oldSlot)), ...(capHeld ? { capHeld } : {}) }
+        : { kg: carriedKg, ...(sameBlock ? { reps: was!.reps } : {}), step: sameBlock && swapStepsLoad(replacement, profile, week, oldSlot.intensity, isMainLiftSlot(oldSlot)), ...(capHeld ? { capHeld } : {}) }
       const replaced = await buildReplacementSlot(oldSlot, replacement, profile, week, isMainLiftSlot(oldSlot), calibrates(mesocycle), previous, hold)
       if (!week.is_deload && !week.isCalibrationWeek && typeof replaced.suggested_load_kg === 'number' && replaced.suggested_load_kg > 0) {
         const prior = previousByLift.get(replacement.name)

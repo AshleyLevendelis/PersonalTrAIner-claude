@@ -9905,6 +9905,18 @@ function repLowOf(reps: string | undefined): number | null {
 }
 
 /**
+ * THE MOST REPS A LIFTER HELD AT THE ESTIMATE MAY BE ASKED FOR AT THIS WEIGHT (27 Dec 2026; CSCS): from this week's range down to
+ * last week's own (`lastLow`), the first the estimate allows the weight at. Null where this week's own reps already fit; reps
+ * null where not even last week's do, and the weight then comes down to `topKg`. Generation, a swap and a ban all ask here.
+ */
+export function insideEstimate(entry: ExerciseEntry, profile: UserProfile, reps: string, lastLow: number, kg: number, price: Parameters<typeof prescribeLoad>[2]): { reps: string | null; topKg: number } | null {
+  const allows = (r: string) => prescribeLoad(entry, profile, { ...price, repRangeLabel: r }).starting_weight_kg ?? Infinity
+  const topKg = allows(reps), low = repLowOf(reps)
+  if (kg <= topKg || low == null) return null
+  return { topKg, reps: Array.from({ length: Math.max(0, low - lastLow) }, (_, i) => shiftReps(reps, -(i + 1), lastLow)).find(r => allows(r) >= kg) ?? null }
+}
+
+/**
  * THE REP RANGE THIS EXERCISE WOULD BE GIVEN, IN THIS WEEK, IF GENERATION HAD
  * PUT IT THERE — for a lift coming INTO a slot by swap, ban, injury or kit
  * adaptation, or session rebuild.
@@ -11932,6 +11944,24 @@ export function generateMesocycle(
           rebuildLoadForExercise(ex, entry, last.kg)
         }
       }
+
+      // WHERE THE ESTIMATE IS A CEILING, THE REPS GIVE WAY AND NEVER THE CEILING (27 Dec 2026; CSCS). The floor above, and the
+      // reps a held weight climbs by, put more reps on the same weight for everybody, so a novice with high blood pressure had
+      // lateral raises at 6 kg for 15-18 where his estimate is 4 kg. For a lifter held at the estimate (printedCeilingHolds) the
+      // week keeps the weight only with the reps the estimate allows it at, down to last week's own: a repeat, never a demotion.
+      // Where not even those fit, the weight comes down to the estimate, as pinHeldWeek has it.
+      for (let dayIdx = 0; dayIdx < days.length; dayIdx++) days[dayIdx].exercises.forEach((ex, exIdx) => {
+        const entry = unverifiedLoadingFlags[dayIdx][exIdx] ? findEntry(ex.name) : undefined
+        const last = lastWeekDisplayedKgByLift.get(ex.name), kg = ex.suggested_load_kg
+        if (!entry || !last || last.repLow == null || kg == null || isCarryByName(ex.name) || !printedCeilingHolds(entry)) return
+        const kept = insideEstimate(entry, profile, ex.reps, last.repLow, kg, { targetRpeLabel: ex.intensity, isFirstBlock: blockIndex === 0, sets: ex.sets, phase, knownWorkingWeights })
+        if (!kept) return
+        const { reps } = kept
+        if (reps == null) { rebuildLoadForExercise(ex, entry, kept.topKg); return }
+        ex.reps = reps
+        ex.load_hold = ex.load_hold ?? 'ceiling'
+        ex.rep_bump = repLowOf(reps)! > last.repLow ? 'bought' : 'held'
+      })
 
       const thisWeekByLift = new Map<string, number>()
       for (let dayIdx = 0; dayIdx < days.length; dayIdx++) {
