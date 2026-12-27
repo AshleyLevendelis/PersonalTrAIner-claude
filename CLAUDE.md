@@ -3443,6 +3443,11 @@ that has not happened. "I want it to give real coaching and real value."
   `test:gp-hold` fails on a new one that does not ask. One reader, `waitsForGp`; App hands every screen `planUnderGpHold`.
   Not read, or nothing noted yet, is held; never asked is not. A walk is a closed list of names. His own timers on Tools and
   the watch's cardio list are his, and left alone.
+- **(The lead's rulings after the second review, 27 Dec 2026)** "What is on this date" has ONE answer for today and later,
+  `sessionForDate`: a new way of putting a session on a day goes through it, and is a walk while he waits. Walks last until his yes
+  to the training plan (`gp_walks_since`), whatever is stored (`onEasyWalks`; `waitsForGp` is the hold itself). A tick made now always
+  holds. Answers are read again when the app comes to the front. The coach's words are an allow list. A new guard gets a check that
+  fails when its answer is ignored. `test:gp-hold-roads`, `verify:gp-hold` 8-15, `verify:watch-own` G
 - **(The lead's rulings after the review, 27 Dec 2026)** An answer carries when it was made and never overwrites a newer one; a
   clearance clears only the tick it names; the coach's server takes out any training it writes for a held person and says the
   app's line; reminders drop every session, lift and plan finding; answers come only from taps on that card, and are private in

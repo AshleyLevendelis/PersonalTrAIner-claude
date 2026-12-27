@@ -180,7 +180,7 @@ await ev(`(() => { const p = window.__fakeDb.fitness_profiles[0]; p.training_day
 const free = await dayMenu()
 check('7e0. the detector: unheld, the day menu offers a different kind of session', free?.includes('kind'), free)
 await hold(); await wait(300); await open(); const verbs = await dayMenu()
-check('7e. held, it opens on the walk and offers none', verbs?.length > 0 && !verbs.includes('kind'), verbs)
+check('7e. held, it opens on the walk and offers nothing to shorten, ease, rebuild or change', Array.isArray(verbs) && verbs.length > 0 && !verbs.some(v => ['kind', 'shorten', 'lighter', 'rebuild'].includes(v)), verbs)
 await keep('day-menu-held')
 
 const saved7 = JSON.stringify([{ id: 'op1', name: 'Heavy legs', items: [{ kind: 'lift', key: 'a', name: 'Barbell Squats', exerciseId: 'barbell-squats', sets: 5, reps: '5', weight: '100', restSeconds: 120 }, { kind: 'cardio', key: 'b', activity: 'Hill sprints', minutes: '15' }], onDates: [DAY], updatedAt: DAY + 'T06:00:00.000Z' }])
@@ -268,6 +268,11 @@ await profile(); await healthSheet(); await ev(`window.__failWrite = () => true;
 await ev(`document.querySelector('[data-testid="hs-save"]').click()`)
 await open('#/tab/exercise', 'window.__failRead = () => true; window.__failWrite = () => true')
 check('13a. the hold is on, and nothing to lift', await has('[data-testid="gp-hold"]') && (await setOf()) === 0 && !/Start session/.test(await active()), (await active()).slice(0, 400))
+// And from a copy written before the tick (full storage, or closed too soon for a new one): the answer kept beside it still holds.
+await ev(`(() => { const k = 'fitplan_boot_v1', b = JSON.parse(localStorage.getItem(k)); const strip = o => { if (o && typeof o === 'object') { if ('health_symptoms' in o) for (const c of ['health_symptoms', 'health_symptoms_on', 'health_symptoms_at', 'gp_walks_since']) o[c] = null; Object.values(o).forEach(strip) } }; strip(b); window.__bootOld = JSON.stringify(b) })()`)
+const oldCopy = await ev('window.__bootOld')
+await open('#/tab/exercise', `window.__failRead = () => true; window.__failWrite = () => true; localStorage.setItem('fitplan_boot_v1', ${JSON.stringify(oldCopy)})`)
+check('13b. ...and from an older copy, by the answer kept on this phone', !!oldCopy && await has('[data-testid="gp-hold"]') && (await setOf()) === 0, (await active()).slice(0, 300))
 
 console.log('14. An offer made before the tick, tapped after it; a reminder\'s shortcut; a pause resumed')
 // The coach's "train today" card, open in the chat, with Friday's session in it. Inputs only: the row and the phone's own copy.

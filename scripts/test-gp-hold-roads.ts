@@ -39,7 +39,7 @@ async function main() {
     for (const c of cells) if (c.date >= today && lifting(c.session)) bad.push(`strip ${from.n}->${to.n} on ${c.dayName}`)
   }
   check('no move, before the tick or after it, brings lifting onto today or a later day', tried === 49 * 5 && cellsSeen === 49 * 7 && bad.length === 0, bad)
-  check('...it is an easy walk there, and is not called Monday\'s session', (r => r.day?.plannedActivity?.activity === 'Walk' && r.movedFrom === null)(sessionForDate({ date: today, plan: days, moves: [{ fromDate: '2026-09-14', toDate: today }] })))
+  check('...it is an easy walk there, and is not called Monday\'s session', (r => r.day?.plannedActivity?.activity === 'Walk' && r.day.day === 'Wednesday' && r.movedFrom === null)(sessionForDate({ date: today, plan: days, moves: [{ fromDate: '2026-09-14', toDate: today }] })))
   check('Monday itself is still the record it was', lifting(sessionForDate({ date: '2026-09-14', plan: days, moves: [] }).day))
   check('another day borrowed onto today is a walk', NAMES.every(n => !lifting(resolveTodaysWorkout(undefined, n, null, days, n))) && lifting(resolveTodaysWorkout(undefined, 'Monday', null, free, 'Monday')))
   const strip = week2.map(x => ({ date: x.date, dayName: x.n, state: x.date < today ? 'missed' : 'due', session: null }))

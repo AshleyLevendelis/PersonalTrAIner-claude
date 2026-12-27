@@ -7,7 +7,7 @@
 // timer-store.ts so a reload resumes correctly.
 // ---------------------------------------------------------------------------
 
-import { gpHoldSayById, prescribedStop, waitsForGpById } from '@/lib/gp-hold-now'
+import { gpHoldSayById, prescribedStop } from '@/lib/gp-hold-now'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useDeadlineTick } from './useDeadlineTick'
 import { useWakeLock } from './useWakeLock'
@@ -717,8 +717,9 @@ export function TimersProvider({ profileId, gpHeld = false, children }: {
       const cmd = (ev as CustomEvent).detail
       queue = queue.then(() => Promise.all([
         import('@/lib/watch-timer-control'),
-        // His own circuit today (WA1): read from this phone's own record of it at the moment the command lands.
-        typeof cmd?.key === 'string' && cmd.key.startsWith('circuit:') && profileRef.current && !waitsForGpById(profileRef.current)
+        // His own circuit today (WA1): read from this phone's own record of it at the moment the command lands. (Waiting for a GP,
+        // startRound refuses it.)
+        typeof cmd?.key === 'string' && cmd.key.startsWith('circuit:') && profileRef.current
           ? import('@/lib/watch-own-read').then(r => r.circuitRoundOnPhone(profileRef.current!, cmd.key)).catch(() => null) : Promise.resolve(null),
       ])).then(([m, own]) => {
         const v = valueRef.current

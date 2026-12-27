@@ -537,8 +537,8 @@ export function TodayPanel({
     && !(plainCell && (plainCell.state === 'done' || plainCell.state === 'rest_chosen' || !!plainCell.swappedForActivity || !!plainCell.markedMissed))
   // EACH DATE IN ITS OWN PLAN WEEK (device test, 29 Nov 2026, B2): on a Sunday the next session is next week's.
   const planOn = (date: string) => planDaysForDate(date, today, liveWeekPlan, mesocycle, planCreatedAt).days
-  // (Never for somebody on easy walks: no lifting is put in front of him, practice included; gp-hold.ts.)
-  const tourPractice = !(profile && onEasyWalks(profile)) && !borrowedDayName && !!tourStage && TOUR_PRACTICE_STOPS.has(tourStage) && !plainHasSets
+  // (On easy walks there is none to find: every day ahead in the plan is a walk; gp-walks.ts.)
+  const tourPractice = !borrowedDayName && !!tourStage && TOUR_PRACTICE_STOPS.has(tourStage) && !plainHasSets
     ? nextTrainingDay(today, planOn)
     : null
   const tourPracticeDay = tourPractice?.dayName ?? null

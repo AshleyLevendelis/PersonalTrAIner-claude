@@ -434,7 +434,8 @@ export function sessionForDate(input: {
     const source = plan.find(d => d.day === dayNameOf(onto.fromDate)) ?? null
     // WAITING FOR A GP (gp-held-day.ts): a missed session brought forward is not that session, it is an easy walk, and says so.
     const shown = shownOnDate(source, date)
-    if (shown !== source) return { day: shown?.waiting_for_gp && own?.waiting_for_gp ? own : shown, movedFrom: null, movedTo: null }
+    // (Named for the day it is on: "Today · Monday" stood over it on a Wednesday.)
+    if (shown !== source) return { day: shown?.waiting_for_gp ? (own?.waiting_for_gp ? own : { ...shown, day: dayNameOf(date) }) : shown, movedFrom: null, movedTo: null }
     // The day it came from, not the day it landed on: this IS that session,
     // and calling it by the new weekday would quietly rename the work.
     return { day: source, movedFrom: { date: onto.fromDate, dayName: dayNameOf(onto.fromDate) }, movedTo: null }

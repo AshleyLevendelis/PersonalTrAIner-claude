@@ -1,5 +1,5 @@
 import type { UserProfile, WorkoutDay, PlannedActivity, FitnessGoal } from '@/lib/types'
-import { waitsForGp } from '@/lib/gp-hold'
+import { waitsForGp } from './gp-hold'
 
 // ---------------------------------------------------------------------------
 // "Starting out" — the coaching call that a given day should be a WALK rather

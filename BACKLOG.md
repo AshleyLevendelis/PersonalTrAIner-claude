@@ -29513,6 +29513,23 @@ Newest first. One line each.
 
 
 
+## 27 Dec 2026: the GP hold after its second review (gp-held-day.ts, gp-hold-store.ts, gp-hold-scope.ts)
+What was wrong: a missed session done today, or moved before the tick, brought its lifting onto a held day; a fast clock on one
+phone made a tick lose to an older "None"; another phone's tick waited for the app to be closed and opened; clearing could show
+old lifting before he had said yes; the coach's word filter let through anything it had no word for.
+What changed: one function answers "what is on this date" and says walk; walks last until his yes, kept as his own date
+(`gp_walks_since`, same unapplied migration); a tick made now always wins; answers are read again at the front; the coach's words are an
+allow list. Full account: the plan, "After the second review". The rulings are the lead's.
+Found by the last builder, trying to break it: (1) the app opened from its own copy compared the wrong object, so another phone's tick
+was never taken at opening (this work's own fault, an hour old, every check green); (2) a tick made while an older answer was being
+sent was deleted when that send finished; (3) "keep me on easy walks" refused by the database (an expired sign-in) was dropped with
+"Nothing has changed". Also three patterns in the coach's filter that could never match (a doubled backslash).
+THE LESSONS: a driver whose set-up step deletes the app's own copy cannot see what the copy does (section 15 keeps it); and "is this
+still what I put there?" asked by identity breaks the moment the thing put there is wrapped.
+Every shared guard was run with its ANSWER ignored, the call left in: 37 of 44 were caught by a script; the other seven are five screen
+effects, held by `verify:gp-hold` and `verify:watch-own` (broken there too), and two generated server copies (`test:shared-code-sync`).
+Not done: test:quality and the full sweep (the lead's); a real phone or watch; the migration and deploys; the coach's exam.
+
 ## 27 Dec 2026: the GP hold after an independent review (gp-hold.ts and its doors)
 What was wrong: the hold was checked at the screens, so a road that did not come through one of them skipped it: "A different
 kind of session today", a saved workout already on a day, Home's Start and Continue for his own workout, an applied circuit's

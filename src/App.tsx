@@ -1776,9 +1776,9 @@ function App() {
     // where the setter just below puts this profile on screen: no kept copy, or the kept person still shown (a reset
     // or another person since then keeps theirs, so B6's cross-profile guard stands).
     if (restoreClaimsScreen(!!boot, shownProfileId.current, boot?.profile?.id ?? null)) shownProfileId.current = savedProfile.id ?? null
-    setMemoryFacts(cur => (stillAsKept(cur, boot?.facts) ? restoredFacts : cur))
     // Whatever else changed on screen meanwhile, his health answers are the server's (with this phone's own kept ones over
     // them) unless he has answered since the app opened: another phone's tick must not wait for the next time it opens.
+    setMemoryFacts(cur => (stillAsKept(cur, boot?.facts) ? restoredFacts : cur))
     setProfile(cur => (stillAsKept<UserProfile | null | undefined>(cur, bootProfile) ? savedProfile
       : cur && cur.id === savedProfile.id && sameHealthAnswers(cur, bootProfile) ? withHealthAnswers(cur, healthScreenFrom(profileRow as unknown as Record<string, unknown>, ownedId)) : cur))
     if (!weighInsUnread) setLatestWeightKg(cur => (stillAsKept(cur, boot?.latestWeightKg) ? restoredWeight : cur))

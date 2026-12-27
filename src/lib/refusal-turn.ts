@@ -22,7 +22,7 @@ import { asksHowOrWhat } from '@/lib/cardio-days-advice'
 import { sportSessionsAWeek } from '@/lib/cardio-days'
 import { derivedStepsTargetFor } from '@/lib/steps-target'
 import { WATER_TARGET_MIN_ML, WATER_TARGET_MAX_ML } from '@/lib/water-units'
-import { waitsForGp } from '@/lib/gp-hold'
+import { waitsForGp } from './gp-hold'
 import { isPregnant } from '@/lib/health-conditions'
 
 type P = Partial<UserProfile>

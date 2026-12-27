@@ -95,3 +95,34 @@ more" are byte-identical to before (80 varied people).
 
 **Words awaiting his sign-off**, all in one place, `GP_WORDS_AWAITING_SIGN_OFF` in `gp-hold.ts`, plus the week name "Easy walks"
 in `gp-walks.ts`. The GP and 999 message itself is approved and unchanged.
+
+## After the second review (27 Dec 2026)
+**One answer to "what is on this date"** (`session-move.ts sessionForDate`, with `gp-held-day.ts`). While he is on walks a day gone by
+keeps its lifting as a record where it is, and is marked; the resolver, "Train anyway" and the coach's "train today" turn a marked
+day into an easy walk on today or any later date, whatever brought it (a missed session done today, a move made before the tick,
+a placed session). A marked session has no Move and no "Do it today"; the coach's move card is refused in the approved words. The
+mark is a symbol: never saved, put on again each time the plan is read. Today's card never draws a set row: sets he had
+done read "2 sets done".
+
+**Walks last until his yes** (`gp_walks_since`, a new column in the same unapplied migration): the day they began, ended only by his
+yes to the training plan. Never read off what is stored, so an older app or a failed save cannot bring lifting back. The save that
+makes the stored plan walks is tried again on every open and return to the front. Between his GP's yes and his own, a change to
+the plan is answered with the way to get the plan first.
+
+**A tick made now always holds**; times are compared only for an answer kept and sent late. "None" made now over a tick this phone
+had not read keeps the hold and shows the tick. An answer is written on the phone before it is sent; one given while an older one
+is on its way is never dropped by it; Undo ("keep me on easy walks") refused by the database is kept too.
+
+**Another phone's answer** is read as the app opens, and on coming back to it (visible, focused or online), at most once a minute; a
+read that failed is asked again after five seconds. A session in progress closes with its sets.
+
+**The coach's words are an allow list** (`gp-hold-scope.ts`). A sentence stays only if it is about easy walking, food, sleep, rest, why he
+is on walks, or a past session with its day. A sentence naming a sign must send him to his GP or 999, tell him to stop, ask, or say it
+is what he ticked. Emergency words win. HONEST COUNTS on lines written before they were run, by the last builder: 8 of 40, 7 of 30 and
+2 of 20 harmful ones got through the first time, and 4, 4 and 1 of as many harmless ones were taken out. All are fixed and in the
+corpus (295 out, 301 kept), and a fresh round would still find some: it is a net behind the prompt, not a proof.
+
+**Left as they are**: a coach reply already on its way when he ticks is shown as it was written (its cards and timers do nothing); the
+sheets that edit a saved workout still open while he waits (nothing can be added or started); a paused plan on a walk day shows no
+"Plan paused" card on Exercise, for anybody on a walking plan (Profile has Resume).
+
