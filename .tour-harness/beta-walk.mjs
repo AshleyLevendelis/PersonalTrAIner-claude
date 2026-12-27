@@ -89,6 +89,8 @@ for (let i = 0; i < 70 && !(await page.locator('[data-review-row]').count().catc
   const c = cards.last()
   if (await c.count()) {
     const key = await c.getAttribute('data-slot-card')
+    // The health screen (27 Dec 2026) holds Next until its first two questions are answered.
+    if (key === 'healthSymptoms') for (const label of ['None of these', 'Once or twice a week']) await c.getByText(label, { exact: true }).click({ timeout: 3000 }).catch(() => {})
     const sig = key + i
     if (key !== last) { seen.push(key); await shot(`setup-${key}`); stuck = 0 } else if (++stuck >= 4) {
       note(`STUCK on ${key}`); await shot(`stuck-${key}`)
