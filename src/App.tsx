@@ -6,7 +6,7 @@ import { HEALTH_NOT_READ } from '@/lib/health-conditions'
 import { onEasyWalks, planTakenPatch, waitsForGp, withHealthAnswers, clearancePatch, clearanceUndoPatch, gpHoldState, heldLong, GP_WORDS_AWAITING_SIGN_OFF, SYMPTOMS_NOT_READ } from '@/lib/gp-hold'
 import { noteGpHold } from '@/lib/gp-hold-now'
 import { planUnderGpHold, trainingStillStored, setsLoggedToday, walksOnly } from '@/lib/gp-walks'
-import { sameHealthAnswers, healthForCopy, healthOnOpening, healthSaveSay, healthScreenFrom, readHealthScreen, saveHealthScreen, sendPendingHealthScreen, keepHealthScreen, setGpClearHandler, HEALTH_SCREEN_COLUMNS, type HealthScreenPatch } from '@/lib/gp-hold-store'
+import { goneWith, sameHealthAnswers, healthForCopy, healthOnOpening, healthSaveSay, healthScreenFrom, readHealthScreen, saveHealthScreen, sendPendingHealthScreen, keepHealthScreen, setGpClearHandler, HEALTH_SCREEN_COLUMNS, type HealthScreenPatch } from '@/lib/gp-hold-store'
 import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen, forShownProfile, isShown } from '@/lib/rebuild-guards'
 import { startupStep } from '@/lib/startup-step'
 import { likeClash } from '@/lib/named-food-clash'
@@ -2460,9 +2460,10 @@ function App() {
         // Whichever one the database named, in either order.
         const column = PENDING_COLUMNS.find(c => c in pending && insertError && isMissingColumnError(insertError, c))
         if (!column) break
-        const { [column]: _notYet, ...without } = pending
-        pending = without
-        droppedColumns.push(column)
+        // The health screen's columns are one migration: the first one refused takes them all, so sign-up is asked once more, not seven times.
+        const gone = goneWith(column, pending)
+        pending = Object.fromEntries(Object.entries(pending).filter(([c]) => !gone.includes(c)))
+        droppedColumns.push(...gone)
         ;({ data, error: insertError } = await supabase.from('fitness_profiles').insert(pending).select('id, created_at').maybeSingle())
       }
     }
@@ -3128,6 +3129,7 @@ function App() {
       if (!stillShown(profile.id)) return null
       setMesocycle(weeks)
       setExercisePlan(weeks[0].days)
+      rebuildLanded()
       void sayPlanTaken()
       setMesocycleCreatedAt(snapPlanStart(bornAt, weeks[0]?.days))
       setLogsVersion(v => v + 1)
@@ -3431,12 +3433,44 @@ function App() {
    * card (which rebuilds from a profile it has just saved, so it cannot wait for the state to catch up). Returns the
    * sentence to show when it fails, or null when the plan was rebuilt and saved.
    */
+  /** "Couldn't be rebuilt", until a rebuild lands: the try that worked had left it on screen (the third review, 27 Dec 2026). */
+  const rebuildFailedSaid = useRef<string | null>(null)
+  const sayRebuildFailed = (said: string) => { rebuildFailedSaid.current = said; setWriteError(said) }
+  const rebuildLanded = () => setWriteError(cur => (cur !== null && cur === rebuildFailedSaid.current ? null : cur))
+  /**
+   * HIS WALKS ARE OVER, SAID ON ANOTHER PHONE (the third review): his answers and the plan that phone built are taken together, and
+   * never his walks written over it. False when the plan could not be read: then nothing here changes, and it is asked again.
+   */
+  const takePlanBuiltElsewhere = async (id: string, now: HealthScreenPatch): Promise<boolean> => {
+    const got = await restoreMesocycle(id, true).catch(() => null)
+    if (!stillShown(id)) return true
+    if (!got) { askHealthAgain(); return false }
+    heldPlanOwed.current = false
+    setPlanInvalidation(null)
+    if (got.createdAt) setMesocycleCreatedAt(got.createdAt)
+    setMesocycle(got.weeks)
+    setExercisePlan(got.weeks.find(w => w.week_number === 1)?.days ?? got.weeks[0].days)
+    setProfile(prev => (prev && prev.id === id ? withHealthAnswers(prev, now) : prev))
+    setLogsVersion(v => v + 1)
+    bumpCoachData()
+    return true
+  }
+  /** Before this phone builds over his walks: does the server say they are over? Then that plan is taken instead. */
+  const builtElsewhere = async (id: string): Promise<boolean> => {
+    if (!profile || !onEasyWalks(profile)) return false
+    const now = await readHealthScreen(id)
+    if (!now || onEasyWalks(now)) return false
+    await takePlanBuiltElsewhere(id, now)
+    return true
+  }
   const rebuildPlanFrom = async (
     p: UserProfile, seedKey?: string, cause?: PlanInvalidation | null,
     /** `fromDate`: the first date it may change (R5). `isCurrent`: false once a later request has started; nothing is then written (U1). */
     run: { fromDate?: string; isCurrent?: () => boolean } = {},
   ): Promise<string | null> => {
     if (!p.id) return `${couldNot('rebuild your plan just now')} Nothing has changed.`
+    // (A tick made here now, title '', becomes walks whatever another phone built.)
+    if (cause?.title !== '' && await builtElsewhere(p.id)) return cause?.field === 'health_symptoms' ? REBUILD_SUPERSEDED : GP_WORDS_AWAITING_SIGN_OFF.builtElsewhere
     const currentWeek = getActiveMesocycleWeek(
       mesocycleCreatedAt ?? p.created_at, getAppNow(p.id), mesocycle.length || 4,
     )
@@ -3472,6 +3506,7 @@ function App() {
       if (!stillShown(p.id)) return REBUILD_SUPERSEDED
       setMesocycle(rebuilt)
       lastRebuilt.current = rebuilt
+      rebuildLanded()
       setLogsVersion(v => v + 1)
       return null
     }
@@ -3568,7 +3603,7 @@ function App() {
     const failed = await rebuildPlanFrom(p, undefined, { field: 'health_symptoms', title: '', detail: '' }, { fromDate: getLocalDateString(getAppNow(profile.id)) })
     if (!stillShown(p.id)) return
     heldPlanOwed.current = !!failed && failed !== REBUILD_SUPERSEDED
-    if (failed && failed !== REBUILD_SUPERSEDED) { if (!quietly) setWriteError("You're on easy walks from now. The saved copy of your plan couldn't be updated just now, so I'll keep showing the walks."); return }
+    if (failed && failed !== REBUILD_SUPERSEDED) { if (!quietly) sayRebuildFailed("You're on easy walks from now. The saved copy of your plan couldn't be updated just now, so I'll keep showing the walks."); return }
     bumpCoachData()
   }
   /**
@@ -3581,13 +3616,16 @@ function App() {
       if (!stillShown(id) || !profile) return { failed: null, now: null }
       const say = healthSaveSay(done.how)
       if (say) setUnsavedProfileWarning(say)
+      // (Not his yes, given here: another phone has said it already, and built his plan.)
+      if (done.now && patch.gp_walks_since !== null && onEasyWalks(profile) && !onEasyWalks(done.now)) { await takePlanBuiltElsewhere(id, done.now); return { failed: null, now: null } }
       setProfile(prev => (prev && prev.id === id ? withHealthAnswers(prev, done.now ?? patch) : prev))
       return { failed: null, now: withHealthAnswers(profile, done.now ?? patch) }
     } catch (err) {
       console.error('Saving a health answer failed:', err)
       // AN ANSWER THAT HOLDS THE PLAN IS NEVER REFUSED (Undo, "keep me on easy walks"): kept on this phone and said, as a tick on
       // Profile is. A clearance the database refused changes nothing.
-      const holding = profile && profile.id === id && 'health_symptoms' in patch && waitsForGp(withHealthAnswers(profile, patch))
+      // HIS YES TO THE PLAN IS KEPT TOO (the third review): the plan is built and saved by then, and he had been shown walks over it.
+      const holding = profile && profile.id === id && (patch.gp_walks_since === null && !('health_symptoms' in patch) || 'health_symptoms' in patch && waitsForGp(withHealthAnswers(profile, patch)))
       if (holding && stillShown(id)) {
         setUnsavedProfileWarning(healthSaveSay(keepHealthScreen(id, patch, profile) ? 'kept' : 'open_only'))
         setProfile(prev => (prev && prev.id === id ? withHealthAnswers(prev, patch) : prev))
@@ -3612,7 +3650,8 @@ function App() {
     const patch = clearancePatch(getLocalDateString(getAppNow(id)), profile)
     const { failed, now } = await saveHealthAnswer(id, patch)
     // (Another phone's newer tick may stand instead: then nothing is cleared, and nothing is offered.)
-    if (now && !waitsForGp(now) && stillShown(id)) setPlanInvalidation(gpOffer(now))
+    // (Nor is anything offered where another phone has already built the plan: that one is on screen now.)
+    if (now && !waitsForGp(now) && onEasyWalks(now) && stillShown(id)) setPlanInvalidation(gpOffer(now))
     if (failed) return failed
     return null
   }
@@ -3642,6 +3681,15 @@ function App() {
    */
   const onFront = useRef<() => void>(() => {})
   const lastFront = useRef(0)
+  /** A read that failed is asked again by itself: after 5 s, then 10, 20, 40 and every minute, only while the app is in front. */
+  const healthAskWait = useRef(5_000)
+  const healthAskTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const askHealthAgain = () => {
+    clearTimeout(healthAskTimer.current)
+    healthAskTimer.current = setTimeout(() => { lastFront.current = 0; onFront.current() }, healthAskWait.current)
+    healthAskWait.current = Math.min(60_000, healthAskWait.current * 2)
+  }
+  useEffect(() => () => clearTimeout(healthAskTimer.current), [])
   onFront.current = () => {
     const id = profile?.id
     if (!id || isRestoring || document.visibilityState === 'hidden') return
@@ -3650,8 +3698,9 @@ function App() {
     void (async () => {
       await sendPendingHealthScreen(id)
       const now = await readHealthScreen(id)
-      if (!now) lastFront.current = Date.now() - 55_000
+      if (!now) { lastFront.current = Date.now() - 55_000; askHealthAgain() } else healthAskWait.current = 5_000
       if (!stillShown(id)) return
+      if (now && onEasyWalks(profile) && !onEasyWalks(now)) { await takePlanBuiltElsewhere(id, now); return }
       // (Never over an answer he gave while this was being read.)
       if (now && !sameHealthAnswers(profile, now)) setProfile(prev => (prev && prev.id === id && sameHealthAnswers(prev, profile) ? withHealthAnswers(prev, now) : prev))
       if (now && waitsForGp(now) && !waitsForGp(profile) && gpHoldState(now) === 'held') await rebuildForGpHold({ health_symptoms: now.health_symptoms, health_symptoms_on: now.health_symptoms_on, health_symptoms_at: now.health_symptoms_at, gp_cleared_on: null, gp_walks_since: now.gp_walks_since })
@@ -3740,10 +3789,10 @@ function App() {
     setRebuilding(true)
     try {
       // THE POSTNATAL RESTART (the lead's ruling P): a fresh plan from week 1, never a rebuild of the pregnancy-era one.
-      const failed = planInvalidation?.restart ? await handleRestartPlan() : await rebuildPlanFrom(profile, rebuildPreview?.seedKey, planInvalidation)
+      const failed = planInvalidation?.restart ? (await builtElsewhere(profile.id)) ? REBUILD_SUPERSEDED : await handleRestartPlan() : await rebuildPlanFrom(profile, rebuildPreview?.seedKey, planInvalidation)
       if (failed === REBUILD_SUPERSEDED || !stillShown(profile.id)) return
       if (failed) {
-        setWriteError(failed)
+        sayRebuildFailed(failed)
         return
       }
       // His yes to the training plan: only now do the walks end (gp-hold.ts onEasyWalks).
@@ -4207,6 +4256,8 @@ function App() {
         else setProfile(prev => (prev && prev.id === id ? { ...prev, due_date: due } : prev))
       })
     }
+    // His walks ended on another phone while this one was behind: its plan is taken with the answer.
+    if (profile?.id && 'gp_walks_since' in patch && onEasyWalks(profile) && !onEasyWalks(withHealthAnswers(profile, patch))) { void takePlanBuiltElsewhere(profile.id, patch); return }
     setProfile(prev => prev ? ('health_symptoms' in patch || 'current_training' in patch ? withHealthAnswers(prev, patch) : { ...prev, ...patch }) : prev)
     if (patch.weight_kg != null && patch.weight_kg !== previousKg) void handleWeightLogged({ kg: patch.weight_kg, previousKg })
   }
@@ -4853,7 +4904,7 @@ function App() {
           {rebuildDoneShown.current ? (
             <>
               <DialogHeader>
-                <DialogTitle>Your plan is rebuilt</DialogTitle>
+                <DialogTitle>{planInvalidation?.field === 'health_symptoms' ? 'Your plan is built' : 'Your plan is rebuilt'}</DialogTitle>
                 <DialogDescription data-testid="rebuild-done">
                   It changes from today. Days you have already trained are left as they were.
                 </DialogDescription>
@@ -4877,7 +4928,7 @@ function App() {
               Leave it as it is
             </Button>
             <Button onClick={handleConfirmRebuild} disabled={rebuilding}>
-              {rebuilding ? 'Rebuilding...' : 'Rebuild my plan'}
+              {planInvalidation?.field === 'health_symptoms' ? (rebuilding ? 'Building...' : 'Build my plan') : rebuilding ? 'Rebuilding...' : 'Rebuild my plan'}
             </Button>
           </DialogFooter>
           </>)}

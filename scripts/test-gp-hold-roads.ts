@@ -127,6 +127,9 @@ async function main() {
     const run = () => { if (down) return { data: null, error: { message: 'TypeError: Failed to fetch' } }; const hit = q.f.every(([c, v]: any) => (table[c] ?? null) === v); if (q.p) { if (hit) table = { ...table, ...q.p }; return { error: null } } return { data: { ...table }, error: null } }
     return a } } as any)
   setSupabaseClient(plain)
+  const row6: Record<string, unknown> = Object.fromEntries([...S.HEALTH_SCREEN_COLUMNS, 'due_date'].map(c => [c, 1]))
+  check('sign-up before the migration: the first column refused takes all seven, another takes itself', S.goneWith('health_symptoms_on', row6).length === 7 && JSON.stringify(S.goneWith('due_date', row6)) === '["due_date"]'
+    && /const gone = goneWith\(column, pending\)\s*pending = Object\.fromEntries\(Object\.entries\(pending\)\.filter\(\(\[c\]\) => !gone\.includes\(c\)\)\)\s*droppedColumns\.push\(\.\.\.gone\)/.test((await import('node:fs')).readFileSync('src/App.tsx', 'utf8')))
   const AT = (m: number) => new Date(Date.parse('2026-12-27T10:00:00Z') + m * 60000).toISOString()
   table = { id: 'p', ...G.symptomPatch([], '2026-12-27', AT(10)) }
   let r = await S.saveHealthScreen('p', G.symptomPatch(['chest_pain'], '2026-12-27', AT(5)), { health_symptoms: null })
@@ -159,6 +162,12 @@ async function main() {
   down = true; const ticked = await S.saveHealthScreen('w', G.symptomPatch(['dizzy'], '2026-12-27', AT(1), {}), G.symptomPatch([], '2026-12-27', AT(0), {})); down = false
   gate!(); const landed = await early
   check('a tick made while an older answer is being sent is kept, and is what stands when that send comes back', ticked.how === 'kept' && G.waitsForGp(landed) && G.waitsForGp(S.healthScreenFrom(table, 'w')), [ticked, landed, table])
+  store.clear(); table = asIs
+  // "None" on a phone that had not heard the walks were over.
+  setSupabaseClient(plain); store.clear(); table = { id: 'p', ...G.symptomPatch(['dizzy'], '2026-12-20', AT(0)), gp_cleared_on: '2026-12-22', gp_walks_since: null }
+  const behind: any = { ...table, gp_cleared_on: null, gp_walks_since: '2026-12-20' }; await S.saveHealthScreen('p', G.symptomPatch([], '2026-12-28', AT(9000), behind), behind)
+  check('"None" given over walks another phone has ended does not begin them again', !G.onEasyWalks(table) && G.gpHoldState(table) === 'clear', table)
+  await S.saveHealthScreen('p', G.symptomPatch(['dizzy'], '2026-12-29', AT(9500), table), { ...table }); check('...and a sign ticked again after that does', G.waitsForGp(table) && table.gp_walks_since === '2026-12-29', table)
   store.clear(); table = asIs
   // The app's own copy, opened with no signal.
   store.clear(); S.keepHealthScreen('q', G.symptomPatch(['dizzy'], '2026-12-27', AT(0), {}), {})

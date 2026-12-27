@@ -95,6 +95,7 @@ export function WeekContextRow({
   onToggleExpanded,
   hero,
   aboveHero,
+  aboveNote,
   weekOpen = false,
   onToggleWeek,
   weekSummary,
@@ -145,6 +146,8 @@ export function WeekContextRow({
   hero?: React.ReactNode
   /** Drawn between the strip and the day's card: a workout of his own that stands in for today's session. */
   aboveHero?: React.ReactNode
+  /** What must be read before the week's note (the GP message). */
+  aboveNote?: React.ReactNode
   /** XW3 (his 12 Nov 2026 handoff): the week view is open. The strip, the notes and the card step aside for it. */
   weekOpen?: boolean
   /** The "Week ▾" pill. Absent, no pill is drawn. */
@@ -368,6 +371,7 @@ export function WeekContextRow({
 
           {boundaryNote && <p className="mt-1.5 text-center text-[0.6875rem] text-muted-foreground" data-testid="week-boundary-note">{boundaryNote}</p>}
 
+          {aboveNote && <div className="mt-3 empty:hidden">{aboveNote}</div>}
           {/* THE NOTES ARE ON SCREEN, NOT ONLY BEHIND THE CHEVRON (Ashley, 3 Sep 2026: "the notes section doesn't
               populate") — unless the coach line below is already saying the note, when one screen must not carry the
               sentence twice. Out of the card since 12 Nov 2026: the card is the day's workout and nothing else. */}
@@ -410,6 +414,7 @@ export function WeekContextRow({
           )}
         </>
       )}
+      {weekOpen && aboveNote && <div className="mt-3 empty:hidden">{aboveNote}</div>}
     </div>
   )
 }

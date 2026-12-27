@@ -44,7 +44,7 @@ const synced = new Map<string, Promise<PlansSync>>()
  * time always, heart rate and calories from his watch or strap, steps and distance when it is on foot. It is drawn
  * here, on the day, until he ends and logs it. It used to live on Tools as a separate thing.
  */
-export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSession, equipmentAccess, profile, exclusions, onDayChanged, swappedFor = null }: {
+export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSession, equipmentAccess, profile, exclusions, onDayChanged, swappedFor = null, heldDone = false }: {
   profileId: string | undefined
   date: string
   today: string
@@ -58,6 +58,8 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
   onDayChanged?: () => void
   /** What today was swapped for: a workout of his own of that name is at the top of Exercise, so it is not listed here. */
   swappedFor?: string | null
+  /** Today's session was closed because he ticked a sign (gp-hold.ts): no separate workout is offered beside it. */
+  heldDone?: boolean
 }) {
   const session = useActiveSession()
   const [done, setDone] = useState<OwnWorkout[]>([])
@@ -209,7 +211,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
 
       {planStop && !(choosing && waiting === planStop) && <p role="alert" className="px-1 text-[0.8125rem] text-[color:var(--role-warn-text)]" data-testid="own-plan-stop">{planStop}</p>}
 
-      {choosing ? (
+      {heldDone && isToday ? null : choosing ? (
         <div className="rounded-2xl bg-[color:var(--surface-deep)] p-3" data-testid="own-chooser" data-tour={tourShows ? 'ownchooser' : undefined}
           // OPENED BY THE TOUR, IT IS A PICTURE (the lead's review, 5 Dec 2026): a tap or a key on it starts nothing.
           aria-disabled={tourShows || undefined} style={tourShows ? { pointerEvents: 'none' } : undefined}

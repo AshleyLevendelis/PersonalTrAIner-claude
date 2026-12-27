@@ -16,6 +16,9 @@ import { isNetworkFailure } from './mesocycle-persistence'
 
 export const HEALTH_SCREEN_COLUMNS = ['health_symptoms', 'health_symptoms_on', 'health_symptoms_at', 'gp_cleared_on', 'gp_walks_since', 'current_training', 'current_training_at'] as const
 export type HealthScreenPatch = HealthScreenRow
+/** Sign-up before the migration: the columns that go with the one the database has just refused (all of this screen's, or itself). */
+export const goneWith = (refused: string, row: Record<string, unknown>): string[] =>
+  (HEALTH_SCREEN_COLUMNS as readonly string[]).includes(refused) ? HEALTH_SCREEN_COLUMNS.filter(c => c in row) : [refused]
 const HEALTH_SCREEN_NOT_SAVED = GP_WORDS_AWAITING_SIGN_OFF.notSaved
 
 type Tick = Pick<GpFields, 'health_symptoms' | 'health_symptoms_on' | 'health_symptoms_at'>
@@ -86,7 +89,9 @@ function mergeHealthScreen(row: Record<string, unknown>, kept: Kept | null, live
     // The same moment, or one that cannot be read: the answer that holds the plan stands, his over theirs only when it holds.
     if (newer === true || (newer === null && waitsForGp(tick) && !waitsForGp(read))) {
       const at = wins && mine != null && theirs != null && mine <= theirs ? new Date(theirs + 1).toISOString() : tick.health_symptoms_at
-      Object.assign(now, tick, { health_symptoms_at: at, gp_cleared_on: null, gp_walks_since: tick.gp_walks_since ?? null })
+      Object.assign(now, tick, { health_symptoms_at: at, gp_cleared_on: null,
+        // "None" given over walks another phone has ended does not begin them again.
+        gp_walks_since: waitsForGp(tick) || state === 'not_asked' || state === 'not_known' ? tick.gp_walks_since ?? null : read.gp_walks_since ?? null })
       delete now[SYMPTOMS_NOT_READ]
       left.symptoms = { ...kept.symptoms, health_symptoms_at: at }
     }

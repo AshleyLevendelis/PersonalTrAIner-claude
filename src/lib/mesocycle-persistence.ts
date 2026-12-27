@@ -79,7 +79,8 @@ export interface RestoredMesocycle {
 }
 
 /** Returns the full, exact mesocycle for a profile, or null if none is stored (pre-migration profile — caller should fall back to the legacy exercise_plans reconstruction). */
-export async function restoreMesocycle(profileId: string): Promise<RestoredMesocycle | null> {
+/** `asStored`: without this phone's unsent changes, which are then dropped (they were to a plan another phone has replaced). */
+export async function restoreMesocycle(profileId: string, asStored = false): Promise<RestoredMesocycle | null> {
   const { data, error } = await supabase
     .from('mesocycle_weeks')
     .select('*')
@@ -94,6 +95,7 @@ export async function restoreMesocycle(profileId: string): Promise<RestoredMesoc
     .sort()[0] ?? null
   // WITH THE PHONE'S OWN UNSENT CHANGES ON TOP (keptPlanWeeks, below): a swap made with no signal is part of the plan
   // the moment it is made, and a read that lands before it has been sent must not draw the plan without it.
+  if (asStored) dropKeptWeeks(profileId)
   const kept = keptPlanWeeks(profileId)
   const weeks = rows.map(fromRow).map(w => kept.get(w.week_number) ?? w)
   // WHERE WEEK 1 BEGINS (snapPlanStart): the stored stamp stays as written; every reader of the plan's start gets the

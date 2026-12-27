@@ -13,7 +13,8 @@ const pill = (on: boolean) => ({ borderColor: on ? 'var(--primary)' : 'var(--bor
  */
 export function SymptomsSection({ profile, today, walksAhead, onSave }: { profile: UserProfile; today: string; walksAhead?: boolean; onSave: (patch: HealthScreenPatch) => void }) {
   const state = gpHoldState(profile)
-  const saved = state === 'not_asked' || state === 'not_known' ? [] : profile.health_symptoms?.length ? [...profile.health_symptoms] : [NONE_OF_THESE]
+  // CLEARED, IT ASKS AGAIN FROM NOTHING (the third review): a sign that comes back is a new tick, and the old one was already lit.
+  const saved = state === 'not_asked' || state === 'not_known' || state === 'cleared' ? [] : profile.health_symptoms?.length ? [...profile.health_symptoms] : [NONE_OF_THESE]
   const [draft, setDraft] = useState<string[] | null>(null)
   const picked = draft ?? saved
   const moved = draft !== null && [...draft].sort().join() !== [...saved].sort().join()

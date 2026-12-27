@@ -14,8 +14,10 @@ import type { ConcurrentActivity } from '@/lib/types'
 // ---------------------------------------------------------------------------
 export interface HealthScreenAnswer { symptoms: string[]; training: CurrentTraining; sport: ConcurrentActivity | null; sportCleared: boolean }
 
-export function HealthScreenCard({ symptoms: startSymptoms, training: startTraining, sport: startSport, busy, onDone }: {
+export function HealthScreenCard({ symptoms: startSymptoms, training: startTraining, sport: startSport, busy, typedSign = false, onDone }: {
   symptoms: string[]; training: CurrentTraining | null; sport: ConcurrentActivity | null; busy: boolean
+  /** He typed a sign on this screen: the message sits under the question it answers, whatever is tapped. */
+  typedSign?: boolean
   onDone: (a: HealthScreenAnswer) => void
 }) {
   const [symptoms, setSymptoms] = useState<string[]>(startSymptoms)
@@ -37,7 +39,7 @@ export function HealthScreenCard({ symptoms: startSymptoms, training: startTrain
             <OptionPill key={o.value} label={o.label} selected={symptoms.includes(o.value)} selectionRole="pressed" onClick={() => setSymptoms(s => toggleSymptom(s, o.value))} />
           ))}
         </div>
-        {ticked && <GpFirstMessage />}
+        {(ticked || typedSign) && <GpFirstMessage />}
       </section>
       <section className="space-y-2.5">
         <h3 className={heading} id="hs-training">How often are you training right now?</h3>

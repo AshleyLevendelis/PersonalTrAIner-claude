@@ -1,4 +1,4 @@
-import { onEasyWalks, waitsForGp } from '@/lib/gp-hold'
+import { gpHoldSay, onEasyWalks, waitsForGp } from '@/lib/gp-hold'
 import { noteGpHold } from '@/lib/gp-hold-now'
 import { classDayLiftLine } from '@/lib/hard-days'
 import { forWeek } from '@/lib/edit-week'
@@ -181,6 +181,7 @@ const PLAN_NOT_SAVED_LINE = "It was built, but it couldn't be saved, so this scr
 export function TodayPanel({
   readiness = null,
   notices = null,
+  gpCard = null,
   plan,
   mesocycle,
   exclusions,
@@ -240,6 +241,8 @@ export function TodayPanel({
   onInjury?: (answer: Extract<ReasonAnswer, { type: 'injury' }>) => Promise<string | null>
   /** What the app has to say about the plan (an offer, a change that landed, a log that did not send), under the title. */
   notices?: React.ReactNode
+  /** The GP message, before anything the week says about itself (the third review, 27 Dec 2026). */
+  gpCard?: React.ReactNode
   /** The readiness check-in (readiness-controller.ts; his 15 Dec 2026 "When signs look off"): App's one controller. */
   readiness?: import('@/lib/readiness-controller').ReadinessController | null
   /** "I haven't got the kit" — rebuild this week around a different tier. Same owner, same reason. */
@@ -1994,6 +1997,7 @@ export function TodayPanel({
           <Button variant="outline" className="min-h-11" onClick={onOpenProgram} data-testid="plan-not-saved-program">See the plan<ChevronRight className="size-4" aria-hidden /></Button>
         )}
       </div>
+      {gpCard}
       {notices}
       </div>
     )
@@ -2027,6 +2031,7 @@ export function TodayPanel({
         coachNoteShownBelow={lineIsWeekNote}
         expanded={weekNotesOpen}
         onToggleExpanded={setWeekNotesOpen}
+        aboveNote={gpCard}
         hero={heroLeft}
         aboveHero={swappedToday ? ownNow : undefined}
         weekOpen={weekOpen}
@@ -2278,7 +2283,7 @@ export function TodayPanel({
               <InsightBanner tone="warning" data-testid="peek-missed">
                 <div className="space-y-2">
                   <p className="text-sm font-semibold">{peekMissed.lead}</p>
-                  {peekMissed.runIt.kind === 'none' && <p className="text-[0.8125rem] text-muted-foreground" data-testid="peek-missed-no-day">{peekMissed.runIt.message}</p>}
+                  {peekMissed.runIt.kind === 'none' && peekMissed.runIt.message && <p className="text-[0.8125rem] text-muted-foreground" data-testid="peek-missed-no-day">{peekMissed.runIt.message}</p>}
                   <div className="flex flex-wrap gap-2">
                     {peekMissed.runIt.kind === 'move' && (() => {
                       const runIt = peekMissed.runIt
@@ -2708,7 +2713,9 @@ export function TodayPanel({
           </div>
           {/* "Finish" for what ends the session; "Also today" for a session the
               plan set apart from it. FinishSection decides which is which. */}
-          <FinishSection cardio={workout!.recommendedCardio} mobilityFiller={workout!.mobilityFiller} coolDown={coolDownFor(workout, profile)} />
+          {/* Closed because he ticked a sign: nothing more is offered of it, a cool-down included, and the hold's own line says why. */}
+          {ownHeld ? <p className="px-1 text-[0.875rem]" data-testid="held-why">{gpHoldSay(profile)}</p>
+            : <FinishSection cardio={workout!.recommendedCardio} mobilityFiller={workout!.mobilityFiller} coolDown={coolDownFor(workout, profile)} />}
           <AdditionalWorkSection
             plannedExercises={workout!.exercises}
             plannedCardio={[workout!.recommendedCardio?.activity, workout!.mobilityFiller?.activity]}
@@ -2774,6 +2781,7 @@ export function TodayPanel({
           exclusions={exclusions}
           onDayChanged={() => { refreshWeeks(); onLogsUpdated?.() }}
           swappedFor={swappedToday}
+          heldDone={ownHeld && !peekDay && !!workout && workout.exercises.length > 0}
         />
       )}
 

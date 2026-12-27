@@ -180,7 +180,7 @@ export function prescribesWhileHeld(sentence: string): boolean {
   const s = plain(sentence).replace(/\*/g, '')
   if (s === plain(GP_FIRST_MESSAGE[1]) || GP_FIRST_MESSAGE.some(p => plain(p).includes(s.trim()) && s.trim().length > 20)) return false
   // The app's own turn under a red flag (red-flag.ts): his session is closed, and it goes quiet.
-  if (/^(?:I've ended today's session where it stands|I'll keep quiet for a couple of days|Message me any time)\b/.test(s)) return false
+  if (/^(?:I've ended today's session where it stands|I'll keep quiet for a couple of days|Message me any time|A plan built with this ticked)\b/.test(s)) return false
   if (isHelpSentence(s) && !s.split(CLAUSES).some((c, i) => i % 2 === 0 && worksIn(c))) return false
   if (comfortsASign(s)) return true
   if (NAMES_SIGN.test(s) && !SIGN_MAY.test(s)) return true

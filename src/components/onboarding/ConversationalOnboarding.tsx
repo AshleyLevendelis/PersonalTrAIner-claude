@@ -10,7 +10,6 @@ import { keepsComposerFocus, refocusComposer } from '@/lib/composer-focus'
 import { describeActivity } from '@/lib/concurrent-activity'
 import { SlotChipsCard } from './SlotChipsCard'
 import { HealthScreenCard, type HealthScreenAnswer } from './HealthScreenCard'
-import { GpFirstMessage } from '@/components/GpHold'
 import { namesASign } from '@/lib/gp-hold'
 import { SlotNumericCard } from './SlotNumericCard'
 import {
@@ -2539,7 +2538,6 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
                       >
                         {ask}
                       </div>
-                      {msg.gpMessage && <div className="ob-message-in mt-3" data-tester-private data-no-log><GpFirstMessage /></div>}
                       {after && <p className="ob-message-in mt-2 text-[0.875rem]/[1.5] text-muted-foreground [text-wrap:pretty]" data-question-after>{after}</p>}
                       {why && <p className="ob-message-in mt-2 text-[0.8125rem]/[1.45] text-muted-foreground" data-setup-why>{why}</p>}
                     </div>
@@ -2561,7 +2559,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
                   />
                 )}
                 {isHealthScreenSlot(msg.slotCard) && !msg.slotCardSuperseded && !msg.slotCardResolved && cardDrawn(i) && (
-                  <HealthScreenCard symptoms={values.healthSymptoms ?? []} training={values.currentTraining ?? null} sport={(parseSportsSlot(values.otherSports) ?? [])[0] ?? null} busy={busy} onDone={handleResolveHealth} />
+                  <HealthScreenCard symptoms={values.healthSymptoms ?? []} training={values.currentTraining ?? null} sport={(parseSportsSlot(values.otherSports) ?? [])[0] ?? null} busy={busy} typedSign={!!msg.gpMessage} onDone={handleResolveHealth} />
                 )}
                 {msg.slotCard && !isHealthScreenSlot(msg.slotCard) && !msg.slotCardSuperseded && cardDrawn(i) && (
                   <SlotChipsCard

@@ -494,12 +494,12 @@ export function ExerciseTab({
       <TodayPanel
         // WHAT THE APP HAS TO SAY SITS UNDER THE PAGE'S TITLE (22 Dec 2026): above it, "You've missed 2 sessions" was an
         // unlabelled card before the screen had said what it was.
+        gpCard={profile ? <GpHoldCard profile={profile} profileId={profileId} walksAhead={gpWalksAhead} /> : null}
         notices={(
           <>
           {/* A cardio log that failed to sync used to be invisible and
               unrecoverable — the store's retry/discard functions had no caller. */}
           <FailedCardioNotice />
-          {profile && <GpHoldCard profile={profile} profileId={profileId} walksAhead={gpWalksAhead} />}
           {/* A temporary change to the plan says so here for as long as it runs,
               with the way to end it (M25). The same component as Profile's. */}
           <ActiveAdaptationLines

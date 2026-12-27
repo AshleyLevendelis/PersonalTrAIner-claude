@@ -9,7 +9,8 @@
 //   8. a missed session moved onto today; 9. another phone ticks while a session runs here; 10. the walking plan's save fails,
 //      and walks last until his yes whatever is stored; 11. the tour; 12. a round the coach gave him, stopped;
 //   13. ticked and closed with no signal; 14. a card and a shortcut from before the tick, and a pause resumed;
-//   15. another phone's answer, read as the app opens from the copy kept here;
+//   15. another phone's answer, read as the app opens from the copy kept here; 16. a sign that comes back; 17. freed on another
+//      phone; 18. his yes refused; 19. a failed read asked again by itself; 20. somebody never asked;
 //   5. an answer that cannot be read: walks, said so, and the stored plan is not written over.
 // One exit, at the bottom.
 // ---------------------------------------------------------------------------
@@ -109,6 +110,7 @@ await keep('profile-held')
 await open()
 check('2f. Exercise shows the message and the tap', await has('[data-testid="gp-hold"]') && await has('[data-testid="gp-clear"]'))
 check('2g. ...and a walk, with no set to tick', /Walk/.test(await text()) && (await setOf()) === 0, await setOf())
+check('2g1. the GP message comes before the week\'s own note', await ev(`(() => { const m = document.querySelector('[data-testid="gp-hold"]'), n = document.querySelector('[data-testid="week-note-line"], [data-testid="week-notes"]'); return !!m && !!n && !!(m.compareDocumentPosition(n) & 4) })()`))
 check('2g2. the signs he ticked are named above it, in the chip\'s own words', (await ev(`document.querySelector('[data-testid="gp-signs"]')?.textContent`)) === 'Chest pain or tightness')
 await keep('exercise-held')
 // His lifting plan put straight back in the database, as a failed rebuild or an old Undo would leave it.
@@ -213,7 +215,7 @@ await open('#/tab/dashboard'); check('8c. nor on Home', !/MonPush|Start session/
 await fresh(); await open(); await lifting(); await freeDay(); await wait(300); await open(); await press('/^Show the 7 days before/'); await press('/^Monday: missed/')
 check('8d. the detector: unheld, a missed Monday can be done today', /Do it today/.test(await active()), (await active()).slice(0, 500))
 await hold(); await wait(300); await open(); await press('/^Show the 7 days before/'); await press('/^Monday: missed/')
-check('8e. held, it cannot, and says why', /MonPush didn't happen/.test(await active()) && !/Do it today/.test(await active()) && /I'll start you with easy walks/.test(await active()), (await active()).slice(0, 600))
+check('8e. held, the card says only that it was missed; the message above it says why', /MonPush didn't happen/.test(await active()) && !/Do it today/.test(await active()) && !(await has('[data-testid="peek-missed-no-day"]')) && await has('[data-testid="gp-hold"]'), (await active()).slice(0, 600))
 await keep('missed-day-held')
 
 console.log('9. Another phone ticks while a session is running here')
@@ -228,7 +230,7 @@ await tickThere(); await ev(`window.__failRead = t => t === 'fitness_profiles'`)
 check('9b. a read that fails changes nothing', !(await has('[data-testid="gp-hold"]')) && (await setOf()) > 0)
 await ev(`window.__failRead = undefined; (() => { const n = Date.now.bind(Date); Date.now = () => n() + 6000 })()`); await ev(`window.dispatchEvent(new Event('online'))`); await wait(4500); await until(() => has('[data-testid="gp-hold"]'), 8000); await wait(1500)
 check('9c. the signal back seconds later, the hold is on', await has('[data-testid="gp-hold"]') && /Dizzy spells/.test(await text()))
-check('9d. ...the session is closed with the set he did, and no row to tick', (await kept9()) === 1 && (await setOf()) === 0 && await has('[data-testid="held-done"]') && !/Continue session|Finish session|Start session|Log set/.test(await active()), (await active()).slice(0, 500))
+check('9d. ...the session is closed with the set he did, and no row to tick', (await kept9()) === 1 && (await setOf()) === 0 && await has('[data-testid="held-done"]') && await has('[data-testid="held-why"]') && !/Cool-down|Start a separate workout/.test(await active()) && !/Continue session|Finish session|Start session|Log set/.test(await active()), (await active()).slice(0, 500))
 await ev(`document.querySelector('[data-testid="held-done"]')?.scrollIntoView({ block: 'center' })`); await wait(300); await keep('closed-by-another-phone')
 
 console.log('10. The save that makes the plan walks fails; walks last until his yes')
@@ -316,6 +318,59 @@ await open('#/tab/exercise', `window.__failWrite = t => t === 'fitness_profiles'
 check('15c. "keep me on easy walks" refused by the database is kept here, and holds after reopening', kept15 && !!(await row())?.gp_cleared_on && await has('[data-testid="gp-hold"]'), [kept15, (await row())?.gp_cleared_on, (await active()).slice(0, 300)])
 await ev(`window.__failWrite = undefined`); await open(); await wait(1500)
 check('15d. ...and is sent once it can be', (await row())?.gp_cleared_on == null && await has('[data-testid="gp-hold"]'), (await row())?.gp_cleared_on)
+
+console.log('16. A sign that comes back is ticked again')
+const lit = () => ev(`[...document.querySelectorAll('[data-testid="profile-health-screen"] [data-symptom][aria-pressed="true"]')].map(b => b.dataset.symptom).join()`)
+await fresh(); await open('#/tab/exercise', '', '&persist&session-day')
+await ev(`Object.assign(window.__fakeDb.fitness_profiles[0], { health_symptoms: ['chest_pain'], health_symptoms_on: '2026-08-01', health_symptoms_at: '2026-08-01T08:00:00.000Z', gp_cleared_on: '2026-08-20', gp_walks_since: null })`); await wait(400); await open('#/tab/exercise', '', '&persist&session-day')
+await profile(); await healthSheet(); const lit16 = await lit(); await keep('health-check-after-clearing')
+await tap('[data-symptom="chest_pain"]'); await wait(300); const said16 = await has('[data-testid="gp-first-message"]'); await tap('[data-testid="hs-save"]'); await until(async () => work(await plan()) === 0, 20000)
+check('16a. cleared, nothing is lit; the same sign tapped shows the message', lit16 === '' && said16, [lit16, said16])
+check('16b. ...and saves as a new tick: held from today, walks', (await row())?.health_symptoms_on === DAY && (await row())?.gp_cleared_on == null && work(await plan()) === 0, await row())
+
+console.log('17. Freed on phone B, with phone A still open on walks')
+const SD = '&persist&session-day'
+const heldHere = async () => { await fresh(); await open('#/tab/exercise', '', SD); await ev(`localStorage.setItem('harness_orig', JSON.stringify(window.__fakeDb.mesocycle_weeks.map(w => ({ ...w, days: w.days.map(d => ({ ...d, focus: d.focus + ' B' })) }))))`); await profile(); await healthSheet(); await tap('[data-symptom="chest_pain"]'); await wait(300); await tap('[data-testid="hs-save"]'); await until(async () => work(await plan()) === 0, 20000); await wait(800); await open('#/tab/exercise', '', SD) }
+const freedThere = () => ev(`(() => { Object.assign(window.__fakeDb.fitness_profiles[0], { gp_cleared_on: '${DAY}', gp_walks_since: null }); window.__fakeDb.mesocycle_weeks = JSON.parse(localStorage.getItem('harness_orig')) })()`)
+const madeByB = () => ev(`window.__fakeDb.mesocycle_weeks.every(w => w.days.every(d => / B$/.test(d.focus)))`)
+await heldHere(); check('17-. the detector: held here, walks stored', await has('[data-testid="gp-hold"]') && (await setOf()) === 0 && !(await madeByB()))
+await freedThere(); await wait(300); await front(); await until(async () => (await setOf()) > 0, 10000)
+check('17a. back at the front, B\'s plan is on screen, with its sets, and no walks line', (await setOf()) > 0 && / B\b/.test(await active()) && !(await has('[data-testid="gp-hold"]')) && !(await has('[data-testid="gp-build-line"]')) && await madeByB(), (await active()).slice(0, 300))
+await heldHere(); await freedThere(); await wait(300); await tap('[data-testid="gp-clear"]'); await wait(400); await tap('[data-testid="gp-clear-yes"]'); await until(async () => (await setOf()) > 0, 10000)
+check('17b. his GP\'s yes tapped here too: nothing is offered, and B\'s plan is shown', !/Build you|Build my plan/.test(await dialogText()) && (await setOf()) > 0 && await madeByB(), [await dialogText(), (await active()).slice(0, 200)])
+await heldHere(); await tap('[data-testid="gp-clear"]'); await wait(400); await tap('[data-testid="gp-clear-yes"]'); await until(async () => /Build you/.test(await dialogText()), 10000)
+const offer17 = await dialogText(); await keep('cleared-offer'); await freedThere(); await wait(300); await dialogTap('/^build my plan/i'); await until(async () => (await setOf()) > 0, 15000); await wait(1000)
+check('17c. an offer already open, said yes to after B built: B\'s plan stands', /Build my plan/.test(offer17) && !/Rebuild/.test(offer17) && await madeByB() && (await setOf()) > 0, [offer17, await madeByB()])
+
+console.log('18. His yes, refused by the database')
+await heldHere(); await tap('[data-testid="gp-clear"]'); await wait(400); await tap('[data-testid="gp-clear-yes"]'); await until(async () => /Build you/.test(await dialogText()), 10000)
+await ev(`window.__failWrite = t => t === 'fitness_profiles'`); await dialogTap('/^build my plan/i'); await until(async () => /is built/.test(await dialogText()), 20000); const done18 = await dialogText(); await dialogTap('/^close/i'); await wait(800)
+check('18a. "Your plan is built", and it is on screen', /Your plan is built/.test(done18) && (await setOf()) > 0 && !(await has('[data-testid="gp-build-line"]')) && (await row())?.gp_walks_since != null, [done18, (await active()).slice(0, 200)])
+await open('#/tab/exercise', `window.__failWrite = t => t === 'fitness_profiles'`, SD); check('18b. opened again, still refused, it still is', (await setOf()) > 0 && !(await has('[data-testid="gp-build-line"]')), (await active()).slice(0, 200))
+await open('#/tab/exercise', '', SD); await until(async () => (await row())?.gp_walks_since == null, 8000); check('18c. ...and his yes is sent once it can be', (await row())?.gp_walks_since == null && (await setOf()) > 0, (await row())?.gp_walks_since)
+await heldHere(); await tap('[data-testid="gp-clear"]'); await wait(400); await tap('[data-testid="gp-clear-yes"]'); await until(async () => /Build you/.test(await dialogText()), 10000)
+await ev(`window.__failWrite = t => t === 'mesocycle_weeks'`); await dialogTap('/^build my plan/i'); await until(() => has('[data-testid="write-error"]'), 20000); const failed18 = await has('[data-testid="write-error"]'); await ev(`window.__failWrite = undefined`)
+await dialogTap('/^leave/i'); await wait(500); await tap('[data-testid="gp-build"]'); await wait(1200); await dialogTap('/^build my plan/i'); await until(async () => /is built/.test(await dialogText()), 20000); await dialogTap('/^close/i'); await wait(600)
+check('18d. "couldn\'t be rebuilt" goes once the next try works', failed18 && !(await has('[data-testid="write-error"]')) && (await setOf()) > 0, [failed18, await has('[data-testid="write-error"]')])
+
+console.log('19. A read that failed is asked again by itself')
+await fresh(); await open('#/tab/exercise', '', SD); await tickThere(); await ev(`window.__failRead = t => t === 'fitness_profiles'`); await front(); await ev(`window.__failRead = undefined`)
+await until(() => has('[data-testid="gp-hold"]'), 15000)
+check('19a. no tap, no return to the app: the hold comes on within seconds', await has('[data-testid="gp-hold"]') && (await setOf()) === 0)
+await fresh(); await open('#/tab/exercise', '', SD); await ev(`(() => { window.__reads = 0; window.__failRead = t => { if (t === 'fitness_profiles') window.__reads++; return t === 'fitness_profiles' } })()`); await front(); const reads1 = await ev('window.__reads'); await wait(17000); const reads2 = await ev('window.__reads')
+await ev(`Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })`); await wait(1000); const reads3 = await ev('window.__reads'); await wait(24000)
+check('19b. it backs off (after 5 s, then 10), and stops once the app is not in front', reads2 - reads1 >= 1 && reads2 - reads1 <= 3 && (await ev('window.__reads')) - reads3 === 0, [reads1, reads2, reads3, await ev('window.__reads')])
+
+console.log('20. Somebody never asked: a weigh-in and a Profile save change nothing of this')
+await fresh(); await open('#/tab/dashboard', '', SD); const before20 = JSON.stringify(await plan())
+await ev(`(() => { const p = document.querySelector('[data-home-progress] button, [data-testid="home-progress"] button'); p?.click() })()`); await wait(500)
+await ev(`(() => { const b = document.querySelector('[data-home-weight] > button[aria-expanded]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click() })()`); await wait(700)
+await ev(`(() => { const i = document.querySelector('[data-testid="weigh-in-card"] input'); i?.scrollIntoView({ block: 'center' }); i?.focus(); i?.select() })()`); await send('Input.insertText', { text: '80.4' }); await wait(200)
+await ev(`[...document.querySelectorAll('[data-testid="weigh-in-card"] button')].find(b => /^Save$/.test(b.textContent.trim()))?.click()`); await wait(1500)
+await profile(); await ev(`[...document.querySelectorAll('[data-profile-row]')].find(b => b.dataset.profileRow === 'Training now')?.click()`); await until(() => has('[data-testid="profile-training-now"]'), 5000); await tap('[data-training="three_plus"]'); await wait(1500)
+const r20 = await row(); await open('#/tab/exercise', '', SD)
+check('20a. both are saved', (await ev(`(window.__fakeDb.daily_metrics ?? []).some(m => Number(m.weight_kg) === 80.4)`)) === true && r20?.current_training === 'three_plus', [await ev(`JSON.stringify((window.__fakeDb.daily_metrics ?? []).slice(-2))`), r20?.current_training])
+check('20b. no answer is written for him, nothing holds, and his plan is his plan', r20?.health_symptoms == null && r20?.gp_walks_since == null && !(await has('[data-testid="gp-hold"]')) && !(await has('[data-testid="gp-not-known"]')) && (await setOf()) > 0 && JSON.stringify(await plan()) === before20)
 
 console.log('5. An answer that cannot be read')
 await fresh(); await open()

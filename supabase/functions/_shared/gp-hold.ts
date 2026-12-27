@@ -201,6 +201,7 @@ export const GP_WORDS_AWAITING_SIGN_OFF = {
   buildLine: "You're still on easy walks.",
   buildTap: 'Build me a training plan',
   planFirst: 'You\'re still on easy walks. Tap "Build me a training plan" on Exercise first, then I can change it.',
+  builtElsewhere: "Your training plan was already built on another phone, so that's the plan here now. Make your change again and I'll build it in.",
   trainingBack: (days: string) => `Training comes back on ${days}.`,
   restartDetail: "You've been on easy walks, so I'll start you from week 1, with a first week to find your weights. Everything you have already logged stays exactly as it is.",
 } as const

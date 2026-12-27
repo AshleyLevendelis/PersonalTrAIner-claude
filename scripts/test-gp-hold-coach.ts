@@ -233,7 +233,7 @@ void (async () => {
   }
   const lost: string[] = []
   for (const pregnant of [false, true]) for (const [name, said] of Object.entries(SAID)) for (const message of ['what should I do?', 'I have chest pain right now']) {
-    const got = await both(said, message, pregnant); if (!said.split('\n').every(l => got.includes(l))) lost.push(`${name} ${pregnant ? 'pregnant' : ''}: ${got}`)
+    const got = await both(said, message, pregnant); if (!said.split('\n').every(l => got.includes(l)) && !(pregnant && /^Stop exercising/.test(said) && got.includes(offers.SYMPTOM_SAY_PREGNANT))) lost.push(`${name} ${pregnant ? 'pregnant' : ''}: ${got}`)
   }
   check('each of them reaches him, and her, whole', lost.length === 0, lost)
   for (const h of HELP_STAY) check(`kept: ${JSON.stringify(h.slice(0, 70))}`, withinGpHold(h, LINE).reply === h && withinGpHold(`Do 3 sets of 10 squats. ${h}`, LINE).reply.startsWith(h), withinGpHold(`Do 3 sets of 10 squats. ${h}`, LINE).reply)
