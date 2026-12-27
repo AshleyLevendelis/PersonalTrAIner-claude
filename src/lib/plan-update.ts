@@ -287,7 +287,8 @@ async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdat
   // week it cannot date (no plan start) as eased, never as free.
   const profileFor = profileForWeeks(live.profile, context, next, live.planCreatedAt, live.today)
   const { weeks, arrived } = await keepHisLifts(plan, next, regenerated, { liveWeek: live.liveWeek, exclusions: live.exclusions, planCreatedAt: live.planCreatedAt, profileFor, loadCarries: true })
-  next = stampEngineVersion(weeks, ahead, regenerated)
+  const { settleRebuiltVolume } = await import('./exercise-plan')
+  next = stampEngineVersion(settleRebuiltVolume(weeks, live.profile, live.exclusions, { fromWeek: live.liveWeek, planCreatedAt: live.planCreatedAt, mayWrite: regenerated, profileFor }), ahead, regenerated)
 
   const changed: Built['changed'] = []
   for (const w of next) {

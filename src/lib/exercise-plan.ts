@@ -44,7 +44,7 @@ import { withStandingExclusions } from './standing-exclusions'
 import { lighterTypesDay, formatRounds } from './training-format'
 import { chooseRunningDays, runningWeek, liftingDaysFor, classDayOf, withRunDays, pathwayWithRuns, runningWeekNote, runningGoalOf, runOnDay, ladderWeekOf } from './running'
 import { settleBlockVolume, type VolumeRules, type VolumeSettlement } from './block-volume'
-import { BIG_MUSCLES, type BigMuscle, directMuscles, liftingDayCount, muscleShare, volumeBand, weekLedger } from './weekly-volume'
+import { BIG_MUSCLES, type BigMuscle, directMuscles, liftingDayCount, muscleShare, volumeBand, volumeExcess, volumeGaps, weekLedger } from './weekly-volume'
 import { getDurationBudgetSeconds, getSessionMinimumSeconds, getSessionMaximumSeconds, getSteadyStateSeconds, DEFAULT_CARRY_DISTANCE_M, estimateDaySeconds, estimateSlotsSeconds, parseRestSeconds, SESSION_OVERHEAD_SECONDS, yieldFillerTo, optionalFillerSeconds } from './session-duration'
 import { implausibleLifts } from './lift-plausibility'
 import { kitOf, equipmentTierFor, kitAllowsEquipment, kitInWords, type ResolvedKit } from './kit-list'
@@ -9255,6 +9255,33 @@ export function settleWeeksVolume(
     reconcilePerSetLoads(w.days.filter((_, i) => touched.has(i)))
   }
   return settled
+}
+/**
+ * A REBUILT PLAN ENDS INSIDE THE BAND TOO (27 Dec 2026, docs/plans/weekly-volume-owner.md 3.6): his own lifts, swaps and bans went back
+ * on after generation had settled the week, so the owner runs again, block by block, on the days this rebuild wrote and
+ * never on a trained, protected, lightened or paused one. SETS ONLY: nothing he had comes off, and none goes up in late pregnancy.
+ */
+export function settleRebuiltVolume(
+  weeks: MesocycleWeek[], profile: UserProfile, exclusions: string[],
+  opts: { fromWeek: number; planCreatedAt?: string; mayWrite: (weekNumber: number, dayName: string) => boolean; profileFor?: (weekNumber: number) => UserProfile },
+): MesocycleWeek[] {
+  if (isStartingOut(profile)) return weeks
+  const writes = (w: MesocycleWeek, d: WorkoutDay) => !d.lightened_today && opts.mayWrite(w.week_number, d.day)
+  const out = [...weeks]
+  for (const block of new Set(weeks.filter(w => w.week_number >= opts.fromWeek).map(w => w.block_number))) {
+    // (A day this road may not write is handed over as the object it is, and comes back as it: the plan update tells a kept day by that.)
+    const ahead = weeks.filter(w => w.block_number === block && w.week_number >= opts.fromWeek && !w.is_deload).map(w => ({ ...w, days: w.days.map(d => (writes(w, d) ? structuredClone(d) : d)) }))
+    if (ahead.length === 0) continue
+    // Only a block his own lifts left outside the band: a week inside it is as generation settled it.
+    const band = volumeBand(profile, liftingDayCount(ahead[0].days), directMuscles(getConstrainedPool(profile, exclusions)))
+    if (volumeGaps(ahead, band).length === 0 && volumeExcess(ahead, band).length === 0) continue
+    const settled = settleWeeksVolume(ahead, opts.profileFor?.(ahead[ahead.length - 1].week_number) ?? profile, exclusions, {
+      required: new Set(), setsOnly: true, neverAdd: isPregnant(profile) && ahead.some(w => planWeekIsLate(profile, opts.planCreatedAt, w.week_number)), mayWrite: writes,
+    })
+    if (settled && settled.changed.size > 0) for (const w of ahead) { const at = out.findIndex(o => o.week_number === w.week_number), was = out[at]
+      if (was.days.some((d, i) => settled.changed.has(d.day) && w.days[i] !== d)) out[at] = { ...was, days: was.days.map((d, i) => (settled.changed.has(d.day) ? w.days[i] : d)) } }
+  }
+  return out
 }
 /** A day with its optional close-out taken off, so it can be sized again. */
 function withoutFiller(day: WorkoutDay): WorkoutDay {

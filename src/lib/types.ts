@@ -359,6 +359,8 @@ export type MesocycleMovementPattern = 'push' | 'pull' | 'hinge' | 'squat' | 'ca
 export type StandInReason = 'pregnancy' | 'injury' | 'kit' | 'ban' | 'health'
 
 export interface Exercise {
+  /** He asked for this many sets ("more" or "less" for a day): the owner of the week's volume leaves them as they are (block-volume.ts). */
+  sets_by_person?: boolean
   id?: string
   name: string
   sets: number

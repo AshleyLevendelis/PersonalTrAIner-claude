@@ -1453,7 +1453,8 @@ export async function executeVolumeChange(
         landed.push(`Week ${week.week_number}: ${describeVolumeChange(result, day.day)}`)
         touched = day.day
       }
-      return result.day
+      // (His own choice: the owner of the week's sets never undoes it, sets_by_person.)
+      return scope === 'today' || !result.changed ? result.day : { ...result.day, exercises: result.day.exercises.map(e => (e.sets !== day.exercises.find(o => o.name === e.name)?.sets ? { ...e, sets_by_person: true } : e)) }
     })
     // THE SHARED TAIL, 13 Sep 2026. This path changes SET COUNTS and re-ran
     // nothing — while enforceSetHierarchy exists precisely to stop an accessory
