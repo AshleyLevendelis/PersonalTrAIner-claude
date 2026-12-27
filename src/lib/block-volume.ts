@@ -44,6 +44,8 @@ export interface VolumeRules {
   roleOf: (ex: Exercise, entry: ExerciseEntry) => VolumeRole
   roleFloor: (role: VolumeRole) => number
   roleCeiling: (role: VolumeRole) => number
+  /** Where the day's own list puts this work, most important first; work it does not name goes before any it does. */
+  namedAt?: (day: WorkoutDay, entry: ExerciseEntry) => number
   /** The most sets an exercise may hold on its day, where the day is not about it. */
   mostSets?: (day: WorkoutDay, ex: Exercise) => number
   workingSets: (day: WorkoutDay) => number
@@ -280,7 +282,8 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
       && twos.some(o => o !== s && (loaded(o) > loaded(s) || (loaded(o) === loaded(s) && here.indexOf(o) < here.indexOf(s))) && !loaded(s) && grows4(o) && o.entry.movement_pattern === s.entry.movement_pattern && directly(o) === directly(s) && leave(s, [[o, 2]], under)))
     if (merged) { slots = slots.filter(s => s !== merged); continue }
     const daysOf = (ps: string[], without?: Slot) => new Set(slots.filter(o => o !== without && ps.includes(o.entry.movement_pattern)).map(o => o.day)).size
-    const goes = (loose: boolean) => [...here].sort((a, b) => a.rows[0].sets - b.rows[0].sets || (a.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) - (b.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) || loaded(a) - loaded(b) || own(b) - own(a) || slots.indexOf(b) - slots.indexOf(a)).find(s => {
+    const at = (s: Slot) => rules.namedAt?.(ds[0], s.entry) ?? 0
+    const goes = (loose: boolean) => [...here].sort((a, b) => at(b) - at(a) || a.rows[0].sets - b.rows[0].sets || (a.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) - (b.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) || loaded(a) - loaded(b) || own(b) - own(a) || slots.indexOf(b) - slots.indexOf(a)).find(s => {
       const p = s.entry.movement_pattern, sets = s.rows[0].sets, twin = here.some(o => o !== s && o.entry.movement_pattern === p), mine = (Object.keys(s.share) as MuscleGroup[]).find(m => s.share[m] === 1)
       if (s.role === 'main' || s.role === 'conditioning' || s.ramp || (s.paired && !loose) || his(s.name) || sets > 3 || heaviest(s)) return false
       if (p === 'carry' && (!loose || daysOf([p], s) < 1)) return false

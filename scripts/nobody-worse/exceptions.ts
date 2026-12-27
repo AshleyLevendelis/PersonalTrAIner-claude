@@ -39,4 +39,6 @@ export const EXCEPTIONS: { who: string[]; figures: string[]; why: string }[] = [
     figures: ['h_shoulders', 'h_triceps', 'h_glutes'] },
   { who: ['r145'], why: 'the overhead press is a new lift that climbs from its testing price where the old one opened at the estimate',
     figures: ['end_overhead', 'b2_overhead'] },
+  { who: ['d276'], why: 'no kit, sore elbows and a cap of eighteen sets on a beginner: twenty-four short days beside mobility became six, and no set is free to fill those',
+    figures: ['idle'] },
 ]

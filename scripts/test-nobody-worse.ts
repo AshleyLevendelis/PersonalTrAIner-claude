@@ -71,8 +71,8 @@ void (async () => {
     if (!was || !is) continue
     compared++
     const left = compare(was, is, limitsFor(p.profile, is)).filter(f => {
-      // An exception covers a fall of up to half, and never a rise in days stuck, over time or idle.
-      const e = EXCEPTIONS.find(x => x.who.includes(p.id) && x.figures.includes(f.figure) && f.now >= f.was / 2 && !(f.now > f.was))
+      // An exception covers a fall of up to half, and never a rise in days stuck, over time or idle (fewer idle days is no fall at all).
+      const e = EXCEPTIONS.find(x => x.who.includes(p.id) && x.figures.includes(f.figure) && (f.figure === 'idle' || f.now >= f.was / 2) && !(f.now > f.was))
       if (e) used.add(`${p.id}|${f.figure}`)
       return !e
     })

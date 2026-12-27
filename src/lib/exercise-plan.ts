@@ -5952,7 +5952,7 @@ function balanceWeeklyStructure(
       for (const t of rowsNow()) for (const m of BIG_MUSCLES) n[m] += (muscleShare(t.x)[m] ?? 0) * carries(t.ex, t.x); return n }
     const cap = EXERCISE_CAP[length]?.[(profile.training_experience || 'novice') as 'beginner' | 'novice' | 'intermediate' | 'advanced'] ?? 10
     const working = (i: number) => days[i].exercises.filter(ex => { const x = findEntry(ex.name); return !!x && Object.keys(muscleShare(x)).length > 0 }).length
-    const NAMED_SMALL: MuscleGroup[] = ['biceps', 'triceps', 'calves']
+    const NAMED_SMALL: MovementPattern[] = ['isolation_bicep', 'isolation_tricep', 'isolation_calf']
     const planeOf = (x: ExerciseEntry) => (x.movement_pattern === 'single_leg' ? 'knee_dominant' : x.movement_pattern)
     const keepsPlane = (rows: { i: number; ex: Exercise; x: ExerciseEntry }[], t: { ex: Exercise; x: ExerciseEntry }) => {
       if (classifyForCoverage(t.x.movement_pattern) == null) return true
@@ -6050,7 +6050,9 @@ function balanceWeeklyStructure(
         // (On low recovery an exercise ends at two or three sets, never three: counted at three, a novice's four leg exercises became two.)
         const low3 = (t: { ex: Exercise; x: ExerciseEntry }) => (lowRecovery ? Math.min(2.5, carries(t.ex, t.x)) : carries(t.ex, t.x)), real = (o: BigMuscle) => (lowRecovery ? rowsNow().reduce((n, t) => n + (muscleShare(t.x)[o] ?? 0) * low3(t), 0) : now[o])
         const rows = rowsNow(), base = rows.map(r => ({ x: r.x, sets: r.ex.sets }))
-        const spare = [...rows].reverse().find(t => t.i === i && slotRole(t.ex, t.x) !== 'main' && slotRole(t.ex, t.x) !== 'conditioning' && t.x.mechanics_tier !== 'tier1_compound' && !protectedNames.has(t.ex.name) && !t.ex.superset_label
+        const order = namedSlotOrder(days[i].focus), named = (x: ExerciseEntry) => { const k = order.indexOf(x.movement_pattern); return k < 0 ? 99 : k }
+        // (What the day does not name first, then its last-named work, as every time trim takes it.)
+        const spare = [...rows].reverse().sort((a, b) => named(b.x) - named(a.x)).find(t => t.i === i && slotRole(t.ex, t.x) !== 'main' && slotRole(t.ex, t.x) !== 'conditioning' && t.x.mechanics_tier !== 'tier1_compound' && !protectedNames.has(t.ex.name) && !t.ex.superset_label
           // A second exercise for its muscle this week, and every muscle it helps stays at its aim (or where it was, if less) without it.
           && BIG_MUSCLES.every(o => !(muscleShare(t.x)[o]! > 0) || real(o) - muscleShare(t.x)[o]! * low3(t) + (muscleShare(pick)[o] ?? 0) * 3 >= Math.max(band.floor[o], least))
           && (classifyForCoverage(t.x.movement_pattern) == null || rows.some(o => o.ex !== t.ex && classifyForCoverage(o.x.movement_pattern) === classifyForCoverage(t.x.movement_pattern)))
@@ -6059,8 +6061,8 @@ function balanceWeeklyStructure(
           // (A day named for the abs or the core keeps the two trunk moves it is named for.)
           && !(t.x.movement_pattern === 'core' && (rows.filter(o => o.x.movement_pattern === 'core').length <= 2 || (/Abs|Core/.test(days[i].focus) && rows.filter(o => o.i === i && o.x.movement_pattern === 'core').length <= 2))) && t.x.movement_pattern !== 'carry'
           && dayHoldsDefiningWork(days[i].focus, [...days[i].exercises.filter(o => o !== t.ex).map(o => findEntry(o.name)).filter((o): o is ExerciseEntry => !!o), pick])
-          // (A Back & Biceps day keeps a curl, a Chest & Triceps day a triceps move, a Legs & Calves day a calf raise.)
-          && !NAMED_SMALL.some(g => days[i].focus.toLowerCase().includes(g) && muscleShare(t.x)[g] === 1 && !rows.some(o => o.i === i && o.ex !== t.ex && muscleShare(o.x)[g] === 1))
+          // (A pulling day keeps the curl its track names, a chest day its triceps move, a leg day its calf raise.)
+          && !(NAMED_SMALL.includes(t.x.movement_pattern) && TRACKS[days[i].focus as TrackFocus]!.slots.some(sl => sl.tier === 'tier3_isolation' && sl.patterns.includes(t.x.movement_pattern)) && !rows.some(o => o.i === i && o.ex !== t.ex && o.x.movement_pattern === t.x.movement_pattern))
           && (pushPull(base) || !pushPull([...base.filter((_, k) => rows[k] !== t), { x: pick, sets: t.ex.sets }])))
         if (!spare) return false
         swap(i, spare.at, pick, `${m} had ${now[m]} sets in the week, and this was a second exercise for a muscle past its aim`)
@@ -9259,6 +9261,7 @@ export function settleWeeksVolume(
     neverGrow: effectiveRecoveryCapacity(profile) === 'low', threes: length !== '20-30', minSeconds: length !== '20-30' ? getSessionMinimumSeconds(length) : undefined, takeOff: Math.max(...[(ex: Exercise) => Math.max(0, ex.week_over ?? 0), (ex: Exercise) => (ex.week_over === -1 ? ex.sets : 0)].map(f => loading[0].days.reduce((n, d) => n + d.exercises.reduce((a, ex) => a + f(ex), 0), 0))),
     keeps: entry => entry.movement_pattern === 'core' && isIndicatedFor(entry, flagged),
     roleOf: (ex, entry) => slotRole(ex, entry) ?? 'conditioning', roleFloor: getRoleSetFloor, roleCeiling: r => getRoleSetCeiling(r, false),
+    namedAt: (day, entry) => { const k = namedSlotOrder(day.focus).indexOf(entry.movement_pattern); return k < 0 ? 99 : k },
     // (A Shoulders day's borrowed leg move: three sets at most, and fewer than the day's own biggest where that has four.)
     mostSets: (day, ex) => { const x = findEntry(ex.name); if (!x || !isWeekSupportLeg(day.focus, x)) return Infinity
       const own = Math.max(0, ...day.exercises.filter(e => { const o = findEntry(e.name); return !!o && o.mechanics_tier !== 'primer' && !isWeekSupportLeg(day.focus, o) }).map(e => e.sets)); return Math.max(2, Math.min(3, own)) },

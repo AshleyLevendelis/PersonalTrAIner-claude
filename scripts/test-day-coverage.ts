@@ -27,6 +27,7 @@ import { seededRngFromKey } from '../src/lib/seeded-random'
 import { daysMissingNamedIsolation } from '../src/lib/quality-score'
 import { getExerciseEntry } from '../src/lib/exercise-db'
 import type { UserProfile, MesocycleWeek, WorkoutDay } from '../src/lib/types'
+import { volumeBand, weekLedger } from '../src/lib/weekly-volume'
 
 let failures = 0
 const check = (name: string, ok: boolean, detail?: unknown) => {
@@ -101,6 +102,18 @@ function thighBalanceSwapped(structure: { exercise: string; reason: string }[], 
     && getExerciseEntry(t.exercise)?.movement_pattern === 'isolation_quad')
 }
 
+/**
+ * THE WEEK'S CEILING TOOK IT (27 Dec 2026, docs/plans/weekly-volume-owner.md; the lead's CSCS design). A muscle past its ceiling
+ * gives up whole small exercises, so a day can lose its shrug, raise, extension or second plank by design. That is no loss
+ * only while the muscle still holds six tenths of the ceiling or more in the week. An arm or a calf is never excused.
+ */
+const MUSCLE_OF: Record<string, 'quads' | 'back' | 'shoulders' | 'hamstrings' | 'core'> = { isolation_quad: 'quads', isolation_trap: 'back', isolation_shoulder: 'shoulders', isolation_hamstring: 'hamstrings', core: 'core' }
+function weekHoldsPlenty(week: MesocycleWeek | undefined, profile: UserProfile, lost: string[]): boolean {
+  if (!week) return false
+  const has = weekLedger(week.days), { ceiling } = volumeBand(profile, 4, new Set())
+  return lost.every(p => MUSCLE_OF[p] && has[MUSCLE_OF[p]] >= ceiling * 0.6)
+}
+
 console.log('\n6. The measured rate, across a real grid')
 {
   const base = {
@@ -112,7 +125,7 @@ console.log('\n6. The measured rate, across a real grid')
       .map(d => ({ day: d, available: !['Wednesday', 'Saturday'].includes(d) })),
   }
   const quiet = console.log
-  let days = 0, hits = 0, inversions = 0
+  let days = 0, hits = 0, inversions = 0, byCeiling = 0
   const lost = new Map<string, number>()
   // A 20-30 minute session keeps its main lift and two accessories (his 15 Nov 2026 short-session ruling), so a named
   // isolation slot it leaves out is the design, not a loss: it is measured and printed, never held to the band.
@@ -161,10 +174,12 @@ console.log('\n6. The measured rate, across a real grid')
           for (const h of daysMissingNamedIsolation(meso)) {
             L.hits++
             if (exempt) continue
+            const short = h.lost.filter(p => !weekHoldsPlenty(wk, profile, [p]))
+            if (short.length === 0) { byCeiling++; continue }
             if (PRIORITY_HELD.has(session_duration_preference)) {
               const slots = (TRACKS as Record<string, { slots: { tier: string; patterns: string[]; required?: boolean }[] }>)[h.focus].slots.filter(sl => sl.tier === 'tier3_isolation')
               const required = new Set(slots.filter(sl => sl.required).flatMap(sl => sl.patterns))
-              const firstLost = h.wanted.findIndex(p => h.lost.includes(p))
+              const firstLost = h.wanted.findIndex(p => short.includes(p))
               const laterKept = h.wanted.filter((p, i) => i > firstLost && h.kept.includes(p))
               if (laterKept.length === 0) inv3045.capacity++
               else if (laterKept.every(p => p === 'core' || required.has(p))) { if (laterKept.includes('core')) inv3045.coreKept++; else inv3045.requiredKept++ }
@@ -184,6 +199,7 @@ console.log('\n6. The measured rate, across a real grid')
   for (const [len, L] of byLength) console.log(`  ${len}${EXEMPT.has(len) ? ' (exempt: by design)' : ''}: ${L.hits} of ${L.days} days (${(L.days ? L.hits / L.days * 100 : 0).toFixed(1)}%)`)
   check('every session length produced days to measure, the exempt one included', ['20-30', '30-45', '45-60', '60-90'].every(k => (byLength.get(k)?.days ?? 0) > 50), Object.fromEntries(byLength))
   console.log(`  measured (45-60 and 60-90): ${hits} of ${days} days (${(rate * 100).toFixed(1)}%), ${inversions} of them priority inversions`)
+  console.log(`  the week's ceiling took it, the muscle still at six tenths of that or more: ${byCeiling} days`)
   // The 30-45 named-slot loss is information, not a ceiling (the lead's (a)): capacity at 30-45 is the trim working.
   { const L = byLength.get('30-45'); console.log(`  30-45 named-slot loss (information): ${L?.hits ?? 0} of ${L?.days ?? 0} days (${L?.days ? (L.hits / L.days * 100).toFixed(1) : '0.0'}%)`) }
   // THE HEAVY BLOCK, WEEK 9 (F10): the block's real-rest trim (sizeBlockToRestBudget, Phase B) also cuts by the track's
