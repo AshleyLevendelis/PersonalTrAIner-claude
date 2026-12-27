@@ -144,7 +144,7 @@ async function main() {
     const rowsOf = (d: { exercises: Exercise[] }) => d.exercises.map(e => `${e.name} ${e.sets} ${(e.per_set_load ?? []).length}`).join('; ')
     const ended5 = await silently(() => revertAdaptationChanges(r.mesocycle, stored, [2, 3], context.isProtected, long, () => true))
     check('ending it gives back every exercise and every set the plan had', r.changes.every(c => rowsOf(dayOf(ended5.mesocycle, c.weekNumber, c.dayName)) === rowsOf(c.was)), r.changes.map(c => [rowsOf(c.was), rowsOf(dayOf(ended5.mesocycle, c.weekNumber, c.dayName))])[0])
-    const cut = r.changes.flatMap(c => (c.sets ?? []).map(s => ({ ...s, n: c.weekNumber, d: c.dayName })))[0]
+    const cut = r.changes.flatMap(c => (c.sets ?? []).map(s => ({ ...s, n: c.weekNumber, d: c.dayName })))[0] ?? { name: '', was: 0, left: 0, n: 2, d: hand.day }
     const mine = r.mesocycle.map(w => (w.week_number !== cut.n ? w : { ...w, days: w.days.map(d => (d.day !== cut.d ? d : { ...d, exercises: d.exercises.map(e => (e.name === cut.name ? { ...e, sets: cut.left + 3, sets_by_person: true as const } : e)) })) }))
     const kept = await silently(() => revertAdaptationChanges(mine, stored, [2, 3], context.isProtected, long, () => true))
     check('...but not over sets he has chosen since', dayOf(kept.mesocycle, cut.n, cut.d).exercises.find(e => e.name === cut.name)?.sets === cut.left + 3, cut)
