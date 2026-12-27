@@ -251,6 +251,10 @@ async function main() {
   check('an ordinary answer is saved, with its moment', ok1.how === 'saved' && table.health_symptoms.join() === 'dizzy' && table.health_symptoms_at === AT('2027-01-02'), table)
   const okC = await S.saveHealthScreen('p1', G.clearancePatch('2027-01-03', table), { ...table })
   check('...and its clearance beside it', okC.how === 'saved' && table.gp_cleared_on === '2027-01-03' && table.health_symptoms.join() === 'dizzy' && s(okC.now) === 'cleared', table)
+  table = { id: 'p1', ...T1 }; await S.saveHealthScreen('p1', none('2027-01-02'), { ...table })
+  check('an answer given on a phone whose clock runs slow is still dated after the one it replaced', table.health_symptoms.length === 0 && Date.parse(table.health_symptoms_at) > Date.parse(T1.health_symptoms_at as string), [table, T1])
+  const longWalk = walksOnly([{ week_number: 1, block_number: 1, days: [{ day: 'Monday', focus: 'Walk', is_scheduled: true, exercises: [], plannedActivity: { activity: 'Walk', duration: 60, targetRpe: 3, reason: '' } }] }] as any)[0].days[0]
+  check('a walk already in his plan becomes the short walk of its block, marked as one he is on while he waits', longWalk.waiting_for_gp === true && longWalk.plannedActivity!.duration! < 60, longWalk)
   down = true; const off = await S.saveHealthScreen('p1', tickAt('2027-01-09'), { ...table }); await S.saveHealthScreen('p1', { current_training: 'none', current_training_at: AT('2027-01-10') }, { ...table }); down = false
   const roomy = (globalThis as any).localStorage
   ;(globalThis as any).localStorage = { ...roomy, setItem: () => { throw new Error('full') } }; down = true
