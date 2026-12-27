@@ -325,7 +325,8 @@ console.log('\n12. The pregnancy audit, 22 Nov 2026 (his "A, and build fixes 2 a
     const w1 = m[0], count = (w: typeof w1, pat: string) => w.days.reduce((n, d) => n + d.exercises.filter(e => pattern(e.name) === pat).length, 0)
     for (const w of m.filter(x => !x.is_deload && (pregnancyWeeksOn(dueIn(24), weekDate(x.week_number)) ?? 0) >= 28)) {
       if (count(w, 'horizontal_pull') < count(w1, 'horizontal_pull')) rowsShort++
-      if (count(w, 'isolation_calf') < count(w1, 'isolation_calf')) calfShort++
+      // (A calf raise that went in only for spare time may go where a later block's rests leave none: 26 Dec 2026. The week keeps one.)
+      if (count(w, 'isolation_calf') < Math.min(1, count(w1, 'isolation_calf'))) calfShort++
     }
     for (const w of m) for (const d of w.days) for (const e of d.exercises) if (NEAR.test(e.name) && (pregnancyWeeksOn(dueIn(24), weekDate(w.week_number)) ?? 0) < 28) earlyNear++
   }
@@ -395,6 +396,29 @@ console.log('\n13. No due date: the 28-week exercise swaps apply, the weight hol
   const stop = swapHardStop(rotary, mum({}), [], today)
   check('no due date: swapping in Rotary Torso Machine is refused, saying why and where to add the date', !!stop && /due date/.test(stop) && /won't swap it in/.test(stop), stop)
   check('...and with an early due date it is not refused for this', swapHardStop(rotary, mum({ due_date: dueIn(20) }), [], today) === null)
+}
+
+console.log('\n14. A block that reaches 28 weeks part-way through its last week takes the late versions, as every edit road judges it (27 Dec 2026)')
+{
+  const { pregnancyBans } = await import('../src/lib/keep-his-lifts')
+  const start = '2026-09-07T08:00:00.000Z', named = (l: string[]) => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => ({ day, available: l.includes(day) }))
+  // 28 weeks falls on Wednesday 28 October, inside week 8 (Monday 26th): the Monday reads as not late, the block's last training day as late.
+  const who = (o: Record<string, unknown>) => ({ id: undefined, age: 31, gender: 'female', height_cm: 166, weight_kg: 66, activity_level: 'moderate', preferred_time: 'evening', bmr: 1450, tdee: 2100, workout_split_preference: 'ai_recommendation', weekly_schedule: {}, dietary_preferences: [], concurrent_activities: [], macro_calculation_mode: 'STANDARD_STATIC', coaching_persona: 'supportive', recovery_capacity: 'moderate', conditioning_preference: 'tolerate',
+    fitness_goal: 'hypertrophy', injuries: [], training_style: 'hybrid', session_duration_preference: '45-60', training_days: named(['Monday', 'Tuesday', 'Thursday', 'Friday']), health_conditions: ['pregnancy'], due_date: '2027-01-20', start_preference: 'train', ...o }) as unknown as UserProfile
+  const held: string[] = [], listed: string[] = []
+  let binds = 0
+  for (const eq of ['full_gym', 'home_gym', 'minimalist', 'bodyweight']) for (const exp of ['novice', 'intermediate']) {
+    const make = (due: string) => { const p = who({ equipment_access: eq, training_experience: exp, due_date: due }); setRandomSource(seededRngFromKey(`mid28${eq}${exp}`)); try { return { p, m: generateMesocycle(p, undefined, [], undefined, start) } } finally { resetRandomSource() } }
+    const { p, m } = make('2027-01-20'), banned = pregnancyBans(p, m, start)
+    for (const w of m) for (const d of w.days) for (const e of d.exercises) if (banned(w.week_number, e.name)) held.push(`${eq}/${exp} w${w.week_number} ${e.name}`)
+    // Read off the list itself as well: generation and the bans share one judge, so asking only the bans would agree with a wrong one.
+    for (const w of m.filter(w => w.week_number >= 5 && w.week_number <= 8)) for (const d of w.days) for (const e of d.exercises) if (PREGNANCY_LATE_EXCLUDED.has(e.name)) listed.push(`${eq}/${exp} w${w.week_number} ${e.name}`)
+    // The same plan with the 28 weeks a fortnight later: block 2 keeps those moves, so there was something to swap.
+    for (const w of make('2027-02-03').m.filter(w => w.week_number >= 5 && w.week_number <= 8)) for (const d of w.days) for (const e of d.exercises) if (PREGNANCY_LATE_EXCLUDED.has(e.name)) binds++
+  }
+  check('no week of the plan holds a move the edit roads would refuse her (3 to 8 rows a week before)', held.length === 0, held.slice(0, 6))
+  check('...and the block that reaches 28 weeks holds none of the late-pregnancy list, whoever is asked', listed.length === 0, listed.slice(0, 6))
+  check('...while two weeks earlier that block still holds some (the check binds)', binds > 0, binds)
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed.`)

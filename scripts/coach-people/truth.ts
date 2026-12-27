@@ -20,6 +20,10 @@ export function untrue(r: R): string[] {
   const known = (t: number) => r.log.filter(l => l.at <= t && !r.removed.some(x => x.at <= t && x.date === l.row.date)).map(l => l.row)
   const on = (rows: ExerciseSetLog[], name: string, date: string) => rows.filter(x => x.exercise_name === name && x.date === date).sort((a, b) => a.set_number - b.set_number)
   const lastOf = (rows: ExerciseSetLog[], name: string, before: string) => { const d = rows.filter(x => x.exercise_name === name && x.date < before).map(x => x.date).sort().pop(); return d ? on(rows, name, d) : null }
+  // A workout of his own beside the plan never stands for the plan's last time (planSessionSets), and a session he moved was not
+  // planned twice (27 Dec 2026: both read as faults of a true sentence once the simulated plan held other lifts).
+  const did = (text: string) => new Set(r.events.filter(e => e.text.startsWith(text)).map(e => e.date))
+  const trainedOn = did('trained'), own = new Set([...did('did a workout of his own')].filter(x => !trainedOn.has(x))), movedOff = did('moved')
   const words = (c: Card, name: string) => { const x = c.rows[name]; return x.kg != null ? kg(name, x.kg) : x.added ? `+${x.added}kg` : x.assist ? `${x.assist}kg of help` : 'bodyweight' }
   const weight = (x: ExerciseSetLog) => Number(x.weight_kg), most = (xs: ExerciseSetLog[], f: (x: ExerciseSetLog) => number) => Math.max(0, ...xs.map(f))
 
@@ -28,7 +32,7 @@ export function untrue(r: R): string[] {
     const no = (why: string) => out.push(`${r.p.key} ${m.date} ${m.time} ${id}: ${why} | ${m.text}`)
 
     if (id === 'before_session') {
-      const name = d.lift.name as string, card = r.cards.find(c => c.date === date), last = lastOf(rows, name, date)
+      const name = d.lift.name as string, card = r.cards.find(c => c.date === date), last = lastOf(rows.filter(x => !own.has(x.date)), name, date) ?? lastOf(rows, name, date)
       if (!last) { no('no last time in the log'); continue }
       if (d.last.when === 'last' && last.map(x => x.reps_completed).slice(0, d.last.reps.length).join() !== d.last.reps.join()) no(`last time was ${last.map(x => x.reps_completed)}`)
       if (/\bnew block\b|\b(?:for|in) this block\b|\bof the block\b|This block it's/.test(m.text) && blockOf(last[0].date) === blockOf(date)) no(`the block was not new to ${name}: last done ${last[0].date}`)
@@ -83,7 +87,7 @@ export function untrue(r: R): string[] {
     if (id === 'week') {
       const done = [...new Set(r.trained)].filter(x => x >= d.monday && x <= m.date && !r.deleted.includes(x)).length, own = new Set(rows.filter(x => x.date >= d.monday && x.date <= m.date).map(x => x.date)).size
       if (d.done !== done && d.done !== own) no(`${done} sessions were done`)
-      if (d.planned < r.planned.filter(x => x >= d.monday && x <= addDays(d.monday, 6)).length) no('more were planned')
+      if (d.planned < r.planned.filter(x => !movedOff.has(x) && x >= d.monday && x <= addDays(d.monday, 6)).length) no('more were planned')
     }
   }
   return out

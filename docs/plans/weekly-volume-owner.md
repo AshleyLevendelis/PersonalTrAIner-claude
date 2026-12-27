@@ -153,7 +153,8 @@ in the conditioning block.
 | Remove, move, "just today", add | never re-fills and moves no other day; the card says what it does to the muscle: "back drops to 3 sets this week; the plan aims for 4 or more" |
 | Add past the ceiling | allowed, with one line (28 Nov, advise then allow) |
 | Shorten, lighter today, readiness, smart-block lighter week, ease-off, pause, deload | exempt: less on purpose |
-| Coach "more" or "less" volume | his choice; the owner must not undo it. No marker for it exists today: add one (`sets_by_person`, as `order_set_by_person`) |
+| Coach "more" or "less" volume | his choice, marked on the rows (`sets_by_person`): the owner leaves them alone in the plan's own weeks. NOT across a rebuild (the lead, 27 Dec 2026): a rebuild carries which lifts are his, never the prescription, so the mark and the count go with the old rows |
+| An exercise he added or swapped in, on a rebuild | the owner takes a set from it only where nothing else can bring the muscle under its ceiling; it never comes off. Then each day comes inside its set cap (18 a beginner, 22 a bad back; 14 and 17 on low recovery), and the lighter week inside the loading weeks |
 | His own workouts | never counted, never changed |
 `settleWeek` does not call the owner by default; roads opt in, so no today-only edit can re-plan his week.
 
@@ -210,3 +211,12 @@ Steps 2 and 3 ship together: step 3 alone reaches 24%, step 2 alone adds sets to
 - A per-block decision reads three weeks at once: running and class days must be asked for the shortest week.
 - Generation time: the owner costs about 40 ms a block unoptimised (mostly re-cloning days); hold it to 10.
 - Not measured: running plans, seven-day crash cases, home screens, real people. The counts say the plan is in a sensible range, not that it works better.
+
+## 7. What the review of 27 Dec 2026 changed
+- The top-up gives the day's main lift its sets first: four whatever the ceiling says, five where the accessories can pay (3.2 B takes the excess off them).
+- Spare time puts no leg, hip or calf work on a day named for the upper body, nor a hinge beside another hinge day; a small move never stands for a compound pattern; no improvised version while the better one is his.
+- A day named for pulling keeps two pulls; work added to fill time is the first to go.
+- On rebuilds the owner runs round his own exercises first, then each day is capped and the lighter week held to the loading weeks (3.6).
+- `edit-tradeoff.ts` reads the ledger, so 3.2's "one counter" is now true of the card and the coach's question.
+- The second review, the same day: spare work stops at 1.4 times the week's middle day and twenty leg and hip sets (`spareWorkFits`); a day's compounds reach three sets before its isolation work (`compoundsFirst`); on low recovery a main lift's four sets are promised once per muscle a week.
+- From 28 weeks pregnant `holdLateWeekSets` runs after the owner: no block above the week before it, a light one included. An ease-off's days take the rebuilds' set cap (`capWrittenDays`) and its record gives every set back when it ends.

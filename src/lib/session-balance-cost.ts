@@ -19,6 +19,7 @@
 // the looser pair: this sentence exists to warn about a real imbalance, not to
 // nag about every set that moves.
 // ---------------------------------------------------------------------------
+import { BIG_MUSCLES, weekLedger } from './weekly-volume'
 import type { MesocycleWeek, MesocycleMovementPattern } from './types'
 import { getExerciseEntry, muscleGroupsOf, type MuscleGroup } from './exercise-db'
 import { isMovementPrepRow } from './session-duration'
@@ -128,7 +129,17 @@ export function describeBalanceCost(
   before: MesocycleWeek | undefined,
   after: MesocycleWeek | undefined,
 ): string | null {
-  return describePushPullCost(before, after) ?? describeMuscleCost(before, after)
+  return describePushPullCost(before, after) ?? describeVolumeFloor(before, after) ?? describeMuscleCost(before, after)
+}
+
+/** A big muscle this edit takes under its four sets a week, on the one ledger (weekly-volume.ts): said, and still his to do (27 Dec 2026). */
+function describeVolumeFloor(before: MesocycleWeek | undefined, after: MesocycleWeek | undefined): string | null {
+  if (!before || !after || after.is_deload) return null
+  const b = weekLedger(before.days), a = weekLedger(after.days), fell = BIG_MUSCLES.filter(m => b[m] >= 4 && a[m] < 4).sort((x, y) => a[x] - a[y])[0]
+  if (!fell) return null
+  // (Whole sets, rounded down: three and a half is said as three, never as the four the plan aims for.)
+  const now = Math.floor(a[fell])
+  return `That takes your ${fell} to ${now === 0 ? 'no sets' : now === 1 ? 'one set' : `${now} sets`} this week. The plan aims for 4 or more.`
 }
 
 /**

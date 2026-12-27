@@ -5,7 +5,8 @@ import { forWeek } from './edit-week'
 import type { MesocycleWeek, Exercise, UserProfile } from './types'
 import { getReplacementCandidates, sameMovementFirst, buildReplacementSlot, calibrates, isMainLiftSlot, healthDoseOnWeek } from './mesocycle-edit'
 import { withCompoundPlaced, mapMovementPattern, heldBackNow } from './exercise-plan'
-import { settleWeek, clearOrphanedSupersetLabels } from './settle-week'
+import { settleWeek } from './settle-week'
+import { clearOrphanedSupersetLabels } from './superset-labels'
 import { dayAnchorExercise } from './session-derive'
 
 // ---------------------------------------------------------------------------
@@ -184,7 +185,7 @@ export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Pr
   let rebuilt = clearOrphanedSupersetLabels(next)
   for (const r of replaced) rebuilt = withCompoundPlaced(rebuilt, rebuilt.findIndex(e => e.name === r.to), r.from)
   const days = week.days.map(d => (d.day === dayName ? { ...d, exercises: rebuilt } : d))
-  const settled = await healthDoseOnWeek(settleWeek({ ...week, days }, dayName, profile).week, d => d === dayName, profile, calibrates(mesocycle), hold)
+  const settled = await healthDoseOnWeek(settleWeek({ ...week, days }, dayName, profile).week, d => d === dayName, profile, calibrates(mesocycle), hold, mesocycle)
 
   return {
     mesocycle: holdLatePregnancyWeeks(mesocycle.map(w => (w.week_number === weekNumber ? settled : w)), profile, hold,

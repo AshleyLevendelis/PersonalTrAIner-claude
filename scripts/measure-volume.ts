@@ -17,14 +17,11 @@
 // THREE THINGS THAT MAKE THE NUMBERS READABLE, all of them decisions:
 //
 // 1. THE COUNTER IS THE APP'S OWN — `weeklySetsByMuscle` from edit-tradeoff.ts,
-//    unchanged, including its primer exclusion and its deliberately generous
-//    attribution (a bench press counts toward chest AND shoulders AND triceps).
+//    unchanged. (Since 27 Dec 2026 that is the one ledger, weekly-volume.ts: a
+//    helper counts half. Figures from before are not comparable.)
 //    Reused rather than re-derived because a second counter is how two readings
-//    of one question end up disagreeing by an order of magnitude. THE PRICE of
-//    reusing it is that these totals are NOT comparable with a textbook
-//    sets-per-muscle figure — they are systematically higher. Every threshold
-//    below is therefore expressed against the app's own distribution, never
-//    against an outside number.
+//    of one question end up disagreeing by an order of magnitude. Every
+//    threshold below is expressed against the app's own distribution.
 //
 // 2. THE PEAK WEEK, NOT WEEK ONE — but not for the reason I first wrote here.
 //    This said "volume ramps inside a block, so week 1 understates every plan".
@@ -364,12 +361,10 @@ function report(rows: Reading[]): string {
   w(`${rows.length} profiles, ${rows[0]?.weeks ?? 0} weeks each (range ${Math.min(...rows.map(r => r.weeks))}-${Math.max(...rows.map(r => r.weeks))}).`)
   w()
   w('READ THIS FIRST. Sets are counted with the app\'s own weeklySetsByMuscle,')
-  w('which credits one set to EVERY muscle its exercise names as primary — a')
-  w('bench press counts toward chest, shoulders and triceps. That is the')
-  w('ordinary generous convention and it is deliberately unchanged here, but it')
-  w('means these totals run HIGHER than a textbook sets-per-muscle figure and')
-  w('must not be compared with one. Every threshold below is read off this')
-  w('distribution, not off an outside number.')
+  w('which counts one set for the muscle an exercise trains first and half a set')
+  w('for each helper (since 27 Dec 2026: totals from before are not comparable).')
+  w('Every threshold below is read off this distribution, not off an outside')
+  w('number.')
   w()
 
   // -- 1. Per-day working sets, which is what the proposal was about ---------

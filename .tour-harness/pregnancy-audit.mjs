@@ -84,12 +84,12 @@ const cueOn = async name => {
 }
 
 console.log('\n1. Pregnant (due 30 Dec): the first day of the week the page names that holds a face-down row\n')
-await open('pregnant=1&due=2026-12-30')
+await open('nokit=1&pregnant=1&due=2026-12-30')
 const dom = await ev('window.__domingTarget')
 check('1. the page names the week\u2019s days', (dom?.candidates?.length ?? 0) === 7, dom)
 let day = null, shown = [], rowCount = 0
 for (const c of dom?.candidates ?? []) {
-  await open(`pregnant=1&due=2026-12-30&today=${c}`)
+  await open(`nokit=1&pregnant=1&due=2026-12-30&today=${c}`)
   rowCount = await openAll()
   shown = await cues()
   if (shown.length > 0) { day = c; break }
@@ -100,7 +100,7 @@ await shoot('pregnancy-doming')
 check('1b. the same day\u2019s other rows do not (fewer lines than rows, every line the same words)', shown.length > 0 && shown.length < rowCount && shown.every(x => x.text === 'Stop if your stomach domes down the middle'), { rowCount, shown })
 
 console.log('\n2. Not pregnant, the same day\n')
-await open(`x=1&today=${day}`)
+await open(`nokit=1&today=${day}`)
 const rows = await openAll()
 const none = await cues()
 check('2a. no row carries the line (every row opened)', rows > 3 && none.length === 0, { rows, none })

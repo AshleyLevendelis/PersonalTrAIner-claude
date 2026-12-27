@@ -561,13 +561,15 @@ void (async () => {
     check('for a good morning: the Romanian deadlift, then a machine or a hip thrust, then a deadlift, then no weight', up12(order('light', 'Romanian Deadlifts', 'Hip Thrust', 'Deadlifts', 'Single-Leg Glute Bridge')), order('light', 'Romanian Deadlifts', 'Hip Thrust', 'Deadlifts', 'Single-Leg Glute Bridge'))
     check('...and with a bar and no dumbbells, the hip thrust', up12(order('barLight12', 'Hip Thrust', 'Romanian Deadlifts')), order('barLight12', 'Hip Thrust', 'Romanian Deadlifts'))
 
-    // From 28 weeks the hold stops a rise; it never cuts to a light block.
+    // From 28 weeks the hold stops a rise, after a light block too.
     P.shortTwo = person('shortTwo', '1001000', { ...F, age: 34, weight_kg: 76, height_cm: 166, training_experience: 'novice', session_duration_preference: '30-45' })
     const cut12: unknown[] = [], rise12: unknown[] = [], two12: unknown[] = []
     for (const s of SEEDS) {
       const change = { health_conditions: ['pregnancy'], due_date: '2027-01-18' }, { was, now, p } = await inWeek(5, () => after('shortTwo', s, 5, 'health_conditions', change))
-      const pre = Math.min(...loading(now).filter(w => w.week_number >= 5 && !hold.planWeekIsLate(p, AT, w.week_number)).map(sets))
-      for (const w of loading(now).filter(w => w.week_number >= 13)) { if (sets(was[w.week_number - 1]) >= pre && sets(w) < pre * 0.85) cut12.push(`${s} w${w.week_number} ${pre} > ${sets(w)}`)
+      // (Re-anchored 27 Dec 2026 on the lead's ruling that a block from 28 weeks never holds more than the week before it: the weeks after a light block
+      // used to come back up to the block before that, 27 to 34. They hold what the light block held, within a set.)
+      const l12 = loading(now), prev = (w: any) => sets(l12[l12.indexOf(w) - 1])
+      for (const w of loading(now).filter(w => w.week_number >= 13)) { if (!hold.planWeekIsLate(p, AT, w.week_number) || sets(w) > prev(w) + 1 || (sets(was[w.week_number - 1]) >= prev(w) && sets(w) < prev(w) - 2)) cut12.push(`${s} w${w.week_number} ${prev(w)} > ${sets(w)}`)
         for (const r of rows([w], r => r.e.tier === 'tier_1_primary')) if (r.e.sets < 3) two12.push(said('shortTwo', s, r)) }
       P.shortPreg = { ...P.shortTwo, id: 'remark-shortPreg', health_conditions: ['pregnancy'], due_date: '2027-01-04' }
       for (const [field, c] of [['training_days', { training_days: on('1010100') }], ['session_duration_preference', { session_duration_preference: '45-60' }]] as [string, any][]) {
@@ -575,7 +577,7 @@ void (async () => {
         for (const w of loading(r.now).filter(w => w.week_number >= 9)) if (sets(w) > at) rise12.push(`${field} ${s} w${w.week_number} ${at} > ${sets(w)}`)
       }
     }
-    none('ticked pregnant, a light block does not cut the weeks after it', cut12)
+    none('ticked pregnant, the weeks after a light block hold what it held: never more, and never cut further', cut12)
     none('...the main lift keeps its three sets', two12)
     none('...and new days or a longer session never bring more sets than the last loading week', rise12)
     const seq = (...n: [number, boolean][]) => { const h = new Map<string, number>(); return n.map(([k, late]) => { const d = [{ day: 'Monday', focus: 'x', exercises: Array.from({ length: 6 }, (_, i) => ({ name: ['Leg Press', 'Seated Cable Row', 'Chest Press Machine', 'Lat Pulldown', 'Hammer Curls', 'Side Plank'][i], sets: k, reps: '8-10' })) }] as any; hold.holdLatePregnancyWeek(d, false, late, h); return hold.weekSets(d) }) }

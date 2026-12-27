@@ -965,6 +965,9 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
   check('the plan\'s goal conditioning: a health list not read never above RPE 7 (the plain plan goes higher)', maxCardioRpe(nPlan) > 0 && maxCardioRpe(nPlan) <= 7 && maxCardioRpe(pPlan) > 7, [maxCardioRpe(nPlan), maxCardioRpe(pPlan)])
 }
 
+/** Grid people and the lift banned, found by scanning: the replacement stood a pair of dumbbells over the estimate for two weeks. */
+const BANNED_AT_THE_CEILING: [number, string][] = [[3673, 'Neutral-Grip Dumbbell Press'], [4328, 'Dumbbell Floor Press']]
+
 // A HOLDING LIFTER AT THE ESTIMATE BUYS NO REP (heldAtEstimate's second half: a week with no 'ceiling' mark of its own,
 // the weight at or over a fresh estimate, the same as the week before). A grid novice with a health condition, found by
 // switching that half off and scanning 256 of them: hers is the hip thrust that then buys reps in weeks 14 and 15.
@@ -1000,7 +1003,8 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
     for (const d of w.days) for (const ex of d.exercises) {
       const entry = getExerciseEntry(ex.name)
       if (!entry || entry.mechanics_tier !== 'tier3_isolation' || ex.suggested_load_kg == null) continue
-      if (ex.rep_bump === 'held') isoHeld++
+      // (Frozen where one more rep still fitted the estimate; a repeat because no rep fits is the ceiling doing its job, 27 Dec 2026.)
+      if (ex.rep_bump === 'held' && (prescribeLoad(entry, ip, { targetRpeLabel: ex.intensity, repRangeLabel: ex.reps.replace(/\d+/g, n => String(Number(n) + 1)), sets: ex.sets, isFirstBlock: (w.block_number ?? 1) === 1 }).starting_weight_kg ?? 0) >= ex.suggested_load_kg) isoHeld++
       if (ex.rep_bump !== 'bought') continue
       isoBought++
       const est = prescribeLoad(entry, ip, { targetRpeLabel: ex.intensity, repRangeLabel: ex.reps, sets: ex.sets, isFirstBlock: (w.block_number ?? 1) === 1 }).starting_weight_kg
@@ -1009,6 +1013,45 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
   }
   check(`a held isolation move climbs reps rather than freezing (${isoBought} reps bought, ${isoHeld} frozen)`, isoBought >= 2 && isoHeld === 0, { isoBought, isoHeld })
   check('...and never past its estimate at the reps it buys (a holding lifter)', isoOver.length === 0, isoOver.slice(0, 4))
+
+  // THE CEILING HOLDS ON EVERY ROAD, EVERY LIFT, EVERY LOADING WEEK (27 Dec 2026): the never-drops floor and the reps a held weight
+  // climbs by put a plate over the estimate on 1 row in 45 for people with a health condition. Grid people, and two bans.
+  const grid = generateAllCombinations()
+  const overIn = (person: UserProfile, weeks: MesocycleWeek[], before?: MesocycleWeek[]) => {
+    const over: string[] = []; let rows = 0, repeats = 0
+    weeks.forEach((w, wi) => { if (!w.is_deload && !w.isCalibrationWeek) w.days.forEach((d, di) => d.exercises.forEach(ex => {
+      const entry = getExerciseEntry(ex.name)
+      if (!entry || ex.suggested_load_kg == null || ex.tier === 'tier_0_primer' || entry.prescription_type === 'distance_load' || !isExternallyLoaded(entry) || !categorize(entry)) return
+      if (before?.[wi].days[di].exercises.some(x => x.name === ex.name)) return
+      rows++; if (ex.rep_bump === 'held' && ex.load_hold) repeats++
+      const est = prescribeLoad(entry, person, { targetRpeLabel: ex.intensity, repRangeLabel: ex.reps, sets: ex.sets, isFirstBlock: (w.block_number ?? 1) === 1 }).starting_weight_kg
+      if (est != null && ex.suggested_load_kg > est + 1e-9) over.push(`w${w.week_number} ${ex.name} ${ex.suggested_load_kg}x${ex.reps} > est ${est}`)
+    })) })
+    return { over, rows, repeats }
+  }
+  const people = grid.filter(c => /^(full_gym|home_gym|minimalist)\|/.test(comboKey(c))).filter((_, i) => i % 211 === 79)
+  let rows = 0, repeats = 0
+  const over: string[] = []
+  for (const c of people) {
+    const person = { ...buildProfile(c), health_conditions: ['high_blood_pressure'] } as UserProfile
+    const r = overIn(person, gen(`weekly-progression|ceiling|${comboKey(c)}`, person))
+    rows += r.rows; repeats += r.repeats; over.push(...r.over.map(o => `${comboKey(c)}: ${o}`))
+  }
+  check(`a health condition: no printed loading week stands over the estimate at its own reps and effort (${people.length} people, ${rows} rows, ${repeats} held as a repeat)`, rows > 2000 && repeats >= 5 && over.length === 0, over.slice(0, 4))
+
+  const { banExerciseFromMesocycle } = await import('../src/lib/mesocycle-edit')
+  let banRows = 0
+  const banOver: string[] = []
+  for (const [i, name] of BANNED_AT_THE_CEILING) {
+    const person = { ...buildProfile(grid.filter(c => /^(full|home)/.test(comboKey(c)))[i]), id: undefined, health_conditions: ['high_blood_pressure'] } as unknown as UserProfile
+    const before = gen(`s${i}`, person)
+    console.log = () => {}; console.warn = () => {}
+    try {
+      const r = overIn(person, await banExerciseFromMesocycle({ mesocycle: before, profile: person, bannedName: name, exclusions: [name] } as Parameters<typeof banExerciseFromMesocycle>[0]), before)
+      banRows += r.rows; banOver.push(...r.over)
+    } finally { console.log = realLog; console.warn = realWarn }
+  }
+  check(`...nor a ban's replacement, held at one weight while its reps climb (${banRows} rows)`, banRows >= 4 && banOver.length === 0, banOver.slice(0, 4))
 }
 
 // 10. THE LEAD'S REVIEW OF W3 (19 Dec 2026), item 6: A HELD WEEK EQUALS THE WEEK BEFORE, EXACTLY, on every road. Every

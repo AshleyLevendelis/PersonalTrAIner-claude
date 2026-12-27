@@ -1028,6 +1028,8 @@
     "test:day-one": "tsx scripts/test-day-one.ts",
     "test:day-one-versions": "npx tsx scripts/test-day-one-versions.ts",
     "test:nobody-worse": "npx tsx scripts/test-nobody-worse.ts",
+    "test:weekly-volume": "npx tsx scripts/test-weekly-volume.ts",
+    "measure:weekly-volume": "npx tsx scripts/measure-weekly-volume.ts",
     "test:edit-road-stops": "npx tsx scripts/test-edit-road-stops.ts",
     "test:old-plan-rebuild": "npx tsx scripts/test-old-plan-rebuild.ts",
     "test:third-review": "npx tsx scripts/test-third-review.ts",

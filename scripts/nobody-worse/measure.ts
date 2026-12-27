@@ -73,6 +73,9 @@ export function measurePlan(t: Tree, profile: any, weeks: any[]): Measure {
         if (p !== 'carry' && reps && kg) {
           const max = kg * (t.load.isPerSideLoad(x) ? 2 : 1) * (1 + reps / 30), k = `b${w.block_number}_${p}`
           out[k] = Math.max(out[k] ?? 0, max)
+          // ...and the exercise's own best in that block, so a weight is compared with the same exercise's weight (k4|Bench Press).
+          const own = `k${w.block_number}_${p}|${e.name}`
+          out[own] = Math.max(out[own] ?? 0, max)
           // ...and the heaviest that is not simply the empty bar over the app's own estimate for this person: nobody is worse
           // off for no longer pressing a bar the app says is too heavy for her (first-block.ts).
           const bare = /^(barbell|ez_bar)$/.test(String(t.load.loadingMode(x)))
@@ -120,7 +123,8 @@ export function measurePerson(t: Tree, id: string, profile: any, seeds: readonly
   for (const s of seeds) { try { const { base, weeks } = buildBoth(t, profile, `nw|${id}|${s}`); all.push(measurePlan(t, profile, weeks)); for (const n of heldStandIns(t, profile, base, weeks)) held.add(n) } catch { /* no plan on this tree */ } }
   if (all.length === 0) return null
   const keys = new Set(all.flatMap(m => Object.keys(m))), mean: Measure = {}
-  for (const k of keys) mean[k] = Math.round(all.reduce((a, m) => a + (m[k] ?? 0), 0) / all.length * 10) / 10
+  // (An exercise's own weight is averaged over the plans that hold it; everything else over all of them.)
+  for (const k of keys) { const of = k.includes('|') ? all.filter(m => k in m) : all; mean[k] = Math.round(of.reduce((a, m) => a + (m[k] ?? 0), 0) / of.length * 10) / 10 }
   mean.plans = all.length
   if (held.size > 0) mean.held = held.size
   return mean

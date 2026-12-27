@@ -93,8 +93,8 @@ async function main() {
   const reset = () => { memory = { landing: null }; live = old; saves = []; shown = 0; paused = false; readFails = false; saveFails = false; mem.clear() }
 
   console.log('\n1. Which versions are safety fixes, and when one is pending')
-  check('versions 6 (the testing week\'s first-session weights) and 9 (26 Dec, four kinds of weight) are safety fixes, 7 and 8 are offers; every marked version exists',
-    PLAN_ENGINE_VERSION === 9 && SAFETY_FIX_VERSIONS.includes(6) && !SAFETY_FIX_VERSIONS.includes(7) && !SAFETY_FIX_VERSIONS.includes(8) && SAFETY_FIX_VERSIONS.includes(9) && SAFETY_FIX_VERSIONS.every(v => v >= 1 && v <= PLAN_ENGINE_VERSION), SAFETY_FIX_VERSIONS)
+  check('versions 6 (the testing week\'s first-session weights) and 9 (26 Dec, four kinds of weight) are safety fixes, 7, 8 and 10 (27 Dec, each muscle\'s week) are offers; every marked version exists',
+    PLAN_ENGINE_VERSION === 10 && SAFETY_FIX_VERSIONS.join() === '6,9' && SAFETY_FIX_VERSIONS.every(v => v >= 1 && v <= PLAN_ENGINE_VERSION && !!SAFETY_FIX_REACH[v]), SAFETY_FIX_VERSIONS)
   check('a plan ahead below a safety version has it pending; one at today\'s version has none',
     pendingSafetyFix(old, ahead) === 9 && pendingSafetyFix(current, ahead) === null, [pendingSafetyFix(old, ahead), pendingSafetyFix(current, ahead)])
   check('ANOTHER VERSION STAYS AN OFFER: with no safety version above the plan\'s, nothing is pending (the offer is unchanged)',
@@ -385,6 +385,19 @@ async function main() {
     mem.clear()
     const now9 = await go(man, (await make(man, 'b')).map(w => ({ ...w, days: w.days.map(d => ({ ...d, engine_version: 8 })) })), 2)
     check('a plan already at today\'s prices: nothing written, nothing said', now9.said === null && now9.saves.length === 0, now9.said)
+
+    // THREE PLANS, THREE ANSWERS (27 Dec 2026, version 10 an ordinary offer on top of 9).
+    const says = (at: Awaited<ReturnType<typeof go>>, m: MesocycleWeek[]) => { const c = makeLazyPlanUpdateController(at.live(m)); return [c.safetyFix, c.outdated] }
+    const stamped = (m: MesocycleWeek[], v: number) => m.map(w => ({ ...w, days: w.days.map(d => ({ ...d, engine_version: v })) }))
+    mem.clear()
+    const eight = older(await make(man, 'a'), 8), before8 = says(now9, eight), got8 = await go(man, eight, 2), after8 = says(got8, got8.after), twice8 = await go(man, got8.after, 2)
+    check('A VERSION 8 PLAN: the silent fix first and once, then the offer', before8.join() === '9,false' && got8.saves.length === 1 && !!got8.said && after8.join() === ',true' && twice8.saves.length === 0 && twice8.said === null, [before8, got8.saves.length, after8, twice8.saves.length, twice8.said])
+    mem.clear()
+    const nineOld = stamped(eight, 9), says9 = says(now9, nineOld), got9 = await go(man, nineOld, 2)
+    check('A VERSION 9 PLAN: only the offer, whatever its weights', says9.join() === ',true' && got9.saves.length === 0 && got9.said === null, [says9, got9.said])
+    mem.clear()
+    const tenOld = stamped(eight, 10), says10 = says(now9, tenOld), got10 = await go(man, tenOld, 2)
+    check('A VERSION 10 PLAN: nothing at all', says10.join() === ',false' && got10.saves.length === 0 && got10.said === null, [says10, got10.said])
   }
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.log(`${failures} failure(s)`); process.exit(1) }

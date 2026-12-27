@@ -288,6 +288,8 @@ console.log('\n4. From 28 weeks, WITH a log: every road that writes a replacemen
   const climbsDays = nov.find(w => w.week_number === 6)!.days.filter(d => d.exercises.length > 3 && (mainKg(2, d.day) ?? 0) < (mainKg(3, d.day) ?? 0))
   const rbDay = climbsDays.find(rampFree) ?? climbsDays[0] ?? nov.find(w => w.week_number === 6)!.days.find(d => d.exercises.length > 3 && rampFree(d))!
   const mid30 = pregAt(10)
+  // (She has lifted it, at the plan's own number: a weight nobody lifted now comes down to the estimate for her, healthDoseOnWeek.)
+  { const main = rbDay.exercises.find(e => e.tier === 'tier_1_primary')!; logRows = logOf(main.name, mainKg(3, rbDay.day)!, 10) }
   const rb = await quiet(() => rebuildDayAroundMainLift({ mesocycle: nov, profile: mid30, weekNumber: 6, dayName: rbDay.day, exclusions: [], planCreatedAt: weeksAgo(5) }))
   const priced = (m: MesocycleWeek[], n: number) => J(m.find(w => w.week_number === n)?.days.map(d => [d.day, d.exercises.map(e => e.suggested_load_kg)]))
   const w2Moves = [3, 5].some(n => priced(nov, n) !== priced(nov, 2))
@@ -431,12 +433,58 @@ console.log('\n§5b. F2 (B5e): a find-your-weight price never becomes the 28-wee
     (strip('src/lib/keep-his-lifts.ts').match(/r\.patched \|\| r\.unmarked/g) ?? []).length === 2 && /r\.patched \|\| r\.unmarked\) week = r\.next\[0\]/.test(strip('src/lib/plan-adaptations.ts')) && /r\.unmarked\) next = r\.next/.test(strip('src/lib/calibration-anchor.ts')))
 }
 
+console.log('\n§5b. A lifter held at the estimate: a swap never climbs past it, and his own log is no guess (27 Dec 2026)')
+{
+  const { setSupabaseClient } = await import('../src/lib/supabase')
+  const { prescribeLoad } = await import('../src/lib/load-prescription')
+  const { knownWorkingWeightsFor } = await import('../src/lib/exercise-plan')
+  const { getExerciseId } = await import('../src/lib/exercise-db')
+  const { installMemoryStorage } = await import('./sim-users/fake-db'); installMemoryStorage()
+  let rows: Record<string, unknown>[] = []
+  const from = () => { const eq: Record<string, unknown> = {}, lt: Record<string, unknown> = {}; const api: Record<string, unknown> = { eq: (k: string, v: unknown) => { eq[k] = v; return api }, lt: (k: string, v: unknown) => { lt[k] = v; return api },
+    limit: () => Promise.resolve({ data: rows.filter(r => Object.entries(eq).every(([k, v]) => r[k] === v) && Object.entries(lt).every(([k, v]) => String(r[k]) < String(v))), error: null }), maybeSingle: () => Promise.resolve({ data: null, error: null }), then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok) }
+    for (const k of ['select', 'gt', 'gte', 'lte', 'order', 'in', 'not', 'is']) api[k] = () => api
+    return api }
+  setSupabaseClient({ from } as never)
+  // Swaps of a lift whose lever is its reps, for lifters held at the estimate. No testing week for the first (he gave his lifts at
+  // setup), so a swapped-in lift opens at the estimate and has nowhere to climb but its reps, inside it.
+  const over: string[] = [], flat: string[] = []
+  let swaps = 0, heldBack = 0, logged = 0
+  const low = (r: string) => parseInt(r), ago = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10)
+  for (const kgBody of [58, 66, 74, 82, 90, 98]) for (const setup of [true, false]) {
+    const held = profile({ id: 'p-held', training_experience: 'novice', weight_kg: kgBody, health_conditions: ['high_blood_pressure'], ...(setup ? { skip_calibration_week: true, known_squat_kg: kgBody, known_bench_kg: Math.round(kgBody * 0.7), known_deadlift_kg: Math.round(kgBody * 1.2) } : {}) })
+    const plan = build(held, 'block-swap-reach|held'), est = (e: ExerciseEntry, r: { reps: string; intensity?: string; sets: number }) => prescribeLoad(e, held, { targetRpeLabel: r.intensity ?? '', repRangeLabel: r.reps, isFirstBlock: false, sets: r.sets, knownWorkingWeights: knownWorkingWeightsFor(held) }).starting_weight_kg ?? Infinity
+    for (const d of plan.find(w => w.week_number === 5)!.days) for (let i = 0; i < d.exercises.length; i++) {
+      const e = d.exercises[i]
+      if (e.tier !== 'tier_3_isolation' || !(typeof e.suggested_load_kg === 'number' && e.suggested_load_kg > 0)) continue
+      for (const c of (await quiet(async () => getReplacementCandidates(e.name, held, []))).filter(x => isExternallyLoaded(x.exercise) && !d.exercises.some(o => o.name === x.exercise.name)).slice(0, 4)) {
+        const run = async () => { const m = await quiet(() => swapExerciseInMesocycle({ mesocycle: plan, profile: held, currentWeekNumber: 5, dayName: d.day, exIndex: i, newExercise: c.exercise, scope: 'permanent' })); return [5, 6, 7].map(n => m.find(w => w.week_number === n)!.days.find(x => x.day === d.day)!.exercises.find(x => x.name === c.exercise.name)!) }
+        rows = []
+        const plain = await run()
+        swaps++
+        for (const r of plain) if (r.suggested_load_kg! > est(c.exercise, r)) over.push(`${c.exercise.name} ${r.suggested_load_kg}x${r.reps} > ${est(c.exercise, r)}`)
+        if (setup && plain[0].suggested_load_kg === plain[2].suggested_load_kg && low(plain[2].reps) < low(plain[0].reps) + 2) heldBack++
+        // The heaviest weight the estimate allows for the first week's reps and not for the third's, three sessions running: his own lifting.
+        const kg = est(c.exercise, plain[0]), third = plain[0].reps.replace(/\d+/g, n => String(Number(n) + 2))
+        if (setup || swapStepsLoad(c.exercise, held, plan.find(w => w.week_number === 6)!, plain[1].intensity) || est(c.exercise, { ...plain[2], reps: third }) >= kg) continue
+        rows = [9, 6, 3].flatMap(a => [1, 2, 3].map(k => ({ id: `${a}${k}`, session_id: `s${a}`, user_id: 'p-held', exercise_id: getExerciseId(c.exercise.name), exercise_name: c.exercise.name, set_number: k, weight_kg: kg, reps_completed: low(third), is_bodyweight: false, is_warmup: false, drop_index: 0, date: ago(a), completed_at: `${ago(a)}T10:00:00.000Z`, rpe: null })))
+        const mine = await run()
+        if (mine[0].suggested_load_kg === mine[2].suggested_load_kg && mine[2].suggested_load_kg! > est(c.exercise, { ...mine[2], reps: third })) { logged++; if (low(mine[2].reps) < low(third)) flat.push(`${c.exercise.name} ${mine.map(r => `${r.suggested_load_kg}x${r.reps}`)}`) }
+      }
+    }
+  }
+  check('no swapped-in weight stands over the estimate in any week of the block (the case binds: some hold their reps back for it)', swaps >= 10 && heldBack >= 2 && over.length === 0, { swaps, heldBack, over: over.slice(0, 5) })
+  check('a swapped-in lift whose lever is its reps climbs them week by week once he has lifted the weight, where a guess was held', logged >= 2 && flat.length === 0, { logged, flat: flat.slice(0, 5) })
+  setSupabaseClient(null as never)
+}
+
 console.log('\n§6. ONE PLAN START (B5e, the lead\'s review F8): generation dates its weeks from the start App saves')
 {
   // App stamps a new plan's start from its FINISHED week 1 (snapPlanStart over mesocycleData[0].days); generation had
   // snapped from the lifting-only base week. They differ when week 1's first session in the days before Monday is a run
   // or cardio day the base does not hold: a runner (5k) lifting Mon/Wed with runs Tue/Sat, the plan made on a Thursday.
-  // Pregnant with a due date whose 28-week date falls between the two starts' week 8, the late block (swaps from the
+  // Pregnant with a due date whose 28-week date falls between the last training days of the two starts' week 8 (3 and 6 February:
+  // a block is judged by its last day since 27 Dec 2026, blockTakesLateSwaps), the late block (swaps from the
   // block whose next week is late) moves a whole block.
   const { installMemoryStorage } = await import('./sim-users/fake-db')
   installMemoryStorage()
@@ -447,7 +495,7 @@ console.log('\n§6. ONE PLAN START (B5e, the lead\'s review F8): generation date
   setDevClockOverride('p-f8', '2026-12-10')
   const W = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
   const p = profile({ id: 'p-f8', gender: 'female', weight_kg: 66, training_experience: 'intermediate', conditioning_preference: 'love', cardio_days_per_week: 0,
-    running_goal: '5k', health_conditions: ['pregnancy'], due_date: '2027-04-25', training_days: W.map(day => ({ day, available: ['Monday', 'Tuesday', 'Wednesday', 'Saturday'].includes(day) })) })
+    running_goal: '5k', health_conditions: ['pregnancy'], due_date: '2027-04-30', training_days: W.map(day => ({ day, available: ['Monday', 'Tuesday', 'Wednesday', 'Saturday'].includes(day) })) })
   const now = getAppNow('p-f8').toISOString()
   const gen = (start?: string) => { setRandomSource(seededRngFromKey('f8')); try { return generateMesocycle(p, generateExercisePlan(p, []).plan, [], undefined, start) } finally { resetRandomSource() } }
   const made = gen()

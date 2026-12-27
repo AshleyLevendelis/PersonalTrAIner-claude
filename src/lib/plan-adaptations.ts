@@ -16,7 +16,7 @@ import { runningStartWeek } from './running'
 import { withTrainingBase } from './training-base'
 import type { MesocycleWeek, Exercise, UserProfile, EquipmentAccess, WorkoutDay } from './types'
 import { getExerciseEntry, isContraindicatedFor, dayLiftPatterns } from './exercise-db'
-import { getFlaggedJoints, soreBackTrunkOut, isEquipmentAllowed, isLegPattern, isLegDay, mapTier, withCompoundPlaced, withLaterCompoundsPlaced } from './exercise-plan'
+import { capWrittenDays, reconcilePerSetLoads, sessionSetCap, getFlaggedJoints, soreBackTrunkOut, isEquipmentAllowed, isLegPattern, isLegDay, mapTier, withCompoundPlaced, withLaterCompoundsPlaced } from './exercise-plan'
 import {
   healthDoseOnWeek,
   pickAutomaticReplacement,
@@ -112,6 +112,13 @@ export interface AdaptationDayChange {
    * readiness check-in, his own edit) is his and stays, or its Undo breaks. Absent on records stored before 16 Dec 2026.
    */
   formatLeft?: { recommendedCardio: string | null; plannedActivity: string | null }
+  /**
+   * SETS IT TOOK OFF EXERCISES THAT STAYED (27 Dec 2026), as they were and as it left them: ending it gives them back wherever a row still
+   * holds what it was left with. Absent on older records, and where nothing changed.
+   */
+  sets?: { name: string; was: number; left: number }[]
+  /** The most sets a day could hold before it, null for no cap: a lower one by the time it ends (a new injury) holds the day it gives back. */
+  setCapBefore?: number | null
 }
 
 /** A format field's fingerprint: the whole field, keys sorted (canonical.ts), so it reads the same after a jsonb round trip
@@ -305,7 +312,7 @@ async function substituteSlots(
     // warm-up it builds respects the area being eased off.
     let settled: MesocycleWeek = { ...week, days }
     for (const dayName of changedDays) settled = settleWeek(settled, dayName, candidateProfile, { mayChange: name => changedDays.includes(name) }).week
-    settled = await healthDoseOnWeek(settled, d => changedDays.includes(d), profile, calibrates(mesocycle), hold)
+    settled = await healthDoseOnWeek(settled, d => changedDays.includes(d), profile, calibrates(mesocycle), hold, mesocycle)
     // ...and its week-level passes are not allowed to reach a day this change
     // was not aimed at: a trained day, or one outside the window.
     const result = keepDays({ ...week, days }, settled, name => changedDays.includes(name))
@@ -356,7 +363,54 @@ export async function substituteForInjury(params: SubstituteForInjuryParams): Pr
     return isContraindicatedFor(entry, flaggedJoints) || soreBackTrunkOut(entry, flaggedJoints)
   }
 
-  return substituteSlots(mesocycle, profile, targetDays, exclusions, conflicts, candidateProfile, context)
+  const eased = await substituteSlots(mesocycle, profile, targetDays, exclusions, conflicts, candidateProfile, context)
+  return withinSetCap(eased, base, candidateProfile)
+}
+
+const capOf = (p: UserProfile): number | null => sessionSetCap(p, p.training_experience || 'novice')
+/**
+ * THE DAYS IT WROTE, INSIDE THE SET CAP THE SORE AREA BRINGS (the lead's CSCS ruling, 27 Dec 2026), and the record of every set that went
+ * with them, so ending it is the plan's own day again. Only days it changed: a trained or running day never was one.
+ */
+function withinSetCap(eased: SubstitutionResult, before: UserProfile, candidate: UserProfile): SubstitutionResult {
+  const wrote = new Set(eased.changes.map(c => `${c.weekNumber}|${c.dayName}`))
+  if (wrote.size === 0) return eased
+  const mesocycle = capWrittenDays(eased.mesocycle, candidate, (n, day) => wrote.has(`${n}|${day}`))
+  const touchedSlots = [...eased.touchedSlots]
+  const changes = eased.changes.map(c => {
+    const read = (weeks: MesocycleWeek[]) => weeks.find(w => w.week_number === c.weekNumber)!.days.find(d => d.day === c.dayName)!.exercises
+    const now = read(mesocycle), names = now.map(e => e.name), slots = [...c.slots]
+    for (const gone of read(eased.mesocycle).filter(e => !names.includes(e.name))) {
+      const at = slots.findIndex(s => s.became === gone.name), position = c.was.exercises.findIndex(e => e.name === gone.name)
+      if (at >= 0) {
+        slots[at] = { ...slots[at], became: null }
+        const said = touchedSlots.findIndex(t => t.weekNumber === c.weekNumber && t.dayName === c.dayName && t.after === gone.name)
+        if (said >= 0) touchedSlots[said] = { ...touchedSlots[said], after: null, note: undefined }
+      } else if (position >= 0) {
+        slots.push({ position, was: c.was.exercises[position], became: null })
+        touchedSlots.push({ weekNumber: c.weekNumber, dayName: c.dayName, position, before: gone.name, after: null })
+      }
+    }
+    const sets = c.was.exercises.flatMap(w => { const e = now.find(x => x.name === w.name); return e && e.sets !== w.sets ? [{ name: w.name, was: w.sets, left: e.sets }] : [] })
+    return { ...c, became: names, slots, ...(sets.length > 0 ? { sets } : {}), setCapBefore: capOf(before) }
+  })
+  touchedSlots.sort(comparePlanDays)
+  return { ...eased, mesocycle, touchedSlots, changes }
+}
+
+/**
+ * The day's exercises with the sets this change took off given back, each only where the row still holds what it was left with (his own
+ * change since stays his).
+ */
+function withSetsBack(exercises: Exercise[], change: AdaptationDayChange): Exercise[] {
+  if (!change.sets?.length) return exercises
+  return exercises.map(e => {
+    const was = change.sets!.find(s => s.name === e.name)
+    if (!was || e.sets !== was.left || e.sets_by_person) return e
+    const own = change.was.exercises.find(x => x.name === e.name)
+    // (Its set-by-set weights too, where the weight is still the one they were written for.)
+    return { ...e, sets: was.was, ...(own?.per_set_load && own.suggested_load_kg === e.suggested_load_kg && own.reps === e.reps ? { per_set_load: own.per_set_load } : {}) }
+  })
 }
 
 /** A whole-day change (a rebuild) as the record an adaptation stores. */
@@ -453,6 +507,15 @@ export function revertAdaptationChanges(
     if (mine.length === 0) return week
     let working = week
     const settle: string[] = []
+    /** The day given back, inside a set cap that came down while the change ran (another sore area, still there). Never for one it always had. */
+    const heldAgain = (change: AdaptationDayChange): void => {
+      const now = capOf(profileFor(week.week_number))
+      const days = working.days.map(d => (d.day === change.dayName ? { ...d, exercises: d.exercises.map(e => ({ ...e })) } : d))
+      reconcilePerSetLoads(days.filter(d => d.day === change.dayName))
+      working = { ...working, days }
+      if (change.setCapBefore === undefined || now == null || (change.setCapBefore != null && now >= change.setCapBefore)) return
+      working = capWrittenDays([working], profileFor(week.week_number), (_, day) => day === change.dayName)[0]
+    }
     for (const change of mine) {
       let day = working.days.find(d => d.day === change.dayName)
       if (!day) { keptEdits++; continue }
@@ -511,8 +574,10 @@ export function revertAdaptationChanges(
         // What the ease-off ADDED (a rehab drill, a stand-in it did not record per slot) goes once every lift of his is back:
         // the day is then his day again. While one of his is still ruled out, they stay with it, and the day is settled.
         if (!all) for (const left of current.values()) out.push(left)
-        if (back.length === 0 && all) continue
-        working = { ...working, days: working.days.map(d => (d.day === change.dayName ? { ...d, exercises: clearOrphanedSupersetLabels(out) } : d)) }
+        const whole = withSetsBack(out, change)
+        if (back.length === 0 && all && whole.every((e, i) => e === out[i])) continue
+        working = { ...working, days: working.days.map(d => (d.day === change.dayName ? { ...d, exercises: clearOrphanedSupersetLabels(whole) } : d)) }
+        heldAgain(change)
         for (const name of back) restored.push({ weekNumber: week.week_number, dayName: change.dayName, name })
         changedWeeks.add(week.week_number)
         if (all) { restoredDays++; exact.push({ weekNumber: week.week_number, dayName: change.dayName }) }
@@ -520,7 +585,7 @@ export function revertAdaptationChanges(
         continue
       }
       if (change.slots.length === 0) { keptEdits++; continue }
-      const exercises = [...day.exercises]
+      const exercises = withSetsBack([...day.exercises], change), setsBack = exercises.some((e, i) => e !== day!.exercises[i])
       let put = 0
       for (const slot of change.slots) {
         if (exercises.some(e => e.name === slot.was.name)) continue
@@ -544,9 +609,10 @@ export function revertAdaptationChanges(
         if (at !== -1) { exercises[at] = slot.was; put++ }
       }
       if (put < change.slots.length) keptEdits++
-      if (put === 0) continue
+      if (put === 0 && !setsBack) continue
       for (const slot of change.slots) if (exercises.includes(slot.was)) restored.push({ weekNumber: week.week_number, dayName: change.dayName, name: slot.was.name })
       working = { ...working, days: working.days.map(d => (d.day === change.dayName ? { ...d, exercises: clearOrphanedSupersetLabels(exercises) } : d)) }
+      heldAgain(change)
       settle.push(change.dayName)
       changedWeeks.add(week.week_number)
     }
@@ -875,7 +941,7 @@ export async function rebuildAgainstProfile(
       const { stopsOnKeptDays } = await import('./keep-his-lifts')
       const stopped = await stopsOnKeptDays(w, keptOpen, weekProfile, mesocycle, { exclusions, planCreatedAt: context.calendar.planCreatedAt }, calibrates(mesocycle))
       // ...and at the dose a health tick allows (25 Dec 2026): a moved session kept its 3 x 3-4 at effort 8-9.
-      return healthDoseOnWeek(stopped, keptOpen, weekProfile, calibrates(mesocycle), hold)
+      return healthDoseOnWeek(stopped, keptOpen, weekProfile, calibrates(mesocycle), hold, mesocycle)
     }
     if (!dayNames.some(mayChange)) return stops(original)
     const identity = {

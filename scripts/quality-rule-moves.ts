@@ -28,6 +28,17 @@ export function ruleMoves(was: Map<string, number>, now: Map<string, number>): R
     .sort((a, b) => Math.abs(b.now - b.was) - Math.abs(a.now - a.was))
 }
 
+/**
+ * A RULE THE COMMITTED REPORT HAS NEVER HEARD OF HAS NO BASELINE (27 Dec 2026): a rule added since counts 0 there because it
+ * did not exist, and the run failed on two of them. A rule at 0 and a rule not yet written both leave no line in the
+ * table, so the table cannot say which; the scorer as it stood when that report was committed can. `scorerThen` is that
+ * file's text, null where git cannot give it, and then every rule is treated as known: a real rise must never pass.
+ */
+export function isNewRule(rule: string, committed: Map<string, number>, scorerThen: string | null): boolean {
+  const name = rule.split('/').pop()!
+  return scorerThen != null && scorerThen.length > 0 && !committed.has(rule) && !new RegExp(`\\b${name}\\b`).test(scorerThen)
+}
+
 /** A rise worth stopping for: more than 100 plans AND more than a quarter over the committed count. */
 export const RISE_PLANS = 100
 export const RISE_SHARE = 0.25

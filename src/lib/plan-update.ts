@@ -111,7 +111,8 @@ export { earnedMainKg }
 const seen = (d: WorkoutDay | undefined | null): string => {
   if (!d) return 'null'
   const { engine_version: _v, ...rest } = d
-  return JSON.stringify(rest)
+  // (Nor is a weight's own "kept level with the lifts beside it" mark, which no screen draws: the weight itself is what he sees.)
+  return JSON.stringify({ ...rest, exercises: rest.exercises.map(e => (e.load_hold === 'coherence' ? { ...e, load_hold: undefined } : e)) })
 }
 const withoutStamps = (weeks: MesocycleWeek[]): MesocycleWeek[] =>
   weeks.map(w => ({ ...w, days: w.days.map(d => { const { engine_version: _v, ...rest } = d; return rest }) }))
@@ -292,7 +293,8 @@ async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdat
   // week it cannot date (no plan start) as eased, never as free.
   const profileFor = profileForWeeks(live.profile, context, next, live.planCreatedAt, live.today)
   const { weeks, arrived } = await keepHisLifts(plan, next, regenerated, { liveWeek: live.liveWeek, exclusions: live.exclusions, planCreatedAt: live.planCreatedAt, profileFor, loadCarries: true })
-  next = stampEngineVersion(weeks, ahead, regenerated)
+  const { settleRebuiltVolume } = await import('./exercise-plan')
+  next = stampEngineVersion(settleRebuiltVolume(weeks, live.profile, live.exclusions, { fromWeek: live.liveWeek, fresh: next, planCreatedAt: live.planCreatedAt, mayWrite: regenerated, profileFor }), ahead, regenerated)
 
   const changed: Built['changed'] = []
   for (const w of next) {
@@ -607,9 +609,10 @@ export function makePlanUpdateController(live: PlanUpdateLive): PlanUpdateContro
         // NOTHING HE WOULD SEE CHANGES (the lead's ruling, 11 Dec 2026): no card that does nothing. The days ahead are
         // marked current quietly (bookkeeping, not a change to his plan), so the trial does not run again every day.
         if (built.lines.length === 0) {
+          const his = stampEngineVersion(live.mesocycle, { liveWeek: live.liveWeek, planCreatedAt: live.planCreatedAt, today: live.today })
           const r: PlanUpdateTrial = { kind: 'up_to_date', text: PLAN_UPDATE_WORDS.upToDate }
           live.memory.trial = { key, result: r }
-          try { await live.save(built.next); live.show(built.next) } catch (err) { console.error('Marking the plan current did not save (it is asked again tomorrow):', err) }
+          try { await live.save(his); live.show(his) } catch (err) { console.error('Marking the plan current did not save (it is asked again tomorrow):', err) }
           return r
         }
         const r: PlanUpdateTrial = {

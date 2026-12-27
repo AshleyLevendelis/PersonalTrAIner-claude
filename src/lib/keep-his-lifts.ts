@@ -15,7 +15,7 @@
 // Moved here from plan-update.ts (11 Dec 2026), which was its first user, so every rebuild shares one pass.
 // ---------------------------------------------------------------------------
 import { noRiseOnRebuild } from './no-rise-on-rebuild'
-import { capWeekSets, latePregnancyHold, holdLatePregnancyWeeks, weekSets } from './late-pregnancy-hold'
+import { blockTakesLateSwaps, capWeekSets, latePregnancyHold, holdLatePregnancyWeeks, weekSets } from './late-pregnancy-hold'
 import type { Exercise, MesocycleWeek, StandInReason, UserProfile, WorkoutDay } from './types'
 import { dayLengthParts, isMovementPrepRow } from './session-duration'
 import { buildReplacementSlot, isMainLiftSlot, calibrates, getReplacementCandidates, sameMovementFirst } from './mesocycle-edit'
@@ -33,7 +33,7 @@ import { constraintProfile } from './effective-constraints'
 import { planDayDate } from './plan-guard'
 import { PREGNANCY_LATE_EXCLUDED, pregnancyExclusion } from './pregnancy-rules'
 import { healthLeavesOut } from './health-training'
-import { easyCardioOnly, hasHealthCondition, healthCautionApplies, isPregnant, lateExerciseSwapsApply, healthConditionsKnown } from './health-conditions'
+import { easyCardioOnly, hasHealthCondition, healthCautionApplies, isPregnant, healthConditionsKnown } from './health-conditions'
 import { easedForInjury, isExternallyLoaded, prescribeLoad, roundToPlate, loadingMode, plateStepKg } from './load-prescription'
 import type { PlanEditContext } from './plan-adaptations'
 
@@ -743,10 +743,8 @@ export function pregnancyBans(profile: UserProfile, weeks: readonly MesocycleWee
   const lateIn = (weekNumber: number): boolean => {
     const block = weeks.find(w => w.week_number === weekNumber)?.block_number ?? weekNumber
     if (!lateBlock.has(block)) {
-      const dates = weeks.filter(w => (w.block_number ?? w.week_number) === block)
-        .flatMap(w => w.days.map(d => planDayDate(planCreatedAt, w.week_number, d.day)))
-        .filter((d): d is string => !!d).sort()
-      lateBlock.set(block, dates.length === 0 || lateExerciseSwapsApply(profile, dates[dates.length - 1]))
+      lateBlock.set(block, blockTakesLateSwaps(profile, planCreatedAt, weeks.filter(w => (w.block_number ?? w.week_number) === block)
+        .flatMap(w => w.days.map(d => ({ weekNumber: w.week_number, dayName: d.day })))))
     }
     return lateBlock.get(block)!
   }

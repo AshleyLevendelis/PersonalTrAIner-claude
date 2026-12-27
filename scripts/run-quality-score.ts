@@ -1,7 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { execFile, execFileSync } from 'child_process'
-import { parseRuleFrequency, ruleMoves, isLargeRise, RISE_PLANS, RISE_SHARE } from './quality-rule-moves'
+import { parseRuleFrequency, ruleMoves, isLargeRise, isNewRule, RISE_PLANS, RISE_SHARE } from './quality-rule-moves'
 import { cpus } from 'os'
 import * as os from 'os'
 import { generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
@@ -258,6 +258,10 @@ async function main() {
       lines.push(`  ${rule.padEnd(46)} ${String(n).padStart(6)}  ${((n / scored.length) * 100).toFixed(1)}%`)
     }
   }
+  // A plan has hundreds of muscle-weeks to trip on, so "how many plans" is not "how often": both, from one run (27 Dec 2026).
+  const volume = scored.map(s => s.result.dimensions.selection.volume).filter(v => !!v).reduce((a, v) => ({ muscleWeeks: a.muscleWeeks + v!.muscleWeeks, under: a.under + v!.under, over: a.over + v!.over }), { muscleWeeks: 0, under: 0, over: 0 })
+  const share = (n: number) => `${n} of ${volume.muscleWeeks} (${((n / Math.max(1, volume.muscleWeeks)) * 100).toFixed(1)}%)`
+  lines.push(`  a big muscle's week: under its floor ${share(volume.under)}; over its ceiling ${share(volume.over)}`)
   lines.push('')
   lines.push('-'.repeat(80))
   lines.push('10 WORST-SCORING PLANS')
@@ -286,14 +290,19 @@ async function main() {
   fs.writeFileSync(outputPath, formatted, 'utf-8')
   console.log(`\nReport saved to: ${outputPath}`)
 
-  const moves = committed ? ruleMoves(parseRuleFrequency(committed), new Map([...ruleCounts])) : []
-  const rises = moves.filter(isLargeRise)
+  // The scorer as it stood when that report was committed: a rule it never held has no baseline there.
+  let scorerThen: string | null = null
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: process.cwd(), encoding: 'utf-8', maxBuffer: 16 * 1024 * 1024 })
+  try { scorerThen = git('show', `${git('log', '-1', '--format=%H', '--', 'quality-report.txt').trim()}:src/lib/quality-score.ts`) } catch { scorerThen = null }
+  const was = parseRuleFrequency(committed), fresh = (rule: string) => isNewRule(rule, was, scorerThen)
+  const moves = committed ? ruleMoves(was, new Map([...ruleCounts])) : []
+  const rises = moves.filter(m => isLargeRise(m) && !fresh(m.rule))
   console.log('')
   if (!committed) console.log('RULES MOVED: no committed report to compare with.')
   else if (moves.length === 0) console.log('RULES MOVED since the committed report: none.')
   else {
     console.log('RULES MOVED since the committed report (plans tripping each rule):')
-    for (const m of moves) console.log(`  ${m.rule.padEnd(46)} ${String(m.was).padStart(6)} -> ${String(m.now).padStart(6)}${isLargeRise(m) ? '   LARGE RISE' : ''}`)
+    for (const m of moves) console.log(`  ${m.rule.padEnd(46)} ${String(m.was).padStart(6)} -> ${String(m.now).padStart(6)}${fresh(m.rule) ? '   NEW RULE, no baseline' : isLargeRise(m) ? '   LARGE RISE' : ''}`)
   }
 
   const failed = belowFloor.length > 0 || dimensionsBelowFloor.length > 0 || rises.length > 0

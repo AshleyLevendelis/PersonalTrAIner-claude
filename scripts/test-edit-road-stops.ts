@@ -10,7 +10,7 @@
 // ---------------------------------------------------------------------------
 import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource, getFlaggedJoints, isEquipmentAllowed, mapMovementPattern, getConstrainedPool } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
-import { getExerciseEntry, isContraindicatedFor } from '../src/lib/exercise-db'
+import { getExerciseEntry, isContraindicatedFor, isIndicatedFor } from '../src/lib/exercise-db'
 import { banExerciseFromMesocycle, getReplacementCandidates, healthDoseOnWeek, sameMovementFirst } from '../src/lib/mesocycle-edit'
 import { rebuildDayAroundMainLift } from '../src/lib/session-rebuild'
 import { planSessionKindToday } from '../src/lib/session-kind'
@@ -100,7 +100,8 @@ function rightVersion(road: string, who: string, was: MesocycleWeek, now: Mesocy
     if (!x || had.has(e.name)) continue
     const at = `${who} w${now.week_number} ${d.day} ${e.name}`
     // (A move held back is right only where nothing else of its movement was left to give.)
-    if (tooHardYet(p, x, block) && getConstrainedPool(forWeek(p, now, AT), banned, { skipStyle: true }).some(o => o.movement_pattern === x.movement_pattern && o.mechanics_tier !== 'primer' && !d.exercises.some(y => y.name === o.name))) hit(`${road}: a move out of reach this block`, at)
+    // (Nor is a drill for a joint on the list ever too hard after the first block: the plan's own rule, heldBack.)
+    if (tooHardYet(p, x, block) && !(block >= 1 && isIndicatedFor(x, getFlaggedJoints(p.injuries ?? []))) && getConstrainedPool(forWeek(p, now, AT), banned, { skipStyle: true }).some(o => o.movement_pattern === x.movement_pattern && o.mechanics_tier !== 'primer' && !d.exercises.some(y => y.name === o.name))) hit(`${road}: a move out of reach this block`, at)
     if ((PUSH_LADDER as readonly string[]).includes(e.name) && tooEasyNow(p, e.name, block)) hit(`${road}: sent back down the push-up ladder`, at)
   }
 }
@@ -215,20 +216,41 @@ void (async () => {
     const day = { ...plan0.days[0], exercises: [row('Barbell Bench Press', { reps: '3-5', intensity: 'RPE 8-9', prescription_type: 'reps' }), row("Farmer's Walk", { reps: '50m', intensity: 'RPE 8-9', prescription_type: 'distance_load' as any }), row('Plank', { reps: '40-55s', intensity: 'RPE 8-9', prescription_type: 'time' as any })],
       recommendedCardio: { activity: 'HIIT Metabolic Circuit — 8 rounds of 30s max effort / 30s rest', duration: 25, targetRpe: 8, timing: 'post_session' as const, reason: 'x' }, plannedActivity: { activity: 'Tempo run', duration: 30, targetRpe: 7 } as any }
     const week = { ...plan0, days: [day] }
-    const out = (await quiet(() => healthDoseOnWeek(week, () => true, p, true, null))).days[0]
+    const out = (await quiet(() => healthDoseOnWeek(week, () => true, p, true, null, []))).days[0]
     check('a lift under six reps comes back at six or more', parseInt(out.exercises[0].reps) >= 6, out.exercises[0].reps)
     check('a carry and a hold keep their distance and seconds and come down to effort 8', out.exercises[1].reps === '50m' && out.exercises[2].reps === '40-55s' && out.exercises.every(e => !/9/.test(e.intensity ?? '')), out.exercises.map(e => `${e.reps} ${e.intensity}`))
     check('before a base its hard rounds and its tempo run are easy, for the same minutes', (out.recommendedCardio?.targetRpe ?? 9) <= 5 && out.recommendedCardio?.duration === 25 && (out.plannedActivity?.targetRpe ?? 9) <= 5 && out.plannedActivity?.duration === 30, [out.recommendedCardio, out.plannedActivity])
-    const based = (await quiet(() => healthDoseOnWeek(week, () => true, { ...p, training_base_weeks: 4 }, true, null))).days[0]
+    const based = (await quiet(() => healthDoseOnWeek(week, () => true, { ...p, training_base_weeks: 4 }, true, null, []))).days[0]
     check('with a base they stay hard, at effort 7 and in effort words', based.recommendedCardio?.targetRpe === 7 && !/max effort/i.test(based.recommendedCardio.activity) && based.plannedActivity?.targetRpe === 7, based.recommendedCardio)
-    check('without a tick nothing changes, the same week handed back', (await quiet(() => healthDoseOnWeek(week, () => true, { ...p, health_conditions: [] }, true, null))) === week)
-    check('a day the road may not write is left alone', (await quiet(() => healthDoseOnWeek(week, () => false, p, true, null))) === week)
-    const two = await quiet(() => healthDoseOnWeek({ ...week, days: [day, { ...day, day: 'Shut' }] } as MesocycleWeek, d => d !== 'Shut', p, true, null))
+    check('without a tick nothing changes, the same week handed back', (await quiet(() => healthDoseOnWeek(week, () => true, { ...p, health_conditions: [] }, true, null, []))) === week)
+    check('a day the road may not write is left alone', (await quiet(() => healthDoseOnWeek(week, () => false, p, true, null, []))) === week)
+    const two = await quiet(() => healthDoseOnWeek({ ...week, days: [day, { ...day, day: 'Shut' }] } as MesocycleWeek, d => d !== 'Shut', p, true, null, []))
     check('...and beside a day it may write, only that one is written', two.days[0].exercises[0].reps !== '3-5' && JSON.stringify(two.days[1]) === JSON.stringify({ ...day, day: 'Shut' }))
     // THE SAME LIFT KEEPS ITS WEIGHT AT ITS NEW REPS: priced as a stranger's, a bench the plan had at 40 kg came back at 50.
     const heavy = { ...week, days: [{ ...day, exercises: [{ ...day.exercises[0], suggested_load_kg: 40 }] }] }
-    const kg = (await quiet(() => healthDoseOnWeek(heavy, () => true, p, true, null))).days[0].exercises[0].suggested_load_kg ?? 0
+    const kg = (await quiet(() => healthDoseOnWeek(heavy, () => true, p, true, null, []))).days[0].exercises[0].suggested_load_kg ?? 0
     check(`a 40 kg triple comes back lighter at six or more reps, and no lighter than the reps ask (${kg} kg)`, kg >= 30 && kg < 40, kg)
+
+    // NO WEIGHT NOBODY LIFTED STANDS OVER THE ESTIMATE (27 Dec 2026), its reps and effort already inside the tick's limits or not.
+    const { prescribeLoad } = await import('../src/lib/load-prescription'), { knownWorkingWeightsFor } = await import('../src/lib/exercise-plan')
+    const est = (e: Exercise) => prescribeLoad(getExerciseEntry(e.name)!, p, { targetRpeLabel: e.intensity, repRangeLabel: e.reps, isFirstBlock: false, sets: e.sets, knownWorkingWeights: knownWorkingWeightsFor(p) }).starting_weight_kg!
+    const at = row('Dumbbell Shoulder Press', { reps: '8-10', intensity: 'RPE 7-8', prescription_type: 'reps', load_source: 'estimate', load_from_log: undefined, weight_set_by_user: undefined }), top = est(at)
+    const dose = async (o: Partial<Exercise>, w: Partial<MesocycleWeek> = {}, plan: MesocycleWeek[] = []) => (await quiet(() => healthDoseOnWeek({ ...week, ...w, days: [{ ...day, recommendedCardio: undefined, plannedActivity: undefined, exercises: [{ ...at, suggested_load_kg: top + 6, ...o }] }] } as MesocycleWeek, () => true, p, true, null, plan))).days[0].exercises[0]
+    // (Her log is read, and empty: a log that cannot be read leaves the weight alone, checked below.)
+    const { setSupabaseClient } = await import('../src/lib/supabase'), { installMemoryStorage } = await import('./sim-users/fake-db'); installMemoryStorage()
+    let down = false; const read = () => (down ? { data: null, error: { message: 'offline' } } : { data: [], error: null })
+    const from = () => { const api: Record<string, unknown> = { limit: () => Promise.resolve(read()), maybeSingle: () => Promise.resolve({ ...read(), data: null }), then: (ok: (v: unknown) => unknown) => Promise.resolve(read()).then(ok) }; for (const k of ['select', 'eq', 'lt', 'gt', 'gte', 'lte', 'order', 'in', 'not', 'is']) api[k] = () => api; return api }
+    setSupabaseClient({ from } as never)
+    const plainRow = await dose({}), chosen = await dose({ weight_set_by_user: true }), forecast = await dose({ load_source: 'log_forecast' })
+    check(`a copied weight nobody lifted comes down to the estimate (${top + 6} to ${plainRow.suggested_load_kg} kg), its reps as they were`, plainRow.suggested_load_kg === top && plainRow.reps === '8-10' && (plainRow.per_set_load ?? []).every(x => x.load_kg === top), plainRow)
+    check('...one he chose, or read from his log, is left as it is', chosen.suggested_load_kg === top + 6 && forecast.suggested_load_kg === top + 6, [chosen.suggested_load_kg, forecast.suggested_load_kg])
+    const block3 = (o: Partial<Exercise>) => [{ ...week, week_number: 10, days: [{ ...day, exercises: [{ ...at, suggested_load_kg: top + 6, ...o }] }] }] as MesocycleWeek[]
+    check('...and so are the weeks built on one he chose for the block, marked on its first week only', (await dose({}, {}, block3({ weight_set_by_user: true }))).suggested_load_kg === top + 6)
+    down = true; const unread = await dose({}), hard = await dose({ reps: '3-5', intensity: 'RPE 8-9' }); down = false
+    check('with her log unread the weight is left alone: not read is not never lifted', unread.suggested_load_kg === top + 6 && plainRow.suggested_load_kg === top, [top, unread.suggested_load_kg, plainRow.suggested_load_kg])
+    check('...while a triple at effort 9 still comes to the tick\'s reps and effort', parseInt(hard.reps) >= 6 && !/9/.test(hard.intensity ?? ''), [hard.reps, hard.intensity, hard.suggested_load_kg])
+    const light = await dose({ suggested_load_kg: Math.round((top + 6) * 0.7), reps: '10-12' }, { is_deload: true }, block3({})), left = await dose({ suggested_load_kg: Math.round((top + 6) * 0.7), reps: '10-12' }, { is_deload: true }, block3({ suggested_load_kg: top }))
+    check('a lighter week comes down by the share its loading week did, and not where that week stayed', light.suggested_load_kg! < Math.round((top + 6) * 0.7) && left.suggested_load_kg === Math.round((top + 6) * 0.7), [top, light.suggested_load_kg, left.suggested_load_kg])
   }
 
   const rows0 = await build(PEOPLE[0].after, `roads|${PEOPLE[0].id}`)
