@@ -43,6 +43,8 @@ let bodyPlaceholders = null, dietQuestion = null, daysPicked = null
 // A whole setup: three meals (so there is a lunch), a weight (so there are targets), every other card its first answer.
 for (let i = 0; i < 60 && !(await page.locator('[data-review-row]').count().catch(() => 1)); i++) {
   const c = page.locator('[data-slot-card]').last()
+  // The health screen (27 Dec 2026) holds Next until its first two questions are answered.
+  for (const label of ['None of these', 'Once or twice a week']) { const b = page.locator('[data-slot-card="healthSymptoms"]').getByText(label, { exact: true }); if (await b.count()) await b.click({ timeout: 3000 }).catch(() => {}) }
   if (await c.count()) {
     const key = await c.getAttribute('data-slot-card')
     if (key === 'age') {
