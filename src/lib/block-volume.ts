@@ -289,9 +289,10 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     // (Then the week's only press, pull, squat or hinge of its kind.)
     const only = (s: Slot) => [...PUSH, ...PULL, 'knee_dominant', 'hip_hinge'].includes(planeOf(s)) && !slots.some(o => o !== s && planeOf(o) === planeOf(s))
     const first3 = (s: Slot) => (s === lead ? 0 : s.role === 'main' ? 1 : only(s) ? 2 : 3)
-    // (...and a compound before the day's isolation work, but for a muscle still under its floor.)
+    // (...and a compound before the day's isolation work, but for a muscle still under its floor, and never one whose own muscle is full.)
+    const later = (s: Slot) => (small(s) === 1 || BIG_MUSCLES.some(m => s.share[m] === 1 && most(m) >= band.ceiling) ? 1 : 0)
     const fedYet = (s: Slot) => (BIG_MUSCLES.some(m => s.share[m] === 1 && least(m) < band.floor[m]) ? 0 : 1)
-    const twos = here.filter(pair).sort((a, b) => first3(a) - first3(b) || fedYet(a) - fedYet(b) || small(a) - small(b) || loaded(b) - loaded(a) || own(a) - own(b))
+    const twos = here.filter(pair).sort((a, b) => first3(a) - first3(b) || fedYet(a) - fedYet(b) || later(a) - later(b) || loaded(b) - loaded(a) || own(a) - own(b))
     if (twos.length === 0) break
     const coreWas = ledgers.map(l => l.core)
     const under = (before: number[][]) => ledgers.every((l, w) => l.core <= Math.max(band.ceiling, coreWas[w]) && BIG_MUSCLES.every((x, i) => l[x] <= Math.max(band.ceiling, before[w][i])))
