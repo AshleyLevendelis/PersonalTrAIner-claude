@@ -6028,7 +6028,9 @@ function balanceWeeklyStructure(
       if (!m) break
       tried.add(m)
       const trains = (i: number) => days[i].exercises.some(ex => { const x = findEntry(ex.name); return !!x && muscleShare(x)[m] === 1 })
-      const suits = (i: number, e: ExerciseEntry) => muscleShare(e)[m] === 1 && e.mechanics_tier !== 'tier1_compound' && e.movement_pattern !== 'carry' && e.movement_pattern !== 'core'
+      // (Never a leg compound on a day named for the shoulders, chest or arms alone: a leg curl or extension there.)
+      const upperOnly = (i: number) => /^(Shoulders|Chest|Arms|Back)/.test(days[i].focus)
+      const suits = (i: number, e: ExerciseEntry) => muscleShare(e)[m] === 1 && !(upperOnly(i) && ['quads', 'hamstrings', 'glutes'].includes(m) && e.mechanics_tier !== 'tier3_isolation') && e.mechanics_tier !== 'tier1_compound' && e.movement_pattern !== 'carry' && e.movement_pattern !== 'core'
         && !dayFamilies(i).has(getMovementFamily(e)) && !days[i].exercises.some(ex => ex.name === e.name)
         && days.reduce((n, d) => n + (d.exercises.some(ex => ex.name === e.name) ? 1 : 0), 0) < WEEKLY_APPEARANCE_CAP
       // A day its track allows; only a week of three days or fewer puts small work (an isolation lift) on any other.
@@ -6071,7 +6073,7 @@ function balanceWeeklyStructure(
         return false
       }
       let placed: ExerciseEntry | undefined
-      for (const where of lifting.length <= 3 ? ['own', 'allowed', 'any'] as const : ['own', 'allowed'] as const) for (const how of now[m] < band.floor[m] - 1.5 ? [swapHere(band.keep), addHere, swapHere(band.aim)] : now[m] < band.floor[m] ? [swapHere(band.keep), addHere] : [addHere]) for (const i of byNeed) { if (placed) break; const pick = pickFor(i, where); if (pick && how(i, pick)) placed = pick }
+      for (const where of lifting.length < 4 ? ['own', 'allowed', 'any'] as const : ['own', 'allowed'] as const) for (const how of now[m] < band.floor[m] - 1.5 ? [swapHere(band.keep), addHere, swapHere(band.aim)] : now[m] < band.floor[m] ? [swapHere(band.keep), addHere] : [addHere]) for (const i of byNeed) { if (placed) break; const pick = pickFor(i, where); if (pick && how(i, pick)) placed = pick }
       if (placed) { protectedNames.add(placed.name); (trace.volume_added ??= []).push(placed.name); if (week()[m] < band.floor[m]) tried.delete(m) }
     }
   }
