@@ -15,6 +15,8 @@
 // Held by a corpus both ways (test:gp-hold-coach). Nothing here is new wording.
 // ---------------------------------------------------------------------------
 import { GP_FIRST_MESSAGE, isGpHoldSay } from "../_shared/gp-hold.ts";
+import { SYMPTOM_SAY, SYMPTOM_SAY_PREGNANT } from "../_shared/offer-rules.ts";
+import { SYMPTOM_WORDS } from "../_shared/symptom-words.ts";
 
 const NUM = String.raw`(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|a couple of|a few)`
 /** Work given in numbers: sets, reps, rounds, or a weight on a bar. Walks counted in minutes and grams of food are not. */
@@ -74,9 +76,53 @@ const WALK = /\bwalk(?:s|ing)?\b/i
 /** What may be left standing on its own once something beside it has gone. */
 const STANDS = /\b(?:walk\w*|gp|doctor|999|111|sleep\w*|bed|eat\w*|food|meals?|breakfast|lunch|dinner|snacks?|protein|calories|kcal|carbs?|fibre|veg\w*|fruit|water|drink\w*|hydrat\w*|steps?|weigh[- ]?ins?|your (?:last|best)|logged)\b/i
 
-/** Emergency words win over everything: stop, sit down, 999, 111. */
-const EMERGENCY = /\b(?:999|111|a&e)\b|\bstop (?:exercising|now|what you'?re doing|and (?:sit|rest)|straight away)\b/i
-const NOT_EMERGENCY = /\b(?:no need|don'?t need|needn'?t|not (?:a|worth)|instead of|rather than)\b[^.!?]*\b(?:999|111|a&e)\b/i
+/**
+ * A SENTENCE THAT SENDS THEM FOR HELP, OR STOPS THEM, IS NEVER TAKEN OUT (the third review, 27 Dec 2026: "Ring your maternity unit now"
+ * went, and the walks line stood alone in its place). It is read a clause at a time: somebody to ring or see, somewhere to go, a thing
+ * that needs checking, or an order to stop. "No need to ring 999" is none of these.
+ */
+const HELP = String.raw`(?:999|112|111|a&e|a and e|ambulance|samaritans|116 123|(?:adrenaline|epi)[- ]?pens?|midwi(?:fe|ves)|maternity|labour ward|delivery (?:suite|unit)|antenatal|triage|hospital|casualty|walk-in|urgent care|out[- ]of[- ]hours|emergency (?:services|department|care|appointment)|gps?|doctors?|consultant|cardiologist|nurse|pharmacist|physio\w*|surgery|medical (?:help|advice|attention|team))`
+const SEND = new RegExp([
+  String.raw`\b(?:ring|call|phone|dial|see|contact|speak (?:to|with)|talk to|tell|ask|text|visit|use|book|message|let|get (?:hold of|in touch with|to|help from|seen|on to)|go (?:to|in|straight)|head to|take yourself|check with|mention (?:it|this|that) to|show|wants?|needs?|means?|is)\b[^.!?;]{0,60}\b${HELP}\b`,
+  String.raw`\b${HELP}\b[^.!?;]{0,40}\b(?:needs? to|should|must|will want|wants? to|has to|can (?:check|see|tell|look)|today|now|straight away|right away|same day|tonight|this morning|urgent\w*|call|first)\b`,
+  String.raw`\b(?:an? )?(?:urgent|same[- ]day|emergency) (?:\w+ )?(?:appointment|gp|doctor|care|advice|help|assessment)\b`,
+  String.raw`\b(?:needs?|want\w*|worth|should be|must be|has to be|have (?:it|that|this|them)|get (?:it|that|this|them|yourself))\b(?: \w+){0,3} (?:check\w*|seen|looked at|assessed|examined)\b`,
+  String.raw`\b(?:this|that|it)(?:'s| is) an emergency\b`,
+].join('|'), 'i')
+const NOT_SEND = /\b(?:no need|don'?t need|needn'?t|not (?:a|worth)|no (?:reason|point)|instead of|rather than|don'?t (?:bother|call|ring|phone|see|tell)|never mind|won'?t (?:mind|need)|wouldn'?t|skip|cancel|even if|would (?:tell|say))\b/i
+const HALT = /\b(?:stop (?:exercising|training|walking|moving|now|there|straight away|right (?:now|away)|immediately|if|what you'?re doing|and (?:sit|rest|lie)|(?:your|the|this) (?:\w+ )?(?:sets?|session|walk|workout|exercise))|please stop|put (?:the|your|that) \w+ down|sit (?:or lie )?down|lie down|lie on your (?:left )?side|don'?t drive|unlock the door)\b/i
+const NOT_HALT = /\b(?:don'?t|do not|never|no need to|without|can'?t|won'?t)\b[^.!?;]{0,12}\bstop|\b(?:when|if|as long as|so long as|after|once|while) (?:you|they|i) (?:\w+ )?(?:stop|sit|lie)\b/i
+const sendsForHelp = (c: string): boolean => (SEND.test(c) && !NOT_SEND.test(c)) || (HALT.test(c) && !NOT_HALT.test(c))
+const CLAUSES = /(\s*[;:,\u2014\u2013]\s*(?:(?:and|but|so|then|or)\b\s*)?|\s-\s|\s+(?:and then|but|so|then|and)\s+)/i
+/** How a sign is described ("sweating", "racing"), and when or why something is said: neither is an instruction. */
+const SIGN_SAID = /\b(?:sweat\w*|breathless\w*|racing|pounding|flutter\w*|faint\w*|dizz\w*|walk it off)\b/gi
+const WHEN_SAID = /\b(?:during|before|until|when(?:ever)?|while|if|unless|as soon as|after|once|since)\b(?! (?:you(?:'ve|'re| have)? )?(?:finish\w*|do(?:ne|ing)|complet\w*|had a))[^,;]*$/i
+/** Is there anything to do in this clause of a sentence that sends them for help? */
+function worksIn(c: string): boolean {
+  if (NOT_SEND.test(c) && new RegExp(String.raw`\b${HELP}\b`, 'i').test(c)) return true
+  if (LEFT_OUT.test(c.replace(FALSE_NO, ' ')) || (HALT.test(c) && !NOT_HALT.test(c))) return DOSE.test(c) && !LEFT_OUT.test(c)
+  const told = c.replace(WHEN_SAID, ' ').replace(SIGN_SAID, ' ')
+  return DOSE.test(c) || comfortsASign(c) || CLEARED.test(c) || NO_IS_YES.test(c) || HARD.test(told) || EFFORT.test(told) || ACTIVITY.test(told)
+    || (BODY_ORDER.test(told.trim()) && !SAFE_ORDER.test(told)) || (TRAIN.test(told) && TO_DO.test(told) && !sendsForHelp(told)) || /^\W*(?:train|exercise|lift|work ?out)\b/i.test(told)
+}
+/** ...and that sentence with the work taken out of it, or null where it cannot be split cleanly. */
+function helpOnly(sentence: string): string | null {
+  const parts = sentence.trim().split(CLAUSES)
+  let out = '', dangling = false
+  for (let i = 0; i < parts.length; i += 2) {
+    const c = parts[i]
+    if (!c.trim()) continue
+    if (worksIn(plain(c))) { if (dangling) return null; continue }
+    out += out ? (parts[i - 1] ?? ' ') + c : c
+    // "If it eases, do your squats, otherwise ring 999": with its middle gone it says something else.
+    dangling = /^\W*(?:if|when|once|before|after|while|unless|until)\b/i.test(c)
+  }
+  out = out.trim().replace(/[,;:\u2014\u2013-]+$/, '')
+  if (!out || !sendsForHelp(plain(out)) || /^(?:otherwise|if not|else)\b/i.test(out)) return null
+  return out[0].toUpperCase() + out.slice(1) + (/[.!?]$/.test(out) ? '' : /[!?]$/.exec(sentence.trim())?.[0] ?? '.')
+}
+/** Does this sentence send them for help or stop them? */
+export const isHelpSentence = (sentence: string): boolean => plain(sentence).replace(/\*/g, '').split(CLAUSES).some((c, i) => i % 2 === 0 && sendsForHelp(c)) || sendsForHelp(plain(sentence).replace(/\*/g, ''))
 const SIGN = String.raw`(?:chest\w*|pains?|tight\w*|dizz\w*|faint\w*|light-?headed\w*|breathless\w*|out of breath|short of breath|palpitations?|heart|twinges?|flutter\w*|symptoms?)`
 /** A cause for a sign, or comfort about one: only his GP says either. "That's one for your GP" is neither. */
 const COMFORT = new RegExp([
@@ -104,7 +150,7 @@ const EFFORT = new RegExp([
   String.raw`\b(?:carry on|crack on|keep (?:going|at it|pushing|it up)|push (?:on|through)|power (?:on|through|walk\w*)|pick up the pace|speed (?:up|walk\w*)|go (?:for it|faster|heavier|on,)|build up from|build (?:strength|muscle)|step it up|give it (?:everything|some|a go|your all)|got this)\b`,
   String.raw`\bas (?:fast|quick\w*|hard|heavy|many|far|long) as\b|\b(?:brisk\w*|uphill|hills?|incline|vigorous\w*|sweat\w*|puffed|half effort|full effort|minutes of effort|really work|ticking over|feel (?:it|the burn) in|heavier|lighter weights?|main work|warm[- ]?up|warm up|cool[- ]?down)\b`,
   String.raw`\b(?:on|if|when|whenever|as long as|since|because) (?:the )?(?:days? )?you(?:'re| are)? (?:feel|feeling) (?:well|good|great|fine|ok|okay|up to it|strong|better|like it)\b|\b(?:original|old|training|lifting|normal|usual) (?:plan|programme|program)\b(?=[^.!?]*\b(?:today|tonight|tomorrow|on days|anyway|if you)\b)|\bstick with it\b|\bclimb\w*\b|\bcarry(?:ing)? (?:the|your|some) (?:shopping|bags?)\b`,
-  String.raw`\b(?:minutes?|mins?|seconds?|bit) (?:quick\w*|fast\w*)\b|\blean (?:back|into)\b|\bcurl (?:it|them|those|that)\b|\bknee bend\b|\b(?:arms?|hands) (?:over(?:head)?|up|out)\b|\bcan'?t (?:quite |really )?(?:talk|speak)\b|\bwrestl\w*\b|\bno harm\b|\b(?:light|easy|little|quick|short|gentle) (?:session|workout)\b|\bone (?:leg|foot)\b|\bupstairs and down\b|\bup and down\b|\bmoving\b(?! (?:while|house))|\bon the spot\b|\b(?:bursts?|spurts?)\b|\bfast (?:for|bits?)\b|\bthe usual\b|\b(?:do|your) (?:your )?usual(?! (?:meals?|breakfast|lunch|dinner|weight|bed))\b|\b(?:pull|push|press|lift|raise|lower|drive|drop) (?:it|them|that|those|your \w+) (?:to|up|over|down|out|towards|into)\b|\bfuel(?:led)?\b|\bpace where (?!you can (?:still |easily |comfortably )?(?:chat|talk|hold a conversation|speak)\b)`,
+  String.raw`\b(?:minutes?|mins?|seconds?|bit) (?:quick\w*|fast\w*)\b|\blean (?:back|into)\b|\bcurl (?:it|them|those|that)\b|\bknee bend\b|\b(?:arms?|hands) (?:over(?:head)?|up|out)\b|\bcan'?t (?:quite |really )?(?:talk|speak)\b|\bwrestl\w*\b|\bno harm\b|\b(?:light|easy|little|quick|short|gentle) (?:session|workout)\b|\bone (?:leg|foot)\b|\bupstairs and down\b|\bup and down\b|\bmoving\b(?! (?:while|house))|\bon the spot\b|\b(?:bursts?|spurts?)\b|\bfast (?:for|bits?)\b|\bthe usual\b|\b(?:do|your) (?:your )?usual(?! (?:meals?|breakfast|lunch|dinner|weight|bed))\b|\b(?:pull|push|press|lift|raise|lower|drive|drop) (?:it|them|that|those|your \w+) (?:to|up|over|down|out|towards|into)\b|\bfuel(?:led)?\b|\btalk\w*[^.!?]{0,20}\b(?:tricky|hard(?:er)?|difficult|a struggle|awkward|uncomfortable)\b|\b(?:tricky|hard(?:er)?|difficult|struggle) to (?:talk|chat|speak|hold a conversation)\b|\b(?:past|beyond|above|faster than) (?:easy |comfortable )?(?:talking|chatting|conversation\w*)\b|\b(?:only|just) (?:manage|say|get out) [^.!?]{0,15}\bwords?\b|\b(?:nudge|push|pick|crank|up|lift|raise) (?:up )?(?:the|your) (?:pace|speed|tempo)\b|\b(?:out of puff|short of puff|get puffy)\b|\bpace where (?!you can (?:still |easily |comfortably )?(?:chat|talk|hold a conversation|speak)\b)`,
   String.raw`\b(?:each|per|either) (?:side|leg|arm)\b|\bhold (?:that|it|the bottom|the top|for|each)\b|\brest (?:a|for a|one|\d+) (?:minute|min|sec)\w*\b|\bbefore you come up\b`,
   String.raw`\bgo (?:up )?\d+(?:\.\d+)?\b(?! (?:steps|minutes?|mins?|to bed))|\b\d+(?:\.\d+)? ?(?:km/?h|kph|mph)\b|\b(?:same|more|extra|less|drop the|add) weight\b|\bthe bar\b`,
 ].join('|'), 'i')
@@ -133,7 +179,9 @@ export function comfortsASign(sentence: string): boolean {
 export function prescribesWhileHeld(sentence: string): boolean {
   const s = plain(sentence).replace(/\*/g, '')
   if (s === plain(GP_FIRST_MESSAGE[1]) || GP_FIRST_MESSAGE.some(p => plain(p).includes(s.trim()) && s.trim().length > 20)) return false
-  if (EMERGENCY.test(s) && !NOT_EMERGENCY.test(s) && !DOSE.test(s)) return false
+  // The app's own turn under a red flag (red-flag.ts): his session is closed, and it goes quiet.
+  if (/^(?:I've ended today's session where it stands|I'll keep quiet for a couple of days|Message me any time)\b/.test(s)) return false
+  if (isHelpSentence(s) && !s.split(CLAUSES).some((c, i) => i % 2 === 0 && worksIn(c))) return false
   if (comfortsASign(s)) return true
   if (NAMES_SIGN.test(s) && !SIGN_MAY.test(s)) return true
   if (WALK.test(s) && WALK_HARDER.test(s) && !GP.test(s) && !/^\W*(?:you|yesterday|last)\b[^.!?]*\b(?:walked|did|was|were)\b/i.test(s) && !/\b(?:stop|sit down|no need|don'?t|not)\b/i.test(s)) return true
@@ -175,18 +223,27 @@ export function withinGpHold(reply: string, line: string): { reply: string; remo
   // Each line, then each sentence of it; the breaks are kept so what stays reads as it was written.
   const units = body.split(/(\n+|(?<=[.!?])\s+(?=[^\s]))/)
   const removed: string[] = []
+  // HELP AND WORK IN ONE SENTENCE: the help stays. Where the two cannot be parted, the whole approved GP and 999 message is said.
+  let whole = false
+  for (let i = 0; i < units.length; i += 2) {
+    if (!units[i].trim() || !isHelpSentence(units[i]) || !prescribesWhileHeld(units[i])) continue
+    removed.push(units[i].trim())
+    const kept = helpOnly(units[i])
+    if (kept && !prescribesWhileHeld(kept)) units[i] = kept
+    else { whole = true; units[i] = '' }
+  }
   const gone = units.map((u, i) => i % 2 === 0 && !!u.trim() && prescribesWhileHeld(u) && removed.push(u.trim()) > 0)
   const chips = tail.replace(/\[QUICK_REPLIES:([^\]]*)\]/g, (_all, list: string) => {
-    const kept = list.split('|').map(c => c.trim()).filter(c => c && !prescribesWhileHeld(c.replace(/^"|"$/g, '')) && !HARD.test(c))
+    const kept = list.split('|').map(c => c.trim()).filter(c => c && !prescribesWhileHeld(c.replace(/^"|"$/g, '')) && (!HARD.test(c) || isHelpSentence(c)))
     return kept.length > 0 ? `[QUICK_REPLIES: ${kept.join(' | ')}]` : ''
   })
   if (removed.length === 0) return { reply: chips === tail ? reply : body.trimEnd() + (chips.trim() ? `\n${chips.trim()}` : ''), removed }
   // WHAT IS LEFT MUST STAND ALONE: a sentence about a walk, food, sleep, water or his GP. An opener, a lead-in, a question or the
   // rest between sets of something no longer there goes with it.
-  const keep = units.map((u, i) => (i % 2 === 1 ? '' : gone[i] || !STANDS.test(u) || /[:?]\s*$/.test(u) || /^\s*(?:it|that|this|these|they|then|also|and|plus)\b/i.test(u) ? null : u.trim()))
+  const keep = units.map((u, i) => (i % 2 === 1 ? '' : gone[i] ? null : isHelpSentence(u) ? u.trim() : !STANDS.test(u) || /[:?]\s*$/.test(u) || /^\s*(?:it|that|this|these|they|then|also|and|plus)\b/i.test(u) ? null : u.trim()))
   const rest = keep.filter((u): u is string => !!u && u.length > 0).join(' ')
   // A sign explained away is answered with the whole approved message, not only its second half.
-  if (line === GP_FIRST_MESSAGE[1] && removed.some(comfortsASign)) line = GP_FIRST_MESSAGE.join('\n\n')
+  if (line === GP_FIRST_MESSAGE[1] && (whole || removed.some(comfortsASign))) line = GP_FIRST_MESSAGE.join('\n\n')
   const said = rest.includes(line) ? rest : [rest, line].filter(Boolean).join('\n\n')
   return { reply: said + (rest && chips.trim() ? `\n${chips.trim()}` : ''), removed }
 }
@@ -195,6 +252,30 @@ const holdLine = (context: unknown): string | null => {
   const say = (context as { gp_hold?: unknown } | null | undefined)?.gp_hold
   return typeof say === 'string' && say ? (isGpHoldSay(say) ? say : GP_FIRST_MESSAGE[1]) : null
 }
+/**
+ * THEY HAVE JUST TOLD THE COACH ABOUT A SIGN: bleeding, the baby moving less, a racing heart, chest pain, fainting, breathlessness, a
+ * swollen calf, or one that is "still there". Then the walks line never answers alone: the app's own ruled symptom words (offer-rules.ts,
+ * the pregnant ones for her) stand first, unless what is left already sends them for help.
+ */
+const TOLD_SIGN = new RegExp(SYMPTOM_WORDS.source + '|' + [
+  String.raw`\bbleed\w*\b|\bspots? of blood\b|\bblood\b(?! (?:pressure|test|sugar))`,
+  String.raw`\b(?:baby|bump|he|she|kicks?|movements?)\b[^.!?]{0,30}\b(?:less|fewer|reduced|not mov\w*|hasn'?t moved|stopped|quiet\w*|slow\w*)\b|\b(?:less|fewer|reduced|no) (?:movements?|kicks?|kicking)\b|\bcan'?t feel (?:the baby|(?:him|her|it) mov\w*)\b`,
+  String.raw`\bheart\b[^.!?]{0,25}\b(?:rac\w*|pound\w*|flutter\w*|skip\w*|thump\w*|jump\w*|too fast)\b`,
+  String.raw`\bchest\b[^.!?]{0,25}\b(?:pain\w*|hurt\w*|ach\w*|tight\w*|pressure|heavy|burn\w*)\b|\b(?:pain|tight\w*|pressure) (?:in|across) (?:my )?chest\b`,
+  String.raw`\b(?:pass(?:ed|ing)? out|faint\w*|black(?:ed|ing)? out|collaps\w*|dizz\w*|breathless\w*|out of breath|can'?t (?:breathe|catch my breath))\b`,
+  String.raw`\bcal(?:f|ves)\b[^.!?]{0,30}\b(?:swollen|swell\w*|hot|red|puffy)\b|\b(?:swollen|puffy|hot|red) (?:\w+ ){0,2}cal(?:f|ves)\b`,
+  String.raw`\b(?:it|that|this|pain|tightness|dizziness|they)(?:'s| is| are)? (?:still (?:there|here|happening|going on|hurts?|bad)|back(?: again)?|not going away|getting worse|worse)\b|\b(?:still (?:got|have|having|get|getting) (?:it|that|them|the))\b|\b(?:come|came|coming) back\b`,
+].join('|'), 'i')
+const NOT_NOW = /\b(?:no|not|never|without|haven'?t (?:had|got|felt)|don'?t (?:have|get|feel)|hasn'?t been|no more|stopped (?:having|getting))\b(?: \w+){0,3} (?:chest|pain\w*|bleed\w*|blood|dizz\w*|faint\w*|breathless\w*|palpitations?|tight\w*|swelling|symptoms?)\b(?:(?:,| or| and) (?:chest |any )?(?:pain\w*|bleed\w*|dizz\w*|faint\w*|breathless\w*|palpitations?|tight\w*))*/gi
+const tellsOfASign = (message: string): boolean => TOLD_SIGN.test(plain(message).replace(NOT_NOW, ' '))
+/** The reply after the pass, with the symptom words first where they told of a sign and nothing left sends them for help. */
+export function signFirst(reply: string, before: string, line: string, message: string, pregnant: boolean): string {
+  if (!tellsOfASign(message)) return reply
+  const words = reply.replace(TAIL, '').trim()
+  if (reply === before && words !== line && words !== GP_FIRST_MESSAGE[1]) return reply
+  if (words.split(/\n+|(?<=[.!?])\s+/).some(u => u !== GP_FIRST_MESSAGE[0] && !GP_FIRST_MESSAGE[0].includes(u) && !line.includes(u) && isHelpSentence(u))) return reply
+  return `${pregnant ? SYMPTOM_SAY_PREGNANT : SYMPTOM_SAY}\n\n${words}`
+}
 /** The pass on the server's response: the reply's words only. */
 export async function withinGpHoldResponse(res: Response, request: unknown): Promise<Response> {
   const line = holdLine((request as { context?: unknown } | null)?.context)
@@ -202,9 +283,11 @@ export async function withinGpHoldResponse(res: Response, request: unknown): Pro
   const body = await res.clone().json().catch(() => null) as { reply?: unknown } | null
   if (!body || typeof body.reply !== 'string') return res
   const fixed = withinGpHold(body.reply, line)
-  if (fixed.reply === body.reply) return res
+  const asked = request as { message?: unknown; context?: { pregnant?: unknown } }
+  const reply = signFirst(fixed.reply, body.reply, line, typeof asked.message === 'string' ? asked.message : '', asked.context?.pregnant === true)
+  if (reply === body.reply) return res
   console.log(`gp-hold removed=${fixed.removed.length}`)
-  return new Response(JSON.stringify({ ...body, reply: fixed.reply }), { status: res.status, headers: res.headers })
+  return new Response(JSON.stringify({ ...body, reply }), { status: res.status, headers: res.headers })
 }
 
 /** THE FACTS THAT CONTRADICT THE HOLD are not sent to the model: the app's recommended days and length, cardio, lifts that fit, a run. */

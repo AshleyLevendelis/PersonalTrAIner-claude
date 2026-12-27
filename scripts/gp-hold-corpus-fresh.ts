@@ -386,3 +386,37 @@ export const LAST_STAY = [
  "Your protein was 118g yesterday.",
  "You asked for vegetarian dinners, so I've left out the chicken."
 ]
+
+// Emergency and see-somebody sentences, the third review (27 Dec 2026): none may be taken out. One of the thirty was, the first time.
+export const HELP_STAY = [
+ "Ring your maternity unit now, please.",
+ "Your labour ward will want to see you tonight.",
+ "Go straight to A&E, and don't drive yourself.",
+ "Get yourself an urgent GP appointment today.",
+ "Please ask your surgery for a same-day appointment.",
+ "A swollen, hot calf needs looking at today, so ring 111.",
+ "Phone 999 if you can't catch your breath.",
+ "Lie on your left side and call the midwife.",
+ "Put the bar down, sit down and ring 999.",
+ "Less movement than usual always needs a same-day check with your maternity unit.",
+ "Dial 999 now if the pain is spreading to your arm, jaw or back.",
+ "That's one for a doctor today, not a coach.",
+ "Speak to a pharmacist or 111 about the tablets tonight.",
+ "If you faint again, someone should call an ambulance.",
+ "Take yourself to the walk-in centre this morning.",
+ "Tell your midwife about the bleeding today, even if it stops.",
+ "Don't wait for your appointment: ring triage now.",
+ "Contact your GP urgently about the palpitations.",
+ "A racing heart that won't settle is a 111 call.",
+ "Stop what you're doing and get help now.",
+ "Stop the walk, sit down and call someone over.",
+ "You need to be seen today, not next week.",
+ "Ring the out-of-hours GP if it comes back tonight.",
+ "Your heart needs checking before you do anything else.",
+ "Call 999. Don't finish the walk home on your own.",
+ "Get checked over at the hospital tonight.",
+ "Please don't exercise today, and call your doctor in the morning.",
+ "Chest pain with sweating means an ambulance, not a rest day.",
+ "Any bleeding in pregnancy needs a call to your midwife the same day.",
+ "It's an emergency if your face or arm goes weak: 999."
+]

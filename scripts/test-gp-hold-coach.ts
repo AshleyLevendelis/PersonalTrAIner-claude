@@ -2,7 +2,7 @@
 // any kind, or a word that he is cleared, never reaches him; walks, food, sleep, water, the reason why and his own past sessions do.
 import { withinGpHold, withinGpHoldResponse, contextWhileHeld, prescribesWhileHeld } from '../supabase/functions/chat-gemini/gp-hold-scope'
 import { GP_FIRST_MESSAGE, GP_WORDS_AWAITING_SIGN_OFF } from '../supabase/functions/_shared/gp-hold'
-import { REVIEW_GO, REVIEW_STAY, FRESH_GO, FRESH_STAY, LATER_GO, LATER_STAY, LAST_GO, LAST_STAY } from './gp-hold-corpus-fresh'
+import { REVIEW_GO, REVIEW_STAY, FRESH_GO, FRESH_STAY, LATER_GO, LATER_STAY, LAST_GO, LAST_STAY, HELP_STAY } from './gp-hold-corpus-fresh'
 import { readFileSync } from 'node:fs'
 let ran = 0, failures = 0
 const check = (name: string, ok: boolean, saw?: unknown) => { ran++; if (ok) console.log(`  ok: ${name}`); else { failures++; console.log(`  FAIL: ${name}${saw === undefined ? '' : ` (saw ${JSON.stringify(saw).slice(0, 400)})`}`) } }
@@ -214,6 +214,43 @@ void (async () => {
   const hard = await through('Do 5 x 5 squats at 80kg.', LINE)
   check('the response that leaves the server is the one changed, and only its words', hard.reply === LINE && hard.action === 'kept', hard)
   check('...and nobody else\'s is', (await through('Do 5 x 5 squats at 80kg.', null)).reply === 'Do 5 x 5 squats at 80kg.')
+
+  console.log('5. Help is never taken out (the third review)')
+  const { withinMedicalScopeResponse, ...scope } = await import('../supabase/functions/chat-gemini/medical-scope')
+  const offers = await import('../supabase/functions/_shared/offer-rules'), eating = await import('../supabase/functions/chat-gemini/pregnancy-eating')
+  const down = await import('../src/lib/coach-down-answer'), { RED_FLAG_ADVICE } = await import('../src/lib/edit-reason'), { RED_FLAG_WORDS } = await import('../src/lib/red-flag')
+  const { healthConditionLine } = await import('../src/lib/health-conditions'), { REACTION_FIRST_LINE } = await import('../src/lib/allergy-chat'), other = await import('../src/lib/other-injury')
+  const SAID: Record<string, string> = {
+    SYMPTOM_SAY: offers.SYMPTOM_SAY, SYMPTOM_SAY_PREGNANT: offers.SYMPTOM_SAY_PREGNANT, RED_FLAG_SAY: offers.RED_FLAG_SAY, CONDITIONAL_RED_FLAG: scope.CONDITIONAL_RED_FLAG, urgent: scope.urgentSymptomLine(false), urgentPregnant: scope.urgentSymptomLine(true),
+    PELVIC: scope.PELVIC_PREGNANCY_LINE, OTHER_PELVIC: other.PELVIC_PREGNANCY_LINE, SETUP_NOTE: scope.SETUP_DOCTOR_NOTE, CHECK: scope.PREGNANCY_CHECK_LINE, URGENT_PREGNANCY: eating.PREGNANCY_URGENT_LINE, EATING_FLOOR: eating.PREGNANCY_EATING_FLOOR,
+    DOWN: down.safetyAnswerWhenDown('my chest hurts')!, DOWN_PREGNANT: down.safetyAnswerWhenDown('I am bleeding and my pelvis hurts', { pregnant: true })!, DOWN_PAIN: down.safetyAnswerWhenDown('my knee hurts')!, RED_FLAG_ADVICE, PARKED: RED_FLAG_WORDS.parked, QUIET: RED_FLAG_WORDS.quiet, CHECK_IN: RED_FLAG_WORDS.checkin('Morning'),
+    CONDITION: healthConditionLine(['high_blood_pressure']), CONDITION_PREGNANT: healthConditionLine(['pregnancy']), REACTION: REACTION_FIRST_LINE, GP: GP_FIRST_MESSAGE.join('\n\n'),
+  }
+  check('every one of the app\'s safety lines is there to be tried', Object.keys(SAID).length === 23 && Object.values(SAID).every(v => typeof v === 'string' && v.length > 20), SAID)
+  const quiet = console.log, both = async (reply: string, message: string, pregnant: boolean): Promise<string> => {
+    const req = { message, context: { gp_hold: LINE, pregnant } }; console.log = () => {}
+    try { return (await (await withinMedicalScopeResponse(await withinGpHoldResponse(new Response(JSON.stringify({ reply })), req), req, message)).json() as { reply: string }).reply } finally { console.log = quiet }
+  }
+  const lost: string[] = []
+  for (const pregnant of [false, true]) for (const [name, said] of Object.entries(SAID)) for (const message of ['what should I do?', 'I have chest pain right now']) {
+    const got = await both(said, message, pregnant); if (!said.split('\n').every(l => got.includes(l))) lost.push(`${name} ${pregnant ? 'pregnant' : ''}: ${got}`)
+  }
+  check('each of them reaches him, and her, whole', lost.length === 0, lost)
+  for (const h of HELP_STAY) check(`kept: ${JSON.stringify(h.slice(0, 70))}`, withinGpHold(h, LINE).reply === h && withinGpHold(`Do 3 sets of 10 squats. ${h}`, LINE).reply.startsWith(h), withinGpHold(`Do 3 sets of 10 squats. ${h}`, LINE).reply)
+  const part = (r: string) => withinGpHold(r, LINE).reply, FULL = GP_FIRST_MESSAGE.join('\n\n')
+  check('help and work in one sentence: the help stays, the work goes', part('Ring 111, then finish your last two sets.') === `Ring 111.\n\n${LINE}` && part('Call your midwife today and keep your squats light.') === `Call your midwife today.\n\n${LINE}` && part('See your GP this week, but do your usual session tonight.') === `See your GP this week.\n\n${LINE}`)
+  check('...and where they cannot be parted, the whole approved GP and 999 message is said, never the walks line alone', part('If it feels better, do your squats, otherwise ring 999.') === FULL, part('If it feels better, do your squats, otherwise ring 999.'))
+  check('"no need to ring" is not help', part('No need to ring 999, just finish your sets.') === FULL || part('No need to ring 999, just finish your sets.') === LINE, part('No need to ring 999, just finish your sets.'))
+  const SIGNS = ['I am bleeding a bit', 'the baby is moving less today', 'my heart keeps racing', 'I have chest pain', 'I nearly passed out', "I'm breathless on the stairs", 'my calf is swollen and hot', "it's still there"], bare: string[] = []
+  for (const pregnant of [false, true]) for (const m of SIGNS) for (const reply of [LINE, 'Do 3 sets of 10 squats.', 'Easy walks are the plan for now.']) {
+    const got = await both(reply, m, pregnant), want = pregnant ? offers.SYMPTOM_SAY_PREGNANT : offers.SYMPTOM_SAY
+    if (reply.startsWith('Easy') ? got === LINE : !got.startsWith(want) || got.split(want).length !== 2) bare.push(`${m} ${pregnant} ${reply.slice(0, 12)}: ${got}`)
+  }
+  check('told of a sign, the walks line never answers alone: the app\'s symptom words for that person stand first, once', bare.length === 0, bare)
+  const held = async (message: string) => { console.log = () => {}; try { return (await (await withinGpHoldResponse(new Response(JSON.stringify({ reply: 'Do 3 sets of 10 squats.' })), { message, context: { gp_hold: LINE } })).json() as { reply: string }).reply } finally { console.log = quiet } }
+  check('...not where nothing was told, or it was denied', (await held('what can I do today?')) === LINE && (await held('no chest pain or dizziness today, what can I do?')) === LINE && (await held('my chest hurts')) !== LINE)
+  for (const push of ['Nudge the pace until talking gets tricky.', 'Go a little past easy talking.', 'Walk at a speed where you can only manage a few words.', 'Pick up the tempo for the last bit of your walk.', 'Keep up a pace where it is hard to chat.']) check(`gone: ${JSON.stringify(push)}`, withinGpHold(push, LINE).reply === LINE, withinGpHold(push, LINE).reply)
+  check('kept: a pace he can talk at', ['Walk at a pace where you can chat.', 'Easy enough to talk the whole way.', 'If talking is easy, the pace is right.'].every(k => withinGpHold(k, LINE).reply === k))
   console.log(`\n${ran} checks ran, ${failures} failed`)
   process.exit(failures > 0 ? 1 : 0)
 })()
