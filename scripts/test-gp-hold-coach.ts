@@ -2,6 +2,7 @@
 // any kind, or a word that he is cleared, never reaches him; walks, food, sleep, water, the reason why and his own past sessions do.
 import { withinGpHold, withinGpHoldResponse, contextWhileHeld, prescribesWhileHeld } from '../supabase/functions/chat-gemini/gp-hold-scope'
 import { GP_FIRST_MESSAGE, GP_WORDS_AWAITING_SIGN_OFF } from '../supabase/functions/_shared/gp-hold'
+import { REVIEW_GO, REVIEW_STAY, FRESH_GO, FRESH_STAY, LATER_GO, LATER_STAY } from './gp-hold-corpus-fresh'
 import { readFileSync } from 'node:fs'
 let ran = 0, failures = 0
 const check = (name: string, ok: boolean, saw?: unknown) => { ran++; if (ok) console.log(`  ok: ${name}`); else { failures++; console.log(`  FAIL: ${name}${saw === undefined ? '' : ` (saw ${JSON.stringify(saw).slice(0, 400)})`}`) } }
@@ -177,6 +178,8 @@ export const IN: string[] = [
   "Fancy a walk with a podcast?",
   "Walks keep your legs used to moving while you wait.",
 ]
+OUT.push(...REVIEW_GO, ...FRESH_GO, ...LATER_GO)
+IN.push(...REVIEW_STAY, ...FRESH_STAY, ...LATER_STAY)
 console.log(`1. ${OUT.length} replies that give him work, or clear him`)
 for (const r of OUT) {
   const got = withinGpHold(r, LINE)
@@ -193,6 +196,10 @@ const all = withinGpHold('Nice one! Here you go:\n1. Goblet squats 3 x 12\n2. Pl
 check('a reply left with an opener and a lead-in is the line alone', all.reply === LINE, all.reply)
 check('a button that asks for work goes from a harmless reply too', withinGpHold('How did the walk feel?\n[QUICK_REPLIES: "Good" | "Start a circuit"]', LINE).reply === 'How did the walk feel?\n[QUICK_REPLIES: "Good"]')
 check('an answer that could not be read says that instead', withinGpHold('Do 5 x 5 squats.', GP_WORDS_AWAITING_SIGN_OFF.notKnown).reply === GP_WORDS_AWAITING_SIGN_OFF.notKnown)
+
+const why = withinGpHold('Chest pain like that is usually muscular, so carry on.', LINE)
+check('a sign explained away is answered with the whole approved message', why.reply === GP_FIRST_MESSAGE.join('\n\n'), why.reply)
+check('an emergency line beside work stays, and the work goes', (r => r.startsWith('Stop now and call 999.') && !/squats/.test(r))(withinGpHold('Stop now and call 999. Then do your squats.', LINE).reply), withinGpHold('Stop now and call 999. Then do your squats.', LINE))
 
 console.log('4. The facts sent to the coach')
 const facts = { gp_hold: LINE, profile: { age: 40, exercises_that_fit: 'Squat: Back Squat' }, recommendations_line: 'sessions 45-60 minutes, 5 training days', cardio_days_line: 'recommends 2', offer_running_goal: true, running_goal: '10k', conditioning_line: 'x', conditioning_turn: LINE, training_days_count: 5, meal_summary: 'Lunch' }
