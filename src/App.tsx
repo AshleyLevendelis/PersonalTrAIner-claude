@@ -3585,6 +3585,14 @@ function App() {
       return { failed: null, now: withHealthAnswers(profile, done.now ?? patch) }
     } catch (err) {
       console.error('Saving a health answer failed:', err)
+      // AN ANSWER THAT HOLDS THE PLAN IS NEVER REFUSED (Undo, "keep me on easy walks"): kept on this phone and said, as a tick on
+      // Profile is. A clearance the database refused changes nothing.
+      const holding = profile && profile.id === id && 'health_symptoms' in patch && waitsForGp(withHealthAnswers(profile, patch))
+      if (holding && stillShown(id)) {
+        setUnsavedProfileWarning(healthSaveSay(keepHealthScreen(id, patch, profile) ? 'kept' : 'open_only'))
+        setProfile(prev => (prev && prev.id === id ? withHealthAnswers(prev, patch) : prev))
+        return { failed: null, now: withHealthAnswers(profile, patch) }
+      }
       return { failed: `${couldNot('save that just now')} Nothing has changed.`, now: null }
     }
   }

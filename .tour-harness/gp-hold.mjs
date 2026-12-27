@@ -291,6 +291,10 @@ check('14c. a reminder\'s shortcut from before opens on the walk, and starts not
 await fresh(); await open(); await lifting(); await ev(`window.__fakeDb.fitness_profiles[0].plan_paused_since = '2026-09-14'`); await hold(); await wait(300); await open()
 await profile(); await press('/^Pause my plan/'); await until(() => has('[data-testid="plan-resume-profile"]'), 5000); const resumed = await tap('[data-testid="plan-resume-profile"]'); await wait(1500); await open()
 check('14d. a pause resumed while he waits is walks, not the session it paused', resumed && (await row())?.plan_paused_since == null && (await setOf()) === 0 && await has('[data-testid="gp-hold"]') && !/Barbell Bench Press|Start session/.test(await active()), [resumed, (await row())?.plan_paused_since, (await active()).slice(0, 400)])
+await fresh(); await open(); await lifting(); await ev(`Object.assign(window.__fakeDb.fitness_profiles[0], { gender: 'female', health_conditions: ['pregnancy'], due_date: '2026-08-01' })`); await hold(); await wait(300); await open()
+await profile(); await press('/^Pause my plan/'); await until(() => has('[data-testid="plan-resume-profile"]'), 5000); const postnatal = await tap('[data-testid="plan-resume-profile"]'); await wait(2500)
+const offered14 = await dialogText(); await dialogTap('/rebuild|build|start|restart/i'); await wait(4000); await open()
+check('14e. her postnatal restart, while she waits for her GP about a sign, is walks', postnatal && (await row())?.due_date == null && work(await plan()) === 0 && (await setOf()) === 0 && await has('[data-testid="gp-hold"]'), [postnatal, offered14.slice(0, 200), (await row())?.due_date, work(await plan())])
 
 console.log('15. Closed here, ticked or cleared on another phone, opened again from the copy kept here')
 await fresh(); await open(); await lifting(); await wait(400); await open(); await wait(1500)
@@ -300,6 +304,12 @@ await tickThere(); await wait(400); await open(); await until(() => has('[data-t
 check('15a. ticked there: held as it opens, with the old copy still on this phone', had15 && await has('[data-testid="gp-hold"]') && (await setOf()) === 0, [had15, (await active()).slice(0, 300)])
 await wait(1500); await ev(`Object.assign(window.__fakeDb.fitness_profiles[0], { gp_cleared_on: '${DAY}' })`); await wait(400); await open(); await wait(1500)
 check('15b. cleared there: the training plan is offered here', !(await has('[data-testid="gp-hold"]')) && await has('[data-testid="gp-build-line"]'), (await active()).slice(0, 300))
+await profile(); await healthSheet(); await ev(`window.__failWrite = t => t === 'fitness_profiles'`); await tap('[data-testid="gp-clear-undo"]'); await wait(2500)
+const kept15 = await ev(`!!localStorage.getItem('fitplan_health_screen_pending_${PID}')`)
+await open('#/tab/exercise', `window.__failWrite = t => t === 'fitness_profiles'`)
+check('15c. "keep me on easy walks" refused by the database is kept here, and holds after reopening', kept15 && !!(await row())?.gp_cleared_on && await has('[data-testid="gp-hold"]'), [kept15, (await row())?.gp_cleared_on, (await active()).slice(0, 300)])
+await ev(`window.__failWrite = undefined`); await open(); await wait(1500)
+check('15d. ...and is sent once it can be', (await row())?.gp_cleared_on == null && await has('[data-testid="gp-hold"]'), (await row())?.gp_cleared_on)
 
 console.log('5. An answer that cannot be read')
 await fresh(); await open()
