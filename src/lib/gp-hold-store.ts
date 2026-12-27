@@ -93,6 +93,7 @@ function mergeHealthScreen(row: Record<string, unknown>, kept: Kept | null, live
   }
   if (kept.clearance && gpHoldState(now) === 'held' && sameTick(kept.clearance.tick, now)) {
     now.gp_cleared_on = kept.clearance.on
+    now.gp_walks_since = now.gp_walks_since ?? now.health_symptoms_on ?? kept.clearance.on
     left.clearance = kept.clearance
   }
   if (kept.taken && !waitsForGp(now) && now.gp_walks_since && sameTick(kept.taken.tick, now)) {

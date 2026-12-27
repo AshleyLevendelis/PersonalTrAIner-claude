@@ -29526,8 +29526,9 @@ sent was deleted when that send finished; (3) "keep me on easy walks" refused by
 "Nothing has changed". Also three patterns in the coach's filter that could never match (a doubled backslash).
 THE LESSONS: a driver whose set-up step deletes the app's own copy cannot see what the copy does (section 15 keeps it); and "is this
 still what I put there?" asked by identity breaks the moment the thing put there is wrapped.
-Every shared guard was run with its ANSWER ignored, the call left in: 37 of 44 were caught by a script; the other seven are five screen
-effects, held by `verify:gp-hold` and `verify:watch-own` (broken there too), and two generated server copies (`test:shared-code-sync`).
+Every shared guard was run with its ANSWER ignored, the call left in: 37 of 44 were caught by a script. Of the other seven, four are screen
+effects caught by `verify:gp-hold`, two are generated server copies (`test:shared-code-sync`), and one was inert (the watch's circuit:
+the round it starts is refused anyway) and is deleted, with the tour's second practice guard. 17 more were broken in a browser build.
 Not done: test:quality and the full sweep (the lead's); a real phone or watch; the migration and deploys; the coach's exam.
 
 ## 27 Dec 2026: the GP hold after an independent review (gp-hold.ts and its doors)

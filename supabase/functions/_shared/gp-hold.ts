@@ -129,7 +129,8 @@ export function symptomPatch(picked: readonly string[], today: string, at: strin
 /** What "My GP says I'm fine to train" writes: never a day before the tick it answers (he may have flown west since). */
 export function clearancePatch(today: string, before: Asked): GpFields {
   const on = before?.health_symptoms_on
-  return { gp_cleared_on: isDate(on) && on.slice(0, 10) > today ? on.slice(0, 10) : today }
+  // His GP's yes ends the wait, not the walks: a hold with no note of when they began gets one here.
+  return { gp_cleared_on: isDate(on) && on.slice(0, 10) > today ? on.slice(0, 10) : today, gp_walks_since: before?.gp_walks_since ?? on ?? today }
 }
 /** Taking a clearance back: the same signs, waiting since the same day, answered now. */
 export const clearanceUndoPatch = (p: GpFields, at: string): Required<GpFields> =>

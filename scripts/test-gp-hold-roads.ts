@@ -63,6 +63,7 @@ async function main() {
   console.log('2. Walks until he says yes, whatever is stored')
   const cleared = { ...held, gp_cleared_on: '2026-09-16', gp_walks_since: '2026-09-15' }
   check('cleared, with lifting still in the stored weeks, he is shown walks', !G.waitsForGp(cleared) && W.planUnderGpHold(weeks, cleared, now)[2].days.every((d: any) => !lifting(d)))
+  check('a hold with no note of when the walks began gets one when his GP clears him, on this phone and on the server', G.onEasyWalks({ ...held, ...G.clearancePatch('2026-09-16', held) }) && !G.waitsForGp({ ...held, ...G.clearancePatch('2026-09-16', held) }))
   check('his yes ends it', W.planUnderGpHold(weeks, { ...cleared, ...G.planTakenPatch() }, now) === weeks)
   check('a tick begins the walks, taking it off does not end them, and a second tick keeps the first day', G.symptomPatch(['dizzy'], '2026-09-15', '2026-09-15T09:00:00Z', {}).gp_walks_since === '2026-09-15'
     && G.symptomPatch([], '2026-09-20', '2026-09-20T09:00:00Z', { ...held, gp_walks_since: '2026-09-15' }).gp_walks_since === '2026-09-15' && G.symptomPatch(['dizzy'], '2026-09-20', '2026-09-20T09:00:00Z', { ...cleared }).gp_walks_since === '2026-09-15')
@@ -165,6 +166,9 @@ async function main() {
   const unread = G.gpFieldsFromRow({ health_symptoms: { a: 1 } })
   check('an answer that could not be read is still not known out of the copy, never "never asked"', G.gpHoldState(S.healthOnOpening({ id: 'z', ...JSON.parse(JSON.stringify(S.healthForCopy({ ...unread }))) })) === 'not_known')
   setSupabaseClient(plain)
+  store.clear(); table = { id: 'p', health_symptoms: ['dizzy'], health_symptoms_on: '2026-12-20', health_symptoms_at: AT(0) }
+  await S.saveHealthScreen('p', G.clearancePatch('2026-12-28', table), { ...table }); check('...and it is written with the clearance', table.gp_cleared_on === '2026-12-28' && table.gp_walks_since === '2026-12-20', table)
+  table = asIs
   down = true; check('a read that fails changes nothing', await S.readHealthScreen('p') === null); down = false
   check('...and one that works brings another phone\'s tick', G.waitsForGp(await S.readHealthScreen('p')))
 }
