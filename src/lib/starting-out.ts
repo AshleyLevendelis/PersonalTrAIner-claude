@@ -1,4 +1,5 @@
 import type { UserProfile, WorkoutDay, PlannedActivity, FitnessGoal } from '@/lib/types'
+import { waitsForGp } from '@/lib/gp-hold'
 
 // ---------------------------------------------------------------------------
 // "Starting out" — the coaching call that a given day should be a WALK rather
@@ -77,6 +78,8 @@ export function isStartingOut(profile: UserProfile): boolean {
   // it was overriding the two answers that stated intent. Measured 2 Sep
   // 2026 on a generated plan: 0 exercises vs 16 for the same person who
   // called their day-to-day "moderately active".
+  // WAITING FOR A GP (gp-hold.ts, 27 Dec 2026): walks whatever the other answers say, and nothing but walks (gpWalksOnly).
+  if (waitsForGp(profile)) return true
   if (profile.training_experience !== 'beginner' || profile.activity_level !== 'sedentary') return false
   // Goal settles it where it can.
   if (GOALS_THAT_MEAN_TRAIN.includes(profile.fitness_goal)) return false

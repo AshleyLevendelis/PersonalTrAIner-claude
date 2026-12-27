@@ -19,6 +19,7 @@
 //     plan's session route puts a session on a day with no lifting (pending-action-executor.ts, executeCardioSession).
 //   - Each session carries its one-line reason.
 // ---------------------------------------------------------------------------
+import { gpHoldSay } from './gp-hold'
 import { HARD_DAYS_A_WEEK, hardSportDays, isHardPlanDay, isHeavyLegDay } from '@/lib/hard-days'
 import type { MesocycleWeek, UserProfile } from '@/lib/types'
 import { activityCountsAsLoad } from '@/lib/concurrent-activity'
@@ -142,6 +143,8 @@ const quick = (chips: string[]) => `\n[QUICK_REPLIES: ${chips.map(c => `"${c}"`)
  * sport with unknown days is asked about, once, with nothing placed.
  */
 export function conditioningTurn(profile: P, shape: WeekDayShape[], sportSaid?: string | null): string {
+  const waiting = gpHoldSay(profile)
+  if (waiting) return waiting
   const w = conditioningWeekFor(profile, shape, sportSaid)
   if (w.daysUnknown) return `${w.sport === 'your classes' ? 'Your classes are' : `Your ${w.sport} is`} your hard conditioning, so what you add around it is mostly easy base work. Which days do you train it? Then I can put the rest of the week around them.`
   const easy = w.sessions.filter(s => s.kind === 'easy')
@@ -159,6 +162,8 @@ export function conditioningTurn(profile: P, shape: WeekDayShape[], sportSaid?: 
 
 /** "Show me the full week": day by day from the same facts, short lines, no tables, no heart-rate numbers. */
 export function conditioningFullWeek(profile: P, shape: WeekDayShape[], sportSaid?: string | null): string {
+  const waiting = gpHoldSay(profile)
+  if (waiting) return waiting
   const w = conditioningWeekFor(profile, shape, sportSaid)
   const kind = new Map(shape.map(s => [s.day, s.kind]))
   const day = (d: string) => {
@@ -178,6 +183,8 @@ export function conditioningFullWeek(profile: P, shape: WeekDayShape[], sportSai
 
 /** One line for the coach's context, so whatever it says about his conditioning uses the app's days and numbers. */
 export function conditioningContextLine(profile: P, shape: WeekDayShape[]): string {
+  const waiting = gpHoldSay(profile)
+  if (waiting) return ''
   const w = conditioningWeekFor(profile, shape)
   if (w.daysUnknown) return ''
   return `The app's conditioning week for them: ${w.sport} on ${join(w.classDays)} is the hard work; ${w.sessions.map(s => `${s.day} ${s.kind} (${s.line})`).join('; ') || 'no free day to add to'}${w.noHardBecause ? `; no extra hard session because ${w.noHardBecause}` : ''}.`

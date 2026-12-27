@@ -6,7 +6,7 @@ import type {
 } from './types'
 import { truthfulCoachNote, mainLiftWeekChange, LOAD_UP_FIRST, LOAD_UP_AGAIN } from './week-progress-truth'
 import { mainLiftForBlock, variationNote, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
-import { withinHardDayBudget, withIntervalsKept, shortDaysInsideTime, placeLegDaysForHardSport } from './hard-days'
+import { easyFirstBlockDay, withinHardDayBudget, withIntervalsKept, shortDaysInsideTime, placeLegDaysForHardSport } from './hard-days'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { mainLiftSlots, rampExclusion, calibrationRampScheme, type CalibrationRampKind } from './calibration-ramp'
 import { lifterContextOf, printedCeilingHolds as printedCeilingHoldsFor } from './lifter-context'
@@ -37,6 +37,8 @@ import { HEAVY_TRACKS, activityDays, activityCountsAsLoad, reorderTracksForClass
 import { dayAnchorExercise, anchorScore, canAnchor, warmupAsDrawn } from './session-derive'
 import { seededRngFromKey } from './seeded-random'
 import { isStartingOut, applyStartingOut, startingOutActivity } from './starting-out'
+import { waitsForGp, startsLower } from './gp-hold'
+import { walksOnly } from './gp-walks'
 import { applyPathwayWeek, PATHWAY_STRENGTH_NOTE, PATHWAY_STRENGTH_RUN_NOTE, BALANCE_WARMUP_ITEM } from './pathway'
 import { withCardioDays, cardioSplitFor } from './cardio-days'
 import { withWorkoutTypes, enjoyedTrainingOf, classFormat, gatedPool, barredByBan } from './workout-types'
@@ -9304,11 +9306,16 @@ export function settleWeeksVolume(
   if (loading.length === 0) return null
   const pool = getConstrainedPool(profile, exclusions, { block: Math.max(0, (weeks[0].block_number ?? 1) - 1) })
   const flagged = getFlaggedJoints(profile.injuries ?? [])
+  // NOT TRAINING AT THE MOMENT: the first block starts lower and nothing fills it back up (lowerFirstBlock); a muscle may sit
+  // under its floor in that block only.
+  const lower = isLowerBlock(profile, weeks)
+  if (lower) lowerFirstBlock(weeks, opts.mayWrite)
+  const wholeBand = volumeBand(profile, liftingDayCount(loading[0].days), directMuscles(pool))
   const settled = settleBlockVolume(weeks, {
-    neverAdd: false, ...opts,
-    band: volumeBand(profile, liftingDayCount(loading[0].days), directMuscles(pool)),
+    ...opts, neverAdd: lower || opts.neverAdd === true,
+    band: lower ? { ...wholeBand, floor: { chest: 0, back: 0, quads: 0, hamstrings: 0, glutes: 0, shoulders: 0 }, aim: 0 } : wholeBand,
     maxSeconds: getSessionMaximumSeconds(length), setCap: sessionSetCap(profile, profile.training_experience || 'novice') ?? Infinity,
-    neverGrow: effectiveRecoveryCapacity(profile) === 'low', threes: length !== '20-30', minSeconds: length !== '20-30' ? getSessionMinimumSeconds(length) : undefined, takeOff: Math.max(...[(ex: Exercise) => Math.max(0, ex.week_over ?? 0), (ex: Exercise) => (ex.week_over === -1 ? ex.sets : 0)].map(f => loading[0].days.reduce((n, d) => n + d.exercises.reduce((a, ex) => a + f(ex), 0), 0))),
+    neverGrow: lower || effectiveRecoveryCapacity(profile) === 'low', threes: !lower && length !== '20-30', minSeconds: !lower && length !== '20-30' ? getSessionMinimumSeconds(length) : undefined, takeOff: Math.max(...[(ex: Exercise) => Math.max(0, ex.week_over ?? 0), (ex: Exercise) => (ex.week_over === -1 ? ex.sets : 0)].map(f => loading[0].days.reduce((n, d) => n + d.exercises.reduce((a, ex) => a + f(ex), 0), 0))),
     keeps: entry => entry.movement_pattern === 'core' && isIndicatedFor(entry, flagged),
     roleOf: (ex, entry) => slotRole(ex, entry) ?? 'conditioning', roleFloor: getRoleSetFloor, roleCeiling: r => getRoleSetCeiling(r, false),
     namedAt: (day, entry) => { const k = namedSlotOrder(day.focus, profile.training_style || 'hybrid').indexOf(entry.movement_pattern); return k < 0 ? 99 : k },
@@ -9324,9 +9331,37 @@ export function settleWeeksVolume(
       return dayHoldsDefiningWork(day.focus, left) && (legDayHolds(day.focus, left) || !legDayHolds(day.focus, day.exercises.map(e => findEntry(e.name)).filter((e): e is ExerciseEntry => !!e))) && !(lost && FUNDAMENTAL_PATTERNS.has(mapMovementPattern(lost.movement_pattern)) && !left.some(e => mapMovementPattern(e.movement_pattern) === mapMovementPattern(lost.movement_pattern))) },
   })
   for (const w of weeks) for (const d of w.days) for (const ex of d.exercises) { delete ex.week_over; delete ex.spare_work }
+  if (lower) for (const w of weeks) for (const d of w.days) if (d.exercises.length > 0) settled.changed.add(d.day)
   tidySettledDays(weeks, settled.changed, profile, opts.mayWrite)
   keepFinisher(weeks, profile, opts.mayWrite)
+  if (lower) easeFirstBlock(weeks, opts.mayWrite)
   return settled
+}
+
+const isLowerBlock = (profile: UserProfile, weeks: readonly MesocycleWeek[]): boolean => startsLower(profile) && (weeks[0]?.block_number ?? 1) === 1
+/** ...and its hard cardio waits for the next block (hard-days.ts easyFirstBlockDay). In place. */
+function easeFirstBlock(weeks: MesocycleWeek[], mayWrite?: (w: MesocycleWeek, d: WorkoutDay) => boolean): void {
+  for (const w of weeks) w.days.forEach((d, i) => { if (!mayWrite || mayWrite(w, d)) w.days[i] = easyFirstBlockDay(d) })
+}
+/**
+ * THE FIRST BLOCK OF SOMEONE NOT TRAINING AT THE MOMENT (gp-hold.ts startsLower; 27 Dec 2026, CSCS): his level still picks the
+ * exercises, and each holds the sets a returning lifter starts on: three on the day's main lift, two on the rest (ACSM's
+ * one to three sets for the untrained and detrained; the soreness and the tendon load are what volume buys first). A cap,
+ * so it reads the same however often a rebuild asks it. The next block is the plan he would have had. Never a warm-up
+ * drill, and never sets he chose himself. In place.
+ */
+function lowerFirstBlock(weeks: MesocycleWeek[], mayWrite?: (w: MesocycleWeek, d: WorkoutDay) => boolean): void {
+  for (const w of weeks) for (const d of w.days) {
+    if (mayWrite && !mayWrite(w, d)) continue
+    const isMain = (ex: Exercise) => { const e = findEntry(ex.name); return !!e && slotRole(ex, e) === 'main' }
+    const main = d.exercises.find(isMain) ?? dayAnchorExercise(d.exercises)
+    for (const ex of d.exercises) {
+      if (!isWorkRow(ex) || ex.sets_by_person || typeof ex.sets !== 'number') continue
+      // (A pair is done together, so the main lift's partner keeps its count.)
+      const withMain = ex === main || (!!main?.superset_label && ex.superset_label?.[0] === main.superset_label[0])
+      ex.sets = Math.min(ex.sets, withMain && !w.is_deload ? 3 : 2)
+    }
+  }
 }
 /** Days whose sets just moved: their optional close-out is sized again and their per-set chips matched to the new counts, in place. */
 function tidySettledDays(weeks: MesocycleWeek[], changed: ReadonlySet<string>, profile: UserProfile, mayWrite?: (w: MesocycleWeek, d: WorkoutDay) => boolean): void {
@@ -9450,6 +9485,11 @@ export function settleRebuiltVolume(
       const his = new Set(loading.flatMap(w => w.days.flatMap(d => d.exercises.filter(isHisRow).map(e => e.name))))
       run({ neverAdd, leaveAlone: his })
       if (his.size > 0 && volumeExcess(loading, band).length > 0) run({ neverAdd: true })
+    }
+    // THE FIRST BLOCK THAT STARTS LOWER STAYS LOWER: his own lifts went back on at the sets they had (lowerFirstBlock).
+    if (isLowerBlock(who, ahead)) {
+      lowerFirstBlock(ahead, writes); easeFirstBlock(ahead, writes)
+      for (const w of ahead) { reconcilePerSetLoads(w.days.filter(d => writes(w, d))); for (const d of w.days) if (writes(w, d)) changed.add(d.day) }
     }
     const capped = capRebuiltBlock(ahead, who, writes)
     // THE LIGHTER WEEK NEVER HOLDS MORE OF AN EXERCISE THAN THE LOADING WEEKS AHEAD OF IT, whatever put it there; sets he chose are his.
@@ -12882,7 +12922,8 @@ export function generateMesocycle(
       return generateMesocycle(profile, baseWorkout, exclusions, trimLog, finished)
     }
   }
-  return weeks
+  // WAITING FOR A GP: walks and nothing beside them, whatever the passes above added (gp-hold.ts).
+  return waitsForGp(profile) ? walksOnly(weeks) : weeks
 }
 
 

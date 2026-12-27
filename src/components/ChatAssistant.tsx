@@ -276,6 +276,9 @@ import { pausedForDueDateOf } from '@/lib/plan-pause'
 import { cardioDaysContextLine, cardioDaysTurn, readCardioDaysChip } from '@/lib/cardio-days-advice'
 import { enjoyedTrainingContextLine } from '@/lib/jump-gates'
 import { recommendationsContextLine, refusalTurn } from '@/lib/refusal-turn'
+import { gpHoldSay, waitsForGp, GP_WORDS_AWAITING_SIGN_OFF } from '@/lib/gp-hold'
+import { requestGpClear, saysGpCleared } from '@/lib/gp-hold-store'
+import { gpGated } from '@/lib/offer-rules'
 import { conditioningContextLine, conditioningFullWeek, conditioningTurn, conditioningWeekFor, weekShapeFrom } from '@/lib/conditioning-week'
 import { alreadyPlannedLine, hardNextToClass, sameSessionOnDay } from '@/lib/cardio-card-checks'
 import { CONDITIONING_BUTTONS, asksSportConditioning, isConditioningAdd } from '@/lib/sport-conditioning-ask'
@@ -2561,6 +2564,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // WHAT A DOCTOR HAS SAID TO WATCH (health-conditions.ts, his 14 Nov 2026 ruling), in the app's own words.
       // A LIST THE APP COULD NOT READ IS "not known", never "none" and "not pregnant" (the lead's review of W3, item 8): the
       // coach treats it as cautious.
+      gp_hold: gpHoldSay(profile),
       health_conditions: healthConditionsKnown(profile) ? healthConditionsInWords(healthConditionsOf(profile)) : HEALTH_LIST_NOT_KNOWN,
       pregnant: healthConditionsKnown(profile) ? healthConditionsOf(profile).includes('pregnancy') : HEALTH_LIST_NOT_KNOWN,
       // HER WEEK, ON ITS OWN LINE (AI testers, 4 Dec 2026: the coach said "because you are at 28 weeks" to a woman of about
@@ -8118,7 +8122,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // EVERY OFFER PASSES ONE CHECKPOINT (stage 1, docs/plans/coach-reaches-everything.md): the coach's server already
       // refuses an offer his words cannot license and answers in words; this is the same rule (offer-rules.ts) held on
       // the phone too, so a coach that has not been redeployed still cannot build the card. The app's sentence here.
-      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope, cookedForMe: result.proposal.rawArgs?.cooked_for_me, symptom: SYMPTOM_WORDS.test(userSaid ?? ''), pregnant: isPregnant(profile), liftedToday: trainedTodayFacts(getLocalDateString(getAppNow(profile.id))).workoutLoggedToday, today: getLocalDateString(getAppNow(profile.id)), date: result.proposal.rawArgs?.date, priorCoach: [...messages].reverse().find(m => m.role === 'assistant' && !!m.content?.trim() && !m.receipt && !m.pendingAction)?.content ?? null, recentUser: exchangeUserTurns(messages.filter(m => !!m.content?.trim() && !m.receipt && !m.pendingAction && m.content !== userSaid).slice(-12).map(m => ({ role: m.role, content: m.content, recent: !m.created_at || Date.now() - new Date(m.created_at).getTime() < 30 * 60_000 })), userSaid) })
+      const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { gpHold: gpHoldSay(profile), hedged: isHedged(userSaid ?? ''), scope: result.proposal.rawArgs?.scope, cookedForMe: result.proposal.rawArgs?.cooked_for_me, symptom: SYMPTOM_WORDS.test(userSaid ?? ''), pregnant: isPregnant(profile), liftedToday: trainedTodayFacts(getLocalDateString(getAppNow(profile.id))).workoutLoggedToday, today: getLocalDateString(getAppNow(profile.id)), date: result.proposal.rawArgs?.date, priorCoach: [...messages].reverse().find(m => m.role === 'assistant' && !!m.content?.trim() && !m.receipt && !m.pendingAction)?.content ?? null, recentUser: exchangeUserTurns(messages.filter(m => !!m.content?.trim() && !m.receipt && !m.pendingAction && m.content !== userSaid).slice(-12).map(m => ({ role: m.role, content: m.content, recent: !m.created_at || Date.now() - new Date(m.created_at).getTime() < 30 * 60_000 })), userSaid) })
 
       if (wordsProblem) {
         refusal = wordsProblem.say
@@ -9596,6 +9600,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // got only the condition card and no pause. An explicit pause is the request, so that turn offers the pause only;
       // the condition is not offered then, and is offered the next time he says he has it.
       else if (asksToPause(userText) && !profile.plan_paused_since && pauseOffer?.ok) await offerFromApp('propose_plan_pause', pauseOffer)
+      // "MY GP SAYS I'M FINE" (gp-hold.ts): said in the chat it clears nothing; the app offers the same tap.
+      else if (waitsForGp(profile) && saysGpCleared(userText)) await offerFromApp('propose_gp_clear', {
+        scopeKey: `${profile.id}:propose_gp_clear`, preconditions: {}, payload: {},
+        diff: { lead: `Tap Apply to tell me: "${GP_WORDS_AWAITING_SIGN_OFF.clearTap}". Then I'll offer to build your training plan.`, rows: [], unchanged: [], rationale: userText, reversible: false },
+      })
       // A CONDITION A DOCTOR SAID TO WATCH (his ruling 4 Dec 2026, "Offer it"): offered, never saved silently.
       else if (conditionsSaid(userText).some(c => !healthConditionsOf(profile).includes(c))) {
         await offerFromApp('propose_health_condition', buildHealthConditionProposal(userText, conditionsSaid(userText).filter(c => !healthConditionsOf(profile).includes(c))))
@@ -9626,6 +9635,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   /** A card the APP raises (never the coach): stored like any offer, so Apply runs the same confirm. */
   const offerFromApp = async (kind: string, built: { scopeKey: string; preconditions: Record<string, unknown>; payload: Record<string, unknown>; preImage?: MesocycleWeek[]; diff: import('@/lib/pending-actions-store').ProposalDiff }) => {
     if (!profile.id) return false
+    // WAITING FOR A GP (gp-hold.ts): the app's own offers of training are held too.
+    if (gpHoldSay(profile) && (gpGated(kind) || kind === CONDITIONING_WEEK_KIND)) return false
     try {
       const row = await createPendingAction({ profileId: profile.id, actionClass: 'plan_mutation', kind, scopeKey: built.scopeKey, preconditions: built.preconditions, payload: built.payload, preImage: built.preImage, diff: built.diff })
       const pa: ChatPendingActionView = { id: row.id, kind: row.kind, status: row.status, diff: row.diff, expiresAt: row.expires_at }
@@ -9898,7 +9909,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // THE CARD IS CHECKED AGAINST THE DAY AND THE PLAN AS THEY ARE NOW (29 Oct 2026). It was `async () => true`: a card
     // offered ten minutes ago wrote over whatever the day had become since (a session moved onto it, sets logged on
     // it, the exercise it names swapped on the screen). One that no longer describes them turns "stale" and says so.
-    const claimResult = await claimPendingAction(msg.pendingAction.id, (_pre, pending) => offerStillHolds(pending.kind, pending.payload, {
+    const claimResult = await claimPendingAction(msg.pendingAction.id, async (_pre, pending) => !(gpHoldSay(profile) && (gpGated(pending.kind) || pending.kind === CONDITIONING_WEEK_KIND)) && offerStillHolds(pending.kind, pending.payload, {
       profileId: profile.id ?? '',
       today: activeSession.date,
       planForDate,
@@ -10239,6 +10250,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       rows = ok ? [{ label: added.map(allergyLine).join('; '), detail: ALLERGY_OFFER_WORDS.done }] : []
       undoToken = undefined
       if (ok) onProfileChanged({ allergies: next })
+    } else if (row.kind === 'propose_gp_clear') {
+      const failed = await requestGpClear(profile.id)
+      receipt = failed ? { landed: [], failed: [{ op: 'propose_gp_clear', error: failed }] } : { landed: [GP_WORDS_AWAITING_SIGN_OFF.clearTap], failed: [] }
+      title = failed ? RECEIPTS['propose_gp_clear'].failed : RECEIPTS['propose_gp_clear'].done
+      rows = []
+      undoToken = undefined
     } else if (row.kind === 'propose_health_condition') {
       // The same column Profile's taps write, and the same rebuild offer (a condition caps the plan's effort).
       const codes = Array.isArray(row.payload?.codes) ? (row.payload.codes as unknown[]).filter((c): c is string => typeof c === 'string' && isHealthCondition(c) && c !== 'pregnancy') : []
@@ -12260,7 +12277,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                               // NEVER ON A WORKOUT THE APP IS OFFERING OR HAS SET UP (22 Dec 2026): "4 rounds for time" is its name, and it
                               // drew "Start the stopwatch" under an offer whose own Start runs the right timer.
                               const designed = msg.pendingAction?.kind === 'propose_own_workout' || msg.receipt?.kind === 'propose_own_workout'
-                              const suggestion = msg.role === 'assistant' && i === messages.length - 1 && !designed ? parseTimerSuggestion(msg.content) : null
+                              const suggestion = msg.role === 'assistant' && i === messages.length - 1 && !designed && !waitsForGp(profile) ? parseTimerSuggestion(msg.content) : null
                               const timerButton = suggestion && (
                                 <button
                                   type="button"

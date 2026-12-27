@@ -63,6 +63,7 @@
 // through one row component, and ties break on name so the same day offers
 // the same list twice.
 // ---------------------------------------------------------------------------
+import { isGpHoldSay } from './gp-hold'
 import { getConstrainedPool, getExerciseCompatibilityWarnings, mapMovementPattern, hasBetterLoadingPeer, bestEquipmentRank, EQUIPMENT_QUALITY_TIERS, dayHoldsDefiningWork, isWeekSupportLeg } from './exercise-plan'
 import { isExternallyLoaded } from './load-prescription'
 import { EXERCISE_DATABASE, entryByPlainName, INJURED_JOINTS, isContraindicatedFor, contraindicatedJoints, getExerciseEntry, muscleGroupsOf, type ExerciseEntry, type MuscleGroup } from './exercise-db'
@@ -374,6 +375,7 @@ export function screenHardStop(entry: ExerciseEntry, profile: UserProfile, exclu
 }
 /** A hard stop's sentence in the screen's voice: its first clause, then that it can't be picked. */
 export function screenStopWords(said: string | null): string | null {
+  if (said && isGpHoldSay(said)) return said
   return said ? `${said.split(/,? so /)[0].replace(/[.,]$/, '')}, so it can't be picked.` : null
 }
 

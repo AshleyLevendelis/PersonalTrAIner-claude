@@ -12,6 +12,7 @@
  * STARTING ONE is step 1's workout, pre-filled: each exercise's sets with its reps and weight in the boxes and his rest;
  * nothing is saved until he ticks a set, exactly as an empty workout.
  */
+import { gpHoldSay, isWalkName } from './gp-hold'
 import { supabase } from './supabase'
 import { getExerciseId, getExerciseEntry } from './exercise-db'
 import { plannedWeightCeiling, plannedWeightStop } from './weight-ceiling'
@@ -149,6 +150,10 @@ export function planSummary(p: Pick<OwnPlan, 'items'>): string {
  * from-28-weeks list). The day's date, not today's. A PAST day is never asked: logging work done is a record, not a plan.
  */
 export function planStopsOn(p: Pick<OwnPlan, 'name' | 'items'>, profile: UserProfile, exclusions: readonly string[], date: string): string | null {
+  if (!p.items.every(i => i.kind === 'cardio' && isWalkName(i.activity))) {
+    const waiting = gpHoldSay(profile)
+    if (waiting) return waiting
+  }
   for (const item of p.items) {
     if (item.kind !== 'lift') continue
     const entry = getExerciseEntry(item.name)

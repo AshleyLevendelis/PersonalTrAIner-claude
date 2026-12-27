@@ -154,6 +154,25 @@ export function cardioInsideHealth(d: WorkoutDay, profile: Parameters<typeof eas
 }
 
 /**
+ * A DAY WHOSE HARD CARDIO WAITS (27 Dec 2026, CSCS; gp-hold.ts startsLower): the first block of someone not training at the
+ * moment. Every session above an easy effort becomes easy and steady for the same minutes, a run included, and interval
+ * moves on the day make way for one steady session. The same day object where nothing changed.
+ */
+export function easyFirstBlockDay(d: WorkoutDay): WorkoutDay {
+  const rpe = (x: { targetRpe?: number } | null | undefined) => x?.targetRpe ?? 0
+  let out = d
+  if (d.plannedActivity && rpe(d.plannedActivity) > EASY_TOP_RPE) out = { ...out, plannedActivity: easedPlanned(d.plannedActivity, 'base') }
+  const rounds = d.exercises.filter(e => e.prescription_type === 'intervals')
+  if (rounds.length > 0) {
+    out = { ...out, exercises: d.exercises.filter(e => e.prescription_type !== 'intervals') }
+    if (!d.recommendedCardio) out = { ...out, recommendedCardio: easedConditioning({ activity: 'Intervals', duration: 15, targetRpe: 8, timing: 'post_session', reason: '' }, 'base') }
+  }
+  const c = d.recommendedCardio
+  if (c && rpe(c) > EASY_TOP_RPE) out = withConditioning(out, easedConditioning(c, 'base'))
+  return out
+}
+
+/**
  * The week inside the budget: each hard session the app added is kept only where it leaves at most three hard days and
  * none next to another; else it is eased. His sport and lifting days are read first (they are his), then the app's
  * hard sessions in weekday order, earliest kept first. Pure: returns new day objects where it changed one.

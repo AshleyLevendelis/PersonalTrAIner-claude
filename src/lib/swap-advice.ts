@@ -18,6 +18,7 @@
 // catalogue the add lookup searches) is judged with the contraindications it carries, and a version answers as its
 // parent for the pregnancy lists and the never-again list.
 // ---------------------------------------------------------------------------
+import { gpHoldSay } from './gp-hold'
 import { INJURED_JOINTS, isContraindicatedFor, contraindicatedJoints, type ExerciseEntry, type MovementPattern } from './exercise-db'
 import { getExerciseEntry } from './exercise-db'
 import { getExerciseCompatibilityWarnings } from './exercise-plan'
@@ -59,6 +60,9 @@ export function swapPatternAdvice(oldName: string, newName: string, day: string)
  * reads a block at its last week.
  */
 export function swapHardStop(entry: ExerciseEntry, profile: UserProfile, exclusions: readonly string[], latestDate: string): string | null {
+  // WAITING FOR A GP (gp-hold.ts): no exercise goes in, on any road that asks this one stop.
+  const waiting = gpHoldSay(profile)
+  if (waiting) return waiting
   const names = [entry.name, entry.parent ?? ''].filter(Boolean).map(n => n.toLowerCase())
   if (exclusions.some(x => names.includes(x.trim().toLowerCase()))) {
     return `${entry.name} is on your never-again list, so it stays out. Take it off the list on Profile and I can swap it in.`

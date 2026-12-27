@@ -26,6 +26,7 @@ import type { PoolOption } from './meal-generation'
 import { LEVEL_NOT_READ } from './training-level'
 import { INJURIES_NOT_READ } from './injuries-known'
 import { HEALTH_NOT_READ } from './health-conditions'
+import { SYMPTOMS_NOT_READ } from './gp-hold'
 
 /**
  * THE NOT-READ MARKS, KEPT AS PLAIN FIELDS (the lead's third review, 18 Dec 2026, SAFETY). App marks a profile whose
@@ -34,7 +35,7 @@ import { HEALTH_NOT_READ } from './health-conditions'
  * as no injury and no condition until the server answered (or for the whole session, offline). Kept beside the profile
  * and put back on it when the copy is read.
  */
-const MARKS = [['level', LEVEL_NOT_READ], ['injuries', INJURIES_NOT_READ], ['health', HEALTH_NOT_READ]] as const
+const MARKS = [['level', LEVEL_NOT_READ], ['injuries', INJURIES_NOT_READ], ['health', HEALTH_NOT_READ], ['symptoms', SYMPTOMS_NOT_READ]] as const
 type NotReadMarks = Partial<Record<(typeof MARKS)[number][0], true>>
 function marksOf(profile: UserProfile): NotReadMarks {
   const out: NotReadMarks = {}

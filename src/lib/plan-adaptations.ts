@@ -9,6 +9,8 @@
 // 14-day change rewrote four days already trained and missed its last three.
 // ---------------------------------------------------------------------------
 
+import { gpHoldState, waitsForGp } from './gp-hold'
+import { walksOnly } from './gp-walks'
 import { withinHardDayBudget } from './hard-days'
 import { latePregnancyHold, holdLatePregnancyWeeks, type LatePregnancyHold } from './late-pregnancy-hold'
 import { REBUILD_READ_FAILED } from './rebuild-guards'
@@ -866,6 +868,8 @@ export async function rebuildAgainstProfile(
   // R3 (the lead, 11 Dec 2026): NEVER PLANNED ON A FAILED READ. Every rebuild road comes through here, so one refusal
   // covers them all; each caller already says a rebuild that throws did not happen.
   if (context.readFailed) throw new Error(REBUILD_READ_FAILED)
+  // ...nor on health answers that could not be read (gp-hold.ts): nothing is written over what he has.
+  if (gpHoldState(given) === 'not_known') throw new Error(REBUILD_READ_FAILED)
   // His logged weeks ride on the profile for every step below, generation and the kept days alike (withTrainingBase).
   const clone = withTrainingBase(given, context.trainingBaseWeeks)
   const targetWeeks = weekNumbers ? new Set(weekNumbers) : null
@@ -923,7 +927,7 @@ export async function rebuildAgainstProfile(
   }
   const owed = buildOwedGuard(mesocycle, context.calendar)
   const hold = latePregnancyHold(clone, mesocycle, context.calendar.planCreatedAt)
-  return holdLatePregnancyWeeks(await Promise.all(mesocycle.map(async (original, i) => {
+  const rebuilt = holdLatePregnancyWeeks(await Promise.all(mesocycle.map(async (original, i) => {
     if (!wanted(original.week_number)) return original
     const cautiousWeek = cautiousWeeks.has(original.week_number)
     const freshPlan = cautiousWeek ? cautious : plain
@@ -958,6 +962,9 @@ export async function rebuildAgainstProfile(
     const days = withinHardDayBudget(settled.days, weekProfile.concurrent_activities, !!settled.is_deload, mayChange)
     return days.every((d, j) => d === settled.days[j]) ? settled : { ...settled, days }
   })), clone, hold, (weekNumber, day) => context.isProtected(weekNumber, day) || beforeStart(weekNumber, day), true)
+  // WAITING FOR A GP (gp-hold.ts): a session he placed, moved or still owes becomes a walk too. Only a day already trained,
+  // or before the date asked for, stays as it is.
+  return waitsForGp(clone) ? walksOnly(rebuilt, (n, day) => !wanted(n) || context.isProtected(n, day) || beforeStart(n, day)) : rebuilt
 }
 
 /**
