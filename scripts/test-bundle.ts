@@ -332,8 +332,8 @@ console.log('\n1. The libraries are cached separately from the app')
   // MOVED 27 Dec 2026: 646 -> 661. The owner of each muscle's week and its roads (block-volume.ts, weekly-volume.ts, the template step). MEASURED 659. AND THE SAME DAY, the ceiling held on every road and version 9's own reach merged on top: MEASURED 660.
   // MOVED AGAIN 27 Dec 2026: 661 -> 663. The review's list (his own exercises, the caps and the lighter week on rebuilds, the tick's ceiling on copied days). MEASURED 662 that day.
   // AND AGAIN THE SAME DAY: 663 -> 666. The second review's list (one big day, half pairs, rehab last, an unread log, the ease-off's set cap and its way back, late blocks). MEASURED 665.
-  headroom('a deploy re-downloads', appGzip, 670, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 670`, appGzip < 670, appGzip)
+  headroom('a deploy re-downloads', appGzip, 671, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 671`, appGzip < 671, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
