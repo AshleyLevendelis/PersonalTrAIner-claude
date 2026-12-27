@@ -519,6 +519,7 @@ export function dayHoldsDefiningWork(focus: string, entries: readonly ExerciseEn
 }
 
 /** A day named for legs holds at least a squat pattern and a hinge or a second leg movement (26 Dec 2026, the lead's CSCS ruling). */
+const isCompoundLift = (e: ExerciseEntry): boolean => e.mechanics_tier === 'tier1_compound' || e.mechanics_tier === 'tier2_compound'
 export function legDayHolds(focus: string, entries: readonly ExerciseEntry[]): boolean {
   if (!/Squat|Legs/.test(focus)) return true
   const legs = entries.filter(e => e.mechanics_tier !== 'primer' && ['knee_dominant', 'single_leg', 'hip_hinge', 'isolation_quad', 'isolation_hamstring'].includes(e.movement_pattern))
@@ -542,6 +543,7 @@ export function isWeekSupportLeg(focus: string, entry: ExerciseEntry): boolean {
 }
 
 /** True for a track whose own work is legs — used to decide whether the WEEK already trains them twice. */
+const UPPER_NAMED: ReadonlySet<TrackFocus> = new Set(['Push & Press', 'Upper Pull & Core', 'Chest & Triceps', 'Back & Biceps', 'Shoulders & Abs'])
 function isLegTrack(focus: TrackFocus): boolean {
   return trackTrainsLegs(TRACKS[focus])
 }
@@ -5508,11 +5510,16 @@ function balanceWeeklyStructure(
   // constrained pool has anything eligible at all. Six distinct checks, not
   // four collapsed ones (see CoveragePattern's doc comment above) — this is
   // the weekly-level backstop behind Fix 1's per-day slot guarantees.
+  // A SMALL MOVE NEVER STANDS FOR A COMPOUND ONE (27 Dec 2026, the lead's CSCS ruling): a dumbbell pullover is filed with the pulldowns,
+  // bends no elbow and had become three people's only vertical pull, in all four blocks. So a fly, a pullover or a
+  // rear-delt raise covers its pattern only where nothing else he may do would.
+  const compoundIn = new Set(pool.filter(isCompoundLift).map(e => classifyForCoverage(e.movement_pattern)))
+  const covers = (e: ExerciseEntry): boolean => e.mechanics_tier !== 'tier3_isolation' || !compoundIn.has(classifyForCoverage(e.movement_pattern))
   const coveragePresent = new Set<CoveragePattern>()
   for (const day of days) {
     for (const ex of day.exercises) {
       const entry = findEntry(ex.name)
-      const cov = entry ? classifyForCoverage(entry.movement_pattern) : null
+      const cov = entry && covers(entry) ? classifyForCoverage(entry.movement_pattern) : null
       if (cov) coveragePresent.add(cov)
     }
   }
@@ -5545,7 +5552,7 @@ function balanceWeeklyStructure(
       const fits = (e: ExerciseEntry) => classifyForCoverage(e.movement_pattern) === missing && e.mechanics_tier !== 'tier1_compound' && e.mechanics_tier !== 'primer'
         && !dayFamilies(di).has(getMovementFamily(e)) && !dayForbidden(di).has(e.movement_pattern) && !weeklyUsed.has(e.name)
       // (One that takes a weight first: pike push-ups were added beside a kettlebell that could be pressed.)
-      const add = di < 0 ? undefined : pool.find(e => fits(e) && isExternallyLoaded(e)) ?? pool.find(fits)
+      const add = di < 0 ? undefined : pool.find(e => fits(e) && covers(e) && isExternallyLoaded(e)) ?? pool.find(e => fits(e) && covers(e))
       if (add) {
         addExercise(di, add, `weekly pattern coverage missing '${missing}'`)
         coveragePresent.add(missing)
@@ -5586,11 +5593,11 @@ function balanceWeeklyStructure(
     const usedFamilies = slot ? dayFamilies(slot.dayIdx) : null
     const forbidden = slot ? dayForbidden(slot.dayIdx) : null
     const eligible = (e: ExerciseEntry) =>
-      classifyForCoverage(e.movement_pattern) === missing &&
+      classifyForCoverage(e.movement_pattern) === missing && covers(e) &&
       e.mechanics_tier !== 'tier1_compound' && e.mechanics_tier !== 'primer' &&
       !usedFamilies!.has(getMovementFamily(e)) &&
       !forbidden!.has(e.movement_pattern)
-    // (One he can put weight on first: a kettlebell press, not pike push-ups.)
+    // (One he can put weight on first: a kettlebell press, not pike push-ups; and never a pullover for a pulldown, see covers.)
     const usual = slot ? (pool.find(e => eligible(e) && !weeklyUsed.has(e.name)) ?? pool.find(eligible)) : null
     const replacement = usual && !isExternallyLoaded(usual) ? pool.find(e => eligible(e) && !weeklyUsed.has(e.name) && isExternallyLoaded(e)) ?? usual : usual
 
@@ -5643,7 +5650,7 @@ function balanceWeeklyStructure(
       overriddenTrack = true
     }
     const addCandidateBase = (e: ExerciseEntry) =>
-      classifyForCoverage(e.movement_pattern) === missing &&
+      classifyForCoverage(e.movement_pattern) === missing && covers(e) &&
       !dayFamilies(addTarget).has(getMovementFamily(e)) &&
       (overriddenTrack || !dayForbidden(addTarget).has(e.movement_pattern)) &&
       !weeklyUsed.has(e.name)
@@ -5970,10 +5977,10 @@ function balanceWeeklyStructure(
     // at all. The place comes from the day's overhead press where the other day has one, else its second leg exercise.
     const once = days.length <= 2 ? twoDaysOnceSplit(profile.fitness_goal, profile.workout_split_preference || 'ai_recommendation', profile.training_style || 'hybrid') : null
     if (once && lifting.length === 2) for (const plane of ['horizontal_pull', 'vertical_pull'] as MovementPattern[]) for (const i of [...lifting].reverse()) {
-      const held = (k: number) => days[k].exercises.some(ex => { const x = findEntry(ex.name); return x?.movement_pattern === plane && x.mechanics_tier !== 'primer' })
+      const held = (k: number) => days[k].exercises.some(ex => { const x = findEntry(ex.name); return x?.movement_pattern === plane && x.mechanics_tier !== 'primer' && covers(x) })
       const short = length === '20-30' || length === '30-45' || once[0] !== 'Chest & Triceps'
       if (held(i) || (short && lifting.some(held))) continue
-      const pick = [...pool].sort((a, b) => (isExternallyLoaded(b) ? 1 : 0) - (isExternallyLoaded(a) ? 1 : 0)).find(e => e.movement_pattern === plane && e.mechanics_tier !== 'primer' && !dayFamilies(i).has(getMovementFamily(e)) && !weeklyUsed.has(e.name))
+      const pick = [...pool].sort((a, b) => (isExternallyLoaded(b) ? 1 : 0) - (isExternallyLoaded(a) ? 1 : 0)).find(e => e.movement_pattern === plane && e.mechanics_tier !== 'primer' && covers(e) && !dayFamilies(i).has(getMovementFamily(e)) && !weeklyUsed.has(e.name))
         // (Sore shoulders leave no pulldown: a second, different row holds its place, or a back trained eleven sets a week had six.)
         ?? (plane === 'vertical_pull' && !pool.some(e => e.movement_pattern === plane && e.mechanics_tier !== 'primer') ? pool.find(e => e.movement_pattern === 'horizontal_pull' && isExternallyLoaded(e) && e.mechanics_tier !== 'primer' && !weeklyUsed.has(e.name) && !days[i].exercises.some(ex => ex.name === e.name)) : undefined)
       if (!pick) continue
@@ -6245,6 +6252,14 @@ function balanceWeeklyStructure(
       return at.sets === 3 && x?.mechanics_tier === 'tier2_compound' && x.movement_pattern !== 'carry' && (Object.keys(muscleShare(x)) as MuscleGroup[]).every(m => threes[m] <= band.ceiling * 0.7) ? { ...at, sets: 4 } : at }) })
     const rows = (i: number) => days[i].exercises.map(ex => findEntry(ex.name)).filter((x): x is ExerciseEntry => !!x && Object.keys(muscleShare(x)).length > 0)
     const SMALL: MuscleGroup[] = ['biceps', 'triceps', 'calves'], full = new Set<number>()
+    // SPARE TIME IS NEVER LEG WORK ON A DAY NAMED FOR THE UPPER BODY, NOR A HINGE BESIDE ANOTHER HINGE DAY (27 Dec 2026, the lead's CSCS
+    // ruling): a chest day had taken a hip machine and a back day a leg curl for muscles already past their aim, and a
+    // third hinge had landed between two others. Only a muscle still under its floor may have such a day; the time goes
+    // to a fourth set on the day's own work (the owner of the week's sets, step 5) or stays optional. The hinge days are
+    // read round the end of the week, and a sore lower back wants a clear day more.
+    const upperDay = (i: number) => UPPER_NAMED.has(days[i].focus as TrackFocus), onLegs = (e: ExerciseEntry) => ['quads', 'hamstrings', 'glutes', 'calves'].some(m => muscleShare(e)[m as MuscleGroup] === 1)
+    const clearDays = getFlaggedJoints(profile.injuries ?? []).has('lower_back_axial') ? 2 : 1
+    const besideHinge = (i: number) => days.some((d, j) => { const gap = Math.abs(WEEK_ORDER.indexOf(d.day) - WEEK_ORDER.indexOf(days[i].day)); return j !== i && Math.min(gap, 7 - gap) <= clearDays && rows(j).some(x => x.movement_pattern === 'hip_hinge') })
     for (let guard = 0; guard < 24; guard++) {
       const i = lifting.filter(k => !full.has(k)).map(k => ({ k, s: estimateDaySeconds(loaded(days[k])) })).filter(t => t.s < getSessionMinimumSeconds(length)).sort((a, b) => a.s - b.s)[0]?.k
       if (i == null) break
@@ -6258,6 +6273,8 @@ function balanceWeeklyStructure(
       const fits = (e: ExerciseEntry) => e.mechanics_tier !== 'primer' && e.mechanics_tier !== 'cardio' && e.mechanics_tier !== 'tier1_compound' && e.movement_pattern !== 'carry' && e.movement_pattern !== 'core'
         // (A Shoulders day has its one light leg move: a second is a leg day by another name.)
         && !isWeekSupportLeg(days[i].focus, e) && !kneeRehabOff(i, e)
+        && !(upperDay(i) && onLegs(e) && !BIG_MUSCLES.some(m => muscleShare(e)[m] === 1 && now[m] < band.floor[m]))
+        && !(e.movement_pattern === 'hip_hinge' && besideHinge(i))
         && !dayForbidden(i).has(e.movement_pattern) && !dayFamilies(i).has(getMovementFamily(e)) && weekAppearances(e.name) < WEEKLY_APPEARANCE_CAP && pushPullOk(e)
         && (Object.entries(muscleShare(e)) as [MuscleGroup, number][]).every(([g, n]) => now[g] + n * 3 <= band.ceiling)
         && rows(i).filter(x => x.substitution_group === e.substitution_group).length < 2
@@ -8860,6 +8877,7 @@ function computeDurationTopUp(
         mainLiftRestFloor(entries[i], policy, ex === topUpAnchor))
     })
     const roles = entries.map(e => e ? getVolumeRole(e) : null)
+    const mainLift = roles.indexOf('main'), rank = (i: number) => (i === mainLift ? 0 : roles[i] === 'main' ? 1 : 2)
     const roleCeilings = day.exercises.map((_, i) => roles[i] ? getRoleSetCeiling(roles[i]!, isLongSession) : EXTRA_SETS_CAP + 99)
     const reps = day.exercises.map(ex => ex.reps)
     // Cardio-tier exercises are excluded — their volume is already decided
@@ -8877,16 +8895,17 @@ function computeDurationTopUp(
       // The week-support leg accessory is not what a spare ten minutes on a
       // shoulders day should buy more of. See isWeekSupportLeg.
       .filter(i => !isWeekSupportLeg(day.focus, entries[i]!))
-      // Accessories/isolation are ordered before mains so round-robin growth
-      // fills them first — mains only start climbing once every accessory
-      // slot has already hit its own (lower) ceiling.
-      .sort((a, b) => (roles[a] === 'main' ? 1 : 0) - (roles[b] === 'main' ? 1 : 0))
+      // THE MAIN LIFTS TAKE THEIR SETS FIRST (27 Dec 2026, the lead's CSCS ruling). Accessories used to go first, and once a muscle's
+      // week had a ceiling (weekSays below) they used it up: on 90-minute plans the bench went from five sets to three beside
+      // three other presses at three each. The day's own main lift is asked of the clock only; what it takes past the
+      // ceiling comes off accessories, in the owner of the week's sets (block-volume.ts).
+      .sort((a, b) => rank(a) - rank(b))
 
     const baseSets = day.exercises.map(setsAtBase)
     const weekSays = {
       // (A helper at its ceiling never holds back a lift whose own muscle is still under eight, nor trunk work on its own day.)
       allows: (i: number) => { const share = entries[i] ? muscleShare(entries[i]!) : {}, ms = Object.keys(share) as MuscleGroup[], hungry = ms.some(m => share[m] === 1 && weekSoFar[m] < weekBand.keep)
-        return (day.focus === 'Conditioning & Core' && share.core === 1) || ms.every(m => weekSoFar[m] + share[m]! <= weekBand.ceiling || (hungry && share[m]! < 1)) },
+        return i === mainLift || (day.focus === 'Conditioning & Core' && share.core === 1) || ms.every(m => weekSoFar[m] + share[m]! <= weekBand.ceiling || (hungry && share[m]! < 1)) },
       took: (i: number) => { const share = entries[i] ? muscleShare(entries[i]!) : {}; for (const m of Object.keys(share) as MuscleGroup[]) weekSoFar[m] += share[m]! },
     }
 
@@ -9272,6 +9291,9 @@ export function settleWeeksVolume(
     workingSets: beginnerWorkingSets,
     dayKeepsItsWork: (day, without) => { const left = day.exercises.filter(e => e !== without).map(e => findEntry(e.name)).filter((e): e is ExerciseEntry => !!e)
       const lost = findEntry(without.name)
+      // (A day named for pulling keeps two pulls: an Upper Pull day had been left with one pulldown so that a row could round a pair up elsewhere.)
+      const pulls = (e?: ExerciseEntry) => !!e && isCompoundLift(e) && (e.movement_pattern === 'horizontal_pull' || e.movement_pattern === 'vertical_pull')
+      if (/Pull|Back/.test(day.focus) && pulls(lost) && left.filter(pulls).length < 2) return false
       return dayHoldsDefiningWork(day.focus, left) && (legDayHolds(day.focus, left) || !legDayHolds(day.focus, day.exercises.map(e => findEntry(e.name)).filter((e): e is ExerciseEntry => !!e))) && !(lost && FUNDAMENTAL_PATTERNS.has(mapMovementPattern(lost.movement_pattern)) && !left.some(e => mapMovementPattern(e.movement_pattern) === mapMovementPattern(lost.movement_pattern))) },
   })
   for (const w of weeks) for (const d of w.days) for (const ex of d.exercises) { delete ex.week_over; delete ex.spare_work }
@@ -9712,7 +9734,8 @@ export function beginnerWorkingSets(day: WorkoutDay): number {
 
 export function capBeginnerSets(day: WorkoutDay, protectedNames: ReadonlySet<string> = new Set(), maxSets: number = BEGINNER_MAX_WORKING_SETS, setsOnly = false,
   /** The week's push and pull sets on the OTHER days: a pull the week's balance needs goes last, a press first (C18). */
-  balanceElsewhere: { push: number; pull: number; chest?: number; legs?: { squat: number; hinge: number } } | null = null): WorkoutDay {
+  balanceElsewhere: { push: number; pull: number; chest?: number; legs?: { squat: number; hinge: number };
+    /** ...and which planes of pushing and pulling those days hold, so the week's last overhead press or pulldown is not the one to go. */ planes?: ReadonlySet<string> } | null = null): WorkoutDay {
   let exercises = day.exercises
   const PUSH = ['horizontal_push', 'vertical_push'], PULL = ['horizontal_pull', 'vertical_pull']
   const onDay = (ps: string[]) => exercises.reduce((n, ex) => { const x = findEntry(ex.name); return n + (x && x.mechanics_tier !== 'primer' && ps.includes(x.movement_pattern) && !(ps === PUSH && x.name === LAST_PUSH) ? ex.sets : 0) }, 0)
@@ -9765,9 +9788,13 @@ export function capBeginnerSets(day: WorkoutDay, protectedNames: ReadonlySet<str
       return !!g && !exercises.some((ex, j) => j !== r.i && findEntry(ex.name)?.mechanics_tier !== 'primer' && GROUP[findEntry(ex.name)?.movement_pattern ?? ''] === g) }
     const onlyOfPlane = (r: { i: number; entry?: ExerciseEntry }) => { const p = r.entry!.movement_pattern
       return [...PUSH, ...PULL].includes(p) && !exercises.some((ex, j) => { const x = findEntry(ex.name); return j !== r.i && x?.movement_pattern === p && x.mechanics_tier !== 'primer' }) }
+    // THE WEEK'S LAST OF A PLANE GOES LAST OF ALL (27 Dec 2026, the lead's CSCS ruling), whatever push and pull weigh: a beginner with
+    // bands lost her only overhead press from all sixteen weeks beside push-ups on three days.
+    const lastOfWeek = (r: { i: number; entry?: ExerciseEntry }) => !!balanceElsewhere?.planes && isCompoundLift(r.entry!) && !balanceElsewhere.planes.has(r.entry!.movement_pattern) && onlyOfPlane(r)
+    const guarded = (r: { i: number; entry?: ExerciseEntry }) => (lastOfWeek(r) ? 2 : lastOfGroup(r) ? 1 : 0)
     const droppable = rows
       .filter(r => !r.ex.superset_label && !protectedNames.has(r.ex.name) && r.entry!.mechanics_tier !== 'tier1_compound')
-      .sort((a, b) => (lastOfGroup(a) ? 1 : 0) - (lastOfGroup(b) ? 1 : 0) || balanceRank(a.entry!, a.ex.sets ?? 0) - balanceRank(b.entry!, b.ex.sets ?? 0)
+      .sort((a, b) => guarded(a) - guarded(b) || balanceRank(a.entry!, a.ex.sets ?? 0) - balanceRank(b.entry!, b.ex.sets ?? 0)
         // A second bench before the day's only overhead press, a second row before its only pulldown (26 Dec 2026).
         || (onlyOfPlane(a) ? 1 : 0) - (onlyOfPlane(b) ? 1 : 0)
         || (a.role === 'isolation' || isCore(a.entry!) ? 0 : 1) - (b.role === 'isolation' || isCore(b.entry!) ? 0 : 1) || b.i - a.i)
@@ -12232,6 +12259,7 @@ export function generateMesocycle(
               push: others.reduce((n, d) => n + setsOn(d, ['horizontal_push', 'vertical_push']), 0),
               pull: others.reduce((n, d) => n + setsOn(d, ['horizontal_pull', 'vertical_pull']), 0),
               chest: others.reduce((n, d) => n + setsOn(d, ['horizontal_push', 'isolation_chest'], true), 0),
+              planes: new Set(others.flatMap(d => d.exercises.map(ex => findEntry(ex.name))).filter((x): x is ExerciseEntry => !!x && isCompoundLift(x)).map(x => x.movement_pattern)),
               ...(lonePush ? { legs: { squat: others.reduce((n, d) => n + setsOn(d, [...LEG_PATTERNS]), 0), hinge: others.reduce((n, d) => n + setsOn(d, ['hip_hinge']), 0) } } : {}) })
           }
           if (cap != null) for (const d of days) d.exercises = d.exercises.map(ex => {

@@ -285,7 +285,9 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     if (merged) { slots = slots.filter(s => s !== merged); continue }
     const daysOf = (ps: string[], without?: Slot) => new Set(slots.filter(o => o !== without && ps.includes(o.entry.movement_pattern)).map(o => o.day)).size
     const at = (s: Slot) => rules.namedAt?.(ds[0], s.entry) ?? 0
-    const goes = (loose: boolean) => [...here].sort((a, b) => at(b) - at(a) || a.rows[0].sets - b.rows[0].sets || (a.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) - (b.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) || loaded(a) - loaded(b) || own(b) - own(a) || slots.indexOf(b) - slots.indexOf(a)).find(s => {
+    // (What went in only because there was time to spare is the first to go, before anything the day was built from.)
+    const extra = (s: Slot) => (s.rows.every(r => r.spare_work) ? 1 : 0)
+    const goes = (loose: boolean) => [...here].sort((a, b) => extra(b) - extra(a) || at(b) - at(a) || a.rows[0].sets - b.rows[0].sets || (a.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) - (b.entry.mechanics_tier === 'tier3_isolation' ? 0 : 1) || loaded(a) - loaded(b) || own(b) - own(a) || slots.indexOf(b) - slots.indexOf(a)).find(s => {
       const p = s.entry.movement_pattern, sets = s.rows[0].sets, twin = here.some(o => o !== s && o.entry.movement_pattern === p), mine = (Object.keys(s.share) as MuscleGroup[]).find(m => s.share[m] === 1)
       if (s.role === 'main' || s.role === 'conditioning' || s.ramp || (s.paired && !loose) || his(s.name) || sets > 3 || heaviest(s)) return false
       if (p === 'carry' && (!loose || daysOf([p], s) < 1)) return false
