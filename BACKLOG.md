@@ -2,8 +2,8 @@
 
 Newest first. One line each.
 
-- [ ] **VERSION 9 REACHES SAVED PLANS ON ITS OWN (26 DEC 2026), on `claude/silent-weight-fix`. MUST NOT MERGE UNTIL ASHLEY APPROVES THE SENTENCE.** Under his 21 Dec ruling "Apply
-  safety fixes silently". Proposed: "Your hack squat, belt squat, good morning and weight-belt weights were made lighter to keep you safe.", naming only the
+- [x] **VERSION 9 REACHES SAVED PLANS ON ITS OWN (26 DEC 2026).** Under his 21 Dec ruling "Apply
+  safety fixes silently". HIS sentence, approved 27 Dec 2026 ("Yes, use that sentence for the weight fix"): "Your hack squat, belt squat, good morning and weight-belt weights were made lighter to keep you safe.", naming only the
   kinds that changed ("Your belt squat weights were made lighter to keep you safe."). No migration, no function deploy.
   - **What it does**: those four kinds, in every week ahead, only ever lighter, only where the figure is the old guess and today's rebuilt plan still holds the same exercise in that block. No exercise,
     order, set, rep or other weight moves; never a day trained, a weight he set, one forecast from his log, or one his sets stand behind (over what he has lifted, it stops at what he lifted).

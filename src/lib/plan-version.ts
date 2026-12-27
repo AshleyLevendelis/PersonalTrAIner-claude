@@ -69,7 +69,7 @@ export const SAFETY_FIX_VERSIONS: readonly number[] = [6, 9]
  *     lifted; the unverified first-session weight is the part that could hurt him.
  *   9: every week ahead, but `only` those lifts and only where the figure is the old guess (repriced-lifts.ts): the same trap is met
  *     block by block, a deload coming down by the share its loading weeks did (plan-update.ts carryRepriced). THE SENTENCE IS
- *     PROPOSED, NOT YET HIS: this version must not reach `main` before he approves it.
+ *     HIS: approved 27 Dec 2026.
  */
 export const SAFETY_FIX_REACH: Readonly<Record<number, { weeks: 'testing_week' | 'all'; setsAndReps: boolean; only?: 'repriced'; line: string }>> = {
   6: { weeks: 'testing_week', setsAndReps: false, line: 'Your first-session weights were made lighter to keep you safe.' },
