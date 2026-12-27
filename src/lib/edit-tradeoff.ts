@@ -2,8 +2,9 @@ import { GOAL_TERMS, groupVerb } from './coach-voice'
 import type { MesocycleWeek, UserProfile, WorkoutDay, FitnessGoal } from './types'
 import type { Tradeoff, TradeoffAlternative, EditScope } from './tradeoff-shape'
 import { reasonChipsFor } from './edit-reason'
-import { muscleGroupsOf, type ExerciseEntry, type MuscleGroup, getExerciseEntry } from './exercise-db'
+import { type ExerciseEntry, type MuscleGroup, getExerciseEntry } from './exercise-db'
 import { scorePlan, ONE_RULE, DIMENSION_KEYS, type DimensionKey } from './quality-score'
+import { weekLedger } from './weekly-volume'
 import { warmUpNowAfterWork } from './session-edit'
 
 // ---------------------------------------------------------------------------
@@ -72,35 +73,26 @@ const GROUP_LABEL: Record<MuscleGroup, string> = {
 const entryFor = (name: string): ExerciseEntry | undefined => getExerciseEntry(name)
 
 /**
- * Working sets per muscle group across ONE week.
- *
- * A set counts once for every group its exercise names as primary, which is
- * the ordinary way sets-per-muscle is counted and deliberately generous — a
- * bench press counts toward chest, shoulders and triceps. That over-counts in
- * absolute terms, which is exactly why nothing here compares against an
- * absolute target: see `muscleVolumeChange` below.
+ * Working sets per muscle group across ONE week, on the one ledger (weekly-volume.ts, since 27 Dec 2026): the muscle an exercise
+ * trains first counts a set and its helpers half. It used to count a full set for every muscle named, so one edit was
+ * said two ways, "from 9 sets to 6" here and "to 3 sets" on the floor sentence beside it. Figures from before are not
+ * comparable. A muscle with nothing is left out.
  */
 export function weeklySetsByMuscle(week: MesocycleWeek | undefined): Partial<Record<MuscleGroup, number>> {
-  const out: Partial<Record<MuscleGroup, number>> = {}
-  if (!week) return out
-  for (const day of week.days) {
-    for (const ex of day.exercises) {
-      // A primer is preparation, not training volume — counting warm-up work
-      // toward "sets that grow a muscle" would inflate every group.
-      if (ex.tier === 'tier_0_primer') continue
-      const entry = entryFor(ex.name)
-      if (!entry) continue
-      for (const g of muscleGroupsOf(entry)) out[g] = (out[g] ?? 0) + (ex.sets ?? 0)
-    }
-  }
-  return out
+  return week ? Object.fromEntries(Object.entries(weekLedger(week.days)).filter(([, n]) => n > 0)) : {}
+}
+
+/** Two figures as a person says them: whole sets, rounded down, and never the same number for a change that is one. */
+export function saidSets(before: number, after: number): { before: number; after: number } {
+  const b = Math.floor(before), a = Math.floor(after)
+  return b !== a || before === after ? { before: b, after: a } : before > after ? { before: b + 1, after: a } : { before: b, after: a + 1 }
 }
 
 /**
  * NO INVENTED TARGET. The first draft of this compared against a literature
  * number — "under the 10 sets that keeps a muscle growing" — and that was the
- * wrong instinct twice over: the app has no such constant anywhere else, and
- * the counting above is generous enough that an absolute would fire wrongly.
+ * wrong instinct: a material loss is a loss wherever the week stands. (The
+ * week's floor of four has its own sentence, session-balance-cost.ts.)
  *
  * The honest comparison is the person's OWN plan. It was built to deliver a
  * certain amount of work for each muscle this week; an edit that takes a third
@@ -434,18 +426,20 @@ export function assessEdit(ctx: EditContext): Tradeoff {
     if (late) return { tier: 1, cost: late, alternatives: [], question: null, reason: 'the warm-up move now comes after working sets' }
   }
 
+  const said = volume ? saidSets(volume.before, volume.after) : { before: 0, after: 0 }
+
   // 7. A big, lasting loss of work for one muscle. The scorer cannot see this
   // — it has no per-muscle rule — which is exactly why it is pinned.
   if (volume && volume.direction === 'down' && volume.fraction >= 0.4 && scope === 'permanent') {
     const g = GROUP_LABEL[volume.group]
     return {
       tier: 2,
-      cost: `That takes your ${g} from ${volume.before} sets a week to ${volume.after}, for the rest of the block — ${whyVolumeMatters(goal, volume.group)}.`,
+      cost: `That takes your ${g} from ${said.before} sets a week to ${said.after}, for the rest of the block — ${whyVolumeMatters(goal, volume.group)}.`,
       alternatives: [
         { label: 'Just today', note: 'next week is unchanged', prompt: `${kind === 'remove' ? 'drop' : 'change'} it for today only` },
         { label: 'Put something else there', note: `keeps the ${g} work`, prompt: `replace it with something else for ${g}` },
       ],
-      question: `That would take your ${g} from ${volume.before} sets a week down to ${volume.after} for the rest of the block. Just today, or is there something about it you want gone for good?`,
+      question: `That would take your ${g} from ${said.before} sets a week down to ${said.after} for the rest of the block. Just today, or is there something about it you want gone for good?`,
       reason: `lasting ${Math.round(volume.fraction * 100)}% drop in weekly ${volume.group} sets`,
     }
   }
@@ -456,7 +450,7 @@ export function assessEdit(ctx: EditContext): Tradeoff {
     const g = GROUP_LABEL[volume.group]
     return {
       tier: 1,
-      cost: `Your ${g} ${groupVerb(g, 'goes', 'go')} from ${volume.before} sets this week to ${volume.after} — ${whyVolumeMatters(goal, volume.group)}.`,
+      cost: `Your ${g} ${groupVerb(g, 'goes', 'go')} from ${said.before} sets this week to ${said.after} — ${whyVolumeMatters(goal, volume.group)}.`,
       alternatives: scope === 'permanent'
         ? [{ label: 'Just today', note: 'next week is unchanged', prompt: 'do it for today only' }]
         : [],
@@ -479,7 +473,7 @@ export function assessEdit(ctx: EditContext): Tradeoff {
       // muscleVolumeChange explains why the app holds none: its counting is
       // generous and it would fire wrongly. The cost it CAN state is relative,
       // so that is what it says.
-      cost: `Your ${g} ${groupVerb(g, 'goes', 'go')} from ${volume.before} sets this week to ${volume.after} — that's more to recover from before the next session that trains it.`,
+      cost: `Your ${g} ${groupVerb(g, 'goes', 'go')} from ${said.before} sets this week to ${said.after} — that's more to recover from before the next session that trains it.`,
       alternatives: [
         { label: 'Swap one out instead', note: `keeps the ${g} work where it was`, prompt: `swap something out for it instead of adding` },
       ],

@@ -153,7 +153,8 @@ in the conditioning block.
 | Remove, move, "just today", add | never re-fills and moves no other day; the card says what it does to the muscle: "back drops to 3 sets this week; the plan aims for 4 or more" |
 | Add past the ceiling | allowed, with one line (28 Nov, advise then allow) |
 | Shorten, lighter today, readiness, smart-block lighter week, ease-off, pause, deload | exempt: less on purpose |
-| Coach "more" or "less" volume | his choice; the owner must not undo it. No marker for it exists today: add one (`sets_by_person`, as `order_set_by_person`) |
+| Coach "more" or "less" volume | his choice, marked on the rows (`sets_by_person`): the owner leaves them alone in the plan's own weeks. NOT across a rebuild (the lead, 27 Dec 2026): a rebuild carries which lifts are his, never the prescription, so the mark and the count go with the old rows |
+| An exercise he added or swapped in, on a rebuild | the owner takes a set from it only where nothing else can bring the muscle under its ceiling; it never comes off. Then each day comes inside its set cap (18 a beginner, 22 a bad back; 14 and 17 on low recovery), and the lighter week inside the loading weeks |
 | His own workouts | never counted, never changed |
 `settleWeek` does not call the owner by default; roads opt in, so no today-only edit can re-plan his week.
 
