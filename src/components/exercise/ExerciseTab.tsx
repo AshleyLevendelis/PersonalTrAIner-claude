@@ -120,6 +120,8 @@ interface ExerciseTabProps {
   onReforecastUndo?: () => Promise<{ ok: boolean; text: string }>
   /** Smarter blocks (smart-blocks-controller.ts): the one offer, if any; the same controller the coach is given. */
   smartBlocks?: import('@/lib/smart-blocks-controller').SmartBlockController | null
+  /** Walks he was given while waiting for a GP are still ahead (gp-walks.ts). */
+  gpWalksAhead?: boolean
   /** The readiness check-in (readiness-controller.ts): the same controller the coach is given. */
   readiness?: import('@/lib/readiness-controller').ReadinessController | null
 }
@@ -160,6 +162,7 @@ export function ExerciseTab({
   reforecastLine = null,
   onReforecastUndo,
   smartBlocks = null,
+  gpWalksAhead = false,
   readiness = null,
 }: ExerciseTabProps) {
   const { route } = useAppRoute()
@@ -496,7 +499,7 @@ export function ExerciseTab({
           {/* A cardio log that failed to sync used to be invisible and
               unrecoverable — the store's retry/discard functions had no caller. */}
           <FailedCardioNotice />
-          {profile && <GpHoldCard profile={profile} profileId={profileId} />}
+          {profile && <GpHoldCard profile={profile} profileId={profileId} walksAhead={gpWalksAhead} />}
           {/* A temporary change to the plan says so here for as long as it runs,
               with the way to end it (M25). The same component as Profile's. */}
           <ActiveAdaptationLines

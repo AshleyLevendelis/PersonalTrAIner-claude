@@ -1,4 +1,5 @@
 import { waitsForGp } from '@/lib/gp-hold'
+import { noteGpHold } from '@/lib/gp-hold-now'
 import { classDayLiftLine } from '@/lib/hard-days'
 import { forWeek } from '@/lib/edit-week'
 import { latePregnancyHold } from '@/lib/late-pregnancy-hold'
@@ -949,9 +950,9 @@ export function TodayPanel({
     return plan.ok ? plan : { ok: false, refusal: sayDayIn(plan.refusal, ref) ?? plan.refusal }
   }
   const kindConfirm = async (offer: SessionKindOffer): Promise<string | null> => {
-    if (!mesocycle) return 'No plan to edit.'
+    if (!mesocycle || !profile) return 'No plan to edit.'
     const { confirmSessionKindToday } = await import('@/lib/session-kind')
-    const done = confirmSessionKindToday(mesocycle, offer)
+    const done = confirmSessionKindToday(mesocycle, offer, profile)
     if (!done.ok) return done.refusal
     // Saved in the plan week the day is in, which for a later day can be next week's.
     return applySessionEdit({ mesocycle: done.mesocycle, changed: true }, 'today', undefined, undefined, offer.weekNumber)
@@ -1892,6 +1893,7 @@ export function TodayPanel({
   useEffect(() => { const a = subscribeOwnWorkouts(() => setOwnSeen(n => n + 1)); const b = subscribeOwnPlans(() => setOwnSeen(n => n + 1)); return () => { a(); b() } }, [])
   void ownSeen
   // (Waiting for a GP, none of his own workouts go to the watch: the plan's walk does.)
+  noteGpHold(storedProfile ?? profile)
   const ownHeld = !!profile && waitsForGp(profile)
   const watchOwnPlans = isPhoneApp() && profileId && !ownHeld ? ownPlans(profileId) : []
   const watchOwn = ownMod && isPhoneApp() && profileId && !peekDay && !ownHeld
@@ -2058,7 +2060,8 @@ export function TodayPanel({
         onLighter={lighterToday}
         onLighterPlan={lighterPlan}
         onRebuild={rebuildToday}
-        kindOptions={profile ? sessionKindsFor(profile) : []}
+        // Waiting for a GP: no other kind of session is offered (and the builder refuses one).
+        kindOptions={profile && !ownHeld ? sessionKindsFor(profile) : []}
         onKindPlan={kindPlan}
         onKindConfirm={kindConfirm}
         onRemoveAdded={(() => {

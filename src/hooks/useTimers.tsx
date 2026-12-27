@@ -7,7 +7,8 @@
 // timer-store.ts so a reload resumes correctly.
 // ---------------------------------------------------------------------------
 
-import { waitsForGpById } from '@/lib/gp-hold-store'
+import { waitsForGpById } from '@/lib/gp-hold-now'
+import { isWalkName } from '@/lib/gp-hold'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useDeadlineTick } from './useDeadlineTick'
 import { useWakeLock } from './useWakeLock'
@@ -39,6 +40,14 @@ import { useWakeLock } from './useWakeLock'
 // tapped on the watch, read onto this phone's clock (watch-sync.ts watchCommandAnchor), so a start that waited here
 // with the app asleep is anchored where the watch put it, and both read the same time.
 let commandAnchor: number | null = null
+/** Who set a round up: him, on a tool of his own, or the app and the coach for him. */
+export type RoundFrom = 'his' | 'plan'
+/** A round or countdown given to him (never one he set up himself), while he waits for a GP. A planned walk is allowed. */
+function prescribedStop(profileId: string, round: RoundConfig | null, countdownFor: { activity: string } | null | undefined): boolean {
+  if (!(round?.prescribed || round?.planned) && !(countdownFor && !isWalkName(countdownFor.activity))) return false
+  return waitsForGpById(profileId)
+}
+
 const nowMs = () => commandAnchor ?? Date.now()
 import { playTimerCue } from '@/lib/timer-cues'
 import {
@@ -141,7 +150,11 @@ export interface TimersValue {
   stop: () => void
   reset: () => void
   lap: () => void
-  startRound: (config: RoundConfig) => void
+  /**
+   * `from`: 'his' for a round he set up himself (Tools, the watch's own list, his own words); 'plan' for a session, circuit or
+   * intervals the app or the coach gave him, which never starts while he waits for a GP (gp-hold.ts). Said by every caller.
+   */
+  startRound: (config: RoundConfig, from: RoundFrom) => void
   /**
    * Stopwatch or lap timer, STARTED in one step (the coach's timer button, 16 Nov 2026). Already that mode and running:
    * nothing changes. Otherwise the timer starts from zero, keeping the round choice the record carries. Never call it
@@ -199,7 +212,12 @@ export function useTimers(): TimersValue {
   return ctx
 }
 
-export function TimersProvider({ profileId, children }: { profileId: string | undefined; children: React.ReactNode }) {
+export function TimersProvider({ profileId, gpHeld = false, children }: {
+  profileId: string | undefined
+  /** He is waiting for a GP: a running session of the plan's stops (starting one asks gp-hold-now.ts itself). */
+  gpHeld?: boolean
+  children: React.ReactNode
+}) {
   const [record, setRecord] = useState<TimerRecord>(() => defaultTimerRecord('stopwatch'))
   // THE RECORD AS LAST WRITTEN, not as last drawn (the lead's review W3): two watch commands in one batch run before
   // a render, so the second must see what the first wrote. Every action below reads it.
@@ -267,7 +285,7 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
 
   const start = useCallback(() => {
     const record = recordRef.current
-    if (!profileId) return
+    if (!profileId || (record.mode === 'countdown' && prescribedStop(profileId, null, record.countdownPlanned))) return
     persist({ ...record, running: true, startedAtIso: new Date(nowMs()).toISOString() })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId, persist, record])
@@ -288,7 +306,7 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
 
   const startCountdown = useCallback((ms: number, planned?: { activity: string; date: string }) => {
     const record = recordRef.current
-    if (!profileId || !(ms > 0)) return
+    if (!profileId || !(ms > 0) || prescribedStop(profileId, null, planned)) return
     setRoundFullScreen(false)
     persist({
       ...defaultTimerRecord('countdown'),
@@ -363,15 +381,16 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
 
   const resumeRound = useCallback(() => {
     const record = recordRef.current
-    if (!profileId || record.running || !record.roundConfig) return
+    if (!profileId || record.running || !record.roundConfig || prescribedStop(profileId, record.roundConfig, null)) return
     const anchor = nowMs() - record.accumulatedMs
     persist({ ...record, running: true, startedAtIso: new Date(anchor).toISOString() })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId, persist, record])
 
-  const startRound = useCallback((config: RoundConfig) => {
+  const startRound = useCallback((given: RoundConfig, from: RoundFrom) => {
     const record = recordRef.current
-    if (!profileId) return
+    const config: RoundConfig = from === 'his' ? given : { ...given, prescribed: true }
+    if (!profileId || prescribedStop(profileId, config, null)) return
     setRoundFullScreen(false)
     const now = new Date(nowMs())
     // startedAtIso is the round timer's single source of truth: round, phase
@@ -679,6 +698,13 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
     startRound,
     startClock,
   }
+
+  // A SIGN TICKED WHILE A PLANNED ROUND OR COUNTDOWN RAN: it stops where it is (End and log still works) and will not go on.
+  useEffect(() => {
+    if (!gpHeld || !record.running || !profileId) return
+    if (record.mode === 'round' && prescribedStop(profileId, record.roundConfig, null)) pauseRound()
+    else if (record.mode === 'countdown' && prescribedStop(profileId, null, record.countdownPlanned)) stop()
+  }, [gpHeld, profileId, record.running, record.mode, record.roundConfig, record.countdownPlanned, pauseRound, stop])
 
   // A TIMER STARTED OR STOPPED ON THE WATCH (his words 3 Dec 2026): run with these same functions, so there is one
   // clock. The reader is loaded only when a command arrives (off the first paint).

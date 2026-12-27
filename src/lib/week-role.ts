@@ -65,6 +65,8 @@ function positionInBlock(week: Pick<MesocycleWeek, 'week_in_block' | 'week_numbe
 export function weekRole(
   week: Pick<MesocycleWeek, 'week_number' | 'week_in_block' | 'is_deload' | 'isCalibrationWeek'> & Partial<Pick<MesocycleWeek, 'phase_label'>>,
 ): WeekRole {
+  // Waiting for a GP (gp-walks.ts): the week has no build-up to name.
+  if (week.phase_label === 'Easy walks') return { key: 'baseline', label: 'Easy walks' }
   if (week.is_deload) return { key: 'deload', label: 'Deload' }
   if (week.isCalibrationWeek) return { key: 'calibration', label: 'Calibration' }
   switch (positionInBlock(week)) {

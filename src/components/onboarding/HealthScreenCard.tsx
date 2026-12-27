@@ -29,7 +29,7 @@ export function HealthScreenCard({ symptoms: startSymptoms, training: startTrain
   const ready = symptoms.length > 0 && training !== null && !sportOpen
   const heading = 'text-[1.0625rem] font-bold text-foreground'
   return (
-    <div data-slot-card="healthSymptoms" className={`mt-3 space-y-6 ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+    <div data-slot-card="healthSymptoms" data-tester-private data-no-log className={`mt-3 space-y-6 ${busy ? 'pointer-events-none opacity-60' : ''}`}>
       <section className="space-y-2.5">
         <h3 className={heading} id="hs-symptoms">Do you ever get any of these?</h3>
         <div role="group" aria-labelledby="hs-symptoms" className="flex flex-col items-start gap-2">

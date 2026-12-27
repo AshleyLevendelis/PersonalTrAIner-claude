@@ -34,7 +34,10 @@ import {
 } from '@/lib/set-log-store'
 import { refreshPRCacheFromDB, getPRBaseline, isPRCacheLoaded, type PRRecord } from '@/lib/pr-engine'
 import { markSessionCompleted, isSessionClosedOn } from '@/lib/daily-tracking'
-import { subscribeOwnWorkouts } from '@/lib/own-workout'
+import { subscribeOwnWorkouts, closeOwnWorkoutsWhileHeld } from '@/lib/own-workout'
+import { readRecording } from '@/lib/recording-store'
+import { isWalkName } from '@/lib/gp-hold'
+import { waitsForGpById } from '@/lib/gp-hold-now'
 import { isPlanSet, withOwnMarks } from '@/lib/own-day'
 import { isOwnNumber } from '@/lib/circuit-sets'
 import { filterLoggableSets, trainingMinutes } from '@/lib/session-derive'
@@ -208,6 +211,8 @@ export interface ActiveSessionProviderProps {
   devOverrideDay: string | null
   /** Bumped by external log sources (chat, dev seeding) to trigger a refetch — same signal `logsVersion` was already used for. */
   refreshToken?: number
+  /** He is waiting for a GP (gp-hold.ts): a workout already running is finished where it stands. */
+  gpHeld?: boolean
   children: React.ReactNode
 }
 
@@ -267,6 +272,7 @@ export function ActiveSessionProvider({
   devOverrideWeek,
   devOverrideDay,
   refreshToken,
+  gpHeld = false,
   children,
 }: ActiveSessionProviderProps) {
   // Single init call for the whole app (was ExercisePlan.tsx:872, re-run on
@@ -653,6 +659,8 @@ export function ActiveSessionProvider({
   // --- Explicit start/finish (Part 1) -----------------------------------
   const startSession = useCallback((atIso?: string) => {
     if (!identity.profileId || !identity.date) return
+    // WAITING FOR A GP (gp-hold.ts): no session starts, from any button, the chat or the watch. A walk has no session to start.
+    if (waitsForGpById(identity.profileId)) return
     // A start from the watch is as of its moment, never later than now (the button passes an event, never a string).
     const appNow = getAppNow(identity.profileId).getTime()
     const at = typeof atIso === 'string' ? Date.parse(atIso) : NaN
@@ -1023,6 +1031,21 @@ export function ActiveSessionProvider({
     persistRest(null, null, null, null, null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [persistRest])
+
+  // A SIGN TICKED IN THE MIDDLE OF A WORKOUT (the lead's ruling, 27 Dec 2026): its sets stay, it is finished where it stands and
+  // there is nothing to continue. His own workout and a cardio being recorded end the same way; a set his watch sends late
+  // is still saved, and closes with it.
+  const closingForGp = useRef(false)
+  useEffect(() => {
+    if (!gpHeld || !identity.profileId) return
+    closeOwnWorkoutsWhileHeld(identity.profileId)
+    const recorded = readRecording()
+    if (recorded && !recorded.endedAt && !isWalkName(recorded.activity)) void import('@/lib/activity-recording').then(m => m.endRecording(getAppNow(identity.profileId))).catch(console.error)
+    if (status !== 'running' && restEndsAt) dismissRest()
+    if (status !== 'running' || practice.current || closingForGp.current) return
+    closingForGp.current = true
+    void finishSession().catch(console.error).finally(() => { closingForGp.current = false })
+  }, [gpHeld, identity.profileId, status, restEndsAt, dismissRest, finishSession])
 
   const beginPractice = useCallback(() => {
     if (practice.current) return

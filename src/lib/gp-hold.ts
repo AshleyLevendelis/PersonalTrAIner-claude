@@ -33,9 +33,13 @@ export const SYMPTOMS_NOT_READ: unique symbol = Symbol('symptoms-not-read')
 
 export interface GpFields {
   health_symptoms?: string[] | null
+  /** The day this hold began (ticking another sign while held keeps it), or the day of any other answer. */
   health_symptoms_on?: string | null
+  /** The moment this answer was made, for telling which of two phones' answers is the newer (gp-hold-store.ts). */
+  health_symptoms_at?: string | null
   gp_cleared_on?: string | null
 }
+export type HealthScreenRow = GpFields & { current_training?: CurrentTraining | null; current_training_at?: string | null }
 export type GpHoldState = 'not_asked' | 'clear' | 'held' | 'cleared' | 'not_known'
 type Asked = GpFields | null | undefined
 
@@ -58,25 +62,71 @@ export function waitsForGp(p: Asked): boolean {
   return s === 'held' || s === 'not_known'
 }
 
-/** The four columns off a database row (`select('*')`), with the mark when one is there and cannot be read. */
-export function gpFieldsFromRow(row: Record<string, unknown>): GpFields & { current_training: CurrentTraining | null } {
+/** A moment as milliseconds, or null: a time that cannot be read never makes an answer the newer one. */
+export const answeredAtMs = (v: unknown): number | null => {
+  const t = isDate(v) ? Date.parse(v) : NaN
+  return Number.isFinite(t) ? t : null
+}
+
+/** The health columns off a database row (`select('*')`), with the mark when one is there and cannot be read. */
+export function gpFieldsFromRow(row: Record<string, unknown>): Required<HealthScreenRow> {
   const s = row.health_symptoms
-  const out: GpFields & { current_training: CurrentTraining | null } = {
+  const out: Required<HealthScreenRow> = {
     health_symptoms: Array.isArray(s) ? s.map(String) : null,
     health_symptoms_on: isDate(row.health_symptoms_on) ? row.health_symptoms_on : null,
+    health_symptoms_at: answeredAtMs(row.health_symptoms_at) != null ? String(row.health_symptoms_at) : null,
     gp_cleared_on: isDate(row.gp_cleared_on) ? row.gp_cleared_on : null,
+    current_training_at: answeredAtMs(row.current_training_at) != null ? String(row.current_training_at) : null,
     current_training: CURRENT_TRAINING_OPTIONS.find(o => o.value === row.current_training)?.value ?? null,
   }
   if (s !== undefined && s !== null && !Array.isArray(s)) (out as { [SYMPTOMS_NOT_READ]?: boolean })[SYMPTOMS_NOT_READ] = true
   return out
 }
 
-/** What an answer to the first question writes: a tick starts the hold again (any earlier clearance goes). */
-export function symptomPatch(picked: readonly string[], today: string): Required<GpFields> {
-  return { health_symptoms: picked.filter(c => c !== NONE_OF_THESE), health_symptoms_on: today, gp_cleared_on: null }
+/** These answers on this profile; an answer to the first question takes the could-not-read mark off. */
+export function withHealthAnswers<T extends HealthScreenRow>(p: T, patch: HealthScreenRow): T {
+  const next = { ...p, ...patch } as T & { [SYMPTOMS_NOT_READ]?: boolean }
+  if (Array.isArray(patch.health_symptoms)) delete next[SYMPTOMS_NOT_READ]
+  if ((patch as { [SYMPTOMS_NOT_READ]?: boolean })[SYMPTOMS_NOT_READ]) next[SYMPTOMS_NOT_READ] = true
+  return next
 }
-/** What "My GP says I'm fine to train" writes. */
-export const clearancePatch = (today: string): GpFields => ({ gp_cleared_on: today })
+
+/**
+ * What an answer to the first question writes: a tick starts the hold again (any earlier clearance goes). Ticking another sign
+ * while he is already waiting keeps the day the wait began (`before`).
+ */
+export function symptomPatch(picked: readonly string[], today: string, at: string, before?: Asked): Required<GpFields> {
+  const codes = picked.filter(c => c !== NONE_OF_THESE)
+  const since = codes.length > 0 && gpHoldState(before) === 'held' ? before?.health_symptoms_on : null
+  return { health_symptoms: codes, health_symptoms_on: since ?? today, health_symptoms_at: at, gp_cleared_on: null }
+}
+/** What "My GP says I'm fine to train" writes: never a day before the tick it answers (he may have flown west since). */
+export function clearancePatch(today: string, before: Asked): GpFields {
+  const on = before?.health_symptoms_on
+  return { gp_cleared_on: isDate(on) && on.slice(0, 10) > today ? on.slice(0, 10) : today }
+}
+/** Taking a clearance back: the same signs, waiting since the same day, answered now. */
+export const clearanceUndoPatch = (p: GpFields, at: string): Required<GpFields> =>
+  ({ health_symptoms: p.health_symptoms ?? null, health_symptoms_on: p.health_symptoms_on ?? null, health_symptoms_at: at, gp_cleared_on: null })
+
+/** Held for three weeks or more, or since setup: training starts again from week 1 rather than part-way up the plan (CSCS). */
+export const LONG_HOLD_DAYS = 21
+export function heldLong(p: GpFields, clearedOn: string, signedUpOn: string | null | undefined): boolean {
+  const on = p.health_symptoms_on?.slice(0, 10)
+  if (!on) return true
+  if (signedUpOn && on <= signedUpOn) return true
+  return Date.parse(`${clearedOn.slice(0, 10)}T12:00:00Z`) - Date.parse(`${on}T12:00:00Z`) >= LONG_HOLD_DAYS * 86_400_000
+}
+
+/**
+ * One of the three signs in his own typed words, on the health screen: the approved message is shown at once and nothing is recorded
+ * (his taps are the answer). "No chest pain" names one only to say he has not got it.
+ */
+const SIGN = String.raw`(?:chest (?:pains?|tight\w*|pressure|hurts?|aches?)|(?:pains?|tight\w*|pressure) (?:in|across) (?:my |the )?chest|tight chest|dizz\w*|light-?headed\w*|faint\w*|pass(?:ed|ing)? out|black(?:ed|ing)? out|out of breath|short(?:ness)? of breath|breathless\w*|can'?t (?:breathe|catch my breath)|hard to breathe)`
+const DENIED = new RegExp(String.raw`\b(?:no|never|without|not|don'?t|haven'?t)\b(?: (?:get|got|have|had|had any|any|ever|really|been|feel|felt|get any|have any))*(?: any)? ${SIGN}(?:(?:,| or| and| nor) (?:any |no )?${SIGN})*`, 'gi')
+export function namesASign(typed: string): boolean {
+  return new RegExp(SIGN, 'i').test(typed.replace(/[\u2018\u2019]/g, "'").replace(DENIED, ' '))
+}
 
 /** One tap on the card: "None of these" and the symptoms never stand together. */
 export function toggleSymptom(picked: readonly string[], value: string): string[] {
@@ -90,9 +140,10 @@ export function symptomsInWords(p: Asked): string {
   if (s === 'not_asked') return 'Not answered'
   if (s === 'not_known') return "Couldn't check"
   if (s === 'clear') return 'None of these'
-  const names = SYMPTOM_OPTIONS.filter(o => p?.health_symptoms?.includes(o.value)).map(o => o.label)
-  return names.join(' · ') || 'Answered'
+  return signNames(p).join(' · ') || 'Answered'
 }
+/** The signs he ticked, in the chips' own words. */
+export const signNames = (p: Asked): string[] => SYMPTOM_OPTIONS.filter(o => p?.health_symptoms?.includes(o.value)).map(o => o.label)
 export const currentTrainingInWords = (v: unknown): string => CURRENT_TRAINING_OPTIONS.find(o => o.value === v)?.label ?? 'Not answered'
 
 /** Not training at the moment: the first block starts with fewer sets and its hard cardio waits (exercise-plan.ts). */
@@ -108,8 +159,21 @@ export const GP_FIRST_MESSAGE = [
 ] as const
 /** AWAITING HIS SIGN-OFF (27 Dec 2026): proposed words, not approved. Nothing medical may be added beside them unasked. */
 export const GP_WORDS_AWAITING_SIGN_OFF = {
+  // Medical-adjacent: his to approve.
   clearTap: "My GP says I'm fine to train",
+  clearAsk: "\"My GP says I'm fine to train\": shall I note that, and offer your training plan?",
   notKnown: "I couldn't read your health answers, so it's easy walks until I can. Close the app and open it again in a moment.",
+  notSaved: "Your health answers couldn't be saved to your account yet. I've kept them on this phone, your plan follows them, and I'll save them when I can.",
+  // Not medical: new wording, listed for him with the rest.
+  notKept: "Your health answers couldn't be saved, to your account or on this phone. Your plan follows them while the app is open. Check your signal, then save them again on Profile, under Health check.",
+  clearYes: 'Yes, note it',
+  clearNo: 'Not yet',
+  clearedOn: (day: string) => `You said this on ${day}.`,
+  clearUndo: 'Undo, keep me on easy walks',
+  buildLine: "You're still on easy walks.",
+  buildTap: 'Build me a training plan',
+  trainingBack: (days: string) => `Training comes back on ${days}.`,
+  restartDetail: "You've been on easy walks, so I'll start you from week 1, with a first week to find your weights. Everything you have already logged stays exactly as it is.",
 } as const
 
 /** Why a card or a pick is refused: the approved sentence itself, or that the answer could not be read. Null when nothing is held. */
@@ -119,6 +183,15 @@ export function gpHoldSay(p: Asked): string | null {
 }
 /** Is this refusal the hold's own sentence? Said whole wherever it is shown, never reworded into "can't be picked". */
 export const isGpHoldSay = (said: string): boolean => said === GP_FIRST_MESSAGE[1] || said === GP_WORDS_AWAITING_SIGN_OFF.notKnown
-/** A walk by any ordinary name ("Walk", "dog walk", "Easy walking"), never a walk-run or a loaded one. */
+/**
+ * AN EASY WALK, BY A CLOSED LIST (the review of 27 Dec 2026: "Walk with sprints" and "Yoke walk" passed a list of words to leave
+ * out). The whole name must be one of these; anything else he types is not known to be an easy walk.
+ */
+const WALK_NAMES = new Set(['walk', 'walks', 'walking', 'a walk', 'easy walk', 'easy walking', 'gentle walk', 'short walk', 'long walk', 'slow walk', 'morning walk',
+  'lunchtime walk', 'afternoon walk', 'evening walk', 'daily walk', 'dog walk', 'dog walking', 'walk the dog', 'walking the dog', 'outdoor walk', 'park walk',
+  'treadmill walk', 'walk outside', 'walk outdoors', 'recovery walk', 'rest day walk'])
 export const isWalkName = (name: string | null | undefined): boolean =>
-  /\bwalk(?:s|ing)?\b/i.test(name ?? '') && !/run|jog|ruck|incline|hill|lunge|carry|farmer|weighted|interval/i.test(name ?? '')
+  WALK_NAMES.has((name ?? '').toLowerCase().replace(/[\u2018\u2019'.!]/g, '').replace(/[-\s]+/g, ' ').trim())
+/** ...at an easy effort: an effort he or the coach gave above 4 of 10 (cardio-effort.ts "Easy"), or as Steady or Hard, is not one. */
+export const isEasyWalk = (name: string | null | undefined, effort?: number | string | null): boolean =>
+  isWalkName(name) && (effort == null || effort === '' || effort === 'easy' || (typeof effort === 'number' && effort <= 4))

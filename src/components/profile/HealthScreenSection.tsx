@@ -11,7 +11,7 @@ const pill = (on: boolean) => ({ borderColor: on ? 'var(--primary)' : 'var(--bor
  * Setup's health screen on Profile (gp-hold.ts): the same question, saved when he taps Save. Somebody who set up before it was
  * asked sees "Not answered", and nothing about his plan changes unless he answers.
  */
-export function SymptomsSection({ profile, today, onSave }: { profile: UserProfile; today: string; onSave: (patch: HealthScreenPatch) => void }) {
+export function SymptomsSection({ profile, today, walksAhead, onSave }: { profile: UserProfile; today: string; walksAhead?: boolean; onSave: (patch: HealthScreenPatch) => void }) {
   const state = gpHoldState(profile)
   const saved = state === 'not_asked' || state === 'not_known' ? [] : profile.health_symptoms?.length ? [...profile.health_symptoms] : [NONE_OF_THESE]
   const [draft, setDraft] = useState<string[] | null>(null)
@@ -30,9 +30,9 @@ export function SymptomsSection({ profile, today, onSave }: { profile: UserProfi
         </div>
         {moved && picked.some(s => s !== NONE_OF_THESE) && <GpFirstMessage />}
         {moved && picked.length > 0 && (
-          <Button className="min-h-11 w-full" data-testid="hs-save" onClick={() => { onSave(symptomPatch(picked, today)); setDraft(null) }}>Save</Button>
+          <Button className="min-h-11 w-full" data-testid="hs-save" onClick={() => { onSave(symptomPatch(picked, today, new Date().toISOString(), profile)); setDraft(null) }}>Save</Button>
         )}
-        {!moved && <GpHoldCard profile={profile} profileId={profile.id} />}
+        {!moved && <GpHoldCard profile={profile} profileId={profile.id} walksAhead={walksAhead} onHealthCheck />}
       </div>
     </div>
   )
@@ -47,7 +47,7 @@ export function TrainingNowSection({ profile, onSave }: { profile: UserProfile; 
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="How often are you training right now?">
           {CURRENT_TRAINING_OPTIONS.map(o => (
             <button key={o.value} type="button" role="radio" aria-checked={profile.current_training === o.value} data-training={o.value} className="min-h-11 rounded-full border px-3 text-[0.8125rem]" style={pill(profile.current_training === o.value)}
-              onClick={() => { if (profile.current_training !== o.value) onSave({ current_training: o.value as CurrentTraining }) }}>{o.label}</button>
+              onClick={() => { if (profile.current_training !== o.value) onSave({ current_training: o.value as CurrentTraining, current_training_at: new Date().toISOString() }) }}>{o.label}</button>
           ))}
         </div>
       </div>

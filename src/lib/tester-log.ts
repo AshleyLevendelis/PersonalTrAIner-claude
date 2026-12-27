@@ -242,7 +242,7 @@ function installTesterLog(): void {
         if (!(n instanceof Element)) continue
         const alerts = n.matches('[role="alert"], [role="status"]') ? [n] : [...n.querySelectorAll('[role="alert"], [role="status"]')]
         for (const a of alerts) {
-          if (seen.has(a)) continue
+          if (seen.has(a) || a.closest('[data-no-log]')) continue
           seen.add(a)
           const text = clip(a.textContent, TEXT_MAX)
           if (text && FAILED_WORDS.test(text)) recordTesterEvent('failed_save', { message: text, via: 'screen' })

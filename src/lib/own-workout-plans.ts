@@ -12,7 +12,8 @@
  * STARTING ONE is step 1's workout, pre-filled: each exercise's sets with its reps and weight in the boxes and his rest;
  * nothing is saved until he ticks a set, exactly as an empty workout.
  */
-import { gpHoldSay, isWalkName } from './gp-hold'
+import { gpHoldSay, isEasyWalk } from './gp-hold'
+import { waitsForGpById } from './gp-hold-now'
 import { supabase } from './supabase'
 import { getExerciseId, getExerciseEntry } from './exercise-db'
 import { plannedWeightCeiling, plannedWeightStop } from './weight-ceiling'
@@ -143,14 +144,17 @@ export function planSummary(p: Pick<OwnPlan, 'items'>): string {
   return parts.length > 0 ? parts.join(' · ') : 'Empty'
 }
 
+/** Nothing in it but easy walks: what may be put on a day, and started, while he waits for a GP. */
+export const planIsWalking = (p: Pick<OwnPlan, 'items' | 'circuit'>): boolean => !p.circuit && p.items.length > 0 && p.items.every(i => i.kind === 'cardio' && isEasyWalk(i.activity))
+
 /** Why it cannot be saved yet, or null. A name and one thing in it; nothing else is required of him. */
 /**
  * A SAVED WORKOUT, STARTED OR PUT ON A DAY (the lead's re-review, SHOULD D): the plan's stops are asked again ON THAT DAY,
  * because a move or a weight that was fine when it was saved may not be on the day it is done (an injury since, the
  * from-28-weeks list). The day's date, not today's. A PAST day is never asked: logging work done is a record, not a plan.
  */
-export function planStopsOn(p: Pick<OwnPlan, 'name' | 'items'>, profile: UserProfile, exclusions: readonly string[], date: string): string | null {
-  if (!p.items.every(i => i.kind === 'cardio' && isWalkName(i.activity))) {
+export function planStopsOn(p: Pick<OwnPlan, 'name' | 'items' | 'circuit'>, profile: UserProfile, exclusions: readonly string[], date: string): string | null {
+  if (!planIsWalking(p)) {
     const waiting = gpHoldSay(profile)
     if (waiting) return waiting
   }
@@ -214,6 +218,8 @@ export function deleteOwnPlan(profileId: string, id: string, nowIso: string): vo
 export function setPlanOnDate(profileId: string, id: string, date: string, on: boolean, nowIso: string): void {
   const found = readLocal(profileId).find(p => p.id === id)
   if (!found) return
+  // WAITING FOR A GP (gp-hold.ts): nothing but easy walks goes on a day. Taking one off is always allowed.
+  if (on && !planIsWalking(found) && waitsForGpById(profileId)) return
   const dates = on ? [...new Set([...found.onDates, date])].sort() : found.onDates.filter(d => d !== date)
   saveOwnPlan(profileId, { ...found, onDates: dates }, nowIso)
 }

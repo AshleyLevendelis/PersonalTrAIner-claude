@@ -49,7 +49,7 @@ export function OwnCircuitBlock({ profileId, view, live, weekNumber, onLeave, on
   const start = () => {
     if (mine) { timers.setRoundFullScreen(true); goToTimer(); return }
     if (other) { if (roundLive) timers.setRoundFullScreen(true); else timers.requestScreenOpen(); goToTimer(); return }
-    timers.startRound(ownCircuitConfig(view, leadIn))
+    timers.startRound(ownCircuitConfig(view, leadIn), 'plan')
     timers.setRoundFullScreen(true)
     goToTimer()
   }

@@ -1598,8 +1598,9 @@ export function assembleProfile(data: OnboardingSlotValues): UserProfile {
     injuries: data.injuries.filter(c => !isHealthCondition(c)),
     health_conditions: data.injuries.filter(isHealthCondition),
     // The health screen (gp-hold.ts). Not answered stays absent, never "none".
-    ...(data.healthSymptoms?.length ? symptomPatch(data.healthSymptoms, todayLocal()) : {}),
+    ...(data.healthSymptoms?.length ? symptomPatch(data.healthSymptoms, todayLocal(), new Date().toISOString()) : {}),
     current_training: data.currentTraining ?? undefined,
+    ...(data.currentTraining ? { current_training_at: new Date().toISOString() } : {}),
     display_name: data.displayName.trim(),
     // WHAT THEY SAID ABOUT THEIR KIT, if they volunteered it (the kitList
     // slot). Attached the one way a kit reaches a profile, so the FIRST plan

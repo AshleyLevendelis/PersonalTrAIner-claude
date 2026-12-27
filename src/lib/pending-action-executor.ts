@@ -12,7 +12,7 @@
 // guard against double-execution, that's the claim's job.
 // ---------------------------------------------------------------------------
 
-import { gpHoldSay, isWalkName } from './gp-hold'
+import { gpHoldSay, isEasyWalk } from './gp-hold'
 import { lighterTypesDay } from './training-format'
 import { isWorkoutType } from './enjoyed-training'
 import { plansWithinHardDayBudget } from './hard-days'
@@ -1657,7 +1657,7 @@ export async function executeSessionKindToday(
   const { confirmSessionKindToday } = await import('./session-kind')
   // A REST DAY HAS NO ROW: the empty one the card was built on (fix 8 (5)), so the confirm compares like with like.
   const withRow = mesocycle.map(w => w.week_number !== payload.weekNumber || w.days.some(d => d.day === payload.dayName) || !payload.offer.week.days.some(d => d.day === payload.dayName) ? w : { ...w, days: [...w.days, emptyRestRow(payload.dayName)] })
-  const done = confirmSessionKindToday(withRow, payload.offer)
+  const done = confirmSessionKindToday(withRow, payload.offer, profile)
   if (!done.ok) return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'session_kind', error: done.refusal }] } }
   // THE RECEIPT SAYS WHICH (fix 8): an added block is on top of the session, not in place of it.
   const n = payload.offer.session.length, what = payload.offer.steady && n === 0 ? payload.offer.steady.activity.toLowerCase() : `${n} exercises`
@@ -1763,7 +1763,7 @@ export async function executeCardioSession(
   const all = [payload, ...(payload.also ?? []).map(a => ({ ...payload, ...a, also: undefined }))]
   // WAITING FOR A GP (gp-hold.ts): an easy walk goes on, nothing else does.
   const waiting = gpHoldSay(profile)
-  if (waiting && !all.every(a => isWalkName(a.activity) && (a.targetRpe ?? 3) <= 3)) return { mesocycle, preImage, receipt: { landed, failed: [{ op: 'add', error: waiting }] } }
+  if (waiting && !all.every(a => isEasyWalk(a.activity, a.targetRpe))) return { mesocycle, preImage, receipt: { landed, failed: [{ op: 'add', error: waiting }] } }
   // THE SAME ANSWER THE SAVER USES, asked rather than re-derived (test:silent-writes §6).
   const touched = new Set(weeksTouchedByScope(mesocycle, payload.weekNumber, payload.scope).map(w => w.week_number))
   let next = mesocycle

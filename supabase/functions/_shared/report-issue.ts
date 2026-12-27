@@ -86,7 +86,7 @@ export function escapeMarkdown(text: string): string {
 }
 
 /** A tap label from a health, weight, injury or pregnancy control, for events recorded before the private marker. */
-const PRIVATE_TAP = /pregnan|due date|midwife|injur|health|condition|blood pressure|diabet|asthma|heart|allerg|weigh|\bkg\b|\blbs?\b|height|body ?fat|period|cycle|medic/i
+const PRIVATE_TAP = /pregnan|due date|midwife|injur|health|condition|blood pressure|diabet|asthma|heart|allerg|chest|tightness|dizz|faint|breath|\bgps?\b|training right now|not at the moment|(?:once or twice|three times or more)|weigh|\bkg\b|\blbs?\b|height|body ?fat|period|cycle|medic/i
 
 /** An error's first sentence, with any JSON payload left behind. */
 export function errorGist(message: string): string {

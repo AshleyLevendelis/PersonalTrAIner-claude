@@ -66,7 +66,7 @@ export function RoundTimerSheet({ todaysConfig, live, selected, todaysSessionNam
   const start = () => {
     // THE COUNTDOWN SHE CHOSE, written onto the run the way startRound always
     // stored it (0 is honoured: `?? 10` only fills a missing value).
-    timers.startRound({ ...config, leadInSeconds: prefs.countdownSeconds })
+    timers.startRound({ ...config, leadInSeconds: prefs.countdownSeconds }, 'his')
     if (prefs.openFullScreenOnStart) timers.setRoundFullScreen(true)
   }
 

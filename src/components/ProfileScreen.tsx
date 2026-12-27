@@ -11,8 +11,8 @@
 // ---------------------------------------------------------------------------
 
 import { SymptomsSection, TrainingNowSection } from '@/components/profile/HealthScreenSection'
-import { symptomsInWords, currentTrainingInWords, waitsForGp } from '@/lib/gp-hold'
-import { saveHealthScreen, keepHealthScreen, HEALTH_SCREEN_NOT_SAVED, type HealthScreenPatch } from '@/lib/gp-hold-store'
+import { gpHoldState, SYMPTOMS_NOT_READ, symptomsInWords, currentTrainingInWords, waitsForGp, withHealthAnswers } from '@/lib/gp-hold'
+import { healthSaveSay, saveHealthScreen, keepHealthScreen, type HealthScreenPatch } from '@/lib/gp-hold-store'
 import { PlanUpdateLine } from '@/components/exercise/PlanUpdateLine'
 import type { PlanUpdateController } from '@/lib/plan-version'
 import { WATER_UNITS, WATER_UNIT_LABEL, quickWaterChips } from '@/lib/water-units'
@@ -180,6 +180,8 @@ interface ProfileScreenProps {
    * same trial and card as the Exercise line and the coach (one controller, App's). Absent: no plan to update.
    */
   planUpdate?: PlanUpdateController | null
+  /** Walks he was given while waiting for a GP are still ahead (gp-walks.ts): Health check goes on offering the training plan. */
+  gpWalksAhead?: boolean
   /** Temporary changes to the plan running now — listed under Injuries with "End now" (M25). */
   activeAdaptations?: PlanAdaptationRow[]
   endingAdaptationId?: string | null
@@ -345,7 +347,8 @@ function ProfileGroup({ label, children }: { label: string; children: React.Reac
   )
 }
 
-function SheetRow({ label, value, onOpen }: { label: string; value: string; onOpen: () => void }) {
+/** `health`: the row says a health answer, so it is private wherever its sheet is. */
+function SheetRow({ label, value, onOpen, health = false }: { label: string; value: string; onOpen: () => void; health?: boolean }) {
   return (
     <button
       type="button"
@@ -353,6 +356,8 @@ function SheetRow({ label, value, onOpen }: { label: string; value: string; onOp
       className="flex min-h-[50px] w-full items-center gap-3 text-left [&:not(:first-child)]:border-t"
       style={{ borderColor: 'color-mix(in srgb, var(--foreground) 7%, transparent)' }}
       data-profile-row={label}
+      data-tester-private={health ? '' : undefined}
+      data-no-log={health ? '' : undefined}
     >
       <span className="shrink-0 text-[0.875rem]">{label}</span>
       {/* TWO LINES, NOT ONE (4 Dec 2026): "Injuries & health" is a longer label, and a running ease-off ("Easing off
@@ -374,8 +379,11 @@ type ProfileSheet =
   | 'tone' | 'remembers' | 'appearance' | 'reminders' | 'account' | 'health' | 'testing'
   | 'activity' | 'numbers' | 'pause' | 'heart' | 'watchdata' | 'watch' | 'phoneapp' | 'zones'
 
+/** Sheets holding a health answer: left out of a tester's log altogether as well as a report's picture and issue (test:gp-hold
+ *  derives which they are from what each sheet draws). */
+const HEALTH_SHEETS = new Set<string>(['injuries', 'healthCheck', 'trainingNow', 'allergies'])
 /** Sheets whose contents a tester's report never shows: body, health, allergies, memories, the account. */
-const PRIVATE_SHEETS = new Set<string>(['body', 'goal', 'injuries', 'allergies', 'remembers', 'account'])
+const PRIVATE_SHEETS = new Set<string>(['body', 'goal', 'remembers', 'account', ...HEALTH_SHEETS])
 
 const SHEET_TITLE: Record<ProfileSheet, string> = {
   body: 'Height & weight', goal: 'Goal', injuries: 'Injuries & health', healthCheck: 'Health check', trainingNow: 'Training now',
@@ -712,7 +720,7 @@ function factEffect(fact: UserFactRow): string {
   return APPLIES_AT_NEXT_REBUILD
 }
 
-export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestWeightKg, onProfileChanged, onPlanInvalidated, activeAdaptations, endingAdaptationId, onEndAdaptation, onCeilingsCorrected, onMemoryChanged, initialSection, revealSpeed, onRevealSpeedChange, onNewPlan, onReplayTour, onPlanPause, exercisePlan, planBan, backLabel = 'Back', calorieTarget, kit, myMeals, onEquipmentChoiceChanged }: ProfileScreenProps) {
+export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenChange, profile, latestWeightKg, onProfileChanged, onPlanInvalidated, activeAdaptations, endingAdaptationId, onEndAdaptation, onCeilingsCorrected, onMemoryChanged, initialSection, revealSpeed, onRevealSpeedChange, onNewPlan, onReplayTour, onPlanPause, exercisePlan, planBan, backLabel = 'Back', calorieTarget, kit, myMeals, onEquipmentChoiceChanged }: ProfileScreenProps) {
   const [pauseBusy, setPauseBusy] = useState(false)
   const [pauseNote, setPauseNote] = useState<string | null>(null)
   // Read once on mount: the store is the owner, this is the control's echo of
@@ -1279,15 +1287,20 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
   const saveHealthAnswers = (patch: HealthScreenPatch) => {
     if (!profileId) return
     const before = profile, invalidation = detectPlanInvalidation(before, patch)
-    const holds = waitsForGp({ ...before, ...patch }) && 'health_symptoms' in patch
+    const holds = waitsForGp(withHealthAnswers(before, patch)) && 'health_symptoms' in patch
+    const landed = (how: 'saved' | 'kept' | 'open_only', now: HealthScreenPatch | null) => {
+      const say = healthSaveSay(how)
+      if (say) setSaveError(say)
+      // Another phone's newer answer stands instead of this one: it is what is shown, and nothing is offered on this one's account.
+      if (now) onProfileChanged(now)
+      if (invalidation && (!now || waitsForGp(now) === !!invalidation.gpHold)) onPlanInvalidated?.(invalidation)
+    }
     onProfileChanged(patch)
-    saveHealthScreen(profileId, patch).then(how => {
-      if (how === 'kept') setSaveError(HEALTH_SCREEN_NOT_SAVED)
-      if (invalidation) onPlanInvalidated?.(invalidation)
-    }).catch(err => {
+    saveHealthScreen(profileId, patch, before).then(done => landed(done.how, done.now)).catch(err => {
       console.error('Saving the health answers failed', err)
-      if (holds) { keepHealthScreen(profileId, patch); setSaveError(HEALTH_SCREEN_NOT_SAVED); if (invalidation) onPlanInvalidated?.(invalidation); return }
-      onProfileChanged(Object.fromEntries(Object.keys(patch).map(k => [k, before[k as keyof UserProfile]])) as Partial<UserProfile>)
+      if (holds) { landed(keepHealthScreen(profileId, patch, before) ? 'kept' : 'open_only', null); return }
+      // Back as it was, an answer that could not be read included: never turned into "not asked".
+      onProfileChanged({ ...Object.fromEntries(Object.keys(patch).map(k => [k, before[k as keyof UserProfile]])), ...(gpHoldState(before) === 'not_known' ? { [SYMPTOMS_NOT_READ]: true } : {}) } as Partial<UserProfile>)
       setSaveError("Couldn't save that change — it's been reverted. Check your connection and try again.")
     })
   }
@@ -1717,7 +1730,7 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
         )}
         </div>
       )
-      case 'healthCheck': return <SymptomsSection profile={profile} today={getLocalDateString(getAppNow(profileId))} onSave={saveHealthAnswers} />
+      case 'healthCheck': return <SymptomsSection profile={profile} today={getLocalDateString(getAppNow(profileId))} walksAhead={gpWalksAhead} onSave={saveHealthAnswers} />
       case 'trainingNow': return <TrainingNowSection profile={profile} onSave={saveHealthAnswers} />
       case 'injuries': return (
         <>
@@ -2508,6 +2521,7 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
             // allergies, memories and the account are left out of a report's picture and its taps read generically;
             // the account sheet takes no picture at all (TesterReport's captureScreen, tester-log's tap).
             data-tester-private={PRIVATE_SHEETS.has(sheet) ? '' : undefined}
+            data-no-log={HEALTH_SHEETS.has(sheet) ? '' : undefined}
             data-tester-no-picture={sheet === 'account' ? '' : undefined}
           >
             <h2 className="text-[1.375rem] font-bold tracking-[-.02em]">{SHEET_TITLE[sheet]}</h2>
@@ -2558,9 +2572,9 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
               <SheetRow label="Height & weight" value={[profile.height_cm ? `${profile.height_cm} cm` : null, nowKg != null ? `${nowKg} kg` : null].filter(Boolean).join(' · ') || 'Not set'} onOpen={() => setSheet('body')} />
               <SheetRow label="Goal" value={[GOAL_OPTIONS.find(o => o.value === profile.fitness_goal)?.label, goalKg != null ? `${goalKg} kg` : null].filter(Boolean).join(' → ') || 'Not set'} onOpen={() => setSheet('goal')} />
               <SheetRow label="Daily activity" value={[ACTIVITY_OPTIONS.find(o => o.value === profile.activity_level)?.label, `${(profile.daily_step_target ?? derivedStepsTargetFor(profile.activity_level)).toLocaleString()} steps`].filter(Boolean).join(' · ')} onOpen={() => setSheet('activity')} />
-              <SheetRow label="Injuries & health" value={listOrNone([...activeChangeLines(activeAdaptations ?? [], 'injury', getAppNow(profileId)), ...injuryCodes.map(code => INJURY_OPTIONS.find(o => o.value === code)?.label ?? code), ...unrecognisedInjuries, ...HEALTH_CONDITION_OPTIONS.filter(o => healthConditionsOf(profile).includes(o.value)).map(o => o.label)], 'None')} onOpen={() => setSheet('injuries')} />
-              <SheetRow label="Health check" value={symptomsInWords(profile)} onOpen={() => setSheet('healthCheck')} />
-              <SheetRow label="Training now" value={currentTrainingInWords(profile.current_training)} onOpen={() => setSheet('trainingNow')} />
+              <SheetRow health label="Injuries & health" value={listOrNone([...activeChangeLines(activeAdaptations ?? [], 'injury', getAppNow(profileId)), ...injuryCodes.map(code => INJURY_OPTIONS.find(o => o.value === code)?.label ?? code), ...unrecognisedInjuries, ...HEALTH_CONDITION_OPTIONS.filter(o => healthConditionsOf(profile).includes(o.value)).map(o => o.label)], 'None')} onOpen={() => setSheet('injuries')} />
+              <SheetRow health label="Health check" value={symptomsInWords(profile)} onOpen={() => setSheet('healthCheck')} />
+              <SheetRow health label="Training now" value={currentTrainingInWords(profile.current_training)} onOpen={() => setSheet('trainingNow')} />
             </ProfileGroup>
 
             <ProfileGroup label="Training">
@@ -2587,7 +2601,7 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
 
             <ProfileGroup label="Food">
               {/* ABOVE Diet (his ruling 15 Nov 2026, "Allergy card, peanuts split"): an allergy is its own record. */}
-              <SheetRow label="Allergies" value={listOrNone(allergiesOf(profile).map(allergyLine), 'None recorded')} onOpen={() => setSheet('allergies')} />
+              <SheetRow health label="Allergies" value={listOrNone(allergiesOf(profile).map(allergyLine), 'None recorded')} onOpen={() => setSheet('allergies')} />
               <SheetRow label="Diet" value={listOrNone((profile.dietary_preferences ?? []).map(v => DIETARY_OPTIONS.find(o => o.value === v)?.label ?? v), 'No restrictions')} onOpen={() => setSheet('diet')} />
               <SheetRow label="Foods you like" value={listOrNone(foodLikeValues, 'None yet')} onOpen={() => setSheet('likes')} />
               <SheetRow label="Foods to avoid" value={listOrNone(hardFoodDislikeValues, 'None')} onOpen={() => setSheet('avoid')} />

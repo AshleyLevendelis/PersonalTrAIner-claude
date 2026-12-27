@@ -21,7 +21,8 @@
 // remember doing, which is the same rule the coach's injury rebuild follows.
 // ---------------------------------------------------------------------------
 
-import { startsLower, waitsForGp, type GpFields } from './gp-hold'
+import { getLocalDateString } from './dev-clock'
+import { GP_WORDS_AWAITING_SIGN_OFF, heldLong, startsLower, waitsForGp, type GpFields } from './gp-hold'
 import { isStartingOut } from './starting-out'
 import { enjoyedTrainingOf } from './enjoyed-training'
 import { enjoyedTrainingOfferTitle, enjoyedTrainingOfferDetail } from './coach-voice'
@@ -167,8 +168,8 @@ export function detectPlanInvalidation(
   // THE HEALTH SCREEN (gp-hold.ts). Ticking holds the plan at once; clearing offers the plan his other answers earn.
   if ('health_symptoms' in patch || 'gp_cleared_on' in patch) {
     const held = waitsForGp({ ...before, ...patch }), was = waitsForGp(before)
-    if (held) return { field: 'health_symptoms', title: '', detail: '', gpHold: { health_symptoms: patch.health_symptoms ?? before.health_symptoms, health_symptoms_on: patch.health_symptoms_on ?? null, gp_cleared_on: null } }
-    if (was) return gpClearedOffer({ ...before, ...patch })
+    if (held) return { field: 'health_symptoms', title: '', detail: '', gpHold: { health_symptoms: patch.health_symptoms ?? before.health_symptoms, health_symptoms_on: patch.health_symptoms_on ?? before.health_symptoms_on ?? null, health_symptoms_at: patch.health_symptoms_at ?? before.health_symptoms_at ?? null, gp_cleared_on: null } }
+    if (was) return gpClearedOffer({ ...before, ...patch }, heldLong(before, patch.gp_cleared_on ?? patch.health_symptoms_on ?? '', before.created_at ? getLocalDateString(new Date(before.created_at)) : null))
   }
   if ('current_training' in patch && startsLower(before) !== startsLower(patch)) {
     const lower = startsLower(patch)
@@ -477,13 +478,18 @@ export function detectPlanInvalidation(
 /**
  * THE OFFER ONCE HIS GP IS HAPPY, or the tick comes off. In the words of "easing in to training" (start_preference), and
  * nothing is rebuilt until he says yes. His other answers may still earn the easing-in plan, and then it says so.
+ *
+ * `long` (held since setup, or three weeks or more; heldLong): START AGAIN FROM WEEK 1, by the road the postnatal restart takes
+ * (CSCS, the lead, 27 Dec 2026). In place it began part-way up the plan: week 9's first session was triples at Maximal Strength
+ * for somebody who had only walked. A shorter wait goes on from this week, eased by the ordinary return-after-a-break rules.
  */
-export function gpClearedOffer(after: UserProfile): PlanInvalidation {
+export function gpClearedOffer(after: UserProfile, long: boolean): PlanInvalidation {
   const walks = isStartingOut(after)
   return {
     field: 'health_symptoms',
     title: walks ? 'Build your easing-in plan?' : 'Build you a training plan?',
-    detail: (walks ? 'Your current plan is easy walks only. I can rebuild it from this week onwards as the easing-in one your other answers fit: walks, with short home sessions joining in later. '
+    ...(long ? { restart: true } : {}),
+    detail: long && !walks ? GP_WORDS_AWAITING_SIGN_OFF.restartDetail : (walks ? 'Your current plan is easy walks only. I can rebuild it from this week onwards as the easing-in one your other answers fit: walks, with short home sessions joining in later. '
       : 'Your current plan is easy walks. I can build you the training plan your other answers fit, from this week onwards. ')
       + 'Everything you have already logged stays exactly as it is.',
   }

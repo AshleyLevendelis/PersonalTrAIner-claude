@@ -1,5 +1,7 @@
 import { screenStopWords } from '@/lib/exercise-add-candidates'
 import { ownWorkoutHardStop } from '@/lib/designer-stops'
+import { gpHoldSay } from '@/lib/gp-hold'
+import { gpHoldSayById } from '@/lib/gp-hold-now'
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBackCloses } from '@/lib/back-closes'
@@ -28,7 +30,7 @@ import { OwnCircuitBlock } from './OwnCircuitBlock'
 import {
   type OwnWorkout, type OwnLift, type OwnCardio, type OwnItem,
   saveOwnWorkout, removeOwnWorkout, loadOwnWorkouts, subscribeOwnWorkouts, ownWorkoutsOn, newOwnLift, withAnotherSet, newOwnCardio, setIsSavable,
-  readWeight, readReps, ownSetUnit, hasAnythingSaved, ownWorkoutSummary, stepOwnRest, restWords, ownRestKey,
+  isWalkingOnly, readWeight, readReps, ownSetUnit, hasAnythingSaved, ownWorkoutSummary, stepOwnRest, restWords, ownRestKey,
 } from '@/lib/own-workout'
 
 /**
@@ -68,6 +70,8 @@ export default function OwnWorkoutSheet({
   useEffect(() => subscribeCircuitScores(() => setScoresAt(n => n + 1)), [])
   const circuitScore = useMemo(() => (circuit ? ownCircuitScore(circuitScores(profileId), circuit) : null), [circuit, profileId, scoresAt])
   const savedAnything = hasAnythingSaved(w) || !!circuitScore
+  // WAITING FOR A GP (gp-hold.ts): a live workout is never open here, whoever opened it; a finished one is his record to read.
+  const waiting = live && w.date >= getLocalDateString(getAppNow(profileId)) && !isWalkingOnly(w) ? (profile ? gpHoldSay(profile) : gpHoldSayById(profileId)) : null
   // THE SET NUMBERS ALREADY USED ON THAT DATE, by exercise: today from the session's own logs, a past day read once.
   const [pastTaken, setPastTaken] = useState<Map<string, number[]> | null>(null)
   useEffect(() => {
@@ -222,6 +226,20 @@ export default function OwnWorkoutSheet({
   const addCardio = () => {
     update({ ...latest(), items: [...latest().items, newOwnCardio()] })
     setPicking(null)
+  }
+
+  if (waiting) {
+    // What he did before he ticked a sign is his record: read here, with nothing left to do and nothing to add.
+    const did = w.items.flatMap(i => i.kind === 'lift' ? (i.sets.some(x => x.done) ? [`${i.name} · ${i.sets.filter(x => x.done).map(x => `${x.weight ? `${x.weight} kg × ` : ''}${x.reps}`).join(', ')}`] : [])
+      : i.done ? [`${i.activity} · ${i.minutes} min`] : [])
+    return (
+      <Shell onClose={onClose} dayLabel={dayLabel} live={false} name={w.name} profileId={profileId}>
+        <h2 className="mt-2 text-[1.5rem] font-bold">{w.name || 'My workout'}</h2>
+        {did.length > 0 && <ul className="mt-3 space-y-1.5 text-[0.9375rem]" data-testid="own-held-record">{did.map(line => <li key={line}>{line}</li>)}</ul>}
+        <p className="mt-5 text-[0.9375rem]/[1.45]" role="status" data-testid="own-gp-hold">{waiting}</p>
+        <button type="button" className={`mt-6 ${PRIMARY_CTA_CLASS}`} style={PRIMARY_CTA_STYLE} onClick={onClose}>Close</button>
+      </Shell>
+    )
   }
 
   if (done) {

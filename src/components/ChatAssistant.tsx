@@ -276,6 +276,7 @@ import { pausedForDueDateOf } from '@/lib/plan-pause'
 import { cardioDaysContextLine, cardioDaysTurn, readCardioDaysChip } from '@/lib/cardio-days-advice'
 import { enjoyedTrainingContextLine } from '@/lib/jump-gates'
 import { recommendationsContextLine, refusalTurn } from '@/lib/refusal-turn'
+import { noteGpHold } from '@/lib/gp-hold-now'
 import { gpHoldSay, waitsForGp, GP_WORDS_AWAITING_SIGN_OFF } from '@/lib/gp-hold'
 import { requestGpClear, saysGpCleared } from '@/lib/gp-hold-store'
 import { gpGated } from '@/lib/offer-rules'
@@ -9603,7 +9604,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // "MY GP SAYS I'M FINE" (gp-hold.ts): said in the chat it clears nothing; the app offers the same tap.
       else if (waitsForGp(profile) && saysGpCleared(userText)) await offerFromApp('propose_gp_clear', {
         scopeKey: `${profile.id}:propose_gp_clear`, preconditions: {}, payload: {},
-        diff: { lead: `"${GP_WORDS_AWAITING_SIGN_OFF.clearTap}": shall I note that, and offer your training plan?`, rows: [], unchanged: [], rationale: userText, reversible: false },
+        diff: { lead: GP_WORDS_AWAITING_SIGN_OFF.clearAsk, rows: [], unchanged: [], rationale: userText, reversible: false },
       })
       // A CONDITION A DOCTOR SAID TO WATCH (his ruling 4 Dec 2026, "Offer it"): offered, never saved silently.
       else if (conditionsSaid(userText).some(c => !healthConditionsOf(profile).includes(c))) {
@@ -11945,6 +11946,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   // THE INTERVALS THE COACH SUGGESTED, STARTED IN ONE TAP (his request, 16 Nov 2026): the timer is set to the reply's
   // own numbers, its get-ready countdown is his, and it opens full screen on the Tools tab, the round timer's home. A
   // round already running is never restarted: the button then opens it.
+  noteGpHold(profile)
   const timers = useTimers()
   const intervalLeadIn = timers.timerPrefs.countdownSeconds
   // AND ANY TIMER (his request the same day: "a round timer, a normal lap timer, or just a stopwatch"). A stopwatch or
@@ -11965,7 +11967,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const startSuggestedTimer = (suggestion: TimerSuggestion) => {
     if (liveTimer) { openTimers(); return }
     if (suggestion.kind === 'round') {
-      timers.startRound({ ...suggestion.config, leadInSeconds: intervalLeadIn })
+      timers.startRound({ ...suggestion.config, leadInSeconds: intervalLeadIn }, 'plan')
       timers.setRoundFullScreen(true)
     } else if (suggestion.kind === 'countdown') {
       timers.startCountdown(suggestion.seconds * 1000)
@@ -11990,7 +11992,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     if (liveTimer) { openTimers(); return timerRunningLine(liveTimer) }
     if (req.kind === 'open') { openTimers(); return timerStartedLine(req) }
     if (req.kind === 'countdown') timers.startCountdown(req.seconds * 1000)
-    else if (req.kind === 'round') timers.startRound({ rounds: req.rounds, workSeconds: req.workSeconds, restSeconds: req.restSeconds, leadInSeconds: intervalLeadIn })
+    else if (req.kind === 'round') timers.startRound({ rounds: req.rounds, workSeconds: req.workSeconds, restSeconds: req.restSeconds, leadInSeconds: intervalLeadIn }, 'his')
     else timers.startClock(req.kind)
     timers.requestScreenOpen()
     window.location.hash = tabHash('tools')
@@ -12557,7 +12559,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                               {/* A DESIGNED CIRCUIT RUNS ON THE ROUND TIMER (workout-designer.md item 2): every station is a work and
                                   rest interval, his own get-ready countdown first, and the round is tagged with the workout's name
                                   and day, so its end logs it in one tap under that name (planned-rounds.ts). */}
-                              {msg.receipt?.kind === 'propose_own_workout' && msg.status !== 'failed' && msg.receipt.result?.circuit?.date === activeSession.date && msg.receipt.undoToken && (() => {
+                              {msg.receipt?.kind === 'propose_own_workout' && msg.status !== 'failed' && msg.receipt.result?.circuit?.date === activeSession.date && msg.receipt.undoToken && !waitsForGp(profile) && (() => {
                                 const cc = msg.receipt.result!.circuit!
                                 return (
                                   <button
@@ -12567,7 +12569,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                                       if (liveTimer) { openTimers(); return }
                                       // EACH FORMAT RUN HONESTLY (circuit scoring): an AMRAP counts down with a tally, an EMOM a minute a
                                       // station, a For Time counts up to its cap (circuitRoundConfig).
-                                      timers.startRound(circuitRoundConfig(cc, intervalLeadIn))
+                                      timers.startRound(circuitRoundConfig(cc, intervalLeadIn), 'plan')
                                       timers.setRoundFullScreen(true)
                                       window.location.hash = tabHash('tools')
                                     }}

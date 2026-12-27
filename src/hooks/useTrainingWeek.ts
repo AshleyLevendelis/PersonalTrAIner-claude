@@ -22,6 +22,8 @@ import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { planDaysForDate } from '@/lib/plan-week'
 import { swappedActivityLine } from '@/lib/cardio-lines'
 import { swapStanding } from '@/lib/own-day'
+import { isWalkName } from '@/lib/gp-hold'
+import { notedAsHeld } from '@/lib/gp-hold-now'
 import { subscribeOwnWorkouts } from '@/lib/own-workout'
 import type { CardioLog, ExerciseSetLog, MesocycleWeek, WorkoutDay } from '@/lib/types'
 
@@ -287,6 +289,17 @@ export function classifyDay(
   return dateStr < todayStr ? 'missed' : 'due'
 }
 
+/**
+ * WAITING FOR A GP (gp-hold.ts): today, and any day ahead, he had swapped for a workout of his own shows the walk instead. That
+ * workout cannot start, and Home led with its Start. Done already, it stays what he did. The row itself is not touched.
+ */
+function planSwapWhileHeld(day: WeeklyDashboardDay | undefined, profileId: string | undefined, today: string): WeeklyDashboardDay | undefined {
+  const swappedFor = day?.session?.swapped_for_activity
+  if (!day?.session || !swappedFor || day.date < today || isWalkName(swappedFor) || !notedAsHeld(profileId)) return day
+  const standing = swapStanding({ profileId, date: day.date, today, swappedFor, workingLogs: day.workingLogs, cardioLogs: day.cardioLogs })
+  return standing === 'done' ? day : { ...day, session: { ...day.session, swapped_for_activity: null } }
+}
+
 export interface BuildTrainingWeekInput {
   /** The Monday the window starts on. */
   monday: Date
@@ -327,7 +340,7 @@ export function buildTrainingWeekDays(input: BuildTrainingWeekInput): TrainingWe
     const dateStr = getLocalDateString(d)
     const dayName = WEEKDAY_NAMES[d.getDay()]
     const { week: planWeek, days: dayPlan } = planDaysForDate(dateStr, today, plan, mesocycle, planCreatedAt)
-    const dashboardDay = dashboard.find(dd => dd.date === dateStr)
+    const dashboardDay = planSwapWhileHeld(dashboard.find(dd => dd.date === dateStr), profileId, today)
     // Loading rule (§1.3): an un-logged training day must render 'due', never
     // 'missed', until the range read resolves — loading must not read as
     // failure. classifyDay already defaults an unmatched date to due/missed

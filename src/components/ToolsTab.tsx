@@ -406,7 +406,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
   const lastLine = lastRound ? lastRoundLine(lastRound) : null
   const startLastRound = () => {
     if (!lastRound) return
-    timers.startRound({ ...lastRound, leadInSeconds: prefs.countdownSeconds })
+    timers.startRound({ ...lastRound, leadInSeconds: prefs.countdownSeconds }, 'his')
     if (prefs.openFullScreenOnStart) timers.setRoundFullScreen(true)
   }
 

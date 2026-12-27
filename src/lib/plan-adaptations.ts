@@ -10,7 +10,7 @@
 // ---------------------------------------------------------------------------
 
 import { gpHoldState, waitsForGp } from './gp-hold'
-import { walksOnly } from './gp-walks'
+import { isHeldWeek, walksOnly } from './gp-walks'
 import { withinHardDayBudget } from './hard-days'
 import { latePregnancyHold, holdLatePregnancyWeeks, type LatePregnancyHold } from './late-pregnancy-hold'
 import { REBUILD_READ_FAILED } from './rebuild-guards'
@@ -952,8 +952,8 @@ export async function rebuildAgainstProfile(
       ...week,
       week_number: original.week_number,
       block_number: original.block_number,
-      label: original.label,
-      phase_label: original.phase_label,
+      // A week that was walks while he waited for a GP has no phase words of its own to keep (gp-walks.ts).
+      ...(isHeldWeek(original) ? {} : { label: original.label, phase_label: original.phase_label }),
     }
     const spliced = keepDays(original, restoreDisplacedSessions(original, identity, mayChange), mayChange)
     // THE WEEK'S HARD DAYS ON THE SPLICED WEEK (B5e, the lead's review F6): fresh days beside his kept ones can put the

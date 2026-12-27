@@ -39,6 +39,8 @@ import { addDays } from './session-move'
 import { tracksSteps } from './cardio-kinds'
 import { clearLiveSteps, liveStepsFor, startLiveSteps, stopLiveSteps } from './live-steps'
 import { watchCardioAt } from './watch-cardio-live'
+import { isWalkName } from './gp-hold'
+import { waitsForGpById } from './gp-hold-now'
 
 const ASKED_KEY = 'fitplan_activity_access_asked'
 /** A recording left running longer than this was forgotten, not walked: End says so. */
@@ -54,9 +56,11 @@ export { useRecording, type Recording }
  * Start. In the phone app the first Start asks the phone, once, for steps, distance, calories and heart rate (his tap
  * is the reason the sheet appears). A refusal records anyway: the walk is still timed and logged.
  */
-export async function startRecording(activity: string, now: Date = new Date()): Promise<Recording> {
+export async function startRecording(activity: string, now: Date, profileId: string | undefined): Promise<Recording | null> {
   const existing = read()
   if (existing) return existing
+  // WAITING FOR A GP (gp-hold.ts): only an easy walk is started.
+  if (!isWalkName(activity) && waitsForGpById(profileId)) return null
   const r: Recording = { activity, startedAt: now.toISOString() }
   write(r)
   if (isPhoneApp()) {
@@ -88,9 +92,9 @@ export function endRecording(now: Date = new Date()): Recording | null {
 }
 
 /** Back to recording, after an End tapped by mistake. */
-export function resumeRecording(): void {
+export function resumeRecording(profileId: string | undefined): void {
   const r = read()
-  if (r?.endedAt) {
+  if (r?.endedAt && (isWalkName(r.activity) || !waitsForGpById(profileId))) {
     write({ activity: r.activity, startedAt: r.startedAt })
     if (isPhoneApp() && tracksSteps(r.activity)) void startLiveSteps(r.startedAt)
   }

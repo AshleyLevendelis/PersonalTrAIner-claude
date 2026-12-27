@@ -3,9 +3,10 @@ import { WORKOUT_TYPE_WORDS } from '@/lib/coach-voice'
 import { LEVEL_NOT_READ } from '@/lib/training-level'
 import { INJURIES_NOT_READ } from '@/lib/injuries-known'
 import { HEALTH_NOT_READ } from '@/lib/health-conditions'
-import { waitsForGp, clearancePatch, gpHoldState, SYMPTOMS_NOT_READ } from '@/lib/gp-hold'
-import { planUnderGpHold, setsLoggedToday, walksOnly } from '@/lib/gp-walks'
-import { healthScreenFrom, saveHealthScreen, sendPendingHealthScreen, keepHealthScreen, setGpClearHandler, noteGpHold, HEALTH_SCREEN_COLUMNS, HEALTH_SCREEN_NOT_SAVED } from '@/lib/gp-hold-store'
+import { waitsForGp, withHealthAnswers, clearancePatch, clearanceUndoPatch, gpHoldState, heldLong, GP_WORDS_AWAITING_SIGN_OFF, SYMPTOMS_NOT_READ } from '@/lib/gp-hold'
+import { noteGpHold } from '@/lib/gp-hold-now'
+import { heldWalksAhead, heldWalksSince, planUnderGpHold, setsLoggedToday, walksOnly } from '@/lib/gp-walks'
+import { healthSaveSay, healthScreenFrom, saveHealthScreen, sendPendingHealthScreen, keepHealthScreen, setGpClearHandler, HEALTH_SCREEN_COLUMNS, type HealthScreenPatch } from '@/lib/gp-hold-store'
 import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen, forShownProfile, isShown } from '@/lib/rebuild-guards'
 import { startupStep } from '@/lib/startup-step'
 import { likeClash } from '@/lib/named-food-clash'
@@ -99,7 +100,7 @@ import { readBootSnapshot, saveBootSnapshot, clearBootSnapshot, type BootSnapsho
 import { clearKeptWeeks } from '@/lib/week-read-cache'
 import { ensureSignedIn, claimProfile, hasClaimedOnThisPhone, markClaimedOnThisPhone, shouldAskForEmail, findOwnedProfileId, describeSignInFailure, AUTH_LINK_AT_LOAD, reloadApp } from '@/lib/auth'
 import { SetNewPasswordScreen } from '@/components/SetNewPasswordScreen'
-import { rebuildFromCurrentWeek, rebuildKeepFor, detectPlanInvalidation, type PlanInvalidation } from '@/lib/plan-invalidation'
+import { rebuildFromCurrentWeek, rebuildKeepFor, detectPlanInvalidation, gpClearedOffer, type PlanInvalidation } from '@/lib/plan-invalidation'
 import { DUE_DATE_REBUILD_WORDS } from '@/lib/due-date-words'
 import { planShape } from '@/lib/plan-shape'
 import { updateProfileField, savePlanPause, markProfileActive, saveMealsElsewhere, saveCalorieAdjustment } from '@/lib/profile-store'
@@ -1492,8 +1493,10 @@ function App() {
       // has to send is laid over them, so a tick that has not reached the server still holds the plan.
       health_symptoms: healthScreen.health_symptoms ?? null,
       health_symptoms_on: healthScreen.health_symptoms_on ?? null,
+      health_symptoms_at: healthScreen.health_symptoms_at ?? null,
       gp_cleared_on: healthScreen.gp_cleared_on ?? null,
       current_training: healthScreen.current_training ?? null,
+      current_training_at: healthScreen.current_training_at ?? null,
       // The due date (pregnancy, 15 Nov 2026), absent before its migration: read as none.
       due_date: typeof profileRow.due_date === 'string' ? profileRow.due_date : null,
       // The allergy card (18 Nov 2026), absent before its migration: read as none.
@@ -1693,7 +1696,8 @@ function App() {
       restoredMesocycle = planUnderGpHold(restoredMesocycle, restoredProfile, { planCreatedAt: fullMesocycle?.createdAt ?? restoredProfile.created_at, today, loggedToday: setsLoggedToday(getLocalSetsForDate(ownedId, today).rows) })
       restoredExercises = walksOnly([{ week_number: 1, label: '', days: restoredExercises } as MesocycleWeek])[0].days
     }
-    void sendPendingHealthScreen(ownedId)
+    // Sent if it is still the newer answer; where another phone's is, that one stands here too.
+    void sendPendingHealthScreen(ownedId).then(now => { if (now) setProfile(prev => (prev && prev.id === ownedId ? withHealthAnswers(prev, now) : prev)) })
 
     // Living targets (M0): computed on read from the profile + the latest
     // weigh-in, never from the frozen fitness_profiles macro columns (still
@@ -2354,8 +2358,10 @@ function App() {
         // Setup's health screen (gp-hold.ts). Columns pending their migration: dropped on retry below, and then kept on the phone.
         health_symptoms: enrichedProfile.health_symptoms ?? null,
         health_symptoms_on: enrichedProfile.health_symptoms_on ?? null,
+        health_symptoms_at: enrichedProfile.health_symptoms_at ?? null,
         gp_cleared_on: null,
         current_training: enrichedProfile.current_training ?? null,
+        current_training_at: enrichedProfile.current_training_at ?? null,
         // The running goal (running.ts). Column pending its migration: dropped on retry below.
         running_goal: enrichedProfile.running_goal ?? null,
         // Cardio days a week (cardio-days.ts). Column pending its migration: dropped on retry below.
@@ -2442,8 +2448,11 @@ function App() {
 
     // A SYMPTOM THAT DID NOT SAVE STILL HOLDS THE PLAN, and he is told (gp-hold-store.ts).
     if (data && HEALTH_SCREEN_COLUMNS.some(c => droppedColumns.includes(c)) && (enrichedProfile.health_symptoms != null || enrichedProfile.current_training)) {
-      keepHealthScreen(data.id, { health_symptoms: enrichedProfile.health_symptoms ?? null, health_symptoms_on: enrichedProfile.health_symptoms_on ?? null, gp_cleared_on: null, current_training: enrichedProfile.current_training ?? null })
-      setUnsavedProfileWarning(HEALTH_SCREEN_NOT_SAVED)
+      const wrote = keepHealthScreen(data.id, {
+        ...(enrichedProfile.health_symptoms != null ? { health_symptoms: enrichedProfile.health_symptoms, health_symptoms_on: enrichedProfile.health_symptoms_on ?? null, health_symptoms_at: enrichedProfile.health_symptoms_at ?? null } : {}),
+        ...(enrichedProfile.current_training ? { current_training: enrichedProfile.current_training, current_training_at: enrichedProfile.current_training_at ?? null } : {}),
+      })
+      setUnsavedProfileWarning(healthSaveSay(wrote ? 'kept' : 'open_only'))
     }
 
     if (insertError) {
@@ -3534,30 +3543,68 @@ function App() {
     if (failed && failed !== REBUILD_SUPERSEDED) { setWriteError("You're on easy walks from now. The saved copy of your plan couldn't be updated just now, so I'll keep showing the walks."); return }
     bumpCoachData()
   }
-  /** "My GP says I'm fine to train", from any screen or the coach's card: saved, then the plan he has earned is OFFERED. */
-  const handleGpClear = async (): Promise<string | null> => {
-    if (!profile?.id || !waitsForGp(profile)) return null
-    const id = profile.id
-    const patch = clearancePatch(getLocalDateString(getAppNow(id)))
+  /**
+   * THE HEALTH ANSWERS, SAVED FROM ANYWHERE BUT PROFILE'S OWN SHEET: his answer stands here as the server settles it (another
+   * phone's newer one wins). `failed`: the sentence to say when it was refused. `now`: his profile with what stands.
+   */
+  const saveHealthAnswer = async (id: string, patch: HealthScreenPatch): Promise<{ failed: string | null; now: UserProfile | null }> => {
     try {
-      const how = await saveHealthScreen(id, patch)
-      if (how === 'kept' && stillShown(id)) setUnsavedProfileWarning(HEALTH_SCREEN_NOT_SAVED)
+      const done = await saveHealthScreen(id, patch, profile ?? {})
+      if (!stillShown(id) || !profile) return { failed: null, now: null }
+      const say = healthSaveSay(done.how)
+      if (say) setUnsavedProfileWarning(say)
+      setProfile(prev => (prev && prev.id === id ? withHealthAnswers(prev, done.now ?? patch) : prev))
+      return { failed: null, now: withHealthAnswers(profile, done.now ?? patch) }
     } catch (err) {
-      console.error('Saving the GP clearance failed:', err)
-      return `${couldNot('save that just now')} Nothing has changed.`
+      console.error('Saving a health answer failed:', err)
+      return { failed: `${couldNot('save that just now')} Nothing has changed.`, now: null }
     }
-    if (!stillShown(id)) return null
-    const offer = detectPlanInvalidation(profile, patch)
-    setProfile(prev => (prev && prev.id === id ? { ...prev, ...patch } : prev))
-    if (offer) setPlanInvalidation(offer)
+  }
+  /** The training his other answers earn, offered: from week 1 after a long wait, else from this week. */
+  const gpOffer = (p: UserProfile): PlanInvalidation => {
+    const signedUpOn = p.created_at ? getLocalDateString(new Date(p.created_at)) : null
+    return gpClearedOffer(p, (!!p.health_symptoms?.length && heldLong(p, getLocalDateString(getAppNow(p.id)), signedUpOn)) || walkedLong(p))
+  }
+  /** The plan itself has been walks for three weeks or more. */
+  const walkedLong = (p: UserProfile): boolean => {
+    const since = heldWalksSince(storedMesocycle, mesocycleCreatedAt ?? p.created_at)
+    return !!since && heldLong({ health_symptoms_on: since }, getLocalDateString(getAppNow(p.id)), null)
+  }
+  /** "My GP says I'm fine to train", said yes to, from any screen or the coach's card: saved, then the plan he has earned is OFFERED. */
+  const handleGpClear = async (): Promise<string | null> => {
+    if (!profile?.id || gpHoldState(profile) !== 'held') return null
+    const id = profile.id
+    const patch = clearancePatch(getLocalDateString(getAppNow(id)), profile)
+    const { failed, now } = await saveHealthAnswer(id, patch)
+    // (Another phone's newer tick may stand instead: then nothing is cleared, and nothing is offered.)
+    if (now && !waitsForGp(now) && stillShown(id)) setPlanInvalidation(gpOffer(now))
+    if (failed) return failed
     return null
   }
-  if (profile?.id) { setGpClearHandler(profile.id, handleGpClear); noteGpHold(profile.id, waitsForGp(profile)) }
+  /** ...taken back: the same signs, waiting since the same day, and the plan is walks again. */
+  const handleGpUndo = async (): Promise<string | null> => {
+    if (!profile?.id || gpHoldState(profile) !== 'cleared') return null
+    const id = profile.id
+    const patch = clearanceUndoPatch(profile, new Date().toISOString())
+    const { failed } = await saveHealthAnswer(id, patch)
+    if (failed || !stillShown(id)) return failed
+    const inv = detectPlanInvalidation(profile, patch)
+    if (inv?.gpHold) void rebuildForGpHold(inv.gpHold)
+    return null
+  }
+  const gpWalksAhead = !!profile && !waitsForGp(profile) && heldWalksAhead(storedMesocycle, mesocycleCreatedAt ?? profile.created_at, getLocalDateString(getAppNow(profile.id)))
+  if (profile?.id) {
+    const p = profile
+    noteGpHold(p)
+    setGpClearHandler({ profileId: profile.id, clear: handleGpClear, undo: handleGpUndo, offer: () => { if (!waitsForGp(p)) setPlanInvalidation(gpOffer(p)) } })
+  }
   /** Every change that may rebuild the plan comes through here: automatic ones run, the rest are offered. */
   const handlePlanInvalidated = (inv: PlanInvalidation) => {
     // A SYMPTOM WAS TICKED: walks at once, through the one rebuild road, with no question and nothing to undo while the tick
     // stands (taking the tick off, or "My GP says I'm fine to train", offers the plan back).
     if (inv.gpHold) { void rebuildForGpHold(inv.gpHold); return }
+    // The tick came off ("None of these"): the same offer, read off how long the plan has been walks.
+    if (inv.field === 'health_symptoms' && profile && !inv.restart && walkedLong(profile)) { setPlanInvalidation(gpClearedOffer(withHealthAnswers(profile, { gp_cleared_on: null, health_symptoms: [] }), true)); return }
     // How often he trains shapes the first block only; past it there is nothing to offer.
     if (inv.field === 'current_training' && getActiveMesocycleWeek(mesocycleCreatedAt ?? profile?.created_at, getAppNow(profile?.id), mesocycle.length || 4) > (mesocycle.filter(w => w.block_number === 1).length || 4)) return
     if (inv.automatic) {
@@ -3710,6 +3757,13 @@ function App() {
       const trial = await rebuildFromCurrentWeek(profile, effectiveExclusions, mesocycle, currentWeek, context, { seedKey, ...rebuildKeepFor(profile, planInvalidation) })
       if (cancelled || !trial.ok || !trial.mesocycle) return
       const today = context.calendar.today
+      // WALKS BECOMING TRAINING (gp-hold.ts): the days, never dozens of new exercises.
+      if (planInvalidation.field === 'health_symptoms') {
+        const week = trial.mesocycle.find(w => w.week_number === currentWeek + 1) ?? trial.mesocycle.find(w => w.week_number === currentWeek)
+        const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].filter(n => week?.days.some(d => d.day === n && d.exercises.length > 0))
+        setRebuildPreview({ seedKey, lines: names.length > 0 ? [GP_WORDS_AWAITING_SIGN_OFF.trainingBack(names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0])] : [] })
+        return
+      }
       setRebuildPreview({ seedKey, lines: describeRebuild(mesocycle, trial.mesocycle, { start: { fromWeek: currentWeek, fromDate: today, said: 'from today' }, planCreatedAt: createdAt, moves: context.calendar.moves, today }) })
     })().catch(console.error)
     return () => { cancelled = true }
@@ -4079,7 +4133,7 @@ function App() {
         else setProfile(prev => (prev && prev.id === id ? { ...prev, due_date: due } : prev))
       })
     }
-    setProfile(prev => prev ? { ...prev, ...patch } : prev)
+    setProfile(prev => prev ? ('health_symptoms' in patch || 'current_training' in patch ? withHealthAnswers(prev, patch) : { ...prev, ...patch }) : prev)
     if (patch.weight_kg != null && patch.weight_kg !== previousKg) void handleWeightLogged({ kg: patch.weight_kg, previousKg })
   }
 
@@ -4269,8 +4323,9 @@ function App() {
       devOverrideWeek={devOverrideWeek}
       devOverrideDay={devOverrideDay}
       refreshToken={logsVersion}
+      gpHeld={waitsForGp(profile)}
     >
-    <TimersProvider profileId={profile.id}>
+    <TimersProvider profileId={profile.id} gpHeld={waitsForGp(profile)}>
     {/* Lets the chat composer sit above the rest-timer dock instead of
         underneath it — the dock measures itself into here. */}
     <BottomDockHeightProvider>
@@ -4524,6 +4579,7 @@ function App() {
               softExercisePreferences={compiledSoftExercisePreferences}
               profile={poolProfile ?? profile ?? undefined}
               storedProfile={profile ?? undefined}
+              gpWalksAhead={gpWalksAhead}
               activeAdaptations={activeAdaptations}
               adaptationsKnown={adaptationsKnown}
               endingAdaptationId={endingAdaptationId}
@@ -4677,6 +4733,7 @@ function App() {
       <Suspense fallback={null}>
       <ProfileScreen
         planUpdate={planUpdate}
+        gpWalksAhead={gpWalksAhead}
         exercisePlan={exercisePlan}
         planBan={{
           mesocycle,

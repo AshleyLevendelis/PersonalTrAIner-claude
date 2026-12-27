@@ -9,10 +9,12 @@ import { planDayDate } from './plan-guard'
 // to every screen, the watch and the coach (so a rebuild that failed to save, or an old week put back, is still walks).
 // ---------------------------------------------------------------------------
 
-/** An easy walk and nothing beside it. */
-const isEasyWalk = (d: WorkoutDay): boolean =>
+/** An easy walk and nothing beside it, already marked as one he is on while he waits. */
+const isHeldWalk = (d: WorkoutDay): boolean => !!d.waiting_for_gp && isWalkOnly(d)
+const isWalkOnly = (d: WorkoutDay): boolean =>
   d.exercises.length === 0 && !d.recommendedCardio && !d.conditioning_note && !d.warmup && !d.mobilityFiller
   && (!d.plannedActivity || (d.plannedActivity.activity === 'Walk' && (d.plannedActivity.targetRpe ?? 3) <= 3 && !d.plannedActivity.rounds))
+const EASY_WALKS = 'Easy walks'
 
 /**
  * These weeks as walks. A day that trained becomes the walk of its block; a rest day's optional cardio goes (the walk is
@@ -24,17 +26,35 @@ export function walksOnly(weeks: MesocycleWeek[], keep: (weekNumber: number, day
   const out = weeks.map(w => {
     let changed = false
     const days = w.days.flatMap(d => {
-      if (keep(w.week_number, d.day) || isEasyWalk(d)) return [d]
+      if (keep(w.week_number, d.day) || isHeldWalk(d) || (isWalkOnly(d) && !d.plannedActivity)) return [d]
       changed = true
-      return d.exercises.length > 0 || d.plannedActivity ? [toStartingOutDay(d, w.block_number ?? 1)] : []
+      return d.exercises.length > 0 || d.plannedActivity ? [{ ...toStartingOutDay(d, w.block_number ?? 1), waiting_for_gp: true as const }] : []
     })
     if (!changed) return w
     any = true
-    // The week's lifting note goes with the lifting: the walk's own reason is the week's coaching (as a starting-out week).
-    const allWalks = days.every(d => d.exercises.length === 0)
-    return { ...w, days, ...(allWalks ? { coach_note: startingOutActivity(w.block_number ?? 1).reason, isCalibrationWeek: false } : {}) }
+    // THE WEEK'S LIFTING WORDS GO WITH ITS LIFTING, as soon as one day ahead became a walk (27 Dec 2026: the live week kept
+    // "more weight than last week" and "Hypertrophy" above the GP message, because Monday had been lifted). The walk's own
+    // reason is the week's note; its phase, testing and lighter-week words are gone. A rebuild gives them back.
+    return {
+      ...w, days, coach_note: startingOutActivity(w.block_number ?? 1).reason, isCalibrationWeek: false, is_deload: false,
+      label: `Week ${w.week_number} — ${EASY_WALKS}`, phase_label: EASY_WALKS, phase_focus: '',
+    }
   })
   return any ? out : weeks
+}
+
+/** Is this week one the wait turned into walks? Its phase words are then not its own (a rebuild takes the fresh week's). */
+export const isHeldWeek = (w: { days: readonly WorkoutDay[]; phase_label?: string }): boolean => w.phase_label === EASY_WALKS || w.days.some(d => d.waiting_for_gp)
+
+/** Walks he was given while waiting that are still ahead of him, from today: what the "build my training back" line reads. */
+export function heldWalksAhead(weeks: readonly MesocycleWeek[], planCreatedAt: string | null | undefined, today: string): boolean {
+  return !!planCreatedAt && weeks.some(w => w.days.some(d => d.waiting_for_gp && (planDayDate(planCreatedAt, w.week_number, d.day) ?? '') >= today))
+}
+/** The first day of the plan that was a walk while he waited, or null. */
+export function heldWalksSince(weeks: readonly MesocycleWeek[], planCreatedAt: string | null | undefined): string | null {
+  if (!planCreatedAt) return null
+  const dates = weeks.flatMap(w => w.days.filter(d => d.waiting_for_gp).map(d => planDayDate(planCreatedAt, w.week_number, d.day))).filter((d): d is string => !!d)
+  return dates.sort()[0] ?? null
 }
 
 /** The working sets already saved today, by exercise name: what of today is a record. */

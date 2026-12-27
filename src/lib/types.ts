@@ -148,6 +148,9 @@ export interface UserProfile {
   /** Setup's health screen (gp-hold.ts, migration 20261227120000): null = never asked, [] = "None of these". Read ONLY through gp-hold.ts. */
   health_symptoms?: string[] | null
   health_symptoms_on?: string | null
+  /** The moments the two answers were made (gp-hold-store.ts). */
+  health_symptoms_at?: string | null
+  current_training_at?: string | null
   /** The day he said his GP is happy for him to train. */
   gp_cleared_on?: string | null
   /** How often he trains now: 'none' starts the first block with fewer sets. */
@@ -743,6 +746,8 @@ export interface WorkoutDay {
   /** A session HE ADDED to a day the plan left without one (session-edit.ts, 5 Dec 2026): the day as it was before
    *  (`prior`), so taking the session off puts it back exactly. `prior: null` means the plan had no row that day. */
   added_session?: { prior: WorkoutDay | null }
+  /** This walk stands where training would be, because he is waiting for a GP (gp-walks.ts): what the offer to build training back reads. */
+  waiting_for_gp?: true
   warmup?: import('./warmup').WarmupBlock
   conditioning_note?: string
   recommendedCardio?: RecommendedCardio
