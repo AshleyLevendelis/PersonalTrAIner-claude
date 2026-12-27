@@ -1344,8 +1344,8 @@ console.log('\n3. Nothing has crept back up')
   // AND THE SAME DAY, the final review's list (the last of a movement kept on a rebuild, his log's near-copies): MEASURED 4780.
   // MOVED 27 Dec 2026: 4781 -> 4830. The owner of each muscle's week and its roads (block-volume.ts, weekly-volume.ts, the template step). MEASURED 4823. AND THE SAME DAY, the ceiling held on every road and version 9's own reach merged on top: MEASURED 4829.
   // MOVED AGAIN 27 Dec 2026: 4830 -> 4837. The review's list (his own exercises, the caps and the lighter week on rebuilds, the tick's ceiling on copied days). MEASURED 4836 that day.
-  // AND AGAIN THE SAME DAY: 4837 -> 4843. The second review's list (one big day, half pairs, rehab last, an unread log, the ease-off's set cap and its way back, late blocks). MEASURED 4842.
-  const TOTAL_BUDGET_KB = 4843
+  // AND AGAIN THE SAME DAY: 4837 -> 4844. The second review's list (one big day, half pairs, rehab last, an unread log, the ease-off's set cap and its way back, late blocks). MEASURED 4843.
+  const TOTAL_BUDGET_KB = 4844
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

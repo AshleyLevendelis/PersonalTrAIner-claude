@@ -4,6 +4,8 @@ import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import { getActiveMesocycleWeek } from './calculations'
 import { planWeekStartDate } from './plan-week'
 import { planDayDate } from './plan-guard'
+import { warmupAsDrawn } from './session-derive'
+import { clearOrphanedSupersetLabels } from './superset-labels'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import { settleFormatsAndJumps } from './workout-types'
@@ -324,22 +326,40 @@ export function recountWeekSetsHeld(heldByLift: Map<string, number>, before: rea
  * to its own size, so one had gone from 56 sets a week to 65 at 32 weeks. Read last, once every week is settled: each loading
  * week from 28 weeks against the loading week before it. The sets come off the small work, never a day's main lift, a
  * movement's only exercise that week, sets she chose or anything under two; a week she made shorter herself is no
- * measure. The lighter week then holds no more of an exercise than its block's loading weeks. In place; returns the days it changed.
+ * measure. A light block is one, since that day: the weeks after it had come back up to the block before it, which is the rise. Where
+ * every small row already stands at two, a whole small exercise goes, while the week is over by at least its sets: never one she
+ * added, swapped in or chose the sets of, half a pair, or a day's third exercise. The lighter week then holds no more of an exercise than its block's loading weeks. In place; returns the days it changed.
  */
 export function holdLateWeekSets(weeks: readonly MesocycleWeek[], profile: UserProfile, planStart: string | null | undefined, writable: (week: MesocycleWeek, day: WorkoutDay) => boolean = () => true): Map<number, Set<string>> {
   const changed = new Map<number, Set<string>>(), mark = (w: MesocycleWeek, d: WorkoutDay) => changed.set(w.week_number, (changed.get(w.week_number) ?? new Set()).add(d.day))
   if (!isPregnant(profile)) return changed
   let before: number | null = null
+  const gone = new Set<string>()
   const inOrder = [...weeks].sort((a, b) => a.week_number - b.week_number)
   for (const w of inOrder) {
     if (w.is_deload || w.days.some(d => d.shortened_to_minutes != null || d.lightened_today || d.kind_today)) continue
     if (before != null && planWeekIsLate(profile, planStart, w.week_number) && weekSets(w.days) > before) {
       const was = new Map(w.days.map(d => [d.day, weekSets([d])]))
       const alone = (e: Exercise) => { const p = getExerciseEntry(e.name)?.movement_pattern; return w.days.flatMap(d => d.exercises).filter(o => setsOf(o, getExerciseEntry) > 0 && getExerciseEntry(o.name)?.movement_pattern === p).length <= 1 }
-      capWeekSets(w.days, before, d => writable(w, d), undefined, false, e => e.tier === 'tier_1_primary' || !!e.in_main_place || !!e.sets_by_person || !!e.calibration_ramp || alone(e))
+      const keeps = (e: Exercise) => e.tier === 'tier_1_primary' || !!e.in_main_place || !!e.sets_by_person || !!e.calibration_ramp || alone(e)
+      capWeekSets(w.days, before, d => writable(w, d), undefined, false, keeps)
+      for (let over = weekSets(w.days) - before; over >= 2; over = weekSets(w.days) - before) {
+        const small = (e: Exercise) => (getExerciseEntry(e.name)?.mechanics_tier === 'tier3_isolation' ? 0 : 1)
+        const goes = w.days.filter(d => writable(w, d) && d.exercises.filter(e => setsOf(e, getExerciseEntry) > 0).length > 3)
+          .flatMap(d => d.exercises.map((e, i) => ({ d, e, i }))).filter(({ e }) => { const n = setsOf(e, getExerciseEntry); return n > 0 && n <= over && !keeps(e) && !e.swapped_for && !e.superset_label })
+          .sort((a, b) => small(a.e) - small(b.e) || b.i - a.i)[0]
+        if (!goes) break
+        goes.d.exercises = goes.d.exercises.filter(e => e !== goes.e)
+        gone.add(`${w.block_number}|${goes.d.day}|${goes.e.name}`)
+        goes.d.warmup = warmupAsDrawn(goes.d.warmup, new Map([[goes.e.name, 0]])) ?? goes.d.warmup
+      }
       for (const d of w.days) if (weekSets([d]) !== was.get(d.day)) mark(w, d)
     }
     before = weekSets(w.days)
+  }
+  for (const w of inOrder) if (w.is_deload) for (const d of w.days) if (writable(w, d) && d.exercises.some(e => gone.has(`${w.block_number}|${d.day}|${e.name}`))) {
+    d.exercises = clearOrphanedSupersetLabels(d.exercises.filter(e => !gone.has(`${w.block_number}|${d.day}|${e.name}`)))
+    mark(w, d)
   }
   for (const w of inOrder) if (w.is_deload) for (const d of w.days) for (const e of d.exercises) {
     if (e.sets_by_person || setsOf(e, getExerciseEntry) === 0 || !writable(w, d)) continue
