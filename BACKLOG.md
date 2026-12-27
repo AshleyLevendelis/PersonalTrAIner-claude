@@ -2,6 +2,11 @@
 
 Newest first. One line each.
 
+- [x] **WORK IN PROGRESS NO LONGER USES UP THE DAY'S SITE BUILDS (27 DEC 2026).** The merge of the weekly-volume work did not reach the live site:
+  the host allows 100 builds in 24 hours and the day's pushes had used them (95 of the 100 were previews of `claude/*` branches, two projects a push).
+  `vercel.json` now builds nothing for `claude/*`; `main` builds as before. Mechanical, the lead's. A preview for one piece of work: push it to a branch with
+  another prefix. Still doubling every build: the second, empty project `personal-tr-a-iner-claude` (his account, his to remove).
+
 - [ ] **SOMEBODY IN CHARGE OF WEEKLY VOLUME (27 DEC 2026, wave 2), on `claude/plans-weekly-volume`. NOT merged to `main`; it holds `claude/silent-weight-fix`.** Nothing added up a muscle's week. Design:
   `docs/plans/weekly-volume-owner.md`. Decisions the lead's (CSCS); no migration; `PLAN_ENGINE_VERSION` 10, an ordinary offer.
   - **What it does**: one count (first muscle one, others half), one band (floor 4, or 8 for muscle with four long days; ceiling 20, novice 16, beginner 14,
