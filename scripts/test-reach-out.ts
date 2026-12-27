@@ -7,6 +7,7 @@
  * fake that filters as it is asked) and the app's own decision (coach-decide.ts).
  * A read that failed is silence; every read names the person.
  */
+import { readFileSync } from 'node:fs'
 import { runReachOut, sessionOn, stateFor, type ReachOutDeps, type PushPayload, type PushSubscriptionRow } from '../supabase/functions/_shared/reach-out'
 import { reachOutReads } from '../supabase/functions/_shared/reach-out-reads'
 import { localParts } from '../src/lib/coach-decide'
@@ -425,6 +426,10 @@ async function main() {
     const low = { id: 'protein_low', kind: 'other', subject: 'protein', state: '2026-12-21', data: {} }
     r = await go(world({ profile: tick, facts: packet({ findings: [low], days: {} }) }), at(MON, '18:00'))
     check('food is still said', r.said?.finding === 'protein_low', r.said)
+    w = world(); w.db.table('fitness_profiles').length = 0; r = await go(w)
+    check('a profile row that is not there is not known: no session is pushed', r.report.sent === 0 && w.pushes.length === 0, r.said)
+    const phone = readFileSync('src/lib/coach-app.ts', 'utf8').replace(/\/\/.*$/gm, '')
+    check('the facts the phone sends ahead, and its own decision, are held too', /\.filter\(f => !gpHeld \|\| mayGoWhileHeld\(f\)\)/.test(phone) && /planEnded: [^\n]*, gpHeld,/.test(phone))
   }
 
   console.log(`\nreach-out: ${ran} checks ran`)

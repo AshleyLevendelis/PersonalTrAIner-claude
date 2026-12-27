@@ -472,6 +472,14 @@ console.log('\n12. The module itself')
   check('the same inputs give the same answer twice', JSON.stringify(run(state('16:30', { findings: [before()] }))) === JSON.stringify(run(state('16:30', { findings: [before()] }))))
 }
 
+console.log('\nWaiting for a GP (gp-hold.ts)')
+{
+  const away = { lastActivityDate: addDays(TODAY, -20) }, held = { gpHeld: true }
+  check('no welcome back to training, though it comes to somebody not waiting', got(state('09:00', away)) === 'welcome_back' && got(state('09:00', { ...away, ...held })) !== 'welcome_back', got(state('09:00', { ...away, ...held })))
+  check('no session, lift or finished plan either', got(state('16:30', { findings: [before()] })) === 'before_session' && got(state('16:30', { findings: [before()], ...held })) === 'nothing'
+    && !['plan_done', 'plan_ended'].includes(got(state('12:00', { planEnded: true, findings: [fact('plan_done', 'other')], ...held }))))
+}
+
 console.log(`\n${ran} checks ran, ${failures} failed.`)
 if (failures > 0) process.exit(1)
 console.log('PASSED — one decision: a fact, at the right time, at most one waiting, or silence.')

@@ -1,6 +1,6 @@
 // WAITING FOR A GP: what the coach may say in words (supabase/functions/chat-gemini/gp-hold-scope.ts). A corpus both ways: work of
 // any kind, or a word that he is cleared, never reaches him; walks, food, sleep, water, the reason why and his own past sessions do.
-import { withinGpHold, contextWhileHeld, prescribesWhileHeld } from '../supabase/functions/chat-gemini/gp-hold-scope'
+import { withinGpHold, withinGpHoldResponse, contextWhileHeld, prescribesWhileHeld } from '../supabase/functions/chat-gemini/gp-hold-scope'
 import { GP_FIRST_MESSAGE, GP_WORDS_AWAITING_SIGN_OFF } from '../supabase/functions/_shared/gp-hold'
 import { readFileSync } from 'node:fs'
 let ran = 0, failures = 0
@@ -202,5 +202,11 @@ check('...and food, his age and the held line are', h.meal_summary === 'Lunch' &
 check('nobody else loses anything', contextWhileHeld({ ...facts, gp_hold: null } as any).recommendations_line === facts.recommendations_line)
 const src = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8').replace(/\/\/.*$/gm, '')
 check('the server runs both: the facts before the prompt, the reply before the medical pass and "More detail"', /const context = contextWhileHeld\(/.test(src) && /withinMedicalScopeResponse\(await withinGpHoldResponse\(lifts, request\)/.test(src) && src.indexOf('withinGpHoldResponse(lifts') < src.indexOf('await finishDetailButton('))
-console.log(`\n${ran} checks ran, ${failures} failed`)
-process.exit(failures > 0 ? 1 : 0)
+void (async () => {
+  const through = async (reply: string, gp_hold: string | null) => (await (await withinGpHoldResponse(new Response(JSON.stringify({ reply, action: 'kept' })), { context: { gp_hold } })).json()) as { reply: string; action: string }
+  const hard = await through('Do 5 x 5 squats at 80kg.', LINE)
+  check('the response that leaves the server is the one changed, and only its words', hard.reply === LINE && hard.action === 'kept', hard)
+  check('...and nobody else\'s is', (await through('Do 5 x 5 squats at 80kg.', null)).reply === 'Do 5 x 5 squats at 80kg.')
+  console.log(`\n${ran} checks ran, ${failures} failed`)
+  process.exit(failures > 0 ? 1 : 0)
+})()
