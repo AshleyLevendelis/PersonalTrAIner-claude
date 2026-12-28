@@ -6,7 +6,7 @@ import { HEALTH_NOT_READ } from '@/lib/health-conditions'
 import { onEasyWalks, planTakenPatch, waitsForGp, withHealthAnswers, clearancePatch, clearanceUndoPatch, gpHoldState, heldLong, GP_WORDS, SYMPTOMS_NOT_READ } from '@/lib/gp-hold'
 import { noteGpHold } from '@/lib/gp-hold-now'
 import { planUnderGpHold, trainingStillStored, setsLoggedToday, walksOnly } from '@/lib/gp-walks'
-import { restFromDueDate } from '@/lib/due-date-rest'
+import { restFromDueDate, unrested } from '@/lib/due-date-rest'
 import { goneWith, sameHealthAnswers, healthForCopy, healthOnOpening, healthSaveSay, healthScreenFrom, readHealthScreen, saveHealthScreen, sendPendingHealthScreen, keepHealthScreen, setGpClearHandler, HEALTH_SCREEN_COLUMNS, type HealthScreenPatch } from '@/lib/gp-hold-store'
 import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen, forShownProfile, isShown } from '@/lib/rebuild-guards'
 import { startupStep } from '@/lib/startup-step'
@@ -3583,7 +3583,8 @@ function App() {
     const n = dueDateNotice
     if (!n || n.kind !== 'done' || !n.p.id) return
     // Only while the plan is as the rebuild left it, and for ten minutes (measured on the clock that elapses).
-    if (mesocycle !== n.rebuilt || Date.now() - n.at > 10 * 60_000) { setDueDateNotice({ kind: 'late' }); return }
+    // (As STORED: the plan on screen is a copy of it from her due date on.)
+    if (storedMesocycle !== n.rebuilt || Date.now() - n.at > 10 * 60_000) { setDueDateNotice({ kind: 'late' }); return }
     // A SET LOGGED ON A DAY IT CHANGED IS THE RECORD (U1, as the plan update): the Undo refuses, and a read that failed
     // refuses too, never guessing.
     const context = await loadPlanEditContext(n.p, mesocycle, mesocycleCreatedAt ?? n.p.created_at)
@@ -3593,11 +3594,12 @@ function App() {
     const { undoKeepingPregnancyRules } = await import('@/lib/keep-his-lifts')
     const { settleWeek } = await import('@/lib/settle-week')
     if (!stillShown(n.p.id)) return
-    const undone = undoKeepingPregnancyRules(n.previous, n.rebuilt, n.p, mesocycleCreatedAt ?? n.p.created_at, n.fromWeek, context.isProtected)
+    const previous = unrested(n.previous)
+    const undone = undoKeepingPregnancyRules(previous, unrested(n.rebuilt), n.p, mesocycleCreatedAt ?? n.p.created_at, n.fromWeek, context.isProtected)
     // A DAY THAT MIXES THE TWO (a banned move kept from the rebuild among his old rows) goes through the tail every
     // edit runs, so its order, warm-up and balance hold.
     const weeks = undone.weeks.map(w => {
-      const was = n.previous.find(x => x.week_number === w.week_number)
+      const was = previous.find(x => x.week_number === w.week_number)
       let out = w
       for (const d of w.days) if (was && d !== was.days.find(x => x.day === d.day)) out = settleWeek(out, d.day, n.p).week
       return out

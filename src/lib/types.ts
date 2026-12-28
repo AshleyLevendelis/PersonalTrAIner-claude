@@ -636,6 +636,8 @@ export interface Exercise {
 }
 
 export interface MesocycleWeek {
+  /** The week's own words and phase where every day of it rests from her due date (due-date-rest.ts). Never saved. */
+  due_rest?: Partial<MesocycleWeek>
   week_number: number
   label: string
   days: WorkoutDay[]
@@ -741,6 +743,8 @@ export interface PlannedActivity {
 }
 
 export interface WorkoutDay {
+  /** Drawn as rest from her due date on: the session it stands for (due-date-rest.ts). Never saved: mesocycle-shape.ts puts it back. */
+  due_rest?: WorkoutDay
   day: string
   focus: string
   exercises: Exercise[]

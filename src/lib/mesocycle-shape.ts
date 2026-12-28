@@ -20,7 +20,26 @@ export interface MesocycleWeekRow {
   days: WorkoutDay[]
 }
 
-export function toRow(profileId: string, week: MesocycleWeek): MesocycleWeekRow {
+/**
+ * THE PLAN BEHIND HER DUE DATE, PUT BACK (due-date-rest.ts draws those days as rest). Every edit starts from the plan on screen and saves whole weeks, so a
+ * rested day carries the session it stands for and this is asked wherever a week becomes a saved row: one swap would else have
+ * erased every session after the date for good. A day something was put on since is that day, not the old one.
+ */
+export function unrestedWeek(week: MesocycleWeek): MesocycleWeek {
+  if (!week.due_rest && !week.days?.some(d => d?.due_rest)) return week
+  const { due_rest, ...w } = week
+  return {
+    ...w, ...due_rest,
+    days: week.days.map(d => {
+      if (!d.due_rest) return d
+      const { due_rest: was, ...now } = d
+      return now.exercises.length > 0 || now.plannedActivity || now.recommendedCardio ? now : was
+    }),
+  }
+}
+
+export function toRow(profileId: string, drawn: MesocycleWeek): MesocycleWeekRow {
+  const week = unrestedWeek(drawn)
   return {
     profile_id: profileId,
     week_number: week.week_number,
