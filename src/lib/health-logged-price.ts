@@ -22,7 +22,7 @@ const lower = (s: string) => s.trim().toLowerCase()
 const topReps = (r: string | undefined): number | null => { const m = /^\s*(\d+)(?:\s*-\s*(\d+))?\s*$/.exec(r ?? ''); return m ? Number(m[2] ?? m[1]) : null }
 
 /** What his logged max allows for this many reps with four left, or null with nothing logged on the lift. */
-export function allowedWithReserve(profile: UserProfile, his: Exercise, reps: string | undefined): number | null {
+function allowedWithReserve(profile: UserProfile, his: Exercise, reps: string | undefined): number | null {
   const top = topReps(reps)
   if (top == null) return null
   // (Lifted longer ago than the log was read for: the row that says its weight is his own sets', at the effort it was written for.)

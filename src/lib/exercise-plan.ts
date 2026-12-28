@@ -6028,7 +6028,7 @@ function balanceWeeklyStructure(
         const rows = rowsNow(), gives = (o: BigMuscle, t: { ex: Exercise; x: ExerciseEntry }) => now[o] - (muscleShare(t.x)[o] ?? 0) * carries(t.ex, t.x) + (muscleShare(pick)[o] ?? 0) * 3
         const out = [...rows].reverse().find(t => t.i === i && slotRole(t.ex, t.x) !== 'main' && t.x.mechanics_tier !== 'tier1_compound' && !protectedNames.has(t.ex.name) && !t.ex.superset_label && !isIndicatedFor(t.x, flaggedNow)
           && (['knee_dominant', 'single_leg'].includes(t.x.movement_pattern) ? categorize(t.x) !== 'leg_press' && rows.some(o => o.i === i && o.ex !== t.ex && ['knee_dominant', 'single_leg', 'hip_hinge'].includes(o.x.movement_pattern)) && rows.filter(o => o.ex !== t.ex && muscleShare(o.x).quads === 1).length >= 2
-            : t.x.movement_pattern === 'hip_hinge' ? (muscleShare(t.x).hamstrings ?? 0) < 1
+            : t.x.movement_pattern === 'hip_hinge' ? (muscleShare(t.x).hamstrings ?? 0) < 1 && rows.filter(o => o.ex !== t.ex && o.x.movement_pattern === 'hip_hinge').reduce((n, o) => n + o.ex.sets, 0) >= 3 // (never the week's hinging for a curl)
               : PADS_BACK.test(t.x.name) && rows.some(o => o.i === i && o.ex !== t.ex && muscleShare(o.x).back === 1) && gives('back', t) >= 6) && gives('glutes', t) >= Math.min(now.glutes, band.floor.glutes))
         const why = `${Math.round(now.hamstrings)} hamstring sets in a full-body week of ${lifting.length} days`
         if (out) swap(i, out.at, pick, why)
