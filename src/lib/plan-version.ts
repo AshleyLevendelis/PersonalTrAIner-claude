@@ -37,8 +37,10 @@ import { planDayDate } from './plan-guard'
  * 10 (27 Dec 2026, wave 2): every big muscle's week inside its band of sets, two full-body days for a two-day week, exercises at
  * three sets, and reps that stay inside the estimate for someone held at it. An ordinary offer, never a safety fix: it changes
  * which exercises and how many sets. A plan at 8 gets 9's weights on its own first and then this offer; one at 9, the offer alone.
+ * 11 (28 Dec 2026, the paired mark): a loaded compound leaves three to four reps with high blood pressure, a heart condition or
+ * diabetes, a lift he gave a weight for stays inside it, and a sore back lands on nothing. An offer for now.
  */
-export const PLAN_ENGINE_VERSION = 10
+export const PLAN_ENGINE_VERSION = 11
 
 /**
  * SAFETY FIXES (his ruling 21 Dec 2026, "Apply safety fixes silently", over offer-only and over always-apply). A version

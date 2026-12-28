@@ -742,18 +742,21 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
       if (e.suggested_load_kg != null && entry && hasFamily(entry) && kplan.find(x => x.week_number === w.week_number)?.days.find(x => x.day === d.day)?.exercises[i]?.name === bannedS) repl.push({ week: w.week_number, block: w.block_number ?? 1, ex: e })
     })
   }
-  let upsS = 0, pairsS = 0
+  let upsS = 0, downsS = 0, pairsS = 0
   const overS: string[] = []
   for (let i = 1; i < repl.length; i++) {
     const a = repl[i - 1], b = repl[i]
     if (a.ex.name !== b.ex.name || a.block !== b.block || b.week !== a.week + 1) continue
     pairsS++
     if (b.ex.suggested_load_kg! > a.ex.suggested_load_kg!) upsS++
+    if (b.ex.suggested_load_kg! < a.ex.suggested_load_kg!) downsS++
     const entry = getExerciseEntry(b.ex.name)!
     const est = prescribeLoad(entry, kp, { targetRpeLabel: b.ex.intensity, repRangeLabel: b.ex.reps, sets: b.ex.sets, isFirstBlock: b.block === 1, knownWorkingWeights: kwOf(kp) }).starting_weight_kg!
     if (b.ex.suggested_load_kg! > est * 1.10 + 1e-9) overS.push(`${b.ex.name} w${b.week} ${b.ex.suggested_load_kg} > ${(est * 1.1).toFixed(2)}`)
   }
-  check(`a stated lift's ban replacement climbs inside a block on the edit road (${upsS} of ${pairsS} week pairs up; ${[...new Set(repl.map(r => r.ex.name))].join(', ')})`, pairsS >= 4 && upsS === pairsS, { upsS, pairsS })
+  // MOVED 28 Dec 2026 (the lead's rule: a stated weight is the most a week prints at its reps and effort, exercise-plan.ts holdsAtStated): it
+  // asked for a rise every week, which is how 170 kg for ten came back as 170 for 9-11 at RPE 6-7. It climbs as the effort does, and never falls.
+  check(`a stated lift's ban replacement climbs with the effort inside a block on the edit road, and never falls (${upsS} of ${pairsS} week pairs up; ${[...new Set(repl.map(r => r.ex.name))].join(', ')})`, pairsS >= 4 && upsS >= 1 && downsS === 0, { upsS, downsS, pairsS })
   check('...never past the cap over the stated number', overS.length === 0, overS.slice(0, 4))
 
   // THE STRAP CAP READS THE LEVEL AS THE APP KNOWS IT: a level not read gets the beginner's limit.
@@ -1117,7 +1120,8 @@ console.log('\n10. The lead\'s review of W3')
 // condition (a holding lifter), bench at 8-10, RPE 6-7: the estimate prints as 30 (its nearest plate, measured 19 Dec
 // 2026: the raw figure sits under 30), so a week stepping from 27.5 holds at 27.5, never the 30 past the cap.
 {
-  const hp = { ...buildProfile(generateAllCombinations().find(c => comboKey(c) === 'full_gym|none|30-45|functional|beginner|hypertrophy|low|love')!), health_conditions: ['high_blood_pressure'] } as UserProfile
+  const hp = { ...buildProfile(generateAllCombinations().find(c => comboKey(c) === 'full_gym|none|30-45|functional|beginner|hypertrophy|low|love')!), health_conditions: ['blood_thinners'] } as UserProfile
+  // (Blood thinners since 28 Dec 2026: they hold at the estimate too, and do not price it lighter as high blood pressure now does.)
   const bench = getExerciseEntry('Barbell Bench Press')!
   const est = prescribeLoad(bench, hp, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '8-10', sets: 3, isFirstBlock: false }).starting_weight_kg
   const stepped = prescribeLoad(bench, hp, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '8-10', sets: 3, isFirstBlock: false, unverifiedPreviousLoadingWeekKg: 27.5 })

@@ -93,8 +93,8 @@ async function main() {
   const reset = () => { memory = { landing: null }; live = old; saves = []; shown = 0; paused = false; readFails = false; saveFails = false; mem.clear() }
 
   console.log('\n1. Which versions are safety fixes, and when one is pending')
-  check('versions 6 (the testing week\'s first-session weights) and 9 (26 Dec, four kinds of weight) are safety fixes, 7, 8 and 10 (27 Dec, each muscle\'s week) are offers; every marked version exists',
-    PLAN_ENGINE_VERSION === 10 && SAFETY_FIX_VERSIONS.join() === '6,9' && SAFETY_FIX_VERSIONS.every(v => v >= 1 && v <= PLAN_ENGINE_VERSION && !!SAFETY_FIX_REACH[v]), SAFETY_FIX_VERSIONS)
+  check('versions 6 (the testing week\'s first-session weights) and 9 (26 Dec, four kinds of weight) are safety fixes, 7, 8, 10 (27 Dec, each muscle\'s week) and 11 (28 Dec, the paired mark) are offers; every marked version exists',
+    PLAN_ENGINE_VERSION === 11 && SAFETY_FIX_VERSIONS.join() === '6,9' && SAFETY_FIX_VERSIONS.every(v => v >= 1 && v <= PLAN_ENGINE_VERSION && !!SAFETY_FIX_REACH[v]), SAFETY_FIX_VERSIONS)
   check('a plan ahead below a safety version has it pending; one at today\'s version has none',
     pendingSafetyFix(old, ahead) === 9 && pendingSafetyFix(current, ahead) === null, [pendingSafetyFix(old, ahead), pendingSafetyFix(current, ahead)])
   check('ANOTHER VERSION STAYS AN OFFER: with no safety version above the plan\'s, nothing is pending (the offer is unchanged)',
@@ -130,9 +130,11 @@ async function main() {
   const untrained = ['Tuesday', 'Thursday', 'Friday']
   // Today's engine, on the same answers and seed, prints the same exercises on these days: each slot of his is now exactly
   // the slot today's engine prints (D1 moved only the weight), its build-up and its words included.
+  // (But for a rest that alternated with nobody, which today's engine prints as 60 seconds, 28 Dec 2026: a weight fix leaves the rest alone.)
+  const own = <T extends { rest: string; superset_label?: string | null }>(e: T): T => (e.rest === 'alternate' && !e.superset_label ? { ...e, rest: '60s' } : e)
   const slotsMatchEngine = untrained.every(day => {
     const mine = dayOf(after, 1, day)?.exercises ?? [], fresh = dayOf(current, 1, day)?.exercises ?? []
-    return mine.length > 0 && mine.length === fresh.length && mine.every((e, i) => JSON.stringify(e) === JSON.stringify(fresh[i]))
+    return mine.length > 0 && mine.length === fresh.length && mine.every((e, i) => JSON.stringify(own(e)) === JSON.stringify(fresh[i]))
   })
   check('...every untrained testing-week slot is now exactly what today\'s engine prints for him', slotsMatchEngine)
   check('...EVERY EXERCISE, ITS ORDER AND EVERY WARM-UP DRILL STAY: on every day, only the weight fields moved',
@@ -397,7 +399,10 @@ async function main() {
     check('A VERSION 9 PLAN: only the offer, whatever its weights', says9.join() === ',true' && got9.saves.length === 0 && got9.said === null, [says9, got9.said])
     mem.clear()
     const tenOld = stamped(eight, 10), says10 = says(now9, tenOld), got10 = await go(man, tenOld, 2)
-    check('A VERSION 10 PLAN: nothing at all', says10.join() === ',false' && got10.saves.length === 0 && got10.said === null, [says10, got10.said])
+    check('A VERSION 10 PLAN: only the offer', says10.join() === ',true' && got10.saves.length === 0 && got10.said === null, [says10, got10.said])
+    mem.clear()
+    const elevenOld = stamped(eight, 11), says11 = says(now9, elevenOld), got11 = await go(man, elevenOld, 2)
+    check('A VERSION 11 PLAN: nothing at all', says11.join() === ',false' && got11.saves.length === 0 && got11.said === null, [says11, got11.said])
   }
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.log(`${failures} failure(s)`); process.exit(1) }

@@ -25,7 +25,7 @@ const OLDER_FROM = 60
 const LOWEST_REPS = 6, LOWEST_REPS_OLDER = 8
 
 /** Is today a first session back that this makes smaller: a break of all training, three weeks or more. */
-export const comesBackSmaller = (s: LayoffStatus): boolean => easesWeights(s) && !s.perLift
+const comesBackSmaller = (s: LayoffStatus): boolean => easesWeights(s) && !s.perLift
 
 /** One row of the first session back. The same object where nothing changes, or where it has been decided already (`eased_back`). */
 export function comeBackRow(ex: Exercise, status: LayoffStatus, age: number | null | undefined): Exercise {

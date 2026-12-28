@@ -313,7 +313,9 @@ console.log('\n5. How MUCH each injury removes, frozen')
     // 22 Nov 2026, his "yes fix it": Medicine Ball Slams (fast loaded spinal flexion, in his Wednesday warm-up)
     //   lower_back 39->40
     // 25 Dec 2026, Pike Push-Ups (Hands Raised), an overhead push on the hands: shoulders 91->92, wrists 43->44, elbows 32->33.
-    lower_back: 40, knees: 47, shoulders: 92, neck: 9, wrists: 44,
+    // 28 Dec 2026, the paired mark: every jump and landing loads the lower back (test:paired-fixes 4a).
+    //   lower_back 40->48
+    lower_back: 48, knees: 47, shoulders: 92, neck: 9, wrists: 44,
     hips: 34, ankles: 29, elbows: 33,
   }
   const drift: string[] = []

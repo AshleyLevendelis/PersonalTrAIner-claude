@@ -320,6 +320,45 @@ void (async () => {
     none('6g. what is kept beside it is done for two sets', lost)
   }
 
+  if (run(9)) {
+    console.log('\n9. Losing fat on little movement: the walk is due; a conditioning goal keeps an interval day')
+    const optional = (d: any) => !!d.recommendedCardio && (d.recommendedCardio.is_filler || d.recommendedCardio.timing === 'rest_day')
+    const extra: string[] = [], none_: string[] = [], flat: string[] = []
+    let weeks = 0
+    for (const activity_level of ['sedentary', 'light']) for (const training_experience of ['beginner', 'novice', 'intermediate']) for (const s of ['s1', 's2']) {
+      const p = person('1010100', { fitness_goal: 'fat_loss', session_duration_preference: '20-30', activity_level, training_experience, recovery_capacity: training_experience === 'beginner' ? 'low' : 'moderate' })
+      for (const w of (await build(p, s)).filter(w => !w.is_deload)) {
+        weeks++
+        const walks = w.days.filter((d: any) => d.exercises.length > 0 && d.recommendedCardio && !/mobility/i.test(d.recommendedCardio.activity) && (d.recommendedCardio.targetRpe ?? 3) < 7)
+        if (walks.some(optional)) extra.push(`${activity_level} ${training_experience} ${s} w${w.week_number}`)
+        // (On ordinary recovery it stands on a rest day, optional by his 14 Nov 2026 ruling; low recovery has no rest-day cardio, so it is on a lifting day.)
+        if (p.recovery_capacity === 'low' && walks.filter((d: any) => !optional(d)).length === 0) none_.push(`${activity_level} ${training_experience} ${s} w${w.week_number}`)
+      }
+    }
+    none(`9a. nobody losing fat who moves little has the week's walk as an extra (${weeks} weeks of 20-30 minute plans)`, extra)
+    none('9b. ...and on low recovery every loading week asks for one', none_)
+    const busy = person('1010100', { fitness_goal: 'fat_loss', session_duration_preference: '20-30', activity_level: 'active', training_experience: 'beginner', recovery_capacity: 'low' })
+    check('9c. someone who moves a lot keeps it as an extra', (await build(busy, 's1')).some(w => w.days.some((d: any) => d.exercises.length > 0 && d.recommendedCardio?.is_filler)))
+    const hardDay = (d: any) => (d.plannedActivity?.targetRpe ?? 0) >= 7, legs = (d: any) => d.exercises.some((e: any) => entry(e.name)?.mechanics_tier === 'tier1_compound' && /knee_dominant|hip_hinge/.test(entry(e.name).movement_pattern))
+    const finisher = (d: any) => (d.recommendedCardio?.targetRpe ?? 0) >= 7 && !d.recommendedCardio.is_filler
+    let looked = 0
+    const three: string[] = []
+    for (const [mask, o] of [['1101110', { cardio_days_per_week: 3, training_experience: 'advanced', conditioning_preference: 'love', session_duration_preference: '60-90', recovery_capacity: 'high', enjoyed_training: ['hiit', 'jumps'] }], ['1101100', { cardio_days_per_week: 2, training_experience: 'intermediate', conditioning_preference: 'love' }], ['1111010', { cardio_days_per_week: 2, training_experience: 'novice' }], ['1010110', { cardio_days_per_week: 1, training_experience: 'intermediate', conditioning_preference: 'love' }]] as const) for (const s of ['s1', 's2', 's3']) {
+      const p = person(mask, { ...F, weight_kg: 63, fitness_goal: 'conditioning', activity_level: 'moderate', ...o })
+      for (const w of (await build(p, s)).filter(w => !w.is_deload && w.week_number > 1)) {
+        looked++
+        // (Three heavy leg days already fill the week's three hard days: the rounds then go after the lifting on one of them.)
+        if (!w.days.some(hardDay) && !(w.days.filter(legs).length >= 3 && w.days.some(finisher))) flat.push(`${mask} ${s} w${w.week_number} ${w.days.map((d: any) => d.focus).join('|')}`)
+        if (w.days.filter((d: any) => hardDay(d) || legs(d)).length > 3) three.push(`${mask} ${s} w${w.week_number}`)
+      }
+    }
+    none(`9d. intervals in every loading week of a conditioning goal with cardio days, on their own day where the legs leave one (${looked} weeks)`, flat)
+    none('9e. ...and never a fourth hard day', three)
+    const thai = person('1010100', { fitness_goal: 'conditioning', cardio_days_per_week: 1, training_experience: 'intermediate', concurrent_activities: [{ name: 'Muay Thai', intensity: 0.85, days: ['Tuesday', 'Thursday', 'Saturday'], movement_demands: [] }] })
+    const heart = person('1101110', { fitness_goal: 'conditioning', cardio_days_per_week: 3, training_experience: 'advanced', health_conditions: ['heart_condition'] })
+    check('9f. hard sport days, or a heart condition with no base yet, rule it out', !(await build(thai, 's1')).some(w => w.days.some(hardDay)) && !(await build(heart, 's1')).some(w => w.days.some(hardDay)))
+  }
+
   console.log(`\n${ran} checks ran, ${failures} failed`)
   if (failures > 0) process.exit(1)
 })()

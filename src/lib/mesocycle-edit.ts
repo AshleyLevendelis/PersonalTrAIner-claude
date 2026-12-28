@@ -10,7 +10,7 @@ import { getGoalPolicy } from './goal-policies'
 import { resolveLoadFields, primerPrescription } from './warmup'
 import { lifterContextOf } from './lifter-context'
 import { healthRepFloor } from './health-training'
-import { healthSetCeiling } from './health-conditions'
+import { healthSetCeiling, HEALTH_SET_RPE_CEILING } from './health-conditions'
 import { PHASE_CONFIGS, getPhaseTempo, formatTempo, stepHoldSeconds, phaseOfLabel } from './periodization'
 // Dynamically imported inside recomputeLoad(), not statically here — importing
 // progression-engine.ts pulls in supabase.ts, which reads import.meta.env at
@@ -693,7 +693,10 @@ async function doseOnWeek(week: MesocycleWeek, open: (dayName: string) => boolea
   // loaded carry and long planks at effort 8-9). A warm-up is never a working effort.
   const counted = (e: Exercise) => (e.prescription_type ?? 'reps') === 'reps' && /^\d+(\s*-\s*\d+)?$/.test(e.reps)
   const over = (e: Exercise) => e.tier !== 'tier_0_primer' && healthEffort(profile, e.intensity, e.name) !== e.intensity
-  const under = (e: Exercise) => counted(e) && e.tier !== 'tier_0_primer' && (parseInt(e.reps) < floor || over(e))
+  // (RPE 7-8 on a loaded compound under the tighter ceiling, 28 Dec 2026, is said easier and keeps its weight here: a guess comes down to its
+  // estimate next, guessesInsideEstimate, and a weight she lifted or chose stays.)
+  const far = (e: Exercise) => over(e) && Number(/(\d+)(?!.*\d)/.exec(e.intensity ?? '')?.[1] ?? 0) > HEALTH_SET_RPE_CEILING
+  const under = (e: Exercise) => counted(e) && e.tier !== 'tier_0_primer' && (parseInt(e.reps) < floor || far(e))
   const wrong = (e: Exercise) => under(e) || over(e)
   const eased = (d: WorkoutDay) => cardioInsideHealth(d, profile)
   if (!week.days.some(d => open(d.day) && (d.exercises.some(wrong) || eased(d) !== d))) return week

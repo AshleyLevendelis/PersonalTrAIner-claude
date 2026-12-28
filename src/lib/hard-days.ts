@@ -266,14 +266,35 @@ export function withIntervalsKept(planned: readonly WorkoutDay[], budgeted: Work
 const intervalsName = (n: number, r: { workSeconds: number; restSeconds: number }) => `Cardio intervals — ${n} rounds of ${r.workSeconds}s hard / ${r.restSeconds}s easy`
 
 /**
+ * A CONDITIONING GOAL KEEPS ONE INTERVAL DAY (28 Dec 2026, the lead's CSCS rule, from the paired mark: an advanced woman training for fitness, three
+ * cardio days a week, was left with three steady ones and a circuit). Heavy legs on Monday and Friday put every cardio day beside a hard one, so
+ * the budget eased them all. For this goal the intervals are the work itself: where none is left, the cardio day with the fewest hard
+ * days beside it takes its rounds back. Never in a lighter week, never beside a hard sport day or with two of them (the sport is the
+ * hard work), and never a fourth hard day.
+ */
+export function withOneIntervalDay(planned: readonly WorkoutDay[], days: WorkoutDay[], activities: readonly ConcurrentActivity[] | null | undefined, isDeload: boolean): WorkoutDay[] {
+  const sport = hardSportDays(activities)
+  if (isDeload || sport.size >= 2 || days.some(d => hardSession(d.plannedActivity))) return days
+  const hard = new Set([...sport, ...days.filter(d => isHeavyLegDay(d) || addedHard(d)).map(d => dayIndex(d.day))])
+  if (hard.size >= HARD_DAYS_A_WEEK) return days
+  const beside = (i: number) => Number(hard.has(prev(i))) + Number(hard.has(next(i)))
+  const back = planned.filter(d => { const i = dayIndex(d.day); return addedHard(d) === 'planned' && i >= 0 && !hard.has(i) && !sport.has(prev(i)) && !sport.has(next(i)) })
+    .sort((a, b) => beside(dayIndex(a.day)) - beside(dayIndex(b.day)) || dayIndex(a.day) - dayIndex(b.day))[0]
+  return back ? days.map(d => (d.day === back.day ? { ...d, focus: back.focus, plannedActivity: back.plannedActivity } : d)) : days
+}
+
+/**
  * TWENTY TO THIRTY MINUTES IS THE WHOLE DAY (25 Dec 2026, the lead's CSCS decision). A cardio session set apart from the lifting on
  * the same day, where the two together pass the time asked for, stays whole as an OPTIONAL extra that says so. The minutes
  * that do fit are named on it, never put in its place: cut to them, a woman losing fat was given 7 minutes of walking in
  * the weeks with a little room and 35 in the weeks with none. Longer sessions keep theirs as they were.
  */
-export function shortDaysInsideTime(days: WorkoutDay[], capSeconds: number): WorkoutDay[] {
+export function shortDaysInsideTime(days: WorkoutDay[], capSeconds: number,
+  /** Losing fat on little everyday movement (28 Dec 2026, the lead's CSCS rule): the week's easy walk is the plan's, a session of its own, never an extra. */
+  walkIsDue = false): WorkoutDay[] {
   return days.map(d => {
     const c = d.recommendedCardio
+    if (walkIsDue && c && !hardSession(c) && !c.format) return d
     if (!c || c.is_filler || c.timing !== 'independent_session' || d.exercises.length === 0) return d
     const room = Math.floor((capSeconds - estimateRequiredDaySeconds(d)) / 60)
     if (c.duration <= room) return d
