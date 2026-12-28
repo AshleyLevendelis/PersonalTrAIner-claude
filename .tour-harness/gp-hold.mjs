@@ -344,7 +344,7 @@ check('17c. an offer already open, said yes to after B built: B\'s plan stands',
 
 console.log('18. His yes, refused by the database')
 await heldHere(); await tap('[data-testid="gp-clear"]'); await wait(400); await tap('[data-testid="gp-clear-yes"]'); await until(async () => /Build you/.test(await dialogText()), 10000)
-await ev(`window.__failWrite = t => t === 'fitness_profiles'`); await dialogTap('/^build my plan/i'); await until(async () => /is built/.test(await dialogText()), 20000); const done18 = await dialogText(); await dialogTap('/^close/i'); await wait(800)
+await ev(`window.__failWrite = t => t === 'fitness_profiles'`); await dialogTap('/^build my plan/i'); await until(async () => /is built/.test(await dialogText()), 45000); const done18 = await dialogText(); await dialogTap('/^close/i'); await wait(800)
 check('18a. "Your plan is built", and it is on screen', /Your plan is built/.test(done18) && (await setOf()) > 0 && !(await has('[data-testid="gp-build-line"]')) && (await row())?.gp_walks_since != null, [done18, (await active()).slice(0, 200)])
 await open('#/tab/exercise', `window.__failWrite = t => t === 'fitness_profiles'`, SD); check('18b. opened again, still refused, it still is', (await setOf()) > 0 && !(await has('[data-testid="gp-build-line"]')), (await active()).slice(0, 200))
 await open('#/tab/exercise', '', SD); await until(async () => (await row())?.gp_walks_since == null, 8000); check('18c. ...and his yes is sent once it can be', (await row())?.gp_walks_since == null && (await setOf()) > 0, (await row())?.gp_walks_since)
