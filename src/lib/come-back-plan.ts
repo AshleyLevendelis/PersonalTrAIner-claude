@@ -32,9 +32,12 @@ function written(week: MesocycleWeek, day: WorkoutDay, smaller: WorkoutDay): Mes
   return { ...week, days: week.days.map(d => (d === day ? { ...smaller, lightened_from: { planned, left: dayFingerprint(smaller) } } : d)) }
 }
 
+/** The dates something was lifted on, oldest first. */
+export const datesOf = (rows: readonly { date: string }[]): string[] => [...new Set(rows.map(r => r.date))].filter(Boolean).sort()
+
 /** The day of that session back, if one was done in the thirteen days before today: its mark in the plan, and a session logged on it or since. */
 export function backSince(mesocycle: readonly MesocycleWeek[], today: string, lastSessionDate: string | null, dateOf: (week: number, day: string) => string | null): string | null {
-  const dates = mesocycle.flatMap(w => w.days.filter(isFirstSessionBack).map(d => dateOf(w.week_number, d.day))).filter((d): d is string => d != null && d < today && d >= addDays(today, -13))
+  const dates = mesocycle.flatMap(w => w.days.filter(isFirstSessionBack).map(d => d.lightened_from!.on ?? dateOf(w.week_number, d.day))).filter((d): d is string => d != null && d < today && d >= addDays(today, -13))
   const last = dates.sort().pop() ?? null
   return last != null && lastSessionDate != null && lastSessionDate >= last ? last : null
 }
@@ -67,6 +70,9 @@ export function planEasingBack(week: MesocycleWeek | undefined, dayName: string,
   return written(week, day, { ...day, exercises, lightened_today: true, easing_back_until: addDays(since, 14) })
 }
 
+/** What the card asked for that day's set, beside what it would have asked for the planned one. */
+export const backFrom = (asked: Exercise, planned: Exercise): NonNullable<Exercise['back_from']> => ({ kg: asked.suggested_load_kg ?? null, as_kg: planned.suggested_load_kg ?? null, ...(planned.suggested_added_load_kg != null ? { as_added_kg: planned.suggested_added_load_kg } : {}) })
+
 export interface ComeBackInput {
   profileId: string
   /** The profile the card is drawn with (temporary ease-offs laid over). */
@@ -77,17 +83,23 @@ export interface ComeBackInput {
   today: string
   status: LayoffStatus
   lastSessionDate: string | null
+  /** The plan's session he trains today, when it is not the one printed on this weekday (moved or borrowed). */
+  trains?: { week: number; day: string }
+  /** The date of the first session back, read off the log (back-sessions.ts backBefore); null for none. Absent: the plan's marks say. */
+  since?: string | null
 }
 /** What an open writes about a return today: the first session back, or one of the two weeks after it. Null: nothing. */
 export async function comeBackToday(i: ComeBackInput, rowsOf?: (workout: WorkoutDay) => Promise<Exercise[] | null>): Promise<MesocycleWeek | null> {
-  const live = i.mesocycle.find(w => w.week_number === i.liveWeek), dayName = dayNameOf(i.today)
-  const week = planComeBack(live, dayName, i.status, i.profile)
+  const live = i.mesocycle.find(w => w.week_number === i.liveWeek), at = i.trains ?? { week: i.liveWeek, day: dayNameOf(i.today) }
+  const dayName = at.day, holds = i.mesocycle.find(w => w.week_number === at.week)
+  const week = planComeBack(holds, dayName, i.status, i.profile)
+  const { planDayDate } = await import('./plan-guard')
   if (!week) {
-    const { planDayDate } = await import('./plan-guard')
-    const since = backSince(i.mesocycle, i.today, i.lastSessionDate, (w, d) => planDayDate(i.planCreatedAt, w, d))
-    return since ? planEasingBack(live, dayName, since) : null
+    const since = i.since !== undefined ? i.since : backSince(i.mesocycle, i.today, i.lastSessionDate, (w, d) => planDayDate(i.planCreatedAt, w, d))
+    return since ? planEasingBack(holds, dayName, since) : null
   }
   const day = week.days.find(d => d.day === dayName)!
+  if (planDayDate(i.planCreatedAt, at.week, dayName) !== i.today) day.lightened_from!.on = i.today
   if (day.exercises.every(e => e.eased_back !== true)) return week
   // WHAT TODAY'S CARD ASKS, AND WHAT IT WOULD HAVE ASKED FOR THE PLANNED SETS: the card's own reader, twice. Not read in time, the day is
   // written without it and the sum is run backwards instead (eased-log.ts).
@@ -97,7 +109,7 @@ export async function comeBackToday(i: ComeBackInput, rowsOf?: (workout: Workout
   const exercises = day.exercises.map(e => {
     if (e.eased_back !== true) return e
     const a = asked.find(x => x.name === e.name), p = planned.find(x => x.name === e.name)
-    return a && p ? { ...e, back_from: { kg: a.suggested_load_kg ?? null, as_kg: p.suggested_load_kg ?? null, ...(p.suggested_added_load_kg != null ? { as_added_kg: p.suggested_added_load_kg } : {}) } } : e
+    return a && p ? { ...e, back_from: backFrom(a, p) } : e
   })
   return { ...week, days: week.days.map(d => (d === day ? { ...day, exercises } : d)) }
 }

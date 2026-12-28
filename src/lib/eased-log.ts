@@ -17,6 +17,8 @@ import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile, WorkoutDay }
 import { impliedMaxKg, weightForMaxKg, loadingMode, roundToPlate } from './load-prescription'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
 import { planDayDate } from './plan-guard'
+import { dayNameOf } from './session-move'
+import type { TrainedBack } from './back-sessions'
 import { effortFromRpe } from './lift-effort'
 import { planWeekIsLate } from './late-pregnancy-hold'
 
@@ -59,22 +61,34 @@ function setAsPlanned(s: ExerciseSetLog, { asked, stoodFor }: Stood): ExerciseSe
 
 /**
  * The plan and the log with that session read as an ordinary one. The very same plan, and `log` the identity, where there is no such day
- * behind `today` (nearly always). `today`'s own session is never touched: it is still being done.
+ * behind `today` (nearly always). `today`'s own session is never touched: it is still being done. `found`: the sessions the log itself says were
+ * (back-sessions.ts), on the dates he did them; the marks in the plan answer for the rest.
  */
-export function readAsOrdinary<W extends MesocycleWeek[] | null | undefined>(mesocycle: W, planCreatedAt: string | null | undefined, today: string, profile: UserProfile | null | undefined): {
+export function readAsOrdinary<W extends MesocycleWeek[] | null | undefined>(mesocycle: W, planCreatedAt: string | null | undefined, today: string, profile: UserProfile | null | undefined, found: readonly TrainedBack[] = []): {
   mesocycle: W; days: (days: WorkoutDay[]) => WorkoutDay[]; log: (exerciseId: string, rows: ExerciseSetLog[]) => ExerciseSetLog[]; any: boolean
 } {
-  const eased = new Map<string, Map<string, Stood>>(), swapped = new Map<WorkoutDay, WorkoutDay>()
+  const eased = new Map<string, Map<string, Stood>>(), swapped = new Map<WorkoutDay, WorkoutDay>(), added = new Map<WorkoutDay[], WorkoutDay[]>()
+  const backs: TrainedBack[] = found.filter(b => b.date < today)
   if (planCreatedAt) for (const w of mesocycle ?? []) for (const d of w.days) {
-    if (!isFirstSessionBack(d) || (profile && planWeekIsLate(profile, planCreatedAt, w.week_number))) continue
-    const date = planDayDate(planCreatedAt, w.week_number, d.day)
-    if (date == null || date >= today) continue
-    const planned = asPlanned(d)
-    swapped.set(d, planned)
-    eased.set(date, new Map(d.exercises.flatMap(asked => { const stoodFor = asked.eased_back === true ? planned.exercises.find(e => e.name === asked.name) : undefined; return stoodFor ? [[getExerciseId(asked.name), { asked, stoodFor }] as const] : [] })))
+    if (!isFirstSessionBack(d)) continue
+    const date = d.lightened_from!.on ?? planDayDate(planCreatedAt, w.week_number, d.day)
+    if (date != null && date < today && !backs.some(b => b.date === date || b.day === d)) backs.push({ date, week: w.week_number, day: d })
+  }
+  if (planCreatedAt) for (const { date, week, day: d } of backs) {
+    const w = mesocycle?.find(x => x.week_number === week)
+    if (!w || (profile && planWeekIsLate(profile, planCreatedAt, week))) continue
+    let here = w.days.find(x => x.day === dayNameOf(date))
+    if (!here) { here = { day: dayNameOf(date), focus: '', exercises: [] }; added.set(w.days, [...(added.get(w.days) ?? []), here]) }
+    const planned = isFirstSessionBack(d) ? asPlanned(d) : d, was = swapped.get(here) ?? here
+    // On the plan's own day it is that day. Trained on another one (moved, borrowed), its rows are read on the date he did them.
+    swapped.set(here, here.day === d.day ? planned : { ...was, exercises: [...was.exercises.filter(e => !planned.exercises.some(x => x.name === e.name)), ...planned.exercises] })
+    if (isFirstSessionBack(d)) eased.set(date, new Map(d.exercises.flatMap(asked => { const stoodFor = asked.eased_back === true ? planned.exercises.find(e => e.name === asked.name) : undefined; return stoodFor ? [[getExerciseId(asked.name), { asked, stoodFor }] as const] : [] })))
   }
   if (swapped.size === 0) return { mesocycle, days: d => d, log: (_id, rows) => rows, any: false }
-  const days = (list: WorkoutDay[]) => (list.some(d => swapped.has(d)) ? list.map(d => swapped.get(d) ?? d) : list)
+  const days = (list: WorkoutDay[]) => {
+    const extra = added.get(list) ?? []
+    return extra.length > 0 || list.some(d => swapped.has(d)) ? [...list, ...extra].map(d => swapped.get(d) ?? d) : list
+  }
   return {
     any: true, days,
     mesocycle: mesocycle!.map(w => { const next = days(w.days); return next === w.days ? w : { ...w, days: next } }) as W,

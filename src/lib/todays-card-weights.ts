@@ -15,9 +15,10 @@ import { testingWeekFactor, SMALLEST_TESTING_WEEK_FACTOR, LARGEST_TESTING_WEEK_F
 import { getFlaggedJoints } from './exercise-plan'
 import { phaseOfLabel } from './periodization'
 import { repRange } from './set-nudge'
-import { easesWeights, easeWeightKg, easeAddedKg, layoffWeightFrom, liftLayoff, slotLastDate, NO_LAYOFF as NO_LAYOFF_STATUS, type LayoffStatus } from './layoff'
+import { easesWeights, easeWeightKg, easeAddedKg, layoffWeightFrom, layoffStatus, liftLayoff, slotLastDate, NO_LAYOFF as NO_LAYOFF_STATUS, type LayoffStatus } from './layoff'
 import { comeBackRow } from './come-back'
 import { readAsOrdinary, readsAsOrdinary } from './eased-log'
+import type { TrainedBack } from './back-sessions'
 import { layoffLiftNote, staleLiftNote } from './coach-voice'
 import { planDaysForDate } from './plan-week'
 import { addDays as addDaysIso, daysBetween } from './session-move'
@@ -25,7 +26,7 @@ import { lateInPregnancy, isPregnant, healthConditionsKnown, PREGNANCY_HOLD_NOTE
 import { helpHolds, planWeekIsLate } from './late-pregnancy-hold'
 import { prescribedRepsHigh } from './set-plausibility'
 import { getExerciseEntry, getExerciseId, isIndicatedFor, type ExerciseEntry } from './exercise-db'
-import { getLastSessionSets, lastSessionReader } from './set-log-store'
+import { getLastSessionSets, getTrainingRows, lastSessionReader } from './set-log-store'
 import { rampHoldsToday, rampTodayOf, type RampToday } from './ramp-today'
 import { rampSchemeFor } from './warmup'
 import { assistanceToday, type AssistedSession } from './assistance-hold'
@@ -141,13 +142,50 @@ export interface CardWeightsReads {
   recommendation: typeof getDoubleProgressionRecommendation
   /** Session after session off one read, where a rule walks the whole plan (set-log-store.ts). Absent: one read each. */
   sessionReader?: typeof lastSessionReader
+  /** Every working set of the last months (getTrainingRows): which session was the first after weeks away. Null: not read. */
+  trainingRows?: (userId: string) => Promise<ExerciseSetLog[] | null>
 }
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const REAL_READS: CardWeightsReads = { lastSessionSets: getLastSessionSets, recommendation: getDoubleProgressionRecommendation, sessionReader: lastSessionReader }
+const REAL_READS: CardWeightsReads = { lastSessionSets: getLastSessionSets, recommendation: getDoubleProgressionRecommendation, sessionReader: lastSessionReader, trainingRows: getTrainingRows }
+
+/** Reads that answer one lift at a time: the same rows, walked back over the plan's lifts. */
+async function rowsLiftByLift(given: CardWeightsReads, userId: string, mesocycle: readonly MesocycleWeek[]): Promise<ExerciseSetLog[]> {
+  const names = [...new Set(mesocycle.flatMap(w => w.days.flatMap(d => d.exercises.map(e => e.name))))]
+  const out = await Promise.all(names.map(async name => {
+    const id = getExerciseId(name), read = given.sessionReader?.(userId, id) ?? ((b: string) => given.lastSessionSets(userId, id, b)), rows: ExerciseSetLog[] = []
+    for (let before = '9999-12-31', n = 0; n < 60; n++) {
+      const sets = await read(before), date = sets?.[0]?.date
+      if (!date || date >= before) break
+      rows.push(...sets)
+      before = date
+    }
+    return rows
+  }))
+  return out.flat()
+}
+const backsHeld = new WeakMap<MesocycleWeek[], { rows: readonly ExerciseSetLog[]; profile: unknown; backs: Promise<TrainedBack[]> }>()
+/**
+ * THE FIRST SESSIONS BACK THE LOG SHOWS (back-sessions.ts), for whoever reads it for a weight. Nothing, with no work done, for everyone who
+ * has not been away three weeks since the plan began (nearly everyone). Not read: the marks in the plan are all there is.
+ */
+export async function backsInLog(mesocycle: MesocycleWeek[] | null | undefined, planCreatedAt: string | null | undefined, profile: UserProfile | null | undefined, profileId: string | null | undefined, given: CardWeightsReads): Promise<TrainedBack[]> {
+  if (!mesocycle || mesocycle.length === 0 || !planCreatedAt || !profileId) return []
+  const rows = await (given.trainingRows ? given.trainingRows(profileId) : rowsLiftByLift(given, profileId, mesocycle)).catch(() => null)
+  if (!rows) return []
+  const dates = [...new Set(rows.map(r => r.date))].sort()
+  if (!dates.some((d, i) => i > 0 && d >= planCreatedAt.slice(0, 10) && easesWeights(layoffStatus(dates[i - 1], d)))) return []
+  const held = backsHeld.get(mesocycle)
+  if (held && held.rows === rows && held.profile === profile) return held.backs
+  const backs = import('./back-sessions').then(m => m.trainedBacks(mesocycle, planCreatedAt, profile, rows, (date, week, workout, status, weeks) => todaysCardRows(
+    { profileId, today: date, liveWeek: week.week_number, workout, liveWeekPlan: week.days, mesocycle: weeks, planCreatedAt, currentWeek: week, profile, layoff: status },
+    { reads: { ...given, trainingRows: async () => rows.filter(r => r.date < date) }, known: { layoff: true, adaptations: true }, budgetMs: 15_000 }))).catch(() => [] as TrainedBack[])
+  backsHeld.set(mesocycle, { rows, profile, backs })
+  return backs
+}
 
 export async function todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, layoff }: CardWeightsInput, given: CardWeightsReads = REAL_READS): Promise<CardWeights> {
   // The first session back after weeks away is read as the session it stood for (eased-log.ts).
-  const plain = readAsOrdinary(mesocycle, planCreatedAt, today, profile)
+  const plain = readAsOrdinary(mesocycle, planCreatedAt, today, profile, workout && workout.exercises.length > 0 ? await backsInLog(mesocycle, planCreatedAt, profile, profileId, given) : [])
   if (plain.any) { mesocycle = plain.mesocycle; liveWeekPlan = plain.days(liveWeekPlan); given = readsAsOrdinary(given, plain.log) }
   // EVERY HISTORY READ REPORTS A FAILURE (the lead's review of 158d55b, item 1): the reads below answer from the offline
   // queue alone when the server read fails, which looks exactly like "nothing logged since". A lift any of whose reads

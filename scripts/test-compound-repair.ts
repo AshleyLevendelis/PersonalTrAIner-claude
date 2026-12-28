@@ -79,8 +79,8 @@ console.log('\n3. The app runs it when a plan opens, and saves what moved')
   const at = app.indexOf('placeSavedCompounds(')
   const body = at === -1 ? '' : app.slice(at, at + 900)
   check('App calls placeSavedCompounds on open', at !== -1)
-  check('...in ONE pass with the warm-up repricing, skipping the current plan week', /placeSavedCompounds\(primed\.next, liveWeek\)/.test(app) && /const primed = repricePrimerSlots\(mesocycleNow\.current, profile\)/.test(app))
-  check('...with ONE save of the weeks either changed, and a visible line if it fails', /ordered\.next\.filter\(w => touched\.has\(w\.week_number\)\)\.map\(w => saveMesocycleWeek\(profileId, w\)\)/.test(body) && /setAdaptationMessages\(/.test(body), body.slice(0, 300))
+  check('...in ONE pass with the warm-up repricing, skipping the current plan week', /placeSavedCompounds\(primed\.next, liveWeek\)/.test(app) && /const from = planNow\(profileId\), primed = repricePrimerSlots\(from, profile\)/.test(app) && /const planNow = [\s\S]{0,120}mesocycleNow\.current/.test(app))
+  check('...with ONE save of the weeks either changed, and a visible line if it fails', /startupWrites\.current\.push\(saveChangedWeeks\(profileId, from, ordered\.next\)/.test(body) && (body.slice(0, body.indexOf('saveChangedWeeks(') + 40).match(/save[A-Z]\w*\(/g) ?? []).length === 1 && /setAdaptationMessages\(/.test(body), body.slice(0, 300))
   check('...and the old separate primer effect is gone (one save, not two)', (app.match(/repricePrimerSlots\(/g) || []).length === 1)
 }
 

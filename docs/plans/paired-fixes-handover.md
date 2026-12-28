@@ -20,6 +20,13 @@ Checked on the final code: tsc; `test:audit`; 491 gates (every one that reads a 
 
 Named limits: Home's due-date card has no "start again" button (as on the live app; Exercise has it). One lift on one invented person (short of the reps every session) stands a plate under the ordinary return in week 13. Curls, raises and kickbacks stay at 2 kg a hand for a small novice woman. One block in twelve plans still loses its lighter hinge to a hip thrust.
 
+## The second review (of 90e4f674): DONE. BACKLOG's top entry says what and why; this is where it lives.
+- **A NEW START-UP WRITER saves with `mesocycle-persistence.ts saveChangedWeeks(id, basis, result)`, never `saveMesocycle` or `saveMesocycleWeek`**, and shows its result with `mergeWeeks(basis, result, now)`. `plan-live.ts` knows the weeks the screen holds (App tells it on every draw) and every week handed to a save. Check 22f fails on a start-up check that saves whole weeks.
+- **The return**: `back-sessions.ts trainedBacks` finds it, `todays-card-weights.ts backsInLog` keeps the answer for card, summary, forecast and coach, `eased-log.ts` reads it. `lightened_from.on` is the date he trained when that is not the plan day's own. Reads the last 1,000 sets once (`set-log-store.ts getTrainingRows`); where that read fails, the marks answer alone.
+- **`drawn_without`** rides on the first day of a freshly drawn base week only; `generateMesocycle` weighs it and no plan carries it.
+- **`guessed-climb.ts`** runs last in `buildMesocycle`, before the week's note. It never runs on an edit.
+- Limits: opened with no signal nothing is written, so that day's card shows the printed sets at the eased weight; the log still reads it right afterwards. Once a set is logged nothing is written either.
+
 ## Not done
 - **1 on saved plans.** A plan already saved for someone with high blood pressure, a heart condition or diabetes keeps its heavier unlogged weights until "Update my plan". It fits SAFETY_FIX_VERSIONS (weights only, only lighter, never one lifted or chosen), as version 9's carry does (`plan-update.ts` carryRepriced, `repriced-lifts.ts`). DRAFT sentence, not
   approved: "Your main lifts were made lighter so you finish each set with three or four reps left." Version 11 is an ordinary offer until then.

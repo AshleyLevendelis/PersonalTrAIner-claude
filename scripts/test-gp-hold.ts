@@ -373,6 +373,7 @@ async function main() {
     'lib/load-suggestions.ts#confirmLoadSuggestion': SHOWN,
     'lib/mesocycle-persistence.ts#saveMesocycle': SHOWN,
     'lib/mesocycle-persistence.ts#saveScopedEdit': SHOWN,
+    'lib/mesocycle-persistence.ts#saveChangedWeeks': SHOWN,
     'lib/mesocycle-persistence.ts#saveMesocycleWeek': SHOWN,
     'lib/mesocycle-persistence.ts#saveWeekKeepingOffline': SHOWN,
     'lib/mesocycle-persistence.ts#sendKeptPlanWeeks': SHOWN,

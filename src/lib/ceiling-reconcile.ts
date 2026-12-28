@@ -33,7 +33,7 @@ import { getExerciseEntry } from './exercise-db'
 import { deloadUnderCeilingKg, deloadPulledByCeilingKg } from './weight-ceiling'
 import { phaseOfLabel } from './periodization'
 import { rebuildAgainstProfile, type PlanEditContext } from './plan-adaptations'
-import { saveMesocycleWeek } from './mesocycle-persistence'
+import { saveChangedWeeks } from './mesocycle-persistence'
 import type { MesocycleWeek, UserProfile } from './types'
 
 export interface CeilingViolation {
@@ -134,8 +134,7 @@ export async function reconcileToStatedCeilings(
   // EVERY WEEK THE ROAD CHANGED IS SAVED (B5e, the lead's review F3): the 28-week hold's pass at the end can change a
   // week with no row over the limit (a later week held to a re-priced one), and saving only the weeks with a violation
   // left those changes on screen and never in the store, so the next open read the old numbers back.
-  const touched = weeksChangedBy(mesocycle, rebuilt)
-  await Promise.all(touched.map(w => saveMesocycleWeek(profileId, w)))
+  await saveChangedWeeks(profileId, mesocycle, rebuilt)
 
   // SAY WHY. Weights changing on open with no explanation is the app moving
   // numbers under someone. Names the trainee's own number back to them, so it

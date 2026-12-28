@@ -491,10 +491,12 @@ async function main() {
     && !probe('if (chainShown()) { a() }\n setX(1)') && probe('if (catchup && chainShown()) {\n setX(1)'))
   const writes = [...restore.matchAll(/setMesocycle\(|setAdaptationMessages\(|setManualMealPicks\(/g)].map(m => m.index!)
   const unguarded = writes.filter(i => !guardedAt(restore, i))
+  // (The three checks after the sweep land through one function, `landCheck`, whose own write is among these and guarded there.)
+  const landed = (restore.match(/[^.\w]landCheck\(/g) ?? []).length - (/const landCheck = \(result/.test(restore) ? 1 : 0)
   check('c. every plan, message and meal-pick write in the restore is behind the on-screen profile check',
-    restoreAt >= 0 && restoreEnd > restoreAt && writes.length >= 12 && unguarded.length === 0
+    restoreAt >= 0 && restoreEnd > restoreAt && writes.length + landed >= 12 && unguarded.length === 0
     && /const chainShown = \(\) => shownProfileId\.current === restoredProfile\.id/.test(appSrc),
-    { writes: writes.length, unguarded: unguarded.map(i => restore.slice(i - 80, i + 20)) })
+    { writes: writes.length, landed, unguarded: unguarded.map(i => restore.slice(i - 80, i + 20)) })
   check('c. the restore\'s memory and shopping-list reads land only for the profile still on screen',
     /reloadMemory\(restoredProfile\.id, true\)/.test(restore) && /reloadGrocery\(restoredProfile\.id, true\)/.test(restore)
     && /const reloadMemory = async \(profileId: string, onlyIfShown = false\) => \{[^}]*?await Promise\.all\([\s\S]*?\n\s*if \(onlyIfShown && shownProfileId\.current !== profileId\) return\n/.test(appSrc)

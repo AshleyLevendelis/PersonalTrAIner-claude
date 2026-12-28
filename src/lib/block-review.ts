@@ -25,7 +25,7 @@ import { getExerciseId, getExerciseEntry } from './exercise-db'
 import { isMainLiftSlot } from './mesocycle-edit'
 import { kgWords } from './load-prescription'
 import { writeBlockWeight } from './block-weight'
-import { saveMesocycleWeek } from './mesocycle-persistence'
+import { saveChangedWeeks } from './mesocycle-persistence'
 
 /**
  * At least three real logged sessions (two comparisons) before a stall can
@@ -219,8 +219,7 @@ export async function checkForBlockReview(
   // not left to the App.tsx caller — this keeps the App.tsx wiring a plain
   // call-then-merge-into-state shape identical to the adaptation-expiry
   // sweep it runs alongside.
-  const touchedWeeks = workingMesocycle.filter(w => w.block_number === currentWeek.block_number)
-  await Promise.all(touchedWeeks.map(w => saveMesocycleWeek(profileId, w)))
+  await saveChangedWeeks(profileId, mesocycle, workingMesocycle)
 
   return { mesocycle: workingMesocycle, messages }
 }

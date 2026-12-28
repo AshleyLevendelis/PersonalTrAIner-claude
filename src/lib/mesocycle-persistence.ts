@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import type { MesocycleWeek } from './types'
 import { toRow, fromRow, type MesocycleWeekRow } from './mesocycle-shape'
 import { snapPlanStart } from './plan-week'
+import { latestPlan, latestWeek, mergeWeek, noteSending } from './plan-live'
 
 // ---------------------------------------------------------------------------
 // Full-fidelity mesocycle round-trip (see the mesocycle_weeks migration for
@@ -12,6 +13,28 @@ import { snapPlanStart } from './plan-week'
 
 export type { MesocycleWeekRow }
 export { toRow, fromRow }
+
+/** Every save says what it sends, before it goes and when it lands (plan-live.ts), so no other writer goes over it. */
+async function sending(profileId: string, weeks: readonly MesocycleWeek[], save: () => Promise<void>): Promise<void> {
+  const done = weeks.map(w => noteSending(profileId, w))
+  try { await save(); for (const d of done) d(true) } catch (err) { for (const d of done) d(false); throw err }
+}
+
+/**
+ * WHAT A START-UP CHECK SAVES: only the weeks it changed, and only what it changed in them, over the plan as it is at this moment. `basis` is the plan
+ * it was worked out from. An edit made meanwhile wins, also one that lands while this is on its way: that week is sent once more as he left it.
+ */
+export async function saveChangedWeeks(profileId: string, basis: readonly MesocycleWeek[], result: readonly MesocycleWeek[]): Promise<void> {
+  await Promise.all(result.map(async to => {
+    const was = basis.find(w => w.week_number === to.week_number)
+    if (was === to) return
+    const now = was ? latestWeek(profileId, was) : null, week = was && now ? mergeWeek(was, to, now) : to
+    if (week === now) return
+    await saveMesocycleWeek(profileId, week)
+    const since = latestWeek(profileId, week)
+    if (now && since !== week && since !== now) await saveMesocycleWeek(profileId, mergeWeek(was!, to, since))
+  }))
+}
 
 /**
  * Persists every week of a mesocycle. Replaces any existing rows for this
@@ -46,10 +69,12 @@ export async function saveMesocycle(profileId: string, weeks: MesocycleWeek[], p
   // week 1 of a plan generated months ago.
   const createdAt = preserveCreatedAt ?? new Date().toISOString()
   const rows = weeks.map(week => ({ ...toRow(profileId, week), created_at: createdAt }))
-  const { error } = await supabase
-    .from('mesocycle_weeks')
-    .upsert(rows, { onConflict: 'profile_id,week_number' })
-  if (error) throw error
+  await sending(profileId, weeks, async () => {
+    const { error } = await supabase
+      .from('mesocycle_weeks')
+      .upsert(rows, { onConflict: 'profile_id,week_number' })
+    if (error) throw error
+  })
 
   // Only now, with the new plan safely stored, remove any weeks the old plan
   // had and this one does not. A failure here leaves a few stale trailing
@@ -81,6 +106,7 @@ export interface RestoredMesocycle {
 /** Returns the full, exact mesocycle for a profile, or null if none is stored (pre-migration profile — caller should fall back to the legacy exercise_plans reconstruction). */
 /** `asStored`: without this phone's unsent changes, which are then dropped (they were to a plan another phone has replaced). */
 export async function restoreMesocycle(profileId: string, asStored = false): Promise<RestoredMesocycle | null> {
+  const readFrom = Date.now()
   const { data, error } = await supabase
     .from('mesocycle_weeks')
     .select('*')
@@ -97,7 +123,8 @@ export async function restoreMesocycle(profileId: string, asStored = false): Pro
   // the moment it is made, and a read that lands before it has been sent must not draw the plan without it.
   if (asStored) dropKeptWeeks(profileId)
   const kept = keptPlanWeeks(profileId)
-  const weeks = rows.map(fromRow).map(w => kept.get(w.week_number) ?? w)
+  // (And a change sent while this read was on its way: it is not in the answer.)
+  const weeks = latestPlan(profileId, rows.map(fromRow).map(w => kept.get(w.week_number) ?? w), readFrom)
   // WHERE WEEK 1 BEGINS (snapPlanStart): the stored stamp stays as written; every reader of the plan's start gets the
   // snapped one, so a plan made on a rest-day Sunday begins on Monday everywhere at once.
   return { weeks, createdAt: createdAt ? snapPlanStart(createdAt, weeks[0]?.days) : createdAt }
@@ -163,10 +190,13 @@ export function weeksTouchedByScope(
 }
 
 export async function saveMesocycleWeek(profileId: string, week: MesocycleWeek): Promise<void> {
-  const { error } = await supabase
-    .from('mesocycle_weeks')
-    .upsert(toRow(profileId, week), { onConflict: 'profile_id,week_number' })
-  if (error) throw error
+  const row = toRow(profileId, week)
+  await sending(profileId, [week], async () => {
+    const { error } = await supabase
+      .from('mesocycle_weeks')
+      .upsert(row, { onConflict: 'profile_id,week_number' })
+    if (error) throw error
+  })
   // The newest saved version of a week is the week: an older copy still waiting on the phone is dropped, never sent
   // over it later.
   dropKeptWeeks(profileId, week.week_number)

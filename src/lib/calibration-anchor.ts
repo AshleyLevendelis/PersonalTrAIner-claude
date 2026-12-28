@@ -35,7 +35,7 @@ import { progressionShape, findWeightStartKg } from './progression-engine'
 import { lifterContextOf, type LifterContext } from './lifter-context'
 import { getSetsForDate, getSetsForDates } from './set-log-store'
 import { progressionSets, progressionSetsByDate } from './circuit-sets'
-import { saveMesocycleWeek } from './mesocycle-persistence'
+import { saveChangedWeeks, saveMesocycleWeek } from './mesocycle-persistence'
 import { patchBlockFromLiftedKg, lowerBlockFromKg, type LiftedAnchor } from './beat-target-offer'
 import { effortFromRpe } from './lift-effort'
 import { sessionForDate, addDays, type SessionMove } from './session-move'
@@ -697,7 +697,8 @@ export async function sweepCalibrationWeek(params: {
   current: () => MesocycleWeek[]
   planCreatedAt: string | undefined
   today: string
-  adopt: (next: MesocycleWeek[]) => void
+  /** `from`: the plan it was worked out from, so only what it changed is drawn. */
+  adopt: (next: MesocycleWeek[], from: MesocycleWeek[]) => void
   /**
    * The profile AS STORED, no ease-off laid over (B7 review M3): the block ramp's facts lay the RAMP DAY's own ease-offs
    * over it (rampFactsOn), as the offer's do, so today's running ones never count on a day they did not cover.
@@ -724,8 +725,8 @@ export async function sweepCalibrationWeek(params: {
   })
   const plan = planCalibrationSweep(mesocycle, profile, weekNumber, days)
   if (plan.changedWeeks.length === 0) return plan
-  adopt(plan.next)
-  await Promise.all(plan.changedWeeks.map(w => saveMesocycleWeek(profileId, w)))
+  adopt(plan.next, mesocycle)
+  await saveChangedWeeks(profileId, mesocycle, plan.next)
   return plan
 }
 
@@ -737,7 +738,8 @@ async function sweepBlockRamp(params: {
   current: () => MesocycleWeek[]
   planCreatedAt: string | undefined
   today: string
-  adopt: (next: MesocycleWeek[]) => void
+  /** `from`: the plan it was worked out from, so only what it changed is drawn. */
+  adopt: (next: MesocycleWeek[], from: MesocycleWeek[]) => void
   reads?: RampDayReads
 }): Promise<CalibrationAnchorPlan> {
   const { profileId, profile, current, planCreatedAt, today, adopt } = params
@@ -749,10 +751,10 @@ async function sweepBlockRamp(params: {
   for (const d of read.days) days.push({ date: d.date, dayName: d.dayName, sets: d.sets, facts: await rampFactsOn(reads, params.rampBaseProfile, d.date, d.ramps) })
   if (days.length === 0) return NOTHING(current())
   // Decided against the plan AS IT IS NOW (asked after the reads), as the testing week's sweep is.
-  const plan = planBlockRampSweep(current(), profile, weekNumber, days)
+  const mesocycle = current(), plan = planBlockRampSweep(mesocycle, profile, weekNumber, days)
   if (plan.changedWeeks.length === 0) return plan
-  adopt(plan.next)
-  await Promise.all(plan.changedWeeks.map(w => saveMesocycleWeek(profileId, w)))
+  adopt(plan.next, mesocycle)
+  await saveChangedWeeks(profileId, mesocycle, plan.next)
   return plan
 }
 

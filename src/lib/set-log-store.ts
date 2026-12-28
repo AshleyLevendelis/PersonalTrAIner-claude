@@ -1663,6 +1663,42 @@ export async function getLastWorkingSessionDate(
   return all.length > 0 ? all[all.length - 1] : null
 }
 
+/** Rows one read of the training log takes: about three months of a person training four days a week. */
+const TRAINING_ROWS = 1000
+const TRAINING_READ_MS = 5000
+const trainingHeld = new Map<string, { at: number; rows: Promise<ExerciseSetLog[] | null> }>()
+let trainingWatched = false
+/**
+ * EVERY WORKING SET OF THE LAST MONTHS, newest first, on his own dates, the phone's unsent ones included and his own workouts' marked
+ * (28 Dec 2026, eased-log.ts: which session was the first after weeks away is read off the log itself). Null when it could not be read:
+ * never an empty log. Held until a set changes, so a screen asking for ten cards reads it once.
+ */
+export function getTrainingRows(userId: string): Promise<ExerciseSetLog[] | null> {
+  if (!trainingWatched) { trainingWatched = true; subscribeSetLogView(() => trainingHeld.clear()) }
+  const held = trainingHeld.get(userId)
+  if (held && Date.now() - held.at < 5 * 60_000) return held.rows
+  const rows = readTrainingRows(userId).catch(() => null)
+  trainingHeld.set(userId, { at: Date.now(), rows })
+  void rows.then(r => { if (r == null && trainingHeld.get(userId)?.rows === rows) trainingHeld.delete(userId) })
+  return rows
+}
+async function readTrainingRows(userId: string): Promise<ExerciseSetLog[]> {
+  const read = supabase.from('exercise_set_logs').select('*').eq('user_id', userId).eq('is_warmup', false).order('completed_at', { ascending: false }).limit(TRAINING_ROWS)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('no answer in time')), TRAINING_READ_MS) })
+  const { data, error } = await Promise.race([read, late]).finally(() => clearTimeout(timer))
+  if (error) throw error
+  const server = ((data ?? []) as ServerSetRow[]).filter(r => !r.is_warmup && !isMalformedZeroWeight(r) && (r.drop_index ?? 0) === 0)
+    .map(r => serverRowToView(r, getLocalDateString(new Date(r.completed_at))))
+  const waiting = loadPending().filter((op): op is { kind: 'upsert'; set: PendingSet } => op.kind === 'upsert').map(op => op.set)
+    .filter(s => s.userId === userId && !s.isWarmup && s.dropIndex === 0 && !isMalformedZeroWeight({ weight_kg: s.weightKg, is_bodyweight: s.isBodyweight })).map(toView)
+  const key = (s: ExerciseSetLog) => `${s.date}|${s.exercise_id}|${s.set_number}`
+  const byKey = new Map(server.map(s => [key(s), s]))
+  for (const s of waiting) byKey.set(key(s), s)
+  const { withOwnMarks } = await import('./own-day')
+  return withOwnMarks(userId, [...byKey.values()]).sort((a, b) => b.date.localeCompare(a.date) || a.set_number - b.set_number)
+}
+
 /**
  * A batch containing two sets that resolve to the same (exerciseId,
  * setNumber, isWarmup) — e.g. a seeded day listing "Push Ups" and "Push-Ups"

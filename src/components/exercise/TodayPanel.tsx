@@ -55,7 +55,7 @@ import { addDays, dayNameOf } from '@/lib/session-move'
 import { lastDayOfBlock } from '@/lib/block-swap-until'
 import { restartStillOffered } from '@/lib/plan-restart'
 import { shortDateOf } from '@/lib/day-labels'
-import { layoffCardLine, easingBackLine, layoffLiftNote, layoffRestartOffer } from '@/lib/coach-voice'
+import { layoffCardLine, easingBackLine, FIRST_BACK_LINE, layoffLiftNote, layoffRestartOffer } from '@/lib/coach-voice'
 import { estimateDaySeconds, getSessionMaximumSeconds, getSessionMinimumSeconds, dayLengthParts, formatDayLength, isMovementPrepRow } from '@/lib/session-duration'
 import { describeSessionShortfall } from '@/lib/session-shortfall'
 import { effectiveRecoveryCapacity, volumeNotice, activityCountsAsLoad, countWorkingSets } from '@/lib/concurrent-activity'
@@ -1641,7 +1641,7 @@ export function TodayPanel({
       pathway: !!profile && isStartingOut(profile),
     })
     const lightenedLine = workout.lightened_today === true && shortened == null
-      ? workout.easing_back_until ? easingBackLine(shortDateOf(new Date(`${workout.easing_back_until}T12:00:00`))) : 'Made lighter for today. Back to the full session next week.'
+      ? workout.exercises.some(e => e.eased_back === true) ? FIRST_BACK_LINE : workout.easing_back_until ? easingBackLine(shortDateOf(new Date(`${workout.easing_back_until}T12:00:00`))) : 'Made lighter for today. Back to the full session next week.'
       : null
     return {
       // Work and optional, apart — one helper, shared with the programme list

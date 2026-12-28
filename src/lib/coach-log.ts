@@ -12,7 +12,7 @@
 // EVERY READ HERE THROWS WHEN IT FAILS: an empty log and an unread one must never look the same.
 // ---------------------------------------------------------------------------
 import { supabase } from './supabase'
-import { heldSetReads } from './set-log-store'
+import { getTrainingRows, heldSetReads } from './set-log-store'
 import { getDoubleProgressionRecommendation } from './progression-engine'
 import { groupSetsBySession, historyRows, type ExerciseHistorySession } from './exercise-history'
 import { getExerciseId } from './exercise-db'
@@ -73,7 +73,7 @@ export async function readHeldLog(profileId: string, since: string, historyFrom:
   return {
     recent,
     reads: {
-      ...held,
+      ...held, trainingRows: getTrainingRows,
       recommendation: (uid, name, date, high, ctx = {}) => getDoubleProgressionRecommendation(uid, name, date, high,
         { ...ctx, readSets: ctx.readSets ?? held.sessionReader(uid, getExerciseId(name), { onFail: ctx.onReadFail }) }),
     },

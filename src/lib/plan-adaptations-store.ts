@@ -16,7 +16,7 @@ import { supabase } from './supabase'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { planDayDate } from './plan-guard'
 import { constraintProfile, effectiveConstraints } from './effective-constraints'
-import { saveMesocycleWeek, isNetworkFailure } from './mesocycle-persistence'
+import { saveChangedWeeks, saveMesocycleWeek, isNetworkFailure } from './mesocycle-persistence'
 import { isConnectionFailure } from './connection-error'
 import { isChunkLoadError } from './chunk-reload'
 import type { MesocycleWeek, UserProfile } from './types'
@@ -295,11 +295,7 @@ async function revertAdaptation(profileId: string, row: PlanAdaptationRow, statu
     .select('id')
   if (!updated || updated.length === 0) return null
   try {
-    await Promise.all(
-      outcome.mesocycle
-        .filter(week => outcome.changedWeeks.includes(week.week_number))
-        .map(week => saveMesocycleWeek(profileId, week))
-    )
+    await saveChangedWeeks(profileId, live.mesocycle, outcome.mesocycle.map(w => (outcome.changedWeeks.includes(w.week_number) ? w : live.mesocycle.find(x => x.week_number === w.week_number) ?? w)))
   } catch (err) {
     console.error('Reverting an adaptation failed to restore the plan; reopening it so the next sweep retries:', err)
     // Best effort by necessity — if this write fails too the row stays

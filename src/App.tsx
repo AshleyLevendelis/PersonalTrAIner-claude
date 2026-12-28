@@ -72,7 +72,8 @@ import { checkMealRefit, isRefitDeclined, declineRefit, type MealRefit } from '@
 import { gradeDay } from '@/lib/meal-day-grade'
 import { supabase } from '@/lib/supabase'
 import { describeRebuild } from '@/lib/rebuild-card'
-import { saveMesocycle, saveMesocycleWeek, saveScopedEdit, restoreMesocycle } from '@/lib/mesocycle-persistence'
+import { saveChangedWeeks, saveMesocycle, saveMesocycleWeek, saveScopedEdit, restoreMesocycle } from '@/lib/mesocycle-persistence'
+import { latestPlan, mergeWeeks, notePlanShown } from '@/lib/plan-live'
 import { repricePrimerSlots } from '@/lib/primer-repair'
 import { placeSavedCompounds } from '@/lib/compound-repair'
 import { snapPlanStart } from '@/lib/plan-week'
@@ -1033,8 +1034,9 @@ function App() {
       paused: isPausedOn(getLocalDateString(now), profile.plan_paused_since ?? dueDatePauseSince(profile, getLocalDateString(now))),
       loadContext: () => loadPlanEditContext(profile, mesocycle, createdAt),
       // An EDIT of the live plan: its start date is kept, or live-week detection rewinds to week 1.
-      save: weeks => saveMesocycle(profile.id!, weeks, createdAt),
-      show: weeks => { setMesocycle(weeks); setLogsVersion(v => v + 1); bumpCoachData() },
+      // ...and only what it changed, over the plan as it is then (plan-live.ts): the silent safety fix runs in the first seconds after opening.
+      save: weeks => saveChangedWeeks(profile.id!, mesocycle, weeks),
+      show: weeks => { setMesocycle(prev => mergeWeeks(mesocycle, weeks, latestPlan(profile.id, prev))); setLogsVersion(v => v + 1); bumpCoachData() },
       memory: planUpdateMemory.current,
     })
   })() : null
@@ -1880,11 +1882,7 @@ function App() {
             const stillShown = shownProfileId.current === restoredProfile.id
             if (result.mesocycle) {
               sweptMesocycle = result.mesocycle
-              if (stillShown) setMesocycle(prev => {
-                const byWeek = new Map(prev.map(w => [w.week_number, w]))
-                for (const w of result.mesocycle!) byWeek.set(w.week_number, w)
-                return [...byWeek.values()].sort((a, b) => a.week_number - b.week_number)
-              })
+              if (stillShown) setMesocycle(prev => mergeWeeks(restoredMesocycle, result.mesocycle!, latestPlan(restoredProfile.id, prev)))
             }
             if (stillShown && result.messages.length > 0) setAdaptationMessages(prev => [...prev, ...result.messages.map(text => ({ text }))])
           } catch (err) {
@@ -1929,6 +1927,13 @@ function App() {
       // ONLY ONTO THE PROFILE IT WAS RESTORED FOR (B6, 13 Dec 2026), as the sweep above: a reset or another sign-in while
       // a check ran keeps its own plan and messages. Each check's own save is this profile's and stands.
       const chainShown = () => shownProfileId.current === restoredProfile.id
+      // WHAT A CHECK CHANGED, OVER THE PLAN AS IT IS NOW (28 Dec 2026, plan-live.ts), never its whole copy of it: an exercise he took out while the
+      // check was running stays out, on the screen and for the checks after it.
+      const landCheck = (result: MesocycleWeek[]) => {
+        const from = workingMesocycle
+        workingMesocycle = mergeWeeks(from, result, chainShown() && mesocycleNow.current.length === from.length ? latestPlan(restoredProfile.id, mesocycleNow.current) : from)
+        if (chainShown()) setMesocycle(prev => mergeWeeks(from, result, latestPlan(restoredProfile.id, prev)))
+      }
       // EACH CHECK HAS ITS OWN CATCH (the lead's #11, startup-step.ts): one that throws is logged and answers "nothing
       // to do", and the checks after it still run on the plan as it stood.
       ;startupStep('adaptation sweep', () => adaptationSweep ?? null, null)
@@ -1939,12 +1944,7 @@ function App() {
         })
         .then(blockReviewResult => {
           if (blockReviewResult.mesocycle) {
-            workingMesocycle = blockReviewResult.mesocycle
-            if (chainShown()) setMesocycle(prev => {
-              const byWeek = new Map(prev.map(w => [w.week_number, w]))
-              for (const w of blockReviewResult.mesocycle!) byWeek.set(w.week_number, w)
-              return [...byWeek.values()].sort((a, b) => a.week_number - b.week_number)
-            })
+            landCheck(blockReviewResult.mesocycle)
           }
           if (chainShown() && blockReviewResult.messages.length > 0) setAdaptationMessages(prev => [...prev, ...blockReviewResult.messages.map(text => ({ text }))])
 
@@ -1952,12 +1952,7 @@ function App() {
         })
         .then(consistencyResult => {
           if (consistencyResult.mesocycle) {
-            workingMesocycle = consistencyResult.mesocycle
-            if (chainShown()) setMesocycle(prev => {
-              const byWeek = new Map(prev.map(w => [w.week_number, w]))
-              for (const w of consistencyResult.mesocycle!) byWeek.set(w.week_number, w)
-              return [...byWeek.values()].sort((a, b) => a.week_number - b.week_number)
-            })
+            landCheck(consistencyResult.mesocycle)
           }
           if (chainShown() && consistencyResult.messages.length > 0) setAdaptationMessages(prev => [...prev, ...consistencyResult.messages.map(text => ({ text }))])
 
@@ -1988,12 +1983,7 @@ function App() {
         })
         .then(ceilingResult => {
           if (ceilingResult.mesocycle) {
-            workingMesocycle = ceilingResult.mesocycle
-            if (chainShown()) setMesocycle(prev => {
-              const byWeek = new Map(prev.map(w => [w.week_number, w]))
-              for (const w of ceilingResult.mesocycle!) byWeek.set(w.week_number, w)
-              return [...byWeek.values()].sort((a, b) => a.week_number - b.week_number)
-            })
+            landCheck(ceilingResult.mesocycle)
           }
           if (chainShown() && ceilingResult.messages.length > 0) setAdaptationMessages(prev => [...prev, ...ceilingResult.messages.map(text => ({ text }))])
 
@@ -3206,6 +3196,9 @@ function App() {
   // turns, and after a log lands from another surface.
   const mesocycleNow = useRef(mesocycle)
   mesocycleNow.current = mesocycle
+  notePlanShown(profile?.id, mesocycle)
+  /** The plan as it is this moment: the screen's, with any change of his on its way to storage (plan-live.ts). */
+  const planNow = (id: string) => latestPlan(id, mesocycleNow.current)
   const planReady = mesocycle.length > 0 && planFromServer
   const sweepToday = profile?.id ? getLocalDateString(getAppNow(profile.id)) : null
   useEffect(() => {
@@ -3219,10 +3212,10 @@ function App() {
       profile: poolProfile ?? profile,
       // The block ramp's facts start from the stored profile and lay the ramp day's ease-offs over it (M3), as the offer.
       rampBaseProfile: profile,
-      current: () => mesocycleNow.current,
+      current: () => planNow(profile.id!),
       planCreatedAt: mesocycleCreatedAt ?? profile.created_at,
       today: sweepToday,
-      adopt: next => { if (live) setMesocycle(next) },
+      adopt: (next, from) => { if (live) setMesocycle(prev => mergeWeeks(from, next, latestPlan(profile.id, prev))) },
     }).then(r => {
       if (!live || r.applied.length === 0 || r.nextWeekNumber == null) return
       const said = calibrationAnchorMessage(r.nextWeekNumber, r.applied)
@@ -3259,7 +3252,7 @@ function App() {
     startupWrites.current.push(import('@/lib/reforecast').then(({ applyReforecast, settleAdopted, isFailedReforecast }) => applyReforecast({
       profileId: pid,
       profile: sweepProfile,
-      current: () => mesocycleNow.current,
+      current: () => planNow(profile.id!),
       planCreatedAt: mesocycleCreatedAt ?? profile.created_at ?? "",
       today: sweepToday,
       todayFinished: finishedOn === sweepToday,
@@ -3302,12 +3295,12 @@ function App() {
     if (!profile?.id || !planReady) return
     const profileId = profile.id
     const liveWeek = getActiveMesocycleWeek(mesocycleCreatedAt ?? profile.created_at, getAppNow(profileId), mesocycleNow.current.length || 4)
-    const primed = repricePrimerSlots(mesocycleNow.current, profile)
+    const from = planNow(profileId), primed = repricePrimerSlots(from, profile)
     const ordered = placeSavedCompounds(primed.next, liveWeek)
     const touched = new Set([...primed.changed, ...ordered.changed].map(w => w.week_number))
     if (touched.size === 0) return
-    setMesocycle(ordered.next)
-    startupWrites.current.push(Promise.all(ordered.next.filter(w => touched.has(w.week_number)).map(w => saveMesocycleWeek(profileId, w))).catch(err => {
+    setMesocycle(prev => mergeWeeks(from, ordered.next, latestPlan(profileId, prev)))
+    startupWrites.current.push(saveChangedWeeks(profileId, from, ordered.next).catch(err => {
       console.error('[plan-repair] could not save:', err)
       setAdaptationMessages(prev => [...prev, { text: "I tidied your plan's warm-up weights and exercise order but couldn't save it just now. It will try again next time you open the app." }])
     }))
@@ -3328,20 +3321,25 @@ function App() {
     if (comeBackTried.current === `${id}|${sweepToday}` || isPausedOn(sweepToday, profile.plan_paused_since ?? dueDatePauseSince(profile, sweepToday))) return
     comeBackTried.current = `${id}|${sweepToday}`
     void (async () => {
-      const [{ comeBackToday }, { layoffStatus }, { getLastWorkingSessionDate, getSetsForDate }] = await Promise.all([import('@/lib/come-back-plan'), import('@/lib/layoff'), import('@/lib/set-log-store')])
+      const [{ comeBackToday }, { layoffStatus }, { getLastWorkingSessionDate, getSetsForDate, getTrainingRows }, { sessionTrainedOn }, { backBefore }] = await Promise.all([import('@/lib/come-back-plan'), import('@/lib/layoff'), import('@/lib/set-log-store'), import('@/lib/session-trained'), import('@/lib/back-sessions')])
       const lastSessionDate = await getLastWorkingSessionDate(id, sweepToday), status = layoffStatus(lastSessionDate, sweepToday)
       if ((await getSetsForDate(id, sweepToday)).length > 0 || shownProfileId.current !== id) return
+      // The session he trains TODAY: moved here, borrowed ("Train anyway"), or the weekday's own. Moved away or not read: nothing is written,
+      // and the log says what it was afterwards (back-sessions.ts).
+      const trains = createdAt ? await sessionTrainedOn(id, sweepToday, createdAt, mesocycleNow.current.length) : null
+      if (!trains) return
+      const since = backBefore(await getTrainingRows(id), sweepToday)
       // Worked out on the plan as it stands, and again if he or a sweep changed it meanwhile: never written over a change.
       let was: MesocycleWeek | undefined, week: MesocycleWeek | null = null
       for (let n = 0; n < 3 && createdAt; n++) {
-        const plan = mesocycleNow.current, liveWeek = getActiveMesocycleWeek(createdAt, now, plan.length)
-        was = plan.find(w => w.week_number === liveWeek)
-        week = await comeBackToday({ profileId: id, profile: poolProfile ?? profile, mesocycle: plan, planCreatedAt: createdAt, liveWeek, today: sweepToday, status, lastSessionDate })
-        if (!week || (was && mesocycleNow.current.includes(was))) break
+        const plan = planNow(id), liveWeek = getActiveMesocycleWeek(createdAt, now, plan.length)
+        was = plan.find(w => w.week_number === trains.week)
+        week = await comeBackToday({ profileId: id, profile: poolProfile ?? profile, mesocycle: plan, planCreatedAt: createdAt, liveWeek, today: sweepToday, status, lastSessionDate, trains, ...(since !== undefined ? { since } : {}) })
+        if (!week || (was && planNow(id).includes(was))) break
         week = null
       }
       if (!was || !week || shownProfileId.current !== id) return
-      const put = (from: MesocycleWeek, to: MesocycleWeek) => setMesocycle(weeks => (weeks.includes(from) ? weeks.map(w => (w === from ? to : w)) : weeks))
+      const put = (from: MesocycleWeek, to: MesocycleWeek) => setMesocycle(weeks => { const now = latestPlan(id, weeks); return now.includes(from) ? now.map(w => (w === from ? to : w)) : now.includes(to) ? now : weeks })
       put(was, week)
       try { await saveMesocycleWeek(id, week) } catch (err) { put(week, was); throw err }
       bumpCoachData()

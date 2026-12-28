@@ -1532,6 +1532,9 @@ export function layoffCardLine(s: { band: string; daysAway: number; factor: numb
   return `Back after ${away}, so today's weights are eased to about ${pct}% of last time. They climb back from your next session.`
 }
 
+/** On the first session back itself (come-back.ts). "Back to the full session next week" stood here, over two weeks that each hold a few sets fewer. */
+export const FIRST_BACK_LINE = 'Made lighter for today, your first session back. The two weeks after it have a few sets fewer, then your full sessions return.'
+
 /** On a session a few sets smaller in the two weeks after a first session back (come-back-plan.ts): `day` is the day the plan's own return, in words. */
 export const easingBackLine = (day: string): string => `A few sets fewer while you're back from your break. The full session from ${day}.`
 

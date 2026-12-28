@@ -193,7 +193,7 @@ console.log('\n6. An adaptation that fails to revert is not left closed\n')
   const body = store.slice(store.indexOf('async function revertAdaptation'))
   // Claiming first is what makes the race safe and must stay.
   check('it still claims the row before writing (the concurrency guard)',
-    body.indexOf(".eq('status', 'active')") < body.indexOf('saveMesocycleWeek'))
+    body.includes(".eq('status', 'active')") && !body.includes('saveMesocycleWeek(') && body.indexOf(".eq('status', 'active')") < body.indexOf('saveChangedWeeks('))
   check('...but reopens it if the restore throws', /status: 'active', ended_at: null/.test(body))
   // Re-anchored 9 Oct 2026: a successful ending now returns the plan as it
   // stands after putting back only what the adaptation changed, not the stored

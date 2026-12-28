@@ -746,6 +746,8 @@ export interface PlannedActivity {
 }
 
 export interface WorkoutDay {
+  /** On the first day of the week a plan is drawn from, never on a saved one: that week without its extra hamstring work (exercise-plan.ts generateMesocycle). */
+  drawn_without?: WorkoutDay[]
   /** Only drawn as rest from her due date on (due-date-rest.ts); the stored plan still holds the session. No save takes it (mesocycle-shape.ts). */
   drawn_rest?: true
   day: string

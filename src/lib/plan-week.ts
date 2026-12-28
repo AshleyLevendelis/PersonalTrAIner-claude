@@ -26,7 +26,7 @@ interface PlanWeekOfDate {
  * a per-date answer is impossible (no mesocycle yet, or no plan start), and the caller keeps
  * using the single week it was handed — the behaviour every legacy profile had.
  */
-function planWeekForDate(
+export function planWeekForDate(
   date: string,
   mesocycle: MesocycleWeek[] | undefined,
   planCreatedAt: string | undefined,

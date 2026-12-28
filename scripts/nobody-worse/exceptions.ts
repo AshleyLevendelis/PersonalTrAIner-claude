@@ -18,7 +18,7 @@ export const EXCEPTIONS: { who: string[]; figures: string[]; why: string }[] = [
   { who: ['d346', 'd77'], why: 'a joint on the injuries list is loaded by this lift, so its weight stops at the app\'s estimate until the log says more',
     figures: ['end_overhead', 'end_legs', 'b2_hinge'] },
   // 28 Dec 2026, items 7 and 8 of the paired mark (the lead's rules).
-  { who: ['d118', 'd127', 'd161', 'd242', 'light45-old', 'bp-66'], why: 'a full-body week of two or three days: one lunge gave its three sets to the hamstrings, which had three; two quad exercises stay',
+  { who: ['d161', 'd242'], why: 'a full-body week of two or three days: one lunge gave its three sets to the hamstrings, which had three; two quad exercises stay',
     figures: ['m_quads', 'p_legs', 'd_legs', 'loaded_legs'] },
   { who: ['d77'], why: 'sore ankles, and the lift that took a slot is priced as itself, never from what stood there before', figures: ['end_legs'] },
   // 28 Dec 2026 (the paired mark, the lead's rule): a loaded compound is priced with three to four reps left with high blood pressure.
@@ -26,6 +26,9 @@ export const EXCEPTIONS: { who: string[]; figures: string[]; why: string }[] = [
     figures: ['end_overhead'] },
   { who: ['heart-beginner-full_gym', 'bp-advanced'], why: 'a health condition: no block of heavy low-rep sets, effort 8 at most, a new lift climbs from its testing week and never starts at the estimate, and the weight goes up by what one easy step allows',
     figures: ['b2_overhead', 'b2_pulldown', 'end_legs', 'end_pulldown', 'end_hinge'] },
+  // 28 Dec 2026, the second review (the lead's rule, guessed-climb.ts): with nothing logged.
+  { who: ['heart-beginner-full_gym', 'heart-intermediate-minimalist', 'bp-advanced', 'preg-nodate'], why: 'a health condition or a pregnancy ticked: a weight nobody has lifted yet goes up one smallest step a block, so the printed one ends lighter; the first sets logged move it',
+    figures: ['b2_hinge', 'b2_legs', 'end_hinge', 'end_legs', 'b2_pulldown', 'end_pulldown'] },
   // 26 Dec 2026, the coaches' re-mark (test:remark-safety).
   { who: ['d23', 'd185', 'd347', 'd47', 'd53', 'heavy130-knee-gym'], why: 'the heaviest leg number was a hack or belt squat priced as a leg press (115 kg where the squat is about 60): it now opens near the squat, and the sets and the leg press itself are the same',
     figures: ['end_legs', 'b2_legs'] },
@@ -71,7 +74,7 @@ export const EXCEPTIONS: { who: string[]; figures: string[]; why: string }[] = [
  * excuses the fall that was read, not a further one: past its value test:nobody-worse fails again and it is read afresh.
  */
 export const ACCEPTED: Record<string, number> = {
-  'd118|m_quads': 5.9, 'd118|p_legs': 5.9, 'd127|m_quads': 5.6, 'd161|m_quads': 7.5, 'd161|p_legs': 7.5, 'd161|d_legs': 1.3, 'd242|loaded_legs': 3.6, 'light45-old|loaded_legs': 6.2, 'bp-66|loaded_legs': 6.8, 'd77|end_legs': 38.3,
+  'd161|m_quads': 7.5, 'd161|p_legs': 7.5, 'd161|d_legs': 1.3, 'd242|loaded_legs': 3.6, 'd77|end_legs': 38.3,
   'd23|end_legs': 78.6, 'd23|b2_legs': 71.8,
   'd45|h_glutes': 10.4, 'd45|p_hinge': 6,
   'd68|h_shoulders': 10.5,
@@ -101,8 +104,9 @@ export const ACCEPTED: Record<string, number> = {
   'heavy130-minimalist|b2_legs': 20.1,
   'heavy130-knee-gym|end_legs': 79.4, 'heavy130-knee-gym|b2_legs': 70.3,
   'heavy140-bb5|sets': 57.2,
-  'heart-beginner-full_gym|b2_overhead': 17.9, 'heart-beginner-full_gym|end_legs': 54.5,
-  'bp-advanced|end_overhead': 54, 'bp-advanced|end_pulldown': 79.1, 'bp-advanced|b2_pulldown': 73.7,
+  'heart-beginner-full_gym|b2_overhead': 17.9, 'heart-beginner-full_gym|end_legs': 53.4, 'heart-beginner-full_gym|end_hinge': 55.3, 'heart-beginner-full_gym|b2_hinge': 48.8, 'heart-beginner-full_gym|b2_legs': 51.2,
+  'heart-intermediate-minimalist|b2_hinge': 51.6, 'preg-nodate|b2_hinge': 52,
+  'bp-advanced|end_overhead': 54, 'bp-advanced|end_pulldown': 73.7, 'bp-advanced|b2_pulldown': 68.3, 'bp-advanced|end_legs': 100.4, 'bp-advanced|b2_legs': 97.3,
   'preg-30wk|sets': 48,
   'r145|end_overhead': 46.9, 'r145|b2_overhead': 40.1,
   'r258|cardio': 70, 'r258|days': 4, 'r258|d_overhead': 1.1,

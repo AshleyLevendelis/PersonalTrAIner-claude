@@ -40,7 +40,7 @@ import { isPregnant, lateInPregnancy, hasHealthCondition, healthConditionsKnown 
 import { readTestedSets, type TestedSets } from './calibration-ramp'
 import { sessionRaiseCeilingKg } from './outgrown'
 import { getDoubleProgressionRecommendation, progressionShape, readSessionOn, resumeAfterDeloadFor } from './progression-engine'
-import { beforeDeloadOf, cardCtxReader } from './todays-card-weights'
+import { backsInLog, beforeDeloadOf, cardCtxReader, type CardWeightsReads } from './todays-card-weights'
 import { readAsOrdinary } from './eased-log'
 import { addDays } from './session-move'
 import { layoffStatus } from './layoff'
@@ -89,6 +89,18 @@ function readerOf(sessions: readonly ExerciseHistorySession[], read: (sets: Exer
   for (const s of sessions) byDate.set(s.date, [...(byDate.get(s.date) ?? []), ...read(setsOfSession(s))])
   const dates = [...byDate.keys()].sort().reverse()
   return async before => { const d = dates.find(x => x < before); return d ? [...byDate.get(d)!].sort((a, b) => a.set_number - b.set_number) : [] }
+}
+
+/** The histories in hand as the card's reads, so a first session back is worked out here as the card worked it out (back-sessions.ts). */
+function readsOf(mesocycle: readonly MesocycleWeek[], historyFor: (name: string) => readonly ExerciseHistorySession[], rows?: readonly ExerciseSetLog[] | null): CardWeightsReads {
+  const names = new Map(mesocycle.flatMap(w => w.days.flatMap(d => d.exercises.map(e => [getExerciseId(e.name), e.name] as const))))
+  const named = (id: string) => (sets: ExerciseSetLog[]) => sets.map(s => ({ ...s, exercise_id: id, exercise_name: names.get(id)! }))
+  const reader = (id: string) => (names.has(id) ? readerOf(historyFor(names.get(id)!), named(id)) : async () => [])
+  const every = rows ? [...rows] : [...names].flatMap(([id, name]) => historyFor(name).flatMap(s => named(id)(setsOfSession(s))))
+  return {
+    lastSessionSets: async (_u, id, before) => reader(id)(before), sessionReader: (_u, id) => reader(id), trainingRows: async () => every,
+    recommendation: (u, name, date, high, ctx = {}) => getDoubleProgressionRecommendation(u, name, date, high, { ...ctx, readSets: ctx.readSets ?? reader(getExerciseId(name)) }),
+  }
 }
 
 /** Is he back from a break: his last session of the lift of ANY kind before today (a deload week's included: training
@@ -159,10 +171,13 @@ export async function planReforecast(params: {
   skip?: (name: string) => boolean
   /** Local dates a red flag was raised on: a session on one of them was ended by it and changes nothing in the plan. */
   redFlagDates?: readonly string[]
+  /** Every working set of the last months (set-log-store.ts getTrainingRows). Absent or not read: the histories' own dates. */
+  trainingRows?: readonly ExerciseSetLog[] | null
 }): Promise<ReforecastPlan> {
   const { profile, planCreatedAt, liveWeek, today, historyFor } = params
   // READ with the first session back after weeks away as the one it stood for (eased-log.ts); WRITTEN on the plan as it is (`next`).
-  const plain = readAsOrdinary(params.mesocycle, planCreatedAt, addDays(params.throughDate ?? today, 1), profile), mesocycle = plain.mesocycle
+  const found = await backsInLog(params.mesocycle, planCreatedAt, profile, profile.id ?? 'p', readsOf(params.mesocycle, historyFor, params.trainingRows))
+  const plain = readAsOrdinary(params.mesocycle, planCreatedAt, addDays(params.throughDate ?? today, 1), profile, found), mesocycle = plain.mesocycle
   const none: ReforecastPlan = { next: params.mesocycle, moves: [], changedWeeks: [], sources: [] }
   // The weights hold from 28 weeks pregnant, and pregnant with the date not known is read as that (fails safe). A HEALTH
   // LIST NOT READ is not known (pregnancy lives there): nothing moves until it is (item 4).
@@ -564,7 +579,7 @@ export async function forecastFrom(params: {
       if (ex.calibration_ramp === 'block' && await blockRampTakesOffersPlace(reads, profile, ex, day.day, rampDays, today)) owned.add(ex.name)
     }
   }
-  return planReforecast({ mesocycle, profile, planCreatedAt, liveWeek, today, throughDate, historyFor: n => histories.get(n) ?? [], skip: n => owned.has(n), redFlagDates })
+  return planReforecast({ mesocycle, profile, planCreatedAt, liveWeek, today, throughDate, historyFor: n => histories.get(n) ?? [], skip: n => owned.has(n), redFlagDates, trainingRows: await (await import('./set-log-store')).getTrainingRows(profileId) })
 }
 
 /**
@@ -605,7 +620,8 @@ export async function applyReforecast(params: {
   const line = reforecastLine(plan.moves)
   if (!line || plan.changedWeeks.length === 0) return null
   // The plan as read is the plan written over: an edit landed while the log was read is never overwritten.
-  if (current() !== mesocycle) return null
+  const asItIs = current()
+  if (asItIs !== mesocycle && !(asItIs.length === mesocycle.length && asItIs.every((w, i) => w === mesocycle[i]))) return null
   const after = plan.next.filter(w => plan.changedWeeks.includes(w.week_number))
   const before = mesocycle.filter(w => plan.changedWeeks.includes(w.week_number))
   const saved = await saveAllOrNothing(profileId, after, before)

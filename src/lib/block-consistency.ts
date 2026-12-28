@@ -28,7 +28,7 @@
 import type { MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import { getActiveMesocycleWeek } from './calculations'
 import { getBlockDateRange } from './block-review'
-import { saveMesocycleWeek } from './mesocycle-persistence'
+import { saveChangedWeeks } from './mesocycle-persistence'
 import { supabase } from './supabase'
 
 /** "Missed roughly a third or more" — attended two-thirds or fewer of a block's real scheduled sessions triggers the hold. Ashley's own number, not a recommendation. */
@@ -160,7 +160,7 @@ export async function checkForConsistencyHold(
   const patchedByWeekNumber = new Map(patchedWeeks.map(w => [w.week_number, w]))
   const workingMesocycle = mesocycle.map(w => patchedByWeekNumber.get(w.week_number) ?? w)
 
-  await Promise.all(patchedWeeks.map(w => saveMesocycleWeek(profileId, w)))
+  await saveChangedWeeks(profileId, mesocycle, workingMesocycle)
 
   return { mesocycle: workingMesocycle, messages: [CONSISTENCY_DASHBOARD_MESSAGE] }
 }

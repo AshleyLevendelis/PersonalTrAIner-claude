@@ -289,7 +289,7 @@ void (async () => {
     const code = (f: string) => readFileSync(join(ROOT, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '')
     const app = code('src/App.tsx')
     check('5h. App draws the rest in one place, off the plan every edit is given, and hands both to Exercise and the coach', /const mesocycle = useMemo\(\(\) => underGpHold\(storedMesocycle\)/.test(app) && /const shownPlan = useMemo\([^\n]*restFromDueDate\(mesocycle, profile,/.test(app) && (app.match(/mesocycle=\{mesocycle\}\s+shownPlan=\{shownPlan\}/g) ?? []).length === 2)
-    const SAVES = /(?:saveMesocycle|saveMesocycleWeek|saveScopedEdit|saveScreenSessionEdit|onMesocycleUpdated|setMesocycle|execute[A-Z]\w+|loadPlanEditContext|rebuildFromCurrentWeek|banExerciseFromMesocycle|swapExerciseInMesocycle|preImage)\b[^\n]*\bshownPlan\b/
+    const SAVES = /(?:saveMesocycle|saveChangedWeeks|saveMesocycleWeek|saveScopedEdit|saveScreenSessionEdit|onMesocycleUpdated|setMesocycle|execute[A-Z]\w+|loadPlanEditContext|rebuildFromCurrentWeek|banExerciseFromMesocycle|swapExerciseInMesocycle|preImage)\b[^\n]*\bshownPlan\b/
     const files = ['src/App.tsx', 'src/components/ChatAssistant.tsx', 'src/components/exercise/ExerciseTab.tsx', 'src/components/exercise/TodayPanel.tsx']
     none('5l. no save, edit, rebuild or Undo is handed the drawn plan', files.flatMap(f => code(f).split('\n').filter(l => SAVES.test(l)).map(l => `${f}: ${l.trim().slice(0, 120)}`)))
     const ref = await import(join(ROOT, 'src/lib/session-ref.ts')), cell = { date: '2026-12-07', dayName: 'Monday', state: 'paused', session: dayIn(shown, 14, 'Monday') }
@@ -472,7 +472,7 @@ void (async () => {
     const [card, write, lay, engine, fore, cal, dbx, undo] = await Promise.all(['todays-card-weights', 'come-back-plan', 'layoff', 'progression-engine', 'reforecast', 'calibration-anchor', 'exercise-db', 'lighter-today'].map(m => import(join(ROOT, 'src/lib', `${m}.ts`))))
     const DAY = 864e5, dateOf = (w: number, day: string) => new Date(Date.parse(AT) + ((w - 1) * 7 + DAYS.indexOf(day)) * DAY).toISOString().slice(0, 10)
     /** He trains weeks 1 to 6 as his card shows them, is away three weeks, and trains on from week 10. `ordinary`: the first session back decided as the plan's own (what the return rule alone gives). */
-    const live = async (p: any, seed: string, ordinary: boolean, how: (hi: number, lo: number, first: boolean) => number, rpe: (first: boolean) => number | null = () => null) => {
+    const live = async (p: any, seed: string, ordinary: boolean, how: (hi: number, lo: number, first: boolean) => number, rpe: (first: boolean) => number | null = () => null, way: 'written' | 'no mark' | 'moved' | 'borrowed' = 'written') => {
       let m = await build(p, seed)
       const logs = new Map<string, any[]>(), seen: { w: number; day: string; name: string; reps: string; kg: number; sets: number }[] = [], asks: string[] = [], shares: number[] = []
       const reader = (id: string) => async (b: string) => { const l = (logs.get(id) ?? []).filter(s => s.date < b), d = l.reduce((x, s) => (s.date > x ? s.date : x), ''); return l.filter(s => s.date === d) }
@@ -480,17 +480,20 @@ void (async () => {
         recommendation: (u: string, n: string, d: string, h: number, c: any = {}) => engine.getDoubleProgressionRecommendation(u, n, d, h, { ...c, readSets: c.readSets ?? reader(dbx.getExerciseId(n)) }) }
       let last: string | null = null, first: string | null = null
       for (const w of [1, 2, 3, 4, 5, 6, 10, 11]) for (const day of DAYS.filter(x => m[w - 1].days.some(d => d.day === x && d.exercises.length > 0))) {
-        const date = dateOf(w, day); now = Date.parse(`${date}T12:00:00Z`)
+        const opens = w === 10 && first == null
+        // (Moved: the first session back on the day after its own. Borrowed: that day he trains the week's second session instead.)
+        const planDay = way === 'borrowed' && opens ? DAYS.filter(x => m[w - 1].days.some(d => d.day === x && d.exercises.length > 0))[1] : day
+        const date = way === 'moved' && opens ? dateOf(w, DAYS[DAYS.indexOf(day) + 1]) : dateOf(w, day); now = Date.parse(`${date}T12:00:00Z`)
         const status = lay.layoffStatus(last, date)
         const rowsOf = async (workout: any) => { const week = m[w - 1], c = await card.todaysCardWeights({ profileId: 'p', today: date, liveWeek: w, workout, liveWeekPlan: week.days, mesocycle: m, planCreatedAt: AT, currentWeek: week, profile: p, layoff: status }, reads)
           for (const [n, x] of Object.entries(c.notes) as any) if (first && date > first && x.easyAsk) asks.push(`${date} ${n}`)
           return workout.exercises.map((e: any) => card.liveRowExercise(e, { progressedLoads: c.loads, progressedAddedLoads: c.added, layoff: status, profile: p, notes: c.notes }).rowEx) }
-        const plannedSets = m[w - 1].days.find(d => d.day === day).exercises
-        if (w >= 10 && write.comeBackToday) {
-          if (ordinary) { if (status.band.startsWith('ease')) m = m.map(x => (x.week_number === w ? { ...x, days: x.days.map((d: any) => (d.day === day ? { ...d, exercises: d.exercises.map((e: any) => ({ ...e, eased_back: false })) } : d)) } : x)) }
+        const plannedSets = m[w - 1].days.find(d => d.day === planDay).exercises
+        if (w >= 10 && write.comeBackToday && (ordinary || way === 'written')) {
+          if (ordinary) { if (status.band.startsWith('ease')) m = m.map(x => (x.week_number === w ? { ...x, days: x.days.map((d: any) => (d.day === planDay ? { ...d, exercises: d.exercises.map((e: any) => ({ ...e, eased_back: false })) } : d)) } : x)) }
           else { const wrote = await write.comeBackToday({ profileId: 'p', profile: p, mesocycle: m, planCreatedAt: AT, liveWeek: w, today: date, status, lastSessionDate: last }, rowsOf); if (wrote) m = m.map(x => (x.week_number === w ? wrote : x)) }
         }
-        const workout = m[w - 1].days.find(d => d.day === day), isFirst = status.band.startsWith('ease')
+        const workout = m[w - 1].days.find(d => d.day === planDay), isFirst = status.band.startsWith('ease')
         if (w >= 10 && !isFirst && !m[w - 1].is_deload) shares.push(rows([{ ...m[w - 1], days: [workout] }]).reduce((n, r) => n + r.e.sets, 0) / rows([{ ...m[w - 1], days: [{ ...workout, exercises: plannedSets }] }]).reduce((n, r) => n + r.e.sets, 0))
         for (const e of await rowsOf(workout)) {
           const n = reps(e), kg = e.suggested_load_kg
@@ -500,13 +503,15 @@ void (async () => {
           logs.set(id, [...(logs.get(id) ?? []), ...Array.from({ length: e.sets }, (_, k) => ({ user_id: 'p', date, exercise_id: id, exercise_name: e.name, set_number: k + 1, weight_kg: e.per_set_load?.[k]?.load_kg ?? kg ?? 0, added_load_kg: e.suggested_added_load_kg ?? null, reps_completed: how(n[1], n[0], isFirst), rpe: rpe(isFirst), is_bodyweight: kg == null, is_warmup: false, drop_index: 0, completed_at: `${date}T18:00:00Z` }))])
         }
         if (isFirst) first = date
+        // (The ordinary return he compares with: the same session done that Monday, with the plan saying so.)
+        if (isFirst && ordinary && way === 'borrowed') m = m.map(x => (x.week_number === w ? { ...x, days: x.days.map((d: any) => (d.day === day ? { ...workout, day } : d)) } : x))
         last = date
         // The weeks ahead re-forecast after a finished session, as the app does.
         if (w >= 10) { const r = await quiet(() => fore.planReforecast({ mesocycle: m, profile: p, planCreatedAt: AT, liveWeek: w, today: date, throughDate: date, historyFor: (n: string) => [...new Set((logs.get(dbx.getExerciseId(n)) ?? []).map(s => s.date))].map(d => ({ sessionId: d, date: d, sets: logs.get(dbx.getExerciseId(n))!.filter(s => s.date === d).map(s => ({ setNumber: s.set_number, weightKg: s.weight_kg, repsCompleted: s.reps_completed, rpe: s.rpe, isBodyweight: s.is_bodyweight })) })) })); m = r.next }
       }
       now = Date.parse(AT)
       const printed = m.filter(w => w.week_number >= 11).flatMap(w => rows([w]).filter(r => r.e.suggested_load_kg).map(r => ({ w: w.week_number, day: r.d.day, name: r.e.name, reps: r.e.reps, kg: r.e.suggested_load_kg })))
-      return { seen, printed, m, first, asks, shares }
+      return { seen, printed, m, first, asks, shares, rows: [...logs.values()].flat() }
     }
     const PEOPLE: [string, any][] = [['Al', person('1101100', { age: 27, weight_kg: 82, training_experience: 'intermediate', training_style: 'bodybuilding', session_duration_preference: '60-90' })], ['Cal', CAL], ['Ina', person('1010100', { ...F, age: 41, weight_kg: 64, height_cm: 166, training_experience: 'intermediate' })],
       ['Flo', person('1010100', { age: 63, weight_kg: 77, training_experience: 'intermediate', fitness_goal: 'functional' })]]
@@ -568,8 +573,62 @@ void (async () => {
       const hard = [await two(false, 6, 9.5), await two(true, 6, 9.5), await two('last', 6, 9.5)], top = [await two(false, 8, null), await two(true, 8, null)]
       check('10k. the first session back is never one of two running: not the second Hard that takes a weight down, nor the second at the top that asks', hard[0]?.weightKg < 100 && hard[1]?.weightKg === 100 && hard[2]?.weightKg === 100 && !!top[0]?.easyAsk && !top[1]?.easyAsk, [hard.map(x => x?.weightKg), top.map(x => [x?.weightKg, !!x?.easyAsk])])
     }
+    // WITH NO MARK IN THE PLAN (the second review): opened offline, a save that failed, a set ticked before the write. The log alone says which session
+    // it was. Moved: he does Monday's session on the Tuesday. Borrowed: on the Monday he trains Wednesday's. All against the ordinary return.
+    {
+      const off: Record<string, string[]> = { 'no mark': [], moved: [] }, n: Record<string, number> = { 'no mark': 0, moved: 0 }, dragged: string[] = [], heads: string[] = []
+      let borrowed = 0
+      for (const [who, p] of PEOPLE) for (const [say, how, rpe] of HOW.slice(0, 2)) {
+        const b = await live(p, 's1', true, how, rpe)
+        for (const way of ['no mark', 'moved'] as const) {
+          if (way === 'moved' && p.training_days[1].available) continue
+          const a = await live(p, 's1', false, how, rpe, way)
+          for (const x of a.seen) { const o = b.seen.find(y => y.w === x.w && y.day === x.day && y.name === x.name); if (!o) continue; n[way]++
+            if (x.kg !== o.kg) off[way].push(`${who} ${say} wk${x.w} ${x.day.slice(0, 3)} ${x.name} ${x.kg} for ${o.kg}`)
+            if (way === 'no mark' && x.w === 11 && /Bench Press|Deadlifts|Squats$/.test(x.name) && reps({ reps: x.reps })![0] < 6) heads.push(`${who} ${x.name} ${x.kg}`) }
+          for (const x of a.printed) { const o = b.printed.find(y => y.w === x.w && y.day === x.day && y.name === x.name); if (o && x.reps === o.reps && x.kg < o.kg - 1e-9) off[way].push(`${who} ${say} printed wk${x.w} ${x.name} ${x.kg} under ${o.kg}`) }
+        }
+        if (p.training_days[1].available) continue
+        // Borrowed: the same day's session comes round again two days later, never under what the ordinary return, borrowed the same way, asks for it.
+        const [a, o1] = [await live(p, 's1', false, how, rpe, 'borrowed'), await live(p, 's1', true, how, rpe, 'borrowed')]
+        for (const x of a.seen) { const o = o1.seen.find(y => y.w === x.w && y.day === x.day && y.name === x.name && y.reps === x.reps); if (!o) continue; borrowed++; if (x.kg !== o.kg) dragged.push(`${who} ${say} wk${x.w} ${x.day.slice(0, 3)} ${x.name} ${x.kg}, ordinary ${o.kg}`) }
+      }
+      for (const way of ['no mark', 'moved']) none(`10m. ${way}: every later card and printed week as after the ordinary return (${n[way]} cards)`, off[way])
+      console.log(`      week 11, no mark: ${[...new Set(heads)].join('; ')}`)
+      none(`10n. a borrowed day: every later card as after the same session done that day in an ordinary return (${borrowed} rows)`, dragged)
+      check('10o. ...and the fixtures reach all three', n['no mark'] > 150 && n.moved > 40 && borrowed > 6, [n, borrowed])
+      const back = await import(join(ROOT, 'src/lib/back-sessions.ts')), al = await live(PEOPLE[2][1], 's1', false, hi => hi, () => null, 'no mark')
+      const found = (rs: any[], m2 = al.m) => back.trainedBacks(m2, AT, PEOPLE[2][1], rs, async () => null).then((l: any[]) => l.map(b => b.date))
+      const at = al.first!, own = al.rows.map((s: any) => (s.date === at ? { ...s, own: true } : s)), circuit = al.rows.map((s: any) => (s.date === at ? { ...s, circuit: true } : s))
+      const light = al.rows.concat(['2026-10-24', '2026-10-31'].map(d => ({ ...al.rows[0], date: d, own: true, set_number: 51 })))
+      const full = al.m.map((w: any) => (w.week_number === 10 ? { ...w, days: w.days.map((d: any) => ({ ...d, exercises: d.exercises.map((e: any) => ({ ...e, eased_back: false })) })) } : w))
+      const got = [await found(al.rows), await found(own), await found(circuit), await found(light), await found(al.rows, full), await found(al.rows.filter((s: any) => s.date < '2026-10-16'))]
+      check('10p. only the plan\'s own session after the gap is one: not a light workout of his own, a circuit, light work done in between, a day he asked back in full, or a deload he trained through', got[0].includes(at) && got.slice(1).every((l: any) => !l.includes(at)) && got[5].length === 0, got)
+      // The two that are read as what they look like: he saw the printed session (no signal) and did it; and, in the two weeks after, the smaller number of sets.
+      {
+        const wk = al.m[9], one = wk.days.find((d: any) => d.day === 'Monday'), was = one.exercises.find((e: any) => (reps(e)?.[1] ?? 99) < 8 && e.suggested_load_kg)
+        const rowsOn = async (_d: string, _w: any, workout: any) => workout.exercises.map((e: any) => ({ ...e, suggested_load_kg: e.name === was.name ? (e.reps === was.reps ? 100 : 80) : e.suggested_load_kg }))
+        const did = (kg: number, n: number) => al.rows.map((s: any) => (s.date === at && s.exercise_name === was.name ? { ...s, weight_kg: kg, reps_completed: n } : s))
+        const row = async (rs: any[]) => (await back.trainedBacks(al.m, AT, PEOPLE[2][1], rs, rowsOn)).find((b: any) => b.date === at)?.day.exercises.find((e: any) => e.name === was.name)
+        const [printed, light1] = [await row(did(100, reps(was)![1])), await row(did(80, 10))]
+        check('10t. the printed session done as printed that day is read as it stands, the lighter one as the set it stood for', printed?.eased_back === false && printed.reps === was.reps && light1?.eased_back === true && light1.back_from?.as_kg === 100, [printed, light1])
+        const next = al.rows.map((s: any) => s.date).filter((d: string) => d > at).sort()[0], cut = write.planEasingBack(al.m[9], new Date(`${next}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }), at)!
+        const small = cut.days.find((d: any) => al.m[9].days.some((x: any) => x.day === d.day && x.exercises.some((e: any, k: number) => e.sets !== d.exercises[k].sets)))!
+        const less = (al.rows as any[]).filter(s => s.date !== next || s.set_number <= (small.exercises.find((e: any) => e.name === s.exercise_name)?.sets ?? 99))
+        const seenAs = (await back.trainedBacks(al.m, AT, PEOPLE[2][1], less, rowsOn)).find((b: any) => b.date === next)?.day, all = (await back.trainedBacks(al.m, AT, PEOPLE[2][1], al.rows, rowsOn)).find((b: any) => b.date === next)
+        check('10u. the smaller session of the two weeks after it, done in full, is the whole of it; one done as printed is left alone', !!seenAs && seenAs.exercises.map((e: any) => e.sets).join() === small.exercises.map((e: any) => e.sets).join() && !all, [next, seenAs?.exercises.map((e: any) => e.sets), small.exercises.map((e: any) => e.sets), !!all])
+      }
+      // The write itself, for a session moved here from another day: that day is written, with the date it was done on.
+      const m5 = await build(PEOPLE[2][1], 's1'), wrote = await write.comeBackToday({ profileId: 'p', profile: PEOPLE[2][1], mesocycle: m5, planCreatedAt: AT, liveWeek: 10, today: dateOf(10, 'Tuesday'), status: lay.layoffStatus('2026-10-16', dateOf(10, 'Tuesday')), lastSessionDate: '2026-10-16', trains: { week: 10, day: 'Monday' } }, async () => null)
+      const on = wrote?.days.find((d: any) => d.day === 'Monday')
+      check('10q. what an open writes is the session he trains that day, moved or borrowed, and it remembers the date', on?.lightened_from?.on === dateOf(10, 'Tuesday') && write.backSince(m5.map((w: any) => (w.week_number === 10 ? wrote : w)), dateOf(10, 'Friday'), dateOf(10, 'Wednesday'), (w: number, d: string) => dateOf(w, d)) === dateOf(10, 'Tuesday'), on?.lightened_from?.on)
+      const app = readFileSync(join(ROOT, 'src/App.tsx'), 'utf8'), trained = readFileSync(join(ROOT, 'src/lib/session-trained.ts'), 'utf8')
+      check('10r. App asks which session that is, and writes nothing where the moves were not read', /const trains = createdAt \? await sessionTrainedOn\(id, sweepToday, createdAt/.test(app) && /if \(!trains\) return/.test(app) && /if \(failed \|\|/.test(trained))
+      const voice = await import(join(ROOT, 'src/lib/coach-voice.ts'))
+      check('10s. the first day back never says the full session is back next week', /two weeks after it have a few sets fewer/i.test(voice.FIRST_BACK_LINE) && /e\.eased_back === true\) \? FIRST_BACK_LINE :/.test(readFileSync(join(ROOT, 'src/components/exercise/TodayPanel.tsx'), 'utf8')))
+    }
     // (Source only: the card's own next weight already carries it on these people, so leaving it out moves no printed number here.)
-    check('10l. the weeks-ahead forecast reads every logged session through the same reading', (readFileSync(join(ROOT, 'src/lib/reforecast.ts'), 'utf8').match(/(?<!function )setsOfSession\(/g) ?? []).length === (readFileSync(join(ROOT, 'src/lib/reforecast.ts'), 'utf8').match(/(?:asRead|read)\(setsOfSession\(/g) ?? []).length)
+    check('10l. the weeks-ahead forecast reads every logged session through the same reading', (readFileSync(join(ROOT, 'src/lib/reforecast.ts'), 'utf8').match(/(?<!function )setsOfSession\(/g) ?? []).length === (readFileSync(join(ROOT, 'src/lib/reforecast.ts'), 'utf8').match(/(?:asRead|read|named\(id\))\(setsOfSession\(/g) ?? []).length)
   }
 
   if (run(11)) {
@@ -664,6 +723,170 @@ void (async () => {
     const read = base.loggedMaxFrom([{ exercise_name: 'A', weight_kg: 100, reps_completed: 10 }, { exercise_name: 'A', weight_kg: 200, reps_completed: 10, is_warmup: true }, { exercise_name: 'A', weight_kg: 200, reps_completed: 10, drop_index: 1 }, { exercise_name: 'A', weight_kg: 300, reps_completed: 1 }])
     check('12g. his max is read from working sets only', Math.abs(read.A - 133.33) < 0.1, read)
     check('12h. the rebuild reads it from the log, circuits left out', /loggedMaxKg: loggedMaxFrom\([^\n]*!isCircuitSet\(/.test(readFileSync(join(ROOT, 'src/lib/plan-edit-context.ts'), 'utf8')))
+  }
+
+  // ------------------------------------------------------------- 21: the hamstring step never costs a block its hamstrings.
+  const load1 = async (m: string) => { try { return await import(join(ROOT, 'src/lib', `${m}.ts`)) } catch { return {} as any } }
+  const Q = (mask: string, o: any) => person(mask, { training_style: 'hybrid', ...o })
+  const HIPS: [string, any][] = [
+    ['q10', Q('0101010', { age: 19, weight_kg: 142, activity_level: 'active', fitness_goal: 'functional', training_experience: 'advanced', injuries: ['hips'], conditioning_preference: 'avoid' })],
+    ...(['hips', 'knees', ''] as const).flatMap(j => (['functional', 'hypertrophy', 'conditioning'] as const).flatMap(g => (['novice', 'intermediate', 'advanced'] as const).map(x =>
+      [`${j || 'none'} ${g} ${x}`, Q('0101010', { age: 33, weight_kg: 108, fitness_goal: g, training_experience: x, injuries: j ? [j] : [] })] as [string, any]))),
+  ]
+  if (run(21)) {
+    console.log('\n=== 21. Three full-body days: the hamstring step never costs a block its hamstrings ===')
+    const vol = await load1('weekly-volume'), hams = (w: any) => w.days.flatMap((d: any) => d.exercises).reduce((n: number, e: any) => { const x = entry(e.name); return n + (x && e.tier !== 'tier_0_primer' ? (vol.muscleShare(x).hamstrings ?? 0) * e.sets : 0) }, 0)
+    const bad: string[] = [], left: string[] = []
+    let both = 0, gains = 0, kept1 = 0
+    for (const [who, p] of HIPS) {
+      const seeds = (f: () => any) => quiet(() => { plan.setRandomSource(seeded.seededRngFromKey(who)); try { return f() } finally { plan.resetRandomSource() } })
+      const base = await seeds(() => plan.generateExercisePlan(structuredClone(p), []).plan), without = base[0].drawn_without
+      const drawn = (b: any[]) => seeds(() => plan.generateMesocycle(structuredClone(p), structuredClone(b), [], undefined, AT))
+      const got = await drawn(base)
+      if (got.some((w: any) => w.days.some((d: any) => 'drawn_without' in d))) left.push(who)
+      if (!without) continue
+      both++
+      const old = await drawn(without), loading = got.map((w: any, k: number) => [w, old[k]]).filter(([w]: any) => !w.is_deload)
+      for (const [w, o] of loading) if (hams(w) < hams(o) - 0.01) bad.push(`${who} wk${w.week_number} ${hams(o)} to ${hams(w)}`)
+      if (loading.some(([w, o]: any) => hams(w) > hams(o) + 0.01)) gains++; else kept1++
+    }
+    none(`21a. no loading week holds fewer hamstring sets than the plan without the swap (${both} plans)`, bad)
+    check(`21b. ...and the fixture reaches both answers: ${gains} gain, ${kept1} keep the lift that stood there`, gains > 3 && kept1 > 0, [both, gains, kept1])
+    none('21c. the week it was weighed against never stays on a plan', left)
+  }
+
+  // ------------------------------------------------------------- 22: a start-up write never goes over his edit.
+  if (run(22)) {
+    console.log('\n=== 22. A start-up check never writes over an edit he makes meanwhile ===')
+    const live = await load1('plan-live'), store = await load1('mesocycle-persistence'), { setSupabaseClient } = await load1('supabase')
+    const m = await build(NOV, 'edit'), w5 = m[4], di = w5.days.findIndex((d: any) => d.exercises.length > 3), day = w5.days[di].day
+    const dayOf = (w: any) => w.days.find((d: any) => d.day === day), names = (w: any) => dayOf(w).exercises.map((e: any) => e.name).join('|')
+    const edit = (f: (x: any[]) => any[]) => ({ ...w5, days: w5.days.map((d: any) => (d.day === day ? { ...d, exercises: f(d.exercises) } : d)) })
+    const row = dayOf(w5).exercises
+    // What a check does: a kilo on every lift, a note on the week.
+    const checked = { ...w5, weekNote: 'checked', days: w5.days.map((d: any) => ({ ...d, exercises: d.exercises.map((e: any) => (e.suggested_load_kg ? { ...e, suggested_load_kg: e.suggested_load_kg + 1 } : e)) })) }
+    const EDITS: [string, any][] = [['removed', edit(x => x.filter((_, i) => i !== 2))], ['swapped', edit(x => x.map((e, i) => (i === 2 ? { ...e, name: 'Wall Sit', suggested_load_kg: undefined } : e)))], ['added', edit(x => [...x, { ...x[1], name: 'Dumbbell Curls', suggested_load_kg: 9, added_by_person: true }])], ['sets', edit(x => x.map((e, i) => (i === 1 ? { ...e, sets: 9 } : e)))]]
+    if (!live.mergeWeek) check('22a. (this tree has no such thing)', false)
+    else {
+      const bad: string[] = []
+      for (const [what, his] of EDITS) {
+        const got = live.mergeWeek(w5, checked, his)
+        if (names(got) !== names(his)) bad.push(`${what}: ${names(got)}`)
+        if (what === 'sets' && dayOf(got).exercises[1].sets !== 9) bad.push('his sets went')
+        if (what === 'added' && dayOf(got).exercises.at(-1).suggested_load_kg !== 9) bad.push('his added row changed')
+        if (got.weekNote !== 'checked' || dayOf(got).exercises[0].suggested_load_kg !== dayOf(checked).exercises[0].suggested_load_kg || got.days.some((d: any, i: number) => d.day !== day && d.exercises.some((e: any, k: number) => e.suggested_load_kg !== checked.days[i].exercises[k].suggested_load_kg))) bad.push(`${what}: what the check changed elsewhere did not land`)
+      }
+      none('22a. removed, swapped, added or its sets changed: his stands, and the check still lands on every row he left alone', bad)
+      // Down the real save, against a store that takes its time; his edit at each moment of it.
+      const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
+      const saved: any[] = []
+      let takes = 60
+      setSupabaseClient({ from: () => ({ upsert: async (r: any) => { await wait(takes); saved.push(structuredClone(r)); return { error: null } } }) })
+      const lost: string[] = []
+      for (const [what, his] of EDITS) for (const at of ['before', 'shown', 'during', 'overtakes', 'after']) {
+        const id = `${what}${at}`; saved.length = 0; takes = 60
+        live.notePlanShown(id, m)
+        const mine = async () => { if (at === 'shown') live.notePlanShown(id, m.map(w => (w === w5 ? his : w))); await store.saveMesocycleWeek(id, his) }
+        let first: Promise<unknown> | null = null
+        if (at === 'before' || at === 'shown') first = mine()
+        const check1 = store.saveChangedWeeks(id, m, m.map(w => (w === w5 ? checked : w)))
+        if (at === 'during' || at === 'overtakes') { await wait(20); if (at === 'overtakes') takes = 5; first = mine() }
+        await check1
+        if (at === 'after') first = mine()
+        await first; await wait(80)
+        const last = saved.at(-1), stored = { ...w5, days: last.days }
+        if (names(stored) !== names(his) || (what === 'sets' && dayOf(stored).exercises[1].sets !== 9)) lost.push(`${what} ${at}: ${names(stored)}`)
+      }
+      none('22b. saved before it, only drawn, while it is on its way (landing after it or before it) or once it is done: storage ends as he left it', lost)
+      saved.length = 0; live.notePlanShown('few', structuredClone(m))
+      await store.saveChangedWeeks('few', m, m.map(w => (w === w5 ? checked : w)))
+      check('22c. only the week it changed is sent', saved.length === 1 && saved[0].week_number === 5, saved.map(r => r.week_number))
+      saved.length = 0
+      setSupabaseClient({ from: () => ({ upsert: async () => ({ error: new Error('no signal') }) }) })
+      const his = EDITS[0][1]
+      live.notePlanShown('failed', m); await store.saveMesocycleWeek('failed', his).catch(() => {})
+      check('22d. a save of his that failed never happened: the plan is what the screen holds', live.latestWeek('failed', w5) === w5)
+      live.notePlanShown('drawn', m); live.notePlanShown('drawn', m.map(w => (w === w5 ? his : w)))
+      check('22h. an edit the screen shows is the plan, whatever a check read before it', live.latestWeek('drawn', w5) === his)
+      const read = m.map(w => ({ ...w })), sentAt = live.noteSending('read', his)
+      const during = live.latestPlan('read', read, Date.now()); sentAt(true)
+      check('22e. a read that began before his save landed is laid under it', during[4] === his && during[0] === read[0], names(during[4]))
+      const src = (f: string) => readFileSync(join(ROOT, 'src', f), 'utf8').replace(/\/\/[^\n]*/g, '')
+      const bare = ['lib/block-review.ts', 'lib/block-consistency.ts', 'lib/ceiling-reconcile.ts'].filter(f => !/saveChangedWeeks\(/.test(src(f)) || /\bsaveMesocycle(?:Week)?\(/.test(src(f)))
+      none('22f. the start-up checks save through it, and by no other way', bare)
+      check('22g. App says what the screen holds on every draw', /notePlanShown\(\s*[^)]*mesocycle/.test(src('App.tsx')))
+    }
+  }
+
+  // ------------------------------------------------------------- 23: what he added himself gives last.
+  if (run(23)) {
+    console.log('\n=== 23. What he added himself gives last ===')
+    const se = await load1('session-edit'), vol = await load1('weekly-volume'), bad: string[] = [], gave: string[] = [], alone: string[] = []
+    let n = 0
+    const PEOPLE: [string, any][] = [
+      ['q41', Q('1010100', { ...F, height_cm: 164, age: 33, weight_kg: 112, activity_level: 'active', fitness_goal: 'fat_loss', training_style: 'functional', recovery_capacity: 'low', injuries: ['elbows', 'knees'], health_conditions: ['pregnancy'] })],
+      ['q92', Q('1010100', { age: 72, weight_kg: 108, equipment_access: 'bodyweight', session_duration_preference: '60-90', recovery_capacity: 'low', conditioning_preference: 'love' })],
+      ['q107', Q('0101010', { ...F, height_cm: 164, age: 64, weight_kg: 112, activity_level: 'moderate', fitness_goal: 'functional', equipment_access: 'home_gym', injuries: ['elbows', 'knees'] })],
+      ['q128', Q('1001000', { age: 24, weight_kg: 142, activity_level: 'active', training_style: 'functional', session_duration_preference: '20-30', injuries: ['hips'], conditioning_preference: 'avoid' })],
+      ...(['bodyweight', 'home_gym', 'full_gym'] as const).flatMap(k => (['fat_loss', 'functional', 'hypertrophy'] as const).map(g => [`${k} ${g}`, Q('1010100', { age: 40, equipment_access: k, fitness_goal: g })] as [string, any])),
+    ]
+    for (const [who, p] of PEOPLE) for (const w of [(await build(p, who))[5]]) for (const d of w.days.filter((x: any) => x.exercises.length)) for (const name of ['Lateral Raises', 'Band Pull-Aparts', 'Dumbbell Curls', 'Push-Ups', 'Bent-Over Dumbbell Row', 'Face Pulls', 'Dumbbell Shoulder Press']) {
+      if (!entry(name) || d.exercises.some((x: any) => x.name === name)) continue
+      const at = { profile: p, weekNumber: w.week_number, dayName: d.day, scope: 'today' as const }
+      const one = await quiet(() => se.addExerciseToSession({ ...at, mesocycle: [structuredClone(w)], entry: entry(name), load: null })).then((r: any) => r.mesocycle), dd = one[0].days.find((x: any) => x.day === d.day)
+      for (const [i, e] of dd.exercises.entries()) {
+        if (e.added_by_person || !/push|pull|isolation/.test(entry(e.name)?.movement_pattern ?? '')) continue
+        const next = (await quiet(() => se.removeExerciseFromSession({ ...at, mesocycle: one, exIndex: i }))).mesocycle
+        n++
+        for (const nd of next[0].days) for (const x of nd.exercises) { const was = one[0].days.find((y: any) => y.day === nd.day).exercises.find((y: any) => y.name === x.name); if (!was || x.sets >= was.sets) continue
+          // (Small work the same way, push or pull, or for the same muscle where it is neither, and still over its floor: that one could have given.)
+          const way = (e: any) => /push/.test(entry(e.name)?.movement_pattern ?? '') ? 'push' : /pull/.test(entry(e.name)?.movement_pattern ?? '') ? 'pull' : '', first = (e: any) => Object.entries(vol.muscleShare(entry(e.name)!)).filter(([, v]) => v === 1).map(([k]) => k)
+          // (A rear delt raise is a pull that trains no back: it cannot give where the back has too much against
+          // the chest; and a press for the shoulders gives its set TO a chest press, which cannot stand in for it.)
+          const trains = (e: any, m: string) => db.muscleGroupsOf(entry(e.name)!).includes(m)
+          const rest = rows(next).filter(r => !r.e.added_by_person && r.e.sets > 2 && /tier[23]/.test(r.x.mechanics_tier) && !r.e.in_main_place && !db.isRehabOnly(r.x) && (way(x) ? way(r.e) === way(x) && (trains(r.e, 'back') || !trains(x, 'back')) && (trains(x, 'chest') || !trains(r.e, 'chest')) : first(r.e).some(m => first(x).includes(m))))
+          ;(!x.added_by_person ? gave : rest.length > 0 ? bad : alone).push(`${who} ${d.day.slice(0, 3)} without ${e.name}: ${x.name} ${was.sets} to ${x.sets}${x.added_by_person ? `, ${rest.map(said).join('; ')}` : ''}`) }
+      }
+    }
+    none(`23a. an edit's own trims never take a set off a row he added while another could give (${n} edits)`, bad)
+    check(`23b. ...and they do take sets elsewhere (${gave.length}), and off his row only when nothing else that way is over two (${alone.length})`, gave.length > 5, gave.length)
+  }
+
+  // ------------------------------------------------------------- 24: a weight nobody has lifted climbs one step a block.
+  if (run(24)) {
+    console.log('\n=== 24. A weight nobody has lifted yet climbs one step a block ===')
+    const climb = await load1('guessed-climb')
+    const tops = (m: any[]) => { const out = new Map<string, number[]>(); for (const b of [...new Set(m.map(w => w.block_number))]) for (const w of [m.filter(x => x.block_number === b && !x.is_deload && !x.isCalibrationWeek)]) { const t = new Map<string, number>(); for (const r of rows(w).filter(r => r.e.suggested_load_kg > 0)) t.set(r.e.name, Math.max(t.get(r.e.name) ?? 0, r.e.suggested_load_kg)); for (const [k, v] of t) out.set(k, [...(out.get(k) ?? []), v]) } return out }
+    const WHO: [string, any, boolean][] = [
+      ['a man of 79', person('1010100', { age: 79, weight_kg: 74 }), true], ['a woman of 76', person('1001000', { ...F, age: 76, weight_kg: 61, height_cm: 160, fitness_goal: 'functional', equipment_access: 'home_gym' }), true],
+      ['high blood pressure', person('1010100', { age: 47, health_conditions: ['high_blood_pressure'], training_experience: 'novice', fitness_goal: 'fat_loss', equipment_access: 'home_gym' }), true],
+      ['neither, 30', person('1101100', { age: 30, training_experience: 'intermediate' }), false], ['neither, 45', person('1010100', { ...F, age: 45, weight_kg: 66, height_cm: 165, training_experience: 'novice' }), false],
+    ]
+    const bad: string[] = [], big: string[] = []
+    let small = 0
+    for (const [who, p, every] of WHO) for (const seed of ['c1', 'c2', 'c3']) for (const [name, t] of tops(await build(p, seed))) {
+      const x = entry(name), iso = /isolation/.test(x.mechanics_tier)
+      for (let k = 1; k < t.length; k++) {
+        const over = t[k] > t[k - 1] + load.smallestStepKg(x) + 0.01
+        if (every || (iso && t[k - 1] <= 12)) { small++; if (over) bad.push(`${who} ${name} ${t[k - 1]} to ${t[k]}`) } else if (over) big.push(`${who} ${name}`)
+      }
+    }
+    none(`24a. from 75 or with a health tick every lift, and everybody's small single-joint moves, by one step a block (${small} blocks)`, bad)
+    check(`24b. ...and nobody else's bigger lifts are held by it (${big.length} climb by more)`, big.length > 3, big.length)
+    if (climb.holdGuessedClimb) {
+      const ex = (name: string, kg: number, o: any = {}) => ({ name, sets: 3, reps: '8-10', rest: '90 seconds', intensity: 'RPE 7', tier: 'tier_2_compound', suggested_load_kg: kg, suggested_load: `${kg} kg`, ...o })
+      const wk = (n: number, b: number, kg: number, o: any = {}, e: any = {}) => ({ week_number: n, block_number: b, week_in_block: 1, days: [{ day: 'Monday', focus: 'Full Body', exercises: [ex('Leg Press', kg, e)] }], ...o })
+      const go = (weeks: any[], p: any, stated = false) => { climb.holdGuessedClimb(weeks, p, () => stated); return weeks.map(w => w.days[0].exercises[0].suggested_load_kg) }, st = load.smallestStepKg(entry('Leg Press')), old = person('1010100', { age: 79 })
+      const plan3 = () => [wk(1, 1, 30, { isCalibrationWeek: true }), wk(2, 1, 40), wk(5, 2, 80), wk(8, 2, 50, { is_deload: true }), wk(9, 3, 100)]
+      const held = go(plan3(), old)
+      check('24c. each block from the one before it, the testing week no part of it, a lighter week never raised', held[1] === 40 && held[2] === 40 + st && held[3] <= held[2] && held[4] === 40 + 2 * st, held)
+      check('24d. at 74 with nothing ticked, or a weight he gave us, nothing moves', go(plan3(), person('1010100', { age: 74 })).join() === '30,40,80,50,100' && go(plan3(), old, true).join() === '30,40,80,50,100')
+      const small = (kg: number, next: number) => { const w = [wk(2, 1, kg), wk(5, 2, next)].map(x => ({ ...x, days: x.days.map((d: any) => ({ ...d, exercises: d.exercises.map((e: any) => ({ ...e, name: 'Lateral Raises' })) })) })); return go(w, person('1010100', { age: 30 }))[1] }
+      check('24f. at 30 a small single-joint move climbs a step and one past 12 kg is left alone', small(6, 12) === 6 + load.smallestStepKg(entry('Lateral Raises')) && small(14, 20) === 20, [small(6, 12), small(14, 20)])
+      const goblet = [wk(2, 1, 8), wk(5, 2, 12)].map(w => ({ ...w, days: w.days.map((d: any) => ({ ...d, exercises: d.exercises.map((e: any) => ({ ...e, name: 'Goblet Squats' })) })) }))
+      check('24g. at 30 a leg press is left alone, and so is a light goblet squat', go(plan3(), person('1010100', { age: 30 })).join() === '30,40,80,50,100' && go(goblet, person('1010100', { age: 30 })).join() === '8,12')
+      check('24e. a weight he set himself is his', go([wk(2, 1, 40), wk(5, 2, 80, {}, { weight_set_by_user: true })], old)[1] === 80)
+    } else check('24c. (this tree has no such rule)', false)
   }
 
   console.log(`\n${ran} checks ran, ${failures} failed`)
