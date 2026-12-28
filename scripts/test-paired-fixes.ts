@@ -538,6 +538,44 @@ void (async () => {
     check('10i. ...and the fixture reaches them', cut > 60, cut)
   }
 
+  if (run(11)) {
+    console.log("\n11. One edit never leaves a day over a beginner's, or a sore back's, most sets")
+    const [sess, edit, redo] = await Promise.all(['session-edit', 'mesocycle-edit', 'session-rebuild'].map(m => import(join(ROOT, 'src/lib', `${m}.ts`))))
+    const PEOPLE: any[] = []
+    for (const [i, mask] of ['1010100', '1101100', '1101110', '1001000'].entries()) for (const len of ['45-60', '60-90']) {
+      PEOPLE.push(person(mask, { ...(i % 2 ? F : {}), age: 26 + i * 9, weight_kg: 62 + i * 9, training_experience: 'beginner', fitness_goal: ['hypertrophy', 'fat_loss', 'functional', 'hypertrophy'][i], session_duration_preference: len }))
+      PEOPLE.push(person(mask, { age: 40 + i * 5, weight_kg: 84, training_experience: ['novice', 'intermediate', 'advanced', 'intermediate'][i], injuries: ['lower_back'], fitness_goal: ['functional', 'hypertrophy', 'hypertrophy', 'fat_loss'][i], recovery_capacity: i === 3 ? 'low' : 'moderate', session_duration_preference: len }))
+    }
+    const over: Record<string, string[]> = {}, tries: Record<string, number> = {}
+    const see = (road: string, was: any[], next: any[], p: any, tag: string) => {
+      tries[road] = (tries[road] ?? 0) + 1; over[road] ??= []
+      const cap = plan.sessionSetCap(p, p.training_experience)
+      for (const w of next) { const o = was.find(x => x.week_number === w.week_number); if (o === w) continue
+        for (const d of w.days) { const n = plan.beginnerWorkingSets(d), b = o.days.find((x: any) => x.day === d.day), had = b ? plan.beginnerWorkingSets(b) : 0
+          if (n > cap && n > had) over[road].push(`${tag} w${w.week_number} ${d.day.slice(0, 3)} ${had} > ${n} (most ${cap})`) }
+    }
+    for (const [k, p] of PEOPLE.entries()) {
+      const m = await build(p, 's1'), week = k % 2 ? 6 : 3, days = m[week - 1].days.filter((d: any) => d.exercises.length > 0)
+      now = Date.parse(`${today(week)}T12:00:00Z`)
+      for (const d of days) {
+        const lifts = d.exercises.filter((e: any) => e.tier !== 'tier_0_primer')
+        for (const [i, e] of d.exercises.entries()) if (e.tier !== 'tier_0_primer') {
+          const r = sess.removeExerciseFromSession({ mesocycle: structuredClone(m), profile: p, weekNumber: week, dayName: d.day, exIndex: i, scope: i % 2 ? 'today' : 'permanent' })
+          see('a removal', m, r.mesocycle, p, `#${k} ${e.name}`)
+        }
+        for (const e of [lifts[0], lifts[lifts.length >> 1], lifts[lifts.length - 1]]) {
+          const to = plan.getConstrainedPool(p, []).find((x: any) => x.substitution_group === entry(e.name).substitution_group && x.mechanics_tier === entry(e.name).mechanics_tier && !d.exercises.some((y: any) => y.name === x.name))
+          if (to) see('a swap', m, await quiet(() => edit.swapExerciseInMesocycle({ mesocycle: structuredClone(m), profile: p, currentWeekNumber: week, dayName: d.day, exIndex: d.exercises.indexOf(e), newExercise: to, scope: 'permanent', planCreatedAt: AT })), p, `#${k} ${e.name} to ${to.name}`)
+        }
+        { const r = await quiet(() => redo.rebuildDayAroundMainLift({ mesocycle: structuredClone(m), profile: p, weekNumber: week, dayName: d.day, exclusions: [], planCreatedAt: AT })); if (r?.mesocycle) see('a session rebuilt', m, r.mesocycle, p, `#${k} ${d.day}`) }
+      }
+      for (const e of [days[0].exercises[1], days[days.length - 1].exercises[2]]) if (e) see('a ban', m, await quiet(() => edit.banExerciseFromMesocycle({ mesocycle: structuredClone(m), profile: p, bannedName: e.name, exclusions: [e.name], isProtected: (w: number) => w < week, planCreatedAt: AT })), p, `#${k} ${e.name}`)
+      now = Date.parse(AT)
+    }
+    for (const [road, list] of Object.entries(over)) none(`11a. ${road}: no day goes over (${tries[road]} tried)`, list)
+    check('11b. ...and every road was walked', ['a removal', 'a swap', 'a session rebuilt', 'a ban'].every(r => (tries[r] ?? 0) > 20), tries)
+  }
+
   console.log(`\n${ran} checks ran, ${failures} failed`)
   if (failures > 0) process.exit(1)
 })()

@@ -6775,6 +6775,15 @@ export function settleWeekBalance(week: MesocycleWeek, profile: UserProfile): Ba
   // can only REMOVE a press, so this errs toward the old behaviour (trim), never
   // toward keeping pulling the full pool would have trimmed.
   enforceWeeklyPatternBalance(week.days, { keepPulling: pullHeavyIsPrescribed(profile) })
+  // ...NEVER PAST THE MOST SETS A DAY MAY HOLD (28 Dec 2026): generation caps each day after this pass, an edit had nothing after it, so taking one
+  // press off a sore back's week left two other days at 23 sets against 22. Only what the pass itself added comes back off: a day already
+  // over, a trained one, and sets he chose are as they were. The week is then a little less even, and the card says that instead.
+  const most = sessionSetCap(profile, profile.training_experience || 'novice')
+  if (most != null) for (const day of week.days) {
+    const was = (ex: Exercise) => before.get(`${day.day}\u0000${ex.name}`) ?? ex.sets
+    const limit = Math.max(most, beginnerWorkingSets({ ...day, exercises: day.exercises.map(ex => ({ ...ex, sets: was(ex) })) }))
+    for (const ex of [...day.exercises].reverse()) while (ex.sets > was(ex) && beginnerWorkingSets(day) > limit) ex.sets -= 1
+  }
 
   // THE SAME BACKSTOP GENERATION RUNS, against the stated maximum rather than
   // the midpoint budget — rest is the only lever it is allowed to pull, since
