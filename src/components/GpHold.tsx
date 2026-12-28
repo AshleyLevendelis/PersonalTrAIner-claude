@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { GP_FIRST_MESSAGE, GP_WORDS_AWAITING_SIGN_OFF as WORDS, gpHoldState, signNames, type GpFields } from '@/lib/gp-hold'
+import { GP_FIRST_MESSAGE, GP_WORDS as WORDS, gpHoldState, signNames, type GpFields } from '@/lib/gp-hold'
 import { requestGpClear, requestGpPlan, requestGpUndo } from '@/lib/gp-hold-store'
 import { shortDate } from '@/lib/day-labels'
 

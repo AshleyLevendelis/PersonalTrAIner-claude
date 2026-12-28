@@ -277,7 +277,7 @@ import { cardioDaysContextLine, cardioDaysTurn, readCardioDaysChip } from '@/lib
 import { enjoyedTrainingContextLine } from '@/lib/jump-gates'
 import { recommendationsContextLine, refusalTurn } from '@/lib/refusal-turn'
 import { noteGpHold } from '@/lib/gp-hold-now'
-import { gpHoldSay, gpPlanSay, waitsForGp, GP_WORDS_AWAITING_SIGN_OFF } from '@/lib/gp-hold'
+import { gpHoldSay, gpPlanSay, waitsForGp, GP_WORDS } from '@/lib/gp-hold'
 import { requestGpClear, saysGpCleared } from '@/lib/gp-hold-store'
 import { gpGated } from '@/lib/offer-rules'
 import { conditioningContextLine, conditioningFullWeek, conditioningTurn, conditioningWeekFor, weekShapeFrom } from '@/lib/conditioning-week'
@@ -9604,7 +9604,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // "MY GP SAYS I'M FINE" (gp-hold.ts): said in the chat it clears nothing; the app offers the same tap.
       else if (waitsForGp(profile) && saysGpCleared(userText)) await offerFromApp('propose_gp_clear', {
         scopeKey: `${profile.id}:propose_gp_clear`, preconditions: {}, payload: {},
-        diff: { lead: GP_WORDS_AWAITING_SIGN_OFF.clearAsk, rows: [], unchanged: [], rationale: userText, reversible: false },
+        diff: { lead: GP_WORDS.clearAsk, rows: [], unchanged: [], rationale: userText, reversible: false },
       })
       // A CONDITION A DOCTOR SAID TO WATCH (his ruling 4 Dec 2026, "Offer it"): offered, never saved silently.
       else if (conditionsSaid(userText).some(c => !healthConditionsOf(profile).includes(c))) {
@@ -10253,7 +10253,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       if (ok) onProfileChanged({ allergies: next })
     } else if (row.kind === 'propose_gp_clear') {
       const failed = await requestGpClear(profile.id)
-      receipt = failed ? { landed: [], failed: [{ op: 'propose_gp_clear', error: failed }] } : { landed: [GP_WORDS_AWAITING_SIGN_OFF.clearTap], failed: [] }
+      receipt = failed ? { landed: [], failed: [{ op: 'propose_gp_clear', error: failed }] } : { landed: [GP_WORDS.clearTap], failed: [] }
       title = failed ? RECEIPTS['propose_gp_clear'].failed : RECEIPTS['propose_gp_clear'].done
       rows = []
       undoToken = undefined

@@ -185,14 +185,14 @@ export const GP_FIRST_MESSAGE = [
   "Please see your GP before you start training, and don't push through any of these. If you get chest pain that doesn't go away, call 999.",
   "Until your GP has said you're fine to train, I'll start you with easy walks.",
 ] as const
-/** AWAITING HIS SIGN-OFF (27 Dec 2026): proposed words, not approved. Nothing medical may be added beside them unasked. */
-export const GP_WORDS_AWAITING_SIGN_OFF = {
-  // Medical-adjacent: his to approve.
+/** THE HOLD'S WORDS. The medical-adjacent ones are approved (28 Dec 2026). Nothing medical may be added beside them unasked. */
+export const GP_WORDS = {
+  // Medical-adjacent, APPROVED WORD FOR WORD: his ruling, 28 Dec 2026, "Yes happy" (these four, with "Yes, note it" / "Not yet").
   clearTap: "My GP says I'm fine to train",
   clearAsk: "\"My GP says I'm fine to train\": shall I note that, and offer your training plan?",
   notKnown: "I couldn't read your health answers, so it's easy walks until I can. Close the app and open it again in a moment.",
   notSaved: "Your health answers couldn't be saved to your account yet. I've kept them on this phone, your plan follows them, and I'll save them when I can.",
-  // Not medical: new wording, listed for him with the rest.
+  // Not medical: the lead's.
   notKept: "Your health answers couldn't be saved, to your account or on this phone. Your plan follows them while the app is open. Check your signal, then save them again on Profile, under Health check.",
   clearYes: 'Yes, note it',
   clearNo: 'Not yet',
@@ -209,15 +209,15 @@ export const GP_WORDS_AWAITING_SIGN_OFF = {
 /** Why a card or a pick is refused: the approved sentence itself, or that the answer could not be read. Null when nothing is held. */
 export function gpHoldSay(p: Asked): string | null {
   const s = gpHoldState(p)
-  return s === 'held' ? GP_FIRST_MESSAGE[1] : s === 'not_known' ? GP_WORDS_AWAITING_SIGN_OFF.notKnown : null
+  return s === 'held' ? GP_FIRST_MESSAGE[1] : s === 'not_known' ? GP_WORDS.notKnown : null
 }
 /**
  * ...and for a change to the PLAN, also while he is on easy walks with his GP happy: the training plan comes first (its own offer),
  * and a change written now would land in weeks he is not shown.
  */
-export const gpPlanSay = (p: Asked): string | null => gpHoldSay(p) ?? (onEasyWalks(p) ? GP_WORDS_AWAITING_SIGN_OFF.planFirst : null)
+export const gpPlanSay = (p: Asked): string | null => gpHoldSay(p) ?? (onEasyWalks(p) ? GP_WORDS.planFirst : null)
 /** Is this refusal the hold's own sentence? Said whole wherever it is shown, never reworded into "can't be picked". */
-export const isGpHoldSay = (said: string): boolean => said === GP_FIRST_MESSAGE[1] || said === GP_WORDS_AWAITING_SIGN_OFF.notKnown
+export const isGpHoldSay = (said: string): boolean => said === GP_FIRST_MESSAGE[1] || said === GP_WORDS.notKnown
 /**
  * AN EASY WALK, BY A CLOSED LIST (the review of 27 Dec 2026: "Walk with sprints" and "Yoke walk" passed a list of words to leave
  * out). The whole name must be one of these; anything else he types is not known to be an easy walk.

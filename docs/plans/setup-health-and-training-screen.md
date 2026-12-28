@@ -5,7 +5,8 @@ research report scored health screening 5.5 of 10). It narrows two rulings of 14
 get shorter" and "fold into injuries, no new question". The five condition taps stay on the injuries card.
 
 **The GP and 999 message below is approved: his ruling, 27 Dec 2026, "Yes, use that GP message as written".** Use it word
-for word. Any other new medical wording (the clearance tap's words among it) is still his to sign off before it ships.
+for word. The clearance button and its question, and the could-not-read and could-not-save lines, are approved too: "Yes happy", 28 Dec 2026. Any
+other new medical wording is still his to sign off before it ships.
 
 ## The screen (right after the injuries card, before kit)
 Title: "Quick check before I plan anything"
@@ -93,7 +94,7 @@ holds accessories at two sets in weeks 1 and 2. **With three days or fewer it ch
 is one more than he does, and the testing week is already light. Every other cap binds first. Never asked and "Three times or
 more" are byte-identical to before (80 varied people).
 
-**Words awaiting his sign-off**, all in one place, `GP_WORDS_AWAITING_SIGN_OFF` in `gp-hold.ts`, plus the week name "Easy walks"
+**The words, approved 28 Dec 2026 where they touch health**, all in one place, `GP_WORDS` in `gp-hold.ts`, plus the week name "Easy walks"
 in `gp-walks.ts`. The GP and 999 message itself is approved and unchanged.
 
 ## After the second review (27 Dec 2026)

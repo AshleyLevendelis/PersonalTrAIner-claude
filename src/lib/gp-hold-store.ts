@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 import type { UserProfile } from './types'
-import { answeredAtMs, gpFieldsFromRow, gpHoldState, withHealthAnswers, waitsForGp, GP_WORDS_AWAITING_SIGN_OFF, SYMPTOMS_NOT_READ, type GpFields, type HealthScreenRow } from './gp-hold'
+import { answeredAtMs, gpFieldsFromRow, gpHoldState, withHealthAnswers, waitsForGp, GP_WORDS, SYMPTOMS_NOT_READ, type GpFields, type HealthScreenRow } from './gp-hold'
 import { isMissingColumnError } from './missing-column'
 import { isNetworkFailure } from './mesocycle-persistence'
 
@@ -19,7 +19,7 @@ export type HealthScreenPatch = HealthScreenRow
 /** Sign-up before the migration: the columns that go with the one the database has just refused (all of this screen's, or itself). */
 export const goneWith = (refused: string, row: Record<string, unknown>): string[] =>
   (HEALTH_SCREEN_COLUMNS as readonly string[]).includes(refused) ? HEALTH_SCREEN_COLUMNS.filter(c => c in row) : [refused]
-const HEALTH_SCREEN_NOT_SAVED = GP_WORDS_AWAITING_SIGN_OFF.notSaved
+const HEALTH_SCREEN_NOT_SAVED = GP_WORDS.notSaved
 
 type Tick = Pick<GpFields, 'health_symptoms' | 'health_symptoms_on' | 'health_symptoms_at'>
 interface Kept {
@@ -152,7 +152,7 @@ export const healthForCopy = <T extends GpFields>(p: T): T => (gpHoldState(p) ==
 export interface HealthSave { how: 'saved' | 'kept' | 'open_only'; now: HealthScreenRow | null }
 /** What to tell him, or null when it is saved. */
 export const healthSaveSay = (how: HealthSave['how']): string | null =>
-  how === 'saved' ? null : how === 'kept' ? HEALTH_SCREEN_NOT_SAVED : GP_WORDS_AWAITING_SIGN_OFF.notKept
+  how === 'saved' ? null : how === 'kept' ? HEALTH_SCREEN_NOT_SAVED : GP_WORDS.notKept
 
 /** Read, merged, sent only over the answer that was read, then read again: another phone's newer answer is never written over. */
 async function send(profileId: string, given: Kept, live = false): Promise<HealthScreenRow> {

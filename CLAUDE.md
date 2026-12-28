@@ -3456,7 +3456,7 @@ that has not happened. "I want it to give real coaching and real value."
   a tester's log. "My GP says I'm fine to train" asks once, has an Undo on Health check, and offers a restart after 21 days or
   since setup, else a rebuild in place; a line goes on offering it while walks are ahead. "Not at the moment" (CSCS): three sets
   and two in block 1, up by a quarter a week at most in block 2; "Once or twice a week" with 4+ lifting days: accessories at two
-  sets for two weeks. Words awaiting his sign-off: `GP_WORDS_AWAITING_SIGN_OFF`. `test:gp-hold`, `test:gp-hold-coach`,
+  sets for two weeks. Its words are approved ("Yes happy", 28 Dec 2026): `GP_WORDS`. `test:gp-hold`, `test:gp-hold-coach`,
   `verify:gp-hold`, `verify:setup-health`. Needs migration 20261227120000 and the `onboarding-chat`, `chat-gemini`,
   `coach-reach-out` and `report-email` deploys
 

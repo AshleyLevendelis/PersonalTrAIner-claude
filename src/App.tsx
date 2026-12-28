@@ -3,7 +3,7 @@ import { WORKOUT_TYPE_WORDS } from '@/lib/coach-voice'
 import { LEVEL_NOT_READ } from '@/lib/training-level'
 import { INJURIES_NOT_READ } from '@/lib/injuries-known'
 import { HEALTH_NOT_READ } from '@/lib/health-conditions'
-import { onEasyWalks, planTakenPatch, waitsForGp, withHealthAnswers, clearancePatch, clearanceUndoPatch, gpHoldState, heldLong, GP_WORDS_AWAITING_SIGN_OFF, SYMPTOMS_NOT_READ } from '@/lib/gp-hold'
+import { onEasyWalks, planTakenPatch, waitsForGp, withHealthAnswers, clearancePatch, clearanceUndoPatch, gpHoldState, heldLong, GP_WORDS, SYMPTOMS_NOT_READ } from '@/lib/gp-hold'
 import { noteGpHold } from '@/lib/gp-hold-now'
 import { planUnderGpHold, trainingStillStored, setsLoggedToday, walksOnly } from '@/lib/gp-walks'
 import { goneWith, sameHealthAnswers, healthForCopy, healthOnOpening, healthSaveSay, healthScreenFrom, readHealthScreen, saveHealthScreen, sendPendingHealthScreen, keepHealthScreen, setGpClearHandler, HEALTH_SCREEN_COLUMNS, type HealthScreenPatch } from '@/lib/gp-hold-store'
@@ -3470,7 +3470,7 @@ function App() {
   ): Promise<string | null> => {
     if (!p.id) return `${couldNot('rebuild your plan just now')} Nothing has changed.`
     // (A tick made here now, title '', becomes walks whatever another phone built.)
-    if (cause?.title !== '' && await builtElsewhere(p.id)) return cause?.field === 'health_symptoms' ? REBUILD_SUPERSEDED : GP_WORDS_AWAITING_SIGN_OFF.builtElsewhere
+    if (cause?.title !== '' && await builtElsewhere(p.id)) return cause?.field === 'health_symptoms' ? REBUILD_SUPERSEDED : GP_WORDS.builtElsewhere
     const currentWeek = getActiveMesocycleWeek(
       mesocycleCreatedAt ?? p.created_at, getAppNow(p.id), mesocycle.length || 4,
     )
@@ -3883,7 +3883,7 @@ function App() {
       if (planInvalidation.field === 'health_symptoms') {
         const week = trial.mesocycle.find(w => w.week_number === currentWeek + 1) ?? trial.mesocycle.find(w => w.week_number === currentWeek)
         const names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].filter(n => week?.days.some(d => d.day === n && d.exercises.length > 0))
-        setRebuildPreview({ seedKey, lines: names.length > 0 ? [GP_WORDS_AWAITING_SIGN_OFF.trainingBack(names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0])] : [] })
+        setRebuildPreview({ seedKey, lines: names.length > 0 ? [GP_WORDS.trainingBack(names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0])] : [] })
         return
       }
       setRebuildPreview({ seedKey, lines: describeRebuild(mesocycle, trial.mesocycle, { start: { fromWeek: currentWeek, fromDate: today, said: 'from today' }, planCreatedAt: createdAt, moves: context.calendar.moves, today }) })

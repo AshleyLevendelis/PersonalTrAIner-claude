@@ -22,7 +22,7 @@
 // ---------------------------------------------------------------------------
 
 import { getLocalDateString } from './dev-clock'
-import { GP_WORDS_AWAITING_SIGN_OFF, heldLong, startsLower, waitsForGp, type GpFields } from './gp-hold'
+import { GP_WORDS, heldLong, startsLower, waitsForGp, type GpFields } from './gp-hold'
 import { isStartingOut } from './starting-out'
 import { enjoyedTrainingOf } from './enjoyed-training'
 import { enjoyedTrainingOfferTitle, enjoyedTrainingOfferDetail } from './coach-voice'
@@ -489,7 +489,7 @@ export function gpClearedOffer(after: UserProfile, long: boolean): PlanInvalidat
     field: 'health_symptoms',
     title: walks ? 'Build your easing-in plan?' : 'Build you a training plan?',
     ...(long ? { restart: true } : {}),
-    detail: long && !walks ? GP_WORDS_AWAITING_SIGN_OFF.restartDetail : (walks ? 'Your current plan is easy walks only. I can rebuild it from this week onwards as the easing-in one your other answers fit: walks, with short home sessions joining in later. '
+    detail: long && !walks ? GP_WORDS.restartDetail : (walks ? 'Your current plan is easy walks only. I can rebuild it from this week onwards as the easing-in one your other answers fit: walks, with short home sessions joining in later. '
       : 'Your current plan is easy walks. I can build you the training plan your other answers fit, from this week onwards. ')
       + 'Everything you have already logged stays exactly as it is.',
   }

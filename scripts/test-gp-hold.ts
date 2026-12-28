@@ -138,7 +138,7 @@ async function main() {
   const N = await import('../src/lib/gp-hold-now'), OW = await import('../src/lib/own-workout'), OP = await import('../src/lib/own-workout-plans')
   const { getAppNow, getLocalDateString } = await import('../src/lib/dev-clock')
   const today = getLocalDateString(getAppNow('h1')), iso = getAppNow('h1').toISOString()
-  check('nobody noted yet is not known, and that is held', N.waitsForGpById('nobody') && N.gpHoldSayById('nobody') === G.GP_WORDS_AWAITING_SIGN_OFF.notKnown && N.waitsForGpById(undefined) && !N.notedAsHeld('nobody'))
+  check('nobody noted yet is not known, and that is held', N.waitsForGpById('nobody') && N.gpHoldSayById('nobody') === G.GP_WORDS.notKnown && N.waitsForGpById(undefined) && !N.notedAsHeld('nobody'))
   N.noteGpHold({ ...held, id: 'h1' }); N.noteGpHold({ ...base, id: 'f1' })
   check('noted: held is held, never asked is not', N.waitsForGpById('h1') && N.notedAsHeld('h1') && !N.waitsForGpById('f1'))
   const lifts: any = { id: 'w1', name: 'Heavy legs', items: [{ kind: 'lift', key: 'a', name: 'Barbell Squats', exerciseId: 'barbell-squats', sets: 5, reps: '5', weight: '100', restSeconds: 120 }], onDates: [today], updatedAt: iso }
@@ -220,7 +220,7 @@ async function main() {
   const real = (globalThis as any).localStorage; store.clear()
   ;(globalThis as any).localStorage = { ...real, setItem: () => { throw new Error('full') } }
   const wroteIt = S.keepHealthScreen('p9', tickAt('2027-01-01'))
-  check('a phone that cannot keep it never says it did, and holds while the app is open', wroteIt === false && S.healthSaveSay('open_only') === G.GP_WORDS_AWAITING_SIGN_OFF.notKept && !/kept/.test(S.healthSaveSay('open_only')!) && G.waitsForGp(S.healthScreenFrom({ id: 'p9' }, 'p9')))
+  check('a phone that cannot keep it never says it did, and holds while the app is open', wroteIt === false && S.healthSaveSay('open_only') === G.GP_WORDS.notKept && !/kept/.test(S.healthSaveSay('open_only')!) && G.waitsForGp(S.healthScreenFrom({ id: 'p9' }, 'p9')))
   ;(globalThis as any).localStorage = real
 
   // The send, against a table that filters as it is asked, with another phone writing between the read and the write.
@@ -452,7 +452,7 @@ async function main() {
   const cardSrc = readFileSync('src/components/GpHold.tsx', 'utf8')
   check('the hold card and setup\'s card are private from their outermost box', (cardSrc.match(/data-testid="gp-(?:not-known|hold|after)" data-tester-private data-no-log/g) ?? []).length === 3 && /data-slot-card="healthSymptoms" data-tester-private data-no-log/.test(readFileSync('src/components/onboarding/HealthScreenCard.tsx', 'utf8')))
   const { issueEventLine } = await import('../supabase/functions/_shared/report-issue')
-  const labels = [...G.SYMPTOM_CARD_OPTIONS.slice(0, 3).map(o => o.label), ...G.CURRENT_TRAINING_OPTIONS.map(o => o.label), G.GP_WORDS_AWAITING_SIGN_OFF.clearTap, `Health check ${G.SYMPTOM_OPTIONS[0].label}`]
+  const labels = [...G.SYMPTOM_CARD_OPTIONS.slice(0, 3).map(o => o.label), ...G.CURRENT_TRAINING_OPTIONS.map(o => o.label), G.GP_WORDS.clearTap, `Health check ${G.SYMPTOM_OPTIONS[0].label}`]
   check('an old recorded tap on any of them is not named in an issue, and an ordinary one is', labels.every(l => !issueEventLine({ kind: 'tap', detail: { label: l } }).includes(l)) && issueEventLine({ kind: 'tap', detail: { label: 'Finish session' } }).includes('Finish session'), labels.map(l => issueEventLine({ kind: 'tap', detail: { label: l } })))
   check('a line on screen inside a private box is not logged', /a\.closest\('\[data-no-log\]'\)/.test(readFileSync('src/lib/tester-log.ts', 'utf8')))
 

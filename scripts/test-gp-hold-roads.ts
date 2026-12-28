@@ -68,7 +68,7 @@ async function main() {
   check('a tick begins the walks, taking it off does not end them, and a second tick keeps the first day', G.symptomPatch(['dizzy'], '2026-09-15', '2026-09-15T09:00:00Z', {}).gp_walks_since === '2026-09-15'
     && G.symptomPatch([], '2026-09-20', '2026-09-20T09:00:00Z', { ...held, gp_walks_since: '2026-09-15' }).gp_walks_since === '2026-09-15' && G.symptomPatch(['dizzy'], '2026-09-20', '2026-09-20T09:00:00Z', { ...cleared }).gp_walks_since === '2026-09-15')
   check('"None" from somebody never held begins nothing', G.symptomPatch([], '2026-09-20', '2026-09-20T09:00:00Z', {}).gp_walks_since === null)
-  check('changing the plan meanwhile is answered with the way to get it, not a GP line', G.gpPlanSay(cleared) === G.GP_WORDS_AWAITING_SIGN_OFF.planFirst && G.gpPlanSay(held) === line && G.gpPlanSay({ ...cleared, gp_walks_since: null }) === null && G.gpHoldSay(cleared) === null)
+  check('changing the plan meanwhile is answered with the way to get it, not a GP line', G.gpPlanSay(cleared) === G.GP_WORDS.planFirst && G.gpPlanSay(held) === line && G.gpPlanSay({ ...cleared, gp_walks_since: null }) === null && G.gpHoldSay(cleared) === null)
   check('a long wait is read off the day the walks began', G.heldLong({ ...cleared, health_symptoms_on: '2026-10-05', gp_walks_since: '2026-09-10' }, '2026-10-06', '2026-01-01') && G.heldLong({ ...cleared, health_symptoms_on: '2026-09-10', gp_walks_since: '2026-10-05' }, '2026-10-06', '2026-01-01'))
 
   const { firstSessionLiftsDue } = await import('../src/lib/first-session-lifts')

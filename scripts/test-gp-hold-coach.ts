@@ -1,7 +1,7 @@
 // WAITING FOR A GP: what the coach may say in words (supabase/functions/chat-gemini/gp-hold-scope.ts). A corpus both ways: work of
 // any kind, or a word that he is cleared, never reaches him; walks, food, sleep, water, the reason why and his own past sessions do.
 import { withinGpHold, withinGpHoldResponse, contextWhileHeld, prescribesWhileHeld } from '../supabase/functions/chat-gemini/gp-hold-scope'
-import { GP_FIRST_MESSAGE, GP_WORDS_AWAITING_SIGN_OFF } from '../supabase/functions/_shared/gp-hold'
+import { GP_FIRST_MESSAGE, GP_WORDS } from '../supabase/functions/_shared/gp-hold'
 import { REVIEW_GO, REVIEW_STAY, FRESH_GO, FRESH_STAY, LATER_GO, LATER_STAY, LAST_GO, LAST_STAY, HELP_STAY, HELP_STAY_2, HELP_STAY_3 } from './gp-hold-corpus-fresh'
 import { readFileSync } from 'node:fs'
 let ran = 0, failures = 0
@@ -195,7 +195,7 @@ check('the walk stays, the sets go with what leaned on them, the line is said on
 const all = withinGpHold('Nice one! Here you go:\n1. Goblet squats 3 x 12\n2. Plank 45 seconds\nReady?', LINE)
 check('a reply left with an opener and a lead-in is the line alone', all.reply === LINE, all.reply)
 check('a button that asks for work goes from a harmless reply too', withinGpHold('How did the walk feel?\n[QUICK_REPLIES: "Good" | "Start a circuit"]', LINE).reply === 'How did the walk feel?\n[QUICK_REPLIES: "Good"]')
-check('an answer that could not be read says that instead', withinGpHold('Do 5 x 5 squats.', GP_WORDS_AWAITING_SIGN_OFF.notKnown).reply === GP_WORDS_AWAITING_SIGN_OFF.notKnown)
+check('an answer that could not be read says that instead', withinGpHold('Do 5 x 5 squats.', GP_WORDS.notKnown).reply === GP_WORDS.notKnown)
 
 const why = withinGpHold('Chest pain like that is usually muscular, so carry on.', LINE)
 check('a sign explained away is answered with the whole approved message', why.reply === GP_FIRST_MESSAGE.join('\n\n'), why.reply)
