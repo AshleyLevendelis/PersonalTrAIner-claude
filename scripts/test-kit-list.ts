@@ -620,7 +620,7 @@ async function main() {
     applied.saved && factWrites.length === 1 && row.kind === 'hard_constraint' && row.constraint_kind === 'equipment' && row.polarity === 'like' && row.hardness === 'hard'
     && JSON.stringify(row.resolved_refs) === JSON.stringify(['dumbbells', 'bench']) && row.source === 'chat' && row.profile_id === 'p-kit', { saved: applied.saved, row })
   const changedWeekCount = new Set(untrainedDays(trial.mesocycle).length ? trial.mesocycle.filter((w, i) => w !== tierPlan[i]).map(w => w.week_number) : []).size
-  check('...and saves exactly the weeks that changed', weekWrites.length === changedWeekCount && changedWeekCount >= 1, { weekWrites: weekWrites.length, changedWeekCount })
+  check('...and saves exactly the weeks that changed', weekWrites.length === 1 && [weekWrites[0].payload].flat().length === changedWeekCount && changedWeekCount >= 1, { requests: weekWrites.length, weeks: [weekWrites[0]?.payload].flat().length, changedWeekCount })
   check('the plan is saved before the statement (a retry after half a save cannot double up)',
     calls.length >= 2 && calls.findIndex(c => c.table === 'user_facts') === calls.length - 1, calls.map(c => c.table))
   check('never a write to the profile row: the tier the person picked stays', calls.every(c => c.table !== 'fitness_profiles'), calls.filter(c => c.table === 'fitness_profiles'))
@@ -728,7 +728,7 @@ async function main() {
   const failed = await hush(() => recordKitStatement(params).catch(() => ({ saved: 'threw', message: null }) as never))
   failWrites = false
   check('a save that fails says it did not save (never a silent success, never a throw), and hands back the plan it had',
-    failed.saved === false && /didn.t save/i.test(String(failed.message)) && failed.mesocycle === tierPlan, { saved: failed.saved, message: failed.message })
+    failed.saved === false && /didn.t save/i.test(String(failed.message)) && hash(failed.mesocycle ?? []) === hash(tierPlan), { saved: failed.saved, message: failed.message })
   // A new equipment choice clears every kit row.
   calls.length = 0
   const notCleared = await clearKitStatements(onFile)

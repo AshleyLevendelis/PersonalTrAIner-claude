@@ -249,11 +249,6 @@ function keepWeeks(profileId: string, weeks: readonly MesocycleWeek[], sending =
   storeKept(map)
 }
 
-/** One week, saved now or kept for later. Throws only on a real refusal. */
-export async function saveWeekKeepingOffline(profileId: string, week: MesocycleWeek, from?: MesocycleWeek[]): Promise<'saved' | 'kept'> {
-  return saveWeeks(profileId, [week], from, { keepOffline: true })
-}
-
 /**
  * Send what is waiting, in one request: it drops its own kept copies when it lands; when it does not, they stay for the next knock. Never throws.
  * Returns how many are still waiting.

@@ -791,8 +791,8 @@ check('item 4: the restore applies its ease-offs only to the profile it restored
   check('source: every ease-off read begins a request (refresh, the restore only when it reads); the two WHOLE local lists reset',
     /const stillNewest = adaptationsOrder\.begin\(\)/.test(refresh) && /const restoreNewest = editContextReady \? adaptationsOrder\.begin\(\) : \(\) => false/.test(appA)
     && (appA.match(/adaptationsOrder\.reset\(\)\s*\n\s*setActiveAdaptations\(\[\]\)/g) ?? []).length === 2)
-  check('source: the restore\'s sweep writes the plan and its messages only onto the profile it swept (13 Dec)',
-    /const stillShown = shownProfileId\.current === restoredProfile\.id/.test(sweep) && /if \(stillShown\) setMesocycle\(/.test(sweep) && /if \(stillShown && result\.messages\.length > 0\) setAdaptationMessages\(/.test(sweep)
+  check('source: the restore\'s sweep says nothing over another profile\'s plan, and draws nothing itself: App draws the plan in hand of the profile shown (13 and 28 Dec)',
+    /const stillShown = shownProfileId\.current === restoredProfile\.id/.test(sweep) && !/setMesocycle\(/.test(sweep.slice(0, sweep.indexOf('return context'))) && /return onPlanInHand\(id, setMesocycle\)/.test(appA) && /if \(stillShown && result\.messages\.length > 0\) setAdaptationMessages\(/.test(sweep)
     && !/\n\s*setMesocycle\(/.test(sweep) && !/\n\s*if \(result\.messages\.length > 0\) setAdaptationMessages/.test(sweep))
 }
 

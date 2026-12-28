@@ -244,6 +244,11 @@ void (async () => {
       const failed = await ended(null, 'refuse'); mode = () => 'ok'
       check('7c. it does not save: the ease-off is still running, nothing is said and nothing is half back', failed.status === 'active' && failed.r.messages.length === 0 && failed.left === eased.changes.length && failed.left > 0 && failed.same, [failed.status, failed.r.messages, failed.left])
 
+      // Closed between the plan landing and the mark: the row is still running over a plan already put back.
+      open(); await ended(null); const back = print(storedPlan()); row = { ...row, status: 'active', ended_at: null }; saves = []
+      const mineNow = live.planInHand('p', []), twice = await st.checkAndRevertExpiredAdaptations('p', { mesocycle: mineNow, isProtected: () => false, profile, exclusions: [], planCreatedAt: AT, readFailed: false, adaptations: [row] })
+      check('7g. closed before it was marked ended: the next open marks it, says it once, and changes nothing', row.status === 'expired' && twice.messages.length === 1 && saves.length === 0 && print(storedPlan()) === back, [row.status, twice.messages, saves])
+
       // "Update my plan", changed under him as it is worked out.
       const old = asStored(PLAN).map(w => ({ ...w, days: w.days.map((d: any) => ({ ...d, engine_version: 1 })) })), shorter = { ...profile, session_duration_preference: '60-90' }
       const update = async (his: number | null) => {
