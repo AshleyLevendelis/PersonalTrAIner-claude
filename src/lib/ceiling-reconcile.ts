@@ -33,7 +33,8 @@ import { getExerciseEntry } from './exercise-db'
 import { deloadUnderCeilingKg, deloadPulledByCeilingKg } from './weight-ceiling'
 import { phaseOfLabel } from './periodization'
 import { rebuildAgainstProfile, type PlanEditContext } from './plan-adaptations'
-import { saveChangedWeeks } from './mesocycle-persistence'
+import { writeForApp } from './plan-live'
+import './mesocycle-persistence' // (what a plan write is sent through)
 import type { MesocycleWeek, UserProfile } from './types'
 
 export interface CeilingViolation {
@@ -110,6 +111,14 @@ export async function reconcileToStatedCeilings(
   /** Which days are already trained — a rebuild never rewrites one. */
   context: PlanEditContext,
 ): Promise<CeilingReconcileResult> {
+  // Said only once it is saved, and worked out again if he changed the plan meanwhile (plan-live.ts).
+  const r = await writeForApp(profileId, mesocycle, async plan => {
+    const done = await underCeilings(profileId, plan, profile, exclusions, currentWeek, context)
+    return done.mesocycle ? { next: done.mesocycle, value: done } : null
+  })
+  return r.landed ? { ...r.value, mesocycle: r.plan } : { messages: [], violations: [] }
+}
+async function underCeilings(profileId: string, mesocycle: MesocycleWeek[], profile: UserProfile, exclusions: string[], currentWeek: number, context: PlanEditContext): Promise<CeilingReconcileResult> {
   // A failed read refuses, as every rebuild road does (R3), and QUIETLY: the start-up chain goes on to its next check.
   if (context.readFailed) return { messages: [], violations: [] }
   const mayChange = (weekNumber: number, dayName: string) => !context.isProtected(weekNumber, dayName)
@@ -134,7 +143,6 @@ export async function reconcileToStatedCeilings(
   // EVERY WEEK THE ROAD CHANGED IS SAVED (B5e, the lead's review F3): the 28-week hold's pass at the end can change a
   // week with no row over the limit (a later week held to a re-priced one), and saving only the weeks with a violation
   // left those changes on screen and never in the store, so the next open read the old numbers back.
-  await saveChangedWeeks(profileId, mesocycle, rebuilt)
 
   // SAY WHY. Weights changing on open with no explanation is the app moving
   // numbers under someone. Names the trainee's own number back to them, so it

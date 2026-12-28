@@ -2,93 +2,64 @@ import { supabase } from './supabase'
 import type { MesocycleWeek } from './types'
 import { toRow, fromRow, type MesocycleWeekRow } from './mesocycle-shape'
 import { snapPlanStart } from './plan-week'
-import { latestPlan, latestWeek, mergeWeek, noteSending } from './plan-live'
+import { connectPlanStore, planInHand, replacePlan, savePlan, sendWeeks, withNewer, type SaveOptions } from './plan-live'
 
 // ---------------------------------------------------------------------------
 // Full-fidelity mesocycle round-trip (see the mesocycle_weeks migration for
 // the schema rationale). `exercise_plans` deliberately stays untouched here —
 // it still backs the chat assistant's schedule-patch feature and remains the
 // legacy restore path for profiles created before this table existed.
+//
+// THE ONLY FILE THAT WRITES THE PLAN TO THE DATABASE, and only from the queue (plan-live.ts): one save at a time, one request a save.
 // ---------------------------------------------------------------------------
 
 export type { MesocycleWeekRow }
 export { toRow, fromRow }
 
-/** Every save says what it sends, before it goes and when it lands (plan-live.ts), so no other writer goes over it. */
-async function sending(profileId: string, weeks: readonly MesocycleWeek[], save: () => Promise<void>): Promise<void> {
-  const done = weeks.map(w => noteSending(profileId, w))
-  try { await save(); for (const d of done) d(true) } catch (err) { for (const d of done) d(false); throw err }
-}
-
 /**
- * WHAT A START-UP CHECK SAVES: only the weeks it changed, and only what it changed in them, over the plan as it is at this moment. `basis` is the plan
- * it was worked out from. An edit made meanwhile wins, also one that lands while this is on its way: that week is sent once more as he left it.
+ * These weeks, in ONE request, so they land whole or not at all. An UPSERT, never a delete and an insert: between those two calls he had no plan in
+ * the database, and a dropped connection there lost it (audit, five call sites). `created_at` is written only when it is given: it anchors
+ * live-week detection (C0 Part 6), so an edit must carry the plan's own and a new plan its own birth date.
  */
-export async function saveChangedWeeks(profileId: string, basis: readonly MesocycleWeek[], result: readonly MesocycleWeek[]): Promise<void> {
-  await Promise.all(result.map(async to => {
-    const was = basis.find(w => w.week_number === to.week_number)
-    if (was === to) return
-    const now = was ? latestWeek(profileId, was) : null, week = was && now ? mergeWeek(was, to, now) : to
-    if (week === now) return
-    await saveMesocycleWeek(profileId, week)
-    const since = latestWeek(profileId, week)
-    if (now && since !== week && since !== now) await saveMesocycleWeek(profileId, mergeWeek(was!, to, since))
-  }))
-}
-
-/**
- * Persists every week of a mesocycle. Replaces any existing rows for this
- * profile (used on regeneration, not just first creation).
- *
- * `preserveCreatedAt` matters because created_at anchors live-week detection
- * (C0 Part 6): a full resave of an EDITED plan (ban) must carry the original
- * creation time forward, or the delete+insert would stamp "now" and silently
- * rewind the trainee to week 1. Omit it only for a genuinely NEW plan.
- */
-export async function saveMesocycle(profileId: string, weeks: MesocycleWeek[], preserveCreatedAt?: string): Promise<void> {
-  if (weeks.length === 0) return
-
-  // UPSERT FIRST, TRIM SECOND. This was `delete every row, then insert`, and
-  // between those two calls the trainee had NO PLAN IN THE DATABASE. A dropped
-  // connection, an RLS refusal or one bad row in there and their entire
-  // periodized mesocycle was gone — and the callers' own recovery line,
-  // "reopen the app to retry", is exactly when the loss became permanent:
-  // restoreMesocycle returns null and App falls back to the flat, non-
-  // periodized reconstruction, losing every swap, ban and adaptation.
-  //
-  // Five call sites reach this, including undoExerciseSwap — so tapping Undo
-  // could destroy the plan it was meant to restore.
-  //
-  // (profile_id, week_number) is unique — saveMesocycleWeek below already
-  // relies on it — so an upsert of every week is a complete replacement of
-  // the overlap, and the plan is never absent at any instant.
-  //
-  // created_at is now written EXPLICITLY in both directions. The old code got
-  // the new-plan case for free from the delete; an upsert would have left the
-  // previous plan's birth date in place and silently rewound the trainee to
-  // week 1 of a plan generated months ago.
-  const createdAt = preserveCreatedAt ?? new Date().toISOString()
-  const rows = weeks.map(week => ({ ...toRow(profileId, week), created_at: createdAt }))
-  await sending(profileId, weeks, async () => {
-    const { error } = await supabase
-      .from('mesocycle_weeks')
-      .upsert(rows, { onConflict: 'profile_id,week_number' })
-    if (error) throw error
-  })
-
-  // Only now, with the new plan safely stored, remove any weeks the old plan
-  // had and this one does not. A failure here leaves a few stale trailing
-  // weeks — visible, harmless and fixed by the next save — which is a far
-  // better worst case than no plan at all.
-  const highestWeek = weeks.reduce((max, w) => Math.max(max, w.week_number), 0)
+async function sendToStore(profileId: string, weeks: MesocycleWeek[], o: { createdAt?: string; dropAfter?: number; waitMs: number }): Promise<void> {
+  if (weeks.length > 0) {
+    const rows = weeks.map(week => ({ ...toRow(profileId, week), ...(o.createdAt ? { created_at: o.createdAt } : {}) }))
+    const stop = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // A SAVE THAT HANGS IS GIVEN UP (his report 27 Nov 2026: a swap sat on "Applying…" on a gym's signal, where the request neither lands nor
+    // fails), and called off, so it cannot land late over what is saved after it.
+    const slow = new Promise<never>((_, reject) => { timer = setTimeout(() => { reject(new Error('fetch failed: no answer in time')); stop.abort() }, o.waitMs) })
+    const ask = supabase.from('mesocycle_weeks').upsert(rows.length === 1 ? rows[0] : rows, { onConflict: 'profile_id,week_number' })
+    const sent = typeof (ask as { abortSignal?: unknown }).abortSignal === 'function' ? ask.abortSignal(stop.signal) : ask
+    try { const { error } = await Promise.race([sent, slow]); if (error) throw error } finally { clearTimeout(timer) }
+  }
+  if (o.dropAfter == null) return
+  // Only now, with the plan safely stored, the weeks an older one had past its end. A failure here leaves a few stale trailing weeks: visible,
+  // harmless and fixed by the next save, a far better worst case than no plan at all.
   const { error: trimError } = await supabase
     .from('mesocycle_weeks')
     .delete()
     .eq('profile_id', profileId)
-    .gt('week_number', highestWeek)
+    .gt('week_number', o.dropAfter)
   if (trimError) console.error('Trimming stale mesocycle weeks failed (plan itself saved):', trimError)
-  // A WHOLE PLAN SAVED replaces every week: nothing kept on the phone from before it may be laid back over it.
-  dropKeptWeeks(profileId)
+}
+connectPlanStore({
+  weeks: sendToStore,
+  keep: (id, weeks) => keepWeeks(id, weeks, true),
+  kept: (id, numbers) => { const map = loadKept(); for (const n of numbers) if (map[keptKey(id, n)]) delete map[keptKey(id, n)].sending; storeKept(map) },
+  drop: (id, numbers) => { for (const n of numbers) dropKeptWeeks(id, n) },
+  unsure: isNetworkFailure,
+})
+
+/**
+ * A whole plan. With `from` (the plan it was worked out from) it is an EDIT: only the weeks it changes are sent, and it is refused when one of those
+ * days has changed since (PlanMoved; run it through onLatestPlan). Without, it takes the place of whatever was there: a new plan, or one started
+ * again. `preserveCreatedAt`: an edited plan carries its original creation time forward, or live-week detection rewinds to week 1.
+ */
+export async function saveMesocycle(profileId: string, weeks: MesocycleWeek[], preserveCreatedAt?: string, from?: MesocycleWeek[], who: SaveOptions['who'] = 'his'): Promise<void> {
+  if (weeks.length === 0) return
+  if (from) { await savePlan(profileId, from, weeks, { createdAt: preserveCreatedAt, who }); return }
+  await replacePlan(profileId, weeks, preserveCreatedAt ?? new Date().toISOString())
 }
 
 export interface RestoredMesocycle {
@@ -124,7 +95,7 @@ export async function restoreMesocycle(profileId: string, asStored = false): Pro
   if (asStored) dropKeptWeeks(profileId)
   const kept = keptPlanWeeks(profileId)
   // (And a change sent while this read was on its way: it is not in the answer.)
-  const weeks = latestPlan(profileId, rows.map(fromRow).map(w => kept.get(w.week_number) ?? w), readFrom)
+  const read = rows.map(fromRow).map(w => kept.get(w.week_number) ?? w), weeks = asStored ? read : withNewer(profileId, read, readFrom)
   // WHERE WEEK 1 BEGINS (snapPlanStart): the stored stamp stays as written; every reader of the plan's start gets the
   // snapped one, so a plan made on a rest-day Sunday begins on Monday everywhere at once.
   return { weeks, createdAt: createdAt ? snapPlanStart(createdAt, weeks[0]?.days) : createdAt }
@@ -151,16 +122,16 @@ export async function saveScopedEdit(
    * THE SCREEN'S OWN EDITS pass `keepOffline` (10 Nov 2026): with no signal the touched weeks are kept on the phone
    * and sent later, and the answer is 'kept'. Without it a failed save throws, as it always has (the coach's cards).
    */
-  options: { keepOffline?: boolean } = {},
+  options: { keepOffline?: boolean; from?: MesocycleWeek[] } = {},
 ): Promise<'saved' | 'kept'> {
-  const touched = weeksTouchedByScope(mesocycle, weekNumber, scope)
-  if (!options.keepOffline) {
-    await Promise.all(touched.map(w => saveMesocycleWeek(profileId, w)))
-    return 'saved'
-  }
-  // Each week on its own terms: one that reached the server is saved, one that could not is kept. A refusal throws.
-  const results = await Promise.all(touched.map(w => saveWeekKeepingOffline(profileId, w)))
-  return results.includes('kept') ? 'kept' : 'saved'
+  return saveWeeks(profileId, weeksTouchedByScope(mesocycle, weekNumber, scope), options.from, { keepOffline: options.keepOffline })
+}
+
+/** Exactly these weeks of a plan, in one save. `from`: the plan they were worked out from (absent: the one they replace is whatever is there). */
+export async function saveWeeks(profileId: string, weeks: MesocycleWeek[], from?: MesocycleWeek[], options: SaveOptions = {}): Promise<'saved' | 'kept'> {
+  if (weeks.length === 0) return 'saved'
+  const basis = from ?? planInHand(profileId, [])
+  return savePlan(profileId, basis, [...basis.filter(w => !weeks.some(x => x.week_number === w.week_number)), ...weeks].sort((a, b) => a.week_number - b.week_number), options)
 }
 
 /**
@@ -189,17 +160,8 @@ export function weeksTouchedByScope(
   return mesocycle.filter(w => w.block_number === block && w.week_number >= weekNumber)
 }
 
-export async function saveMesocycleWeek(profileId: string, week: MesocycleWeek): Promise<void> {
-  const row = toRow(profileId, week)
-  await sending(profileId, [week], async () => {
-    const { error } = await supabase
-      .from('mesocycle_weeks')
-      .upsert(row, { onConflict: 'profile_id,week_number' })
-    if (error) throw error
-  })
-  // The newest saved version of a week is the week: an older copy still waiting on the phone is dropped, never sent
-  // over it later.
-  dropKeptWeeks(profileId, week.week_number)
+export async function saveMesocycleWeek(profileId: string, week: MesocycleWeek, from?: MesocycleWeek[]): Promise<void> {
+  await saveWeeks(profileId, [week], from)
 }
 
 // ---------------------------------------------------------------------------
@@ -221,7 +183,9 @@ export async function saveMesocycleWeek(profileId: string, week: MesocycleWeek):
 //   - Keyed by person and week; a New Plan makes a new person, so an old plan's weeks can never reach a new one.
 // ---------------------------------------------------------------------------
 const KEPT_PLAN_KEY = 'fitplan_plan_pending_v1'
-interface KeptWeek { profileId: string; week: MesocycleWeek; keptAt: string }
+/** `sending`: written before its first try, by the page that is trying (KEEPER). Closed before the answer came, it is waiting like any other. */
+interface KeptWeek { profileId: string; week: MesocycleWeek; keptAt: string; sending?: string }
+const KEEPER = `${Date.now()}-${Math.random()}`
 const keptKey = (profileId: string, weekNumber: number) => `${profileId}|${weekNumber}`
 
 function loadKept(): Record<string, KeptWeek> {
@@ -256,7 +220,7 @@ function dropKeptWeeks(profileId: string, weekNumber?: number): void {
 }
 /** Whether anything at all is waiting (the "waiting to send" pill, which knows no person). */
 export function hasKeptPlanWeeks(): boolean {
-  return Object.keys(loadKept()).length > 0
+  return Object.values(loadKept()).some(k => k.sending !== KEEPER)
 }
 /** This person's plan weeks changed on the phone and not yet sent, by week number. */
 export function keptPlanWeeks(profileId: string): Map<number, MesocycleWeek> {
@@ -279,44 +243,33 @@ export function isNetworkFailure(error: unknown): boolean {
   return /Failed to fetch|NetworkError|Load failed|network request failed|fetch failed|ERR_INTERNET_DISCONNECTED/i.test(text)
 }
 
-/** How long a plan save may take before the week is kept on the phone instead. */
-export const SAVE_WEEK_WAIT_MS = 6000
+function keepWeeks(profileId: string, weeks: readonly MesocycleWeek[], sending = false): void {
+  const map = loadKept()
+  for (const week of weeks) map[keptKey(profileId, week.week_number)] = { profileId, week, keptAt: new Date().toISOString(), ...(sending ? { sending: KEEPER } : {}) }
+  storeKept(map)
+}
 
 /** One week, saved now or kept for later. Throws only on a real refusal. */
-export async function saveWeekKeepingOffline(profileId: string, week: MesocycleWeek): Promise<'saved' | 'kept'> {
-  try {
-    // A SAVE THAT HANGS IS KEPT, NOT WAITED ON (his report 27 Nov 2026: a swap sat on "Applying…" on a gym's signal,
-    // where the request neither lands nor fails). Past the limit it is treated as no signal: the week is kept on the
-    // phone and sent later; if the slow request lands after all, the later send writes the same week again.
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const slow = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('fetch failed: no answer in time')), SAVE_WEEK_WAIT_MS) })
-    try { await Promise.race([saveMesocycleWeek(profileId, week), slow]) } finally { clearTimeout(timer) }
-    return 'saved'
-  } catch (error) {
-    if (!isNetworkFailure(error)) throw error
-    const map = loadKept()
-    map[keptKey(profileId, week.week_number)] = { profileId, week, keptAt: new Date().toISOString() }
-    storeKept(map)
-    return 'kept'
-  }
+export async function saveWeekKeepingOffline(profileId: string, week: MesocycleWeek, from?: MesocycleWeek[]): Promise<'saved' | 'kept'> {
+  return saveWeeks(profileId, [week], from, { keepOffline: true })
 }
 
 /**
- * Send what is waiting. Each week that saves drops its own kept copy (saveMesocycleWeek); one that fails stays for
- * the next knock. Never throws. Returns how many are still waiting.
+ * Send what is waiting, in one request: it drops its own kept copies when it lands; when it does not, they stay for the next knock. Never throws.
+ * Returns how many are still waiting.
  */
 let flushing: Promise<number> | null = null
 export function sendKeptPlanWeeks(profileId: string): Promise<number> {
   if (flushing) return flushing
+  const waiting = () => Object.values(loadKept()).filter(k => k.profileId === profileId && k.sending !== KEEPER).map(k => k.week)
   flushing = (async () => {
-    for (const week of keptPlanWeeks(profileId).values()) {
-      try { await saveMesocycleWeek(profileId, week) } catch (error) {
-        // A refusal will be refused again: drop it rather than knock for ever. The screen already shows the edit, and
-        // the next read brings back what the server holds.
-        if (!isNetworkFailure(error)) { console.error('A plan change kept offline was refused and is dropped:', error); dropKeptWeeks(profileId, week.week_number) }
-      }
+    const weeks = waiting()
+    if (weeks.length > 0) try { await sendWeeks(profileId, weeks) } catch (error) {
+      // A refusal will be refused again: drop it rather than knock for ever. The screen already shows the edit, and
+      // the next read brings back what the server holds.
+      if (!isNetworkFailure(error)) { console.error('A plan change kept offline was refused and is dropped:', error); for (const w of weeks) dropKeptWeeks(profileId, w.week_number) }
     }
-    return keptPlanWeeks(profileId).size
+    return waiting().length
   })().finally(() => { flushing = null })
   return flushing
 }

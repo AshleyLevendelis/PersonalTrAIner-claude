@@ -16,7 +16,8 @@ import { supabase } from './supabase'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { planDayDate } from './plan-guard'
 import { constraintProfile, effectiveConstraints } from './effective-constraints'
-import { saveChangedWeeks, saveMesocycleWeek, isNetworkFailure } from './mesocycle-persistence'
+import { saveWeeks, isNetworkFailure } from './mesocycle-persistence'
+import { planInHand, writeForApp } from './plan-live'
 import { isConnectionFailure } from './connection-error'
 import { isChunkLoadError } from './chunk-reload'
 import type { MesocycleWeek, UserProfile } from './types'
@@ -113,7 +114,7 @@ export async function recordEaseOffOrPutBack(
     // The weeks the executor saved: the ones it handed back as new objects (pending-action-executor.ts changedWeeks).
     const changed = before.filter(w => { const now = after.find(a => a.week_number === w.week_number); return !!now && now !== w })
     try {
-      await Promise.all(changed.map(w => saveMesocycleWeek(input.profileId, w)))
+      await saveWeeks(input.profileId, changed, after)
       return { row: null, putBack: true }
     } catch (putBackErr) {
       console.error('Putting the eased weeks back failed too:', putBackErr)
@@ -200,32 +201,32 @@ export function weekProfileWithout(live: LivePlan, endingId: string, today: stri
  * automatic expiry sweep and "End now". See `revertAdaptationChanges` for the
  * rule; this is only the plan-then-claim-then-write around it.
  *
- * The conditional update (`.eq('status', 'active')`) runs after the plan is worked
- * out (nothing that can throw comes between it and the save) and its result
- * is checked before any mesocycle write happens — two concurrent callers
- * (e.g. React StrictMode's dev-only double-invoke, or two open tabs) can
- * both SELECT the same row while it's still 'active'; only the update that
- * actually flips the row wins, and the loser returns null and writes
- * nothing, rather than both racing to write and both surfacing a duplicate
- * reversion message.
- *
- * AND IT PUTS THE ROW BACK IF THE RESTORE FAILS. Claiming first is what makes
- * the race safe, but it also means the row is already closed while the weeks
- * that undo the adaptation are still being written — and until 5 Sep 2026 a
- * failure there was permanent: the adaptation was marked expired, nothing
- * would ever sweep it again, and the trainee kept a plan reduced around an
- * injury they had recovered from, with no surface anywhere that could put it
- * back. Reopening costs one write on a path that only runs when something has
- * already gone wrong, and turns permanent loss into "the next load retries".
+ * THE PLAN LANDS FIRST, THEN THE ROW IS MARKED ENDED (28 Dec 2026, the third review). It was the other way round, with the row
+ * reopened when the save failed: an app closed between the two, or a reopening that failed as well, left the ease-off ended
+ * and its stand-ins in his plan for good. Now nothing is marked until the days are back in storage. A row that then cannot
+ * be marked is still running, and the next open does it again: the days are as they were already, so nothing is written
+ * twice. The mark itself is conditional (`.eq('status', 'active')`), so of two callers at once (two tabs, StrictMode's
+ * double run) one ends it and says so, and the other says nothing.
  */
 async function revertAdaptation(profileId: string, row: PlanAdaptationRow, status: 'expired' | 'ended_early', live: LivePlan): Promise<MesocycleWeek[] | null> {
   // A FAILED READ REFUSES (the lead's #3, as every rebuild road, R3): what he has trained cannot be told, so nothing is
   // claimed or written; the next load retries an expiry, and "End now" says it did not end.
   if (live.readFailed) return null
-  // THE PLAN IS WORKED OUT BEFORE THE ROW IS CLAIMED (B6, 13 Dec 2026): every step below that can throw (a lazy import,
-  // the catalogue's near-copies, re-pricing, the stand-ins, the pregnancy hold) used to run AFTER the claim, outside the
-  // try that reopens it, so a throw there left the row ended with the swaps never undone while "End now" said "That
-  // didn't end just now". Only the claim and the save remain after it, and a save that fails reopens the row.
+  const { data: running } = await supabase.from('plan_adaptations').select('id').eq('id', row.id).eq('status', 'active')
+  if (!running || running.length === 0) return null
+  // On the plan as it is, and worked out again when he changed one of its days meanwhile (plan-live.ts).
+  const r = await writeForApp(profileId, live.mesocycle, async plan => ({ next: await endingOf(profileId, row, { ...live, mesocycle: plan }), value: null }))
+  if (!r.landed) return null
+  const { data: ended } = await supabase
+    .from('plan_adaptations')
+    .update({ status, ended_at: new Date().toISOString() })
+    .eq('id', row.id)
+    .eq('status', 'active') // never said twice: another caller may have ended it since
+    .select('id')
+  return ended && ended.length > 0 ? planInHand(profileId, r.plan) : null
+}
+/** The plan with this ease-off's changes put back: nothing is saved, and a throw here leaves the row running. */
+async function endingOf(profileId: string, row: PlanAdaptationRow, live: LivePlan): Promise<MesocycleWeek[]> {
   const { bringBackStandIns, hardStops } = await import('./keep-his-lifts')
   const { calibrates, buildReplacementSlot, isMainLiftSlot } = await import('./mesocycle-edit')
   const { getExerciseEntry } = await import('./exercise-db')
@@ -285,32 +286,7 @@ async function revertAdaptation(profileId: string, row: PlanAdaptationRow, statu
   }
   const heldWeeks = holdLatePregnancyWeeks(weeks, live.profile, hold, live.isProtected)
   heldWeeks.forEach((w, i) => { if (w !== weeks[i]) changedWeeks.add(w.week_number) })
-  const outcome = { ...reverted, mesocycle: heldWeeks, changedWeeks: [...changedWeeks] }
-
-  const { data: updated } = await supabase
-    .from('plan_adaptations')
-    .update({ status, ended_at: new Date().toISOString() })
-    .eq('id', row.id)
-    .eq('status', 'active') // never double-revert a row another caller already resolved
-    .select('id')
-  if (!updated || updated.length === 0) return null
-  try {
-    await saveChangedWeeks(profileId, live.mesocycle, outcome.mesocycle.map(w => (outcome.changedWeeks.includes(w.week_number) ? w : live.mesocycle.find(x => x.week_number === w.week_number) ?? w)))
-  } catch (err) {
-    console.error('Reverting an adaptation failed to restore the plan; reopening it so the next sweep retries:', err)
-    // Best effort by necessity — if this write fails too the row stays
-    // closed, which is the old behaviour and no worse. Not awaited into the
-    // caller's result: either way this reversion did not happen, and saying
-    // so is what stops the UI announcing one.
-    const { error: reopenError } = await supabase
-      .from('plan_adaptations')
-      .update({ status: 'active', ended_at: null })
-      .eq('id', row.id)
-      .eq('status', status)
-    if (reopenError) console.error('Reopening the adaptation failed too; it stays ended until put back by hand:', reopenError)
-    return null
-  }
-  return outcome.mesocycle
+  return heldWeeks.map(w => (changedWeeks.has(w.week_number) ? w : live.mesocycle.find(x => x.week_number === w.week_number) ?? w))
 }
 
 export interface RevertResult {

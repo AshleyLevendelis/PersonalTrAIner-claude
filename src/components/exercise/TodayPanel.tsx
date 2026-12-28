@@ -119,7 +119,8 @@ import type { CardWeightsReads } from '@/lib/todays-card-weights'
 import { sessionRefFromCell, sessionRefForPlanDay, editTarget, sayDayIn, type SessionRef } from '@/lib/session-ref'
 import { planLighterToday, undoLighterToday, type LighterPlan } from '@/lib/lighter-today'
 import { saveScopedEdit } from '@/lib/mesocycle-persistence'
-import { publishScreenEdit, currentScreenEditId, forgetScreenEdit, recordScreenEdit, screenEditText, undoScreenEdit, dayWayBack, saveWeekFor, SCREEN_UNDO_WINDOW_MS, type ScreenEditRecord } from '@/lib/screen-edit-undo'
+import { onLatestPlan } from '@/lib/plan-live'
+import { publishScreenEdit, currentScreenEditId, forgetScreenEdit, recordScreenEdit, screenEditText, undoScreenEdit, dayWayBack, saveWeeksFor, SCREEN_UNDO_WINDOW_MS, type ScreenEditRecord } from '@/lib/screen-edit-undo'
 import { executeCardioSession } from '@/lib/pending-action-executor'
 import { priceAddedLift, type SwapScope } from '@/lib/mesocycle-edit'
 import type { ExerciseEntry } from '@/lib/exercise-db'
@@ -673,7 +674,7 @@ export function TodayPanel({
     onMesocycleUpdated?.(next.mesocycle)
     try {
       // Kept on the phone and sent later when there is no signal (mesocycle-persistence, 10 Nov 2026).
-      await saveScopedEdit(profileId, next.mesocycle, weekNumber, scope, { keepOffline: true })
+      await saveScopedEdit(profileId, next.mesocycle, weekNumber, scope, { keepOffline: true, from: mesocycle })
     } catch (err) {
       console.error('[session-edit] save failed', err)
       onMesocycleUpdated?.(mesocycle)
@@ -700,14 +701,14 @@ export function TodayPanel({
     // mistaken for the free day its own plan row still describes.
     const target = editTarget(todayRef)
     if (!target.ok) return target.refusal
-    const result = await executeCardioSession(profile, mesocycle, {
+    const result = await onLatestPlan(profileId, mesocycle, plan => executeCardioSession(profile, plan, {
       weekNumber: liveWeek,
       dayName: target.planDayName,
       activity,
       minutes,
       targetRpe,
       scope: 'permanent',
-    })
+    }))
     if (result.receipt.failed.length > 0) return say(result.receipt.failed[0].error)
     onMesocycleUpdated?.(result.mesocycle)
     refreshWeeks()
@@ -915,7 +916,7 @@ export function TodayPanel({
   const dayEditUndo = async () => {
     if (!dayEdit || !profileId || !mesocycle || dayEditBusy) return
     setDayEditBusy(true); setDayEditError(null)
-    const out = await undoScreenEdit(dayEdit.record, mesocycle, Date.now(), saveWeekFor(profileId), loggedWorkingToday > dayEdit.loggedAt)
+    const out = await undoScreenEdit(dayEdit.record, mesocycle, Date.now(), saveWeeksFor(profileId, mesocycle), loggedWorkingToday > dayEdit.loggedAt)
     setDayEditBusy(false)
     if (out.ok) {
       onMesocycleUpdated?.(out.mesocycle)
@@ -1488,7 +1489,7 @@ export function TodayPanel({
       // trained, and anything temporarily being eased off, come in the context.
       const saved = storedProfile ?? profile
       const context = await loadPlanEditContext(saved, mesocycle, planCreatedAt)
-      const result = await executeSecondSportVolume(saved, mesocycle, exclusions, { keepFullVolume: keepFull, fromWeek: liveWeek }, context)
+      const result = await onLatestPlan(profileId, mesocycle, plan => executeSecondSportVolume(saved, plan, exclusions, { keepFullVolume: keepFull, fromWeek: liveWeek }, context))
       if (result.receipt.failed.length > 0) { setVolumeError(result.receipt.failed[0].error); return }
       onMesocycleUpdated(result.mesocycle)
       onProfileChanged(result.profilePatch)

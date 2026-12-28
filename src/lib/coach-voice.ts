@@ -1024,15 +1024,6 @@ export const easeOffHalfSaved = (readBack: boolean): string => (readBack ? EASE_
 export const STAND_INS_NOT_BACK = "Your own exercises couldn't be put back just now, so the ones standing in for them are still on your plan."
 
 /**
- * HIS LIFTS WERE PART PUT BACK AND COULD NOT BE TAKEN OFF AGAIN (B6 fourth review, 3; EASE_OFF_HALF_SAVED's shape): some
- * weeks have his own exercises back and some do not, so "couldn't be put back" alone would be untrue. NEW WORDING, his band.
- */
-export const STAND_INS_PART_BACK = "Your own exercises only came back in part: the connection dropped before the rest could be saved or the first part taken back off. Your plan now shows what was saved."
-
-/** STAND_INS_PART_BACK when the stored plan could not be read back either (B6 fifth review). NEW WORDING, his band. */
-export const STAND_INS_PART_BACK_UNREAD = "Your own exercises only came back in part: the connection dropped before the rest could be saved or the first part taken back off. Reopen the app to see what was saved."
-
-/**
  * WHY SOMETHING ON THE "DIDN'T SAVE" LIST DID NOT SAVE, in words — H20, 9 Oct
  * 2026.
  *
@@ -1348,9 +1339,6 @@ export const RECEIPTS_UNDONE = {
   // A SET LOGGED SINCE (QA round 2, 8 Nov 2026): the day is not as the change left it, and putting the old exercise
   // back would file the set as extra work and offer its numbers to an exercise that was never done.
   loggedSince: "You've logged a set since, so nothing was changed.",
-  // Some weeks went back and putting them forward again failed too: the honest state is "partly", and reopening the
-  // app reads what was saved.
-  halfDone: "Only part of that went back, and I couldn't put the rest as it was. Reopen the app to see your plan as saved.",
 } as const
 
 /**

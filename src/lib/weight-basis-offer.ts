@@ -391,7 +391,7 @@ export async function confirmWeightBasisOffer(
   // Preserve the plan's original creation time. This is an EDIT of the live
   // plan, not a new plan; without it the resave rewinds live-week detection
   // to week 1 and the trainee is sent back to their calibration week.
-  await saveMesocycle(profileId, rebuilt, mesocycleCreatedAt ?? profile.created_at)
+  await saveMesocycle(profileId, rebuilt, mesocycleCreatedAt ?? profile.created_at, mesocycle)
   await supabase
     .from('weight_basis_offers')
     .update({ status: 'confirmed', applied_from_week: liveWeek, resolved_at: new Date().toISOString() })

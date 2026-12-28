@@ -535,20 +535,6 @@ export interface FailedReforecast { failed: true; text: string }
 export const isFailedReforecast = (r: AppliedReforecast | FailedReforecast | null): r is FailedReforecast => !!r && 'failed' in r
 
 /**
- * SAVE ALL OR NOTHING (item 7). Every week is saved; when any save fails the ones that landed are put back, so the plan
- * is as it was. `ok` false with `stuck` naming any week that could not be put back either (the caller says so).
- */
-export async function saveAllOrNothing(profileId: string, weeks: readonly MesocycleWeek[], previous: readonly MesocycleWeek[],
-  saveMesocycleWeek?: (profileId: string, week: MesocycleWeek) => Promise<void>): Promise<{ ok: true } | { ok: false; stuck: number[] }> {
-  saveMesocycleWeek ??= (await import('./mesocycle-persistence')).saveMesocycleWeek
-  const results = await Promise.allSettled(weeks.map(w => saveMesocycleWeek(profileId, w)))
-  if (results.every(r => r.status === 'fulfilled')) return { ok: true }
-  const landed = weeks.filter((_, i) => results[i].status === 'fulfilled').map(w => w.week_number)
-  const back = await Promise.allSettled(landed.map(n => saveMesocycleWeek(profileId, previous.find(p => p.week_number === n)!)))
-  return { ok: false, stuck: landed.filter((_, i) => back[i].status === 'rejected') }
-}
-
-/**
  * THE WEEKS AHEAD AS THE SWEEP BELOW WILL WRITE THEM, nothing saved. One reader for the sweep and for the coach's note after
  * a session (coach-app.ts): "87.5kg next time" was said a moment before the sweep made the next card 90.
  */
@@ -584,8 +570,8 @@ export async function forecastFrom(params: {
 
 /**
  * THE SWEEP (App, after a log lands, the day turns or the plan is read): reads each lift's log (strictly: a failed read
- * writes nothing), plans the re-forecast, saves the weeks it wrote ALL OR NOTHING, and hands back the line. Nothing when
- * nothing moved, or when the plan moved under it while reading. A save that fails is said (FailedReforecast).
+ * writes nothing), plans the re-forecast, saves the weeks it wrote in one request, and hands back the line. Nothing when
+ * nothing moved; worked out again when he changed the plan while it was reading (plan-live.ts). A save that fails is said.
  */
 export async function applyReforecast(params: {
   profileId: string
@@ -615,18 +601,18 @@ export async function applyReforecast(params: {
   const liveWeek = getActiveMesocycleWeek(planCreatedAt, now, mesocycle.length)
   const { getExerciseHistory } = await import('./exercise-history')
   const { getExerciseId } = await import('./exercise-db')
-  const plan = await forecastFrom({ profileId, profile, mesocycle, planCreatedAt, today, throughDate, now, redFlagDates,
+  const { writeForApp } = await import('./plan-live')
+  await import('./mesocycle-persistence')
+  const r = await writeForApp(profileId, mesocycle, async from => {
+  const plan = await forecastFrom({ profileId, profile, mesocycle: from, planCreatedAt, today, throughDate, now, redFlagDates,
     historyOf: name => getExerciseHistory(profileId, getExerciseId(name), 60, { strict: true, localDates: true, progression: true }) })
   const line = reforecastLine(plan.moves)
   if (!line || plan.changedWeeks.length === 0) return null
-  // The plan as read is the plan written over: an edit landed while the log was read is never overwritten.
-  const asItIs = current()
-  if (asItIs !== mesocycle && !(asItIs.length === mesocycle.length && asItIs.every((w, i) => w === mesocycle[i]))) return null
-  const after = plan.next.filter(w => plan.changedWeeks.includes(w.week_number))
-  const before = mesocycle.filter(w => plan.changedWeeks.includes(w.week_number))
-  const saved = await saveAllOrNothing(profileId, after, before)
-  if (!saved.ok) return { failed: true, text: saved.stuck.length > 0 ? reforecastPartLine(saved.stuck) : REFORECAST_NOT_SAVED_LINE }
-  return { line, next: plan.next, before, after, liveWeek, sources: plan.sources, signature: plan.sources.join('|') }
+  return { next: plan.next, value: { line, before: from.filter(w => plan.changedWeeks.includes(w.week_number)), changed: plan.changedWeeks, sources: plan.sources } }
+  })
+  if (!r.landed) return r.error ? { failed: true, text: REFORECAST_NOT_SAVED_LINE } : null
+  const { line, before, changed, sources } = r.value
+  return { line, next: r.plan, before, after: r.plan.filter(w => changed.includes(w.week_number)), liveWeek, sources, signature: sources.join('|') }
 }
 
 /**
@@ -643,45 +629,6 @@ async function finishedToday(profileId: string, today: string): Promise<boolean>
   const { data, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', profileId).eq('date', today)
   if (error) throw error
   return ((data ?? []) as { is_completed?: boolean | null }[]).some(s => s.is_completed === true)
-}
-
-/**
- * THE SCREEN MOVED WHILE THE SWEEP SAVED (item 7: never saved and unsaid). Each week it wrote that the screen still holds
- * as it was read is taken; a week the screen changed meanwhile keeps the screen's version, which is saved back over the
- * forecast so the plan on the phone and the plan stored agree. Returns the plan to draw, the re-forecast that still
- * stands (its line and Undo cover only the weeks taken; null when none), and the weeks to save back.
- */
-export function adoptOnto(current: MesocycleWeek[], applied: AppliedReforecast): { next: MesocycleWeek[]; applied: AppliedReforecast | null; resave: MesocycleWeek[] } {
-  const taken = applied.after.filter(a => current.find(w => w.week_number === a.week_number) === applied.before.find(b => b.week_number === a.week_number))
-  const resave = applied.after.filter(a => !taken.includes(a)).map(a => current.find(w => w.week_number === a.week_number)).filter((w): w is MesocycleWeek => !!w)
-  const byNumber = new Map(taken.map(w => [w.week_number, w]))
-  const next = current.map(w => byNumber.get(w.week_number) ?? w)
-  if (taken.length === 0) return { next: current, applied: null, resave }
-  const numbers = new Set(taken.map(w => w.week_number))
-  return { next, resave, applied: { ...applied, next, after: taken, before: applied.before.filter(b => numbers.has(b.week_number)) } }
-}
-
-/**
- * WHAT THE SWEEP LEAVES ON SCREEN once its save landed (item 7, the lead's re-review): the weeks the screen still holds as
- * read take the forecast; a week the screen changed meanwhile keeps the screen's version, saved back ALL OR NOTHING
- * (saveAllOrNothing, put back to the forecast as stored if any save fails). A save-back that fails is SAID, and the line
- * that says it is never overwritten by the success line: `said` carries it (the Undo goes with it, since the phone and the
- * stored plan no longer agree). `next` null: nothing to draw.
- */
-export async function settleAdopted(profileId: string, applied: AppliedReforecast, current: MesocycleWeek[], unchanged: boolean,
-  saveMesocycleWeek?: (profileId: string, week: MesocycleWeek) => Promise<void>): Promise<{ next: MesocycleWeek[] | null; applied: AppliedReforecast | null; said: string | null }> {
-  const adopted = unchanged ? { next: applied.next, applied, resave: [] as MesocycleWeek[] } : adoptOnto(current, applied)
-  let said: string | null = null
-  if (adopted.resave.length > 0) {
-    const stored = applied.after.filter(a => adopted.resave.some(w => w.week_number === a.week_number))
-    const saved = await saveAllOrNothing(profileId, adopted.resave, stored, saveMesocycleWeek)
-      .catch(() => ({ ok: false as const, stuck: [] as number[] }))
-    if (!saved.ok) {
-      console.error('[reforecast] saving the screen\'s weeks back failed')
-      said = reforecastPartLine(adopted.resave.map(w => w.week_number))
-    }
-  }
-  return { next: adopted.applied ? adopted.next : null, applied: adopted.applied, said }
 }
 
 /** Every row of each undone lift after `liveWeek` marked with the session it was read from (item 6). */
@@ -707,9 +654,9 @@ export async function undoReforecast(profileId: string, applied: AppliedReforeca
   const back = new Map(applied.before.map(w => [w.week_number, w]))
   const restored = current.map(w => back.get(w.week_number) ?? w)
   const next = markUndone(restored, applied.sources, applied.liveWeek)
-  const toSave = next.filter((w, i) => w !== current[i])
-  const saved = await saveAllOrNothing(profileId, toSave, current)
-  if (!saved.ok) return { ok: false, text: saved.stuck.length > 0 ? reforecastPartLine(saved.stuck) : "That didn't save. Try Undo again." }
+  const { savePlan } = await import('./plan-live')
+  await import('./mesocycle-persistence')
+  try { await savePlan(profileId, current, next) } catch { return { ok: false, text: "That didn't save. Try Undo again." } }
   return { ok: true, next, text: REFORECAST_UNDONE_LINE }
 }
 
@@ -725,7 +672,3 @@ export function reforecastLine(moves: readonly ReforecastMove[]): string | null 
 const REFORECAST_UNDONE_LINE = 'Put back as it was. It moves again after your next logged session.'
 /** (Item 7, new wording for his sign-off) The forecast could not be saved, and nothing changed. */
 const REFORECAST_NOT_SAVED_LINE = "Your next weeks couldn't be updated from your log just now, so they're as they were. It tries again after your next session."
-/** (Item 7) A save that half landed and could not be put back: the weeks it left changed are named. */
-export function reforecastPartLine(weeks: readonly number[]): string {
-  return `Only part of that saved: week${weeks.length > 1 ? 's' : ''} ${weeks.join(', ')} changed and the rest didn't. Reopen the app to see your plan as stored.`
-}

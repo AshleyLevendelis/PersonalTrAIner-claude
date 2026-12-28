@@ -26,7 +26,7 @@ export async function saveScreenSessionEdit(input: {
   if (!next.changed) return next.refusal ?? "That couldn't be changed."
   onMesocycleUpdated?.(next.mesocycle)
   try {
-    await saveScopedEdit(profileId, next.mesocycle, weekNumber, scope, { keepOffline: true })
+    await saveScopedEdit(profileId, next.mesocycle, weekNumber, scope, { keepOffline: true, from: before })
   } catch (err) {
     console.error('[screen-session-save] save failed', err)
     onMesocycleUpdated?.(before)

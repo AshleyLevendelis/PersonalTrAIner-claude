@@ -241,8 +241,8 @@ export interface PlanUpdateLive {
   paused: boolean
   /** Which days are trained, and what is temporarily eased off, read at the moment of the tap. */
   loadContext: () => Promise<PlanEditContext & { readFailed?: boolean }>
-  /** Saves the whole plan, keeping its start date. Throws when it did not save. */
-  save: (weeks: MesocycleWeek[]) => Promise<void>
+  /** Saves the whole plan, keeping its start date. Throws when it did not save. `forApp`: nobody tapped for it, so it waits behind what he does. */
+  save: (weeks: MesocycleWeek[], forApp?: boolean) => Promise<void>
   /** Makes the plan the one every screen shows. */
   show: (weeks: MesocycleWeek[]) => void
   /** Where the last Apply and the day's trial are remembered (App holds it; a new controller each render still knows). */

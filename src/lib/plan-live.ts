@@ -1,79 +1,276 @@
 // ---------------------------------------------------------------------------
-// THE PLAN AS IT IS AT THIS MOMENT, AND A START-UP WRITE THAT NEVER GOES OVER HIS EDIT (28 Dec 2026, the second review). Opening the app runs half a
-// dozen checks that write to the plan, each worked out from the plan as it was READ. On a slow connection he takes an exercise out, swaps or adds
-// one in the first seconds; his save lands, the check's whole week lands after it, and his change is gone from storage while the screen shows it.
+// ONE PLAN IN HAND, AND ONE QUEUE FOR EVERY WRITE TO IT (28 Dec 2026, the third review; the lead's ruling: no row merging). His edits, the coach's
+// cards and the app's own start-up checks all write whole weeks, each worked out from a copy of the plan. Two at once, and the later one to land wins
+// whatever it was worked out from: his swap gone from storage while the screen shows it, or half of each.
 //
-// So two things are known here, on this phone, and nowhere else: the weeks the screen holds, and every week handed to a save since. Whichever is
-// newer is the plan. A start-up write is what it CHANGED, laid over that: a row, a day or a note he has touched meanwhile stays as he left it.
+//   - THE PLAN IN HAND is the newest version this phone holds. The screen draws it, and nothing else.
+//   - A WRITE says what it was worked out FROM. If a day it would change has changed since, it is refused before anything is touched (PlanMoved) and
+//     worked out again on the plan in hand (onLatestPlan for his, writeForApp for the app's), three times at most. Whole days go in, or none.
+//   - ONE SAVE AT A TIME, in one request, so it lands whole or not at all. His go ahead of the app's that are waiting. What is sent is the plan in
+//     hand at that moment, so an edit made meanwhile is in it.
+//   - A SAVE THAT FAILS puts its days back in hand. Where he has already changed one of them again, the later save takes them all.
+//
+// Nothing here knows the database: `connectPlanStore` is handed the send (mesocycle-persistence.ts). A plan nobody holds (a test page, a script) is
+// written as it is given, one save at a time.
 // ---------------------------------------------------------------------------
 import { canonical } from './canonical'
-import type { Exercise, MesocycleWeek, WorkoutDay } from './types'
+import type { MesocycleWeek, WorkoutDay } from './types'
 
-/** How long a week that has been saved still speaks for the plan while the screen has not drawn it yet. */
-const DRAWN_WITHIN_MS = 15_000
-interface Sent { week: MesocycleWeek; order: number; settledAt: number | null }
-let order = 0
-const sent = new Map<string, Sent>(), seen = new WeakMap<MesocycleWeek, number>(), shown = new Map<string, readonly MesocycleWeek[]>()
-const key = (profileId: string, week: number) => `${profileId}|${week}`
-
-/** The weeks the screen holds now. App says so on every draw. */
-export function notePlanShown(profileId: string | null | undefined, weeks: readonly MesocycleWeek[]): void {
-  if (!profileId || shown.get(profileId) === weeks) return
-  for (const w of weeks) if (!seen.has(w)) seen.set(w, ++order)
-  shown.set(profileId, weeks)
-}
-/** A week on its way to storage. The answer says how it ended; one that failed never happened. */
-export function noteSending(profileId: string, week: MesocycleWeek): (ok: boolean) => void {
-  const mine: Sent = { week, order: ++order, settledAt: null }
-  sent.set(key(profileId, week.week_number), mine)
-  return ok => { if (ok) mine.settledAt = Date.now(); else if (sent.get(key(profileId, week.week_number)) === mine) sent.delete(key(profileId, week.week_number)) }
-}
-/** The newer of the week given (the screen's, or a read's) and one sent since. `readFrom`: a read that began then holds nothing sent after it. */
-function newest(profileId: string, w: MesocycleWeek, readFrom?: number): MesocycleWeek {
-  const s = sent.get(key(profileId, w.week_number))
-  if (!s || (s.settledAt != null && Date.now() - s.settledAt > DRAWN_WITHIN_MS)) return w
-  return readFrom != null ? (s.settledAt == null || s.settledAt >= readFrom ? s.week : w) : (seen.get(w) ?? 0) < s.order ? s.week : w
-}
-/** These weeks with anything newer on its way to storage laid over them; the same array when there is nothing. */
-export function latestPlan(profileId: string | null | undefined, weeks: MesocycleWeek[], readFrom?: number): MesocycleWeek[] {
-  if (!profileId) return weeks
-  const out = weeks.map(w => newest(profileId, w, readFrom))
-  return out.some((w, i) => w !== weeks[i]) ? out : weeks
-}
-/** One week as it is now, or `otherwise` where this phone holds none. */
-export function latestWeek(profileId: string, otherwise: MesocycleWeek): MesocycleWeek {
-  const drawn = shown.get(profileId)?.find(w => w.week_number === otherwise.week_number)
-  return newest(profileId, drawn ?? otherwise)
-}
+type Plan = MesocycleWeek[]
+/** The plan moved under a write while it was worked out: nothing was touched. */
+export class PlanMoved extends Error { constructor() { super('The plan changed while this was worked out'); this.name = 'PlanMoved' } }
 
 const same = (a: unknown, b: unknown) => a === b || canonical(a) === canonical(b)
-/** The fields of `result` that differ from `basis`, over `now`, where `now` still holds the basis's own. */
-function fields<T extends object>(basis: T, result: T, now: T, but: keyof T): T {
-  const out = { ...now }
-  for (const k of new Set([...Object.keys(basis), ...Object.keys(result)]) as Set<keyof T>) if (k !== but && !same(basis[k], result[k]) && same(basis[k], now[k])) out[k] = result[k]
+const weekOf = (plan: readonly MesocycleWeek[], n: number) => plan.find(w => w.week_number === n)
+const dayOf = (w: MesocycleWeek | undefined, day: string) => w?.days.find(d => d.day === day)
+const WHOLE = '*'
+
+/** One thing a write changes: a day, a field of a week, or a whole week put in or taken out (`key` '*'). */
+interface Change { week: number; key: string; day: boolean; was: unknown; to: unknown }
+function changesOf(from: readonly MesocycleWeek[], next: readonly MesocycleWeek[]): Change[] {
+  const out: Change[] = []
+  for (const n of new Set([...from, ...next].map(w => w.week_number))) {
+    const a = weekOf(from, n), b = weekOf(next, n)
+    if (a === b) continue
+    if (!a || !b || a.days.length !== b.days.length || a.days.some((d, i) => d.day !== b.days[i].day)) { out.push({ week: n, key: WHOLE, day: false, was: a, to: b }); continue }
+    for (const d of b.days) { const was = dayOf(a, d.day); if (!same(was, d)) out.push({ week: n, key: d.day, day: true, was, to: d }) }
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof MesocycleWeek>) if (k !== 'days' && !same(a[k], b[k])) out.push({ week: n, key: k, day: false, was: a[k], to: b[k] })
+  }
   return out
 }
-function mergeDay(basis: WorkoutDay | undefined, result: WorkoutDay | undefined, now: WorkoutDay): WorkoutDay {
-  if (!basis || !result || same(basis, result)) return now
-  if (same(basis, now)) return result
-  const named = (d: WorkoutDay, e: Exercise) => d.exercises.find(x => x.name === e.name)
-  const exercises = now.exercises.map(e => { const was = named(basis, e), to = named(result, e); return was && to && same(was, e) ? to : e })
-  return { ...fields(basis, result, now, 'exercises'), exercises }
+const valueOf = (plan: readonly MesocycleWeek[], c: Change): unknown => {
+  const w = weekOf(plan, c.week)
+  return c.key === WHOLE ? w : c.day ? dayOf(w, c.key) : w?.[c.key as keyof MesocycleWeek]
 }
-/** What `result` changed about `basis`, over the week as it is `now`. His own changes since stay his. */
-export function mergeWeek(basis: MesocycleWeek, result: MesocycleWeek, now: MesocycleWeek): MesocycleWeek {
-  if (now === basis || same(basis, now)) return result
-  if (same(basis, result)) return now
-  return { ...fields(basis, result, now, 'days'), days: now.days.map(d => mergeDay(basis.days.find(x => x.day === d.day), result.days.find(x => x.day === d.day), d)) }
+/** The plan with these put in; a week none of them is in stays the same object. */
+function withChanges(plan: Plan, changes: readonly Change[], side: 'to' | 'was'): Plan {
+  let out = plan
+  for (const n of new Set(changes.map(c => c.week))) {
+    const mine = changes.filter(c => c.week === n), whole = mine.find(c => c.key === WHOLE)
+    if (whole) {
+      const week = whole[side] as MesocycleWeek | undefined
+      out = [...out.filter(w => w.week_number !== n), ...(week ? [week] : [])].sort((a, b) => a.week_number - b.week_number)
+      continue
+    }
+    out = out.map(w => {
+      if (w.week_number !== n) return w
+      const next = { ...w, days: w.days.map(d => { const c = mine.find(x => x.day && x.key === d.day); return c ? c[side] as WorkoutDay : d }) } as MesocycleWeek
+      for (const c of mine) if (!c.day) { if (c[side] === undefined) delete (next as unknown as Record<string, unknown>)[c.key]; else (next as unknown as Record<string, unknown>)[c.key] = c[side] }
+      return next
+    })
+  }
+  return out
 }
-/** The same for a plan: only the weeks `result` holds a changed copy of. */
-export function mergeWeeks(basis: readonly MesocycleWeek[], result: readonly MesocycleWeek[], now: MesocycleWeek[]): MesocycleWeek[] {
-  let any = false
-  const out = now.map(w => {
-    const was = basis.find(x => x.week_number === w.week_number), to = result.find(x => x.week_number === w.week_number)
-    const next = was && to && was !== to ? mergeWeek(was, to, w) : w
-    if (next !== w) any = true
-    return next
+
+/** An Undo: what a write changed, put back wherever it is still as that write left it. */
+export function takeBack(now: Plan, before: readonly MesocycleWeek[], left: readonly MesocycleWeek[]): Plan {
+  return withChanges(now, changesOf(before, left).filter(c => same(valueOf(now, c), c.to)), 'was')
+}
+
+// ------------------------------------------------------------------ the plan in hand
+interface Hand { plan: Plan; made: number }
+const hands = new Map<string, Hand>(), listeners = new Map<string, Set<(plan: Plan) => void>>()
+/** When a week was last changed here, on the clock that elapses: a read that began before then does not hold it. */
+const touched = new Map<string, number>()
+let made = 0
+const tell = (id: string) => { const h = hands.get(id); if (h) for (const l of [...(listeners.get(id) ?? [])]) l(h.plan) }
+
+/** The newest version of this person's plan on this phone, or `otherwise` when none is held. */
+export const planInHand = (id: string | null | undefined, otherwise: Plan): Plan => (id ? hands.get(id)?.plan : undefined) ?? otherwise
+/** The plan in hand, or undefined. */
+export const heldPlan = (id: string): Plan | undefined => hands.get(id)?.plan
+/** App draws what this says, and nothing else says it. Told at once when a plan is already held. */
+export function onPlanInHand(id: string, listener: (plan: Plan) => void): () => void {
+  const all = listeners.get(id) ?? new Set()
+  listeners.set(id, all.add(listener))
+  const h = hands.get(id)
+  if (h) listener(h.plan)
+  return () => { all.delete(listener) }
+}
+/** A plan read or made: it is the one in hand from now on. `isNew`: it takes another's place, so whatever the app was working out for the old one goes. */
+export function holdPlan(id: string, plan: Plan, isNew = false): void {
+  hands.set(id, { plan, made: isNew || !hands.has(id) ? ++made : hands.get(id)!.made })
+  tell(id)
+}
+export const forgetPlan = (id: string): void => { hands.delete(id) }
+/** A read of the stored plan that began at `readFrom`, with what changed here since: what is waiting to be saved, or landed after it began. */
+export function withNewer(id: string, read: Plan, readFrom: number): Plan {
+  const h = hands.get(id)
+  if (!h) return read
+  const waiting = new Set((queues.get(id) ?? []).flatMap(j => j.weeks))
+  return read.map(w => (waiting.has(w.week_number) || (touched.get(`${id}|${w.week_number}`) ?? -1) >= readFrom ? weekOf(h.plan, w.week_number) ?? w : w))
+}
+
+// ------------------------------------------------------------------ the queue
+export interface PlanSend {
+  /** These weeks in one request, whole or not at all. `dropAfter`: weeks past this one are taken out. */
+  weeks: (id: string, weeks: MesocycleWeek[], o: { createdAt?: string; dropAfter?: number; waitMs: number }) => Promise<void>
+  /** Kept on the phone until it has landed; `keep` before the first try, `kept` when there is no signal. */
+  keep: (id: string, weeks: MesocycleWeek[]) => void
+  kept: (id: string, weeks: number[]) => void
+  drop: (id: string, weeks: number[]) => void
+  /** No answer, so it may or may not have landed (against a plain refusal). */
+  unsure: (error: unknown) => boolean
+}
+let send: PlanSend | null = null
+export const connectPlanStore = (s: PlanSend): void => { send = s }
+
+interface Job {
+  who: 'his' | 'app'
+  weeks: number[]
+  /** Run at its turn. */
+  run: () => Promise<void>
+}
+const queues = new Map<string, Job[]>(), busy = new Set<string>()
+/** How long one save may take: short enough that his next tap is not held behind the app's. */
+export const SAVE_WAIT_MS = 6000
+
+function enqueue(id: string, job: Job): void {
+  const q = queues.get(id) ?? []
+  queues.set(id, q)
+  const firstApp = q.findIndex((j, i) => j.who === 'app' && !(i === 0 && busy.has(id)))
+  if (job.who === 'his' && firstApp >= 0) q.splice(firstApp, 0, job); else q.push(job)
+  void turn(id)
+}
+async function turn(id: string): Promise<void> {
+  if (busy.has(id)) return
+  busy.add(id)
+  const q = queues.get(id)!
+  while (q.length > 0) { try { await q[0].run() } catch (e) { console.error('[plan] a save stopped:', e) } q.shift() }
+  busy.delete(id)
+}
+/** Everything asked for so far has landed or been given up. */
+export const planSettled = async (id: string): Promise<void> => { while ((queues.get(id) ?? []).length > 0) await new Promise(r => setTimeout(r, 10)) }
+
+export interface SaveOptions {
+  who?: 'his' | 'app'
+  /** With no signal, kept on the phone and sent later (his own edits on a screen). */
+  keepOffline?: boolean
+  createdAt?: string
+}
+type Landing = Job & { changes: Change[]; o: SaveOptions; done: (r: 'saved' | 'kept') => void; fail: (e: unknown) => void }
+/** Bases a write was refused for: whoever worked it out does it again (onLatestPlan). */
+const refused = new WeakSet<object>()
+
+/**
+ * ONE WRITE. `from`: the plan it was worked out from; `next`: that plan as it should be. Drawn at once when it is his, at its turn when it is the
+ * app's. Throws PlanMoved when a day it changes is not as it was in `from` (nothing touched), and the store's own error when it did not save (put back).
+ */
+export function savePlan(id: string, from: Plan, next: Plan, o: SaveOptions = {}): Promise<'saved' | 'kept'> {
+  const changes = changesOf(from, next), weeks = [...new Set(changes.map(c => c.week))]
+  if (changes.length === 0) return Promise.resolve('saved')
+  const wasHeld = hands.has(id), held = () => wasHeld && hands.has(id)
+  const put = (): boolean => {
+    const plan = planInHand(id, from)
+    if (changes.some(c => !same(valueOf(plan, c), c.was))) { refused.add(from); return false }
+    if (held()) { hands.get(id)!.plan = withChanges(plan, changes, 'to'); touch(id, weeks); tell(id) }
+    return true
+  }
+  const his = o.who !== 'app'
+  if (his && !put()) return Promise.reject(new PlanMoved())
+  const born = hands.get(id)?.made
+  if (his && o.keepOffline) send?.keep(id, weeksIn(planInHand(id, next), weeks))
+  return new Promise((done, fail) => {
+    const job: Landing = { who: his ? 'his' : 'app', weeks, changes, o, done, fail, run: async () => {
+      // (Another plan has taken this one's place since: what was worked out for the old one is not written into it.)
+      if (born !== undefined && hands.get(id)?.made !== born) { if (his) done('saved'); else fail(new PlanMoved()); return }
+      if (!his && !put()) { fail(new PlanMoved()); return }
+      const plan = held() ? hands.get(id)!.plan : next, sending = weeksIn(plan, weeks), last = Math.max(...plan.map(w => w.week_number))
+      try {
+        await send!.weeks(id, sending, { createdAt: o.createdAt, dropAfter: weeks.some(n => n > last) ? last : undefined, waitMs: SAVE_WAIT_MS })
+        touch(id, weeks)
+        const waiting = laterFor(id, job)
+        send!.drop(id, weeks.filter(n => !waiting.some(j => j.weeks.includes(n))))
+        done('saved')
+      } catch (error) {
+        const unsure = send!.unsure(error)
+        if (o.keepOffline && unsure) { send!.kept(id, weeks); done('kept'); return }
+        // HE HAS CHANGED ONE OF THESE DAYS AGAIN SINCE: the save that is waiting takes this one with it, and says how both went.
+        const over = held() ? laterFor(id, job).find(j => j.who === 'his' && j.changes.some(c => changes.some(x => x.week === c.week && (x.key === c.key || x.key === WHOLE || c.key === WHOLE)))) : undefined
+        if (over) {
+          over.weeks = [...new Set([...over.weeks, ...weeks])]
+          const { done: was, fail: wasFail } = over
+          over.done = r => { was(r); done(r) }; over.fail = e => { wasFail(e); fail(e) }
+          over.changes = [...changes.filter(c => !over.changes.some(x => x.week === c.week && x.key === c.key)), ...over.changes.map(c => { const mine = changes.find(x => x.week === c.week && x.key === c.key); return mine ? { ...c, was: mine.was } : c })]
+          return
+        }
+        if (held()) {
+          const now = hands.get(id)!.plan
+          hands.get(id)!.plan = withChanges(now, changes.filter(c => same(valueOf(now, c), c.to)), 'was')
+          touch(id, weeks); tell(id)
+        }
+        send!.drop(id, weeks)
+        // No answer is not a no: it may have landed after all, so storage is told once what the plan is.
+        if (unsure && held()) enqueue(id, { who: 'app', weeks, run: () => send!.weeks(id, weeksIn(planInHand(id, from), weeks), { waitMs: SAVE_WAIT_MS }).catch(() => {}) })
+        fail(error)
+      }
+    } }
+    enqueue(id, job)
   })
-  return any ? out : now
+}
+const weeksIn = (plan: Plan, weeks: readonly number[]) => plan.filter(w => weeks.includes(w.week_number))
+const touch = (id: string, weeks: readonly number[]) => { for (const n of weeks) touched.set(`${id}|${n}`, Date.now()) }
+const laterFor = (id: string, job: Job) => (queues.get(id) ?? []).filter((j): j is Landing => j !== job && 'changes' in j && j.who === 'his')
+
+/** Weeks kept on the phone, on their way at last: the plan in hand holds them already, so its version goes. */
+export const sendWeeks = (id: string, weeks: MesocycleWeek[]): Promise<void> => new Promise((done, fail) => enqueue(id, { who: 'his', weeks: weeks.map(w => w.week_number), run: async () => {
+  const numbers = weeks.map(w => w.week_number)
+  try { await send!.weeks(id, weeksIn(planInHand(id, weeks), numbers), { waitMs: SAVE_WAIT_MS }); touch(id, numbers); send!.drop(id, numbers.filter(n => !(queues.get(id) ?? []).slice(1).some(j => j.who === 'his' && j.weeks.includes(n)))); done() } catch (e) { fail(e) }
+} }))
+
+/** A plan that takes another's place (a new one, or started again): stored whole, then it is the one in hand. */
+export function replacePlan(id: string, plan: Plan, createdAt: string): Promise<void> {
+  return new Promise((done, fail) => enqueue(id, { who: 'his', weeks: plan.map(w => w.week_number), run: async () => {
+    try {
+      await send!.weeks(id, plan, { createdAt, dropAfter: Math.max(...plan.map(w => w.week_number)), waitMs: 5 * SAVE_WAIT_MS })
+      send!.drop(id, plan.map(w => w.week_number))
+      touch(id, plan.map(w => w.week_number))
+      if (hands.has(id)) holdPlan(id, plan, true)
+      done()
+    } catch (e) { fail(e) }
+  } }))
+}
+
+/** How often a write is worked out before it is given up. */
+const TRIES = 3
+/**
+ * HIS EDIT, WORKED OUT ON THE PLAN IN HAND, and again on the newer one if that moved meanwhile. `run` does the whole edit and its save with the plan
+ * it is given (it may answer with a sentence instead of throwing); it must be safe to run again, because nothing of it was saved.
+ */
+export async function onLatestPlan<T>(id: string | null | undefined, given: Plan, run: (plan: Plan) => Promise<T>): Promise<T> {
+  for (let n = 1; ; n++) {
+    const plan = [...planInHand(id, given)]
+    try {
+      const r = await run(plan)
+      if (!refused.has(plan) || n >= TRIES) return r
+    } catch (e) { if (!(e instanceof PlanMoved) || n >= TRIES) throw e }
+  }
+}
+/** A controller built from the plan (update my plan, smart blocks, readiness), whose `methods` each run on one built from the plan in hand. */
+export function onNewestPlan<C extends object>(id: string, given: Plan, make: (plan: Plan) => C, methods: readonly (keyof C)[]): C {
+  const now = make(given), out = { ...now }
+  for (const m of methods) out[m] = ((...args: unknown[]) => onLatestPlan(id, given, async plan => (make(plan)[m] as (...a: unknown[]) => unknown)(...args))) as C[keyof C]
+  return out
+}
+/** Where the row he pointed at in `given` is in `plan`: the same place, or wherever its name is on that day now. -1 when it has gone. */
+export function rowNow(given: Plan, plan: Plan, weekNumber: number, dayName: string, exIndex: number): number {
+  const rows = (p: Plan) => dayOf(weekOf(p, weekNumber), dayName)?.exercises ?? []
+  const name = rows(given)[exIndex]?.name, now = rows(plan)
+  return name == null || now[exIndex]?.name === name ? exIndex : now.findIndex(e => e.name === name)
+}
+export type AppWrite<T> = { landed: true; plan: Plan; value: T } | { landed: false; error?: unknown }
+/**
+ * THE APP'S OWN WRITE. `work` is worked out on the plan in hand; null when there is nothing to do. Whoever calls it marks, stamps or says something
+ * only when it has `landed`; otherwise nothing has changed anywhere, and the next open asks again.
+ */
+export async function writeForApp<T>(id: string, given: Plan, work: (plan: Plan) => Promise<{ next: Plan; value: T } | null>, o: Omit<SaveOptions, 'who' | 'keepOffline'> = {}): Promise<AppWrite<T>> {
+  for (let n = 1; n <= TRIES; n++) {
+    const from = planInHand(id, given), r = await work(from)
+    if (!r) return { landed: false }
+    try {
+      await savePlan(id, from, r.next, { ...o, who: 'app' })
+      return { landed: true, plan: planInHand(id, r.next), value: r.value }
+    } catch (error) { if (!(error instanceof PlanMoved)) { console.error('[plan] a change of the app\'s own did not save; the next open asks again:', error); return { landed: false, error } } }
+  }
+  return { landed: false }
 }

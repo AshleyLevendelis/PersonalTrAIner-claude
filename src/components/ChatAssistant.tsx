@@ -142,7 +142,7 @@ import { timerStartedLine, timerLineInReply, timerRunningLine, lengthLabel, type
 import { whyInYourPlanFor } from '@/lib/why-in-plan'
 import { whyCardioInPlan, whyConditioningExercise } from '@/lib/why-cardio'
 import { isStartingOut } from '@/lib/starting-out'
-import { ask, whichOne, didNotSave, EASE_OFF_HALF_SAVED, easeOffHalfSaved, STAND_INS_NOT_BACK, STAND_INS_PART_BACK, STAND_INS_PART_BACK_UNREAD, bestReadingOf, recordPhrase, weeksOnPlanSentence, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES, READINESS_WORDS } from '@/lib/coach-voice'
+import { ask, whichOne, didNotSave, EASE_OFF_HALF_SAVED, easeOffHalfSaved, STAND_INS_NOT_BACK, bestReadingOf, recordPhrase, weeksOnPlanSentence, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES, READINESS_WORDS } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
 import { beltLiftNames, buildCoachLiftDoses, cardWeightsForChat, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
 import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from '@/lib/dose-ask'
@@ -224,6 +224,7 @@ import { planOwnWorkoutOffer, applyOwnWorkout, undoOwnWorkout, ownWorkoutStopAtA
 import { dayLengthParts, formatDayLength } from '@/lib/session-duration'
 import { planDaysForDate, liveWeekPlanOf, snapPlanStart } from '@/lib/plan-week'
 import { restoreMesocycle } from '@/lib/mesocycle-persistence'
+import { onLatestPlan, rowNow } from '@/lib/plan-live'
 import { offerStillHolds, fingerprintWeeks, undoStillFits, weeksAlreadyBack, weeksUndoWrites, dayStillAsWritten, planReadsAsBefore } from '@/lib/offer-still-holds'
 import { dayHasSession } from '@/lib/day-verbs'
 import { trainingDaysAfterMove, wrongRestDayClaim } from '@/lib/rest-day-claims'
@@ -10006,7 +10007,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       const payload = row.payload as unknown as ExerciseSwapPayload
       const scope: SwapScope = editedScope === 'permanent' ? 'permanent' : payload.scope
       appliedScope = scope
-      const result = await executeExerciseSwap(profile, mesocycle, { ...payload, scope }, { profile: poolProfile, exclusions: exerciseExclusions, latestDate: editReachesUntil(scope, payload.weekNumber) }, planCreatedAt ?? profile.created_at)
+      const result = await onLatestPlan(profile.id, mesocycle, plan => executeExerciseSwap(profile, plan, { ...payload, scope, exIndex: rowNow(mesocycle, plan, payload.weekNumber, payload.dayName, payload.exIndex) }, { profile: poolProfile, exclusions: exerciseExclusions, latestDate: editReachesUntil(scope, payload.weekNumber) }, planCreatedAt ?? profile.created_at))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
@@ -10427,7 +10428,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_injury_adaptation') {
       const payload = row.payload as unknown as InjuryAdaptationPayload
-      const result = await executeInjuryAdaptation(profile, mesocycle, payload, await loadEditContext())
+      const result = await onLatestPlan(profile.id, mesocycle, async mesocycle => executeInjuryAdaptation(profile, mesocycle, payload, await loadEditContext()))
       // ALL OR NOTHING (B6 review, 1b): the row is recorded BEFORE the plan reaches the screen, and a row that cannot be
       // saved puts the eased weeks back, so the card never says done over an ease-off nothing can end.
       let added: PlanAdaptationRow | null = null
@@ -10460,7 +10461,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       if (ok && added) onAdaptationsChanged?.(added)
     } else if (row.kind === 'propose_injury_as_lasting') {
       const payload = row.payload as unknown as LastingInjuryPayload
-      const result = await executeLastingInjury(profile, mesocycle, payload, await loadEditContext())
+      const result = await onLatestPlan(profile.id, mesocycle, async mesocycle => executeLastingInjury(profile, mesocycle, payload, await loadEditContext()))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       // executeLastingInjury already wrote fitness_profiles.injuries — keep
       // App.tsx's profile state in lockstep, same reasoning onMesocycleUpdated
@@ -10505,16 +10506,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           const profileAfter = { ...profile, injuries: nextInjuries }
           const planNow = payload.alsoEndAdaptationId ? (await restoreMesocycle(profile.id!).catch(() => null))?.weeks ?? null : mesocycle
           const back = planNow
-            ? await bringStandInsBack(profileAfter, planNow, await loadPlanEditContext(profileAfter, planNow, planCreatedAt ?? profile.created_at), exerciseExclusions)
+            ? await onLatestPlan(profile.id, planNow, async plan => bringStandInsBack(profileAfter, plan, await loadPlanEditContext(profileAfter, plan, planCreatedAt ?? profile.created_at), exerciseExclusions))
             // No plan to read: said only when the plan on the card had a stand-in to bring back (B6 fifth review).
-            : { mesocycle: null, back: 0, failed: mesocycle.some(w => w.days.some(d => d.exercises.some(e => e.stands_in_for))), why: 'read' as const, unread: false }
+            : { mesocycle: null, back: 0, failed: mesocycle.some(w => w.days.some(d => d.exercises.some(e => e.stands_in_for))), why: 'read' as const }
           if (back.back > 0) {
             onMesocycleUpdated(back.mesocycle!)
             receipt = { landed: [...receipt.landed, `Your plan: ${back.back === 1 ? 'an exercise that stood in for one of yours is' : `${back.back} exercises that stood in for yours are`} back to yours`], failed: [] }
           } else if (back.failed) {
             // Said, never silent: the recovery itself landed, his lifts did not come back.
             if (back.mesocycle && back.mesocycle !== planNow) onMesocycleUpdated(back.mesocycle)
-            receipt = { landed: [...receipt.landed, `Your plan: ${back.why === 'stuck' ? (back.unread ? STAND_INS_PART_BACK_UNREAD : STAND_INS_PART_BACK) : STAND_INS_NOT_BACK}`], failed: [] }
+            receipt = { landed: [...receipt.landed, `Your plan: ${STAND_INS_NOT_BACK}`], failed: [] }
           }
           if (offer) onPlanInvalidated?.(offer)
         }
@@ -10538,7 +10539,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       rows = ok ? receipt.landed.map(line => { const [label, ...rest] = line.split(': '); return { label, detail: rest.join(': ') } }) : []
     } else if (row.kind === 'propose_equipment_adaptation') {
       const payload = row.payload as unknown as EquipmentAdaptationPayload
-      const result = await executeEquipmentAdaptation(profile, mesocycle, payload, await loadEditContext())
+      const result = await onLatestPlan(profile.id, mesocycle, async mesocycle => executeEquipmentAdaptation(profile, mesocycle, payload, await loadEditContext()))
       let added: PlanAdaptationRow | null = null
       if (result.receipt.failed.length === 0 && profile.id) {
         const recorded = await recordEaseOffOrPutBack({
@@ -10564,7 +10565,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       if (ok && added) onAdaptationsChanged?.(added)
     } else if (row.kind === 'propose_session_shorten') {
       const payload = row.payload as unknown as SessionShortenPayload
-      const result = await executeSessionShorten(profile, mesocycle, payload)
+      const result = await onLatestPlan(profile.id, mesocycle, mesocycle => executeSessionShorten(profile, mesocycle, payload))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
@@ -10573,7 +10574,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_session_rebuild') {
       const payload = row.payload as unknown as SessionRebuildPayload
-      const result = await executeSessionRebuild(poolProfile, mesocycle, payload, planCreatedAt ?? profile.created_at)
+      const result = await onLatestPlan(profile.id, mesocycle, mesocycle => executeSessionRebuild(poolProfile, mesocycle, payload, planCreatedAt ?? profile.created_at))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
@@ -10584,7 +10585,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       const payload = row.payload as unknown as SessionKindTodayPayload
       // Sets logged TODAY decide a started session; a later day's card has none (fix 8 (5)).
       const forToday = !payload.date || payload.date === activeSession.date
-      const result = await executeSessionKindToday(poolProfile, mesocycle, payload, forToday ? activeSession.logs.filter(isPlanSet).length : 0)
+      const result = await onLatestPlan(profile.id, mesocycle, mesocycle => executeSessionKindToday(poolProfile, mesocycle, payload, forToday ? activeSession.logs.filter(isPlanSet).length : 0))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
@@ -10593,7 +10594,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_cardio_session') {
       const payload = row.payload as unknown as CardioSessionPayload
-      const result = await executeCardioSession(profile, mesocycle, payload)
+      const result = await onLatestPlan(profile.id, mesocycle, mesocycle => executeCardioSession(profile, mesocycle, payload))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = result.receipt
       const ok = receipt.failed.length === 0
@@ -10602,7 +10603,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_volume_change') {
       const payload = row.payload as unknown as VolumeChangePayload
-      const result = await executeVolumeChange(profile, mesocycle, payload)
+      const result = await onLatestPlan(profile.id, mesocycle, mesocycle => executeVolumeChange(profile, mesocycle, payload))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
@@ -10614,7 +10615,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // expire. The 10-minute undo restores pre_image, same as a swap.
     } else if (row.kind === 'propose_schedule_change') {
       const payload = row.payload as unknown as ScheduleChangePayload
-      const result = await executeScheduleChange(profile, mesocycle, exerciseExclusions, payload, await loadEditContext())
+      const result = await onLatestPlan(profile.id, mesocycle, async mesocycle => executeScheduleChange(profile, mesocycle, exerciseExclusions, payload, await loadEditContext()))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       // executeScheduleChange writes fitness_profiles.training_days itself —
       // same lockstep reason executeLastingInjury's branch has: the executor
@@ -10629,7 +10630,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_session_length') {
       const payload = row.payload as unknown as SessionLengthPayload
-      const result = await executeSessionLength(profile, mesocycle, exerciseExclusions, payload, await loadEditContext())
+      const result = await onLatestPlan(profile.id, mesocycle, async mesocycle => executeSessionLength(profile, mesocycle, exerciseExclusions, payload, await loadEditContext()))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       // executeSessionLength writes the column itself; mirror it into App
       // state the same way the style branch does, so the Profile screen and
@@ -10642,7 +10643,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_running_goal') {
       const payload = row.payload as unknown as RunningGoalPayload
-      const result = await executeRunningGoal(profile, mesocycle, exerciseExclusions, payload, await loadEditContext())
+      const result = await onLatestPlan(profile.id, mesocycle, async mesocycle => executeRunningGoal(profile, mesocycle, exerciseExclusions, payload, await loadEditContext()))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       if (result.receipt.failed.length === 0) onProfileChanged({ running_goal: payload.runningGoal, running_race_date: payload.raceDate, running_base_minutes: payload.baseMinutes })
       receipt = result.receipt
@@ -10652,7 +10653,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_style_change') {
       const payload = row.payload as unknown as StyleChangePayload
-      const result = await executeStyleChange(profile, mesocycle, exerciseExclusions, payload, await loadEditContext())
+      const result = await onLatestPlan(profile.id, mesocycle, async mesocycle => executeStyleChange(profile, mesocycle, exerciseExclusions, payload, await loadEditContext()))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       // executeStyleChange writes fitness_profiles.training_style itself;
       // mirror it into App state the same way the schedule branch does.
@@ -10664,7 +10665,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_goal_change') {
       const payload = row.payload as unknown as GoalChangePayload
-      const result = await executeGoalChange(profile, mesocycle, exerciseExclusions, payload, await loadEditContext())
+      const result = await onLatestPlan(profile.id, mesocycle, async mesocycle => executeGoalChange(profile, mesocycle, exerciseExclusions, payload, await loadEditContext()))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       // executeGoalChange writes fitness_profiles.fitness_goal itself; mirror
       // it into App state the same way the style branch does.
@@ -10690,7 +10691,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_concurrent_activity') {
       const payload = row.payload as unknown as ConcurrentActivityPayload
-      const result = await executeConcurrentActivity(profile, mesocycle, exerciseExclusions, payload, await loadEditContext())
+      const result = await onLatestPlan(profile.id, mesocycle, async mesocycle => executeConcurrentActivity(profile, mesocycle, exerciseExclusions, payload, await loadEditContext()))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       // The executor writes the profile itself; mirror what it wrote into
       // App state, same lockstep as the schedule and style branches.
@@ -10711,7 +10712,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // THE RUNNING GOAL'S ROAD (MUST 3-4): the seed the card was read from, rebuild first and write second, and the
       // receipt says the true state (a half-saved plan is said as one, never "as it was").
       const payload = row.payload as unknown as CardioDaysPayload
-      const result = await executeCardioDays(profile, mesocycle, exerciseExclusions, payload, await loadEditContext())
+      const result = await onLatestPlan(profile.id, mesocycle, async mesocycle => executeCardioDays(profile, mesocycle, exerciseExclusions, payload, await loadEditContext()))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       // THE COUNT SAVED IS THE COUNT THE APP SHOWS (the re-review, MUST 4), whether or not every week did.
       const countSaved = result.receipt.landed.some(l => l.startsWith('Cardio days a week'))
@@ -10725,7 +10726,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     } else if (row.kind === 'propose_enjoyed_training') {
       // THE CARDIO DAYS' ROAD: the seed the card was read from, rebuild first and write second, the true state said.
       const payload = row.payload as unknown as EnjoyedTrainingPayload
-      const result = await executeEnjoyedTraining(profile, mesocycle, exerciseExclusions, payload, await loadEditContext())
+      const result = await onLatestPlan(profile.id, mesocycle, async mesocycle => executeEnjoyedTraining(profile, mesocycle, exerciseExclusions, payload, await loadEditContext()))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       const saved = result.receipt.landed.some(l => l.startsWith('Training you enjoy'))
       if (saved) onProfileChanged({ enjoyed_training: payload.picks })
@@ -10795,7 +10796,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       const payload = row.payload as unknown as ExerciseDosePayload
       const scope: SwapScope = editedScope === 'today' ? 'today' : editedScope === 'permanent' ? 'permanent' : payload.scope
       appliedScope = scope
-      const result = await executeExerciseDose(poolProfile, mesocycle, { ...payload, scope }, editReachesUntil(scope, payload.weekNumber))
+      const result = await onLatestPlan(profile.id, mesocycle, plan => executeExerciseDose(poolProfile, plan, { ...payload, scope, exIndex: rowNow(mesocycle, plan, payload.weekNumber, payload.dayName, payload.exIndex) }, editReachesUntil(scope, payload.weekNumber)))
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
@@ -10940,7 +10941,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // THE BUTTON SHE TAPPED IS THE SCOPE (29 Oct 2026): "Rest of block" applied today only, from the offer's own scope.
       const addPayload = { ...(row.payload as unknown as ExerciseAddPayload), ...(editedScope === 'permanent' || editedScope === 'today' ? { scope: editedScope as SwapScope } : {}) }
       appliedScope = addPayload.scope
-      const result = await executeExerciseAdd(poolProfile, mesocycle, addPayload, exerciseExclusions, editReachesUntil(addPayload.scope, addPayload.weekNumber), planCreatedAt ?? profile.created_at)
+      const result = await onLatestPlan(profile.id, mesocycle, mesocycle => executeExerciseAdd(poolProfile, mesocycle, addPayload, exerciseExclusions, editReachesUntil(addPayload.scope, addPayload.weekNumber), planCreatedAt ?? profile.created_at))
       receipt = sayReceipt(result.receipt, row.payload as unknown as ExerciseAddPayload)
       const ok = receipt.failed.length === 0
       title = ok ? RECEIPTS['propose_exercise_add'].done : RECEIPTS['propose_exercise_add'].failed
@@ -10986,8 +10987,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       const result = logsRefusal
         ? { mesocycle, preImage: mesocycle, receipt: { landed: [], failed: [{ op: 'propose_exercise_remove', error: logsRefusal }] } }
         : isRemove
-          ? await executeExerciseRemove(profile, mesocycle, editPayload as ExerciseRemovePayload)
-          : await executeExerciseReorder(profile, mesocycle, editPayload as ExerciseReorderPayload)
+          ? await onLatestPlan(profile.id, mesocycle, plan => executeExerciseRemove(profile, plan, { ...editPayload as ExerciseRemovePayload, exIndex: rowNow(mesocycle, plan, editPayload.weekNumber, editPayload.dayName, (editPayload as ExerciseRemovePayload).exIndex) }))
+          : await onLatestPlan(profile.id, mesocycle, mesocycle => executeExerciseReorder(profile, mesocycle, editPayload as ExerciseReorderPayload))
       receipt = { ...sayReceipt(result.receipt, row.payload as unknown as ExerciseRemovePayload), ...(deletedLogs ? { deletedSession: deletedLogs } : {}) }
       if (deletedLogs) onLogsUpdated?.()
       const ok = receipt.failed.length === 0
@@ -11504,7 +11505,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         const payload = row.payload as unknown as SessionKindTodayPayload
         // Today's logged sets hold today's session; a later day's has none logged (fix 8 (5)).
         const working = !payload.date || payload.date === activeSession.date ? activeSession.logs.filter(isPlanSet) : []
-        const back = await undoSessionKindTodayWrite(profile.id, mesocycle, payload.weekNumber, payload.dayName, working.length, [...new Set(working.map(l => l.exercise_name))], row.pre_image as MesocycleWeek[] | null)
+        const back = await onLatestPlan(profile.id, mesocycle, plan => undoSessionKindTodayWrite(profile.id!, plan, payload.weekNumber, payload.dayName, working.length, [...new Set(working.map(l => l.exercise_name))], row.pre_image as MesocycleWeek[] | null))
         if (!back.ok) return { refused: back.refusal, keep: false }
         onMesocycleUpdated(back.mesocycle)
       } else if (row.kind === 'propose_block_decision') {

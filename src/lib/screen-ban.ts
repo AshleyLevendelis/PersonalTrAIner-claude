@@ -27,6 +27,7 @@ import { forWeek } from './edit-week'
 import { loadPlanEditContext } from './plan-edit-context'
 import type { DayGuard } from './plan-guard'
 import { saveMesocycle } from './mesocycle-persistence'
+import { onLatestPlan, takeBack } from './plan-live'
 import { createFact, deleteFactPermanently } from './memory-store'
 import { couldNot } from './coach-voice'
 import { wontText } from './fact-display'
@@ -163,6 +164,8 @@ export async function banOnScreen(input: {
     return { error: `${couldNot('save that')} ${exerciseName} hasn't been removed — check your connection and try again.`, banned: false, undo: null }
   }
 
+  /** The plan the ban was worked out on, and as it left it. */
+  let before = mesocycle, banLeft: MesocycleWeek[] | null = null
   /** Both halves, or the sentence saying which did not happen. */
   const undoWith = (planWasRewritten: boolean) => async (): Promise<string | null> => {
     try {
@@ -173,9 +176,10 @@ export async function banOnScreen(input: {
       return `${couldNot('undo that')} ${exerciseName} is still off your plan — try again in a moment.`
     }
     if (!planWasRewritten) return null
-    show(mesocycle)
     try {
-      await saveMesocycle(profileId, mesocycle, planCreatedAt ?? profile.created_at)
+      // (What the ban wrote, put back; anything changed since stays.)
+      await onLatestPlan(profileId, mesocycle, plan => saveMesocycle(profileId, banLeft ? takeBack(plan, before, banLeft) : before, planCreatedAt ?? profile.created_at, plan))
+      show(before)
       return null
     } catch (err) {
       console.error('Restoring the plan after an undone ban failed:', err)
@@ -187,14 +191,18 @@ export async function banOnScreen(input: {
 
   // banGuard, not isProtected: a running session he has logged none of this exercise in is open to the ban.
   const isProtected = (await loadPlanEditContext(profile, mesocycle, planCreatedAt ?? profile.created_at)).banGuard(exerciseName)
-  const updated = await banExerciseFromMesocycle({
-    mesocycle, profile, bannedName: exerciseName,
-    exclusions: [...new Set([...exclusions, exerciseName])],
-    isProtected, planCreatedAt: planCreatedAt ?? profile.created_at,
-  })
-  show(updated)
   try {
-    await saveMesocycle(profileId, updated, planCreatedAt ?? profile.created_at)
+    await onLatestPlan(profileId, mesocycle, async plan => {
+      const updated = await banExerciseFromMesocycle({
+        mesocycle: plan, profile, bannedName: exerciseName,
+        exclusions: [...new Set([...exclusions, exerciseName])],
+        isProtected, planCreatedAt: planCreatedAt ?? profile.created_at,
+      })
+      before = plan; banLeft = updated
+      const saving = saveMesocycle(profileId, updated, planCreatedAt ?? profile.created_at, plan)
+      show(updated)
+      await saving
+    })
   } catch (err) {
     // The preference row DID land, so the ban is real and survives — only
     // this plan's rewrite failed. Say exactly that, and put the screen back.

@@ -28,7 +28,8 @@
 import type { MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import { getActiveMesocycleWeek } from './calculations'
 import { getBlockDateRange } from './block-review'
-import { saveChangedWeeks } from './mesocycle-persistence'
+import { writeForApp } from './plan-live'
+import './mesocycle-persistence' // (what a plan write is sent through)
 import { supabase } from './supabase'
 
 /** "Missed roughly a third or more" — attended two-thirds or fewer of a block's real scheduled sessions triggers the hold. Ashley's own number, not a recommendation. */
@@ -123,6 +124,14 @@ export async function checkForConsistencyHold(
   planCreatedAt: string,
   now: Date,
 ): Promise<ConsistencyHoldResult> {
+  // Said only once it is saved, and worked out again if he changed the plan meanwhile (plan-live.ts).
+  const r = await writeForApp(profileId, mesocycle, async plan => {
+    const held = await holdForConsistency(profileId, plan, planCreatedAt, now)
+    return held.mesocycle ? { next: held.mesocycle, value: held.messages } : null
+  })
+  return r.landed ? { mesocycle: r.plan, messages: r.value } : { messages: [] }
+}
+async function holdForConsistency(profileId: string, mesocycle: MesocycleWeek[], planCreatedAt: string, now: Date): Promise<ConsistencyHoldResult> {
   if (mesocycle.length === 0) return { messages: [] }
 
   const totalWeeks = mesocycle.length
@@ -159,8 +168,6 @@ export async function checkForConsistencyHold(
 
   const patchedByWeekNumber = new Map(patchedWeeks.map(w => [w.week_number, w]))
   const workingMesocycle = mesocycle.map(w => patchedByWeekNumber.get(w.week_number) ?? w)
-
-  await saveChangedWeeks(profileId, mesocycle, workingMesocycle)
 
   return { mesocycle: workingMesocycle, messages: [CONSISTENCY_DASHBOARD_MESSAGE] }
 }
