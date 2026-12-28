@@ -2356,12 +2356,12 @@ function heldSquatFactor(entry: ExerciseEntry, profile: UserProfile): number {
  * table's age and weight steps put a healthy woman of 70 and 60 kg at a max of 16 kg, so she opened at 7.5: lighter than the bar in
  * her hands. Published figures for a woman of her weight run from 19 (never trained) to 31 (a novice). So the max on a two-arm stack pull is
  * read as at least two fifths of body weight, up to 24 kg; a stronger person's own figure stands. Seated, on a pin, nothing falls. Never
- * for anyone startsHeldBack names.
+ * for anyone startsHeldBack names, nor for a backpack, which has nowhere to climb.
  */
 const STACK_PULL_SHARE = 0.4
 const STACK_PULL_LIMIT_KG = 24
 function stackPullFactor(entry: ExerciseEntry, profile: UserProfile, tableMaxKg: number | null): number {
-  if (!/_compound$/.test(entry.mechanics_tier) || !/^(vertical|horizontal)_pull$/.test(entry.movement_pattern) || loadingMode(entry) !== 'stack' || isPerSideLoad(entry) || startsHeldBack(entry, profile)) return 1
+  if (!/_compound$/.test(entry.mechanics_tier) || !/^(vertical|horizontal)_pull$/.test(entry.movement_pattern) || loadingMode(entry) !== 'stack' || isImprovisedLoadImplement(entry) || isPerSideLoad(entry) || startsHeldBack(entry, profile)) return 1
   const max = (tableMaxKg ?? 0) * variantPriceFraction(entry)
   return max > 0 ? Math.max(1, Math.min(STACK_PULL_SHARE * Number(profile.weight_kg), STACK_PULL_LIMIT_KG) / max) : 1
 }
