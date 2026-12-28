@@ -2,7 +2,10 @@
 // AN EDIT MADE IN THE FIRST SECONDS AFTER OPENING STAYS MADE (28 Dec 2026, the second review of the paired fixes). App.tsx itself, from cold, on a slow
 // connection, on a day the start-up checks have something to write (the block before was half done: every week ahead gets a note, and fewer sets).
 // He takes an exercise out, swaps one or adds one while they run. Asked of STORAGE after everything has landed, not of the screen alone: his
-// change is in it, and so is what the checks wrote. What it cannot see: a real network, where answers do not keep their order.
+// change is in it, and so is what the checks wrote.
+// THEN (28 Dec 2026, the third review) one change after another with every answer of the plan's table 0 to 3 seconds late, in whatever order they
+// come: storage, the phone's copy and the screen end the same, with every change he was told of in all three. ONLY=2 runs that half alone.
+// What it cannot see: a phone closed mid-save (test:plan-queue 5) and a real network.
 // ---------------------------------------------------------------------------
 import { createServer } from 'http'; import { readFileSync, existsSync, writeFileSync } from 'fs'; import { join, extname } from 'path'; import { spawn } from 'child_process'
 const PORT = 9884
@@ -36,7 +39,7 @@ const options = () => ev(`document.querySelectorAll('[aria-label="Exercise optio
 const remove = async () => { await menu('Take out'); for (const re of ['just get on', 'drop it', '^just today']) await press(re) }
 console.log('\nAn exercise taken out while the start-up checks run')
 const ONE = process.env.ONE?.split(',').map(Number)
-for (const slow of [300, 1000]) for (const after of [500, 2000, 4000]) {
+if (process.env.ONLY !== '2') for (const slow of [300, 1000]) for (const after of [500, 2000, 4000]) {
   if (ONE && (ONE[0] !== slow || ONE[1] !== after)) continue
   await open(`&slow=${slow}&block-half&session-day&plan-days-ago=30`, '#/tab/exercise', 0)
   await until(`document.querySelectorAll('[aria-label="Exercise options"]').length > 5`, 40000); await wait(after)
@@ -48,6 +51,49 @@ for (const slow of [300, 1000]) for (const after of [500, 2000, 4000]) {
   if (slow === 1000 && after === 500) await shoot('edit-at-startup')
   check(`${slow} ms an answer, ${after / 1000} s in: ${gone} is out of the stored day and off the screen`, !!gone && !kept.names.includes(gone) && drawn === before - 1 && kept.names.length >= 4, { gone, kept: kept.names, drawn, before, said: await ev(`(document.body.innerText.match(/.*(?:Took|Taken|didn.t save).*/) ?? [''])[0]`) })
   check(`...and what the checks wrote is there too`, kept.notes, kept)
+}
+// ---- one change after another, answers late and out of order
+const snap = () => ev(`(() => { const st = window.__fakeDb.mesocycle_weeks.slice().sort((a,b)=>a.week_number-b.week_number); const names = ws => ws.filter(w=>w.week_number>=5&&w.week_number<=8).map(w => w.week_number+':'+(w.days.find(d=>d.day==='Wednesday')?.exercises||[]).map(e=>e.name+'x'+e.sets).join('|')); const full = ws => ws.map(w=>w.week_number+JSON.stringify(w.days.map(d=>[d.day,d.exercises.map(e=>[e.name,e.sets,e.reps,e.suggested_load_kg??null])]))); let boot=null; for (const k of Object.keys(localStorage)) if (/boot/.test(k)) { try { boot = JSON.parse(localStorage.getItem(k)) } catch {} } const find = o => { if (!o||typeof o!=='object') return null; if (Array.isArray(o)&&o[0]?.week_number&&o[0]?.days) return o; for (const v of Object.values(o)) { const r=find(v); if (r) return r } return null }; const b = find(boot); const fs=full(st), fb=b?full(b):null; return { st: names(st), boot: b?names(b):null, differ: fb ? fs.filter((x,i)=>x!==fb[i]).map(x=>x.slice(0,2)) : 'none', notes: st.filter(r=>r.week_number>=5&&r.week_number<=8).map(r=>/missed|consisten|held/i.test(r.coach_note||'')), rows: st.length, drawn: document.querySelectorAll('[aria-label="Exercise options"]').length, kept: Object.keys(localStorage).filter(k=>/pending/.test(k)&&localStorage.getItem(k)!=='[]').join() } })()`)
+const menuN = async (verb, nth) => { await ev(`(()=>{const l=[...document.querySelectorAll('[aria-label="Exercise options"]')];const n=l.at(${nth});n.scrollIntoView({block:'center'});for(const t of ['pointerdown','mousedown','pointerup','mouseup','click'])n.dispatchEvent(new (t.startsWith('p')?PointerEvent:MouseEvent)(t,{bubbles:true,button:0}))})()`); await wait(200); const ok = await ev(`(()=>{const i=[...document.querySelectorAll('[role=menuitem]')].find(x=>/${verb}/i.test(x.innerText));i?.click();return !!i})()`); await wait(300); return ok }
+let seen = {}
+const inDialog = re => until(`[...document.querySelectorAll('[role=dialog] button')].some(b=>/${re}/i.test(b.innerText)&&!b.disabled)`, 9000)
+// (Any that a step needs and does not find makes the whole step false, and the check after it fails.)
+const LAST = 'document.querySelectorAll(\'[aria-label="Exercise options"]\').length'
+const act = {
+  remove: async scope => { if (!await menuN('Take out', -2)) return false; await press('just get on'); await press('drop it'); return await inDialog(scope) && press(scope) },
+  swap: async () => { if (!await menuN('Swap', 2)) return false; await press('just get on'); return await inDialog('^Dumbbell Bench Press') && await press('^Dumbbell Bench Press') && await inDialog('whole block') && press('whole block') },
+  // (One tap, no question: it moves today's.)
+  move: () => menuN('Move earlier', 4),
+  ban: async () => { if (!await menuN('Ban exercise', 4)) return false; const yes = `document.querySelector('[data-testid="ban-confirm-yes"]')`, done = `document.querySelector('[data-testid="ban-done"]')`; await until(`!!${yes}`); seen.banned = await ev(`(document.querySelector('[role=dialog]')?.innerText.match(/giving you (.*)\\?/) ?? [])[1]`); return await until(`!!${yes} && !${yes}.disabled`) && await ev(`(()=>{${yes}.click();return true})()`) && await until(`!!${done} && !${done}.disabled`, 30000) && ev(`(()=>{${done}.click();return true})()`) },
+  undo: async () => { const there = `[...document.querySelectorAll('button')].find(b=>/^undo$/i.test(b.innerText.trim()))`; return await until(`!!${there}`) && ev(`(()=>{${there}.click();return true})()`) },
+  down: () => ev(`window.__netDown=true`), up: async () => { await wait(2500); return ev(`(()=>{window.__netDown=false;window.dispatchEvent(new Event('online'));return true})()`) },
+  refuse: () => ev(`(()=>{let n=0;window.__failWrite=(t)=>t==='mesocycle_weeks'&&n++<1;return true})()`),
+}
+const rows = snapDay => (snapDay ?? '').split(':')[1]?.split('|') ?? []
+const nameOf = x => x.replace(/x\d+$/, ''), moved = (now, was) => { const left = was.map(nameOf).filter(x => now.map(nameOf).includes(x)); return left.join() !== now.map(nameOf).join() }
+// The changes, and what must be true of week 5's Wednesday at the end (`was`: before them).
+const RUNS = [
+  ['swap for the block, then take one out today', [['swap'], ['remove', '^just today']], (now, was) => now.length === was.length - 1 && now.some(x => x.startsWith('Dumbbell Bench Press')) && !was.some(x => x.startsWith('Dumbbell Bench Press'))],
+  ['take one out for the block, then move one', [['remove', 'whole block'], ['move']], (now, was) => now.length === was.length - 1 && moved(now, was)],
+  ['swap, then Undo', [['swap'], ['undo']], (now, was) => now.map(x => x.replace(/x\d+$/, '')).join() === was.map(x => x.replace(/x\d+$/, '')).join()],
+  ['ban one, then take one out', [['ban'], ['remove', '^just today']], (now, was, seen) => now.length < was.length && !!seen.banned && !now.some(x => x.startsWith(seen.banned))],
+  ['no signal: take one out, then it returns', [['down'], ['remove', 'whole block'], ['up']], (now, was) => now.length === was.length - 1],
+  ['the first save refused: take one out, then move one', [['refuse'], ['remove', '^just today'], ['move']], (now, was) => now.length === was.length - 1 && moved(now, was)],
+]
+if (!ONE && process.env.ONLY !== '1') for (const [what, acts, holds] of RUNS) {
+  await open('&block-half&session-day&plan-days-ago=30', '#/tab/exercise', 0)
+  // 0 to 3 s on every answer about the plan, from the first change on (seeded: the same waits every run).
+  await ev(`(()=>{let x=${what.length * 7919};window.__slowTables={get mesocycle_weeks(){x=(x*1103515245+12345)%2147483648;return x%3000}}})()`)
+  await until(`${LAST} > 5`, 40000)
+  const was = await snap(), did = []; seen = {}
+  for (const [a, arg] of acts) { did.push(`${a}: ${await act[a](arg)}`); await until(`!document.querySelector('[role=dialog]')`, 9000) }
+  await wait(20000)
+  const s = await snap(), now = rows(s.st[0]), drawn = s.drawn
+  await shoot(`edit-at-startup-${RUNS.findIndex(r => r[0] === what) + 1}`)
+  check(`${what}: every step was there to do`, did.every(x => !/false|null|undefined/.test(x)), did)
+  check('...storage and the phone hold the same plan, and nothing is waiting to be sent', s.differ.length === 0 && s.differ !== 'none' && s.kept === '', { differ: s.differ, kept: s.kept, store: s.st[0], phone: s.boot?.[0] })
+  check('...his changes are in it, and drawn', holds(now, rows(was.st[0]), seen) && drawn === now.length + (was.drawn - rows(was.st[0]).length), { now, was: rows(was.st[0]), drawn, wasDrawn: was.drawn })
+  check('...and so is what the checks wrote', s.notes.every(Boolean), s.notes)
 }
 check('no page errors', pageErrors.length === 0, pageErrors.slice(0, 3))
 console.log(`\n${ran} checks ran.`)
