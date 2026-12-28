@@ -243,7 +243,7 @@ async function main() {
   const fix = upd.slice(upd.indexOf('async applySafetyFix()'), upd.indexOf('async plan()'))
   check('the fix is a trial of the update\'s own road under its guards, and only the CARRY reaches his plan',
     /await build\(live, context, /.test(fix) && /changeable\(context\)/.test(fix) && /carryPrescription\(weeks, built\.next/.test(fix)
-    && /live\.save\(carried\.weeks\)/.test(fix) && !/live\.save\(built\.next\)/.test(fix) && /safety: v/.test(fix) && /rememberSafetyUndone\(/.test(upd))
+    && /live\.save\(carried\.weeks, true\)/.test(fix) && !/live\.save\(built\.next/.test(fix) && /safety: v/.test(fix) && /rememberSafetyUndone\(/.test(upd))
 
   console.log('\n9. Version 9: four kinds of weight nobody had lifted, in every week ahead')
   {

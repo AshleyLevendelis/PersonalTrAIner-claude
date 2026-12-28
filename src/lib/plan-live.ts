@@ -264,9 +264,11 @@ export type AppWrite<T> = { landed: true; plan: Plan; value: T } | { landed: fal
  * only when it has `landed`; otherwise nothing has changed anywhere, and the next open asks again.
  */
 export async function writeForApp<T>(id: string, given: Plan, work: (plan: Plan) => Promise<{ next: Plan; value: T } | null>, o: Omit<SaveOptions, 'who' | 'keepOffline'> = {}): Promise<AppWrite<T>> {
-  for (let n = 1; n <= TRIES; n++) {
+  // (A plan that took this one's place meanwhile: `work` knows the old one's dates, so nothing of it is for the new one.)
+  const born = hands.get(id)?.made, replaced = () => born !== undefined && hands.get(id)?.made !== born
+  for (let n = 1; n <= TRIES && !replaced(); n++) {
     const from = planInHand(id, given), r = await work(from)
-    if (!r) return { landed: false }
+    if (!r || replaced()) return { landed: false }
     try {
       await savePlan(id, from, r.next, { ...o, who: 'app' })
       return { landed: true, plan: planInHand(id, r.next), value: r.value }

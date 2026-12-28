@@ -152,6 +152,13 @@ void (async () => {
       const r = await live.writeForApp('p', live.planInHand('p', []), async (p: any[]) => { tries++; const q = live.planInHand('p', []); await saveScreen(q, q.map((x: any) => (x.week_number === W ? { ...x, coach_note: `his ${tries}` } : x))); return { next: p.map((x: any) => (x.week_number === W ? { ...x, coach_note: 'app' } : x)), value: 1 } })
       check('2e. worked out three times at most, and then nothing of it is written', !r.landed && tries === 3 && storedPlan()[W - 1].coach_note === 'his 3' && !differ(), [r.landed, tries, storedPlan()[W - 1].coach_note])
     })
+    await quiet(async () => {
+      // A card of the coach's answers with a receipt, never a throw: refused because the plan moved, it is run again all the same.
+      open(); delay = () => 5; const d = DAYS[0], last = names(PLAN, W, d).at(-1)!; let runs = 0
+      const card = await live.onLatestPlan('p', live.planInHand('p', []), async (p: any[]) => { if (++runs === 1) { const q = live.planInHand('p', []); await saveScreen(q, removeRow(q, d, 0)) } return exec.executeExerciseRemove(profile, p, { weekNumber: W, dayName: d, exIndex: names(p, W, d).indexOf(last), exerciseName: last, scope: 'today' }) })
+      await live.planSettled('p')
+      check('2f. a card refused because the plan moved is run again on the newer one, and lands with his edit', runs === 2 && card.receipt.failed.length === 0 && !names(storedPlan(), W, d).includes(last) && names(storedPlan(), W, d).length === names(PLAN, W, d).length - 2 && !differ(), [runs, card.receipt, names(storedPlan(), W, d)])
+    })
   }
 
   if (section(3)) {
@@ -188,13 +195,18 @@ void (async () => {
     const d = DAYS[0]
     await quiet(async () => {
       open(); delay = () => 25
-      const read = store.restoreMesocycle('p'); await wait(5); const p = live.planInHand('p', []), his = saveScreen(p, removeRow(p, d, 3)); const got = await read
+      const read = store.restoreMesocycle('p'); await wait(5); const p = live.planInHand('p', []), his = store.saveScopedEdit('p', removeRow(p, d, 3), W, 'today', { from: p }); const got = await read
       check('4a. a read that began before his edit landed has it', names(got.weeks, W, d).length === names(PLAN, W, d).length - 1)
       live.holdPlan('p', got.weeks); await his; await live.planSettled('p'); check('4b. ...and nothing is lost by drawing it', !differ(), differ())
-      open(); delay = () => 10; let asked = 0
-      const app = live.writeForApp('p', live.planInHand('p', []), async (x: any[]) => { asked++; await wait(30); return { next: x.map((w: any) => ({ ...w, coach_note: 'for the old plan' })), value: 1 } })
-      const fresh = PLAN.map(w => ({ ...w, coach_note: 'new plan' })); await store.saveMesocycle('p', fresh, '2026-12-01T00:00:00.000Z'); const r = await app
-      check('4c. a new plan takes the old one\'s place: nothing worked out for the old one is written into it', storedPlan().every(w => w.coach_note !== 'for the old plan') || (r.landed && asked > 1), [r.landed, asked])
+      // The new plan holds the very same days (started again), so nothing but its being new can tell the two apart.
+      const forOld = (x: any[]) => ({ next: x.map((w: any) => ({ ...w, coach_note: 'for the old plan' })), value: 1 }), again: any[] = []
+      for (const when of ['while it is worked out', 'while it waits its turn']) {
+        open(); delay = () => 10; let asked = 0; const waits = when.includes('turn'), first = waits ? live.writeForApp('p', live.planInHand('p', []), async (x: any[]) => ({ next: x.map((w: any) => (w.week_number === 2 ? { ...w, notes: 'z' } : w)), value: 1 })) : null
+        const app = live.writeForApp('p', live.planInHand('p', []), async (x: any[]) => { asked++; if (!waits) await wait(30); return forOld(x) }); await wait(2)
+        await store.saveMesocycle('p', structuredClone(PLAN), '2026-12-01T00:00:00.000Z'); const r = await app; await first; await live.planSettled('p')
+        if (r.landed || asked !== 1 || storedPlan().some(w => w.coach_note === 'for the old plan') || differ()) again.push([when, r.landed, asked, differ()])
+      }
+      none('4c. a new plan takes the old one\'s place: nothing worked out for the old one is written into it', again)
       const both = await exec.executeSessionShorten(profile, structuredClone(PLAN), { weekNumber: W, dayName: d, minutes: 30 }); check('4d. a plan nobody holds is still saved as given', both.receipt.failed.length === 0)
     })
   }

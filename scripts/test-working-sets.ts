@@ -215,7 +215,9 @@ console.log('\n[5] The engine asks its questions of the working sets only')
   // stripped the context from ONE of the two calls ran green, because a bare
   // /workingCtx\(ex\)/ was still satisfied by the other one. Derived from the
   // calls themselves, so a third call site added later is covered too.
-  const calls = [...panel.matchAll(/(?:getDoubleProgressionRecommendation|reads\.recommendation)\(/g)].map(m => panel.slice(m.index ?? 0, (m.index ?? 0) + 170).split('\n')[0])
+  // (Not the reader that hands on whatever context it was called with, `{ ...ctx, ...`: its callers are in the list themselves.)
+  const cards = panel.replace(/recommendation: \(u, name, date, high, ctx = \{\}\) => getDoubleProgressionRecommendation\(u, name, date, high, \{ \.\.\.ctx, [^\n]*/, '')
+  const calls = [...cards.matchAll(/(?:getDoubleProgressionRecommendation|reads\.recommendation)\(/g)].map(m => cards.slice(m.index ?? 0, (m.index ?? 0) + 170).split('\n')[0])
   check('there are calls to check, so this is not vacuous', calls.length >= 2, calls.length)
   check('EVERY call hands the engine the exercise\'s OWN prescription',
     // ctxFor(ex) is workingCtx(ex) plus the plan's own sessions (planSessionSets, 4 Dec 2026); it must spread it.
