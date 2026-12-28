@@ -885,6 +885,8 @@ export async function rebuildAgainstProfile(
   // A rebuild keeps the plan's place, so generation is given the plan's start and dates week `n` from it
   // (planWeekStartDate), as every edit does: the from-28-weeks swaps per block, the weight hold and the lower effort are
   // each judged on the week's real date.
+  // (What his log already set in this plan. The rest of what he has logged is read with the context: training-base.ts.)
+  const fromHisLog = new Set(mesocycle.flatMap(w => w.days.flatMap(d => d.exercises.filter(e => e.load_source === 'log_forecast' || e.load_from_log || e.weight_set_by_user).map(e => e.name))))
   const generate = (againstProfile: UserProfile): MesocycleWeek[] => {
     const against: UserProfile = { ...againstProfile, running_start_week: runningStart }
     // Both generate* calls are synchronous, so the seeded window never spans an
@@ -896,7 +898,7 @@ export async function rebuildAgainstProfile(
       // M40): block rotation and weekly accessory rotation pick from their own
       // pool, which was built with no exclusions, so every rebuild let a banned
       // exercise back in from block 2. First generation (App) already passed them.
-      return generateMesocycle(against, plan.plan, exclusions, undefined, context.calendar.planCreatedAt)
+      return generateMesocycle(against, plan.plan, exclusions, undefined, context.calendar.planCreatedAt, name => fromHisLog.has(name))
     } finally {
       if (seedKey) resetRandomSource()
     }

@@ -20,7 +20,7 @@ import { planComeBack, planEasingBack, datesOf, backFrom } from './come-back-pla
 import { isFirstSessionBack } from './eased-log'
 
 /** Today's card, for the rows of a day gone by: what it asked on that date, in the week it falls in (todays-card-weights.ts todaysCardRows). */
-export type RowsOn = (date: string, week: MesocycleWeek, workout: WorkoutDay, status: ReturnType<typeof layoffStatus>, mesocycle: MesocycleWeek[]) => Promise<Exercise[] | null>
+export type RowsOn = (date: string, week: MesocycleWeek, workout: WorkoutDay, status: ReturnType<typeof layoffStatus>, mesocycle: MesocycleWeek[], earlier: readonly TrainedBack[]) => Promise<Exercise[] | null>
 /** The plan's day he trained on a date, as the plan would hold it with its marks: `week` is where the date falls. */
 export interface TrainedBack { date: string; week: number; day: WorkoutDay }
 
@@ -64,7 +64,7 @@ export async function trainedBacks(mesocycle: MesocycleWeek[], planCreatedAt: st
       const small = planComeBack(week, day.day, status, { age: profile?.age as number })?.days.find(d => d.day === day.day)
       if (!small?.lightened_from) continue
       const planned = small.lightened_from.planned
-      const [asked, whole] = await Promise.all([rowsOn(on, live, { ...small, lightened_from: undefined }, status, mesocycle), rowsOn(on, live, planned, status, mesocycle)]).catch(() => [null, null])
+      const [asked, whole] = await Promise.all([rowsOn(on, live, { ...small, lightened_from: undefined }, status, mesocycle, [...out]), rowsOn(on, live, planned, status, mesocycle, [...out])]).catch(() => [null, null])
       const exercises = small.exercises.map(e => {
         if (e.eased_back !== true) return e
         const a = asked?.find(x => x.name === e.name), p = whole?.find(x => x.name === e.name), was = planned.exercises.find(x => x.name === e.name)!

@@ -32,7 +32,7 @@ import { clearOrphanedSupersetLabels } from './superset-labels'
 import { knownLevelOf } from './training-level'
 import { loadGuidance, printedBackstopShare } from './load-prescription'
 import { barBackNote, DAY_ONE_VERSIONS, firstBlockStart, FIST_LADDER, isStepUpLadder, ladderNote, ladderReps, LAST_PUSH, onPushLadder, pastHisPress, PUSH_LADDER, pushRungOrder, pushUpForBlock, RAISED_PIKE, tooEasyNow, tooHardYet } from './first-block'
-import { provenMovesOf } from './training-base'
+import { loggedMaxOf, provenMovesOf } from './training-base'
 import { healthLeavesOut, healthRepFloor, isImpactMove } from './health-training'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
 import { HEAVY_TRACKS, activityDays, activityCountsAsLoad, reorderTracksForClassDays, effectiveRecoveryCapacity } from './concurrent-activity'
@@ -10514,18 +10514,18 @@ const hamstringSets = (w: MesocycleWeek): number => w.days.reduce((n, d) => n + 
  * sore hips. What a swap does to blocks not yet drawn can only be known by drawing them, so where that step did something the plan is drawn
  * both ways, on the same draws of the dice, and the lift that stood there stays if any loading week would hold less.
  */
-export function generateMesocycle(chosenProfile: UserProfile, baseWorkout?: WorkoutDay[], exclusions: string[] = [], trimLog?: ConstraintTraceEntry[], planStartAt?: string | null): MesocycleWeek[] {
+export function generateMesocycle(chosenProfile: UserProfile, baseWorkout?: WorkoutDay[], exclusions: string[] = [], trimLog?: ConstraintTraceEntry[], planStartAt?: string | null, logged?: (name: string) => boolean): MesocycleWeek[] {
   const made = baseWorkout ? undefined : generateExercisePlan(withRestDay(chosenProfile, exclusions), exclusions)
   const base = baseWorkout ?? made!.plan, without = base[0]?.drawn_without
-  if (!without) return buildMesocycle(chosenProfile, base, made, exclusions, trimLog, planStartAt)
+  if (!without) return buildMesocycle(chosenProfile, base, made, exclusions, trimLog, planStartAt, logged)
   const dice = randomSource, thrown: number[] = [], logs: ConstraintTraceEntry[][] = [[], []]
   let next = 0
   try {
     randomSource = () => { const x = dice(); thrown.push(x); return x }
     const given = base.map(({ drawn_without: _w, ...d }) => d)
-    const swapped = buildMesocycle(chosenProfile, structuredClone(given), made, exclusions, logs[0], planStartAt)
+    const swapped = buildMesocycle(chosenProfile, structuredClone(given), made, exclusions, logs[0], planStartAt, logged)
     randomSource = () => (next < thrown.length ? thrown[next++] : dice())
-    const kept = buildMesocycle(chosenProfile, structuredClone(without), made, exclusions, logs[1], planStartAt)
+    const kept = buildMesocycle(chosenProfile, structuredClone(without), made, exclusions, logs[1], planStartAt, logged)
     const loses = swapped.some((w, k) => !w.is_deload && kept[k] && hamstringSets(w) < hamstringSets(kept[k]) - 0.01)
     trimLog?.push(...logs[loses ? 1 : 0])
     return loses ? kept : swapped
@@ -10551,6 +10551,8 @@ function buildMesocycle(
    * every edit dates it. Absent: a new plan, starting where App will stamp it (snapPlanStart of now, below).
    */
   planStartAt?: string | null,
+  /** A lift he has logged, on a rebuild: his sets move its weight, not the one-step rule for guesses (guessed-climb.ts). */
+  logged?: (name: string) => boolean,
 ): MesocycleWeek[] {
   const profile = withRestDay(chosenProfile, exclusions)
   const untouched = !planStartAt && isPregnant(profile) ? structuredClone(baseWeek) : baseWeek
@@ -13141,7 +13143,7 @@ function buildMesocycle(
   // Monday keeps "the day you started"), the weeks are dated again from the finished week's start, so every date this
   // plan was built on is the one App saves. Only a pregnancy reads a week's date while generating (planWeekIsLate and
   // the block's late swaps), so only then is the plan built again; nothing else here depends on the start.
-  holdGuessedClimb(weeks, profile, entry => holdsAtStated(entry, knownWorkingWeightsFor(profile)))
+  holdGuessedClimb(weeks, profile, entry => holdsAtStated(entry, knownWorkingWeightsFor(profile)) || loggedMaxOf(profile, entry.name) > 0 || !!logged?.(entry.name))
   // THE WEEK NOTE SAYS WHAT THE WEIGHTS DO (P1, 20 Dec 2026). The progression sentence was chosen from the week's number
   // and the goal, so "Load goes up this week on the main lifts" sat over main lifts held on the empty bar, and "Weight
   // holds flat by design" over main lifts that climbed (a loaded compound climbs by load whatever the goal, 17 Dec).
@@ -13157,7 +13159,7 @@ function buildMesocycle(
     const finished = snapPlanStart(nowIso, weeks[0]?.days)
     if (finished !== planStart) {
       trimLog?.splice(0)
-      return buildMesocycle(profile, untouched, basePlanResult, exclusions, trimLog, finished)
+      return buildMesocycle(profile, untouched, basePlanResult, exclusions, trimLog, finished, logged)
     }
   }
   // WAITING FOR A GP: walks and nothing beside them, whatever the passes above added (gp-hold.ts).

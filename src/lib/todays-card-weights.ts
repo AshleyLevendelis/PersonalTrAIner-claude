@@ -144,6 +144,8 @@ export interface CardWeightsReads {
   sessionReader?: typeof lastSessionReader
   /** Every working set of the last months (getTrainingRows): which session was the first after weeks away. Null: not read. */
   trainingRows?: (userId: string) => Promise<ExerciseSetLog[] | null>
+  /** The first sessions back already worked out, for the card of a day gone by (backsInLog): never worked out again from here. */
+  backs?: readonly TrainedBack[]
 }
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const REAL_READS: CardWeightsReads = { lastSessionSets: getLastSessionSets, recommendation: getDoubleProgressionRecommendation, sessionReader: lastSessionReader, trainingRows: getTrainingRows }
@@ -163,12 +165,28 @@ async function rowsLiftByLift(given: CardWeightsReads, userId: string, mesocycle
   }))
   return out.flat()
 }
+/** The card's reads off rows already in hand: a day gone by is asked about without another request. */
+function readsOffRows(rows: readonly ExerciseSetLog[], backs: readonly TrainedBack[]): CardWeightsReads {
+  const byLift = new Map<string, ExerciseSetLog[]>()
+  for (const r of rows) if (!r.circuit && r.exercise_id) byLift.set(r.exercise_id, [...(byLift.get(r.exercise_id) ?? []), r])
+  const reader = (id: string) => async (before: string) => {
+    const mine = (byLift.get(id) ?? []).filter(r => r.date < before), date = mine.reduce((d, r) => (r.date > d ? r.date : d), '')
+    return mine.filter(r => r.date === date)
+  }
+  return {
+    lastSessionSets: (_u, id, before) => reader(id)(before), sessionReader: (_u, id) => reader(id), backs,
+    recommendation: (u, name, date, high, ctx = {}) => getDoubleProgressionRecommendation(u, name, date, high, { ...ctx, readSets: ctx.readSets ?? reader(getExerciseId(name)) }),
+  }
+}
 const backsHeld = new WeakMap<MesocycleWeek[], { rows: readonly ExerciseSetLog[]; profile: unknown; backs: Promise<TrainedBack[]> }>()
 /**
  * THE FIRST SESSIONS BACK THE LOG SHOWS (back-sessions.ts), for whoever reads it for a weight. Nothing, with no work done, for everyone who
- * has not been away three weeks since the plan began (nearly everyone). Not read: the marks in the plan are all there is.
+ * has not been away three weeks since the plan began (nearly everyone). Not read: the marks in the plan are all there is. ONE READ whatever his
+ * history: the rows are read once, and each return is worked out from them, oldest first, on the answers of the ones before it (28 Dec 2026, the
+ * third review: every return had asked the log again for each one before it, 988 requests after three).
  */
 export async function backsInLog(mesocycle: MesocycleWeek[] | null | undefined, planCreatedAt: string | null | undefined, profile: UserProfile | null | undefined, profileId: string | null | undefined, given: CardWeightsReads): Promise<TrainedBack[]> {
+  if (given.backs) return [...given.backs]
   if (!mesocycle || mesocycle.length === 0 || !planCreatedAt || !profileId) return []
   const rows = await (given.trainingRows ? given.trainingRows(profileId) : rowsLiftByLift(given, profileId, mesocycle)).catch(() => null)
   if (!rows) return []
@@ -176,9 +194,9 @@ export async function backsInLog(mesocycle: MesocycleWeek[] | null | undefined, 
   if (!dates.some((d, i) => i > 0 && d >= planCreatedAt.slice(0, 10) && easesWeights(layoffStatus(dates[i - 1], d)))) return []
   const held = backsHeld.get(mesocycle)
   if (held && held.rows === rows && held.profile === profile) return held.backs
-  const backs = import('./back-sessions').then(m => m.trainedBacks(mesocycle, planCreatedAt, profile, rows, (date, week, workout, status, weeks) => todaysCardRows(
+  const backs = import('./back-sessions').then(m => m.trainedBacks(mesocycle, planCreatedAt, profile, rows, (date, week, workout, status, weeks, earlier) => todaysCardRows(
     { profileId, today: date, liveWeek: week.week_number, workout, liveWeekPlan: week.days, mesocycle: weeks, planCreatedAt, currentWeek: week, profile, layoff: status },
-    { reads: { ...given, trainingRows: async () => rows.filter(r => r.date < date) }, known: { layoff: true, adaptations: true }, budgetMs: 15_000 }))).catch(() => [] as TrainedBack[])
+    { reads: readsOffRows(rows, earlier), known: { layoff: true, adaptations: true }, budgetMs: 15_000 }))).catch(() => [] as TrainedBack[])
   backsHeld.set(mesocycle, { rows, profile, backs })
   return backs
 }

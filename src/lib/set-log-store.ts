@@ -1688,7 +1688,14 @@ async function readTrainingRows(userId: string): Promise<ExerciseSetLog[]> {
   const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('no answer in time')), TRAINING_READ_MS) })
   const { data, error } = await Promise.race([read, late]).finally(() => clearTimeout(timer))
   if (error) throw error
-  const server = ((data ?? []) as ServerSetRow[]).filter(r => !r.is_warmup && !isMalformedZeroWeight(r) && (r.drop_index ?? 0) === 0)
+  let read1 = (data ?? []) as ServerSetRow[]
+  // A FULL PAGE THAT SHOWS A BREAK is read one page further back: what he lifted before that break prices the session after it.
+  if (read1.length === TRAINING_ROWS && read1.some((r, i) => i > 0 && Date.parse(read1[i - 1].completed_at) - Date.parse(r.completed_at) >= 20 * 864e5)) {
+    const more = await supabase.from('exercise_set_logs').select('*').eq('user_id', userId).eq('is_warmup', false).lt('completed_at', read1[read1.length - 1].completed_at).order('completed_at', { ascending: false }).limit(TRAINING_ROWS)
+    if (more.error) throw more.error
+    read1 = [...read1, ...((more.data ?? []) as ServerSetRow[])]
+  }
+  const server = read1.filter(r => !r.is_warmup && !isMalformedZeroWeight(r) && (r.drop_index ?? 0) === 0)
     .map(r => serverRowToView(r, getLocalDateString(new Date(r.completed_at))))
   const waiting = loadPending().filter((op): op is { kind: 'upsert'; set: PendingSet } => op.kind === 'upsert').map(op => op.set)
     .filter(s => s.userId === userId && !s.isWarmup && s.dropIndex === 0 && !isMalformedZeroWeight({ weight_kg: s.weightKg, is_bodyweight: s.isBodyweight })).map(toView)

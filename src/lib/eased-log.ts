@@ -6,7 +6,8 @@
 // THE RULE (the lead's, CSCS): another rep range is carried by its estimated max. The weight he did at that day's reps and effort is said at the
 // reps and effort of the set it stood for: the weight the same card would have asked for the planned set, back from the same break (kept on the row
 // when the day is written, `back_from`), or, without it, the sum that made it lighter, run backwards. So it counts as an ordinary session at an
-// ordinary returning weight: the top of the range earns one step, short of it holds, and no more than that weight is ever read into it. "Too easy" that day earns no search
+// ordinary returning weight: the top of the range earns one step, short of the top holds, and no more than that weight is ever read into it. SHORT OF THE BOTTOM on any set
+// is read at the weight he lifted, as it stands. "Too easy" that day earns no search
 // (it was easy on purpose), and it is never one of "two sessions running", up or down.
 //
 // ONE PLACE. Whoever reads his log for a weight (today's card, the summary's next session, the weeks-ahead forecast, the questions the card asks,
@@ -48,15 +49,22 @@ function saidWeight(kg: number, asked: Exercise, stoodFor: Exercise): { weight_k
   return said == null ? {} : { weight_kg: Math.max(kg, Math.min(roundToPlate(said, loadingMode(entry)), stoodFor.suggested_load_kg ?? Infinity)) }
 }
 
-function setAsPlanned(s: ExerciseSetLog, { asked, stoodFor }: Stood): ExerciseSetLog {
+/** Did he fall short of what was asked that day, on any set of it? */
+function fellShort(rows: readonly ExerciseSetLog[], asked: Exercise): boolean {
+  const now = range(asked.reps)
+  return !!now && rows.some(s => s.reps_completed < now[0])
+}
+
+/** `short`: he missed that day's reps (28 Dec 2026, the third review). Then the weight is what he lifted and no more: 62.5 for 5 of the 8 asked had been read as 67.5. */
+function setAsPlanned(s: ExerciseSetLog, { asked, stoodFor }: Stood, short: boolean): ExerciseSetLog {
   const now = range(asked.reps), was = range(stoodFor.reps), kg = Number(s.weight_kg)
   // (Easy was the point of the day: it is no answer about the weight.)
   const rpe = effortFromRpe(s.rpe) === 'easy' ? null : s.rpe
   // (The same reps, asked easier: a plate lighter than the ordinary return where the effort made it so, and read as that.)
-  if (!now || !was || asked.reps === stoodFor.reps) return { ...s, rpe, ...(asked.back_from ? saidWeight(kg, asked, stoodFor) : {}) }
+  if (!now || !was || asked.reps === stoodFor.reps) return { ...s, rpe, ...(asked.back_from && !short ? saidWeight(kg, asked, stoodFor) : {}) }
   // The top is the top and the bottom the bottom; under it he is as far short; over it no further than the top.
   const n = s.reps_completed, reps = n >= now[1] ? was[1] : n < now[0] ? Math.max(1, was[0] - (now[0] - n)) : Math.min(was[1], was[0] + (n - now[0]))
-  return { ...s, rpe, reps_completed: reps, ...saidWeight(kg, asked, stoodFor), ...(kg > 0 || asked.back_from?.as_added_kg == null || s.added_load_kg != null ? {} : { added_load_kg: asked.back_from.as_added_kg }) }
+  return { ...s, rpe, reps_completed: reps, ...(short ? {} : saidWeight(kg, asked, stoodFor)), ...(short || kg > 0 || asked.back_from?.as_added_kg == null || s.added_load_kg != null ? {} : { added_load_kg: asked.back_from.as_added_kg }) }
 }
 
 /**
@@ -76,7 +84,8 @@ export function readAsOrdinary<W extends MesocycleWeek[] | null | undefined>(mes
   }
   if (planCreatedAt) for (const { date, week, day: d } of backs) {
     const w = mesocycle?.find(x => x.week_number === week)
-    if (!w || (profile && planWeekIsLate(profile, planCreatedAt, week))) continue
+    // (A testing week is a test: what he lifted in it is the answer, also on his first day back.)
+    if (!w || w.isCalibrationWeek || (profile && planWeekIsLate(profile, planCreatedAt, week))) continue
     let here = w.days.find(x => x.day === dayNameOf(date))
     if (!here) { here = { day: dayNameOf(date), focus: '', exercises: [] }; added.set(w.days, [...(added.get(w.days) ?? []), here]) }
     const planned = isFirstSessionBack(d) ? asPlanned(d) : d, was = swapped.get(here) ?? here
@@ -92,7 +101,7 @@ export function readAsOrdinary<W extends MesocycleWeek[] | null | undefined>(mes
   return {
     any: true, days,
     mesocycle: mesocycle!.map(w => { const next = days(w.days); return next === w.days ? w : { ...w, days: next } }) as W,
-    log: (id, rows) => rows.map(s => { const at = s.date ? (eased as EasedDays).get(s.date)?.get(id) : undefined; return at ? setAsPlanned(s, at) : s }),
+    log: (id, rows) => rows.map(s => { const at = s.date ? (eased as EasedDays).get(s.date)?.get(id) : undefined; return at ? setAsPlanned(s, at, fellShort(rows.filter(x => x.date === s.date), at.asked)) : s }),
   }
 }
 
