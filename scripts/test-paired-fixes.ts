@@ -289,7 +289,7 @@ void (async () => {
     const code = (f: string) => readFileSync(join(ROOT, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '')
     const app = code('src/App.tsx')
     check('5h. App draws the rest in one place, off the plan every edit is given, and hands both to Exercise and the coach', /const mesocycle = useMemo\(\(\) => underGpHold\(storedMesocycle\)/.test(app) && /const shownPlan = useMemo\([^\n]*restFromDueDate\(mesocycle, profile,/.test(app) && (app.match(/mesocycle=\{mesocycle\}\s+shownPlan=\{shownPlan\}/g) ?? []).length === 2)
-    const SAVES = /(?:saveMesocycle|saveChangedWeeks|saveMesocycleWeek|saveScopedEdit|saveScreenSessionEdit|onMesocycleUpdated|setMesocycle|execute[A-Z]\w+|loadPlanEditContext|rebuildFromCurrentWeek|banExerciseFromMesocycle|swapExerciseInMesocycle|preImage)\b[^\n]*\bshownPlan\b/
+    const SAVES = /(?:saveMesocycle|savePlan|saveWeeks|writeForApp|replacePlan|saveMesocycleWeek|saveScopedEdit|saveScreenSessionEdit|onMesocycleUpdated|setMesocycle|execute[A-Z]\w+|loadPlanEditContext|rebuildFromCurrentWeek|banExerciseFromMesocycle|swapExerciseInMesocycle|preImage)\b[^\n]*\bshownPlan\b/
     const files = ['src/App.tsx', 'src/components/ChatAssistant.tsx', 'src/components/exercise/ExerciseTab.tsx', 'src/components/exercise/TodayPanel.tsx']
     none('5l. no save, edit, rebuild or Undo is handed the drawn plan', files.flatMap(f => code(f).split('\n').filter(l => SAVES.test(l)).map(l => `${f}: ${l.trim().slice(0, 120)}`)))
     const ref = await import(join(ROOT, 'src/lib/session-ref.ts')), cell = { date: '2026-12-07', dayName: 'Monday', state: 'paused', session: dayIn(shown, 14, 'Monday') }
@@ -756,68 +756,7 @@ void (async () => {
     none('21c. the week it was weighed against never stays on a plan', left)
   }
 
-  // ------------------------------------------------------------- 22: a start-up write never goes over his edit.
-  if (run(22)) {
-    console.log('\n=== 22. A start-up check never writes over an edit he makes meanwhile ===')
-    const live = await load1('plan-live'), store = await load1('mesocycle-persistence'), { setSupabaseClient } = await load1('supabase')
-    const m = await build(NOV, 'edit'), w5 = m[4], di = w5.days.findIndex((d: any) => d.exercises.length > 3), day = w5.days[di].day
-    const dayOf = (w: any) => w.days.find((d: any) => d.day === day), names = (w: any) => dayOf(w).exercises.map((e: any) => e.name).join('|')
-    const edit = (f: (x: any[]) => any[]) => ({ ...w5, days: w5.days.map((d: any) => (d.day === day ? { ...d, exercises: f(d.exercises) } : d)) })
-    const row = dayOf(w5).exercises
-    // What a check does: a kilo on every lift, a note on the week.
-    const checked = { ...w5, weekNote: 'checked', days: w5.days.map((d: any) => ({ ...d, exercises: d.exercises.map((e: any) => (e.suggested_load_kg ? { ...e, suggested_load_kg: e.suggested_load_kg + 1 } : e)) })) }
-    const EDITS: [string, any][] = [['removed', edit(x => x.filter((_, i) => i !== 2))], ['swapped', edit(x => x.map((e, i) => (i === 2 ? { ...e, name: 'Wall Sit', suggested_load_kg: undefined } : e)))], ['added', edit(x => [...x, { ...x[1], name: 'Dumbbell Curls', suggested_load_kg: 9, added_by_person: true }])], ['sets', edit(x => x.map((e, i) => (i === 1 ? { ...e, sets: 9 } : e)))]]
-    if (!live.mergeWeek) check('22a. (this tree has no such thing)', false)
-    else {
-      const bad: string[] = []
-      for (const [what, his] of EDITS) {
-        const got = live.mergeWeek(w5, checked, his)
-        if (names(got) !== names(his)) bad.push(`${what}: ${names(got)}`)
-        if (what === 'sets' && dayOf(got).exercises[1].sets !== 9) bad.push('his sets went')
-        if (what === 'added' && dayOf(got).exercises.at(-1).suggested_load_kg !== 9) bad.push('his added row changed')
-        if (got.weekNote !== 'checked' || dayOf(got).exercises[0].suggested_load_kg !== dayOf(checked).exercises[0].suggested_load_kg || got.days.some((d: any, i: number) => d.day !== day && d.exercises.some((e: any, k: number) => e.suggested_load_kg !== checked.days[i].exercises[k].suggested_load_kg))) bad.push(`${what}: what the check changed elsewhere did not land`)
-      }
-      none('22a. removed, swapped, added or its sets changed: his stands, and the check still lands on every row he left alone', bad)
-      // Down the real save, against a store that takes its time; his edit at each moment of it.
-      const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
-      const saved: any[] = []
-      let takes = 60
-      setSupabaseClient({ from: () => ({ upsert: async (r: any) => { await wait(takes); saved.push(structuredClone(r)); return { error: null } } }) })
-      const lost: string[] = []
-      for (const [what, his] of EDITS) for (const at of ['before', 'shown', 'during', 'overtakes', 'after']) {
-        const id = `${what}${at}`; saved.length = 0; takes = 60
-        live.notePlanShown(id, m)
-        const mine = async () => { if (at === 'shown') live.notePlanShown(id, m.map(w => (w === w5 ? his : w))); await store.saveMesocycleWeek(id, his) }
-        let first: Promise<unknown> | null = null
-        if (at === 'before' || at === 'shown') first = mine()
-        const check1 = store.saveChangedWeeks(id, m, m.map(w => (w === w5 ? checked : w)))
-        if (at === 'during' || at === 'overtakes') { await wait(20); if (at === 'overtakes') takes = 5; first = mine() }
-        await check1
-        if (at === 'after') first = mine()
-        await first; await wait(80)
-        const last = saved.at(-1), stored = { ...w5, days: last.days }
-        if (names(stored) !== names(his) || (what === 'sets' && dayOf(stored).exercises[1].sets !== 9)) lost.push(`${what} ${at}: ${names(stored)}`)
-      }
-      none('22b. saved before it, only drawn, while it is on its way (landing after it or before it) or once it is done: storage ends as he left it', lost)
-      saved.length = 0; live.notePlanShown('few', structuredClone(m))
-      await store.saveChangedWeeks('few', m, m.map(w => (w === w5 ? checked : w)))
-      check('22c. only the week it changed is sent', saved.length === 1 && saved[0].week_number === 5, saved.map(r => r.week_number))
-      saved.length = 0
-      setSupabaseClient({ from: () => ({ upsert: async () => ({ error: new Error('no signal') }) }) })
-      const his = EDITS[0][1]
-      live.notePlanShown('failed', m); await store.saveMesocycleWeek('failed', his).catch(() => {})
-      check('22d. a save of his that failed never happened: the plan is what the screen holds', live.latestWeek('failed', w5) === w5)
-      live.notePlanShown('drawn', m); live.notePlanShown('drawn', m.map(w => (w === w5 ? his : w)))
-      check('22h. an edit the screen shows is the plan, whatever a check read before it', live.latestWeek('drawn', w5) === his)
-      const read = m.map(w => ({ ...w })), sentAt = live.noteSending('read', his)
-      const during = live.latestPlan('read', read, Date.now()); sentAt(true)
-      check('22e. a read that began before his save landed is laid under it', during[4] === his && during[0] === read[0], names(during[4]))
-      const src = (f: string) => readFileSync(join(ROOT, 'src', f), 'utf8').replace(/\/\/[^\n]*/g, '')
-      const bare = ['lib/block-review.ts', 'lib/block-consistency.ts', 'lib/ceiling-reconcile.ts'].filter(f => !/saveChangedWeeks\(/.test(src(f)) || /\bsaveMesocycle(?:Week)?\(/.test(src(f)))
-      none('22f. the start-up checks save through it, and by no other way', bare)
-      check('22g. App says what the screen holds on every draw', /notePlanShown\(\s*[^)]*mesocycle/.test(src('App.tsx')))
-    }
-  }
+  // 22 was the start-up writes against his edits, row by row. Rows are not merged any more (28 Dec 2026): test:plan-queue holds all of it.
 
   // ------------------------------------------------------------- 23: what he added himself gives last.
   if (run(23)) {

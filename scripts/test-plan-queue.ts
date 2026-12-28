@@ -29,13 +29,14 @@ void (async () => {
   const [live, store, sb, plans, seeded, edit, exec, swap, undo, inval, adapt, db, canon] = await Promise.all(['plan-live', 'mesocycle-persistence', 'supabase', 'exercise-plan', 'seeded-random', 'session-edit', 'pending-action-executor', 'screen-swap', 'screen-edit-undo', 'plan-invalidation', 'plan-adaptations', 'exercise-db', 'canonical'].map(L))
   // ---- the store: its own rows, answers in any order it likes, and a refusal, a lost connection or an answer lost after it landed when asked.
   type Mode = 'ok' | 'refuse' | 'lost' | 'landed-lost'
-  let rows = new Map<number, any>(), delay: () => number = () => 1, mode: (t: string) => Mode = () => 'ok', inFlight = 0, most = 0, saves: number[][] = []
+  let rows = new Map<number, any>(), delay: () => number = () => 1, mode: (t: string) => Mode = () => 'ok', inFlight = 0, most = 0, row: any = { status: 'none' }, saves: number[][] = []
   const from = (table: string) => {
     let op = 'select', body: any = null, gt: number | null = null
     const run = async () => {
       if (table === 'mesocycle_weeks' && op === 'upsert') { inFlight++; most = Math.max(most, inFlight) }
       const how = table === 'mesocycle_weeks' && op === 'upsert' ? mode(table) : 'ok', all = [body].flat(), sent = structuredClone(all)
       await wait(delay())
+      if (table === 'plan_adaptations') { if (op === 'update') { if (row.status !== 'active') return { data: [], error: null }; row = { ...row, ...body }; return { data: [{ id: row.id }], error: null } } return { data: row.status === 'active' ? [structuredClone(row)] : [], error: null } }
       if (table !== 'mesocycle_weeks') return { data: op === 'insert' ? { id: `r${Math.random()}`, ...body } : [], error: null }
       if (op === 'upsert') {
         inFlight--
@@ -177,6 +178,8 @@ void (async () => {
       check('3d. the app\'s own write that fails has not landed, and nothing shows', !r.landed && !!r.error && print(storedPlan()) === print(PLAN) && !differ())
       open(); const all = live.planInHand('p', []); await store.saveMesocycle('p', all.map((x: any) => ({ ...x, coach_note: 'x' })), AT, all)
       check('3e. a change of every week is one request', saves.length === 1 && saves[0].length === 16, saves)
+      open(); const few = live.planInHand('p', []); await store.saveMesocycle('p', few.map((x: any) => (x.week_number === W ? { ...x, coach_note: 'x' } : structuredClone(x))), AT, few)
+      check('3f. ...and only the weeks it changed are sent', JSON.stringify(saves) === `[[${W}]]`, saves)
     })
   }
 
@@ -214,6 +217,58 @@ void (async () => {
     none('5a. his edit is there when he opens it again, landed or not, and it is sent', bad)
   }
 
+  if (section(7)) {
+    say('\n7. The app\'s own writes, the real ones, with an edit of his while they run')
+    const [st, up, pv, cons] = await Promise.all(['plan-adaptations-store', 'plan-update', 'plan-version', 'block-consistency'].map(L)), RealDate = Date, at = RealDate.parse('2026-10-12T07:00:00Z')
+    const today = '2026-10-12', ctx = adapt.untrainedPlanContext({ planCreatedAt: AT, today, moves: [] }), days = [6, 7, 8].flatMap(w => DAYS.map((dayName: string) => ({ weekNumber: w, dayName })))
+    const clock = async (f: () => Promise<void>) => { globalThis.Date = class extends RealDate { constructor(...a: any[]) { if (a.length) super(...(a as [any])); else super(at) } static now() { return at + (RealDate.now() % 1e6) } } as any; try { await quiet(f) } finally { globalThis.Date = RealDate } }
+    const out = (plan: any[], w: number, d: string, i: number) => edit.removeExerciseFromSession({ mesocycle: plan, profile, weekNumber: w, dayName: d, exIndex: i, scope: 'permanent' }).mesocycle
+    await clock(async () => {
+      const eased = await adapt.substituteForInjury({ mesocycle: PLAN, profile, injuryCode: 'knees', targetDays: days, exclusions: [], context: ctx }), touched = new Set(eased.changes.map((c: any) => `${c.weekNumber}|${c.dayName}`))
+      const ended = async (his: number | null, how: Mode = 'ok') => {
+        open(); const mine = asStored(eased.mesocycle); rows = new Map(mine.map(w => [w.week_number, { ...structuredClone(store.toRow('p', w)), created_at: AT }])); live.holdPlan('p', mine, true)
+        row = { id: 'a1', profile_id: 'p', kind: 'injury', status: 'active', injury_code: 'knees', equipment_override: null, affected_week_numbers: [6, 7, 8], pre_image: { version: 2, days, changes: eased.changes }, starts_at: AT, expires_at: '2026-10-11T00:00:00Z', ended_at: null, created_at: AT }
+        delay = () => 20; if (how !== 'ok') mode = () => how
+        const d = DAYS[0], gone = names(mine, 6, d).at(-1)!, run = st.checkAndRevertExpiredAdaptations('p', { mesocycle: mine, isProtected: () => false, profile, exclusions: [], planCreatedAt: AT, readFailed: false, adaptations: [row] })
+        let saved: any = null
+        if (his != null) { await wait(his); const p = live.planInHand('p', []); saved = await store.saveScopedEdit('p', out(p, 6, d, names(p, 6, d).indexOf(gone)), 6, 'permanent', { keepOffline: true, from: p }) }
+        const r = await run; await live.planSettled('p')
+        // How many of the days it changed still hold an exercise that is not the plan's own.
+        const left = eased.changes.filter((c: any) => names(storedPlan(), c.weekNumber, c.dayName).some((n: string) => !names(PLAN, c.weekNumber, c.dayName).includes(n))).length
+        return { r, gone: !names(storedPlan(), 6, d).includes(gone), left, same: !differ(), status: row.status, saved }
+      }
+      const plain = await ended(null), bad: any[] = []
+      check('7a. the fixture: an ease-off changed some days, and its ending puts them back and says so', touched.size > 2 && plain.left === 0 && plain.status === 'expired' && plain.r.messages.length === 1 && plain.same, [touched.size, plain.left, plain.status, plain.r.messages])
+      for (const t of [0, 15, 30, 45, 60, 80]) { const x = await ended(t); if (!x.gone || x.left > 0 || !x.same || x.status !== 'expired') bad.push([t, x.gone, x.left, x.same, x.status]) }
+      none('7b. an exercise he takes out while it ends stays out, and every day it had changed is back', bad)
+      const failed = await ended(null, 'refuse'); mode = () => 'ok'
+      check('7c. it does not save: the ease-off is still running, nothing is said and nothing is half back', failed.status === 'active' && failed.r.messages.length === 0 && failed.left === eased.changes.length && failed.left > 0 && failed.same, [failed.status, failed.r.messages, failed.left])
+
+      // "Update my plan", changed under him as it is worked out.
+      const old = asStored(PLAN).map(w => ({ ...w, days: w.days.map((d: any) => ({ ...d, engine_version: 1 })) })), shorter = { ...profile, session_duration_preference: '60-90' }
+      const update = async (his: number | null) => {
+        open(); rows = new Map(old.map(w => [w.week_number, { ...structuredClone(store.toRow('p', w)), created_at: AT }])); live.holdPlan('p', old, true); delay = () => 15
+        const memory = { landing: null }, make = (plan: any[]) => up.makePlanUpdateController({ profile: shorter, mesocycle: plan, planCreatedAt: AT, exclusions: [], liveWeek: 6, today, paused: false, loadContext: async () => { await wait(20); return ctx }, save: (w: any, forApp: boolean) => store.saveMesocycle('p', w, AT, plan, forApp ? 'app' : 'his'), show: () => {}, memory })
+        const run = live.onNewestPlan('p', old, make, ['confirm', 'plan']).confirm(`plan-update:p:v${pv.PLAN_ENGINE_VERSION}:${today}`)
+        const d = DAYS[0], gone = names(old, 6, d).at(-1)!
+        if (his != null) { await wait(his); const p = live.planInHand('p', []), i = names(p, 6, d).indexOf(gone); if (i >= 0) await store.saveScopedEdit('p', out(p, 6, d, i), 6, 'permanent', { keepOffline: true, from: p }) }
+        const r = await run; await live.planSettled('p')
+        const s = storedPlan(), stamps = s.filter(w => w.week_number >= 6).flatMap(w => w.days.filter((x: any) => x.exercises.length > 0).map((x: any) => [w.week_number, x.day, x.engine_version, x.exercises.length]))
+        return { r, s, same: !differ(), stamps, has: names(s, 6, d).includes(gone) }
+      }
+      const clean = await update(null), wrong: any[] = []
+      check('7d. the fixture: an older plan, updated', clean.r.ok && clean.same && clean.stamps.every((x: any) => x[2] === pv.PLAN_ENGINE_VERSION), [clean.r, clean.stamps.slice(0, 4)])
+      const thin = clean.stamps.reduce((a: number, x: any) => Math.min(a, x[3]), 99)
+      for (const t of [0, 10, 25, 40]) { const x = await update(t); if (!x.r.ok || !x.same || !x.stamps.every((y: any) => y[2] === pv.PLAN_ENGINE_VERSION && y[3] >= thin - 2)) wrong.push([t, x.r, x.same, x.stamps.filter((y: any) => y[2] !== pv.PLAN_ENGINE_VERSION).slice(0, 3)]) }
+      none('7e. changed while it is worked out, it is worked out again on his plan, and every day it stamps is a whole day of it', wrong)
+
+      // A check that does not land marks nothing and says nothing.
+      open(); mode = () => 'refuse'
+      const hold = await cons.checkForConsistencyHold('p', live.planInHand('p', []), profile, AT, new RealDate('2026-10-05T07:00:00Z')); mode = () => 'ok'; const again = await cons.checkForConsistencyHold('p', live.planInHand('p', []), profile, AT, new RealDate('2026-10-05T07:00:00Z'))
+      check('7f. a check whose save is refused says nothing and leaves no mark, and the next open does it', hold.messages.length === 0 && again.messages.length === 1 && !differ(), [hold.messages, again.messages])
+    })
+  }
+
   if (section(6)) {
     say('\n6. No other road to the plan (source)')
     const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/[^\n]*/g, '$1')
@@ -230,7 +285,8 @@ void (async () => {
       const says = m[1] === 'saveMesocycle' ? args.length >= 4 : m[1] === 'saveScopedEdit' ? /\bfrom\b/.test(args.at(-1)!) : args.length >= 3
       if (!says) bare.push(`${f}: ${m[1]}(${args.join(',').trim().slice(0, 80)})`)
     }
-    const NEW = [/App\.tsx: saveMesocycle\(data\.id, mesocycleData/, /App\.tsx: saveMesocycle\(profile\.id, weeks, bornAt/, /pending-action-executor\.ts: saveMesocycleWeek\(profileId, week\)/, /pending-action-executor\.ts: saveWeeks\(profileId, preImage\.filter/]
+    // (A plan made new, and the two one-day Undos, which put a week he still sees as the card left it back whole.)
+    const NEW = [/App\.tsx: saveMesocycle\(data\.id, mesocycleData/, /App\.tsx: saveMesocycle\(profile\.id, weeks, bornAt/, /pending-action-executor\.ts: saveMesocycleWeek\(profileId, now \? \{ \.\.\.now, days: week\.days \} : week\)/, /pending-action-executor\.ts: saveWeeks\(profileId, preImage\.filter/]
     none('6c. every edit says which plan it was worked out from', bare.filter(b => !NEW.some(r => r.test(b))))
     const app = all.find(([f]) => f === 'src/App.tsx')![1]
     check('6d. App draws the plan in hand, and says which it is when it reads one', /return onPlanInHand\(id, setMesocycle\)/.test(app) && /holdPlan\(savedProfile\.id, restoredMesocycle\)/.test(app) && !/setMesocycle\(prev/.test(app))
