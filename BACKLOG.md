@@ -18,6 +18,9 @@ Newest first. One line each.
     (his "never two hard days in a row" stands), an extra where that day is already as long as she asked for. Never with two hard sport days or a health tick without a base.
     A first version gave an eased cardio day its rounds back beside heavy legs; three older gates caught it.
   - **Found on the way**: a rest that said "alternate" with no partner on the day (224 rows on 8,432 days) is 60 seconds.
+  - **CHECKED**: `test:paired-fixes` (64 checks, 37 breaks tried and caught, two only after a check was tightened and one by an older gate); every gate that reads a changed file; `test:nobody-worse`; weekly sets and floors the same before and after on 640 people.
+    `verify:` due-date-rebuild, pregnancy-audit, app-boot, shorten-today, layoff, coach-hello-boot, exercise-week, plan-update, one-number, planned-rounds, cardio-days, watch-sets. NOT RUN here: `test:quality` and the full sweep (the lead's).
+    Needs the frontend, and the `coach-reach-out` (due-date pause) and `chat-gemini` (why sheet) deploys.
   - **NOT DONE, next batch**: 7 (the two-day week's balance), 8 (small women, older women and light beginners), and whether 1 should reach saved plans on its own. See `docs/plans/paired-fixes-handover.md`.
 - [ ] **SOMEBODY IN CHARGE OF WEEKLY VOLUME (27 DEC 2026, wave 2), on `claude/plans-weekly-volume`. NOT merged to `main`; it holds `claude/silent-weight-fix`.** Nothing added up a muscle's week. Design:
   `docs/plans/weekly-volume-owner.md`. Decisions the lead's (CSCS); no migration; `PLAN_ENGINE_VERSION` 10, an ordinary offer.
