@@ -304,7 +304,7 @@ void (async () => {
     const third = (e: any) => { const p = entry(e.name)?.movement_pattern; return /_push$/.test(p) ? 'push' : /_pull$/.test(p) ? 'pull' : /knee_dominant|hip_hinge|single_leg/.test(p) ? 'legs' : null }
     const dur = await import(join(ROOT, 'src/lib/session-duration.ts')), derive = await import(join(ROOT, 'src/lib/session-derive.ts'))
     const EL = [['1010100', { training_experience: 'beginner' }], ['1010100', { training_experience: 'novice', fitness_goal: 'fat_loss', activity_level: 'sedentary', ...F, weight_kg: 78 }], ['1010100', { training_experience: 'intermediate', fitness_goal: 'conditioning', training_style: 'combat' }], ['1001000', { training_experience: 'intermediate', fitness_goal: 'functional', ...F, weight_kg: 65 }], ['1010100', { age: 66, training_experience: 'beginner', fitness_goal: 'functional', recovery_capacity: 'low', health_conditions: ['heart_condition'] }], ['1010100', { training_experience: 'novice', equipment_access: 'home_gym' }], ['1001000', { training_experience: 'novice', session_duration_preference: '60-90' }]] as const
-    const mainCut: string[] = [], silent: string[] = [], alone: Record<number, number> = {}, three: Record<number, number> = {}, over: string[] = [], rest: string[] = [], lost: string[] = []
+    const mainCut: string[] = [], silent: string[] = [], alone: Record<number, number> = {}, three: Record<number, number> = {}, over: string[] = [], claims: string[] = [], said6 = { more: 0, bare: 0 }, rest: string[] = [], lost: string[] = []
     let cuts = 0, walked = 0
     const walks: string[] = []
     for (const [mask, o] of EL) for (const s of ['s1', 's2', 's3']) { const p = person(mask, o); const m = await build(p, s); for (const wk of [3, 7, 11]) for (const d of m[wk - 1].days) {
@@ -323,7 +323,10 @@ void (async () => {
         if (kept.length === 1) alone[minutes] = (alone[minutes] ?? 0) + 1
         if (new Set(kept.map(third).filter(Boolean)).size === 3) three[minutes] = (three[minutes] ?? 0) + 1
         if (took > minutes + 3 && kept.length > 1) over.push(tag)
-        if (took > minutes + 2 && !new RegExp(`about ${took} minutes`).test(r.note ?? '')) silent.push(tag)
+        if (took > minutes && !new RegExp(`about ${took} minutes`).test(r.note ?? '')) silent.push(tag)
+        if (took <= minutes && /takes about/.test(r.note ?? '')) silent.push(`${tag} said over`)
+        const spare = kept.length > (kept.filter(e => entry(e.name).mechanics_tier === 'tier1_compound').length || 1) || !!now.recommendedCardio; if (took > minutes) said6[spare ? 'more' : 'bare']++
+        if (/the shortest/.test(r.note ?? '') !== (took > minutes && !spare)) claims.push(tag)
         for (const e of kept) { const was = before.find(x => x.name === e.name); if (e.rest !== was.rest && e.rest !== 'alternate' && parseInt(e.rest) < parseInt(was.rest) && was.rest !== 'alternate') rest.push(`${tag} ${e.name} ${was.rest} > ${e.rest}`); if (e.sets < 2 && was.sets >= 2) lost.push(tag) }
         const half = kept.filter(e => e.superset_label); if (half.length === 1 || kept.some(e => e.rest === 'alternate' && !e.superset_label)) rest.push(`${tag} half a pair`)
         const ramps = (now.warmup?.ramp_ups ?? []).filter((x: any) => !now.exercises.some((e: any) => e.name === x.exercise)); if (ramps.length) rest.push(`${tag} a build-up for ${ramps[0].exercise}, which is gone`)
@@ -334,7 +337,18 @@ void (async () => {
     check(`6b. at 25 and 30 minutes nine in ten hold legs, a push and a pull (25: ${three[25] ?? 0}, 30: ${three[30] ?? 0}, 20: ${three[20] ?? 0} of about ${Math.round(per)})`, (three[25] ?? 0) >= per * 0.88 && (three[30] ?? 0) >= per * 0.88, three)
     check(`6c. and at 25 almost none is one lift alone (${alone[25] ?? 0})`, (alone[25] ?? 0) <= per * 0.05, alone)
     none('6d. nothing is kept that runs more than three minutes over, but the main lift itself', over)
-    none('6e. where it runs over, the real minutes are said', silent)
+    none('6e. where it runs over, by a minute or by ten, the real minutes are said', silent)
+    none(`6j. "the shortest that keeps every set of the main lift" is said only where nothing else is left (${said6.more} days over with more on them, ${said6.bare} without)`, claims)
+    let bare = 0
+    const barely: string[] = []
+    for (const [mask, o] of EL) { const p = person(mask, o), w = (await build(p, 's1'))[6]; for (const d of w.days.filter((d: any) => d.exercises.length > 0)) {
+      const r = await quiet(() => plan.shortenOrFloor(structuredClone(w), d.day, p, 10)); if (!r.changed) continue
+      const now = r.week.days.find((x: any) => x.day === d.day), left = rows([{ ...w, days: [now] }]).length, alone1 = left === 1 && !now.recommendedCardio, took = Math.round(dur.estimateDaySeconds(now) / 60)
+      if (alone1 && took > 10) bare++
+      if (took > 10 && /the shortest/.test(r.note ?? '') !== alone1) barely.push(`${d.day} ${left} lifts ${r.note}`)
+    } }
+    none(`6k. ...and at ten minutes, where the main lift is all that is left, it is (${bare} days)`, barely)
+    check('6l. ...and the fixtures reach both', said6.more > 10 && bare > 3, [said6, bare])
     none('6f. no rest is shortened, no pair is halved, no build-up is left for a lift that went', rest)
     none('6g. what is kept beside it is done for two sets', lost)
     none(`6h. the easy walk after lifting goes before any lift does (${walked} days had one)`, walks)
@@ -552,7 +566,7 @@ void (async () => {
       const cap = plan.sessionSetCap(p, p.training_experience)
       for (const w of next) { const o = was.find(x => x.week_number === w.week_number); if (o === w) continue
         for (const d of w.days) { const n = plan.beginnerWorkingSets(d), b = o.days.find((x: any) => x.day === d.day), had = b ? plan.beginnerWorkingSets(b) : 0
-          if (n > cap && n > had) over[road].push(`${tag} w${w.week_number} ${d.day.slice(0, 3)} ${had} > ${n} (most ${cap})`) }
+          if (n > cap && n > had) over[road].push(`${tag} w${w.week_number} ${d.day.slice(0, 3)} ${had} > ${n} (most ${cap})`) } }
     }
     for (const [k, p] of PEOPLE.entries()) {
       const m = await build(p, 's1'), week = k % 2 ? 6 : 3, days = m[week - 1].days.filter((d: any) => d.exercises.length > 0)

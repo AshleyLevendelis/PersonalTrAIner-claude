@@ -9742,7 +9742,7 @@ export function shortenDayTo(
       return { ...lp, duration: aim, rounds: formatRounds(nf), format: nf }
     })()
     const marked: WorkoutDay = { ...lighter, plannedActivity: fitted, shortened_to_minutes: minutes }
-    return { week: { ...week, days: week.days.map(d => (d.day === dayName ? marked : d)) }, changed: true, droppedExercises: [], setsRemoved: 0, achievedMinutes: fitted.duration, fillerMinutesRemoved: 0 }
+    return { week: { ...week, days: week.days.map(d => (d.day === dayName ? marked : d)) }, changed: true, droppedExercises: [], setsRemoved: 0, achievedMinutes: fitted.duration, fillerMinutesRemoved: 0, ...(pastFloor && fitted.duration > minutes ? { note: `This takes about ${fitted.duration} minutes: one round of every station.` } : {}) }
   }
   if (!day || day.exercises.length === 0) return nothing(`There's no session on ${dayName} to shorten.`)
 
@@ -9823,10 +9823,9 @@ export function shortenDayTo(
     const options = tries.map(([partners, keepsCardio]) => lean(partners, keepsCardio))
     const pick = options.find(o => estimateDaySeconds(o) <= budgetSeconds + SHORT_SESSION_OVER_SECONDS) ?? options[options.length - 1]
     if (main && estimateDaySeconds(pick) < estimateDaySeconds(shortened)) {
-      const lifts = pick.exercises.filter(e => !prep(e)), took = Math.round(estimateDaySeconds(pick) / 60)
+      const lifts = pick.exercises.filter(e => !prep(e))
       const named = lifts.map(e => `${e.name} (${e.sets} sets)`)
       note = `To fit ${minutes} minutes this keeps your warm-up and ${named.length > 1 ? `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}` : named[0]} only; the rest of ${dayName} waits for next time, and it still counts as a session.`
-        + (took > minutes + 2 ? ` It takes about ${took} minutes, the shortest that keeps every set of the main lift.` : '')
       Object.assign(shortened, pick)
     }
   }
@@ -9843,7 +9842,13 @@ export function shortenDayTo(
     if (was !== undefined && was > ex.sets) setsRemoved += was - ex.sets
   }
 
-  const after = estimateDaySeconds(shortened)
+  const after = estimateDaySeconds(shortened), took = Math.round(after / 60)
+  // STILL OVER THE TIME HE ASKED FOR, IT SAYS SO, BY A MINUTE OR BY TEN (28 Dec 2026); "the shortest there is" only where nothing but the main
+  // lift is left to take off (it had been said of a day with a press and a row still on it).
+  if (pastFloor && took > minutes) {
+    const bare = !shortened.recommendedCardio && shortened.exercises.every(e => mains.has(e.name) || findEntry(e.name)?.mechanics_tier === 'primer')
+    note = `${note ? `${note} It` : `This`} takes about ${took} minutes${bare ? ', the shortest that keeps every set of the main lift' : ''}.`
+  }
   const changed = droppedExercises.length > 0 || setsRemoved > 0 || after < before
   if (!changed) return nothing(`I can't get ${dayName} under ${minutes} minutes without cutting into the main lift.`)
 
