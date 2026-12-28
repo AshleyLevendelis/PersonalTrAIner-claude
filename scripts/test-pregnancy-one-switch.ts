@@ -117,7 +117,7 @@ console.log('\n5. Words that agree with the switch')
   check('...and is unchanged when not pregnant', noteForProfile(note, {}) === note)
   check('...a sentence about the deficit alone goes too (each word binds on its own)', noteForProfile('Keep the deficit small. Sleep well.', { health_conditions: ['pregnancy'] }) === 'Sleep well.' && noteForProfile('Fat loss comes from food. Sleep well.', { health_conditions: ['pregnancy'] }) === 'Sleep well.')
   check('the generator, Exercise and the coach all read the filtered note',
-    /const goalNote = noteForProfile\(/.test(read('src/lib/exercise-plan.ts')) && /coachNote=\{noteForProfile\(/.test(read('src/components/exercise/TodayPanel.tsx')) && /coachNote: noteForProfile\(activeMesoWeek\?\.coach_note, profile\)/.test(read('src/components/ChatAssistant.tsx')))
+    /const goalNote = noteForProfile\(/.test(read('src/lib/exercise-plan.ts')) && /const weekNoteToday = pausedToday \? null : noteForProfile\(/.test(read('src/components/exercise/TodayPanel.tsx')) && /coachNote=\{weekNoteToday \?\? undefined\}/.test(read('src/components/exercise/TodayPanel.tsx')) && /coachNote: noteForProfile\(activeMesoWeek\?\.coach_note, profile\)/.test(read('src/components/ChatAssistant.tsx')))
   const line = healthConditionLine(['pregnancy'])
   check('the health line is true whether or not the rebuild was taken (no "I\'ll keep your sets")', !/I'll keep/.test(line) && /A plan built with this ticked keeps/.test(line) && /midwife or GP/.test(line), line)
 }

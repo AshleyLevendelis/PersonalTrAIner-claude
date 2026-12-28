@@ -230,10 +230,12 @@ async function main() {
 
   console.log('\n8. The wiring')
   const app = code('src/App.tsx')
-  const effect = app.slice(app.indexOf('const safetyFixDue'), app.indexOf('const safetyFixDue') + 500)
+  const effect = app.slice(app.indexOf('const safetyFixDue'), app.indexOf('const safetyFixDue') + 900)
   check('App applies a pending safety fix itself, only once the server\'s plan is in, once per fix an open',
     /const safetyFixDue = planFromServer && profile\?\.id \? planUpdate\?\.safetyFix \?\? null : null/.test(effect) && /if \(safetyFixDue == null/.test(effect)
-    && /void planUpdate\.applySafetyFix\(\)/.test(effect) && /if \(safetyTried\.current === key\) return/.test(effect), effect.slice(0, 400))
+    && /void planUpdate\.applySafetyFix\(\)/.test(effect) && /if \(safetyTried\.current === key\) \{ next\(\); return \}\s*safetyTried\.current = key/.test(effect)
+    // (28 Dec 2026: and in its turn in the start-up chain, which it hands on whether or not it had anything to do.)
+    && /if \(!safetyTurn \|\| !profile\?\.id\) return/.test(effect) && /applySafetyFix\(\)\.finally\(\(\) => \{[^}]*next\(\)/.test(effect), effect.slice(0, 400))
   const line = code('src/components/exercise/PlanUpdateLine.tsx')
   check('the Exercise line says what was applied, with its Undo (the controller\'s lastApplied, never its own copy)',
     /const applied = planUpdate\.lastApplied\(\)/.test(line) && /\{applied && planUpdate\.canUndo\(\) &&/.test(line))
