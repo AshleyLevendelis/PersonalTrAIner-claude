@@ -19,7 +19,7 @@ async function main() {
   const { NO_ACTIVE_ADAPTATIONS } = await import('../src/lib/effective-constraints')
 
   const days = (names: string[]) => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => ({ day, available: names.includes(day) }))
-  const base: any = { id: 'p1', age: 38, gender: 'male', height_cm: 180, weight_kg: 82, activity_level: 'moderately_active', fitness_goal: 'hypertrophy', training_experience: 'intermediate', equipment_access: 'full_gym', training_style: 'hybrid', session_duration_preference: '45-60', recovery_capacity: 'high', conditioning_preference: 'love', training_days: days(['Monday', 'Tuesday', 'Thursday', 'Saturday']), injuries: [], health_conditions: [], dietary_preferences: [], workout_split_preference: 'ai_recommendation' }
+  const base: any = { id: 'p1', age: 38, gender: 'male', height_cm: 180, weight_kg: 82, activity_level: 'moderate', fitness_goal: 'hypertrophy', training_experience: 'intermediate', equipment_access: 'full_gym', training_style: 'hybrid', session_duration_preference: '45-60', recovery_capacity: 'high', conditioning_preference: 'love', training_days: days(['Monday', 'Tuesday', 'Thursday', 'Saturday']), injuries: [], health_conditions: [], dietary_preferences: [], workout_split_preference: 'ai_recommendation' }
   const held = { ...base, health_symptoms: ['chest_pain'], health_symptoms_on: '2026-12-27', gp_cleared_on: null }
   const plan = (p: any, seed = 's', ex: string[] = []) => { setRandomSource(seededRngFromKey(seed)); try { return generateMesocycle(p, generateExercisePlan(p, ex).plan, ex, undefined, '2026-12-28T00:00:00.000Z') } finally { resetRandomSource() } }
   /** Everything in these weeks that is not an easy walk. */
