@@ -3,7 +3,8 @@ import { knownTrainingLevel, knownLevelOf } from './training-level'
 import type { TrainingExperience, UserProfile } from './types'
 import { getExerciseEntry, INJURED_JOINTS, type ExerciseEntry } from './exercise-db'
 import { KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_RPE, percentOf1RM } from './working-weight'
-import { isPregnant, healthConditionsKnown, strainHeld, HELD_BACK_PRICE_RPE } from './health-conditions'
+import { isPregnant, healthConditionsKnown, strainHeld, hasHealthCondition, HELD_BACK_PRICE_RPE } from './health-conditions'
+import { injuriesKnown } from './injuries-known'
 import { RAMP_PRICE_BASIS } from './coach-voice'
 
 // ---------------------------------------------------------------------------
@@ -2307,6 +2308,42 @@ function testingWeekLeastKg(entry: ExerciseEntry, profile: UserProfile): number 
   return strongPattern && /_compound$/.test(entry.mechanics_tier) && (mode === 'dumbbell' || mode === 'single_implement')
     && !((profile.age ?? 60) >= 60) && flaggedJointLoadFactor(entry, profile) === 1 ? LIGHTEST_ROW_OR_HINGE_KG : 0
 }
+/**
+ * A FIRST WEIGHT TOO SMALL TO DISCOUNT (28 Dec 2026, the paired mark; the lead's CSCS rule). Traced: the strength table is not what was
+ * low. At 60-64 kg it gives a novice woman 12 kg a hand on a dumbbell bench and 29 kg on a pulldown as a max, against the 13
+ * and 31 strengthlevel.com publishes (a beginner 7 and 19, against 5-7 and 19). What was low is everything after it: the testing
+ * week took 30 to 45% off a weight that was already a few kilos, the nearest dumbbell took more, and later blocks were
+ * carried from that. A discount is room for the estimate being wrong; under these weights the real step below the estimate
+ * is that room, and an error is a kilo or two. So the first weight is the app's own estimate rounded DOWN, up to the figures here
+ * (in total, both hands), and the usual discount above them. Never over the estimate, never lower than before. Not
+ * for anyone whose estimate is a ceiling, nor split-stance work, where balance sets the weight.
+ */
+const SMALL_FIRST_WEIGHT_KG: Partial<Record<LoadingMode, number>> = { dumbbell: 12, single_implement: 12, stack: 15 }
+function smallFirstWeightKg(entry: ExerciseEntry, profile: UserProfile): number {
+  if (!/_compound$/.test(entry.mechanics_tier) || entry.movement_pattern === 'single_leg' || entry.movement_pattern === 'carry' || isImprovisedLoadImplement(entry) || startsHeldBack(entry, profile)) return 0
+  // (Never a backpack: it opened at the most a bag may hold, with nowhere to climb. A one-sided lift is one hand of the pair, or half the stack.)
+  return SMALL_FIRST_WEIGHT_KG[loadingMode(entry)] ?? 0
+}
+/** Someone whose first weight keeps the whole discount: a health tick, pregnancy, a joint of his this lift loads, an injury in his own words, or anything about him not read. */
+function startsHeldBack(entry: ExerciseEntry, profile: UserProfile): boolean {
+  if (!healthConditionsKnown(profile) || hasHealthCondition(profile) || isPregnant(profile) || !injuriesKnown(profile) || knownLevelOf(profile) == null) return true
+  if (!(Number(profile.age) > 0) || !(Number(profile.weight_kg) > 0) || !profile.gender) return true
+  const codes = profile.injuries ?? [], joints = new Set<string>(codes.flatMap(c => INJURED_JOINTS[c] ?? []))
+  return codes.some(c => !INJURED_JOINTS[c]) || (entry.loads_joints ?? []).some(j => joints.has(j))
+}
+
+/**
+ * ONE BELL FROM THE FLOOR, FOR A LIGHT LIFTER (the same day; heldSquatFactor's rule for a hinge): 0.28 of the bar's deadlift is where one
+ * bell runs out for a strong lifter. Someone who would pull 28 kg is not limited by holding 8 to 12, and was given 4. Half her
+ * deadlift, up to a max of 16 kg; from a deadlift max of about 57 kg nothing changes. Never while a stated deadlift prices it.
+ */
+const HELD_HINGE_SHARE = 0.5
+const HELD_HINGE_LIMIT_KG = 16
+function heldHingeFactor(entry: ExerciseEntry, profile: UserProfile): number {
+  if (entry.name !== 'Kettlebell Deadlift' || startsHeldBack(entry, profile)) return 1
+  const pull = resolveParentOneRepMaxKg('deadlift', profile)
+  return pull > 0 ? Math.max(1, Math.min(HELD_HINGE_SHARE * pull, HELD_HINGE_LIMIT_KG) / (variantPriceFraction(entry) * pull)) : 1
+}
 function heldSquatFactor(entry: ExerciseEntry, profile: UserProfile): number {
   const table = entry.name === 'Dumbbell Front Squat' ? 0.4 : categorize(entry) === 'goblet_squat' ? 0.35 : null
   if (table == null) return 1
@@ -2649,11 +2686,13 @@ export function prescribeLoad(
     }
     // A lighter variant takes its share of the price, here and nowhere else (see variantPriceFraction).
     estimate *= variantPriceFraction(entry)
-    if (!fromKnownWeight) estimate *= heldSquatFactor(entry, profile)
+    if (!fromKnownWeight) estimate *= heldSquatFactor(entry, profile) * heldHingeFactor(entry, profile)
     // A lift that works a joint on the injuries list starts lighter (15 Nov 2026, his ruling for a knee).
     estimate *= flaggedJointLoadFactor(entry, profile)
 
+    let undiscounted: number | null = null
     if (options.isCalibrationWeek && !fromKnownWeight) {
+      undiscounted = estimate
       // Week 1 with no known numbers: start meaningfully under the estimate
       // while it gets verified. A multiplier on the real number, not a
       // ceiling that overrides the RPE/reps math (see
@@ -2687,12 +2726,27 @@ export function prescribeLoad(
     // it again would hand a single-leg calf raise half the weight its table
     // was ruled on. The label is unaffected: labelModeForEntry still says
     // "(single side)", which is true.
-    if (perSideLoad && !BODYWEIGHT_ANCHORED_PER_SIDE.has(category)) estimate = estimate / 2
+    /** A total as the number in the hand. */
+    const inHand = (total: number): number => {
+      let kg = perSideLoad && !BODYWEIGHT_ANCHORED_PER_SIDE.has(category) ? total / 2 : total
     // A PAIR IS NOT A BAR (4 Dec 2026, his shrugs: "~38 kg per hand, 2 x 15-18" in week 3 was too heavy). Halving a
     // bar's total gives each hand half of it, so a pair carried 100% of what the barbell version would. Where the
     // category's reference IS a bar or a stack (ISOLATION_PAIR_FROM_BAR), the pair takes the app's own pair rule.
-    if (mode === 'dumbbell' && ISOLATION_PAIR_FROM_BAR.has(category)) estimate = estimate * DUMBBELL_PAIR_OF_BAR
-    if ((mode === 'dumbbell' || (mode === 'single_implement' && perSideLoad)) && PRESS_PAIR_FROM_BAR.has(category)) estimate = estimate * DUMBBELL_PAIR_PRESS_OF_BAR
+      if (mode === 'dumbbell' && ISOLATION_PAIR_FROM_BAR.has(category)) kg = kg * DUMBBELL_PAIR_OF_BAR
+      if ((mode === 'dumbbell' || (mode === 'single_implement' && perSideLoad)) && PRESS_PAIR_FROM_BAR.has(category)) kg = kg * DUMBBELL_PAIR_PRESS_OF_BAR
+      return kg
+    }
+    estimate = inHand(estimate)
+
+    // (In the hand or on the pin, so the same halving and pair share as the estimate; then the real step under it.)
+    const small = undiscounted != null && undiscounted > 0 ? smallFirstWeightKg(entry, profile) : 0
+    if (small > 0) {
+      const sided = perSideLoad ? small / 2 : small
+      // (And light enough for the four more reps the block's third week asks at the same weight, three left: a small weight climbs by reps.)
+      const later = Math.min(1, percentOf1RM(repsMidpoint + 4, 7) / percentOf1RM(repsMidpoint, rpeMidpoint))
+      const first = roundDownToPlate(Math.min(inHand(undiscounted!) * later, sided), mode)
+      if (first > roundToPlate(estimate, mode) && first <= inHand(undiscounted!)) estimate = first
+    }
 
     if (options.unverifiedPreviousLoadingWeekKg != null && fromKnownWeight) {
       // A STATED LIFT STEPPING FROM ITS OWN LAST WEEK on an edit road (a swap or a ban, the lead's third review): the

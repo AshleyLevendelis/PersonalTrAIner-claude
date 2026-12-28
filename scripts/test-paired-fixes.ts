@@ -383,6 +383,69 @@ void (async () => {
     check('9f. hard sport days, or a heart condition with no base yet, rule it out', !(await build(thai, 's1')).some(w => w.days.some((d: any) => hardDay(d) || finisher(d))) && !(await build(heart, 's1')).some(w => w.days.some(hardDay)))
   }
 
+  const vol = await import(join(ROOT, 'src/lib/weekly-volume.ts'))
+  const SQUAT = ['knee_dominant', 'single_leg'], PUSHES = ['horizontal_push', 'vertical_push'], PULLS = ['horizontal_pull', 'vertical_pull']
+  const holds = (d: any, ps: string[]) => rows([{ days: [d] }] as any).some(r => ps.includes(r.x.movement_pattern))
+  const setsOf = (w: any, ps: string[]) => rows([w]).filter(r => ps.includes(r.x.movement_pattern)).reduce((n, r) => n + r.e.sets, 0)
+  const AL = person('1101100', { age: 27, weight_kg: 82, height_cm: 180, activity_level: 'moderate', training_experience: 'intermediate', training_style: 'bodybuilding', session_duration_preference: '60-90' })
+  if (run(7)) {
+    console.log('\n7. Full-body weeks of two and three days: a squat or hinge, a press and a pull each day, and hamstrings')
+    const thin: string[] = [], over: string[] = [], hams: string[] = [], pads: string[] = []
+    let weeks = 0
+    const look = (m: any[], tag: string, from = 1) => { for (const w of m.filter(w => !w.is_deload && !w.isCalibrationWeek && w.week_number >= from)) {
+      const ds = w.days.filter((d: any) => d.exercises.length > 0)
+      if (!ds.every((d: any) => /^Full Body/.test(d.focus))) continue
+      weeks++
+      for (const d of ds) if (![[...SQUAT, 'hip_hinge'], PUSHES, PULLS].every(ps => holds(d, ps))) thin.push(`${tag} w${w.week_number} ${d.day}`)
+      if (!ds.some((d: any) => holds(d, SQUAT)) || !ds.some((d: any) => holds(d, ['hip_hinge']))) thin.push(`${tag} w${w.week_number} no squat or no hinge`)
+      if (setsOf(w, PULLS) > setsOf(w, PUSHES) * 1.75) over.push(`${tag} w${w.week_number} ${setsOf(w, PULLS)}:${setsOf(w, PUSHES)}`)
+      if (vol.weekLedger(w.days).hamstrings < 5.5) hams.push(`${tag} w${w.week_number} ${vol.weekLedger(w.days).hamstrings}`)
+      if (ds.some((d: any) => rows([{ days: [d] }] as any).some(r => /Pullover|Straight-Arm/.test(r.e.name)))) pads.push(`${tag} w${w.week_number}`)
+    } }
+    for (const s of ['s1', 's2', 's3']) {
+      const to = { training_days: on('0100010') }
+      look((await after(AL, s, 5, to)).now, `Al four days to two ${s}`, 5)
+      look(await build({ ...AL, ...to }, s), `Al two days ${s}`)
+      look(await build(person('0100010', { training_experience: 'novice', training_style: 'functional', workout_split_preference: 'full_body' }), s), `novice two ${s}`)
+      look(await build(person('1010100', { training_experience: 'novice' }), s), `novice three ${s}`)
+    }
+    none(`7a. every day of ${weeks} weeks has its squat or hinge, press and pull, and every week both a squat and a hinge`, thin)
+    none('7b. pulling is never far over pressing', over)
+    // (One block of one plan still turns its lighter hinge into a hip thrust at a new block: 28 weeks were short before. In the handover.)
+    check('7c. at least five and a half hamstring sets, but for one block of the twelve plans', hams.length <= 3, hams)
+    none('7d. no pullover makes up the pulling', pads)
+    check('7e. ...and the fixture reaches them', weeks > 60, weeks)
+    const three = await after(person('1010100', { ...F, training_experience: 'beginner' }), 's2', 5, { training_days: on('0101010') })
+    const first = three.now.find((w: any) => w.week_number === 6).days.filter((d: any) => d.exercises.length).map((d: any) => rows([{ days: [d] }] as any)[0].e.name + rows([{ days: [d] }] as any).map(r => r.e.name).join())
+    check('7f. three days moved are three sessions, not one three times', new Set(first).size === first.length && first.length === 3, first)
+  }
+  if (run(8)) {
+    console.log('\n8. A first weight that trains a small or an older healthy person')
+    const at = (n: string, p: any, testing = true, o: any = {}) => load.prescribeLoad(entry(n), p, { repRangeLabel: '11-13', targetRpeLabel: 'RPE 5-6', sets: 3, isCalibrationWeek: testing, ...o }).starting_weight_kg as number
+    const HANA = person('1010100', { ...F, age: 31, weight_kg: 55, height_cm: 160, training_experience: 'novice', equipment_access: 'home_gym' }), W70 = person('1010100', { ...F, age: 70, weight_kg: 60, height_cm: 162 }), W22 = person('1010100', { ...F, age: 22, weight_kg: 60 })
+    check('8a. a 55 kg novice woman presses 6 kg a hand in her first week', at('Dumbbell Bench Press', HANA) === 6, at('Dumbbell Bench Press', HANA))
+    check('8b. a healthy untrained 70-year-old of 60 kg: 8 kg bell from the floor, 7.5 kg or more on the pulldown', at('Kettlebell Deadlift', W70) === 8 && at('Lat Pulldown', W70) >= 7.5, [at('Kettlebell Deadlift', W70), at('Lat Pulldown', W70)])
+    const LIFTS8 = ['Dumbbell Bench Press', 'Dumbbell Rows', 'Lat Pulldown', 'Chest Press Machine', 'Kettlebell Deadlift', 'Goblet Squats', 'Dumbbell Shoulder Press', 'Seated Cable Row']
+    const past: string[] = []
+    for (const p of [HANA, W70, W22]) for (const n of LIFTS8) if (at(n, p) > Math.max(at(n, p, false), load.getEquipmentFloorKg(entry(n)))) past.push(`${p.age} ${n} ${at(n, p)} over ${at(n, p, false)}`)
+    none('8c. ...never over the app\'s own estimate', past)
+    const HELD: [string, any][] = [['health tick', { health_conditions: ['high_blood_pressure'] }], ['pregnant', { health_conditions: ['pregnancy'] }], ['health not read', { [health.HEALTH_NOT_READ]: true }], ['injuries not read', { injuries: null }], ['Other', { injuries: ['a sore rib'] }]]
+    const raised = HELD.filter(([, o]) => at('Kettlebell Deadlift', { ...W22, ...o }) > 8 || at('Chest Press Machine', { ...W22, ...o }) > 5 || at('Lat Pulldown', { ...W22, ...o }) > 7.5).map(([k]) => k)
+    check('8d. nobody whose estimate is a ceiling is raised', raised.length === 0 && at('Chest Press Machine', W22) === 10, [raised, at('Chest Press Machine', W22)])
+    const back = { ...W22, injuries: ['shoulders'] }
+    // (A level not read is priced off the novice table at a beginner's discount, as before: 8, 10 and 10 kg.)
+    const blank = { ...W22, training_experience: null }
+    check('8h. a level not read reads as it did', at('Kettlebell Deadlift', blank) === 8 && at('Lat Pulldown', blank) === 10 && at('Dumbbell Bench Press', blank) === 4, [at('Kettlebell Deadlift', blank), at('Lat Pulldown', blank), at('Dumbbell Bench Press', blank)])
+    check('8e. ...nor a lift that loads a joint of hers', at('Chest Press Machine', back) === 5 && at('Kettlebell Deadlift', back) === at('Kettlebell Deadlift', W22), [at('Chest Press Machine', back), at('Kettlebell Deadlift', back)])
+    const rise: string[] = []
+    let seen = 0
+    for (const s of ['s1', 's2', 's3']) for (const p of [HANA, W22, W70]) { const m = await build(p, s), best = new Map<string, number[]>()
+      for (const r of rows(m, r => isCompound(r) && !r.w.is_deload && r.x.movement_pattern !== 'single_leg')) { const l = best.get(r.e.name) ?? []; l[r.w.block_number] = Math.max(l[r.w.block_number] ?? 0, r.e.suggested_load_kg); best.set(r.e.name, l) }
+      for (const [n, l] of best) for (const a of [1, 2]) if (l[a] && l[4]) { seen++; if (l[4] <= l[a] && at(n, p, false, { repRangeLabel: '8-10', targetRpeLabel: 'RPE 7-8' }) >= l[a] + step({ name: n })) rise.push(`${p.weight_kg} ${s} ${n} ${l.filter(Boolean)}`) } }
+    none(`8f. of ${seen} lifts held from the first block to the last, each climbs where the estimate has a step left`, rise)
+    check('8g. ...and the fixture reaches them', seen >= 5, seen)
+  }
+
   console.log(`\n${ran} checks ran, ${failures} failed`)
   if (failures > 0) process.exit(1)
 })()

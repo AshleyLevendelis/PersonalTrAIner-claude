@@ -18,7 +18,7 @@ import {
 import { PREGNANCY_LATE_EXCLUDED, PREGNANCY_LATE_REPLACEMENTS, lateReplacementKind, PELVIC_FLOOR_WARMUP_ITEM, pregnancyExclusion as pregnancyExclusionLate } from './pregnancy-rules'
 import { isOlderBeginner, needsBeginnerSafeguards, beginnerSafeguardExclusion, olderAdultExclusion, olderAdultWarmupOut, OLDER_BEGINNER_REASON_TEXT, OLDER_BEGINNER_FOUNDATIONS } from './older-beginner'
 import { buildWarmup, getWarmupReserveSeconds, rebuildWarmup, resolveLoadFields, shortenRampsToFit, withBalanceWork, PRIMER_INTENSITY } from './warmup'
-import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, isLoadedCompoundEntry, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor, shownLoadSource, testingWeekFactor, impliedMaxKg, weightForMaxKg, smallestStepKg, smallLoadStepShare, printedClimbCapKg, printedWeeklyStepKg, capToPlateKg, statedClimbKg } from './load-prescription'
+import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, isLoadedCompoundEntry, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, roundDownToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor, shownLoadSource, testingWeekFactor, impliedMaxKg, weightForMaxKg, smallestStepKg, smallLoadStepShare, printedClimbCapKg, printedWeeklyStepKg, capToPlateKg, statedClimbKg } from './load-prescription'
 import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
   shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase, noteForEffort } from './periodization'
@@ -5279,6 +5279,11 @@ function rebuildExerciseForSwap(
   }
 }
 
+/** The fewest hamstring sets a full-body week of two or three days aims for (balanceWeeklyStructure; CSCS, 28 Dec 2026). */
+const FULL_BODY_HAMSTRING_SETS = 6
+/** Back work that is no row or pulldown: it never makes up a full-body day's pulling. */
+const PADS_BACK = /Pullover|Straight-Arm Pulldown/
+
 function balanceWeeklyStructure(
   days: WorkoutDay[],
   poolAsGiven: ExerciseEntry[],
@@ -6002,6 +6007,39 @@ function balanceWeeklyStructure(
       ;(trace.volume_added ??= []).push(pick.name)
       swap(i, out.at, pick, `two full-body days ${short ? 'hold a row and a pulldown between them' : 'both row and pull down'}`)
       protectedNames.add(pick.name)
+    }
+    // A FULL-BODY WEEK OF TWO OR THREE DAYS TRAINS THE BACK OF THE THIGH AS WELL AS THE FRONT (28 Dec 2026, the paired mark; the
+    // lead's CSCS rule: six or more hamstring sets where the pool allows). Each day's template is a squat or a hinge and then a
+    // lunge, so a two-day week held three quad exercises and one hinge: under six hamstring sets on half of them. The day without
+    // hamstring work gives its lunge (or a bridge, half as much, or a pullover beside a row) for a leg curl or a lighter hinge, while two quad exercises stay in the week;
+    // else the work goes in beside it where the clock, the set cap and the count allow. Never a rehab move or a leg press (the week's heaviest leg work), nor a hinge a day from another, nor while pregnant.
+    if (lifting.length > 1 && lifting.length < 4 && !isPregnant(profile) && lifting.every(i => /^Full Body/.test(days[i].focus))) {
+      const flaggedNow = getFlaggedJoints(profile.injuries ?? []), clear = flaggedNow.has('lower_back_axial') ? 2 : 1
+      const direct = (i: number) => rowsNow().some(t => t.i === i && muscleShare(t.x).hamstrings === 1)
+      const nextToHinge = (i: number) => lifting.some(j => { const gap = Math.abs(WEEK_ORDER.indexOf(days[j].day) - WEEK_ORDER.indexOf(days[i].day)); return j !== i && Math.min(gap, 7 - gap) <= clear && rowsNow().some(t => t.i === j && t.x.movement_pattern === 'hip_hinge') })
+      for (const i of [...lifting].sort((a, b) => (direct(a) ? 1 : 0) - (direct(b) ? 1 : 0))) {
+        const now = week()
+        if (now.hamstrings >= FULL_BODY_HAMSTRING_SETS) break
+        // (A curl first: the squat and the week's heavy hinge already load the back. A light hinge is never the day's first leg lift. The bell
+        // from the floor is kept for the bar's place: taken here, a 60-year-old beginner's main hinge became a back extension machine.)
+        const pick = pool.filter(e => muscleShare(e).hamstrings === 1 && e.name !== 'Kettlebell Deadlift' && e.mechanics_tier !== 'primer' && e.mechanics_tier !== 'tier1_compound' && !isRehabOnly(e) && !betterKitFor(i, e) && !weeklyUsed.has(e.name) && !dayFamilies(i).has(getMovementFamily(e)) && !(e.movement_pattern === 'hip_hinge' && (nextToHinge(i) || !rowsNow().some(t => t.i === i && ['knee_dominant', 'hip_hinge'].includes(t.x.movement_pattern)))))
+          .sort((a, b) => (isExternallyLoaded(b) ? 1 : 0) - (isExternallyLoaded(a) ? 1 : 0) || (b.movement_pattern === 'isolation_hamstring' ? 1 : 0) - (a.movement_pattern === 'isolation_hamstring' ? 1 : 0))[0]
+        if (!pick) continue
+        const rows = rowsNow(), gives = (o: BigMuscle, t: { ex: Exercise; x: ExerciseEntry }) => now[o] - (muscleShare(t.x)[o] ?? 0) * carries(t.ex, t.x) + (muscleShare(pick)[o] ?? 0) * 3
+        const out = [...rows].reverse().find(t => t.i === i && slotRole(t.ex, t.x) !== 'main' && t.x.mechanics_tier !== 'tier1_compound' && !protectedNames.has(t.ex.name) && !t.ex.superset_label && !isIndicatedFor(t.x, flaggedNow)
+          && (['knee_dominant', 'single_leg'].includes(t.x.movement_pattern) ? categorize(t.x) !== 'leg_press' && rows.some(o => o.i === i && o.ex !== t.ex && ['knee_dominant', 'single_leg', 'hip_hinge'].includes(o.x.movement_pattern)) && rows.filter(o => o.ex !== t.ex && muscleShare(o.x).quads === 1).length >= 2
+            : t.x.movement_pattern === 'hip_hinge' ? (muscleShare(t.x).hamstrings ?? 0) < 1
+              : PADS_BACK.test(t.x.name) && rows.some(o => o.i === i && o.ex !== t.ex && muscleShare(o.x).back === 1) && gives('back', t) >= 6) && gives('glutes', t) >= Math.min(now.glutes, band.floor.glutes))
+        const why = `${Math.round(now.hamstrings)} hamstring sets in a full-body week of ${lifting.length} days`
+        if (out) swap(i, out.at, pick, why)
+        else {
+          const kept = [...days[i].exercises]
+          if (lowRecovery || working(i) >= cap) continue
+          addExercise(i, pick, why)
+          if (estimateDaySeconds(days[i]) > thinBudgetSeconds || beginnerWorkingSets(days[i]) > setCap) { days[i].exercises = kept; trace.structure_adjusted.pop(); weeklyUsed.delete(pick.name); allSelectedNames.delete(pick.name); continue }
+        }
+        protectedNames.add(pick.name); (trace.volume_added ??= []).push(pick.name)
+      }
     }
     // A MUSCLE PAST ITS CEILING GIVES UP WHOLE EXERCISES HERE, before the clock hands out sets (26 Dec 2026): five shoulder
     // moves at two sets each had kept the overhead press and the bench at two as well. A small move first, on the day that
@@ -10421,8 +10459,6 @@ export function estimateHolds(profile: UserProfile, entry: ExerciseEntry): boole
   return printedCeilingHoldsFor(lifterContextOf(profile), entry, hasHealthCondition(profile)) || holdsAtStated(entry, knownWorkingWeightsFor(profile))
 }
 
-/** A dumbbell or kettlebell at or under this cannot take a real step up inside a block (2 kg is a third of it or more). */
-const LIGHT_HAND_KG = 6
 /** A main lift at this weight or under steps in the third block when two have printed the same (standInStepKg). */
 const SMALL_LOAD_KG = 12
 
@@ -10609,14 +10645,17 @@ export function generateMesocycle(
     // A WEIGHT TOO SMALL TO STEP NEVER LEFT THE TESTING WEEK (25 Dec 2026, plans-to-nine wave 1; the lead's CSCS decision, no 2 kg
     // stand-ins): the smallest step on a 2 kg dumbbell doubles it, so its first block climbs reps at the testing week's
     // price, and every later block was carried from that. A 52 kg woman pressed 2 kg a hand for sixteen weeks against an
-    // estimate of 3 to 4. A new block starts such a light hand weight at the estimate itself, never past it. (Not a lifter whose
-    // estimate is a ceiling: theirs only ever rounds down to it.)
-    const mode = loadingMode(entry)
-    if (carried != null && carried < LIGHT_HAND_KG && !printedCeilingHolds(entry) && (mode === 'dumbbell' || mode === 'single_implement')) {
-      const fresh = prescribeLoad(entry, profile, { targetRpeLabel: rpeLabel, repRangeLabel: repsLabel, quietTableCeiling: true }).starting_weight_kg
-      if (fresh != null && fresh > carried && fresh <= LIGHT_HAND_KG) return fresh
-    }
-    return carried
+    // estimate of 3 to 4. (Not a lifter whose estimate is a ceiling: theirs only ever rounds down to it.)
+    // AND A REAL STEP A BLOCK (28 Dec 2026, the paired mark): 6 kg a hand and a 5 kg pin have the same trouble. A small lift's block's gain is
+    // under half a step and rounds back, so a new block starts at the estimate, or one real step over the last one where that is more:
+    // never past what any unlogged lift may print (printedClimbCapKg).
+    if (carried == null || printedCeilingHolds(entry) || carried > SMALL_LOAD_KG || smallestStepKg(entry) / carried <= smallLoadStepShare(entry)) return carried
+    const mode = loadingMode(entry), last = bestMaxByLift.get(entry.name)?.lastKg ?? 0
+    const fresh = prescribeLoad(entry, profile, { targetRpeLabel: rpeLabel, repRangeLabel: repsLabel, quietTableCeiling: true }).starting_weight_kg
+    if (fresh == null) return carried
+    const stepUp = last + smallestStepKg(entry), stepFits = stepUp <= roundDownToPlate(printedClimbCapKg(fresh, false, profile), mode)
+    // (The estimate in two steps at most: from a 10 kg bell to a 16 is no block's gain.)
+    return Math.max(carried, Math.min(fresh, stepUp + smallestStepKg(entry)), stepFits ? stepUp : 0)
   }
 
   // Whether this trainee may skip the calibration week.
@@ -10832,7 +10871,10 @@ export function generateMesocycle(
         // ...EXCEPT THE VARIATION BY LEVEL (B5, his 11 Dec approval of the rulebook's Decision 2; main-lift-variation.ts):
         // a novice's blocks 3-4 and an intermediate's or advanced lifter's blocks 2 and 4 take the main lift's close
         // variation, where the plan's own pool allows it and the day does not already hold it.
-        const planned = (baseTiers[exIdx] === 'main'
+        // (And one bell from the floor that opens the day is its floor pull for the whole plan, whichever lift the day is labelled with: priced
+        // honestly it stood close enough to a back extension machine to be rotated for one. 28 Dec 2026.)
+        const opensOnTheBell = ex.name === 'Kettlebell Deadlift' && !day.exercises.slice(0, exIdx).some(o => /_compound$/.test(findEntry(o.name)?.mechanics_tier ?? ''))
+        const planned = (baseTiers[exIdx] === 'main' || opensOnTheBell
           ? mainLiftForBlock(ex.name, profile.training_experience, blockIndex,
             // ...and never the same movement twice on the day (isGenuineDuplicate, the selector's and the scorer's line;
             // B5c, 12 Dec 2026: Chin-Ups beside the day's Pull-Up Negatives is one bar pull twice, while the catalogue files
@@ -11631,7 +11673,11 @@ export function generateMesocycle(
               const thisPerSide = dbEntry ? isPerSideLoad(dbEntry) : null
               // ...and through the bar figure (4 Dec 2026): a pair is priced at 0.8 or 0.85 of the bar, so a dumbbell floor
               // press carried onto the barbell one is 2 x per hand / 0.85, never just 2 x per hand.
-              const inheritedInSlot = previousInSlot == null || slotPerSide == null || thisPerSide == null || !slotEntry || !dbEntry
+              // (Never a compound from small work of another movement: blocks hold their exercises in different orders, and a landmine row that landed where a leg
+              // curl had stood opened at the curl's 20 kg against 32 the block before. That one is priced as itself. 28 Dec 2026.)
+              const stranger = !!slotEntry && !!dbEntry && slotEntry.movement_pattern !== dbEntry.movement_pattern && slotEntry.mechanics_tier === 'tier3_isolation' && dbEntry.mechanics_tier !== 'tier3_isolation'
+                && !printedCeilingHolds(dbEntry)
+              const inheritedInSlot = stranger ? null : previousInSlot == null || slotPerSide == null || thisPerSide == null || !slotEntry || !dbEntry
                 ? previousInSlot
                 : previousInSlot * (slotPerSide ? 2 : 1) / pairPriceFactor(slotEntry) * pairPriceFactor(dbEntry) / (thisPerSide ? 2 : 1)
               // (From a day-one stand-in's testing-week price at a new block: no lower than the estimate, standInFloorKg.)
