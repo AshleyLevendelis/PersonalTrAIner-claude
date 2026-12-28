@@ -514,8 +514,9 @@ export async function undoSessionEdit(
   mesocycleCreatedAt: string,
 ): Promise<void> {
   if (scope === 'today') {
-    const week = preImage.find(w => w.week_number === weekNumber)
-    if (week) await saveMesocycleWeek(profileId, week)
+    const week = preImage.find(w => w.week_number === weekNumber), now = heldPlan(profileId)?.find(w => w.week_number === weekNumber)
+    // (Its days: a note the app has put on the week since stays.)
+    if (week) await saveMesocycleWeek(profileId, now ? { ...now, days: week.days } : week)
   } else {
     await saveMesocycle(profileId, preImage, mesocycleCreatedAt, heldPlan(profileId))
   }
@@ -530,8 +531,9 @@ export async function undoExerciseSwap(
   mesocycleCreatedAt: string,
 ): Promise<void> {
   if (scope === 'today') {
-    const week = preImage.find(w => w.week_number === weekNumber)
-    if (week) await saveMesocycleWeek(profileId, week)
+    const week = preImage.find(w => w.week_number === weekNumber), now = heldPlan(profileId)?.find(w => w.week_number === weekNumber)
+    // (Its days: a note the app has put on the week since stays.)
+    if (week) await saveMesocycleWeek(profileId, now ? { ...now, days: week.days } : week)
   } else {
     await saveMesocycle(profileId, preImage, mesocycleCreatedAt, heldPlan(profileId))
   }

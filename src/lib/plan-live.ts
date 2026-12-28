@@ -173,36 +173,36 @@ export function savePlan(id: string, from: Plan, next: Plan, o: SaveOptions = {}
   return new Promise((done, fail) => {
     const job: Landing = { who: his ? 'his' : 'app', weeks, changes, o, done, fail, run: async () => {
       // (Another plan has taken this one's place since: what was worked out for the old one is not written into it.)
-      if (born !== undefined && hands.get(id)?.made !== born) { if (his) done('saved'); else fail(new PlanMoved()); return }
-      if (!his && !put()) { fail(new PlanMoved()); return }
-      const plan = held() ? hands.get(id)!.plan : next, sending = weeksIn(plan, weeks), last = Math.max(...plan.map(w => w.week_number))
+      if (born !== undefined && hands.get(id)?.made !== born) { if (his) job.done('saved'); else job.fail(new PlanMoved()); return }
+      if (!his && !put()) { job.fail(new PlanMoved()); return }
+      const plan = held() ? hands.get(id)!.plan : next, sending = weeksIn(plan, job.weeks), last = Math.max(...plan.map(w => w.week_number))
       try {
-        await send!.weeks(id, sending, { createdAt: o.createdAt, dropAfter: weeks.some(n => n > last) ? last : undefined, waitMs: SAVE_WAIT_MS })
-        touch(id, weeks)
+        await send!.weeks(id, sending, { createdAt: o.createdAt, dropAfter: job.weeks.some(n => n > last) ? last : undefined, waitMs: SAVE_WAIT_MS })
+        touch(id, job.weeks)
         const waiting = laterFor(id, job)
-        send!.drop(id, weeks.filter(n => !waiting.some(j => j.weeks.includes(n))))
-        done('saved')
+        send!.drop(id, job.weeks.filter(n => !waiting.some(j => j.weeks.includes(n))))
+        job.done('saved')
       } catch (error) {
         const unsure = send!.unsure(error)
-        if (o.keepOffline && unsure) { send!.kept(id, weeks); done('kept'); return }
+        if (o.keepOffline && unsure) { send!.kept(id, job.weeks); job.done('kept'); return }
         // HE HAS CHANGED ONE OF THESE DAYS AGAIN SINCE: the save that is waiting takes this one with it, and says how both went.
-        const over = held() ? laterFor(id, job).find(j => j.who === 'his' && j.changes.some(c => changes.some(x => x.week === c.week && (x.key === c.key || x.key === WHOLE || c.key === WHOLE)))) : undefined
+        const over = held() ? laterFor(id, job).find(j => j.who === 'his' && j.changes.some(c => job.changes.some(x => x.week === c.week && (x.key === c.key || x.key === WHOLE || c.key === WHOLE)))) : undefined
         if (over) {
-          over.weeks = [...new Set([...over.weeks, ...weeks])]
+          over.weeks = [...new Set([...over.weeks, ...job.weeks])]
           const { done: was, fail: wasFail } = over
-          over.done = r => { was(r); done(r) }; over.fail = e => { wasFail(e); fail(e) }
-          over.changes = [...changes.filter(c => !over.changes.some(x => x.week === c.week && x.key === c.key)), ...over.changes.map(c => { const mine = changes.find(x => x.week === c.week && x.key === c.key); return mine ? { ...c, was: mine.was } : c })]
+          over.done = r => { was(r); job.done(r) }; over.fail = e => { wasFail(e); job.fail(e) }
+          over.changes = [...job.changes.filter(c => !over.changes.some(x => x.week === c.week && x.key === c.key)), ...over.changes.map(c => { const mine = job.changes.find(x => x.week === c.week && x.key === c.key); return mine ? { ...c, was: mine.was } : c })]
           return
         }
         if (held()) {
           const now = hands.get(id)!.plan
-          hands.get(id)!.plan = withChanges(now, changes.filter(c => same(valueOf(now, c), c.to)), 'was')
-          touch(id, weeks); tell(id)
+          hands.get(id)!.plan = withChanges(now, job.changes.filter(c => same(valueOf(now, c), c.to)), 'was')
+          touch(id, job.weeks); tell(id)
         }
-        send!.drop(id, weeks)
+        send!.drop(id, job.weeks)
         // No answer is not a no: it may have landed after all, so storage is told once what the plan is.
-        if (unsure && held()) enqueue(id, { who: 'app', weeks, run: () => send!.weeks(id, weeksIn(planInHand(id, from), weeks), { waitMs: SAVE_WAIT_MS }).catch(() => {}) })
-        fail(error)
+        if (unsure && held()) enqueue(id, { who: 'app', weeks: job.weeks, run: () => send!.weeks(id, weeksIn(planInHand(id, from), job.weeks), { waitMs: SAVE_WAIT_MS }).catch(() => {}) })
+        job.fail(error)
       }
     } }
     enqueue(id, job)

@@ -1,0 +1,244 @@
+// ---------------------------------------------------------------------------
+// ONE QUEUE FOR EVERY WRITE TO HIS PLAN (28 Dec 2026, the third review; plan-live.ts). The app's own edit functions and savers, against a store whose
+// answers take 0 to 3 seconds (a hundredth of that here) and sometimes fail. Asked at the end of every run: storage, the plan in hand and the last
+// plan the screen was told are one and the same, every change that said it saved is there, and none that said it did not.
+//   ONLY=2 runs one section, RUNS=100 more seeds. What it cannot see: App itself (verify:edit-at-startup drives it) and a real network.
+// ---------------------------------------------------------------------------
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, readdirSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), AT = '2026-09-07T08:00:00.000Z'
+const box = new Map<string, string>()
+;(globalThis as any).localStorage = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => { box.set(k, v) }, removeItem: (k: string) => { box.delete(k) }, key: (i: number) => [...box.keys()][i] ?? null, get length() { return box.size } }
+let ran = 0, failures = 0
+const out = console.log, err = console.error
+const check = (name: string, ok: boolean, saw?: unknown) => { ran++; if (!ok) failures++; (ok ? out : err)(`  ${ok ? 'ok' : 'FAIL'}: ${name}${ok || saw === undefined ? '' : ` ... ${JSON.stringify(saw)?.slice(0, 1500)}`}`) }
+const none = (name: string, bad: unknown[]) => check(name, bad.length === 0, [bad.length, ...bad.slice(0, 5)])
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
+const say = out
+for (const k of ['warn', 'info', 'debug'] as const) console[k] = () => {}
+const quiet = async <T,>(f: () => T | Promise<T>): Promise<T> => { const l = console.log, e = console.error; console.log = () => {}; console.error = () => {}; try { return await f() } finally { console.log = l; console.error = e } }
+
+process.on('exit', c => { if (c === 0 && !finished) { process.exitCode = 1; process.stderr.write('  FAIL: it stopped before the end (something was waited for that never came)\n') } })
+let finished = false
+void (async () => {
+  const L = (m: string) => import(join(ROOT, 'src/lib', `${m}.ts`)) as Promise<any>
+  const [live, store, sb, plans, seeded, edit, exec, swap, undo, inval, adapt, db, canon] = await Promise.all(['plan-live', 'mesocycle-persistence', 'supabase', 'exercise-plan', 'seeded-random', 'session-edit', 'pending-action-executor', 'screen-swap', 'screen-edit-undo', 'plan-invalidation', 'plan-adaptations', 'exercise-db', 'canonical'].map(L))
+  // ---- the store: its own rows, answers in any order it likes, and a refusal, a lost connection or an answer lost after it landed when asked.
+  type Mode = 'ok' | 'refuse' | 'lost' | 'landed-lost'
+  let rows = new Map<number, any>(), delay: () => number = () => 1, mode: (t: string) => Mode = () => 'ok', inFlight = 0, most = 0, saves: number[][] = []
+  const from = (table: string) => {
+    let op = 'select', body: any = null, gt: number | null = null
+    const run = async () => {
+      if (table === 'mesocycle_weeks' && op === 'upsert') { inFlight++; most = Math.max(most, inFlight) }
+      const how = table === 'mesocycle_weeks' && op === 'upsert' ? mode(table) : 'ok', all = [body].flat(), sent = structuredClone(all)
+      await wait(delay())
+      if (table !== 'mesocycle_weeks') return { data: op === 'insert' ? { id: `r${Math.random()}`, ...body } : [], error: null }
+      if (op === 'upsert') {
+        inFlight--
+        if (how === 'refuse') return { data: null, error: { code: '23514', message: 'refused' } }
+        if (how === 'lost') return { data: null, error: { message: 'Failed to fetch', code: '' } }
+        for (const r of sent) rows.set(r.week_number, { created_at: AT, ...rows.get(r.week_number), ...r })
+        saves.push(sent.map((r: any) => r.week_number))
+        return how === 'landed-lost' ? { data: null, error: { message: 'Failed to fetch', code: '' } } : { data: null, error: null }
+      }
+      if (op === 'delete') { for (const n of [...rows.keys()]) if (gt != null && n > gt) rows.delete(n); return { data: null, error: null } }
+      return { data: [...rows.values()].sort((a, b) => a.week_number - b.week_number).map(r => structuredClone(r)), error: null }
+    }
+    const q: any = new Proxy({}, { get: (_t, k: string) => (k === 'then' ? (ok: any, no: any) => run().then(ok, no) : k === 'abortSignal' ? undefined : (...a: any[]) => { if (['insert', 'upsert', 'update', 'delete'].includes(k)) { op = k; body = a[0] } if (k === 'gt') gt = a[1]; return q }) })
+    return q
+  }
+  sb.setSupabaseClient({ from, auth: { getSession: async () => ({ data: { session: null } }) } })
+  const profile: any = { id: 'p', age: 35, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'light', preferred_time: 'morning', start_preference: 'train', workout_split_preference: 'ai_recommendation', dietary_preferences: [], concurrent_activities: [], macro_calculation_mode: 'STANDARD_STATIC', coaching_persona: 'supportive', recovery_capacity: 'moderate', conditioning_preference: 'tolerate', created_at: AT, fitness_goal: 'hypertrophy', training_experience: 'intermediate', equipment_access: 'full_gym', training_style: 'hybrid', injuries: [], health_conditions: [], session_duration_preference: '45-60', training_days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((day, i) => ({ day, available: [0, 2, 4].includes(i) })) }
+  const PLAN: any[] = await quiet(() => { plans.setRandomSource(seeded.seededRngFromKey('queue')); try { return plans.generateMesocycle(structuredClone(profile), plans.generateExercisePlan(structuredClone(profile), []).plan, [], undefined, AT) } finally { plans.resetRandomSource() } })
+  const asStored = (plan: any[]) => plan.map(w => store.fromRow(structuredClone(store.toRow('p', w)))), print = (plan: any[]) => canon.canonical(asStored(plan)), storedPlan = () => [...rows.values()].sort((a, b) => a.week_number - b.week_number).map(r => store.fromRow(structuredClone(r)))
+  let screen: any[] = [], off = () => {}
+  const open = (id = 'p') => { off(); box.clear(); rows = new Map(PLAN.map(w => [w.week_number, { ...structuredClone(store.toRow('p', w)), created_at: AT }])); delay = () => 1; mode = () => 'ok'; most = 0; saves = []; live.forgetPlan(id); live.holdPlan(id, asStored(PLAN), true); off = live.onPlanInHand(id, (p: any[]) => { screen = p }) }
+  const dayIn = (plan: any[], w: number, d: string) => plan.find(x => x.week_number === w).days.find((x: any) => x.day === d)
+  const names = (plan: any[], w: number, d: string): string[] => dayIn(plan, w, d).exercises.map((e: any) => e.name)
+  const differ = () => { const [a, b, c] = [print(storedPlan()), print(live.planInHand('p', [])), print(screen)]; return a === b && b === c ? null : a !== b ? `storage is not the plan in hand: weeks ${storedPlan().filter((w, i) => canon.canonical(w) !== canon.canonical(asStored(live.planInHand('p', []))[i])).map(w => w.week_number)}` : 'the screen is not the plan in hand' }
+  const only = process.env.ONLY?.split(',').map(Number), section = (n: number) => !only || only.includes(n)
+
+  // Reopened after a close (section 5): another process, the same storage and phone.
+  if (process.argv[2] === 'reopen') {
+    const s = JSON.parse(readFileSync(process.argv[3], 'utf8'))
+    rows = new Map(s.rows); for (const [k, v] of s.box) box.set(k, v)
+    const got = await store.restoreMesocycle('p'); live.holdPlan('p', got.weeks); const pill = store.hasKeptPlanWeeks()
+    await store.sendKeptPlanWeeks('p')
+    writeFileSync(process.argv[3], JSON.stringify({ drawn: names(got.weeks, s.w, s.d), same: print(storedPlan()) === print(live.planInHand('p', [])), pill, left: store.hasKeptPlanWeeks() }))
+    finished = true
+    return
+  }
+
+  const W = 5, DAYS = PLAN[W - 1].days.filter((d: any) => d.exercises.length > 3).map((d: any) => d.day)
+  const removeRow = (plan: any[], day: string, i: number, scope = 'today') => edit.removeExerciseFromSession({ mesocycle: plan, profile, weekNumber: W, dayName: day, exIndex: i, scope }).mesocycle
+  const saveScreen = (plan: any[], next: any[], scope = 'today') => store.saveScopedEdit('p', next, W, scope, { keepOffline: true, from: plan })
+
+  if (section(1)) {
+    say('\n1. Thirty seeded runs of everything at once, 0 to 3 s an answer')
+    const bad: string[] = [], did: Record<string, number> = {}, late: string[] = []
+    let moved = 0, redone = 0, notLanded = 0
+    for (let seed = 1; seed <= Number(process.env.RUNS ?? 30); seed++) await quiet(async () => {
+      open()
+      const dice = seeded.seededRngFromKey(`run${seed}`), pick = <T,>(xs: T[]): T => xs[Math.floor(dice() * xs.length)], lat = seeded.seededRngFromKey(`lat${seed}`)
+      delay = () => lat() * 30
+      if (seed % 3 === 0) mode = () => (lat() < 0.25 ? pick<Mode>(['refuse', 'lost', 'landed-lost']) : 'ok')
+      const now = () => live.planInHand('p', []), jobs: Promise<unknown>[] = []
+      const said: { what: string; ok: () => boolean }[] = []
+      const track = (what: string, f: () => Promise<unknown>) => { did[what] = (did[what] ?? 0) + 1; jobs.push(f().catch(e => { if (e?.name === 'PlanMoved') { moved++; return } if (e?.code === '23514' || /fetch/.test(String(e?.message))) return; bad.push(`run ${seed} ${what}: ${String(e?.stack ?? e).slice(0, 300)}`) })) }
+      // Each change leaves something of its own that can be looked for at the end: a row nobody else touches, or a mark on the week.
+      const KEEP = `Kept ${seed}`
+      const act: Record<string, () => void> = {
+        add: () => { const plan = now(), d = pick(DAYS as string[]), name = pick(['Lateral Raises', 'Hammer Curls', 'Face Pulls']); if (names(plan, W, d).includes(name)) return; track('add', async () => { const r = edit.addExerciseToSession({ mesocycle: plan, profile, weekNumber: W, dayName: d, entry: db.getExerciseEntry(name), load: null, scope: 'today' }); if (r.changed) await saveScreen(plan, r.mesocycle) }) },
+        remove: () => { const plan = now(), d = pick(DAYS as string[]); if (names(plan, W, d).length < 4) return; track('remove', () => saveScreen(plan, removeRow(plan, d, names(plan, W, d).length - 1))) },
+        sets: () => { const plan = now(), d = pick(DAYS as string[]); track('sets', () => saveScreen(plan, plan.map((w: any) => (w.week_number !== W ? w : { ...w, days: w.days.map((x: any) => (x.day !== d ? x : { ...x, exercises: x.exercises.map((e: any, i: number) => (i === 1 ? { ...e, sets: 1 + Math.floor(dice() * 6), sets_by_person: true } : e)) })) })))) },
+        swap: () => { const plan = now(), d = pick(DAYS as string[]), i = 2 + Math.floor(dice() * 2), to = db.getExerciseEntry(pick(['Dumbbell Bench Press', 'Goblet Squats', 'Hammer Curls'])); if (!names(plan, W, d)[i] || names(plan, W, d).includes(to.name)) return; track('swap', () => swap.swapOnScreen({ profile, mesocycle: plan, weekNumber: W, dayName: d, exIndex: i, newExercise: to, scope: pick(['today', 'permanent']), planCreatedAt: AT, show: () => {} })) },
+        shorten: () => { const plan = now(); track('shorten (coach)', () => live.onLatestPlan('p', plan, (p: any[]) => exec.executeSessionShorten(profile, p, { weekNumber: W, dayName: pick(DAYS as string[]), minutes: 30 }))) },
+        ban: () => { const plan = now(), name = names(plan, W, pick(DAYS as string[]))[3]; if (name) track('ban (coach)', () => exec.executeExerciseBan(profile, plan, { exerciseName: name, sessionsAffected: 1 }, [], AT)) },
+        undo: () => { const plan = now(), d = pick(DAYS as string[]); if (names(plan, W, d).length < 4) return; track('undo', async () => { const next = removeRow(plan, d, names(plan, W, d).length - 1); await saveScreen(plan, next); const rec = undo.recordScreenEdit(plan, next, W, 'today', 'x', Date.now()), after = now(); await undo.undoScreenEdit(rec, after, Date.now(), undo.saveWeeksFor('p', after)) }) },
+        quick: () => { const d = pick(DAYS as string[]); for (let k = 0; k < 2; k++) { const plan = now(); if (names(plan, W, d).length < 4) return; track('two quick edits', () => saveScreen(plan, removeRow(plan, d, names(plan, W, d).length - 1))) } },
+        rebuild: () => { const plan = now(); track('rebuild', () => live.onLatestPlan('p', plan, async (p: any[]) => { const r = await inval.rebuildFromCurrentWeek(profile, [], p, 9, adapt.untrainedPlanContext({ planCreatedAt: AT, today: '2026-11-02', moves: [] }), { seedKey: `s${seed}` }); if (r.ok) await store.saveMesocycle('p', r.mesocycle, AT, p) })) },
+        note: () => { const mark = `his ${seed} ${jobs.length};`, w = pick([W, W + 1]); let saved = false; track('note (coach)', async () => { said.push({ what: `${mark} saved ${saved}`, ok: () => (storedPlan().find(x => x.week_number === w).coach_note ?? '').includes(mark) === saved }); await live.onLatestPlan('p', now(), async (p: any[]) => { const x = p.find((y: any) => y.week_number === w); await wait(delay()); await store.saveMesocycleWeek('p', { ...x, coach_note: `${x.coach_note ?? ''}|${mark}` }, p) }); saved = true }) },
+        app: () => { const mark = `${KEEP} ${Object.keys(did).length} ${jobs.length}`, w = pick([W, W, W + 1, 9]); let tries = 0; track('the app\'s own', async () => { const r = await live.writeForApp('p', now(), async (p: any[]) => { tries++; await wait(10 + delay()); return { next: p.map((x: any) => (x.week_number !== w ? x : { ...x, coach_note: `${x.coach_note ?? ''}|${mark}`, days: x.days.map((d: any) => ({ ...d, exercises: d.exercises.map((e: any) => (e.suggested_load_kg ? { ...e, suggested_load_kg: e.suggested_load_kg + 1 } : e)) })) })), value: 1 } }); if (tries > 1) redone++; if (!r.landed) notLanded++; said.push({ what: `${mark} landed ${r.landed}`, ok: () => (storedPlan().find(x => x.week_number === w).coach_note ?? '').includes(mark) === r.landed || w >= 9 }) }) },
+      }
+      const order = [...Object.keys(act), 'app', 'app', 'note', 'note']
+      for (let k = 0; k < 9; k++) { act[pick(order)](); await wait(dice() * 25) }
+      await Promise.all(jobs); await live.planSettled('p'); mode = () => 'ok'; await store.sendKeptPlanWeeks('p'); await live.planSettled('p')
+      const d = differ(); if (d) bad.push(`run ${seed}: ${d}`)
+      if (most > 1) late.push(`run ${seed}: ${most} saves at once`)
+      for (const s of said) if (!s.ok()) bad.push(`run ${seed}: ${s.what}, and storage says otherwise`)
+    })
+    say(`      ${JSON.stringify(did)}; app writes worked out again ${redone}, not landed ${notLanded}; his refused before anything was touched ${moved}`)
+    none('1a. storage, the plan in hand and the screen end the same; what said it saved or landed is there, and what did not is not', bad)
+    none('1b. never two saves on their way at once', late)
+    check('1c. ...and the runs reach every kind of change, and app writes that had to be worked out again', Object.keys(did).length >= 9 && redone > 5, [did, redone])
+  }
+
+  if (section(2)) {
+    say('\n2. His edit against the app\'s own write, at every moment of it')
+    const lost: string[] = [], half: string[] = []
+    let landed = 0
+    for (const at of [0, 5, 15, 30, 50]) for (const what of ['remove', 'swap', 'add']) await quiet(async () => {
+      open(); delay = () => 20
+      const d = DAYS[0], gone = names(PLAN, W, d).at(-1)!, before = live.planInHand('p', [])
+      const app = live.writeForApp('p', before, async (p: any[]) => { await wait(20); return { next: p.map((x: any) => (x.week_number !== W && x.week_number !== W + 1 ? x : { ...x, coach_note: 'app', days: x.days.map((y: any) => ({ ...y, exercises: y.exercises.map((e: any) => ({ ...e, rest: '77 seconds' })) })) })), value: 1 } })
+      await wait(at)
+      const plan = live.planInHand('p', [])
+      const his = what === 'remove' ? saveScreen(plan, removeRow(plan, d, names(plan, W, d).length - 1)) : what === 'add' ? saveScreen(plan, edit.addExerciseToSession({ mesocycle: plan, profile, weekNumber: W, dayName: d, entry: db.getExerciseEntry('Hammer Curls'), load: null, scope: 'today' }).mesocycle)
+        : swap.swapOnScreen({ profile, mesocycle: plan, weekNumber: W, dayName: d, exIndex: names(plan, W, d).length - 1, newExercise: db.getExerciseEntry('Hammer Curls'), scope: 'today', planCreatedAt: AT, show: () => {} })
+      await his; const r = await app; await live.planSettled('p')
+      const now = names(storedPlan(), W, d), s = storedPlan()
+      if ((what !== 'add' && now.includes(gone)) || (what !== 'remove' && !now.includes('Hammer Curls')) || differ()) lost.push(`${what} at ${at}: ${now} ${differ()}`)
+      if (r.landed) landed++
+      const marked = [W, W + 1].map(n => s.find(x => x.week_number === n).coach_note === 'app')
+      if (marked.some(m => m !== r.landed)) half.push(`${what} at ${at}: landed ${r.landed}, weeks ${marked}`)
+    })
+    none('2a. his change is in storage and on the screen, whenever he made it', lost)
+    none('2b. the app\'s write is there whole when it says so, and not at all when it does not', half)
+    check('2c. ...and it did land, worked out again on his plan', landed === 15, landed)
+    await quiet(async () => {
+      open(); delay = () => 15
+      const order: string[] = [], d = DAYS[0], app = (n: number) => live.writeForApp('p', live.planInHand('p', []), async (p: any[]) => ({ next: p.map((x: any) => (x.week_number === n ? { ...x, coach_note: 'app' } : x)), value: 1 })).then(() => order.push(`app ${n}`))
+      const all = [app(9), app(10), app(11)]; await wait(3); const p = live.planInHand('p', []); all.push(saveScreen(p, removeRow(p, d, 3)).then(() => order.push('his')))
+      await Promise.all(all)
+      order.join() === 'app 9,his,app 10,app 11' ? check('2d. his goes ahead of the app\'s that are waiting', true) : check('2d. his goes ahead of the app\'s that are waiting', false, order)
+    })
+    await quiet(async () => {
+      open(); let tries = 0
+      const r = await live.writeForApp('p', live.planInHand('p', []), async (p: any[]) => { tries++; const q = live.planInHand('p', []); await saveScreen(q, q.map((x: any) => (x.week_number === W ? { ...x, coach_note: `his ${tries}` } : x))); return { next: p.map((x: any) => (x.week_number === W ? { ...x, coach_note: 'app' } : x)), value: 1 } })
+      check('2e. worked out three times at most, and then nothing of it is written', !r.landed && tries === 3 && storedPlan()[W - 1].coach_note === 'his 3' && !differ(), [r.landed, tries, storedPlan()[W - 1].coach_note])
+    })
+  }
+
+  if (section(3)) {
+    say('\n3. A save that fails')
+    const d = DAYS[0]
+    await quiet(async () => {
+      for (const how of ['refuse', 'lost', 'landed-lost'] as Mode[]) {
+        open(); mode = () => how; const plan = live.planInHand('p', []); let kept: any = null
+        const next = removeRow(plan, d, 3), said = await store.saveScopedEdit('p', next, W, 'today', { from: plan }).then(() => 'saved', () => 'not saved'); mode = () => 'ok'; await live.planSettled('p')
+        check(`3a. ${how}: it says it did not save, and storage, phone and screen are all as before`, said === 'not saved' && print(storedPlan()) === print(PLAN) && !differ(), [said, differ()])
+        open(); mode = () => how; const p2 = live.planInHand('p', []); kept = await saveScreen(p2, removeRow(p2, d, 3)).catch(() => 'not saved')
+        const held = live.planInHand('p', []); mode = () => 'ok'
+        if (how === 'refuse') check('3b. refused on the Exercise screen: put back, nothing waiting', kept === 'not saved' && !store.hasKeptPlanWeeks() && !differ(), [kept, differ()])
+        else { const pill = store.hasKeptPlanWeeks(); await store.sendKeptPlanWeeks('p'); check(`3b. ${how} on the Exercise screen: kept, said to be waiting, and sent later`, kept === 'kept' && pill && !store.hasKeptPlanWeeks() && names(held, W, d).length === names(PLAN, W, d).length - 1 && !differ(), [kept, pill, differ()]) }
+      }
+    })
+    await quiet(async () => {
+      open(); delay = () => 20; let n = 0; mode = () => (n++ === 0 ? 'refuse' : 'ok')
+      const a = live.planInHand('p', []), one = store.saveScopedEdit('p', removeRow(a, d, names(a, W, d).length - 1), W, 'today', { from: a }).then(() => 'saved', () => 'not saved')
+      await wait(5); const b = live.planInHand('p', []), two = store.saveScopedEdit('p', removeRow(b, d, names(b, W, d).length - 1), W, 'today', { from: b }).then(() => 'saved', () => 'not saved')
+      const said = [await one, await two]; await live.planSettled('p')
+      check('3c. two quick edits of one day and the first save fails: the second takes both, and both say saved', said.join() === 'saved,saved' && names(storedPlan(), W, d).length === names(PLAN, W, d).length - 2 && !differ(), [said, names(storedPlan(), W, d), differ()])
+      open(); mode = () => 'refuse'; const r = await live.writeForApp('p', live.planInHand('p', []), async (p: any[]) => ({ next: p.map((x: any) => ({ ...x, coach_note: 'app' })), value: 1 })); mode = () => 'ok'
+      check('3d. the app\'s own write that fails has not landed, and nothing shows', !r.landed && !!r.error && print(storedPlan()) === print(PLAN) && !differ())
+      open(); const all = live.planInHand('p', []); await store.saveMesocycle('p', all.map((x: any) => ({ ...x, coach_note: 'x' })), AT, all)
+      check('3e. a change of every week is one request', saves.length === 1 && saves[0].length === 16, saves)
+    })
+  }
+
+  if (section(4)) {
+    say('\n4. A plan read or replaced while something is on its way')
+    const d = DAYS[0]
+    await quiet(async () => {
+      open(); delay = () => 25
+      const read = store.restoreMesocycle('p'); await wait(5); const p = live.planInHand('p', []), his = saveScreen(p, removeRow(p, d, 3)); const got = await read
+      check('4a. a read that began before his edit landed has it', names(got.weeks, W, d).length === names(PLAN, W, d).length - 1)
+      live.holdPlan('p', got.weeks); await his; await live.planSettled('p'); check('4b. ...and nothing is lost by drawing it', !differ(), differ())
+      open(); delay = () => 10; let asked = 0
+      const app = live.writeForApp('p', live.planInHand('p', []), async (x: any[]) => { asked++; await wait(30); return { next: x.map((w: any) => ({ ...w, coach_note: 'for the old plan' })), value: 1 } })
+      const fresh = PLAN.map(w => ({ ...w, coach_note: 'new plan' })); await store.saveMesocycle('p', fresh, '2026-12-01T00:00:00.000Z'); const r = await app
+      check('4c. a new plan takes the old one\'s place: nothing worked out for the old one is written into it', storedPlan().every(w => w.coach_note !== 'for the old plan') || (r.landed && asked > 1), [r.landed, asked])
+      const both = await exec.executeSessionShorten(profile, structuredClone(PLAN), { weekNumber: W, dayName: d, minutes: 30 }); check('4d. a plan nobody holds is still saved as given', both.receipt.failed.length === 0)
+    })
+  }
+
+  if (section(5)) {
+    say('\n5. The app closed while a save is on its way')
+    const dir = mkdtempSync(join(tmpdir(), 'plan-queue-')), bad: string[] = []
+    const d = DAYS[0], file = join(dir, 's.json')
+    for (const landed of [false, true]) {
+      await quiet(async () => {
+        open(); delay = () => 1; mode = () => (landed ? 'landed-lost' : 'lost'); const p = live.planInHand('p', [])
+        delay = () => 60; const his = saveScreen(p, removeRow(p, d, 3)); if (landed) await wait(70); else await wait(10)
+        writeFileSync(file, JSON.stringify({ rows: [...rows], box: [...box], w: W, d })); await his.catch(() => {})
+      })
+      const out = spawnSync(process.execPath, [...process.execArgv, process.argv[1], 'reopen', file], { encoding: 'utf8' })
+      const s = JSON.parse(readFileSync(file, 'utf8'))
+      if (s.drawn?.length !== names(PLAN, W, d).length - 1 || !s.same || !s.pill || s.left) bad.push(`landed ${landed}: ${JSON.stringify(s).slice(0, 200)} ${out.stderr.slice(-300)}`)
+    }
+    rmSync(dir, { recursive: true, force: true })
+    none('5a. his edit is there when he opens it again, landed or not, and it is sent', bad)
+  }
+
+  if (section(6)) {
+    say('\n6. No other road to the plan (source)')
+    const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/[^\n]*/g, '$1')
+    const files = (dir: string): string[] => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap(e => (e.isDirectory() ? files(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []))
+    const all = files('src').map(f => [f, strip(readFileSync(join(ROOT, f), 'utf8'))] as const)
+    none('6a. one file writes the plan\'s table, and only from the queue', all.filter(([f, s]) => /from\(\s*['"]mesocycle_weeks['"]\s*\)/.test(s) && f !== 'src/lib/mesocycle-persistence.ts').map(([f]) => f))
+    const store6 = all.find(([f]) => f === 'src/lib/mesocycle-persistence.ts')![1], sender = store6.slice(store6.indexOf('async function sendToStore'), store6.indexOf('connectPlanStore({'))
+    check('6b. ...its one upsert is the queue\'s send', (store6.match(/\.upsert\(/g) ?? []).length === 1 && /\.upsert\(/.test(sender) && (store6.match(/sendToStore/g) ?? []).length === 2)
+    // Every save says what it was worked out from. Without: a plan that is new, or an Undo of whole weeks already checked against the plan as it is.
+    const bare: string[] = [], CALL = /\b(saveMesocycle|saveMesocycleWeek|saveScopedEdit|saveWeeks)\(/g
+    for (const [f, s] of all) if (!/mesocycle-persistence|plan-live/.test(f)) for (const m of s.matchAll(CALL)) {
+      let i = m.index! + m[0].length, depth = 1; const args: string[] = ['']
+      for (; depth > 0; i++) { const c = s[i]; if ('([{'.includes(c)) depth++; if (')]}'.includes(c)) depth--; if (depth === 1 && c === ',') args.push(''); else if (depth > 0) args[args.length - 1] += c }
+      const says = m[1] === 'saveMesocycle' ? args.length >= 4 : m[1] === 'saveScopedEdit' ? /\bfrom\b/.test(args.at(-1)!) : args.length >= 3
+      if (!says) bare.push(`${f}: ${m[1]}(${args.join(',').trim().slice(0, 80)})`)
+    }
+    const NEW = [/App\.tsx: saveMesocycle\(data\.id, mesocycleData/, /App\.tsx: saveMesocycle\(profile\.id, weeks, bornAt/, /pending-action-executor\.ts: saveMesocycleWeek\(profileId, week\)/, /pending-action-executor\.ts: saveWeeks\(profileId, preImage\.filter/]
+    none('6c. every edit says which plan it was worked out from', bare.filter(b => !NEW.some(r => r.test(b))))
+    const app = all.find(([f]) => f === 'src/App.tsx')![1]
+    check('6d. App draws the plan in hand, and says which it is when it reads one', /return onPlanInHand\(id, setMesocycle\)/.test(app) && /holdPlan\(savedProfile\.id, restoredMesocycle\)/.test(app) && !/setMesocycle\(prev/.test(app))
+    none('6e. the app\'s own checks write as the app', ['block-review', 'block-consistency', 'ceiling-reconcile', 'calibration-anchor', 'reforecast', 'plan-adaptations-store'].filter(f => !/writeForApp\(/.test(all.find(([x]) => x === `src/lib/${f}.ts`)![1])))
+  }
+
+  say(`\n${ran} checks ran, ${failures} failed`)
+  finished = true
+  if (failures > 0) process.exit(1)
+  process.exit(0)
+})()

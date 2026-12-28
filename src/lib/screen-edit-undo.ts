@@ -22,6 +22,7 @@ import { useSyncExternalStore } from 'react'
 import type { MesocycleWeek } from './types'
 import { fingerprintWeeks, undoStillFits } from './offer-still-holds'
 import { saveWeeks, weeksTouchedByScope } from './mesocycle-persistence'
+import { takeBack } from './plan-live'
 import { RECEIPTS, RECEIPTS_UNDONE } from './coach-voice'
 
 /** The coach's Undo window (isWithinUndoWindow), so the two surfaces keep one promise. */
@@ -36,6 +37,8 @@ export interface ScreenEditRecord {
   note?: string
   /** The plan as it was before the change. */
   before: MesocycleWeek[]
+  /** The weeks it wrote, as it left them. */
+  left: MesocycleWeek[]
   /** The week numbers the change wrote. */
   weeks: number[]
   /** Those weeks' fingerprints as the change left them. */
@@ -74,7 +77,7 @@ export function recordScreenEdit(
   const written = weeksTouchedByScope(after, weekNumber, scope)
   const weeks = written.map(w => w.week_number)
   const prints = fingerprintWeeks(written)
-  return { text, before, weeks, after: prints, at: now, id: ++seq, ...(note ? { note } : {}) }
+  return { text, before, left: written, weeks, after: prints, at: now, id: ++seq, ...(note ? { note } : {}) }
 }
 
 /** What a whole-day change on the Exercise screen keeps so the day can be put back ("I'm short of time", "a different session"). */
@@ -129,15 +132,16 @@ export async function undoScreenEdit(
   if (now - record.at > SCREEN_UNDO_WINDOW_MS) return { ok: false, refusal: RECEIPTS_UNDONE.tooLate, keep: false }
   if (loggedSince) return { ok: false, refusal: RECEIPTS_UNDONE.loggedSince, keep: false }
   if (!undoStillFits(record.after, live, record.weeks)) return { ok: false, refusal: RECEIPTS_UNDONE.changedSince, keep: true }
-  const back = record.before.filter(w => record.weeks.includes(w.week_number))
-  if (back.length !== record.weeks.length) return { ok: false, refusal: RECEIPTS_UNDONE.cannot, keep: false }
+  // (What the change did, taken back: a note the app has put on the week since stays.)
+  const back = takeBack(live, record.before.filter(w => record.weeks.includes(w.week_number)), record.left)
+    .filter(w => record.weeks.includes(w.week_number)).map(w => ({ ...w, days: record.before.find(b => b.week_number === w.week_number)?.days ?? w.days }))
+  if (!record.weeks.every(n => record.before.some(w => w.week_number === n))) return { ok: false, refusal: RECEIPTS_UNDONE.cannot, keep: false }
   // BOTH OR NEITHER (QA round 2, 8 Nov 2026): a "Whole block" put-back writes several weeks, all of them in one save.
   try { await save(back) } catch (err) {
     console.error('[screen-edit-undo] put-back failed', err)
     return { ok: false, refusal: RECEIPTS_UNDONE.failed, keep: true }
   }
-  const restored = new Map(back.map(w => [w.week_number, w]))
-  return { ok: true, mesocycle: live.map(w => restored.get(w.week_number) ?? w) }
+  return { ok: true, mesocycle: live.map(w => back.find(b => b.week_number === w.week_number) ?? w) }
 }
 
 /** The app's saver, bound to a person and the plan on screen. An Undo is a screen edit too: with no signal it is kept on the phone and sent later. */
