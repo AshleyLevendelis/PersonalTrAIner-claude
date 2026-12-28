@@ -860,12 +860,15 @@ void (async () => {
     check('25a. a card reads the log no more than five times more, however many times he has been away', counts['9,10'] > 5 && counts['12,13'] > 5 && ['6,10', '2,6,10'].every(k => counts[k] <= counts['9,10'] + 5) && ['2,6,10,13', '1,4,7,10,13'].every(k => counts[k] <= counts['12,13'] + 5), counts)
 
     // The return, missed; and done as asked beside it, so the check binds.
-    const returned = async (short: number) => { const asked = await show(five, 9, 'Monday'); const log = [...five, ...asked.flatMap((e: any) => Array.from({ length: e.sets }, (_, k) => set(dateOf(9, 'Monday'), e, k, e.suggested_load_kg ?? 0, Math.max(1, short > 0 ? reps(e)![0] - short : reps(e)![1]), short > 0 ? { rpe: 10 } : {})))]; return { asked, next: await show(log, 10, 'Monday') } }
+    const returned = async (short: number) => { const asked = await show(five, 9, 'Monday'); const log = [...five, ...asked.flatMap((e: any) => Array.from({ length: e.sets }, (_, k) => set(dateOf(9, 'Monday'), e, k, e.suggested_load_kg ?? 0, Math.max(1, short > 0 ? reps(e)![0] - short : reps(e)![1]), short > 0 ? { rpe: 10 } : {})))]; return { asked, log, next: await show(log, 10, 'Monday') } }
     const over: string[] = [], raised: string[] = []
     for (const short of [1, 3]) { const r = await returned(short); for (const e of r.next) { const a = r.asked.find((x: any) => x.name === e.name); if (a?.suggested_load_kg && e.suggested_load_kg > a.suggested_load_kg + 0.01) over.push(`${short} short ${e.name} ${a.suggested_load_kg} to ${e.suggested_load_kg}`) } }
+    const stood = async (log: any[], before: string) => { now = Date.parse(`${before}T12:00:00Z`); const found = await quiet(() => card.backsInLog([...m], AT, p, 'p', readsOf(log))); now = Date.parse(AT); return { found, log: eased.readAsOrdinary(m, AT, before, p, found).log } }
+    const heavier: string[] = [], asLifted: string[] = []
+    for (const short of [0, 1]) { const { log } = await returned(short), read = await stood(log, dateOf(10, 'Monday')); for (const x of log.filter((y: any) => y.date === dateOf(9, 'Monday') && y.set_number === 1 && y.weight_kg > 0)) { const [y] = read.log(x.exercise_id, [x]); if (y.weight_kg > x.weight_kg) (short ? asLifted : heavier).push(`${x.exercise_name} ${x.weight_kg} as ${y.weight_kg}`) } }
     { const r = await returned(0); for (const e of r.next) { const a = r.asked.find((x: any) => x.name === e.name); if (a?.suggested_load_kg && e.suggested_load_kg > a.suggested_load_kg + 0.01) raised.push(e.name) } }
     none('25b. short of what was asked on the first day back, nothing is asked for at more than he lifted', over)
-    check(`25c. ...and done as asked, it is read as the set it stood for (${raised.join(', ')})`, raised.length > 0)
+    check(`25c. ...and done as asked, it is read as the heavier set it stood for (${heavier.join(', ')}); short of it, never`, raised.length > 0 && heavier.length > 0 && asLifted.length === 0, [raised, heavier, asLifted])
 
     const last = dateOf(5, 'Monday'), gap = async (n: number) => (await backs([...five, ...session(9, 'Monday', plus(last, n))])).includes(plus(last, n))
     check('25d. twenty days away is not one, twenty-one and twenty-two are', !(await gap(20)) && await gap(21) && await gap(22), [await gap(20), await gap(21), await gap(22)])
@@ -879,10 +882,10 @@ void (async () => {
     check('25g. a session of the weeks between, logged late, takes the return away; one logged late from before the break does not', !(await backs([...five, ...returnLog, ...session(7, 'Monday', dateOf(7, 'Monday'))])).includes(ret) && (await backs([...five.filter(x => x.date !== dateOf(4, 'Friday')), ...returnLog, ...session(4, 'Friday')])).includes(ret))
     const wrong = await quiet(() => back.trainedBacks(m, AT, p, [...five, ...session(9, 'Monday', plus(ret, 1))], async () => null))
     check('25h. logged on the wrong day, it is still the session it was, on the day it says', wrong.length === 1 && wrong[0].date === plus(ret, 1) && wrong[0].day.day === 'Monday', wrong.map((b: any) => [b.date, b.day.day]))
-    // A new plan begun inside the gap: his first session of it is in its testing week, and a test is read as it stands.
-    const fresh = [set('2026-08-05', { name: 'Barbell Bench Press' }, 0, 80, 8), ...session(1, 'Monday')], found = await quiet(() => back.trainedBacks(m, AT, p, fresh, async () => null)), plain = eased.readAsOrdinary(m, AT, dateOf(2, 'Monday'), p, found)
-    const main = lifts(1, 'Monday').find((e: any) => e.suggested_load_kg), rowsIn = fresh.filter((x: any) => x.exercise_id === idOf(main.name) && x.date === dateOf(1, 'Monday'))
-    check('25i. a new plan begun inside the gap: its testing week is read as he lifted it', m[0].isCalibrationWeek === true && rowsIn.length > 0 && JSON.stringify(plain.log(idOf(main.name), rowsIn)) === JSON.stringify(rowsIn))
+    // A new plan begun inside the gap: his first session of it is in its testing week, and a test is read as it stands ("easy" is its answer, where on a first day back it is the point).
+    const fresh = [set('2026-08-05', { name: 'Barbell Bench Press' }, 0, 80, 8), ...session(1, 'Monday').map(x => ({ ...x, rpe: 5 }))], { found, log: readFresh } = await stood(fresh, dateOf(2, 'Monday'))
+    const rowsIn = fresh.filter((x: any) => x.date === dateOf(1, 'Monday')), moved = [...new Set(rowsIn.map((x: any) => x.exercise_id))].filter(id => { const mine = rowsIn.filter((x: any) => x.exercise_id === id); return JSON.stringify(readFresh(id as string, mine)) !== JSON.stringify(mine) })
+    check('25i. a new plan begun inside the gap: its testing week is read as he lifted it', m[0].isCalibrationWeek === true && found.length === 1 && rowsIn.length > 5 && moved.length === 0, [found.length, rowsIn.length, moved])
 
     // The climb rule never takes a lift he has logged down, whatever rebuilds the plan.
     const old = person('1010100', { id: 'old', age: 78, weight_kg: 74, training_experience: 'intermediate' }), drawn = await build(old, 'climb')
