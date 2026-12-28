@@ -20,7 +20,8 @@ import { getActiveSessionRecord } from './active-session-store'
 import { getActiveAdaptationsChecked, type PlanAdaptationRow } from './plan-adaptations-store'
 import { buildDayGuard, buildBanGuard, type DayGuard } from './plan-guard'
 import { addDays, type SessionMove } from './session-move'
-import { baseWeeksFrom, provenFrom, provenKgFrom, knownTrainingHistory, noteTrainingHistory, BASE_LOOKBACK_WEEKS, PROVEN_REPS, type TrainingHistory } from './training-base'
+import { isCircuitSet, type SetRowLike } from './circuit-sets'
+import { baseWeeksFrom, provenFrom, provenKgFrom, loggedMaxFrom, knownTrainingHistory, noteTrainingHistory, BASE_LOOKBACK_WEEKS, PROVEN_REPS, type TrainingHistory } from './training-base'
 import { GIVES_WAY_MOVES, HELD_BACK_MOVES } from './first-block'
 import { weightReadLifts, withVersions } from './repriced-lifts'
 import { ensureNearCopies } from './near-copies-loader'
@@ -170,7 +171,7 @@ export async function readTrainingHistory(profileId: string, today = getLocalDat
     // (The near-copies' names come with their table, so it is loaded before they are asked for.)
     await ensureNearCopies()
     const [sets, cardio, done, heavy] = await Promise.all([
-      supabase.from('exercise_set_logs').select('completed_at').eq('user_id', profileId).gte('completed_at', from),
+      supabase.from('exercise_set_logs').select('*').eq('user_id', profileId).gte('completed_at', from).order('completed_at', { ascending: false }).limit(1000),
       supabase.from('cardio_logs').select('date').eq('user_id', profileId).gte('date', from),
       supabase.from('exercise_set_logs').select('exercise_name, completed_at, client_id').eq('user_id', profileId).in('exercise_name', [...new Set([...HELD_BACK_MOVES, ...withVersions(GIVES_WAY_MOVES)])]).gte('reps_completed', PROVEN_REPS).order('completed_at', { ascending: false }).limit(1000),
       // (select('*'): a column a database does not have yet, named, would refuse the whole read.)
@@ -183,6 +184,7 @@ export async function readTrainingHistory(profileId: string, today = getLocalDat
         ...((cardio.data ?? []) as { date: string }[]).map(r => r.date),
       ], today),
       provenMoves: provenFrom(((done.data ?? []) as { exercise_name: string; completed_at: string; client_id?: string | null }[]).map(r => ({ name: r.exercise_name, clientId: r.client_id, day: getLocalDateString(new Date(r.completed_at)) }))),
+      loggedMaxKg: loggedMaxFrom(((sets.data ?? []) as (Parameters<typeof loggedMaxFrom>[0][number] & SetRowLike)[]).filter(s => !isCircuitSet(s, profileId))),
       provenKg: provenKgFrom((heavy.data ?? []) as Parameters<typeof provenKgFrom>[0]),
     }
     noteTrainingHistory(profileId, h)

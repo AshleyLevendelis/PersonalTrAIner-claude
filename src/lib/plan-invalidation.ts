@@ -32,7 +32,7 @@ import { getDurationBudgetSeconds } from './session-duration'
 import { isRunningGoal, runningGoalLabel } from './running'
 import { withTrainingBase } from './training-base'
 import { getFlaggedJoints } from './exercise-plan'
-import { isPregnant } from './health-conditions'
+import { hasHealthCondition, isPregnant } from './health-conditions'
 import { DUE_DATE_REBUILD_WORDS } from './due-date-words'
 
 /**
@@ -623,6 +623,12 @@ export async function rebuildFromCurrentWeek(
     } else if (!opts.mayRaise) {
       const { noRiseOnRebuild } = await import('./no-rise-on-rebuild')
       rebuilt = noRiseOnRebuild(mesocycle, fresh, { liveWeek: currentWeek, acrossReps: true })
+    }
+    if (hasHealthCondition(profile)) {
+      const { priceLoggedWithHealthTick } = await import('./health-logged-price')
+      const { profileForWeeks } = await import('./keep-his-lifts')
+      const ahead = new Set(forward)
+      rebuilt = priceLoggedWithHealthTick(mesocycle, rebuilt, profileForWeeks(profile, context, fresh, context.calendar.planCreatedAt, context.calendar.today), (n, day) => ahead.has(n) && !context.isProtected?.(n, day))
     }
     // HIS FORMATS AND JUMP BLOCKS INSIDE HIS HARD STOPS (P3b, the lead's review item 2): a kept day or lift can carry one the
     // fresh weeks would not hold. Every rebuilt week, with any temporary ease-off laid over the profile, trained days left.

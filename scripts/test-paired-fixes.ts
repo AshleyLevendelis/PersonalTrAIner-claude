@@ -590,6 +590,41 @@ void (async () => {
     check('11b. ...and every road was walked', ['a removal', 'a swap', 'a session rebuilt', 'a ban'].every(r => (tries[r] ?? 0) > 20), tries)
   }
 
+  if (run(12)) {
+    console.log('\n=== 12. With a health tick a rebuild prices what he has logged from his own sets ===')
+    const base = await import(join(ROOT, 'src/lib/training-base.ts'))
+    const bp: any = { ...person('1010100', { age: 48, weight_kg: 88 }), id: 'hl1', health_conditions: ['high_blood_pressure'], training_experience: 'intermediate' }
+    const m = await build(bp, 'hl')
+    const isLift = (e: any) => /^tier_1/.test(e.tier) && e.suggested_load_kg >= 30
+    const first = m[5].days.flatMap((d: any) => d.exercises).find((e: any) => isLift(e))
+    const top = (r: string) => Number(/(\d+)\s*$/.exec(r)![1])
+    const est = first.suggested_load_kg
+    // He lifts a good deal more than the careful estimate, by his own log; one lift he never logged has only the plan's word.
+    const saved = m.map((w: any) => w.is_deload || w.isCalibrationWeek ? w : { ...w, days: w.days.map((d: any) => ({ ...d, exercises: d.exercises.map((e: any) => e.name === first.name ? { ...e, suggested_load_kg: est * 1.6, load_from_log: true, per_set_load: undefined } : e) })) })
+    const go = async (logs: Record<string, number>, q = { ...bp, session_duration_preference: '45-60' }, given = saved) => {
+      base.noteTrainingHistory(bp.id, { baseWeeks: 6, provenMoves: [], loggedMaxKg: logs })
+      now = Date.parse(`${today(5)}T12:00:00Z`)
+      const r = await quiet(() => rebuild.rebuildFromCurrentWeek(q, [], structuredClone(given), 5, context(5), { seedKey: 'hl', ...rebuild.rebuildKeepFor(q, rebuild.detectPlanInvalidation(bp, q)) }))
+      now = Date.parse(AT)
+      if (!r.ok) throw new Error(r.error)
+      return r.mesocycle.filter((w: any) => w.week_number >= 5 && !w.is_deload && !w.isCalibrationWeek).flatMap((w: any) => w.days.flatMap((d: any) => d.exercises.filter((e: any) => e.name === first.name).map((e: any) => ({ w: w.week_number, reps: e.reps, kg: e.suggested_load_kg, own: !!e.load_from_log }))))
+    }
+    const max = est * 2.1
+    const got = await go({ [first.name]: max }), none1 = await go({}, undefined, m), low = await go({ [first.name]: est * 1.1 })
+    const allows = (r: any, x: number) => x / (1 + (top(r.reps) + 4) / 30)
+    console.log(`      ${first.name}: untested ${est} kg; his plan had moved to ${(est * 1.6).toFixed(1)}; logged max ${max.toFixed(0)}: now ${got.map((r: any) => `w${r.w} ${r.reps} ${r.kg}`).slice(0, 4).join(', ')}`)
+    check('12a. the lift is on the rebuilt weeks', got.length > 3 && none1.length > 3, { got: got.length, none: none1.length })
+    none('12b. never over what his logged max allows with four left', got.filter((r: any) => r.kg > allows(r, max) + 0.01).map((r: any) => JSON.stringify(r)))
+    check('12c. ...and never the untested estimate: his sets are read', got.every((r: any) => r.own) && got.some((r: any) => r.kg > est * 1.15), got.slice(0, 4))
+    none('12d. a log that supports less than the plan had moved to brings it down', low.filter((r: any) => r.kg > allows(r, est * 1.1) + 0.01).map((r: any) => JSON.stringify(r)))
+    check('12e. with nothing logged the careful estimate stands', none1.every((r: any) => !r.own && r.kg <= est * 1.15), none1.slice(0, 4))
+    const preg = await go({ [first.name]: max }, { ...bp, health_conditions: ['high_blood_pressure', 'pregnancy'], session_duration_preference: '45-60', gender: 'female' })
+    check('12f. pregnant, no logged weight is written in', preg.every((r: any) => r.kg <= est * 1.15), preg.slice(0, 4))
+    const read = base.loggedMaxFrom([{ exercise_name: 'A', weight_kg: 100, reps_completed: 10 }, { exercise_name: 'A', weight_kg: 200, reps_completed: 10, is_warmup: true }, { exercise_name: 'A', weight_kg: 200, reps_completed: 10, drop_index: 1 }, { exercise_name: 'A', weight_kg: 300, reps_completed: 1 }])
+    check('12g. his max is read from working sets only', Math.abs(read.A - 133.33) < 0.1, read)
+    check('12h. the rebuild reads it from the log, circuits left out', /loggedMaxKg: loggedMaxFrom\([^\n]*!isCircuitSet\(/.test(readFileSync(join(ROOT, 'src/lib/plan-edit-context.ts'), 'utf8')))
+  }
+
   console.log(`\n${ran} checks ran, ${failures} failed`)
   if (failures > 0) process.exit(1)
 })()
