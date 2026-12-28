@@ -54,6 +54,7 @@ import { getLastWorkingSessionDate } from '@/lib/set-log-store'
 import { addDays, dayNameOf } from '@/lib/session-move'
 import { lastDayOfBlock } from '@/lib/block-swap-until'
 import { restartStillOffered } from '@/lib/plan-restart'
+import { shortDateOf } from '@/lib/day-labels'
 import { layoffCardLine, easingBackLine, layoffLiftNote, layoffRestartOffer } from '@/lib/coach-voice'
 import { estimateDaySeconds, getSessionMaximumSeconds, getSessionMinimumSeconds, dayLengthParts, formatDayLength, isMovementPrepRow } from '@/lib/session-duration'
 import { describeSessionShortfall } from '@/lib/session-shortfall'
@@ -1640,7 +1641,7 @@ export function TodayPanel({
       pathway: !!profile && isStartingOut(profile),
     })
     const lightenedLine = workout.lightened_today === true && shortened == null
-      ? workout.easing_back_until ? easingBackLine(workout.easing_back_until) : 'Made lighter for today. Back to the full session next week.'
+      ? workout.easing_back_until ? easingBackLine(shortDateOf(new Date(`${workout.easing_back_until}T12:00:00`))) : 'Made lighter for today. Back to the full session next week.'
       : null
     return {
       // Work and optional, apart — one helper, shared with the programme list

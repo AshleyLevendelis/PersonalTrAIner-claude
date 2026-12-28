@@ -51,7 +51,6 @@
 //   - `coach-tips.ts` — dashboard tiles, a different medium from a chat bubble.
 // ---------------------------------------------------------------------------
 
-import { shortDateOf } from './day-labels'
 import type { FitnessGoal, MacroTargets } from './types'
 import { READY_ANSWERS } from './feeling-asked'
 import { stallMessage, stallChips, stallDrag, type OptionKey } from './stall-words'
@@ -1533,8 +1532,8 @@ export function layoffCardLine(s: { band: string; daysAway: number; factor: numb
   return `Back after ${away}, so today's weights are eased to about ${pct}% of last time. They climb back from your next session.`
 }
 
-/** On a session a few sets smaller in the two weeks after a first session back (come-back-plan.ts): `until` is the day the plan's own return. */
-export const easingBackLine = (until: string): string => `A few sets fewer while you're back from your break. The full session from ${shortDateOf(new Date(`${until}T12:00:00`))}.`
+/** On a session a few sets smaller in the two weeks after a first session back (come-back-plan.ts): `day` is the day the plan's own return, in words. */
+export const easingBackLine = (day: string): string => `A few sets fewer while you're back from your break. The full session from ${day}.`
 
 /** The row note for one lift on the first session back. */
 export function layoffLiftNote(s: { band: string }, fromKg: number, toKg: number, added = false): string {
