@@ -2,6 +2,20 @@
 
 Newest first. One line each.
 
+- [ ] **THE PAIRED MARK, FIRST BATCH OF FIXES (28 DEC 2026), on `claude/plans-paired-fixes`. NOT merged.** From `docs/plans/paired-mark-2026-12-28.md`. Training rules the lead's (CSCS); no migration; `PLAN_ENGINE_VERSION` 11, an ordinary offer.
+  - **1. High blood pressure, a heart condition, diabetes (or a health list not read)**: every loaded lift over more than one joint is priced as if four reps were left and says RPE 6-7 at most. Until logged sets prove more: the log still moves the card. Blood thinners alone and pregnancy keep their own rules.
+    The assessors' man (170 kg for ten): 165 kg for 10-12 is 157.5; the bench 97.5 is 92.5. A saved weight he lifted or chose stays. BASIS: blood pressure climbs with nearness to failure and with the muscle worked; ACSM's work for all three is light to moderate.
+  - **2. A weight he gave us is the most a week prints at its reps and effort** (`holdsAtStated`), on generation, a swap, a ban and a rebuild; the tenth over it (17 Dec) now covers only lifts nobody gave a number for. Deadlift 170 for 9-11 is 165, 187.5 for 6-8 is 180, 215 for 3-5 is 202.5. His log moves it past.
+  - **3. The first session back after three weeks or more** (`come-back.ts`): about two thirds of the sets, never under two; reps under six (under eight from 60) become 8-10, at the weight the printed set stands for there; RPE 6-7. Every reader of today's rows shows it, and App writes the same day into the plan, so a session done as shown is
+    not counted short. "Put the full session back" undoes it. Twelve weeks still offers the restart.
+  - **4. A sore back**: the eight jumping and landing moves carry the lower back in the catalogue, so every road leaves them out, circuits and the opening warm-up included. No hanging leg raise or loaded twist in 48 new plans, 16 rebuilds and 16 ease-offs.
+  - **5. Pregnancy**: the 28-week hold is the last thing a rebuild does, and it reads what the plan last printed, a find-your-weight guess included (it REPLACES part of B5e's F2: a guess of 10 before 28 weeks then 14 after was a rise). From the due date no screen prints training (`due-date-rest.ts`, one place in App: program, calendar, week ahead,
+    watch, coach); a date moved later gives it back. The phone's reminders did not know the due-date pause and now do.
+  - **6. "Cut to 20, 25 or 30 minutes"**: the walk and the warm-up's length go first; then the main lift whole, and the day's two missing movements of legs, push and pull at two sets, back to back where they pair. Of about 162 full-body days cut to 25: all three movements 7 before, 162 after; one lift alone 155 before, 0 after. No rest is cut any more.
+  - **9. Losing fat on little everyday movement**: the easy walk is due, not an extra, on a 20-30 minute plan (it reverses the lead's own 25 Dec line for them alone). **A conditioning goal** keeps an interval day in every loading week, or rounds after the lifting where three heavy leg days fill the week's three hard ones; never a fourth hard day, never with two hard
+    sport days or a health tick without a base.
+  - **Found on the way**: a rest that said "alternate" with no partner on the day (224 rows on 8,432 days) is 60 seconds.
+  - **NOT DONE, next batch**: 7 (the two-day week's balance), 8 (small women, older women and light beginners), and whether 1 should reach saved plans on its own. See `docs/plans/paired-fixes-handover.md`.
 - [ ] **SOMEBODY IN CHARGE OF WEEKLY VOLUME (27 DEC 2026, wave 2), on `claude/plans-weekly-volume`. NOT merged to `main`; it holds `claude/silent-weight-fix`.** Nothing added up a muscle's week. Design:
   `docs/plans/weekly-volume-owner.md`. Decisions the lead's (CSCS); no migration; `PLAN_ENGINE_VERSION` 10, an ordinary offer.
   - **What it does**: one count (first muscle one, others half), one band (floor 4, or 8 for muscle with four long days; ceiling 20, novice 16, beginner 14,

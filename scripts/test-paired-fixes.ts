@@ -289,7 +289,8 @@ void (async () => {
     const dur = await import(join(ROOT, 'src/lib/session-duration.ts')), derive = await import(join(ROOT, 'src/lib/session-derive.ts'))
     const EL = [['1010100', { training_experience: 'beginner' }], ['1010100', { training_experience: 'novice', fitness_goal: 'fat_loss', activity_level: 'sedentary', ...F, weight_kg: 78 }], ['1010100', { training_experience: 'intermediate', fitness_goal: 'conditioning', training_style: 'combat' }], ['1001000', { training_experience: 'intermediate', fitness_goal: 'functional', ...F, weight_kg: 65 }], ['1010100', { age: 66, training_experience: 'beginner', fitness_goal: 'functional', recovery_capacity: 'low', health_conditions: ['heart_condition'] }], ['1010100', { training_experience: 'novice', equipment_access: 'home_gym' }], ['1001000', { training_experience: 'novice', session_duration_preference: '60-90' }]] as const
     const mainCut: string[] = [], silent: string[] = [], alone: Record<number, number> = {}, three: Record<number, number> = {}, over: string[] = [], rest: string[] = [], lost: string[] = []
-    let cuts = 0
+    let cuts = 0, walked = 0
+    const walks: string[] = []
     for (const [mask, o] of EL) for (const s of ['s1', 's2', 's3']) { const p = person(mask, o); const m = await build(p, s); for (const wk of [3, 7, 11]) for (const d of m[wk - 1].days) {
       const before = rows([{ ...m[wk - 1], days: [d] }]).map(r => r.e)
       if (new Set(before.map(third).filter(Boolean)).size < 3) continue
@@ -299,6 +300,8 @@ void (async () => {
         if (!r.changed) continue
         cuts++
         const now = r.week.days.find((x: any) => x.day === d.day), kept = rows([{ ...r.week, days: [now] }]).map(r => r.e), took = Math.round(dur.estimateDaySeconds(now) / 60), tag = `${minutes}: ${d.focus} wk${wk} ${kept.map(e => `${e.name} ${e.sets}`).join(', ')} (${took})`
+        const easyWalk = (d: any) => d.recommendedCardio?.timing === 'post_session' && !d.recommendedCardio.is_filler && (d.recommendedCardio.targetRpe ?? 3) <= 4
+        if (easyWalk(d)) { walked++; if (easyWalk(now) && kept.length < before.length) walks.push(tag) }
         const m1 = kept.find(e => e.name === main?.name)
         if (!m1 || m1.sets !== main.sets) mainCut.push(tag)
         if (kept.length === 1) alone[minutes] = (alone[minutes] ?? 0) + 1
@@ -318,6 +321,8 @@ void (async () => {
     none('6e. where it runs over, the real minutes are said', silent)
     none('6f. no rest is shortened, no pair is halved, no build-up is left for a lift that went', rest)
     none('6g. what is kept beside it is done for two sets', lost)
+    none(`6h. the easy walk after lifting goes before any lift does (${walked} days had one)`, walks)
+    check('6i. ...and the fixture reaches one', walked > 20, walked)
   }
 
   if (run(9)) {

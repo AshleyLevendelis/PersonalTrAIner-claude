@@ -130,8 +130,9 @@ async function main() {
   const untrained = ['Tuesday', 'Thursday', 'Friday']
   // Today's engine, on the same answers and seed, prints the same exercises on these days: each slot of his is now exactly
   // the slot today's engine prints (D1 moved only the weight), its build-up and its words included.
-  // (But for a rest that alternated with nobody, which today's engine prints as 60 seconds, 28 Dec 2026: a weight fix leaves the rest alone.)
-  const own = <T extends { rest: string; superset_label?: string | null }>(e: T): T => (e.rest === 'alternate' && !e.superset_label ? { ...e, rest: '60s' } : e)
+  // (But for a rest that alternated with nobody, which today's engine prints as 60 seconds, and a set weight past the sets his saved plan asks for,
+  // 28 Dec 2026: a weight fix leaves both as they were saved.)
+  const own = <T extends { rest: string; sets: number; superset_label?: string | null; per_set_load?: unknown[] | null }>(e: T): T => ({ ...e, ...(e.rest === 'alternate' && !e.superset_label ? { rest: '60s' } : {}), ...(e.per_set_load ? { per_set_load: e.per_set_load.slice(0, e.sets) } : {}) })
   const slotsMatchEngine = untrained.every(day => {
     const mine = dayOf(after, 1, day)?.exercises ?? [], fresh = dayOf(current, 1, day)?.exercises ?? []
     return mine.length > 0 && mine.length === fresh.length && mine.every((e, i) => JSON.stringify(own(e)) === JSON.stringify(fresh[i]))

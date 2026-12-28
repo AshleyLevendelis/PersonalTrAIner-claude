@@ -17,10 +17,11 @@ export const EXCEPTIONS: { who: string[]; figures: string[]; why: string }[] = [
     figures: ['stuck'] },
   { who: ['d346', 'd77'], why: 'a joint on the injuries list is loaded by this lift, so its weight stops at the app\'s estimate until the log says more',
     figures: ['end_overhead', 'end_legs', 'b2_hinge'] },
+  // 28 Dec 2026 (the paired mark, the lead's rule): a loaded compound is priced with three to four reps left with high blood pressure.
+  { who: ['bp-advanced'], why: 'high blood pressure: the overhead press leaves three to four reps where it left two to three, so it ends lighter; his log moves it',
+    figures: ['end_overhead'] },
   { who: ['heart-beginner-full_gym', 'bp-advanced'], why: 'a health condition: no block of heavy low-rep sets, effort 8 at most, a new lift climbs from its testing week and never starts at the estimate, and the weight goes up by what one easy step allows',
     figures: ['b2_overhead', 'b2_pulldown', 'end_legs', 'end_pulldown', 'end_hinge'] },
-  { who: ['diabetes-cond'], why: 'diabetes on its own is treated like the other conditions, on purpose: the same reps, and a smaller step up each week (62.5 kg for 75 on the deadlift in week 13). A cost, and the careful side; his log moves it faster',
-    figures: ['end_legs', 'end_hinge'] },
   // 26 Dec 2026, the coaches' re-mark (test:remark-safety).
   { who: ['d23', 'd101', 'd185', 'd347', 'd47', 'd53', 'heavy130-knee-gym'], why: 'the heaviest leg number was a hack or belt squat priced as a leg press (115 kg where the squat is about 60): it now opens near the squat, and the sets and the leg press itself are the same',
     figures: ['end_legs', 'b2_legs'] },
@@ -70,7 +71,7 @@ export const EXCEPTIONS: { who: string[]; figures: string[]; why: string }[] = [
 export const ACCEPTED: Record<string, number> = {
   'd23|end_legs': 78.6, 'd23|b2_legs': 71.8,
   'd45|h_glutes': 10.4, 'd45|p_hinge': 6,
-  'd68|h_shoulders': 10.7,
+  'd68|h_shoulders': 10.5,
   'd77|m_back': 8, 'd77|end_legs': 40,
   'd99|stuck': 1,
   'd101|b2_legs': 27.5,
@@ -104,8 +105,7 @@ export const ACCEPTED: Record<string, number> = {
   'heavy130-knee-gym|end_legs': 79.4, 'heavy130-knee-gym|b2_legs': 70.3,
   'heavy140-bb5|sets': 57.2,
   'heart-beginner-full_gym|b2_overhead': 17.9, 'heart-beginner-full_gym|end_legs': 54.5,
-  'bp-advanced|end_pulldown': 79.1, 'bp-advanced|b2_pulldown': 73.7,
-  'diabetes-cond|end_hinge': 96.8,
+  'bp-advanced|end_overhead': 54, 'bp-advanced|end_pulldown': 79.1, 'bp-advanced|b2_pulldown': 73.7,
   'preg-30wk|sets': 48,
   'r82|b2_legs': 13.5,
   'r145|end_overhead': 46.9, 'r145|b2_overhead': 40.1,

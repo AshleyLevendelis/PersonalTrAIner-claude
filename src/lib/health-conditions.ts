@@ -206,7 +206,7 @@ export const HEALTH_SET_RPE_CEILING = 8
  * all three is light to moderate and stops well short of it. A small single-joint lift keeps the RPE 8 ceiling above.
  */
 const STRAIN_CONDITIONS: readonly string[] = ['high_blood_pressure', 'heart_condition', 'diabetes']
-export const STRAIN_COMPOUND_RPE_CEILING = 7
+const STRAIN_COMPOUND_RPE_CEILING = 7
 export const HELD_BACK_PRICE_RPE = 6
 export function strainHeld(profile: { health_conditions?: readonly string[] | null } | null | undefined): boolean {
   return !healthConditionsKnown(profile) || healthConditionsOf(profile).some(c => STRAIN_CONDITIONS.includes(c))

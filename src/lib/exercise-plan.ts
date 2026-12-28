@@ -10413,7 +10413,7 @@ export function carriedBlockMaxKg(c: { basisKg: number; lastBlock: number; block
  * fresh estimate), which stands for a lift nobody gave a number for. The weight still climbs as the effort does and as the
  * reps come down, and his log moves it past this (reforecast.ts, the card).
  */
-export function holdsAtStated(entry: ExerciseEntry | undefined, known: KnownWorkingWeights | undefined): boolean {
+function holdsAtStated(entry: ExerciseEntry | undefined, known: KnownWorkingWeights | undefined): boolean {
   return !!entry && hasKnownWorkingWeight(categorize(entry), known)
 }
 /** The estimate is the most this lift prints, on the edit roads: someone held at it (lifter-context.ts), or a stated weight. */
