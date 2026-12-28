@@ -425,7 +425,7 @@ async function main() {
     const screenBan = strip(readFileSync('src/lib/screen-ban.ts', 'utf8'))
     check('a ban\'s replacement is picked from the pool profile',
       /banOnScreen\(\{[\s\S]{0,200}profile: poolProfile \?\? profile,/.test(app)
-        && /banExerciseFromMesocycle\(\{\s*mesocycle, profile, bannedName/.test(screenBan))
+        && /banExerciseFromMesocycle\(\{\s*mesocycle: plan, profile, bannedName/.test(screenBan))
     check('the coach is handed the pool profile and the adaptations', /<ChatAssistant[\s\S]{0,200}poolProfile=\{poolProfile \?\? profile\}\s*activeAdaptations=\{activeAdaptations\}/.test(app))
     check('the coach\'s add, session rebuild and ban use it', /const poolIn = \(weekNumber: number\) => forWeek\(poolProfile,/.test(chat) && /resolveAdditionAnywhere\(item, poolIn\(on\.weekNumber\), exerciseExclusions, editReachesUntil\('permanent', on\.weekNumber\)\)/.test(chat) && /rebuildDayAroundMainLift\(\{\s*mesocycle, profile: poolProfile,/.test(chat) && /executeSessionRebuild\(poolProfile,/.test(chat) && /executeExerciseBan\(poolProfile,/.test(chat) && /executeExerciseAdd\(poolProfile,/.test(chat))
     check('the coach\'s context line is built with the adaptations', /buildCoachInjuriesSummary\(profile, activeAdaptations, getAppNow\(profile\.id\)\)/.test(chat))
