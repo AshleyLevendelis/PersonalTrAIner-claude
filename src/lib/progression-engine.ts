@@ -202,6 +202,8 @@ export interface PlanSlotOn {
   perSetKg?: number[]
   /** The lift is on another weekday than today's, at a different rep range (the same lift twice a week). */
   otherDay: boolean
+  /** The first session back after weeks away, read as the one it stood for (eased-log.ts): one step at most, and never one of two running. */
+  eased?: boolean
 }
 
 /**
@@ -771,6 +773,19 @@ export async function getDoubleProgressionRecommendation(
   prescribedRepRangeHigh: number,
   ctx: WorkingSetContext = {},
 ): Promise<DoubleProgressionRecommendation | null> {
+  const said = await recommendFromLog(profileId, exerciseName, sessionDate, prescribedRepRangeHigh, ctx)
+  // Off the first session back, the weight he did there was another rep range's: the line names today's, never a "last time" he did not do.
+  if (!said || !ctx.planOn?.(said.lastDate ?? '')?.eased) return said
+  return { ...said, note: `Your first session back was eased on purpose. Back to ${said.weightKg}kg for ${ctx.repRangeLow != null && ctx.repRangeLow !== prescribedRepRangeHigh ? `${ctx.repRangeLow}-` : ''}${prescribedRepRangeHigh} today.` }
+}
+
+async function recommendFromLog(
+  profileId: string,
+  exerciseName: string,
+  sessionDate: string,
+  prescribedRepRangeHigh: number,
+  ctx: WorkingSetContext,
+): Promise<DoubleProgressionRecommendation | null> {
   const exerciseId = getExerciseId(exerciseName)
   const read = ctx.readSets ?? lastSessionReader(profileId, exerciseId, { onFail: ctx.onReadFail })
   const entry = getExerciseEntry(exerciseName)
@@ -901,8 +916,9 @@ export async function getDoubleProgressionRecommendation(
     const before = workingSetsOf(await planRead(lastDate), ctx)
     // THE TESTING WEEK IS NO EVIDENCE OF TWO HARD SESSIONS RUNNING (22 Dec 2026): it asks for sets near the limit to find
     // the weight, so a Hard there and a Hard in week 2 is one hard session, not two. A deload is lighter on purpose.
-    const kind = planOn(before[0]?.date)?.kind
-    if (kind === 'testing' || kind === 'deload') return []
+    // (Nor is the first session back after weeks away, 28 Dec 2026: lighter and easier on purpose too.)
+    const was = planOn(before[0]?.date)
+    if (was?.kind === 'testing' || was?.kind === 'deload' || was?.eased) return []
     return !evenCutShort && before.length < (setsAskedOn(before[0]?.date) ?? 0) ? [] : before
   }
 
@@ -911,7 +927,7 @@ export async function getDoubleProgressionRecommendation(
   if (effort === 'hard' || last.short) {
     // ...AND THE ROW ASKS FOR WHAT HE GOT (reps-first.ts heldRow), never more; the number that moves the weight stands.
     const asks = { repsRow: heldRow([held[0], first ? first.target : held[1]], last.lowest), holding: true }
-    const before = lastPlan?.kind === 'testing' ? [] : await sessionBefore(true)
+    const before = lastPlan?.kind === 'testing' || lastPlan?.eased ? [] : await sessionBefore(true)
     const was = before.length > 0 ? readOf(before, held[0]) : null
     // ONE SESSION IS ENOUGH WHERE THE WEIGHT WAS OUT OF REACH (reps-first.ts outOfReach). Otherwise two Hard or short running.
     const tooHeavy = last.short && outOfReach(last.judged.filter(s => Number(s.weight_kg) === lastWeight).map(s => s.reps_completed), lastLow)

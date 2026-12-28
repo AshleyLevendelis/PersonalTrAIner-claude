@@ -3328,12 +3328,19 @@ function App() {
     if (comeBackTried.current === `${id}|${sweepToday}` || isPausedOn(sweepToday, profile.plan_paused_since ?? dueDatePauseSince(profile, sweepToday))) return
     comeBackTried.current = `${id}|${sweepToday}`
     void (async () => {
-      const [{ planComeBack }, { layoffStatus }, { getLastWorkingSessionDate, getSetsForDate }] = await Promise.all([import('@/lib/come-back-plan'), import('@/lib/layoff'), import('@/lib/set-log-store')])
-      const status = layoffStatus(await getLastWorkingSessionDate(id, sweepToday), sweepToday)
+      const [{ comeBackToday }, { layoffStatus }, { getLastWorkingSessionDate, getSetsForDate }] = await Promise.all([import('@/lib/come-back-plan'), import('@/lib/layoff'), import('@/lib/set-log-store')])
+      const lastSessionDate = await getLastWorkingSessionDate(id, sweepToday), status = layoffStatus(lastSessionDate, sweepToday)
       if ((await getSetsForDate(id, sweepToday)).length > 0 || shownProfileId.current !== id) return
-      const plan = mesocycleNow.current, was = plan.find(w => w.week_number === getActiveMesocycleWeek(createdAt, now, plan.length))
-      const week = planComeBack(was, now.toLocaleDateString('en-US', { weekday: 'long' }), status, profile)
-      if (!was || !week) return
+      // Worked out on the plan as it stands, and again if he or a sweep changed it meanwhile: never written over a change.
+      let was: MesocycleWeek | undefined, week: MesocycleWeek | null = null
+      for (let n = 0; n < 3 && createdAt; n++) {
+        const plan = mesocycleNow.current, liveWeek = getActiveMesocycleWeek(createdAt, now, plan.length)
+        was = plan.find(w => w.week_number === liveWeek)
+        week = await comeBackToday({ profileId: id, profile: poolProfile ?? profile, mesocycle: plan, planCreatedAt: createdAt, liveWeek, today: sweepToday, status, lastSessionDate })
+        if (!week || (was && mesocycleNow.current.includes(was))) break
+        week = null
+      }
+      if (!was || !week || shownProfileId.current !== id) return
       const put = (from: MesocycleWeek, to: MesocycleWeek) => setMesocycle(weeks => (weeks.includes(from) ? weeks.map(w => (w === from ? to : w)) : weeks))
       put(was, week)
       try { await saveMesocycleWeek(id, week) } catch (err) { put(week, was); throw err }

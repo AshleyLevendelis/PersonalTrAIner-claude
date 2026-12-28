@@ -451,6 +451,93 @@ void (async () => {
     check('8g. ...and the fixture reaches them', seen >= 5, seen)
   }
 
+  if (run(10)) {
+    console.log('\n10. After the first session back the lift goes on from its ordinary returning weight, and the two weeks after it are a little smaller')
+    const [card, write, lay, engine, fore, cal, dbx, undo] = await Promise.all(['todays-card-weights', 'come-back-plan', 'layoff', 'progression-engine', 'reforecast', 'calibration-anchor', 'exercise-db', 'lighter-today'].map(m => import(join(ROOT, 'src/lib', `${m}.ts`))))
+    const DAY = 864e5, dateOf = (w: number, day: string) => new Date(Date.parse(AT) + ((w - 1) * 7 + DAYS.indexOf(day)) * DAY).toISOString().slice(0, 10)
+    /** He trains weeks 1 to 6 as his card shows them, is away three weeks, and trains on from week 10. `ordinary`: the first session back decided as the plan's own (what the return rule alone gives). */
+    const live = async (p: any, seed: string, ordinary: boolean, how: (hi: number, lo: number, first: boolean) => number, rpe: (first: boolean) => number | null = () => null) => {
+      let m = await build(p, seed)
+      const logs = new Map<string, any[]>(), seen: { w: number; day: string; name: string; reps: string; kg: number; sets: number }[] = [], asks: string[] = [], shares: number[] = []
+      const reader = (id: string) => async (b: string) => { const l = (logs.get(id) ?? []).filter(s => s.date < b), d = l.reduce((x, s) => (s.date > x ? s.date : x), ''); return l.filter(s => s.date === d) }
+      const reads: any = { lastSessionSets: async (_u: string, id: string, b: string) => reader(id)(b), sessionReader: (_u: string, id: string) => reader(id),
+        recommendation: (u: string, n: string, d: string, h: number, c: any = {}) => engine.getDoubleProgressionRecommendation(u, n, d, h, { ...c, readSets: c.readSets ?? reader(dbx.getExerciseId(n)) }) }
+      let last: string | null = null, first: string | null = null
+      for (const w of [1, 2, 3, 4, 5, 6, 10, 11]) for (const day of DAYS.filter(x => m[w - 1].days.some(d => d.day === x && d.exercises.length > 0))) {
+        const date = dateOf(w, day); now = Date.parse(`${date}T12:00:00Z`)
+        const status = lay.layoffStatus(last, date)
+        const rowsOf = async (workout: any) => { const week = m[w - 1], c = await card.todaysCardWeights({ profileId: 'p', today: date, liveWeek: w, workout, liveWeekPlan: week.days, mesocycle: m, planCreatedAt: AT, currentWeek: week, profile: p, layoff: status }, reads)
+          for (const [n, x] of Object.entries(c.notes) as any) if (first && date > first && x.easyAsk) asks.push(`${date} ${n}`)
+          return workout.exercises.map((e: any) => card.liveRowExercise(e, { progressedLoads: c.loads, progressedAddedLoads: c.added, layoff: status, profile: p, notes: c.notes }).rowEx) }
+        const plannedSets = m[w - 1].days.find(d => d.day === day).exercises
+        if (w >= 10 && write.comeBackToday) {
+          if (ordinary) { if (status.band.startsWith('ease')) m = m.map(x => (x.week_number === w ? { ...x, days: x.days.map((d: any) => (d.day === day ? { ...d, exercises: d.exercises.map((e: any) => ({ ...e, eased_back: false })) } : d)) } : x)) }
+          else { const wrote = await write.comeBackToday({ profileId: 'p', profile: p, mesocycle: m, planCreatedAt: AT, liveWeek: w, today: date, status, lastSessionDate: last }, rowsOf); if (wrote) m = m.map(x => (x.week_number === w ? wrote : x)) }
+        }
+        const workout = m[w - 1].days.find(d => d.day === day), isFirst = status.band.startsWith('ease')
+        if (w >= 10 && !isFirst && !m[w - 1].is_deload) shares.push(rows([{ ...m[w - 1], days: [workout] }]).reduce((n, r) => n + r.e.sets, 0) / rows([{ ...m[w - 1], days: [{ ...workout, exercises: plannedSets }] }]).reduce((n, r) => n + r.e.sets, 0))
+        for (const e of await rowsOf(workout)) {
+          const n = reps(e), kg = e.suggested_load_kg
+          if (!n || e.tier === 'tier_0_primer') continue
+          if (w >= 10 && !isFirst && kg) seen.push({ w, day, name: e.name, reps: e.reps, kg, sets: e.sets })
+          const id = dbx.getExerciseId(e.name)
+          logs.set(id, [...(logs.get(id) ?? []), ...Array.from({ length: e.sets }, (_, k) => ({ user_id: 'p', date, exercise_id: id, exercise_name: e.name, set_number: k + 1, weight_kg: e.per_set_load?.[k]?.load_kg ?? kg ?? 0, added_load_kg: e.suggested_added_load_kg ?? null, reps_completed: how(n[1], n[0], isFirst), rpe: rpe(isFirst), is_bodyweight: kg == null, is_warmup: false, drop_index: 0, completed_at: `${date}T18:00:00Z` }))])
+        }
+        if (isFirst) first = date
+        last = date
+        // The weeks ahead re-forecast after a finished session, as the app does.
+        if (w >= 10) { const r = await quiet(() => fore.planReforecast({ mesocycle: m, profile: p, planCreatedAt: AT, liveWeek: w, today: date, throughDate: date, historyFor: (n: string) => [...new Set((logs.get(dbx.getExerciseId(n)) ?? []).map(s => s.date))].map(d => ({ sessionId: d, date: d, sets: logs.get(dbx.getExerciseId(n))!.filter(s => s.date === d).map(s => ({ setNumber: s.set_number, weightKg: s.weight_kg, repsCompleted: s.reps_completed, rpe: s.rpe, isBodyweight: s.is_bodyweight })) })) })); m = r.next }
+      }
+      now = Date.parse(AT)
+      const printed = m.filter(w => w.week_number >= 11).flatMap(w => rows([w]).filter(r => r.e.suggested_load_kg).map(r => ({ w: w.week_number, day: r.d.day, name: r.e.name, reps: r.e.reps, kg: r.e.suggested_load_kg })))
+      return { seen, printed, m, first, asks, shares }
+    }
+    const PEOPLE: [string, any][] = [['Al', person('1101100', { age: 27, weight_kg: 82, training_experience: 'intermediate', training_style: 'bodybuilding', session_duration_preference: '60-90' })], ['Cal', CAL], ['Ina', person('1010100', { ...F, age: 41, weight_kg: 64, height_cm: 166, training_experience: 'intermediate' })],
+      ['Flo', person('1010100', { age: 63, weight_kg: 77, training_experience: 'intermediate', fitness_goal: 'functional' })]]
+    const HOW: [string, (hi: number, lo: number, first: boolean) => number, ((first: boolean) => number | null)?][] = [['every set at the top', hi => hi], ['every set at the bottom', (_h, lo) => lo], ['"Too easy" that day', (hi, lo, first) => (first ? hi : lo), first => (first ? 6 : 8)]]
+    const lower: string[] = [], higher: string[] = [], under: string[] = [], asked: string[] = [], table: string[] = []
+    let same = 0, moved = 0, shares: number[] = []
+    for (const [who, p] of PEOPLE) for (const [say, how, rpe] of HOW) {
+      const [a, b] = [await live(p, 's1', false, how, rpe), await live(p, 's1', true, how, say.startsWith('"') ? first => (first ? null : 8) : rpe)]
+      for (const x of a.seen) { const o = b.seen.find(y => y.w === x.w && y.day === x.day && y.name === x.name); if (!o) continue
+        same++
+        if (x.kg < o.kg - 1e-9) lower.push(`${who} ${say} wk${x.w} ${x.day.slice(0, 3)} ${x.name} ${x.kg} under ${o.kg}`)
+        if (x.kg > o.kg + 1e-9) higher.push(`${who} ${say} wk${x.w} ${x.day.slice(0, 3)} ${x.name} ${x.kg} over ${o.kg}`)
+        if (say.startsWith('every set at the top') && /Bench Press|Deadlifts|Squats$/.test(x.name) && reps({ reps: x.reps })![0] < 6) table.push(`${who} wk${x.w} ${x.name} ${x.kg}`) }
+      for (const x of a.printed) { const o = b.printed.find(y => y.w === x.w && y.day === x.day && y.name === x.name); if (o && x.reps === o.reps && x.kg < o.kg - 1e-9) under.push(`${who} ${say} wk${x.w} ${x.name} ${x.kg} under ${o.kg}`) }
+      asked.push(...a.asks.filter(q => !b.asks.includes(q)).map(q => `${who} ${say} ${q}`))
+      if (say.startsWith('every set at the top')) { shares.push(...a.shares); moved += a.m[9].days.flatMap((d: any) => d.exercises).filter((e: any) => e.eased_back === true && e.back_from).length }
+    }
+    check(`10a. the fixture reaches the change: ${moved} rows made easier that day, ${same} later cards read`, moved > 15 && same > 200, [moved, same])
+    none('10b. no later card is under what the ordinary return after a break gives', lower)
+    none('10c. ...nor over it: one normal step, whatever he did or said that day', higher)
+    none('10d. no printed week ahead is under it either', under)
+    none('10e. and it is never one of the "two sessions at the top" that earn a question', asked)
+    const part = shares.reduce((a, b) => a + b, 0) / shares.length
+    check(`10f. the sessions of the two weeks after it hold about 85% of their sets (mean ${part.toFixed(2)})`, shares.length > 12 && part > 0.8 && part < 0.9 && Math.max(...shares) < 0.95, [part, shares.map(x => x.toFixed(2)).join(' ')])
+    const m = await build(PEOPLE[0][1], 's1'), w10 = m[9], back = write.planComeBack?.(w10, 'Monday', lay.layoffStatus('2026-10-16', dateOf(10, 'Monday')), PEOPLE[0][1]), withBack = m.map((w: any) => (w === w10 && back ? back : w))
+    const since = (date: string, last: string | null) => write.backSince?.(withBack, date, last, (w: number, d: string) => dateOf(w, d)) ?? null, monday = dateOf(10, 'Monday')
+    check('10g. counted from the day of that session, for thirteen days, and only once it was done', since(dateOf(10, 'Tuesday'), monday) === monday && since(dateOf(11, 'Sunday'), dateOf(11, 'Friday')) === monday && since(dateOf(12, 'Monday'), dateOf(11, 'Friday')) === null && since(dateOf(10, 'Tuesday'), '2026-10-16') === null && since(monday, '2026-10-16') === null)
+    const bad: string[] = [], r1 = (e: any) => rows([{ days: [{ day: 'Monday', exercises: [e] }] } as any]).length > 0
+    let cut = 0
+    for (const [who, p] of PEOPLE) for (const w of (await build(p, 's2')).filter((x: any) => x.week_number > 4)) for (const d of w.days) {
+      const next = write.planEasingBack?.(w, d.day, monday), eased = next?.days.find((x: any) => x.day === d.day)
+      if (w.is_deload && next) bad.push(`${who} ${w.week_number} a lighter week made smaller`)
+      if (!eased) continue
+      cut++
+      const main = d.exercises.find((e: any) => e.tier === 'tier_1_primary')
+      for (const [i, e] of eased.exercises.entries()) { const was = d.exercises[i]
+        if (e.sets < 2 && was.sets >= 2) bad.push(`${who} ${e.name} under two`)
+        if (e.sets < was.sets - 1 || e.sets > was.sets || e.reps !== was.reps || e.suggested_load_kg !== was.suggested_load_kg || e.intensity !== was.intensity || e.rest !== was.rest) bad.push(`${who} ${said({ w, d, e })} was ${was.sets}x${was.reps}`)
+        if (e.superset_label && eased.exercises.some((x: any) => x !== e && x.superset_label?.[0] === e.superset_label[0] && d.exercises.find((y: any) => y.name === x.name).sets === was.sets && x.sets !== e.sets)) bad.push(`${who} ${e.name} its pair keeps more`) }
+      if (main && eased.exercises.find((e: any) => e.name === main.name).sets < main.sets && eased.exercises.some((e: any, i: number) => e.name !== main.name && e.sets === d.exercises[i].sets && e.sets > 2 && !e.superset_label && r1(e))) bad.push(`${who} ${main.name} gave before the small work`)
+      const undone = undo.undoLighterToday([next], w.week_number, d.day, 0), full = undone.ok && undone.mesocycle[0].days.find((x: any) => x.day === d.day)
+      if (!full || full.exercises.some((e: any, i: number) => e.sets !== d.exercises[i].sets) || write.planEasingBack({ ...w, days: [full] }, d.day, monday)) bad.push(`${who} the full session did not come back, or did not stay`)
+    }
+    none(`10h. sets only, one from an exercise, the main lift last, pairs alike, never a lighter week; "Put the full session back" works (${cut} days)`, bad)
+    check('10i. ...and the fixture reaches them', cut > 60, cut)
+  }
+
   console.log(`\n${ran} checks ran, ${failures} failed`)
   if (failures > 0) process.exit(1)
 })()

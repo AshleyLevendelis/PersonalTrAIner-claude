@@ -8,6 +8,8 @@
 // peak block's low reps become 8-10 (from 60, anything under eight does), at the weight the printed set stands for there; and no harder
 // than RPE 6-7. The exercises, their order and the rests stay.
 //
+// WHAT COMES AFTER IT is in come-back-plan.ts (two weeks at about 85% of the sets) and eased-log.ts (how the log of this one session is read).
+//
 // TWO PLACES, ONE FUNCTION. Every reader of today's rows asks `comeBackRow` (todays-card-weights.ts), so the card, Home, the coach and the
 // watch agree at once; and App writes the same day into the plan when he opens it (come-back-plan.ts), so the sets counted against the session
 // are the ones it asked for, tomorrow too. It is the mark "make it easier" leaves (lightened_from): "Put the full session back" undoes it.
@@ -44,6 +46,7 @@ export function comeBackRow(ex: Exercise, status: LayoffStatus, age: number | nu
     const kg = max == null ? ex.suggested_load_kg : Math.min(ex.suggested_load_kg, weightForMaxKg(max, reps, intensity) ?? ex.suggested_load_kg)
     // (One flat weight: a climbing top set belongs to the block he is not back in yet.)
     rebuildLoadForExercise(row, entry, kg)
+    if (row.per_set_load && row.per_set_load.length > sets) row.per_set_load = row.per_set_load.slice(0, sets)
   }
   // A belt waits for the second session where the reps moved: it was priced for the low ones.
   if (reps !== ex.reps && row.suggested_added_load_kg != null) row.suggested_added_load_kg = undefined

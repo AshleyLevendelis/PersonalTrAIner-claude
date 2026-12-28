@@ -29,7 +29,7 @@
 
 import type { MesocycleWeek, UserProfile, ExerciseSetLog, Exercise } from './types'
 import type { ExerciseHistorySession } from './exercise-history'
-import { getExerciseEntry } from './exercise-db'
+import { getExerciseEntry, getExerciseId } from './exercise-db'
 import { isExternallyLoaded, categorize, capToPlateKg, loadingMode, statedClimbKg, getLoadIncrementKg, loadUnitWords, impliedMaxKg, weightForMaxKg, printedClimbCapKg, printedWeeklyStepKg, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { carriedForRepRange, patchBlockFromLiftedKg, writeForecastKg, type ForecastSource } from './beat-target-offer'
 import { carriedBlockMaxKg, loadSetByAnotherRoad } from './exercise-plan'
@@ -41,6 +41,7 @@ import { readTestedSets, type TestedSets } from './calibration-ramp'
 import { sessionRaiseCeilingKg } from './outgrown'
 import { getDoubleProgressionRecommendation, progressionShape, readSessionOn, resumeAfterDeloadFor } from './progression-engine'
 import { beforeDeloadOf, cardCtxReader } from './todays-card-weights'
+import { readAsOrdinary } from './eased-log'
 import { addDays } from './session-move'
 import { layoffStatus } from './layoff'
 import { holdLatePregnancyWeeks } from './late-pregnancy-hold'
@@ -83,9 +84,9 @@ function setsOfSession(s: ExerciseHistorySession): ExerciseSetLog[] {
  * HIS SESSIONS IN THE STORE'S SHAPE, newest first, for the card's own function (WorkingSetContext.readSets): the last
  * session before a date, a day's sets together, as set-log-store.ts hands them to the card.
  */
-function readerOf(sessions: readonly ExerciseHistorySession[]): (before: string) => Promise<ExerciseSetLog[]> {
+function readerOf(sessions: readonly ExerciseHistorySession[], read: (sets: ExerciseSetLog[]) => ExerciseSetLog[]): (before: string) => Promise<ExerciseSetLog[]> {
   const byDate = new Map<string, ExerciseSetLog[]>()
-  for (const s of sessions) byDate.set(s.date, [...(byDate.get(s.date) ?? []), ...setsOfSession(s)])
+  for (const s of sessions) byDate.set(s.date, [...(byDate.get(s.date) ?? []), ...read(setsOfSession(s))])
   const dates = [...byDate.keys()].sort().reverse()
   return async before => { const d = dates.find(x => x < before); return d ? [...byDate.get(d)!].sort((a, b) => a.set_number - b.set_number) : [] }
 }
@@ -159,8 +160,10 @@ export async function planReforecast(params: {
   /** Local dates a red flag was raised on: a session on one of them was ended by it and changes nothing in the plan. */
   redFlagDates?: readonly string[]
 }): Promise<ReforecastPlan> {
-  const { mesocycle, profile, planCreatedAt, liveWeek, today, historyFor } = params
-  const none: ReforecastPlan = { next: mesocycle, moves: [], changedWeeks: [], sources: [] }
+  const { profile, planCreatedAt, liveWeek, today, historyFor } = params
+  // READ with the first session back after weeks away as the one it stood for (eased-log.ts); WRITTEN on the plan as it is (`next`).
+  const plain = readAsOrdinary(params.mesocycle, planCreatedAt, addDays(params.throughDate ?? today, 1), profile), mesocycle = plain.mesocycle
+  const none: ReforecastPlan = { next: params.mesocycle, moves: [], changedWeeks: [], sources: [] }
   // The weights hold from 28 weeks pregnant, and pregnant with the date not known is read as that (fails safe). A HEALTH
   // LIST NOT READ is not known (pregnancy lives there): nothing moves until it is (item 4).
   if (!healthConditionsKnown(profile) || lateInPregnancy(profile, today) || (isPregnant(profile) && !profile.due_date)) return none
@@ -175,7 +178,7 @@ export async function planReforecast(params: {
   if (names.size === 0) return none
 
   const lifter = lifterContextOf(profile)
-  let next = mesocycle
+  let next = params.mesocycle
   /** The sessions each lift's weeks were worked out from this time: an Undo is remembered against every one of them. */
   const sourceOf = new Map<string, Set<string>>()
   const from_ = (name: string, session: string) => sourceOf.set(name, (sourceOf.get(name) ?? new Set()).add(session))
@@ -249,7 +252,8 @@ export async function planReforecast(params: {
     const nextRow = nextWeek && slotIn(nextWeek.week_number, name)
     if (!nextWeek || !nextRow) continue
     const cardCtx = cardCtxReader({ today: dateOfDay(planCreatedAt, nextWeek.week_number, nextRow.day), liveWeekPlan: nextWeek.days, mesocycle, planCreatedAt, profile })(nextRow.e)
-    const readSets = readerOf(before)
+    const asRead = (sets: ExerciseSetLog[]) => plain.log(getExerciseId(name), sets)
+    const readSets = readerOf(before, asRead)
     const said = await getDoubleProgressionRecommendation('', name, addDays(through, 1), rangeOf(nextRow.e.reps)?.[1] ?? 0, { ...cardCtx, readSets })
     if (!said?.lastDate) continue
     const latest = [...all].filter(s => s.date === said.lastDate).sort((a, b) => b.sets.length - a.sets.length)[0]
@@ -397,10 +401,11 @@ export async function planReforecast(params: {
     const liftedIn = (w: MesocycleWeek) => {
       const r = getWeekDateRange(planCreatedAt, w.week_number)
       const mine = read.filter(s => s.date >= r.start && s.date < r.end && (s.date === latest.date || on(w.week_number, weekdayOf(s.date)) && rowOnDay(mesocycle, planCreatedAt, s.date, name) != null))
-      return mine.reduce((m, s) => Math.max(m, readSessionOn(setsOfSession(s).filter(x => !x.is_bodyweight && Number(x.weight_kg) > 0), cardCtx).kg), 0)
+      return mine.reduce((m, s) => Math.max(m, readSessionOn(asRead(setsOfSession(s)).filter(x => !x.is_bodyweight && Number(x.weight_kg) > 0), cardCtx).kg), 0)
     }
     const weeksNow = ordered.filter(w => w.block_number === block && isLoading(w)).flatMap(w => {
-      const e = slotIn(w.week_number, name)?.e
+      const at = slotIn(w.week_number, name)
+      const e = at && plain.any ? mesocycle.find(x => x.week_number === w.week_number)?.days.find(d => d.day === at.day)?.exercises.find(x => x.name === name) ?? at.e : at?.e
       const lifted = w.week_number <= liveWeek ? liftedIn(w) : 0
       // A loading week gone by with nothing logged on the lift is not evidence, printed or not.
       const kg = lifted > 0 ? lifted : w.week_number < liveWeek ? 0 : e?.suggested_load_kg ?? 0
@@ -433,14 +438,14 @@ export async function planReforecast(params: {
   const moves: ReforecastMove[] = []
   const changed = new Set<number>()
   for (const w of next) {
-    const was = mesocycle.find(o => o.week_number === w.week_number)
+    const was = params.mesocycle.find(o => o.week_number === w.week_number)
     if (was && was !== w && JSON.stringify(was) !== JSON.stringify(w)) changed.add(w.week_number)
   }
   const movedSomewhere = new Set<string>()
   // The first LOADING week a lift moved in; a lift whose deload alone moved is said by its deload.
   const say = (deloads: boolean) => {
   for (const w of [...next].filter(x => changed.has(x.week_number)).sort((a, b) => a.week_number - b.week_number)) {
-    const was = mesocycle.find(o => o.week_number === w.week_number)!
+    const was = params.mesocycle.find(o => o.week_number === w.week_number)!
     w.days.forEach(d => d.exercises.forEach((e, i) => {
       const before = was.days.find(x => x.day === d.day)?.exercises[i]
       if (!before || before.name !== e.name || e.suggested_load_kg == null || before.suggested_load_kg == null || e.suggested_load_kg === before.suggested_load_kg) return

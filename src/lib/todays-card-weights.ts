@@ -17,6 +17,7 @@ import { phaseOfLabel } from './periodization'
 import { repRange } from './set-nudge'
 import { easesWeights, easeWeightKg, easeAddedKg, layoffWeightFrom, liftLayoff, slotLastDate, NO_LAYOFF as NO_LAYOFF_STATUS, type LayoffStatus } from './layoff'
 import { comeBackRow } from './come-back'
+import { readAsOrdinary, readsAsOrdinary } from './eased-log'
 import { layoffLiftNote, staleLiftNote } from './coach-voice'
 import { planDaysForDate } from './plan-week'
 import { addDays as addDaysIso, daysBetween } from './session-move'
@@ -145,6 +146,9 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 const REAL_READS: CardWeightsReads = { lastSessionSets: getLastSessionSets, recommendation: getDoubleProgressionRecommendation, sessionReader: lastSessionReader }
 
 export async function todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, layoff }: CardWeightsInput, given: CardWeightsReads = REAL_READS): Promise<CardWeights> {
+  // The first session back after weeks away is read as the session it stood for (eased-log.ts).
+  const plain = readAsOrdinary(mesocycle, planCreatedAt, today, profile)
+  if (plain.any) { mesocycle = plain.mesocycle; liveWeekPlan = plain.days(liveWeekPlan); given = readsAsOrdinary(given, plain.log) }
   // EVERY HISTORY READ REPORTS A FAILURE (the lead's review of 158d55b, item 1): the reads below answer from the offline
   // queue alone when the server read fails, which looks exactly like "nothing logged since". A lift any of whose reads
   // failed (its own id, by name or by row) is noted here, and a ramp slot so noted is not known (stands down).
@@ -823,7 +827,7 @@ function planSlotReader({ today, liveWeekPlan, mesocycle, planCreatedAt, profile
     const opens = opensAt(week, day, name), todayOpens = own ? undefined : opensAt(todayWeek, todayName, name)
     const mine = own ? undefined : then.days.find(d => d.day === todayName)?.exercises.find(e => e.name === name)
     return {
-      kind: week?.is_deload ? 'deload' : week?.isCalibrationWeek ? 'testing' : 'loading', block: week?.block_number ?? null,
+      ...(slot.eased_back === true && !own ? { eased: true } : {}), kind: week?.is_deload ? 'deload' : week?.isCalibrationWeek ? 'testing' : 'loading', block: week?.block_number ?? null,
       range: repRange(slot.reps), opening: herOpening(opens ? repRange(opens.reps) : null, week, day, name), sets: slot.sets, perSetKg: slot.per_set_load?.map(x => x.load_kg),
       // Another weekday's slot at other reps: that week's own slot for today's weekday says so, or, where today's was added
       // since, the reps this block opened each at.

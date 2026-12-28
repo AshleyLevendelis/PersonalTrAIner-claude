@@ -379,6 +379,11 @@ export interface Exercise {
   sets_by_person?: boolean
   /** The first session back after weeks away has been decided for this row (come-back.ts): true, it was made smaller; false, he asked for the full session. */
   eased_back?: boolean
+  /**
+   * On a row whose low reps that day became 8-10: what its card asked then, and what the same card would have asked for the planned set, back from the
+   * same break (come-back-plan.ts). A log of the first is read as the second (eased-log.ts), so the lift goes on from its ordinary returning weight.
+   */
+  back_from?: { kg: number | null; as_kg: number | null; as_added_kg?: number | null }
   id?: string
   name: string
   sets: number
@@ -840,6 +845,8 @@ export interface WorkoutDay {
    * Rides in the week row's `days` jsonb like `shortened_to_minutes`; scoped by which week row is written.
    */
   lightened_today?: boolean
+  /** A few sets fewer in the two weeks after a first session back (come-back-plan.ts): the date the plan's own sets return. */
+  easing_back_until?: string
   /** The planned day and a fingerprint of what "make it easier" left, so Undo can put it back exactly (lighter-today.ts). */
   lightened_from?: import('./lighter-today').LightenedFrom
 }
