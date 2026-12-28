@@ -418,6 +418,8 @@ console.log('\n3a. The day\'s required work stays inside the time asked for')
   // (28 Dec 2026, the lead's CSCS rule, from the paired mark: losing fat on little everyday movement, the easy walk is due again, a session of
   // its own. This person is lightly active, so only that walk is let past here; the lifting itself, every hard or picked session and every other goal are held as before.)
   const easyWalkDue = (goal: string, d: WorkoutDay) => goal === 'fat_loss' && dayLengthParts(d).workMinutes <= 31 && (d.recommendedCardio?.targetRpe ?? 10) < 7 && !d.recommendedCardio?.format
+    // (And the walk is a walk: 26 to 35 minutes as measured, never an hour hung on a twenty-minute day.)
+    && dayLengthParts(d).separateMinutes <= 35
   const short: string[] = []; let apart = 0
   for (const goal of ['fat_loss', 'conditioning', 'functional']) for (const enjoyed_training of [[], ['hiit']]) for (const health_conditions of [[], ['high_blood_pressure']]) for (const nd of [on('Monday', 'Thursday'), FOUR]) {
     const m = build(person({ fitness_goal: goal, enjoyed_training, health_conditions, session_duration_preference: '20-30', conditioning_preference: 'love', training_days: nd }), `short|${goal}|${enjoyed_training}|${health_conditions}|${nd.filter(d => d.available).length}`)

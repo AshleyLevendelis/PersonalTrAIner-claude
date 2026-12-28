@@ -443,7 +443,7 @@ void (async () => {
     const at = (n: string, p: any, testing = true, o: any = {}) => load.prescribeLoad(entry(n), p, { repRangeLabel: '11-13', targetRpeLabel: 'RPE 5-6', sets: 3, isCalibrationWeek: testing, ...o }).starting_weight_kg as number
     const HANA = person('1010100', { ...F, age: 31, weight_kg: 55, height_cm: 160, training_experience: 'novice', equipment_access: 'home_gym' }), W70 = person('1010100', { ...F, age: 70, weight_kg: 60, height_cm: 162 }), W22 = person('1010100', { ...F, age: 22, weight_kg: 60 })
     check('8a. a 55 kg novice woman presses 6 kg a hand in her first week', at('Dumbbell Bench Press', HANA) === 6, at('Dumbbell Bench Press', HANA))
-    check('8b. a healthy untrained 70-year-old of 60 kg: 8 kg bell from the floor, 7.5 kg or more on the pulldown', at('Kettlebell Deadlift', W70) === 8 && at('Lat Pulldown', W70) >= 7.5, [at('Kettlebell Deadlift', W70), at('Lat Pulldown', W70)])
+    check('8b. a healthy untrained 70-year-old of 60 kg: 8 kg bell from the floor, 15 kg on the pulldown and the seated row, a quarter of her weight', at('Kettlebell Deadlift', W70) === 8 && at('Lat Pulldown', W70) === 15 && at('Seated Cable Row', W70) === 15, [at('Kettlebell Deadlift', W70), at('Lat Pulldown', W70)])
     const LIFTS8 = ['Dumbbell Bench Press', 'Dumbbell Rows', 'Lat Pulldown', 'Chest Press Machine', 'Kettlebell Deadlift', 'Goblet Squats', 'Dumbbell Shoulder Press', 'Seated Cable Row']
     const past: string[] = []
     for (const p of [HANA, W70, W22]) for (const n of LIFTS8) if (at(n, p) > Math.max(at(n, p, false), load.getEquipmentFloorKg(entry(n)))) past.push(`${p.age} ${n} ${at(n, p)} over ${at(n, p, false)}`)
@@ -588,6 +588,27 @@ void (async () => {
     }
     for (const [road, list] of Object.entries(over)) none(`11a. ${road}: no day goes over (${tries[road]} tried)`, list)
     check('11b. ...and every road was walked', ['a removal', 'a swap', 'a session rebuilt', 'a ban'].every(r => (tries[r] ?? 0) > 20), tries)
+  }
+
+  if (run(13)) {
+    console.log('\n=== 13. Nobody of 140 kg is put on full dips; a floor press, a machine or a bench has the place ===')
+    const base = await import(join(ROOT, 'src/lib/training-base.ts')), bad: string[] = [], thin: string[] = []
+    let plans = 0
+    const isDip = (n: string) => /^(Chest|Tricep) Dips$/.test(n)
+    for (const lvl of ['intermediate', 'advanced']) for (const training_style of ['bodybuilding', 'hybrid']) for (const equipment_access of ['full_gym', 'home_gym']) for (const [mask, height_cm] of [['1010100', 178], ['1101100', 190]] as [string, number][]) {
+      const m = await build(person(mask, { weight_kg: 140, height_cm, training_experience: lvl, training_style, equipment_access, session_duration_preference: '60-90' }), 'dip')
+      plans++
+      for (const w of m) for (const d of w.days) for (const e of d.exercises) if (isDip(e.name)) bad.push(`${lvl} ${training_style} ${equipment_access} w${w.week_number} ${e.name}`)
+      if (!m.every((w: any) => w.days.some((d: any) => d.exercises.some((e: any) => entry(e.name)?.movement_pattern === 'horizontal_push')))) thin.push(`${lvl} ${training_style} ${equipment_access}`)
+    }
+    none(`13a. ${plans} plans, no chest or triceps dip on his whole weight`, bad)
+    none('13b. ...and every week still presses', thin)
+    const trained = person('1010100', { weight_kg: 88, height_cm: 185, training_experience: 'advanced', training_style: 'bodybuilding', session_duration_preference: '60-90' })
+    check('13c. a strong man of 88 kg keeps his', (await build(trained, 'dip')).some((w: any) => w.days.some((d: any) => d.exercises.some((e: any) => isDip(e.name)))))
+    const big = person('1010100', { id: 'dip1', weight_kg: 140, training_experience: 'advanced' })
+    base.noteTrainingHistory('dip1', { baseWeeks: 6, provenMoves: ['Chest Dips'] })
+    const now1 = plan.givesWayOnRebuild(entry('Chest Dips'), big), other = plan.givesWayOnRebuild(entry('Chest Dips'), { ...big, id: 'dip2' })
+    check('13d. a rebuild takes one out of a saved plan, never one he has logged', !now1 && other, [now1, other])
   }
 
   if (run(12)) {

@@ -2351,6 +2351,20 @@ function heldSquatFactor(entry: ExerciseEntry, profile: UserProfile): number {
   return squat > 0 ? Math.max(1, Math.min(HELD_SQUAT_SHARE * squat, HELD_SQUAT_ARM_LIMIT_KG) / (table * squat)) : 1
 }
 
+/**
+ * A PULLDOWN OR A SEATED ROW FOR AN OLDER OR A SMALL PERSON (the same day; the lead's rule: about a quarter of body weight to open with). The
+ * table's age and weight steps put a healthy woman of 70 and 60 kg at a max of 16 kg, so she opened at 7.5: lighter than the bar in
+ * her hands. Published figures for a woman of her weight run from 19 (never trained) to 31 (a novice). So the max on a two-arm stack pull is
+ * read as at least two fifths of body weight, up to 24 kg; a stronger person's own figure stands. Seated, on a pin, nothing falls. Never
+ * for anyone startsHeldBack names.
+ */
+const STACK_PULL_SHARE = 0.4
+const STACK_PULL_LIMIT_KG = 24
+function stackPullFactor(entry: ExerciseEntry, profile: UserProfile, tableMaxKg: number | null): number {
+  if (!/_compound$/.test(entry.mechanics_tier) || !/^(vertical|horizontal)_pull$/.test(entry.movement_pattern) || loadingMode(entry) !== 'stack' || isPerSideLoad(entry) || startsHeldBack(entry, profile)) return 1
+  const max = (tableMaxKg ?? 0) * variantPriceFraction(entry)
+  return max > 0 ? Math.max(1, Math.min(STACK_PULL_SHARE * Number(profile.weight_kg), STACK_PULL_LIMIT_KG) / max) : 1
+}
 /** A lift over more than one joint that carries a weight: what a health tick prices with reps to spare. */
 export function isLoadedCompoundEntry(entry: ExerciseEntry): boolean {
   return /_compound$/.test(entry.mechanics_tier) && isExternallyLoaded(entry)
@@ -2654,7 +2668,7 @@ export function prescribeLoad(
     // (High blood pressure, a heart condition, diabetes: a loaded compound is priced with four reps left, whatever the label says.)
     const rpeMidpoint = Math.min(parseRpeMidpoint(options.targetRpeLabel), isLoadedCompoundEntry(entry) && strainHeld(profile) ? HELD_BACK_PRICE_RPE : Infinity)
 
-    let estimate: number
+    let estimate: number, tablesMax: number | null = null
     if (fromKnownWeight) {
       // Treat the reported number as an approximate 10-rep/RPE-8 working
       // weight, then scale it to whatever THIS set's actual reps/RPE are —
@@ -2667,6 +2681,7 @@ export function prescribeLoad(
       // The testing week reads an unproven Advanced as Intermediate (pricedLevel, D1).
       const tableProfile = options.isCalibrationWeek ? { ...profile, training_experience: pricedLevel(profile.training_experience) } : profile
       const tableMax = resolveCompoundOneRepMaxKg(category, tableProfile)
+      tablesMax = tableMax
       // A LEG MACHINE NEVER OPENS OVER WHAT THE SQUAT HE TOLD US STANDS FOR (26 Dec 2026): the table prices it, and a stated squat
       // below the table's lowers it. Only ever lowers: a strong squat is not proof of a machine he has never touched.
       const statedSquat = category === 'leg_press' ? options.knownWorkingWeights?.squat : undefined
@@ -2686,7 +2701,7 @@ export function prescribeLoad(
     }
     // A lighter variant takes its share of the price, here and nowhere else (see variantPriceFraction).
     estimate *= variantPriceFraction(entry)
-    if (!fromKnownWeight) estimate *= heldSquatFactor(entry, profile) * heldHingeFactor(entry, profile)
+    if (!fromKnownWeight) estimate *= heldSquatFactor(entry, profile) * heldHingeFactor(entry, profile) * stackPullFactor(entry, profile, tablesMax)
     // A lift that works a joint on the injuries list starts lighter (15 Nov 2026, his ruling for a knee).
     estimate *= flaggedJointLoadFactor(entry, profile)
 

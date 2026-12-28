@@ -743,6 +743,7 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
     })
   }
   let upsS = 0, downsS = 0, pairsS = 0
+  const heldS: string[] = [], unsaid: string[] = []
   const overS: string[] = []
   for (let i = 1; i < repl.length; i++) {
     const a = repl[i - 1], b = repl[i]
@@ -752,11 +753,19 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
     if (b.ex.suggested_load_kg! < a.ex.suggested_load_kg!) downsS++
     const entry = getExerciseEntry(b.ex.name)!
     const est = prescribeLoad(entry, kp, { targetRpeLabel: b.ex.intensity, repRangeLabel: b.ex.reps, sets: b.ex.sets, isFirstBlock: b.block === 1, knownWorkingWeights: kwOf(kp) }).starting_weight_kg!
+    if (b.ex.suggested_load_kg === a.ex.suggested_load_kg) {
+      heldS.push(`w${a.week}-w${b.week}`)
+      // A week may hold for one reason: a plate more is past what the weight he gave stands for at that week's reps and effort, and the row says so.
+      // (`est` is that figure to the NEAREST plate; a held weight is rounded down, so 92.5 under a figure printed as 95 has no plate left.)
+      if (b.ex.load_hold !== 'ceiling' || b.ex.suggested_load_kg! + 2.5 < est) unsaid.push(`w${b.week} ${b.ex.suggested_load_kg} of ${est} ${b.ex.load_hold}`)
+    }
     if (b.ex.suggested_load_kg! > est * 1.10 + 1e-9) overS.push(`${b.ex.name} w${b.week} ${b.ex.suggested_load_kg} > ${(est * 1.1).toFixed(2)}`)
   }
   // MOVED 28 Dec 2026 (the lead's rule: a stated weight is the most a week prints at its reps and effort, exercise-plan.ts holdsAtStated): it
   // asked for a rise every week, which is how 170 kg for ten came back as 170 for 9-11 at RPE 6-7. It climbs as the effort does, and never falls.
   check(`a stated lift's ban replacement climbs with the effort inside a block on the edit road, and never falls (${upsS} of ${pairsS} week pairs up; ${[...new Set(repl.map(r => r.ex.name))].join(', ')})`, pairsS >= 4 && upsS >= 1 && downsS === 0, { upsS, downsS, pairsS })
+  // (Weeks 1 to 3: the first block's easy weeks, where the number he gave already covers the work. From there it climbs.)
+  check(`...the only weeks that hold are the first block's, 1 to 2 and 2 to 3 (${heldS.join(', ')}), each because a plate more is past the number he gave`, heldS.join() === 'w1-w2,w2-w3' && unsaid.length === 0, { heldS, unsaid })
   check('...never past the cap over the stated number', overS.length === 0, overS.slice(0, 4))
 
   // THE STRAP CAP READS THE LEVEL AS THE APP KNOWS IT: a level not read gets the beginner's limit.

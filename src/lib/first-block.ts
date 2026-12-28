@@ -104,6 +104,9 @@ const UNASSISTED_DIPS: ReadonlySet<string> = new Set(['Chest Dips', 'Tricep Dips
 export function pastHisPress(p: Prof, ex: { name: string; parent?: string | null }, blockIndex = 0): boolean {
   const names = [ex.name, ex.parent ?? '']
   if (names.includes('Plyo Push-Ups')) return estimatedMaxOfBodyweight('bench', p) < PLYO_PRESS
+  // (And past a BMI of 35 the strength table is no proof: 140 kg on two bent arms, where a floor press or a machine trains the same chest.
+  // 28 Dec 2026, the lead's CSCS rule, as the pull-up and the explosive push-up already hold. A dip he has logged is his to keep.)
+  if (names.some(n => UNASSISTED_DIPS.has(n)) && (bmi(p) ?? 0) >= 35) return true
   return names.some(n => UNASSISTED_DIPS.has(n)) && estimatedMaxOfBodyweight('bench', p) * (blockIndex >= 2 ? 1 + printedBackstopShare(p) : 1) < DIP_PRESS
 }
 
