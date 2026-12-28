@@ -131,8 +131,9 @@ async function main() {
     check('the rebuild reads the date the change saved, through the one rebuild road and its keep rule', /const p: UserProfile = \{ \.\.\.profile, \.\.\.inv\.automatic \}/.test(run) && /rebuildPlanFrom\(p, `due-date:[^`]*`, inv, \{ fromDate: today, isCurrent \}\)/.test(run) && /const today = getLocalDateString\(now\)/.test(run))
     check('a failure is never silent: it says so and offers Try again', /if \(failed \|\| !rebuilt\) \{ setDueDateNotice\(\{ kind: 'failed', inv\b/.test(run) && /data-testid="due-date-retry"/.test(app) && /DUE_DATE_REBUILD_WORDS\.failed/.test(app))
     const undo = app.slice(app.indexOf('const undoDueDateRebuild'), app.indexOf('const handlePlanInvalidated'))
-    check('Undo goes through the rule that keeps her pregnancy bans, and says so', /undoKeepingPregnancyRules\(n\.previous, n\.rebuilt, n\.p,/.test(undo) && /setDueDateNotice\(\{ kind: 'undone' \}\)/.test(undo) && /DUE_DATE_REBUILD_WORDS\.undone/.test(app))
-    check('...only while the plan is as the rebuild left it, for ten minutes', /mesocycle !== n\.rebuilt \|\| Date\.now\(\) - n\.at > 10 \* 60_000/.test(undo))
+    check('Undo goes through the rule that keeps her pregnancy bans, and says so', /undoKeepingPregnancyRules\(previous, unrested\(n\.rebuilt\), n\.p,/.test(undo) && /const previous = unrested\(n\.previous\)/.test(undo) && /setDueDateNotice\(\{ kind: 'undone' \}\)/.test(undo) && /DUE_DATE_REBUILD_WORDS\.undone/.test(app))
+    // (28 Dec 2026: the plan as STORED. The one on screen is a copy once her due date falls inside it, so asked of that the Undo always refused: verify:due-date-rebuild B1.)
+    check('...only while the plan is as the rebuild left it, for ten minutes', /if \(storedMesocycle !== n\.rebuilt \|\| Date\.now\(\) - n\.at > 10 \* 60_000/.test(undo))
     const profile = strip(readFileSync('src/components/ProfileScreen.tsx', 'utf8'))
     check('Profile hands the change on only after the save lands', /updateProfileField\(profileId, patch\)\.then\([\s\S]{0,600}if \(invalidation\) onPlanInvalidated\?\.\(invalidation\)/.test(profile))
   }
