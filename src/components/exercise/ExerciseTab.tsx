@@ -63,7 +63,10 @@ import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
 
 interface ExerciseTabProps {
   plan: WorkoutDay[]
+  /** The plan as stored: what every edit here is made to. */
   mesocycle?: MesocycleWeek[]
+  /** The plan as it is drawn, where that differs (rest from her due date, due-date-rest.ts): looked at, never edited or saved. */
+  shownPlan?: MesocycleWeek[]
   exclusions: string[]
   /** Soft likes/dislikes — reorders the swap list, removes nothing. */
   softExercisePreferences?: { liked: string[]; disliked: string[] }
@@ -129,6 +132,7 @@ interface ExerciseTabProps {
 export function ExerciseTab({
   plan,
   mesocycle,
+  shownPlan = mesocycle,
   exclusions,
   softExercisePreferences,
   profile,
@@ -418,7 +422,7 @@ export function ExerciseTab({
         )}
         <Suspense fallback={null}><ProgramBrowse
           plan={plan}
-          mesocycle={mesocycle}
+          mesocycle={shownPlan}
           profileId={profileId}
           injuries={storedProfile?.injuries ?? profile?.injuries}
           poolProfile={profile}
@@ -538,6 +542,7 @@ export function ExerciseTab({
         readiness={readiness}
         plan={plan}
         mesocycle={mesocycle}
+        shownPlan={shownPlan}
         exclusions={exclusions}
         profile={profile}
         adaptationsKnown={adaptationsKnown}
@@ -611,7 +616,7 @@ export function ExerciseTab({
         open={sessionHistoryOpen}
         onOpenChange={setSessionHistoryOpen}
         profileId={profileId}
-        mesocycle={mesocycle}
+        mesocycle={shownPlan}
         planCreatedAt={planCreatedAt}
       /></Suspense>}
     </>

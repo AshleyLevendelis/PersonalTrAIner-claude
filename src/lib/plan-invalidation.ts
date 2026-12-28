@@ -21,7 +21,6 @@
 // remember doing, which is the same rule the coach's injury rebuild follows.
 // ---------------------------------------------------------------------------
 
-import { restFromDueDate, unrested } from './due-date-rest'
 import { getLocalDateString } from './dev-clock'
 import { GP_WORDS, heldLong, startsLower, waitsForGp, type GpFields } from './gp-hold'
 import { isStartingOut } from './starting-out'
@@ -576,7 +575,7 @@ export function rebuildKeepFor(profile: UserProfile, cause: PlanInvalidation | n
 export async function rebuildFromCurrentWeek(
   given: UserProfile,
   exclusions: string[],
-  drawn: MesocycleWeek[],
+  mesocycle: MesocycleWeek[],
   currentWeek: number,
   /**
    * Which days are already trained, and what is temporarily being eased off.
@@ -605,8 +604,6 @@ export async function rebuildFromCurrentWeek(
     mayRaise?: boolean
   } = {},
 ): Promise<RebuildResult> {
-  // The days drawn as rest from her due date are rebuilt from the sessions they stand for, and handed back drawn the same way (due-date-rest.ts).
-  const mesocycle = unrested(drawn)
   const profile = withTrainingBase(given, context.trainingBaseWeeks)
   const forward = mesocycle.filter(w => w.week_number >= currentWeek).map(w => w.week_number)
   if (forward.length === 0) {
@@ -650,7 +647,6 @@ export async function rebuildFromCurrentWeek(
     }
     const daysOf = (weeks: MesocycleWeek[], n: number) => JSON.stringify(weeks.find(w => w.week_number === n)?.days ?? null)
     const weeksChanged = forward.filter(n => daysOf(mesocycle, n) !== daysOf(rebuilt, n)).sort((a, b) => a - b)
-    if (mesocycle !== drawn) rebuilt = restFromDueDate(rebuilt, profile, context.calendar.planCreatedAt, context.calendar.today)
     return { ok: true, mesocycle: rebuilt, weeksRebuilt: forward.length, weeksChanged }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }

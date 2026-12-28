@@ -229,7 +229,7 @@ import { dayHasSession } from '@/lib/day-verbs'
 import { trainingDaysAfterMove, wrongRestDayClaim } from '@/lib/rest-day-claims'
 import { planTrainToday, asksForWeightsSession } from '@/lib/train-today'
 import { readBorrowedDay, writeBorrowedDay } from '@/lib/borrowed-day'
-import { isPausedOn, planPausedSince } from '@/lib/plan-pause'
+import { isPausedOn, planPausedSince, restsForDueDate } from '@/lib/plan-pause'
 import { addDays, daysBetween, dayNameOf, sessionForDate, resolveMoveTarget, parseAlsoDoing, alsoDoingRow, alsoDoingImplication, alsoDoingLeadClause } from '@/lib/session-move'
 import { executeLogWorkout, type ReplacedSetPreImage } from '@/lib/nl-logging-executor'
 import { planMoveLoggedSets, applyMoveLoggedSets, moveLine } from '@/lib/move-logged-sets'
@@ -484,7 +484,10 @@ interface ChatAssistantProps {
   /** Living targets from computeTargets (M0) — the SAME numbers the Nutrition tab shows, respecting the user's selected macro mode. Null when a body metric is missing; already guarded internally (line ~355) before any use. */
   macros: MacroTargets | null
   exercisePlan: WorkoutDay[]
+  /** The plan as stored: what every card is worked out on, applied to and put back to. */
   mesocycle: MesocycleWeek[]
+  /** The plan as the screens draw it (rest from her due date, due-date-rest.ts): what the coach is told is on a day. Never edited, never saved. */
+  shownPlan?: MesocycleWeek[]
   /** When the CURRENT plan was generated — the live-week anchor (C0 Part 6). Falls back to profile.created_at upstream. */
   planCreatedAt?: string
   mealPlan: MealPlanDay[]
@@ -708,7 +711,7 @@ const FOOD_OFFER_KINDS = new Set(['propose_meal_swap', 'propose_meal_addition', 
 /** How long a cleared chat can be put back (the app's other Undo lines use ten seconds or more). */
 const CLEAR_UNDO_MS = 10_000
 
-export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptationsKnown = false, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, onProfileAnswerUndone, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, fatLossTrend = null, fatLoss, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, planUpdate = null, readiness = null, smartBlocks = null, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, headerStatus, mealsElsewhere, freestyle, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
+export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptationsKnown = false, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, onProfileAnswerUndone, kitController = null, macros, exercisePlan, mesocycle, shownPlan = mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, fatLossTrend = null, fatLoss, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, planUpdate = null, readiness = null, smartBlocks = null, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, headerStatus, mealsElsewhere, freestyle, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
   // "Show numbers" off (slice 4b): no calorie figure in the chat's own pills or cards (QA, 14 Nov 2026).
   const showNumbers = useShowNumbers()
   // NL logging (§3) writes through the SAME frozen session identity +
@@ -821,7 +824,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // week 1, so a swap made since (stored on the live weeks) was named back as today's session. The same lookup
     // the returning greeting makes, per date, because "tomorrow" can be in the next week.
     const weeks = mesocycle.length > 0 ? mesocycle.length : 4
-    const daysOf = (d: Date) => mesocycle.find(w => w.week_number === getActiveMesocycleWeek(planCreatedAt ?? profile.created_at, d, weeks))?.days ?? exercisePlan
+    const daysOf = (d: Date) => shownPlan.find(w => w.week_number === getActiveMesocycleWeek(planCreatedAt ?? profile.created_at, d, weeks))?.days ?? exercisePlan
     const sessionOn = (d: Date) => daysOf(d).find(x => x.day === nameOfDay(d))
     // A walk day carries its whole prescription in plannedActivity and has
     // no exercises to list, so mapping the (empty) exercise list produced
@@ -1433,12 +1436,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   // the strip about that.
   const openerWeek = getActiveMesocycleWeek(planCreatedAt ?? profile.created_at, getAppNow(profile.id), mesocycle.length > 0 ? mesocycle.length : 4)
   // ONE LIVE-WEEK DEFINITION (the lead's review, S8): the Exercise card's own (plan-week.ts liveWeekPlanOf).
-  const liveWeekDays = liveWeekPlanOf(mesocycle, openerWeek, exercisePlan).days
+  const liveWeekDays = liveWeekPlanOf(shownPlan, openerWeek, exercisePlan).days
   // A DATE'S OWN PLAN WEEK, as Home and the strip read it (27 Oct 2026). The coach's day cards looked a date up in
   // `exercisePlan`, which is the plan's FIRST week: after a change of training days from week 3, "I missed
   // Wednesday" found no session on a day the strip was calling missed, and a day the new week left free still
   // offered its old session.
-  const planForDate = (date: string): WorkoutDay[] => planDaysForDate(date, activeSession.date, liveWeekDays, mesocycle, planCreatedAt ?? profile.created_at).days
+  const planForDate = (date: string): WorkoutDay[] => planDaysForDate(date, activeSession.date, liveWeekDays, shownPlan, planCreatedAt ?? profile.created_at).days
   // HAS THE PLAN ARRIVED. Both sources empty means neither has loaded yet —
   // not that there is no plan, which cannot happen: App keeps a trainee
   // without one in onboarding, so anyone who reaches this screen has one.
@@ -1452,11 +1455,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   // chat has just confirmed is in `trainingWeek.moves` by the next turn —
   // resolveMoveTarget reads those to keep two sessions off one day, and a
   // stale list would let it propose the day it just filled.
-  const trainingWeek = useTrainingWeek(profile.id, activeSession.date, liveWeekDays, planCreatedAt ?? profile.created_at, dataVersion + ownWriteVersion, mesocycle)
+  const trainingWeek = useTrainingWeek(profile.id, activeSession.date, liveWeekDays, planCreatedAt ?? profile.created_at, dataVersion + ownWriteVersion, shownPlan)
   // THE DAYS AHEAD, TODAY TO TODAY+6 (device test 29 Nov 2026, B1): on a Sunday every weekday but today in the Monday
   // week is behind him, so "Thursday" read over it was LAST Thursday. Each date in its own plan week, the Exercise
   // strip's own read; the day resolver and the next-session walk take both windows.
-  const aheadWeek = useTrainingWeek(profile.id, activeSession.date, liveWeekDays, planCreatedAt ?? profile.created_at, dataVersion + ownWriteVersion, mesocycle, activeSession.date)
+  const aheadWeek = useTrainingWeek(profile.id, activeSession.date, liveWeekDays, planCreatedAt ?? profile.created_at, dataVersion + ownWriteVersion, shownPlan, activeSession.date)
   const dayCells = useMemo(() => [...trainingWeek.days, ...aheadWeek.days.filter(d => !trainingWeek.days.some(c => c.date === d.date))], [trainingWeek.days, aheadWeek.days])
   const movesAround = useMemo(() => [...trainingWeek.moves, ...aheadWeek.moves.filter(m => !trainingWeek.moves.some(x => x.fromDate === m.fromDate && x.toDate === m.toDate))], [trainingWeek.moves, aheadWeek.moves])
   // A WEEKLY WORKOUT'S "INSTEAD" DAYS FOLLOW THE PLAN (the lead's second review, N9): when the plan changes (a rebuild, a
@@ -1464,7 +1467,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   // workout stays on it as a workout of his own (designer-swaps.ts). Nothing happens for anyone without such a day.
   // Changes whenever the plan does (a swap, a removal, a rebuild): the coach's turn is asked again.
   const planRevisionRef = useRef(0)
-  const planRevision = useMemo(() => ++planRevisionRef.current, [mesocycle, exercisePlan])
+  const planRevision = useMemo(() => ++planRevisionRef.current, [mesocycle, shownPlan, exercisePlan])
   const planShape = useMemo(() => JSON.stringify(mesocycle.map(w => (w.days ?? []).map(d => [d.day, d.focus]))), [mesocycle])
   // ONLY ONCE THE MOVES ARE READ (H7, 19 Dec 2026): a day a session was moved onto reads as its plain plan day until the
   // week's moves arrive, so a recheck run before then would clear a valid mark on a moved day.
@@ -1489,14 +1492,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     if (!activeSession.ready || !profile.id || !macros) return
     let cancelled = false
     loadDashboardData({
-      profile, cardProfile: poolProfile, adaptationsKnown, macros, exercisePlan, mesocycle, planCreatedAt, moves: trainingWeek.moves,
+      profile, cardProfile: poolProfile, adaptationsKnown, macros, exercisePlan, mesocycle: shownPlan, planCreatedAt, moves: trainingWeek.moves,
       todayLogs: activeSession.logs, liveWeek: activeSession.liveWeek,
       dayName: activeSession.dayName, todayStr: activeSession.date,
       now: getAppNow(profile.id),
     }).then(d => { if (!cancelled) setProactiveData(d) }).catch(() => {}).finally(() => { if (!cancelled) setHomeSettled(true) })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeSession.ready, activeSession.date, activeSession.logs.length, profile.id, dataVersion, ownWriteVersion, exercisePlan, mesocycle, planCreatedAt, chatMovesKey])
+  }, [activeSession.ready, activeSession.date, activeSession.logs.length, profile.id, dataVersion, ownWriteVersion, exercisePlan, shownPlan, planCreatedAt, chatMovesKey])
 
   /**
    * WHAT WAS TRAINED TODAY, as the strip counts it (1 Nov 2026). `workoutLoggedToday` was
@@ -1617,9 +1620,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const d = new Date(`${activeSession.date}T12:00:00`)
     d.setDate(d.getDate() + 7)
     const date = getLocalDateString(d)
-    const at = planDaysForDate(date, activeSession.date, liveWeekDays, mesocycle, planCreatedAt ?? profile.created_at)
+    const at = planDaysForDate(date, activeSession.date, liveWeekDays, shownPlan, planCreatedAt ?? profile.created_at)
     const inWeek = mesocycle.find(w => w.week_number === at.week)
-    const row = inWeek?.days.find(x => x.day === d.toLocaleDateString('en-US', { weekday: 'long' }))
+    // (Nothing comes round on a day drawn as rest from her due date.)
+    const row = restsForDueDate(profile.id, date) ? undefined : inWeek?.days.find(x => x.day === d.toLocaleDateString('en-US', { weekday: 'long' }))
     // Training on after the plan's end, every week is read as its last one: the row found is today's own, so there is no next.
     if (!inWeek || !row || inWeek.week_number === activeSession.liveWeek) return null
     const ref = sessionRefForPlanDay({ date, planDayName: row.day, session: row, weekNumber: inWeek.week_number })
@@ -1680,7 +1684,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   // clauses after the header had said the session was owed on Monday. The walk
   // itself now lives in chat-plan-context.ts where a gate can call it.
   const nextSessionAfterToday = () =>
-    nextSessionAfter({ date: activeSession.date, plan: liveWeekDays, moves: movesAround, mesocycle, planCreatedAt: planCreatedAt ?? profile.created_at })
+    nextSessionAfter({ date: activeSession.date, plan: liveWeekDays, moves: movesAround, mesocycle: shownPlan, planCreatedAt: planCreatedAt ?? profile.created_at })
 
   // ---------------------------------------------------------------------------
   // THE COACH SPEAKING FIRST (his brief of 22 Dec 2026, "Coach messages that actually coach";
@@ -1848,7 +1852,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         },
       }
       const result = await coachTurn({
-        profileId, profile: poolProfile, mesocycle, exercisePlan, planCreatedAt: planCreatedAt ?? profile.created_at!, now,
+        profileId, profile: poolProfile, mesocycle: shownPlan, exercisePlan, planCreatedAt: planCreatedAt ?? profile.created_at!, now,
         zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         today: { finished: activeSession.status === 'finished', finishedAtIso: record?.finishedAtIso ?? null, logs: activeSession.logs, prBaseline: record?.prSnapshotAtStart ?? null },
         adaptationsKnown,
@@ -1960,7 +1964,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // this only turns them into ChatMsg rows. CHIPS SHOW RATHER THAN TELL,
       // which is what keeps the how-to-use-it half out of the prose.
       {
-        const shape = planShapeFromMesocycle(mesocycle)
+        const shape = planShapeFromMesocycle(shownPlan)
         const startDay = getLocalDateString(new Date(planCreatedAt ?? profile.created_at ?? getAppNow(profile.id)))
         const sinceStart = Math.max(0, daysBetween(startDay, activeSession.date))
         setMessages(buildFirstRunIntro(greetName(), firstRunSessionBrief(), shape ? { ...shape, daysSinceStart: sinceStart } : null).map(m => ({
@@ -2270,7 +2274,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // deload's own explanation already live, and until now neither ever
     // reached the chat: it could show the note in the plan/dashboard but
     // had no idea what to say if asked "why is my squat the same weight?"
-    const activeMesoWeek = mesocycle.length > 0 ? mesocycle.find(w => w.week_number === activeWeek) : undefined
+    const activeMesoWeek = shownPlan.length > 0 ? shownPlan.find(w => w.week_number === activeWeek) : undefined
     const activeWeekData = activeMesoWeek?.days ?? exercisePlan
 
     // Every field the coach needs about the week lives in one place now
@@ -2589,8 +2593,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       recommendations_line: recommendationsContextLine(profile),
       // THE APP'S CONDITIONING WEEK (the lead's CSCS ruling, 5 Dec 2026): a sport-conditioning question is answered with
       // this turn as written (the server returns it), and the coach's other replies use its days and numbers.
-      conditioning_turn: conditioningTurn(profile, weekShapeFrom(mesocycle.find(w => w.week_number === activeSession.liveWeek))),
-      conditioning_line: conditioningContextLine(profile, weekShapeFrom(mesocycle.find(w => w.week_number === activeSession.liveWeek))),
+      conditioning_turn: conditioningTurn(profile, weekShapeFrom(shownPlan.find(w => w.week_number === activeSession.liveWeek))),
+      conditioning_line: conditioningContextLine(profile, weekShapeFrom(shownPlan.find(w => w.week_number === activeSession.liveWeek))),
       running_goal: isRunningGoal(profile.running_goal)
         ? `${runningGoalLabel(profile.running_goal)}${profile.running_race_date ? `, race day ${raceDateWords(profile.running_race_date)}` : ''}${profile.running_base_minutes ? `; they said they run ${profile.running_base_minutes} minutes non-stop now` : ''}`
         : '',
@@ -2986,7 +2990,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const cell = trainingWeek.days.find(d => d.date === today)
     const stored = isToday ? resolveTodaysWorkout(borrowed ? undefined : cell, borrowed, null, liveWeekDays, borrowed ?? activeSession.dayName) ?? null : null
     // As the card draws it (P3b): his jump block and stations stood down where his hard stops now rule them out.
-    const weekObj = mesocycle.find(w => w.week_number === openerWeek)
+    const weekObj = shownPlan.find(w => w.week_number === openerWeek)
     const session = withTypesStoodDown(stored ?? undefined, profile, { blockIndex: Math.max(0, (weekObj?.block_number ?? 1) - 1), isCalibrationWeek: weekObj?.isCalibrationWeek === true, isDeload: weekObj?.is_deload === true }) ?? null
     return { isToday, borrowed, cell, session }
   }
@@ -3001,7 +3005,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const { isToday, session } = resolveChatToday(id, today)
     if (!isToday || !session) return null
     const { todaysCardRows } = await import('@/lib/todays-card-weights')
-    return todaysCardRows({ profileId: id, today, liveWeek: openerWeek, workout: session, liveWeekPlan: liveWeekDays, mesocycle, planCreatedAt: planCreatedAt ?? profile.created_at, currentWeek: mesocycle.find(m => m.week_number === openerWeek), profile: poolProfile, layoff: breakStatus }, { known: { layoff: breakKnown, adaptations: adaptationsKnown } }).catch(() => null)
+    return todaysCardRows({ profileId: id, today, liveWeek: openerWeek, workout: session, liveWeekPlan: liveWeekDays, mesocycle: shownPlan, planCreatedAt: planCreatedAt ?? profile.created_at, currentWeek: shownPlan.find(m => m.week_number === openerWeek), profile: poolProfile, layoff: breakStatus }, { known: { layoff: breakKnown, adaptations: adaptationsKnown } }).catch(() => null)
   }
   const readSessionReview = async (id: string, today: string, cardRows: Exercise[] | null): Promise<string> => {
     // HIS OWN WORKOUTS that date, as own-workout.ts keeps them: their sets and cardio are never the plan's.
@@ -3042,9 +3046,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       lastDate ? readSessionEffortOrUnread(id, lastDate) : Promise.resolve(null),
       lastDate ? cardioOn(lastDate) : Promise.resolve([] as CardioRow[]),
     ])
-    const week = mesocycle.find(m => m.week_number === openerWeek)
+    const week = shownPlan.find(m => m.week_number === openerWeek)
     // NEXT FROM THE SAME DATE AS TODAY (S7): past midnight the tab's today is yesterday, and "next" is after today's date.
-    const next = nextSessionAfter({ date: today, plan: liveWeekDays, moves: movesAround, mesocycle, planCreatedAt: planCreatedAt ?? profile.created_at })
+    const next = nextSessionAfter({ date: today, plan: liveWeekDays, moves: movesAround, mesocycle: shownPlan, planCreatedAt: planCreatedAt ?? profile.created_at })
     const lastLogs = lastDate ? byDate.get(lastDate) ?? [] : []
     const ownToday = ownOn(today)
     const ownLast = lastDate ? ownOn(lastDate) : []
@@ -3107,8 +3111,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // clash, from the plan's own hard-day readers; each date's session as the screens resolve it (moves included).
       days_around: or(await import('@/lib/days-around').then(m => m.buildDaysAround([0, 1, 2, 3].map(i => {
         const date = addDays(today, i)
-        const own = planDaysForDate(date, activeSession.date, liveWeekDays, mesocycle, planCreatedAt ?? profile.created_at)
-        const week = mesocycle.find(w => w.week_number === own.week)
+        const own = planDaysForDate(date, activeSession.date, liveWeekDays, shownPlan, planCreatedAt ?? profile.created_at)
+        const week = shownPlan.find(w => w.week_number === own.week)
         // A day swapped for something else holds that, not the session it replaced (22 Dec 2026).
         const cell = trainingWeek.days.find(d => d.date === date && d.state === 'swapped')
         return { date, weekday: dayNameOf(date), day: cell ? null : sessionForDate({ date, plan: own.days, moves: movesAround }).day, deload: !!week?.is_deload,
@@ -3139,7 +3143,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       macros ? getEatenByDate(profile.id, finishedDaysThisWeek(eatenToday)).catch(() => null) : Promise.resolve(null),
       // THE WEEK AS THE SCREENS COUNT IT (run 7, M50): this week and last, Monday to Sunday, each day in the
       // strip's own words, with that day's logged meals, read now for this turn.
-      readTrainingWeeks(profile.id, eatenToday, liveWeekDays, mesocycle, planCreatedAt ?? profile.created_at, trainingWeek.moves).catch(() => null),
+      readTrainingWeeks(profile.id, eatenToday, liveWeekDays, shownPlan, planCreatedAt ?? profile.created_at, trainingWeek.moves).catch(() => null),
     ])
     const eatenSummary = buildCoachEatenSummary(todayEaten, eatenToday)
     const weekAvg = eatenSummary != null && weekEaten && macros ? weeklyAverage(weekEaten, eatenToday, macros) : null
@@ -3152,7 +3156,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // not a plateau, and the coach is given the app's real options by tool, never room to invent a scheme.
     const stuckReads = stuckLiftReads({
       sets: recentLogsRef.current, prescribed: prescriptionLookup(planForDate), today: eatenToday,
-      weekKind: weekKindOf(mesocycle.find(m => m.week_number === openerWeek)),
+      weekKind: weekKindOf(shownPlan.find(m => m.week_number === openerWeek)),
       mainLift: name => liveWeekDays.some(d => d.exercises.some(e => e.name === name && e.tier === 'tier_1_primary')),
       lifter: lifterContextOf(profile),
       cardGoal: name => liveLoadsRef.current?.goals?.get(name),
@@ -3176,7 +3180,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const row = liveWeekDays.find(d => d.day === todayDay)
     if (!profile.id || !row) return null
     const { todaysCardWeights, readEasySteps, cardGoalReps } = await import('@/lib/todays-card-weights')
-    const cardInput = { profileId: profile.id, today: activeSession.date, liveWeek: openerWeek, workout: row, liveWeekPlan: liveWeekDays, mesocycle, planCreatedAt: planCreatedAt ?? profile.created_at, currentWeek: mesocycle.find(m => m.week_number === openerWeek), profile: poolProfile, layoff: breakStatus }
+    const cardInput = { profileId: profile.id, today: activeSession.date, liveWeek: openerWeek, workout: row, liveWeekPlan: liveWeekDays, mesocycle: shownPlan, planCreatedAt: planCreatedAt ?? profile.created_at, currentWeek: shownPlan.find(m => m.week_number === openerWeek), profile: poolProfile, layoff: breakStatus }
     const w = await todaysCardWeights(cardInput)
     // The number his card names for each stuck lift, so the coach never works out another.
     const stuck = stuckLifts(recentLogsRef.current, 3, prescriptionLookup(planForDate)).map(s => s.name)
@@ -3192,7 +3196,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     liveLoadsRef.current = null
     refreshLiveLoads()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile.id, activeSession.date, openerWeek, breakStatus.band, mesocycle])
+  }, [profile.id, activeSession.date, openerWeek, breakStatus.band, shownPlan])
 
   const callGemini = async (userMessage: string, placeholderId?: string, facts?: ReturnType<typeof readTurnFacts>, replyTo: ReplyRef | null = null): Promise<ChatApiResponse> => {
     // Fix #4: Only send conversation turns (last 20), context goes separately as system prompt
@@ -8484,7 +8488,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         // A SPORT-CONDITIONING ASK IS ANSWERED WITH THE APP'S CONDITIONING WEEK, NEVER ONE CARDED SESSION (6 Dec 2026, his
         // "I want to fit some cardio in to improve my mauy thai cardio" got one card for the day that already held it).
         // The coach's server answers it before the model once deployed; this holds the same rule on the phone.
-        refusal = conditioningTurn(profile, weekShapeFrom(mesocycle.find(w => w.week_number === activeSession.liveWeek)))
+        refusal = conditioningTurn(profile, weekShapeFrom(shownPlan.find(w => w.week_number === activeSession.liveWeek)))
       } else if (result.proposal.kind === 'propose_cardio_session' && result.proposal.rawArgs) {
         // userSaid, not the tool's quote: see buildCardioSessionProposal.
         const cardio = buildCardioSessionProposal(result.proposal.rawArgs, userSaid)
@@ -9333,7 +9337,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const lastShown = [...messages].reverse().find(m => m.role === 'assistant')
     if (userText === CONDITIONING_BUTTONS.week && lastShown && [...(lastShown.quickReplies ?? []), ...extractQuickReplies(lastShown.content)].includes(userText)) {
       persistUserMessage(userText, sent)
-      const line = conditioningFullWeek(profile, weekShapeFrom(mesocycle.find(w => w.week_number === activeSession.liveWeek)))
+      const line = conditioningFullWeek(profile, weekShapeFrom(shownPlan.find(w => w.week_number === activeSession.liveWeek)))
       const lineId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined
       setMessages(prev => [...prev, { id: lineId, role: 'assistant' as const, content: stripTags(line), quickReplies: extractQuickReplies(line), status: 'complete' as const, created_at: new Date().toISOString() }])
       // Its own buttons show: a tap on the last turn's button had put the chips away.

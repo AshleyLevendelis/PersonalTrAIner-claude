@@ -268,27 +268,32 @@ void (async () => {
     const { restFromDueDate } = await import(join(ROOT, 'src/lib/due-date-rest.ts')).catch(() => ({ restFromDueDate: (w: any) => w }))
     const ZOE = person('1001000', { ...F, age: 35, weight_kg: 74, height_cm: 165, training_experience: 'novice', health_conditions: ['pregnancy'], due_date: '2026-11-30' }), zoe = await build(ZOE, 's1')
     const trains = (d: any) => d.exercises.length > 0 || !!d.plannedActivity || !!d.recommendedCardio || !!d.mobilityFiller || !!d.warmup
-    const shown = restFromDueDate(zoe, ZOE, AT, today(9)), dayIn = (m: any[], w: number, day: string) => m[w - 1].days.find((d: any) => d.day === day)
-    check('5c. seen in week 9, nothing is planned from the due date and everything before it stands', zoe[12].days.some(trains) && shown.slice(12).every((w: any) => !w.days.some(trains) && !w.coach_note) && shown.slice(0, 12).every((w: any, i: number) => w === zoe[i]))
-    const midweek = { ...ZOE, due_date: '2026-12-03' }, mid = restFromDueDate(zoe, midweek, AT, today(9))
-    check('5d. due on a Thursday, that week keeps its Monday and rests on the Thursday', trains(dayIn(mid, 13, 'Monday')) && !trains(dayIn(mid, 13, 'Thursday')))
-    check('5e. a day already gone by stays as it was once the date has passed', trains(dayIn(restFromDueDate(zoe, ZOE, AT, today(14)), 13, 'Monday')) && !trains(dayIn(restFromDueDate(zoe, ZOE, AT, today(14)), 14, 'Monday')))
-    check('5f. no due date, or no pregnancy, is the same plan untouched', restFromDueDate(zoe, { ...ZOE, due_date: null }, AT, today(9)) === zoe && restFromDueDate(zoe, { ...ZOE, health_conditions: [] }, AT, today(9)) === zoe)
-    const moved = await (async () => { now = Date.parse(`${today(9)}T12:00:00Z`); const p = { ...ZOE, due_date: '2027-01-25' }; const r = await quiet(() => rebuild.rebuildFromCurrentWeek(p, [], structuredClone(shown), 9, context(9), { seedKey: 'moved', ...rebuild.rebuildKeepFor(p, rebuild.detectPlanInvalidation(ZOE, { due_date: p.due_date })) })); now = Date.parse(AT); return r })()
-    check('5g. a date moved later gives the sessions back', moved.ok && moved.mesocycle.slice(12).every((w: any) => w.days.filter((d: any) => d.exercises.length > 0).length === 2), moved.ok ? moved.mesocycle.slice(12).map((w: any) => w.days.map((d: any) => d.exercises.length)) : moved.error)
-    // EVERY EDIT STARTS FROM THE PLAN ON SCREEN AND SAVES WHOLE WEEKS: what is drawn as rest is never what is stored. (Found by verify:due-date-rebuild on this batch's own first version.)
-    const { toRow } = await import(join(ROOT, 'src/lib/mesocycle-shape.ts')), stored = (m: any[]) => JSON.stringify(m.map(w => toRow('p', w)))
-    check('5j. saved from the screen, the sessions past the date are all still in the plan, week notes and phases too', stored(structuredClone(shown)) === stored(zoe) && stored(structuredClone(mid)) === stored(zoe) && JSON.stringify(shown) !== JSON.stringify(zoe))
-    const edited = structuredClone(mid), monday = dayIn(edited, 13, 'Monday'); monday.exercises[1].sets = 1
-    const kept = edited.map((w: any) => toRow('p', w))[12].days
-    check('5k. an edit on the Monday of that week is saved, and the Thursday it could not see is as it was', kept.find((d: any) => d.day === 'Monday').exercises[1].sets === 1 && JSON.stringify(kept.find((d: any) => d.day === 'Thursday')) === JSON.stringify(dayIn(zoe, 13, 'Thursday')))
-    check('5l. drawn again it is the same plan, and a date moved gives every session back as it was', JSON.stringify(restFromDueDate(shown, ZOE, AT, today(9))) === JSON.stringify(shown) && JSON.stringify(restFromDueDate(shown, { ...ZOE, due_date: '2027-01-25' }, AT, today(9))) === JSON.stringify(zoe))
-    now = Date.parse(`${today(9)}T12:00:00Z`)
-    const sore = { ...ZOE, injuries: ['shoulders'] }, redo = (m: any[]) => quiet(() => rebuild.rebuildFromCurrentWeek(sore, [], structuredClone(m), 9, context(9), { seedKey: 'sore', ...rebuild.rebuildKeepFor(sore, rebuild.detectPlanInvalidation(ZOE, { injuries: sore.injuries })) }))
-    const [a, b] = [await redo(shown), await redo(zoe)]; now = Date.parse(AT)
-    check('5m. a rebuild from the screen stores what a rebuild of the stored plan does, and still draws rest from the date', a.ok && b.ok && stored(a.mesocycle) === stored(b.mesocycle) && stored(b.mesocycle) !== stored(zoe) && a.mesocycle.slice(12).every((w: any) => !w.days.some(trains)), [a.error, b.error])
-    const app = readFileSync(join(ROOT, 'src/App.tsx'), 'utf8').replace(/\/\/.*$/gm, '')
-    check('5h. App hands every screen, the watch and the coach that plan (one place: the plan it derives them from)', /const underGpHold = useCallback\([\s\S]{0,400}?planUnderGpHold\(\s*restFromDueDate\(weeks, profile,/.test(app) && /const mesocycle = useMemo\(\(\) => underGpHold\(storedMesocycle\)/.test(app))
+    const draw = (m: any[], p: any, logged?: any) => restFromDueDate(m, p, AT, logged), dayIn = (m: any[], w: number, day: string) => m[w - 1].days.find((d: any) => d.day === day)
+    const shown = draw(zoe, ZOE), midweek = { ...ZOE, due_date: '2026-12-03' }, mid = draw(zoe, midweek)
+    check('5c. nothing is planned from the due date and everything before it stands', zoe[12].days.some(trains) && shown.slice(12).every((w: any) => !w.days.some(trains) && !w.coach_note) && shown.slice(0, 12).every((w: any, i: number) => w === zoe[i]))
+    check('5d. due on a Thursday, that week keeps its Monday, rests on the Thursday, and says nothing about adding weight', trains(dayIn(mid, 13, 'Monday')) && !trains(dayIn(mid, 13, 'Thursday')) && !mid[12].coach_note && !!zoe[12].coach_note)
+    const did = (name: string) => new Map([['2026-12-07', { sets: new Map([[name, 3]]), activity: false }]]), lift14 = dayIn(zoe, 14, 'Monday').exercises[1].name
+    check('5e. a day since the date is no session she missed, unless she logged one of its lifts: that day is a record', !trains(dayIn(shown, 14, 'Monday')) && dayIn(draw(zoe, ZOE, did(lift14)), 14, 'Monday') === dayIn(zoe, 14, 'Monday') && !trains(dayIn(draw(zoe, ZOE, did('Some Other Lift')), 14, 'Monday')) && !trains(dayIn(draw(zoe, ZOE, did(lift14)), 14, 'Thursday')))
+    check('5f. no due date, or no pregnancy, is the same plan untouched', draw(zoe, { ...ZOE, due_date: null }) === zoe && draw(zoe, { ...ZOE, health_conditions: [] }) === zoe && draw(zoe, { ...ZOE, due_date: '2027-02-25' }) === zoe)
+    // THE REST IS A WAY OF DRAWING THE PLAN, NEVER THE PLAN. No save takes a drawn week, whatever hands it over; the wiring below keeps it from being handed.
+    const { toRow } = await import(join(ROOT, 'src/lib/mesocycle-shape.ts')), saves = (w: any) => { try { toRow('p', w); return true } catch { return false } }
+    check('5j. a week drawn as rest is refused by the one writer of a saved week, also after a trip through storage; the same week as stored is not', !saves(shown[12]) && !saves(JSON.parse(JSON.stringify(mid[12]))) && saves(zoe[12]) && saves(mid[11]))
+    // A ban made while she rests: worked on the stored weeks, it is in all of them, and a date moved on brings back none of it.
+    now = Date.parse(`${today(14)}T12:00:00Z`)
+    const edits = await import(join(ROOT, 'src/lib/mesocycle-edit.ts')), holds = (m: any[], n: string) => m.filter(w => w.week_number >= 14 && w.days.some((d: any) => d.exercises.some((e: any) => e.name === n))).length
+    const banned = await quiet(() => edits.banExerciseFromMesocycle({ mesocycle: structuredClone(zoe), profile: ZOE, bannedName: lift14, exclusions: [lift14], isProtected: (w: number) => w < 14, planCreatedAt: AT }))
+    now = Date.parse(AT)
+    const weeksNow = zoe.map((w: any) => (banned as any[]).find(b => b.week_number === w.week_number) ?? w)
+    check('5k. a ban while she rests is in every stored week, and the date moved on or cleared shows the sessions without it', holds(zoe, lift14) > 0 && holds(weeksNow, lift14) === 0 && holds(draw(weeksNow, { ...ZOE, due_date: '2027-01-25' }), lift14) === 0 && draw(weeksNow, { ...ZOE, due_date: '2027-01-25' }).slice(13).every((w: any) => w.days.some((d: any) => d.exercises.length > 0)) && draw(weeksNow, { ...ZOE, health_conditions: [], due_date: null }) === weeksNow, [lift14, holds(zoe, lift14), holds(weeksNow, lift14)])
+    // THE WIRING. `mesocycle` is what App edits, saves and hands every edit; `shownPlan` is looked at.
+    const code = (f: string) => readFileSync(join(ROOT, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '')
+    const app = code('src/App.tsx')
+    check('5h. App draws the rest in one place, off the plan every edit is given, and hands both to Exercise and the coach', /const mesocycle = useMemo\(\(\) => underGpHold\(storedMesocycle\)/.test(app) && /const shownPlan = useMemo\([^\n]*restFromDueDate\(mesocycle, profile,/.test(app) && (app.match(/mesocycle=\{mesocycle\}\s+shownPlan=\{shownPlan\}/g) ?? []).length === 2)
+    const SAVES = /(?:saveMesocycle|saveMesocycleWeek|saveScopedEdit|saveScreenSessionEdit|onMesocycleUpdated|setMesocycle|execute[A-Z]\w+|loadPlanEditContext|rebuildFromCurrentWeek|banExerciseFromMesocycle|swapExerciseInMesocycle|preImage)\b[^\n]*\bshownPlan\b/
+    const files = ['src/App.tsx', 'src/components/ChatAssistant.tsx', 'src/components/exercise/ExerciseTab.tsx', 'src/components/exercise/TodayPanel.tsx']
+    none('5l. no save, edit, rebuild or Undo is handed the drawn plan', files.flatMap(f => code(f).split('\n').filter(l => SAVES.test(l)).map(l => `${f}: ${l.trim().slice(0, 120)}`)))
+    const ref = await import(join(ROOT, 'src/lib/session-ref.ts')), cell = { date: '2026-12-07', dayName: 'Monday', state: 'paused', session: dayIn(shown, 14, 'Monday') }
+    check('5m. a change asked for on a day past the date is refused in words, never written where she cannot see it', ref.editTarget(ref.sessionRefFromCell({ ...cell, dueDateRest: true }, 14)).ok === false && ref.editTarget(ref.sessionRefFromCell(cell, 14)).ok === true && /restsForDueDate\(profileId, dateStr\)/.test(code('src/hooks/useTrainingWeek.ts')) && /setDueDateRest\(profile\.id, restsFrom\(profile\)\)/.test(app))
     const reads = await import(join(ROOT, 'supabase/functions/_shared/reach-out-reads.ts')), paused = async (row: any, day: string) => (await reads.reachOutReads(async () => [row] as any, new Date(`${day}T12:00:00Z`)).loadSettings('u', 'Europe/London')).pausedSince
     const row = { due_date: '2026-11-30', health_conditions: ['pregnancy'], plan_paused_since: null }
     check('5i. and the phone sends no session reminder from that day', await paused(row, '2026-11-30') === '2026-11-30' && await paused(row, '2026-11-29') === null && await paused({ ...row, health_conditions: [] }, '2026-12-05') === null)

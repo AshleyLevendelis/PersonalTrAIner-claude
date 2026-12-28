@@ -901,6 +901,7 @@
     "verify:reforecast-line": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/reforecast-line.mjs",
     "verify:easy-ask": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/easy-ask.mjs",
     "verify:gp-hold": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/gp-hold.mjs",
+    "verify:due-date-rest": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/due-date-rest.mjs",
     "verify:due-date-rebuild": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/due-date-rebuild.mjs",
     "verify:plan-pause": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/plan-pause.mjs",
     "verify:pregnancy-audit": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/pregnancy-audit.mjs",

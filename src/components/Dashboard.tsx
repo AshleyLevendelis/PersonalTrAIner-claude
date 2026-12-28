@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 
 import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
-import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
+import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf, pausedCardOn } from '@/lib/plan-pause'
 import { addDays } from '@/lib/session-move'
 import { litres } from '@/lib/nutrition-week'
 import { nextSessionAfter, nextSessionGlance, type NextSession } from '@/lib/home-next-session'
@@ -694,7 +694,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   const insteadTodo = !!instead && instead.state !== 'done' && !todayCell?.swapLogged
   // ...AND A DAY SHE SAID SHE MISSED, OR MADE A REST DAY (QA walk, 10 Nov 2026): Exercise said so with "Train it
   // anyway" while Home still showed the full session and its Start button. Said here too, and Start is not offered.
-  const blockedBy = todayStartBlockedBy(todayCell)
+  const blockedBy = todayStartBlockedBy(pausedCardOn(todayCell, profile.id, data.today) ? { state: 'paused' } : todayCell)
   const declaredToday = blockedBy === 'swapped' ? null : blockedBy
   const showCta = homeOffersStart(status, swappedFor) && !declaredToday
 
@@ -1182,6 +1182,12 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
   if (status === 'unknown') {
     // THE PLAN IS NOT HERE YET — and it is not a rest day (her 8 Sep ruling). No button: nothing to start.
     title = 'Checking your plan…'
+  } else if (declaredToday === 'paused' && !done) {
+    // THE PLAN IS PAUSED (his ruling 14 Nov 2026, "Add a pause"): nothing is due, so Home offers nothing to start. ASKED BEFORE REST AND MOVED
+    // (pausedCardOn): from her due date the day is drawn as rest, and Home said "Rest day" over her due date.
+    title = pausedForDueDate ? PAUSE_WORDS.dueDateCard : PAUSE_WORDS.card
+    sub = pausedForDueDate ? PAUSE_WORDS.dueDateLine : 'Nothing is due while it is paused. Resume from Profile, or ask in the chat.'
+    right = weekCount
   } else if (status === 'moved' && data.session.movedTo) {
     title = `Moved to ${data.session.movedTo.dayName}`
     sub = `${data.session.focus ?? "Today's session"} is waiting for you on ${data.session.movedTo.dayName}`
@@ -1191,11 +1197,6 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
     // calls "Active Recovery + Cardio"). A day with no plan entry is the plain rest day.
     title = data.session.recoveryLine && data.session.focus ? data.session.focus : 'Rest day'
     sub = data.session.recoveryLine ?? 'Recovery is part of the program'
-    right = weekCount
-  } else if (declaredToday === 'paused' && !done) {
-    // THE PLAN IS PAUSED (his ruling 14 Nov 2026, "Add a pause"): nothing is due, so Home offers nothing to start.
-    title = pausedForDueDate ? PAUSE_WORDS.dueDateCard : PAUSE_WORDS.card
-    sub = pausedForDueDate ? PAUSE_WORDS.dueDateLine : 'Nothing is due while it is paused. Resume from Profile, or ask in the chat.'
     right = weekCount
   } else if (declaredToday && !done) {
     title = declaredToday === 'missed' ? 'Marked missed' : 'Rest day, your choice'
