@@ -3808,7 +3808,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     name: 'Jump Rope',
     id: 'jump-rope',
     movement_pattern: 'cardio',
-    contraindicated_joints: ['ankle', 'knee', 'wrist'],
+    contraindicated_joints: ['ankle', 'knee', 'wrist', 'lower_back_axial'],
     mechanics_tier: 'cardio',
     prescription_type: 'intervals',
     angle_vector: 'none',
@@ -3818,7 +3818,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'moderate',
     form_cues: ['Wrists drive rotation', 'Light bounces', 'Stay on balls of feet', 'Keep elbows close'],
     coach_note_swap: 'Coordination + conditioning in one exercise.',
-    loads_joints: ['knee', 'wrist'],
+    loads_joints: ['knee', 'wrist', 'lower_back_axial'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'cardio_jump_rope',
     unilateral: false,
@@ -3828,7 +3828,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     name: 'Burpees',
     id: 'burpees',
     movement_pattern: 'cardio',
-    contraindicated_joints: ['ankle', 'knee', 'shoulder', 'wrist'],
+    contraindicated_joints: ['ankle', 'knee', 'shoulder', 'wrist', 'lower_back_axial'],
     mechanics_tier: 'cardio',
     prescription_type: 'intervals',
     angle_vector: 'none',
@@ -3837,7 +3837,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'high',
     form_cues: ['Squat down', 'Kick back to plank', 'Push-up', 'Jump up explosively'],
     coach_note_swap: 'Full-body metabolic conditioning at maximum intensity.',
-    loads_joints: ['knee', 'wrist', 'shoulder'],
+    loads_joints: ['knee', 'wrist', 'shoulder', 'lower_back_axial'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'conditioning',
     unilateral: false,
@@ -4549,7 +4549,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     name: 'Box Jumps',
     id: 'box-jumps',
     movement_pattern: 'activation',
-    contraindicated_joints: ['ankle', 'knee'],
+    contraindicated_joints: ['ankle', 'knee', 'lower_back_axial'],
     mechanics_tier: 'primer',
     prescription_type: 'reps',
     angle_vector: 'vertical',
@@ -4559,7 +4559,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'moderate',
     form_cues: ['Athletic stance', 'Swing arms and explode up', 'Land softly with bent knees', 'Step down — do not jump down'],
     coach_note_swap: 'CNS primer that activates fast-twitch motor units for heavy lifting.',
-    loads_joints: ['knee'],
+    loads_joints: ['knee', 'lower_back_axial'],
     style_tags: ['functional', 'combat', 'hybrid'],
     capability_requirement: { minExperience: 'intermediate', regression: 'Bodyweight Squat Marches' },
     substitution_group: 'explosive_lower',
@@ -4652,7 +4652,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     name: 'Broad Jumps',
     id: 'broad-jumps',
     movement_pattern: 'activation',
-    contraindicated_joints: ['ankle', 'knee'],
+    contraindicated_joints: ['ankle', 'knee', 'lower_back_axial'],
     mechanics_tier: 'primer',
     prescription_type: 'reps',
     angle_vector: 'horizontal',
@@ -4662,7 +4662,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'moderate',
     form_cues: ['Hinge back at hips', 'Swing arms forward explosively', 'Jump for max distance', 'Stick the landing'],
     coach_note_swap: 'Horizontal power development primes hip extensors for hinge work.',
-    loads_joints: ['knee'],
+    loads_joints: ['knee', 'lower_back_axial'],
     style_tags: ['functional', 'combat', 'hybrid'],
     capability_requirement: { minExperience: 'intermediate', regression: 'Bodyweight Squat Marches' },
     substitution_group: 'explosive_lower',
@@ -4711,7 +4711,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'moderate',
     form_cues: ['Lower controlled', 'Explode off the ground', 'Hands leave floor', 'Land with soft elbows'],
     coach_note_swap: 'Upper-body power activation for pressing days.',
-    loads_joints: ['wrist', 'shoulder'],
+    loads_joints: ['wrist', 'shoulder', 'lower_back_axial'],
     style_tags: ['functional', 'combat', 'hybrid'],
     capability_requirement: { minExperience: 'intermediate', regression: 'Band Pull-Aparts' },
     substitution_group: 'explosive_upper',
@@ -5046,7 +5046,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'moderate',
     form_cues: ['Run on the spot, driving the knees to hip height', 'Stay on the balls of the feet', 'Arms drive as if sprinting', 'Quick and light, not heavy and stamping'],
     coach_note_swap: 'Sprint-like effort in one square metre, with nothing to buy.',
-    loads_joints: ['knee', 'ankle'],
+    loads_joints: ['knee', 'ankle', 'lower_back_axial'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'conditioning',
     unilateral: false,
@@ -5065,7 +5065,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'moderate',
     form_cues: ['Jump the feet wide as the arms go overhead', 'Land softly through the whole foot', 'Keep a steady rhythm you can hold', 'Step it out instead of jumping if the knees complain'],
     coach_note_swap: 'The lowest-friction conditioning there is — no space, no kit, no skill.',
-    loads_joints: ['knee', 'ankle', 'shoulder'],
+    loads_joints: ['knee', 'ankle', 'shoulder', 'lower_back_axial'],
     style_tags: ['functional', 'hybrid'],
     substitution_group: 'conditioning',
     unilateral: false,
@@ -5122,7 +5122,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     joint_stress: 'moderate',
     form_cues: ['Bound sideways from one foot to the other', 'Land softly and hold a beat before bounding back', 'Let the free leg swing behind you', 'Width before speed'],
     coach_note_swap: 'Sideways conditioning, which almost nothing else in a home session trains.',
-    loads_joints: ['knee', 'ankle', 'hip'],
+    loads_joints: ['knee', 'ankle', 'hip', 'lower_back_axial'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'conditioning',
     unilateral: true,
@@ -7009,6 +7009,12 @@ export function isRehabOnly(entry: Pick<ExerciseEntry, 'name'> & { parent?: stri
   return REHAB_ONLY.has(entry.name) || (!!entry.parent && REHAB_ONLY.has(entry.parent))
 }
 
+/**
+ * EVERY JUMP, BOUND AND LANDING LOADS THE LOWER BACK (28 Dec 2026, the lead's CSCS rule, from the paired mark): box and broad jumps
+ * opened the sessions of a man with a sore back, because the catalogue named only his knees. A landing is two to several
+ * times body weight taken up through a braced trunk, so the nine moves of pregnancy-rules.ts PREGNANCY_IMPACT carry
+ * `lower_back_axial`, and the injuries rule keeps them out on every road, warm-up included. test:paired-fixes holds the two lists together.
+ */
 export function contraindicatedJoints(entry: ExerciseEntry): string[] {
   return entry.contraindicated_joints ?? entry.loads_joints
 }

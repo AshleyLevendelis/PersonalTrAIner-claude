@@ -25,6 +25,7 @@ import { MAIN_LIFT_VARIATIONS, scheduledBaseOf, variationNote } from './main-lif
 import { getExerciseEntry, isIndicatedFor, isRehabOnly, dayLiftPatterns, isContraindicatedFor, type ExerciseEntry } from './exercise-db'
 import { settleWeek, settlePlanTypes } from './settle-week'
 import { oldBelt, oldGuess } from './repriced-lifts'
+import { openingRuledOut } from './warmup'
 import { ensureNearCopies } from './near-copies-loader'
 import { patchBlockFromLiftedKg, type LiftedAnchor } from './beat-target-offer'
 import { priceLaterBlocksFromMax } from './calibration-anchor'
@@ -443,7 +444,7 @@ export async function keepHisLifts(
       // (...unless it holds something the plan built today would not give him: an old belt, or a move that gives way, its warm-up too.)
       const inWeek = forWeek(profile, week, opts.planCreatedAt), twin = (e: Exercise) => d.exercises.find(x => lower(x.name) === lower(e.name))
       const outdated = (e: Exercise) => { const x = getExerciseEntry(e.name); return oldBelt(e, twin(e), profile) || (!!x && !twin(e) && !e.swapped_for && !e.added_by_person && givesWayOnRebuild(x, inWeek)) }
-      if (opts.loadCarries && !his.exercises.some(outdated) && his.exercises.every(e => !loadRuleApplies(w, profile, e.name, e.suggested_load_kg))) return { ...his, ...(d.engine_version != null ? { engine_version: d.engine_version } : {}) }
+      if (opts.loadCarries && !his.exercises.some(outdated) && !openingRuledOut(his, inWeek) && his.exercises.every(e => !loadRuleApplies(w, profile, e.name, e.suggested_load_kg))) return { ...his, ...(d.engine_version != null ? { engine_version: d.engine_version } : {}) }
       // His order for the working rows, at the places the fresh day has working rows (its warm-up drill stays first).
       const queue = his.exercises.filter(e => !isMovementPrepRow(e))
       const fresh = d.exercises.filter(e => !isMovementPrepRow(e))

@@ -3,7 +3,7 @@ import { knownTrainingLevel, knownLevelOf } from './training-level'
 import type { TrainingExperience, UserProfile } from './types'
 import { getExerciseEntry, INJURED_JOINTS, type ExerciseEntry } from './exercise-db'
 import { KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_RPE, percentOf1RM } from './working-weight'
-import { isPregnant, healthConditionsKnown } from './health-conditions'
+import { isPregnant, healthConditionsKnown, strainHeld, HELD_BACK_PRICE_RPE } from './health-conditions'
 import { RAMP_PRICE_BASIS } from './coach-voice'
 
 // ---------------------------------------------------------------------------
@@ -2314,6 +2314,11 @@ function heldSquatFactor(entry: ExerciseEntry, profile: UserProfile): number {
   return squat > 0 ? Math.max(1, Math.min(HELD_SQUAT_SHARE * squat, HELD_SQUAT_ARM_LIMIT_KG) / (table * squat)) : 1
 }
 
+/** A lift over more than one joint that carries a weight: what a health tick prices with reps to spare. */
+export function isLoadedCompoundEntry(entry: ExerciseEntry): boolean {
+  return /_compound$/.test(entry.mechanics_tier) && isExternallyLoaded(entry)
+}
+
 /**
  * Resolves a COMPOUND standards category (a real lift, or a derived-family
  * scale of one) to the 1RM the standards model implies for this profile.
@@ -2609,7 +2614,8 @@ export function prescribeLoad(
     const repsMidpoint = (category === 'carry' || category === 'overhead_carry')
       ? 8
       : parseRepsMidpoint(options.repRangeLabel) ?? 10
-    const rpeMidpoint = parseRpeMidpoint(options.targetRpeLabel)
+    // (High blood pressure, a heart condition, diabetes: a loaded compound is priced with four reps left, whatever the label says.)
+    const rpeMidpoint = Math.min(parseRpeMidpoint(options.targetRpeLabel), isLoadedCompoundEntry(entry) && strainHeld(profile) ? HELD_BACK_PRICE_RPE : Infinity)
 
     let estimate: number
     if (fromKnownWeight) {

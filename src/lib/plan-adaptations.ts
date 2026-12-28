@@ -31,6 +31,7 @@ import {
 } from './mesocycle-edit'
 import { forWeek } from './edit-week'
 import { settleWeek, settleWeekTypes, settlePlanTypes } from './settle-week'
+import { openingRuledOut } from './warmup'
 import {
   comparePlanDays, planWeeksOnDate, weekdayIndex, NOTHING_TRAINED, planDayDate,
   type DayGuard, type PlanCalendar, type PlanDayOnDate, type PlanDayRef,
@@ -290,7 +291,8 @@ async function substituteSlots(
         // HIS FORMATS TOO (P3b): a station the eased area rules out (or a jump block the joint now holds back) changes the
         // day even where no lift conflicts. The settle below does the work on the candidate profile.
         const typed = settleWeekTypes({ ...week, days: [day] }, candidateProfile, exclusions).days[0]
-        if (typed === day) { days.push(day); continue }
+        // (...and so does an opening with a jump in it: the settle builds the warm-up again without one.)
+        if (typed === day && !openingRuledOut(day, candidateProfile)) { days.push(day); continue }
         changedDays.push(day.day)
         days.push(typed)
         changes.push({ weekNumber: week.week_number, dayName: day.day, was: day, became: [], slots })

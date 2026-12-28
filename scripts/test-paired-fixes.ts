@@ -1,0 +1,187 @@
+// ---------------------------------------------------------------------------
+// THE PAIRED MARK'S FAULTS (28 Dec 2026, docs/plans/paired-mark-2026-12-28.md). Two assessors marked the same invented people's plans on
+// the version of 24 Dec and the live one, blind; each fault they confirmed is a section here, on their own people and seeds and
+// on more. Every person is invented.
+//   TREE=/path/to/an/older/checkout npx tsx scripts/test-paired-fixes.ts   shows the faults on that tree.
+// ---------------------------------------------------------------------------
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = process.env.TREE ?? join(dirname(fileURLToPath(import.meta.url)), '..')
+const AT = '2026-09-07T08:00:00.000Z', DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const on = (mask: string) => DAYS.map((day, k) => ({ day, available: mask[k] === '1' }))
+const person = (mask: string, o: any = {}) => ({
+  age: 35, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'light', preferred_time: 'morning', start_preference: 'train', workout_split_preference: 'ai_recommendation',
+  dietary_preferences: [], concurrent_activities: [], macro_calculation_mode: 'STANDARD_STATIC', coaching_persona: 'supportive', recovery_capacity: 'moderate', conditioning_preference: 'tolerate', created_at: AT,
+  fitness_goal: 'hypertrophy', training_experience: 'beginner', equipment_access: 'full_gym', training_style: 'hybrid', injuries: [], health_conditions: [], session_duration_preference: '45-60', training_days: on(mask), ...o,
+}) as any
+const F = { gender: 'female' }
+
+let ran = 0, failures = 0
+const check = (name: string, ok: boolean, detail?: unknown) => {
+  ran++
+  if (ok) console.log(`  ok: ${name}`)
+  else { failures++; console.error(`  FAIL: ${name}${detail !== undefined ? ` ... ${JSON.stringify(detail).slice(0, 1200)}` : ''}`) }
+}
+const none = (name: string, bad: unknown[]) => check(name, bad.length === 0, [bad.length, ...bad.slice(0, 8)])
+const quiet = async (f: () => any): Promise<any> => {
+  const kinds = ['log', 'warn', 'info', 'debug'] as const, was = kinds.map(k => console[k])
+  for (const k of kinds) console[k] = () => {}
+  try { return await f() } finally { kinds.forEach((k, i) => { console[k] = was[i] }) }
+}
+
+void (async () => {
+  const only = process.env.ONLY?.split(',').map(Number)
+  const run = (n: number) => !only || only.includes(n)
+  const [plan, seeded, db, load, rebuild, adapt, health, preg, hold] = await Promise.all(
+    ['exercise-plan', 'seeded-random', 'exercise-db', 'load-prescription', 'plan-invalidation', 'plan-adaptations', 'health-conditions', 'pregnancy-rules', 'plan-guard'].map(m => import(join(ROOT, 'src/lib', `${m}.ts`))))
+  const entry = (n: string) => db.getExerciseEntry(n)
+  const today = (w: number, d = 0) => new Date(Date.parse(AT) + ((w - 1) * 7 + d) * 864e5).toISOString().slice(0, 10)
+  const kept = new Map<string, any>()
+  const build = async (p: any, seed: string): Promise<any[]> => {
+    const k = `${seed}|${JSON.stringify(p)}`
+    if (!kept.has(k)) kept.set(k, await quiet(() => { plan.setRandomSource(seeded.seededRngFromKey(`paired|${seed}`)); try { return plan.generateMesocycle(structuredClone(p), plan.generateExercisePlan(structuredClone(p), []).plan, [], undefined, AT) } finally { plan.resetRandomSource() } }))
+    return structuredClone(kept.get(k))
+  }
+  const context = (w: number) => adapt.untrainedPlanContext({ planCreatedAt: AT, today: today(w), moves: [] })
+  /** Down the rebuild road from week `w`, as Profile's offer runs it. */
+  const after = async (p0: any, seed: string, w: number, change: any): Promise<{ was: any[]; now: any[]; p: any }> => {
+    const was = await build(p0, seed), p = { ...p0, ...change }, cause = rebuild.detectPlanInvalidation(p0, change)
+    const r = await quiet(() => rebuild.rebuildFromCurrentWeek(p, [], structuredClone(was), w, context(w), { seedKey: `paired${seed}`, ...rebuild.rebuildKeepFor(p, cause) }))
+    if (!r.ok) throw new Error(r.error)
+    return { was, now: r.mesocycle, p }
+  }
+  type Row = { w: any; d: any; e: any; x: any }
+  const rows = (m: any[], keep: (r: Row) => boolean = () => true): Row[] => m.flatMap(w => w.days.flatMap((d: any) => d.exercises.map((e: any) => ({ w, d, e, x: entry(e.name) })))).filter((r: Row) => r.x && r.x.mechanics_tier !== 'primer' && r.x.mechanics_tier !== 'cardio' && keep(r))
+  const said = (r: Row) => `w${r.w.week_number} ${r.d.day.slice(0, 3)} ${r.e.name} ${r.e.sets}x${r.e.reps} @${r.e.suggested_load_kg ?? '-'} ${r.e.intensity}`
+  const reps = (e: any): [number, number] | null => { const m = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(String(e.reps)); return m ? [Number(m[1]), Number(m[2] ?? m[1])] : null }
+  const rpe = (e: any): number => { const m = /(\d+)(?:-(\d+))?/.exec(e.intensity ?? ''); return m ? (Number(m[1]) + Number(m[2] ?? m[1])) / 2 : 0 }
+  /** Epley, reps to failure: written out here, so a change to the app's own curve cannot move both sides. */
+  const share = (repsToFailure: number) => 1 / (1 + (repsToFailure - 1) / 30)
+  /** The max a number given at setup stands for: ten reps with two left. */
+  const maxOf = (kg: number) => kg / share(12)
+  const step = (e: any) => load.smallestStepKg(entry(e.name))
+  const isCompound = (r: Row) => /_compound$/.test(r.x.mechanics_tier) && r.e.suggested_load_kg > 0
+
+  const CAL = person('1101100', { age: 34, weight_kg: 90, height_cm: 180, activity_level: 'moderate', fitness_goal: 'functional', training_experience: 'advanced', session_duration_preference: '90+', recovery_capacity: 'high', known_squat_kg: 140, known_bench_kg: 100, known_deadlift_kg: 170, skip_calibration_week: true })
+  const MAX = person('1101000', { age: 28, weight_kg: 98, height_cm: 186, activity_level: 'moderate', fitness_goal: 'functional', training_experience: 'advanced', session_duration_preference: '60-90', known_squat_kg: 150, known_bench_kg: 110, known_deadlift_kg: 180, skip_calibration_week: true })
+  const NOV = person('1010100', { age: 30, training_experience: 'novice', known_squat_kg: 60, known_bench_kg: 50, known_deadlift_kg: 80, skip_calibration_week: true })
+  const LIFTS: [RegExp, string][] = [[/^(Barbell Squats)$/, 'known_squat_kg'], [/^Barbell Bench Press$/, 'known_bench_kg'], [/^(Deadlifts|Trap Bar Deadlift|Sumo Deadlift)$/, 'known_deadlift_kg']]
+  const statedMax = (p: any, name: string) => { const l = LIFTS.find(([re]) => re.test(name)); return l && p[l[1]] ? maxOf(p[l[1]]) : null }
+
+  if (run(1)) {
+    console.log('\n1. High blood pressure, a heart condition or diabetes: three to four reps left on every loaded compound')
+    const over: string[] = [], label: string[] = []
+    let seen = 0
+    for (const c of ['high_blood_pressure', 'heart_condition', 'diabetes']) for (const p0 of [CAL, NOV]) for (const s of ['s1', 's2']) {
+      const p = { ...p0, health_conditions: [c] }
+      const roads = [await build(p, s), (await after(p0, s, 5, { health_conditions: [c] })).now.filter((w: any) => w.week_number >= 5)]
+      for (const m of roads) for (const r of rows(m, r => isCompound(r) && !r.w.is_deload)) {
+        if (rpe(r.e) > 6.5) label.push(said(r))
+        const max = statedMax(p, r.e.name), n = reps(r.e)
+        if (max == null || !n) continue
+        seen++
+        if (r.e.suggested_load_kg > max * share((n[0] + n[1]) / 2 + 4) + step(r.e) / 2 + 1e-6) over.push(`${c} ${s} ${said(r)}`)
+      }
+    }
+    none(`1a. of ${seen} rows of the lifts he gave a weight for, none is over his own max at its reps plus four, new plan and tick made in week 5`, over)
+    check('1b. ...and the fixture reaches them', seen > 200, seen)
+    none('1c. no loaded compound says harder than RPE 6-7', label)
+    // Without a stated weight: the app's own estimate is the max, read here from an unticked twin.
+    const plain = person('1101100', { age: 45, weight_kg: 95, training_experience: 'intermediate', session_duration_preference: '60-90' }), tick = { ...plain, health_conditions: ['high_blood_pressure'] }
+    const tableOver: string[] = []
+    let bound = 0
+    for (const s of ['s1', 's2', 's3']) for (const r of rows(await build(tick, s), r => isCompound(r) && !r.w.is_deload && !r.w.isCalibrationWeek && r.e.prescription_type !== 'distance_load')) {
+      const n = reps(r.e); if (!n) continue
+      const free = load.prescribeLoad(r.x, plain, { targetRpeLabel: r.e.intensity, repRangeLabel: r.e.reps }).starting_weight_kg
+      const mid = (n[0] + n[1]) / 2, most = free * share(mid + 4) / share(mid + 10 - rpe(r.e))
+      if (rpe(r.e) > 6) bound++
+      if (r.e.suggested_load_kg > most + step(r.e) + 1e-6) tableOver.push(said(r))
+    }
+    none(`1d. nor over the app's estimate at those reps plus four where he gave no weight (${bound} rows print over RPE 6)`, tableOver)
+    check('1e. ...and some rows are priced where the cap binds', bound > 20, bound)
+    const bench = entry('Barbell Bench Press'), at = (h: any) => load.prescribeLoad(bench, { ...plain, ...h }, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '10-12' }).starting_weight_kg
+    check('1f. blood thinners alone keep the ordinary price; a health list not read takes the held one', at({ health_conditions: ['blood_thinners'] }) === at({}) && at({ [health.HEALTH_NOT_READ]: true }) === at({ health_conditions: ['diabetes'] }) && at({ health_conditions: ['diabetes'] }) < at({}), [at({}), at({ health_conditions: ['diabetes'] }), at({ [health.HEALTH_NOT_READ]: true })])
+    const curl = entry('Barbell Curls') ?? entry('EZ Bar Curls') ?? entry('Cable Curls')
+    check('1g. a single-joint lift keeps its price', load.prescribeLoad(curl, tick, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '10-12' }).starting_weight_kg === load.prescribeLoad(curl, plain, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '10-12' }).starting_weight_kg)
+  }
+
+  if (run(2)) {
+    console.log('\n2. A printed top set fits the weight he gave')
+    const over: string[] = [], falls: string[] = []
+    let seen = 0
+    for (const [who, p] of [['cal', CAL], ['max', MAX], ['nov', NOV]] as const) for (const s of ['s1', 's2', 's3']) {
+      const m = await build(p, s)
+      for (const r of rows(m, r => !r.w.is_deload && r.e.suggested_load_kg > 0)) {
+        const max = statedMax(p, r.e.name), n = reps(r.e)
+        if (max == null || !n) continue
+        seen++
+        if (r.e.suggested_load_kg > max * share((n[0] + n[1]) / 2 + 10 - rpe(r.e)) + step(r.e) / 2 + 1e-6) over.push(`${who} ${s} ${said(r)}`)
+      }
+      // The weight still climbs: inside a block at the same reps it never falls.
+      for (const w of m.filter(w => !w.is_deload && w.week_in_block > 1)) for (const r of rows([w], r => statedMax(p, r.e.name) != null)) {
+        const was = rows([m[w.week_number - 2]], x => x.e.name === r.e.name && x.d.day === r.d.day)[0]
+        if (was && was.e.reps === r.e.reps && r.e.suggested_load_kg < was.e.suggested_load_kg) falls.push(`${who} ${s} ${said(r)} was ${was.e.suggested_load_kg}`)
+      }
+    }
+    none(`2a. of ${seen} loading rows of the lifts he gave a weight for, none is over his own max at its reps and effort`, over)
+    check('2b. ...and the fixture reaches them', seen > 200, seen)
+    none('2c. ...and at the same reps a week never prints less than the week before', falls)
+    const first = (m: any[], w: number, re: RegExp) => rows([m[w - 1]], r => re.test(r.e.name))[0]?.e
+    const PULL = /^(Deadlifts|Trap Bar Deadlift|Sumo Deadlift)$/, m = await build(CAL, 's1'), b1 = first(m, 1, PULL), b3 = first(m, 11, PULL)
+    check('2d. the reported case: 170 kg for ten is 157.5 to 165 for 9-11 in block 1, and block 3 still goes heavier for its 3-5', !!b1 && !!b3 && b1.suggested_load_kg <= 162.5 && b3.suggested_load_kg > b1.suggested_load_kg + 20 && b3.suggested_load_kg <= 205, [b1?.suggested_load_kg, b3?.suggested_load_kg])
+    // A swap for the block keeps it too.
+    const edit = await import(join(ROOT, 'src/lib/mesocycle-edit.ts')), swaps: string[] = []
+    let made = 0
+    for (const s of ['s1', 's2', 's3']) {
+      const base = await build(CAL, s)
+      for (const at of base[4].days.flatMap((d: any) => d.exercises.map((e: any, i: number) => ({ d, e, i })))) {
+        const to = PULL.test(at.e.name) ? (at.e.name === 'Deadlifts' ? 'Trap Bar Deadlift' : 'Deadlifts') : at.e.name === 'Front Squat' ? 'Barbell Squats' : null
+        if (!to) continue
+        made++
+        const r = await quiet(() => edit.swapExerciseInMesocycle({ mesocycle: structuredClone(base), profile: CAL, currentWeekNumber: 5, dayName: at.d.day, exIndex: at.i, newExercise: entry(to), scope: 'permanent', planCreatedAt: AT }))
+        for (const x of rows(r, x => x.w.block_number === 2 && !x.w.is_deload && x.e.name === to && x.d.day === at.d.day)) {
+          const n = reps(x.e)!, max = statedMax(CAL, to)!
+          if (x.e.suggested_load_kg > max * share((n[0] + n[1]) / 2 + 10 - rpe(x.e)) + step(x.e) / 2 + 1e-6) swaps.push(`${s} ${said(x)}`)
+        }
+      }
+    }
+    none(`2e. nor after a swap for the block (${made} made)`, swaps)
+    check('2f. ...and a swap was made', made > 0, made)
+  }
+
+  if (run(4)) {
+    console.log('\n4. A sore back: no jump, no landing, no hanging leg raise, no loaded twist')
+    const IMPACT: string[] = [...preg.PREGNANCY_IMPACT], TRUNK = /^(Hanging Leg Raises|Cable Woodchops|Dumbbell Woodchop|Landmine Rotation|Russian Twist|Rotary Torso Machine)$/
+    none('4a. every jump in the catalogue is ruled out by a sore back', IMPACT.filter(n => { const e = entry(n); return !e || !db.isContraindicatedFor(e, new Set(['lower_back_axial'])) }))
+    /** Every name a day shows: its rows, its warm-up, its cardio and formats. */
+    const shows = (d: any): string => JSON.stringify([d.exercises.map((e: any) => [e.name, e.jump_block?.name]), d.warmup, d.recommendedCardio, d.conditioning, d.format])
+    const bad = (m: any[], tag: string) => m.flatMap(w => w.days.flatMap((d: any) => [
+      ...IMPACT.filter(n => shows(d).includes(n)).map(n => `${tag} w${w.week_number} ${d.day.slice(0, 3)} ${n}`),
+      ...rows([{ ...w, days: [d] }]).filter(r => TRUNK.test(r.e.name)).map(r => `${tag} ${said(r)}`)]))
+    const made: string[] = [], rebuilt: string[] = [], eased: string[] = []
+    let days = 0, had = 0, opened = 0
+    const EQ = ['full_gym', 'home_gym', 'minimalist', 'bodyweight'], LV = ['intermediate', 'advanced', 'novice', 'beginner'], GO = ['hypertrophy', 'fat_loss', 'functional', 'conditioning'], ST = ['hybrid', 'functional', 'combat', 'bodybuilding']
+    for (let i = 0; i < 48; i++) {
+      const p0 = person(['1101100', '1010100', '1111100', '0101010'][i % 4], { age: 28 + i % 30, equipment_access: EQ[i % 4], training_experience: LV[Math.floor(i / 4) % 4], fitness_goal: GO[Math.floor(i / 3) % 4], training_style: ST[Math.floor(i / 5) % 4], session_duration_preference: ['45-60', '30-45', '60-90'][i % 3], enjoyed_training: i % 2 ? ['jumps', 'circuits'] : [], conditioning_preference: i % 3 ? 'tolerate' : 'love' })
+      const tag = `#${i}`
+      const m = await build({ ...p0, injuries: ['lower_back'] }, 's1')
+      days += m.reduce((n, w) => n + w.days.length, 0); made.push(...bad(m, tag))
+      if (i % 3) continue
+      const r = await after(p0, 's1', 5, { injuries: ['lower_back'] })
+      had += bad(r.was.slice(4), tag).length
+      rebuilt.push(...bad(r.now.slice(4), tag))
+      const target = hold.planDaysInWindow(r.was, { planCreatedAt: AT, today: today(3), moves: [] }, 10)
+      opened += r.was.filter(w => target.some((t: any) => t.weekNumber === w.week_number)).flatMap(w => w.days).filter((d: any) => /Jumping Jacks|Jump Rope/.test(JSON.stringify(d.warmup ?? ''))).length
+      const e = await quiet(() => adapt.substituteForInjury({ mesocycle: structuredClone(r.was), profile: p0, injuryCode: 'lower_back', targetDays: target, exclusions: [], context: context(3) }))
+      eased.push(...bad(e.mesocycle.map((w: any) => ({ ...w, days: w.days.filter((d: any) => target.some((t: any) => t.weekNumber === w.week_number && t.dayName === d.day)) })), tag))
+    }
+    none(`4b. none in 48 new plans (${days} days)`, made)
+    none(`4c. none after a sore back is added in week 5 (those weeks held ${had} before)`, rebuilt)
+    none(`4d. none on the days an ease-off covers, their opening included (${opened} opened with a jump before)`, eased)
+    check('4e. ...and those plans had them to lose', had > 20 && opened > 3, [had, opened])
+  }
+
+  console.log(`\n${ran} checks ran, ${failures} failed`)
+  if (failures > 0) process.exit(1)
+})()

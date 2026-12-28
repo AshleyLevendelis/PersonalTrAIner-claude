@@ -130,6 +130,14 @@ export function generalWarmupFor(equipment: EquipmentAccess, injuries: string[],
   return ruledOut ? LOW_IMPACT_GENERAL[equipment] ?? LOW_IMPACT_GENERAL.bodyweight! : base
 }
 
+/** Does this day open with a jump the plan leaves out for this person (28 Dec 2026: a sore back kept its jumping jacks where nothing else on the day changed)? */
+export function openingRuledOut(day: Pick<WorkoutDay, 'warmup'>, profile: UserProfile): boolean {
+  return (day.warmup?.general ?? []).some(g => GENERAL_JUMPING_PARTS[g.name])
+    && !GENERAL_JUMPING_PARTS[generalWarmupFor(equipmentTierFor(profile) || 'full_gym', profile.injuries ?? [], isPregnant(profile) || lowImpactOpening(profile)).name]
+}
+/** A beginner from 60, or a health tick: the opening's low-impact twin, whatever the joints say. */
+const lowImpactOpening = (profile: UserProfile): boolean => isOlderBeginner(profile) || healthCautionApplies(profile)
+
 const GENERAL_WARMUPS: Record<EquipmentAccess, WarmupItem> = {
   full_gym: {
     name: 'Bike, Rower, or Treadmill',
@@ -908,7 +916,7 @@ function rebuildWarmupCore(day: WorkoutDay, profile: UserProfile): WorkoutDay {
       experience: profile.training_experience || 'novice',
       budgetSeconds: getWarmupReserveSeconds(budgetSeconds),
       pregnant: isPregnant(profile),
-      lowImpact: isOlderBeginner(profile) || healthCautionApplies(profile),
+      lowImpact: lowImpactOpening(profile),
     })
     const rampByName = new Map(warmup.ramp_ups.map(r => [r.exercise, r]))
     return withRampLaddersKept(day, {
