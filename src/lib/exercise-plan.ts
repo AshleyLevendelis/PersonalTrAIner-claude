@@ -6,7 +6,7 @@ import type {
 } from './types'
 import { truthfulCoachNote, mainLiftWeekChange, LOAD_UP_FIRST, LOAD_UP_AGAIN } from './week-progress-truth'
 import { mainLiftForBlock, variationNote, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
-import { easyFirstBlockDay, withinHardDayBudget, withIntervalsKept, withOneIntervalDay, shortDaysInsideTime, placeLegDaysForHardSport } from './hard-days'
+import { easyFirstBlockDay, withinHardDayBudget, withIntervalsKept, shortDaysInsideTime, placeLegDaysForHardSport } from './hard-days'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { mainLiftSlots, rampExclusion, calibrationRampScheme, type CalibrationRampKind } from './calibration-ramp'
 import { lifterContextOf, printedCeilingHolds as printedCeilingHoldsFor } from './lifter-context'
@@ -12852,8 +12852,7 @@ export function generateMesocycle(
         // THE WEEK'S HARD DAYS (hard-days.ts, B5, the rulebook's C6): at most three, never two in a row; only the hard
         // cardio and conditioning the app added is eased, never his lifting or his sport. Last, after every session exists.
         const capSeconds = getSessionMaximumSeconds(profile.session_duration_preference || '45-60')
-        const asked = [...days], budgeted = withIntervalsKept(asked, withinHardDayBudget(days, profile.concurrent_activities, isDeload), profile.concurrent_activities, isDeload, capSeconds)
-        const kept = profile.fitness_goal === 'conditioning' ? withOneIntervalDay(asked, budgeted, profile.concurrent_activities, isDeload) : budgeted
+        const kept = withIntervalsKept([...days], withinHardDayBudget(days, profile.concurrent_activities, isDeload), profile.concurrent_activities, isDeload, capSeconds, profile.fitness_goal === 'conditioning')
         days.splice(0, days.length, ...(profile.session_duration_preference === '20-30' ? shortDaysInsideTime(kept, capSeconds, profile.fitness_goal === 'fat_loss' && (profile.activity_level === 'sedentary' || profile.activity_level === 'light')) : kept))
       }
       // THE RAMP ITSELF, stamped last on the week as it ships (after every pass that adds, trims or moves a lift), on the

@@ -13,7 +13,7 @@ Branch `claude/plans-paired-fixes`, from main 559b40fa. BACKLOG's top entry says
 
 ## Next batch (nothing built), and what was learnt
 - **Sport jumps**: `jump-gates.ts` is the hard list; with the lower back now on every jump, a sore back is ruled out by the catalogue as well.
-- **Cardio across blocks**: minutes come from `cardio-days.ts` per week in block, not per block. `withOneIntervalDay` (hard-days.ts) puts an eased day's own rounds back, so growth belongs upstream of it.
+- **Cardio across blocks**: minutes come from `cardio-days.ts` per week in block, not per block. `withIntervalsKept` (hard-days.ts) moves an eased day's rounds to a leg day, so growth belongs upstream of it.
 - **Body-part splits for novices**: `getSplitForDays`. **No-kit progressions**: `first-block.ts` ladders.
 
 ## Tools

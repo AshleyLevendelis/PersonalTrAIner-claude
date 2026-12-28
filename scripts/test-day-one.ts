@@ -415,12 +415,15 @@ console.log('\n3a. The day\'s required work stays inside the time asked for')
   }
   check(`hard rounds on a lifting day fit the time asked for, at every length, or are optional and say so (${seen.finisher} finishers, ${seen.optional} optional)`, seen.finisher > 50 && seen.optional > 50 && over.length === 0, over.slice(0, 5))
   // 20 to 30 minutes is the whole day, whatever the cardio: his HIIT, the goal's own conditioning, a steady block.
+  // (28 Dec 2026, the lead's CSCS rule, from the paired mark: losing fat on little everyday movement, the easy walk is due again, a session of
+  // its own. This person is lightly active, so only that walk is let past here; the lifting itself, every hard or picked session and every other goal are held as before.)
+  const easyWalkDue = (goal: string, d: WorkoutDay) => goal === 'fat_loss' && dayLengthParts(d).workMinutes <= 31 && (d.recommendedCardio?.targetRpe ?? 10) < 7 && !d.recommendedCardio?.format
   const short: string[] = []; let apart = 0
   for (const goal of ['fat_loss', 'conditioning', 'functional']) for (const enjoyed_training of [[], ['hiit']]) for (const health_conditions of [[], ['high_blood_pressure']]) for (const nd of [on('Monday', 'Thursday'), FOUR]) {
     const m = build(person({ fitness_goal: goal, enjoyed_training, health_conditions, session_duration_preference: '20-30', conditioning_preference: 'love', training_days: nd }), `short|${goal}|${enjoyed_training}|${health_conditions}|${nd.filter(d => d.available).length}`)
-    for (const w of m) for (const d of w.days) { if (d.exercises.length === 0) continue; if (d.recommendedCardio && dayLengthParts(d).separateMinutes > 0) apart++; if (required(d) > 31) short.push(`${goal} w${w.week_number} ${d.day} ${required(d)}`) }
+    for (const w of m) for (const d of w.days) { if (d.exercises.length === 0) continue; if (d.recommendedCardio && dayLengthParts(d).separateMinutes > 0) apart++; if (required(d) > 31 && !easyWalkDue(goal, d)) short.push(`${goal} w${w.week_number} ${d.day} ${required(d)}`) }
   }
-  check(`a 20-30 minute day never asks for more than thirty (${apart} days carry something set apart, all optional)`, apart > 20 && short.length === 0, short.slice(0, 5))
+  check(`a 20-30 minute day never asks for more than thirty, a due easy walk aside (${apart} days carry something set apart)`, apart > 20 && short.length === 0, short.slice(0, 5))
 }
 
 console.log('\n3b. A new runner\'s ladder stands alone')

@@ -227,9 +227,13 @@ const OPTIONAL_LINE = 'Optional, on your leg day: extra if you have the time and
  * fit after the lifting, as the session's finisher, the optional mobility giving way first; where not even four do, the whole session stays
  * on that day as an OPTIONAL one, labelled so and never owed.
  */
-export function withIntervalsKept(planned: readonly WorkoutDay[], budgeted: WorkoutDay[], activities: readonly ConcurrentActivity[] | null | undefined, isDeload: boolean, capSeconds: number): WorkoutDay[] {
+export function withIntervalsKept(planned: readonly WorkoutDay[], budgeted: WorkoutDay[], activities: readonly ConcurrentActivity[] | null | undefined, isDeload: boolean, capSeconds: number,
+  /** A conditioning goal (28 Dec 2026, the lead's CSCS rule, from the paired mark): a hard circuit is not its intervals, so they are kept beside one. Still
+   *  on a leg day, which is hard already: never a fourth hard day, never two in a row the legs did not make. */
+  circuitIsNotEnough = false): WorkoutDay[] {
   const sport = hardSportDays(activities)
-  if (isDeload || sport.size >= 2 || budgeted.some(d => addedHard(d))) return budgeted
+  const hasRounds = (d: WorkoutDay) => addedHard(d) !== null && !(circuitIsNotEnough && !!(d.plannedActivity?.format ?? d.recommendedCardio?.format)?.stations.length)
+  if (isDeload || sport.size >= 2 || budgeted.some(hasRounds)) return budgeted
   const from = planned.find(d => addedHard(d) !== null && !d.plannedActivity?.format && !d.recommendedCardio?.format)
   if (!from) return budgeted
   const hosts = budgeted.filter(d => isHeavyLegDay(d) && !sport.has(dayIndex(d.day)))
@@ -264,24 +268,6 @@ export function withIntervalsKept(planned: readonly WorkoutDay[], budgeted: Work
     : moved && d.day === from.day && d.recommendedCardio ? { ...d, recommendedCardio: { ...d.recommendedCardio, is_filler: true } } : d))
 }
 const intervalsName = (n: number, r: { workSeconds: number; restSeconds: number }) => `Cardio intervals — ${n} rounds of ${r.workSeconds}s hard / ${r.restSeconds}s easy`
-
-/**
- * A CONDITIONING GOAL KEEPS ONE INTERVAL DAY (28 Dec 2026, the lead's CSCS rule, from the paired mark: an advanced woman training for fitness, three
- * cardio days a week, was left with three steady ones and a circuit). Heavy legs on Monday and Friday put every cardio day beside a hard one, so
- * the budget eased them all. For this goal the intervals are the work itself: where none is left, the cardio day with the fewest hard
- * days beside it takes its rounds back. Never in a lighter week, never beside a hard sport day or with two of them (the sport is the
- * hard work), and never a fourth hard day.
- */
-export function withOneIntervalDay(planned: readonly WorkoutDay[], days: WorkoutDay[], activities: readonly ConcurrentActivity[] | null | undefined, isDeload: boolean): WorkoutDay[] {
-  const sport = hardSportDays(activities)
-  if (isDeload || sport.size >= 2 || days.some(d => hardSession(d.plannedActivity))) return days
-  const hard = new Set([...sport, ...days.filter(d => isHeavyLegDay(d) || addedHard(d)).map(d => dayIndex(d.day))])
-  if (hard.size >= HARD_DAYS_A_WEEK) return days
-  const beside = (i: number) => Number(hard.has(prev(i))) + Number(hard.has(next(i)))
-  const back = planned.filter(d => { const i = dayIndex(d.day); return addedHard(d) === 'planned' && i >= 0 && !hard.has(i) && !sport.has(prev(i)) && !sport.has(next(i)) })
-    .sort((a, b) => beside(dayIndex(a.day)) - beside(dayIndex(b.day)) || dayIndex(a.day) - dayIndex(b.day))[0]
-  return back ? days.map(d => (d.day === back.day ? { ...d, focus: back.focus, plannedActivity: back.plannedActivity } : d)) : days
-}
 
 /**
  * TWENTY TO THIRTY MINUTES IS THE WHOLE DAY (25 Dec 2026, the lead's CSCS decision). A cardio session set apart from the lifting on
