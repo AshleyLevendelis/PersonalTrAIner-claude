@@ -449,7 +449,7 @@ void (async () => {
     for (const p of [HANA, W70, W22]) for (const n of LIFTS8) if (at(n, p) > Math.max(at(n, p, false), load.getEquipmentFloorKg(entry(n)))) past.push(`${p.age} ${n} ${at(n, p)} over ${at(n, p, false)}`)
     none('8c. ...never over the app\'s own estimate', past)
     const HELD: [string, any][] = [['health tick', { health_conditions: ['high_blood_pressure'] }], ['pregnant', { health_conditions: ['pregnancy'] }], ['health not read', { [health.HEALTH_NOT_READ]: true }], ['injuries not read', { injuries: null }], ['Other', { injuries: ['a sore rib'] }]]
-    const raised = HELD.filter(([, o]) => at('Kettlebell Deadlift', { ...W22, ...o }) > 8 || at('Chest Press Machine', { ...W22, ...o }) > 5 || at('Lat Pulldown', { ...W22, ...o }) > 7.5).map(([k]) => k)
+    const raised = HELD.filter(([, o]) => at('Kettlebell Deadlift', { ...W22, ...o }) > 8 || at('Chest Press Machine', { ...W22, ...o }) > 5 || at('Lat Pulldown', { ...W22, ...o }) > 7.5 || at('Lat Pulldown', { ...W70, ...o }, false) > 10).map(([k]) => k)
     check('8d. nobody whose estimate is a ceiling is raised', raised.length === 0 && at('Chest Press Machine', W22) === 10, [raised, at('Chest Press Machine', W22)])
     const back = { ...W22, injuries: ['shoulders'] }
     // (A level not read is priced off the novice table at a beginner's discount, as before: 8, 10 and 10 kg.)
