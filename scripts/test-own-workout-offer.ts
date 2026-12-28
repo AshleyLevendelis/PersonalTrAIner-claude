@@ -17,6 +17,7 @@ import { getExerciseEntry, registerNearCopies, logOnlyExercises } from '../src/l
 import { NEAR_COPIES } from '../src/lib/exercise-near-copies'
 import { swapHardStop } from '../src/lib/swap-advice'
 import type { UserProfile } from '../src/lib/types'
+import { noteGpHold } from '../src/lib/gp-hold-now'
 
 setSupabaseClient({ from: () => ({ upsert: () => Promise.resolve({ error: null }) }) } as never)
 const store = new Map<string, string>()
@@ -125,6 +126,8 @@ check('the line a card shows', ownItemLine({ kind: 'lift', name: 'Dips', sets: 3
 
 console.log('\n2. Apply and Undo, through the screen\'s store')
 const P = 'prof-1', NOW = `${TODAY}T10:00:00.000Z`
+// Nobody here is waiting for a GP (gp-hold-now.ts: nothing noted is held).
+for (const id of [P]) noteGpHold({ id, health_symptoms: null })
 const s = start.ok ? start.payload : null as unknown as OwnWorkoutPayload
 check('Apply starts it: one workout today, under the card\'s id, live, unfinished', applyOwnWorkout(P, s, NOW, () => []) && (() => { const w = loadOwnWorkouts(P).find(x => x.id === s.id); return !!w && w.date === TODAY && w.mode === 'live' && w.finishedAtIso === null && w.name === 'Arms' })())
 const w = loadOwnWorkouts(P).find(x => x.id === s.id)

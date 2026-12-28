@@ -107,6 +107,8 @@ export interface RoundConfig {
    * none and is logged the way it always was.
    */
   planned?: { activity: string; date: string }
+  /** Started for him (a coach's intervals, a circuit of his plan's), not set up by him on Tools: held while he waits for a GP. */
+  prescribed?: true
 }
 
 export type RoundPhase = 'lead_in' | 'work' | 'rest'

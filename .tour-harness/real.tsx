@@ -74,6 +74,7 @@ import { isPhoneApp } from '@/lib/steps-store'
 import { AppearanceProvider } from '@/hooks/useAppearance'
 import { ActiveSessionProvider } from '@/hooks/useActiveSession'
 import { TimersProvider } from '@/hooks/useTimers'
+import { noteGpHold } from '@/lib/gp-hold-now'
 import { BottomDockHeightProvider } from '@/hooks/useBottomDockHeight'
 import { BottomDock } from '@/components/BottomDock'
 import { setDevClockOverride } from '@/lib/dev-clock'
@@ -2224,6 +2225,7 @@ function Harness() {
   }
 
   const noop = () => {}
+  noteGpHold(profile) // as App does as it draws: nothing noted is not known, and not known is held
   return (
     <AppearanceProvider>
     <ActiveSessionProvider

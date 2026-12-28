@@ -20,6 +20,7 @@
 //   up, early, tomorrow's, or a repeat), and one on the lighter choice when tired or sore. No sentence claims a
 //   physiological effect the app cannot know about him.
 // ---------------------------------------------------------------------------
+import { isHeldRecord } from './gp-held-day'
 import type { WorkoutDay } from './types'
 import { trainAnywayOptions } from './borrowed-day'
 
@@ -56,7 +57,7 @@ export function planTrainToday(input: {
   if (input.todayHasSession) {
     return { ok: false, reason: `Today already has ${input.todayFocus ? input.todayFocus : 'a session'} on it, so that's your session for today.` }
   }
-  const sessions = input.plan.filter(d => d.exercises.length > 0 && d.day !== input.todayName)
+  const sessions = input.plan.filter(d => d.exercises.length > 0 && d.day !== input.todayName && !isHeldRecord(d))
   if (sessions.length === 0) return { ok: false, reason: "Your plan has no weights sessions to bring onto today yet." }
   const open = new Set(trainAnywayOptions({ plan: input.plan, todayName: input.todayName, week: input.week, borrowedOn: input.borrowedOn }).map(o => o.day))
   const tomorrowName = WEEKDAYS[(WEEKDAYS.indexOf(input.todayName) + 1) % 7]
@@ -144,7 +145,7 @@ export function trainAnywayChoices(input: {
   const open = trainAnywayOptions(input)
   const openDays = new Set(open.map(o => o.day))
   const repeats = input.plan
-    .filter(d => d.exercises.length > 0 && d.day !== input.todayName && !openDays.has(d.day))
+    .filter(d => d.exercises.length > 0 && d.day !== input.todayName && !openDays.has(d.day) && !isHeldRecord(d))
     .map(d => ({ day: d.day, label: `${d.focus ? `${d.day} · ${d.focus}` : d.day} · done, repeat it`, repeat: true }))
   const options = [...open.map(o => ({ ...o, repeat: false })), ...repeats]
   const plan = options.length > 0 ? planTrainToday({ ...input, todayHasSession: false }) : null

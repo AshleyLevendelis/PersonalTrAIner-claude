@@ -21,6 +21,9 @@
 // remember doing, which is the same rule the coach's injury rebuild follows.
 // ---------------------------------------------------------------------------
 
+import { getLocalDateString } from './dev-clock'
+import { GP_WORDS, heldLong, startsLower, waitsForGp, type GpFields } from './gp-hold'
+import { isStartingOut } from './starting-out'
 import { enjoyedTrainingOf } from './enjoyed-training'
 import { enjoyedTrainingOfferTitle, enjoyedTrainingOfferDetail } from './coach-voice'
 import type { UserProfile, MesocycleWeek, SessionDuration } from './types'
@@ -87,7 +90,7 @@ export const KNOWN_LIFT_FIELDS = ['known_squat_kg', 'known_bench_kg', 'known_dea
 // EXPERIENCE, RECOVERY AND CONDITIONING ADDED 8 Nov 2026, his ruling "Offer a rebuild" (QA round 2): all three are read
 // by the plan generator, and changing one on Profile saved it and left the plan as it was, with no word, the session-
 // length defect above again. They take the same road goal and style take: an offer, nothing changed until yes.
-export const PLAN_INVALIDATING_FIELDS = ['injuries', 'equipment_access', 'training_days', 'training_style', 'fitness_goal', 'start_preference', 'enjoyed_activities', 'health_conditions', 'running_goal', 'running_base_minutes', 'cardio_days_per_week', 'enjoyed_training', 'session_duration_preference', 'training_experience', 'recovery_capacity', 'conditioning_preference', 'due_date', ...KNOWN_LIFT_FIELDS] as const
+export const PLAN_INVALIDATING_FIELDS = ['injuries', 'equipment_access', 'training_days', 'training_style', 'fitness_goal', 'start_preference', 'enjoyed_activities', 'health_conditions', 'running_goal', 'running_base_minutes', 'cardio_days_per_week', 'enjoyed_training', 'session_duration_preference', 'training_experience', 'recovery_capacity', 'conditioning_preference', 'due_date', 'health_symptoms', 'current_training', ...KNOWN_LIFT_FIELDS] as const
 export type PlanInvalidatingField = typeof PLAN_INVALIDATING_FIELDS[number] | 'concurrent_activities'
 
 /**
@@ -131,6 +134,10 @@ export interface PlanInvalidation {
    */
   automatic?: { due_date: string | null }
   /**
+   * A SYMPTOM WAS TICKED (gp-hold.ts, 27 Dec 2026): the plan becomes walks at once, no question. What was saved rides with it.
+   */
+  gpHold?: GpFields
+  /**
    * WHAT HER PREGNANCY SETTINGS WERE BEFORE THE CHANGE (K3): a rebuild after the Pregnant tick comes off, or a due date
    * moves later, lets the work her old weeks ruled out come back (keep-his-lifts.ts `before`), as a cleared injury does.
    */
@@ -157,6 +164,21 @@ export function detectPlanInvalidation(
   // HER DUE DATE, while Pregnant is ticked: the plan follows her weeks at once (his ruling 11 Dec 2026).
   if ('due_date' in patch && (patch.due_date ?? null) !== (before.due_date ?? null) && isPregnant({ ...before, ...patch })) {
     return { field: 'due_date', title: DUE_DATE_REBUILD_WORDS.done, detail: '', automatic: { due_date: patch.due_date ?? null }, previous: { health_conditions: before.health_conditions ?? [], due_date: before.due_date ?? null } }
+  }
+  // THE HEALTH SCREEN (gp-hold.ts). Ticking holds the plan at once; clearing offers the plan his other answers earn.
+  if ('health_symptoms' in patch || 'gp_cleared_on' in patch) {
+    const held = waitsForGp({ ...before, ...patch }), was = waitsForGp(before)
+    if (held) return { field: 'health_symptoms', title: '', detail: '', gpHold: { health_symptoms: patch.health_symptoms ?? before.health_symptoms, health_symptoms_on: patch.health_symptoms_on ?? before.health_symptoms_on ?? null, health_symptoms_at: patch.health_symptoms_at ?? before.health_symptoms_at ?? null, gp_cleared_on: null, gp_walks_since: patch.gp_walks_since ?? before.gp_walks_since ?? null } }
+    if (was) return gpClearedOffer({ ...before, ...patch }, heldLong(before, patch.gp_cleared_on ?? patch.health_symptoms_on ?? '', before.created_at ? getLocalDateString(new Date(before.created_at)) : null))
+  }
+  if ('current_training' in patch && startsLower(before) !== startsLower(patch)) {
+    const lower = startsLower(patch)
+    return {
+      field: 'current_training',
+      title: 'Rebuild your first block for this?',
+      detail: (lower ? 'I can rebuild your first block with fewer sets and easy cardio, building up from the next block. '
+        : 'I can rebuild your first block at its full number of sets. ') + 'Everything you have already logged stays exactly as it is.',
+    }
   }
   if ('injuries' in patch) {
     const was = [...(before.injuries ?? [])].sort()
@@ -453,6 +475,26 @@ export function detectPlanInvalidation(
   return null
 }
 
+/**
+ * THE OFFER ONCE HIS GP IS HAPPY, or the tick comes off. In the words of "easing in to training" (start_preference), and
+ * nothing is rebuilt until he says yes. His other answers may still earn the easing-in plan, and then it says so.
+ *
+ * `long` (held since setup, or three weeks or more; heldLong): START AGAIN FROM WEEK 1, by the road the postnatal restart takes
+ * (CSCS, the lead, 27 Dec 2026). In place it began part-way up the plan: week 9's first session was triples at Maximal Strength
+ * for somebody who had only walked. A shorter wait goes on from this week, eased by the ordinary return-after-a-break rules.
+ */
+export function gpClearedOffer(after: UserProfile, long: boolean): PlanInvalidation {
+  const walks = isStartingOut(after)
+  return {
+    field: 'health_symptoms',
+    title: walks ? 'Build your easing-in plan?' : 'Build you a training plan?',
+    ...(long ? { restart: true } : {}),
+    detail: long && !walks ? GP_WORDS.restartDetail : (walks ? 'Your current plan is easy walks only. I can rebuild it from this week onwards as the easing-in one your other answers fit: walks, with short home sessions joining in later. '
+      : 'Your current plan is easy walks. I can build you the training plan your other answers fit, from this week onwards. ')
+      + 'Everything you have already logged stays exactly as it is.',
+  }
+}
+
 export interface RebuildResult {
   ok: boolean
   mesocycle?: MesocycleWeek[]
@@ -492,7 +534,7 @@ export function rebuiltLine(result: Pick<RebuildResult, 'weeksChanged' | 'weeksR
  * are logistics, and a coach changes logistics without changing the programme he is progressing on.
  */
 export function rebuildKeepsLifts(field: PlanInvalidatingField | null | undefined): boolean {
-  return field !== 'fitness_goal' && field !== 'training_style' && field !== 'training_experience' && field !== 'start_preference'
+  return field !== 'fitness_goal' && field !== 'training_style' && field !== 'training_experience' && field !== 'start_preference' && field !== 'health_symptoms'
 }
 
 /**

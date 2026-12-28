@@ -41,7 +41,8 @@ export function missedDayView(input: {
   const r = resolveMoveTarget({ fromDate: cell.date, requestedDate: today, todayDate: today, plan, weekOf, existing: moves })
   const runIt: MissedRunIt = r.ok
     ? { kind: 'move', date: r.date, dayName: r.dayName, isToday: r.date === today, remapFrom: r.remapFrom }
-    : { kind: 'none', message: r.message }
+    // Waiting for a GP the card says only that it was missed: the message above it says why he is on walks.
+    : { kind: 'none', message: r.reason === 'waiting_for_gp' ? '' : r.message }
   return { lead, runIt, canMark: !cell.markedMissed }
 }
 

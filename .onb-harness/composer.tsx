@@ -11,8 +11,12 @@ window.addEventListener('error', e => { (window as any).__err = String(e.message
 const state = new URLSearchParams(location.search).get('state') ?? 'fresh'
 localStorage.removeItem('fitplan_onboarding_draft')
 
+const healthAnswered = (values: Record<string, unknown>, confirmedSlots: string[]) => (new URLSearchParams(location.search).get('state') === 'health' || !confirmedSlots.includes('injuries')
+  ? { values, confirmedSlots }
+  : { values: { healthSymptoms: ['none'], currentTraining: 'three_plus', ...values }, confirmedSlots: [...confirmedSlots, 'healthSymptoms', 'currentTraining'] })
 const draft = (messages: unknown[], values: Record<string, unknown>, confirmedSlots: string[]) => ({
-  version: 1, values, confirmedSlots, messages, pendingContextFacts: [], pendingGoals: [],
+  // A setup past the injuries card has answered the health screen after it (27 Dec 2026), unless the state is about it.
+  version: 1, ...healthAnswered(values, confirmedSlots), messages, pendingContextFacts: [], pendingGoals: [],
 })
 
 if (state === 'card') {

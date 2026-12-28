@@ -240,6 +240,8 @@ const profileRow = {
   ...(CARDIO_DAY ? { cardio_days_per_week: 2 } : {}),
   weekly_schedule: {}, dietary_preferences: [], exercise_exclusions: [],
   // ?muay-thai: Muay Thai on Tuesday and Thursday evenings (an INPUT, Ashley's own sport), for the QA walker.
+  // ?gp-held: he ticked chest pain yesterday and his GP has not cleared him (an INPUT; gp-hold.ts).
+  ...(new URLSearchParams(location.search).has('gp-held') ? { health_symptoms: ['chest_pain'], health_symptoms_on: '2026-09-15', health_symptoms_at: '2026-09-15T08:00:00.000Z', gp_walks_since: '2026-09-15' } : {}),
   concurrent_activities: new URLSearchParams(location.search).has('muay-thai')
     ? [{ name: 'Muay Thai', intensity: 0.8, days: ['Tuesday', 'Thursday'], movement_demands: ['striking', 'conditioning'], timeOfDay: 'evening' }]
     : [],

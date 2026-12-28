@@ -45,6 +45,7 @@ import { dayLengthParts, formatDayLength } from './session-duration'
 import { readBorrowedDay } from './borrowed-day'
 import { honestSessionMinutes } from './session-derive'
 import type { DaysAhead } from './days-ahead'
+import { dayHasSession } from './day-verbs'
 import { sessionForDate, addDays, dayNameOf, daysBetween, type SessionMove } from './session-move'
 import { readTrainingWeeksBack, tallyWeek, dayCountsTowardWeek, dayCountsAsDone, type TrainingWeekDay } from '@/hooks/useTrainingWeek'
 
@@ -892,6 +893,9 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
     ahead,
     tomorrowLabel,
     tomorrow: !planKnown ? null
+      // A WALK IS A SESSION (day-verbs.ts dayHasSession; 27 Dec 2026): the walking plan's tomorrow read "Rest day".
+      : tomorrowWorkoutDay && dayHasSession(tomorrowWorkoutDay) && tomorrowWorkoutDay.exercises.length === 0
+        ? { rest: false, focus: tomorrowWorkoutDay.plannedActivity!.activity, minutes: tomorrowWorkoutDay.plannedActivity!.duration ?? null }
       : tomorrowWorkoutDay && tomorrowWorkoutDay.exercises.length > 0
         // Its length off the same estimator as today's (dayLengthParts), for Home's Tomorrow half (tab polish 2c).
         // A day the estimator cannot read gives no minutes, never a Home that fails to load.

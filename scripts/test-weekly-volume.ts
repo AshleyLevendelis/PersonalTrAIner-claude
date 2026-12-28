@@ -125,7 +125,7 @@ void (async () => {
 
   console.log('\n6. Held in the code')
   const plan = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/lib/exercise-plan.ts'), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')
-  const at = plan.indexOf('settleWeeksVolume(mine'), end = plan.indexOf('return weeks', at)
+  const at = plan.indexOf('settleWeeksVolume(mine'), end = plan.indexOf('return waitsForGp(profile) ? walksOnly(weeks) : weeks', at)
   check('nothing after the owner adds a set', at > 0 && end > at && !/sets \+= |sets\+\+|enforceWeeklyPatternBalance\(/.test(plan.slice(at, end)))
 
   console.log('\n7. The aim, the merge, and the roads that change a plan (27 Dec 2026)')

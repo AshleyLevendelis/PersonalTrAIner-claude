@@ -151,7 +151,7 @@ console.log('\n5. The tab is wired to them, and to its live sources\n')
   check('...named through the presets, with no protocol typed on the tab',
     !/Tabata(?!, EMOM, intervals)|'EMOM'|'40\/20'|'30\/30'|Boxing/.test(tools), tools.match(/.{0,30}(Tabata|EMOM|Boxing).{0,30}/g))
   check('...and Start reruns exactly it, with the countdown its label states',
-    /timers\.startRound\(\{ \.\.\.lastRound, leadInSeconds: prefs\.countdownSeconds \}\)/.test(tools) && /\{startLabel\(prefs\.countdownSeconds\)\}/.test(tools))
+    /timers\.startRound\(\{ \.\.\.lastRound, leadInSeconds: prefs\.countdownSeconds \}, 'his'\)/.test(tools) && /\{startLabel\(prefs\.countdownSeconds\)\}/.test(tools))
   // LIVE SOURCES, NEVER THE MOCK'S NUMBERS.
   check('sessions and PRs come from the history and the records beaten',
     /getSessionHistory\(profileId/.test(tools) && /prs: getRecordsBeaten\(profileId\)\.length/.test(tools) && /\{historyCount\.prs\} PR/.test(tools))

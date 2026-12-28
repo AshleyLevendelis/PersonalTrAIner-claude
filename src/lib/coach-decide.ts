@@ -499,6 +499,8 @@ export interface DecideState {
   /** The profile's `notification_switches` as stored. */
   switches: Record<string, unknown>
   paused?: boolean
+  /** He is waiting for a GP (gp-hold.ts): nothing about a session, a lift or the plan goes, whatever facts were sent ahead. */
+  gpHeld?: boolean
   planEnded?: boolean
   /** An offer in the chat is still waiting for its tap. */
   openOffer?: boolean
@@ -702,8 +704,13 @@ function asMessage(f: Finding, text: string, shape = 0): Message {
   }
 }
 
+/** What may still be said to him unasked while he waits for a GP: food, his birthday, and "how are you?" after a red flag. */
+const WHILE_HELD: ReadonlyArray<FindingId> = ['protein_low', 'birthday', 'red_flag_checkin']
+export const mayGoWhileHeld = (f: Pick<Finding, 'id'>): boolean => WHILE_HELD.includes(f.id)
+
 /** The one message to send now, or why there is none. */
-export function decide(state: DecideState, say: Say): Decision {
+export function decide(given: DecideState, say: Say): Decision {
+  const state: DecideState = given.gpHeld ? { ...given, findings: given.findings.filter(mayGoWhileHeld), plannedPast: [], planEnded: false } : given
   const s = { ...state, say }
   // A red flag's check-in is outside every rule here: it is not a cheerful message.
   if (s.redFlagCheckIn && s.surface === 'chat') {
@@ -735,7 +742,7 @@ export function decide(state: DecideState, say: Say): Decision {
     return asMessage(f, e.text, e.shape)
   }
 
-  const candidates: Finding[] = []
+  let candidates: Finding[] = []
   if (s.surface === 'chat' && s.lastActivityDate && sinceLog('welcome_back').length === 0) {
     const days = daysBetween(s.lastActivityDate, s.today)
     if (daysCounted(s.lastActivityDate, s.today, spans) >= WELCOME_BACK_DAYS) candidates.push(own('welcome_back', 'lapse', s.lastActivityDate, { data: { days } }))
@@ -757,6 +764,8 @@ export function decide(state: DecideState, say: Say): Decision {
       // THE NOTE ABOUT THE SESSION JUST DONE ALWAYS WINS: anything else can be said another day.
       .sort((a, b) => Number(b.kind === 'after') - Number(a.kind === 'after') || rank(a) - rank(b)))
   }
+
+  if (s.gpHeld) candidates = candidates.filter(mayGoWhileHeld)
 
   // THE WELCOME BACK IS NEVER FOLLOWED STRAIGHT AWAY: it is outside the block, but "never stack a second" holds.
   const justWelcomed = s.sent.some(m => m.kind === 'welcome_back' && s.now - m.at < OTHER_GAP_HOURS * 3_600_000 && !isAnswered(m, s.activity))

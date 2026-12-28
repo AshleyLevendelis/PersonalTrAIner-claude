@@ -4,10 +4,11 @@ import { MessageCircle } from 'lucide-react'
 import { useAppRoute, tabHash, type Tab } from '@/lib/app-route'
 import { tourStepsFor, SET_STEP_KEY, MEALS_STEP_KEY } from '@/lib/app-tour-steps'
 import { isPhoneApp } from '@/lib/steps-store'
-import { setTourStage, useTourPracticeDay, takeWaitingReplay } from '@/lib/tour-stage'
+import { setTourStage, useTourPracticeDay, takeWaitingReplay, TOUR_LIFT_STOPS } from '@/lib/tour-stage'
 import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
 import { useBottomDockHeight } from '@/hooks/useBottomDockHeight'
 import { useViewportInset } from '@/hooks/useViewportInset'
+import { notedOnWalks } from '@/lib/gp-hold-now'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { useBackSteps } from '@/lib/back-closes'
 
@@ -254,15 +255,18 @@ export function AppTour({ profileId, armed, mealsPending = false, onRunningChang
   }, [onSetStop])
 
   // The visible numbering skips the set stop when it does not apply.
-  const totalSteps = STEPS.length - (setStepSkipped ? 1 : 0)
+  // ...and every stop about a lift, for somebody on easy walks (tour-stage.ts).
+  const onWalks = notedOnWalks(profileId)
+  const leftOut = useCallback((i: number) => (setStepSkipped && i === SET_STEP_INDEX) || (onWalks && TOUR_LIFT_STOPS.has(STEPS[i]?.key ?? '')), [setStepSkipped, onWalks])
+  const totalSteps = STEPS.filter((_, i) => !leftOut(i)).length
   const displayIndex = useMemo(() => {
     let n = 0
     for (let i = 0; i <= stepIndex; i++) {
-      if (setStepSkipped && i === SET_STEP_INDEX) continue
+      if (leftOut(i)) continue
       n++
     }
     return n
-  }, [stepIndex, setStepSkipped])
+  }, [stepIndex, leftOut])
 
   // -- start / restore ------------------------------------------------------
 
@@ -300,10 +304,10 @@ export function AppTour({ profileId, armed, mealsPending = false, onRunningChang
   const advance = useCallback(() => {
     if (state.status !== 'active') return
     let next = state.step + 1
-    if (setStepSkipped && next === SET_STEP_INDEX) next++
+    while (next < STEPS.length && leftOut(next)) next++
     if (next >= STEPS.length) return
     enterStep(next)
-  }, [state, setStepSkipped, enterStep])
+  }, [state, leftOut, enterStep])
 
   const finish = useCallback(() => {
     if (profileId) writeStored(profileId, 'done')
@@ -348,7 +352,7 @@ export function AppTour({ profileId, armed, mealsPending = false, onRunningChang
   const back = useCallback(() => {
     if (state.status !== 'active' || state.step === 0) return
     let prev = state.step - 1
-    if (setStepSkipped && prev === SET_STEP_INDEX) prev--
+    while (prev >= 0 && leftOut(prev)) prev--
     if (prev < 0) return
     const target = STEPS[prev]
     gateNode.current = null
@@ -356,7 +360,7 @@ export function AppTour({ profileId, armed, mealsPending = false, onRunningChang
     if (window.location.hash !== tabHash(target.tab)) window.location.hash = tabHash(target.tab)
     setState({ status: 'active', step: prev, phase: 'info' })
     if (profileId) writeStored(profileId, String(prev))
-  }, [state, setStepSkipped, profileId])
+  }, [state, leftOut, profileId])
 
   // THE PHONE'S BACK IS THE CARD'S OWN BACK, one stop at a time, and on the first card its Skip.
   useBackSteps(running, () => { if (stepIndex === 0) finish(); else back() })

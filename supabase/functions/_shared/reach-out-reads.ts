@@ -6,6 +6,7 @@
 // ---------------------------------------------------------------------------
 import { addDays, localParts } from './coach-decide.ts'
 import { PLANNED_BACK_DAYS, type DayMarks, type Ledger, type LiveFacts, type MomentFactsRow, type Settings } from './reach-out.ts'
+import { gpFieldsFromRow, onEasyWalks } from './gp-hold.ts'
 import type { ChatLike, LedgerLike } from './coach-decide.ts'
 
 /** A PostgREST GET by path and query, with the service key. Throws on a non-2xx. */
@@ -30,6 +31,8 @@ export function reachOutReads(rest: Rest, now: Date) {
         switches: sw && typeof sw === 'object' ? sw as Record<string, unknown> : {},
         name: typeof name === 'string' && name.trim() ? name.trim() : null,
         pausedSince: typeof row?.plan_paused_since === 'string' ? row.plan_paused_since : null,
+        // Columns not there yet read as never asked, which is not held; a row that is not there is not known, which is.
+        gpHeld: row ? onEasyWalks(gpFieldsFromRow(row)) : true,
         createdOn: typeof row?.created_at === 'string' ? localDate(row.created_at, timezone) : null,
       }
     },

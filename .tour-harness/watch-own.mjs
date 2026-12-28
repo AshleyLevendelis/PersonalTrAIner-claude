@@ -9,7 +9,8 @@
 //   C. a weight changed on the watch over his kit's ceiling is not saved, and the phone says why;
 //   D. the watch's End finishes his workout;
 //   E. "as well as": his workout put on today beside the plan's session goes after the plan's, each lift named for it;
-//   F. a designed circuit goes as a Start (its key, shape and warm-up line), never as lifts.
+//   F. a designed circuit goes as a Start (its key, shape and warm-up line), never as lifts;
+//   G. waiting for a GP: nothing hard is sent, and a late Start from the watch runs nothing.
 // WHAT THIS DOES NOT PROVE: anything on a watch, or the Bluetooth link itself (his phone and watch only).
 // PORT 9694.
 // ---------------------------------------------------------------------------
@@ -125,5 +126,17 @@ const tapped = Date.now()
 await fromWatch([{ id: 'tc1', type: 'timer-cmd', cmd: 'start', kind: 'round', key: 'circuit:plan-circ', at: tapped, arrivedAt: tapped }])
 const t = await until(() => ev(`(() => { const p = window.__watchTimers || []; return p.length ? JSON.parse(p[p.length - 1]) : null })()`), v => v?.kind === 'round' && v.running, 40)
 check('F3. Start on the watch runs the PHONE\'s round timer at the design\'s numbers, named for the workout', t?.kind === 'round' && t.round?.rounds === 12 && t.round.workSeconds === 40 && t.round.restSeconds === 20 && t.name === '20-minute circuit', t)
+
+console.log('\n  G. WAITING FOR A GP (gp-hold.ts): THE WATCH GETS NONE OF IT, AND A START FROM A WATCH STILL SHOWING IT RUNS NOTHING')
+await ev(`localStorage.clear()`)
+await go('&session-day=1&health=android&today-swapped&own-circuit&gp-held')
+await openExercise()
+const g = await until(lastSent, v => !!v, 40)
+check('G1. no lift, no circuit and no cardio but a walk is sent', !!g && (g.exercises ?? []).length === 0 && !g.circuit && (!g.cardio || g.cardio.name === 'Walk'), g)
+const late = Date.now()
+await fromWatch([{ id: 'tc2', type: 'timer-cmd', cmd: 'start', kind: 'round', key: 'circuit:plan-circ', at: late, arrivedAt: late }, { id: 'tc3', type: 'lift-start', date: '2026-09-16', startedAt: late, arrivedAt: late }])
+await wait(4000)
+const run = await ev(`({ taken: window.__watchInbox.length, timer: JSON.parse(localStorage.getItem('fitplan_timers_v1:${PID}') || 'null')?.running ?? false, session: Object.entries(localStorage).some(([k, v]) => /active_session/.test(k) && /"status":"running"/.test(v)) })`)
+check('G2. ...and its Start, sent late, runs no round and starts no session', run?.taken === 0 && !run.timer && !run.session, run)
 
 await finish()

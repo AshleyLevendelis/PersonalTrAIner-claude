@@ -356,7 +356,7 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
         {phase === 'idle' ? (
           <Button
             data-round-card-start
-            onClick={() => timers.startRound(config)}
+            onClick={() => timers.startRound(config, 'his')}
             className="flex-1"
             style={{ height: 44, borderRadius: 12 }}
           >
@@ -371,7 +371,7 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
           </Button>
         ) : (
           <>
-            <button
+            {timers.resumeRefused && phase !== 'done' ? <p role="status" className="flex-1 text-[0.8125rem]" data-testid="round-held">{timers.resumeRefused}</p> : <button
               type="button"
               data-round-card-primary
               onClick={onPrimary}
@@ -379,7 +379,7 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
               style={{ height: 44, borderRadius: 12, border: 0, background: phaseColour, color: ink, fontSize: '0.9375rem' }}
             >
               {primaryLabel}
-            </button>
+            </button>}
             {canEndEarly && (
               <button
                 type="button"
@@ -407,7 +407,7 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
           type="button"
           data-round-card-fullscreen
           aria-label={canEndEarly ? 'Full screen' : undefined}
-          onClick={() => { if (!live) timers.startRound(config); timers.setRoundFullScreen(true) }}
+          onClick={() => { if (!live) timers.startRound(config, 'his'); timers.setRoundFullScreen(true) }}
           className="flex shrink-0 items-center justify-center gap-1.5 font-medium"
           style={{ height: 44, minWidth: 44, padding: canEndEarly ? 0 : '0 14px', borderRadius: 12, border: 0, background: 'var(--surface-raised)', color: 'var(--text-tertiary)', fontSize: '0.875rem' }}
         >

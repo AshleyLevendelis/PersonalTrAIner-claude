@@ -337,13 +337,13 @@ export function RoundField({ onLogSession }: {
       )}
 
       <div className="relative flex flex-wrap gap-2.5" style={{ marginTop: '1.375rem' }} data-round-controls>
-        <button
+        {timers.resumeRefused && phase !== 'done' ? <p role="status" className="flex-auto" style={{ color: ink, fontSize: '0.9375rem' }}>{timers.resumeRefused}</p> : <button
           onClick={e => { e.stopPropagation(); onPrimary() }}
           className="flex-auto whitespace-nowrap px-3 font-bold"
           style={{ height: 56, borderRadius: 14, border: 0, background: ink, color: bg, fontSize: '1.0625rem' }}
         >
           {primaryLabel}
-        </button>
+        </button>}
         {canEndEarly && (
           <button
             data-round-end-early

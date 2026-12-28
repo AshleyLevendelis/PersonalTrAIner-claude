@@ -319,7 +319,7 @@ export function RecordActivityCard({ profileId, date, body, zoneFallback, noHear
       )}
       {error && <p className="text-[0.75rem] text-destructive" role="alert">{error}</p>}
       <div className="-my-2 flex justify-between">
-        <button type="button" className="min-h-11 px-1 text-xs font-semibold text-primary-text" onClick={() => resumeRecording()} data-record-resume>Keep going</button>
+        <button type="button" className="min-h-11 px-1 text-xs font-semibold text-primary-text" onClick={() => resumeRecording(profileId)} data-record-resume>Keep going</button>
         <button type="button" className="min-h-11 px-1 text-xs font-semibold text-muted-foreground" onClick={() => discardRecording()} data-record-discard>Throw it away</button>
       </div>
     </div>

@@ -19,6 +19,7 @@
 //
 // Pure: names are resolved by the caller's function, the store is touched only on Apply.
 // ---------------------------------------------------------------------------
+import { gpHoldSay, isEasyWalk } from './gp-hold'
 import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import type { UserProfile } from './types'
 import { swapHardStop, swapFitWarnings } from './swap-advice'
@@ -301,6 +302,10 @@ function planFingerprint(p: OwnPlan, withDates = true): string {
 /** Writes it. `taken` gives the set numbers already used today for an exercise, so his never write over the plan's. */
 /** The hard stops again at Apply (the card may have sat while his injuries or the date changed): a sentence, or null. */
 export function ownWorkoutStopAtApply(p: OwnWorkoutPayload, profile: UserProfile, exclusions: readonly string[], today: string): string | null {
+  if (!p.items.every(i => i.kind === 'cardio' && isEasyWalk(i.activity))) {
+    const waiting = gpHoldSay(profile)
+    if (waiting) return waiting
+  }
   // EVERY DAY IT GOES ON, by the same rule the card used (the lead's review, H3): a weekly one's every date.
   const days = p.repeatDates && p.repeatDates.length > 0 ? p.repeatDates : [p.date ?? today]
   for (const i of p.items) {

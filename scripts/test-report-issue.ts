@@ -443,7 +443,7 @@ async function main() {
       /\.filter\(el => isPrivateForShot\(el\)/.test(shot) && /\.then\(raw => paintOver\(raw, boxes,/.test(shot) && /if \(pictureForbidden\(\)\) return null/.test(shot))
     const profile = strip(readFileSync(join(ROOT, 'src/components/ProfileScreen.tsx'), 'utf8'))
     const privateSheets = profile.match(/const PRIVATE_SHEETS = new Set<string>\(\[([^\]]*)\]\)/)?.[1] ?? ''
-    check('Profile marks its body, goal, health, allergy, memory and account sheets private', ['body', 'goal', 'injuries', 'allergies', 'remembers', 'account'].every(s => privateSheets.includes(`'${s}'`))
+    check('Profile marks its body, goal, health, allergy, memory and account sheets private', ['body', 'goal', 'remembers', 'account'].every(s => privateSheets.includes(`'${s}'`)) && privateSheets.includes('...HEALTH_SHEETS') && ['injuries', 'healthCheck', 'trainingNow', 'allergies'].every(s => (profile.match(/const HEALTH_SHEETS = new Set<string>\(\[([^\]]*)\]\)/)?.[1] ?? '').includes(`'${s}'`))
       && /data-tester-private=\{PRIVATE_SHEETS\.has\(sheet\)/.test(profile) && /data-tester-no-picture=\{sheet === 'account'/.test(profile) && /data-profile-stats data-tester-private/.test(profile))
     const chat = readFileSync(join(ROOT, 'src/components/ChatAssistant.tsx'), 'utf8')
     check('the chat\'s message box is left out of the picture', /ref=\{composerRef\}\s*data-tester-shot-mask/.test(chat))

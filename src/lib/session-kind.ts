@@ -23,6 +23,7 @@ import { easyCardioOnly } from './health-conditions'
 import { planDayDate } from './plan-guard'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { ask, SCOPE, logOnlyRefusal } from './coach-voice'
+import { gpPlanSay } from './gp-hold'
 import { SESSION_KINDS, kindTodayOf, plural, nextTimeDue, type SessionKind, type KindTodayMarker } from './session-kind-marker'
 export { SESSION_KINDS, sessionKindsFor, sessionKindFrom, kindTodayOf, describeKindToday, type SessionKind, type SessionKindOption, type KindTodayMarker } from './session-kind-marker'
 
@@ -267,6 +268,9 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
   const sayDay = p.sayDay ?? 'today'
   const isToday = sayDay.toLowerCase() === 'today'
   const daysSession = isToday ? "today's session" : `${sayDay}'s session`
+  // WAITING FOR A GP (gp-hold.ts): no session of any kind, on any day, from any road.
+  const waiting = gpPlanSay(profile)
+  if (waiting) return { ok: false, refusal: waiting }
   const option = SESSION_KINDS.find(k => k.kind === kind)
   if (!option) return { ok: false, refusal: "I can't build that kind of session." }
   const week = mesocycle.find(w => w.week_number === weekNumber)
@@ -706,7 +710,11 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
 export function confirmSessionKindToday(
   mesocycle: MesocycleWeek[],
   offer: SessionKindOffer,
+  /** Whose it is, as he stands NOW: a sign ticked since the offer was built refuses it (gp-hold.ts). */
+  profile: UserProfile,
 ): { ok: true; mesocycle: MesocycleWeek[] } | { ok: false; refusal: string } {
+  const waiting = gpPlanSay(profile)
+  if (waiting) return { ok: false, refusal: waiting }
   const live = mesocycle.find(w => w.week_number === offer.weekNumber)?.days.find(d => d.day === offer.dayName)
   if (!live || signatureOf(live, null) !== offer.baseSignature) {
     return { ok: false, refusal: "That session has changed since I put this together, so nothing was changed. Ask again and I'll build it from what's there now." }

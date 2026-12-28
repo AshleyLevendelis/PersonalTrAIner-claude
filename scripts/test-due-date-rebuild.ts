@@ -126,7 +126,7 @@ async function main() {
     const app = strip(readFileSync('src/App.tsx', 'utf8'))
     check('every change that may rebuild comes through one handler, on Profile and the chat', (app.match(/onPlanInvalidated=\{planInvalidatedForShown\}/g) ?? []).length === 2 && /planInvalidatedNow\.current = handlePlanInvalidated/.test(app) && !/onPlanInvalidated=\{setPlanInvalidation\}/.test(app))
     // 12 Dec 2026 (#13): the automatic branch first asks the reader whether the date can be used.
-    check('...which runs an automatic one and offers the rest', /const handlePlanInvalidated = \(inv: PlanInvalidation\) => \{\s*if \(inv\.automatic\) \{[\s\S]{0,900}?void runAutomaticRebuild\(inv\)[\s\S]{0,40}?\} else setPlanInvalidation\(inv\)/.test(app))
+    check('...which runs an automatic one and offers the rest', /const handlePlanInvalidated = \(inv: PlanInvalidation\) => \{[\s\S]{0,900}?if \(inv\.automatic\) \{[\s\S]{0,900}?void runAutomaticRebuild\(inv\)[\s\S]{0,40}?\} else setPlanInvalidation\(inv\)/.test(app))
     const run = app.slice(app.indexOf('const runAutomaticRebuild'), app.indexOf('const undoDueDateRebuild'))
     check('the rebuild reads the date the change saved, through the one rebuild road and its keep rule', /const p: UserProfile = \{ \.\.\.profile, \.\.\.inv\.automatic \}/.test(run) && /rebuildPlanFrom\(p, `due-date:[^`]*`, inv, \{ fromDate: today, isCurrent \}\)/.test(run) && /const today = getLocalDateString\(now\)/.test(run))
     check('a failure is never silent: it says so and offers Try again', /if \(failed \|\| !rebuilt\) \{ setDueDateNotice\(\{ kind: 'failed', inv\b/.test(run) && /data-testid="due-date-retry"/.test(app) && /DUE_DATE_REBUILD_WORDS\.failed/.test(app))

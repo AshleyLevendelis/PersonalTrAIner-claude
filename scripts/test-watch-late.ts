@@ -14,6 +14,7 @@
 // NOT PROVED: the screens and the link (verify:watch-joined).
 // ---------------------------------------------------------------------------
 import { readFileSync } from 'node:fs'
+import { noteGpHold } from '../src/lib/gp-hold-now'
 const store = new Map<string, string>()
 const g = globalThis as unknown as Record<string, unknown>
 g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, String(v)) }, removeItem: (k: string) => { store.delete(k) }, clear: () => store.clear(), key: (i: number) => [...store.keys()][i] ?? null, get length() { return store.size } }
@@ -49,6 +50,8 @@ const check = (name: string, ok: boolean, detail: unknown = '') => {
 }
 
 const PID = 'p-late', MON = '2026-09-14', TODAY = '2026-09-17', START = '2026-08-31T09:00:00' // Monday the 14th is week 3
+// Nobody here is waiting for a GP (gp-hold-now.ts: nothing noted is held).
+for (const id of [PID]) noteGpHold({ id, health_symptoms: null })
 const SQUAT = 'Barbell Squats', PULL = 'Pull-Ups', ROW = 'Seated Cable Row'
 const ex = (name: string, sets: number, reps: string, kg: number | null, more: Row = {}) => ({ id: getExerciseId(name), name, sets, reps, rest: '90s', suggested_load: kg ? `${kg}kg` : 'BW', suggested_load_kg: kg, ...more })
 const monday = { day: 'Monday', focus: 'Full Body', exercises: [ex(SQUAT, 3, '6-8', 60), ex(PULL, 3, '6-8', null, { suggested_added_load_kg: 5 }), ex(ROW, 2, '10-12', 40)] }
@@ -344,7 +347,7 @@ console.log('\n9. When the watch has been heard out')
   const chat = readFileSync('src/components/ChatAssistant.tsx', 'utf8').replace(/^\s*\/\/.*$/gm, ''), turnAt = chat.indexOf('coachTurnRef.current = async'), turn = chat.slice(turnAt, chat.indexOf('const coachReadKey = [', turnAt))
   const asks = turn.search(/if \(!\(await watchCaughtUp\(profileId\)\) && !\(paused \|\| flagMode === 'quiet'\)\) return/), works = turn.indexOf('await coachTurn({')
   check('9j. the coach\'s turn asks it before it reads the log, and a quiet turn does not wait', turnAt > 0 && asks > 0 && works > asks, [turnAt, asks, works])
-  check('9k. ...and its reading is keyed on it', /readKey: `\$\{coachReadKey\}\|\$\{watchHeardRevision\(\)\}`/.test(turn))
+  check('9k. ...and its reading is keyed on it', /readKey: `\$\{coachReadKey\}\|\$\{watchHeardRevision\(\)\}\|\$\{waitsForGp\(profile\) \? 'gp' : ''\}`/.test(turn))
 }
 
 console.log('\n10. What the review of the join found (25 Dec 2026)')

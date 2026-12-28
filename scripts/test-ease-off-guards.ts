@@ -580,7 +580,7 @@ async function main() {
   const appG = strip(readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8'))
   const claimAt = appG.indexOf('restoreClaimsScreen(!!boot, shownProfileId.current')
   const claimLine = claimAt >= 0 ? appG.slice(claimAt, appG.indexOf('\n', claimAt)) : ''
-  const setterAt = appG.indexOf('setProfile(cur => (stillAsKept(cur, boot?.profile) ? savedProfile : cur))')
+  const setterAt = appG.search(/setProfile\(cur => \(stillAsKept<[^>]*>\(cur, bootProfile\) \? savedProfile/)
   const snapAt = appG.indexOf('snapshotTargetsIfChanged(restoredProfile.id!')
   check('G3. the restore sets "who is on screen" to its profile BEFORE its setter and its snapshot, not at the next render',
     claimAt >= 0 && setterAt >= 0 && snapAt >= 0 && claimAt < setterAt && setterAt < snapAt && /shownProfileId\.current = savedProfile\.id/.test(claimLine), { claimAt, setterAt, snapAt })

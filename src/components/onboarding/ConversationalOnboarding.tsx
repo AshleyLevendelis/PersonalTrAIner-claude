@@ -7,7 +7,10 @@ import { MessageCircle, Send, Check, AlertTriangle, Mic } from 'lucide-react'
 import { splitQuestion } from '@/lib/onboarding-question'
 import { useViewportInset } from '@/hooks/useViewportInset'
 import { keepsComposerFocus, refocusComposer } from '@/lib/composer-focus'
+import { describeActivity } from '@/lib/concurrent-activity'
 import { SlotChipsCard } from './SlotChipsCard'
+import { HealthScreenCard, type HealthScreenAnswer } from './HealthScreenCard'
+import { namesASign } from '@/lib/gp-hold'
 import { SlotNumericCard } from './SlotNumericCard'
 import {
   ONBOARDING_SLOTS,
@@ -19,6 +22,8 @@ import {
   isSlotRequired,
   isSlotApplicable,
   canDeclineSlot,
+  CARD_ONLY_SLOTS,
+  isHealthScreenSlot,
   NEVER_BLOCKING_SLOTS,
   APP_ONLY_SLOTS, namesActivityLevel,
   assembleProfile,
@@ -379,6 +384,9 @@ function tryExactLabelMatch(def: SlotDef, raw: string, labelOnly = false): unkno
  */
 const VOLUNTEERED_CAPTURE_EXCLUDED: SlotKey[] = ['cookingTime']
 
+/** What the coach's history holds where he typed a sign on the health screen. */
+const HEALTH_SAID = "(answered on the app's health card)"
+
 function tryVolunteeredCapture(
   values: OnboardingSlotValues,
   confirmed: ReadonlySet<string>,
@@ -389,6 +397,9 @@ function tryVolunteeredCapture(
     if (
       !def.options ||
       VOLUNTEERED_CAPTURE_EXCLUDED.includes(def.key) ||
+      // The health screen is answered by taps on its own card, never by words: "Not at the moment" to the injuries question is
+      // not "not training" (27 Dec 2026).
+      CARD_ONLY_SLOTS.includes(def.key) ||
       !isSlotApplicable(def, values) ||
       confirmed.has(def.key)
     ) continue
@@ -1021,7 +1032,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
       // it; saying so plainly is what stops the coach re-asking for a weight
       // the user just refused.
       if (ws.confirmed.has(def.key)) {
-        filled[def.key] = isDeclined(def.key, ws.values, ws.confirmed)
+        filled[def.key] = def.key === 'healthSymptoms' ? "answered on the app's card" : isDeclined(def.key, ws.values, ws.confirmed)
           ? "not given — they'd rather not say, don't ask again"
           : displaySlotValue(def, ws.values)
       }
@@ -1055,6 +1066,11 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
         // Only the app fills these, from her own words (APP_ONLY_SLOTS): a
         // sport's days are never taken from the model.
         if (APP_ONLY_SLOTS.includes(key)) continue
+        // THE HEALTH SCREEN IS ANSWERED ON ITS CARD, by his own taps (gp-hold.ts): the coach naming an answer shows the card.
+        if (CARD_ONLY_SLOTS.includes(key)) {
+          if (!ws.confirmed.has('healthSymptoms') || !ws.confirmed.has('currentTraining')) presentRequests.push('healthSymptoms')
+          continue
+        }
         // Daily activity only from his own words naming a level; otherwise the four choices are shown (namesActivityLevel).
         if (key === 'activityLevel' && !namesActivityLevel(userText)) {
           if (!presentRequests.includes('activityLevel')) presentRequests.push('activityLevel')
@@ -1282,10 +1298,23 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
    * chip tap's slot write, so the request reflects it and the model never
    * sees an already-answered slot as remaining.
    */
-  const sendMessage = async (text: string, preRecorded?: WorkingState) => {
+  /** `forCoach`: what the coach is sent, and shown in its history, in place of his words (the health screen's answers). */
+  const sendMessage = async (text: string, preRecorded?: WorkingState, forCoach?: string) => {
     // A phone's curly apostrophe is made plain before any of the app's readers see it (plainTyped).
     const trimmed = plainTyped(text.trim())
     if (!trimmed || busy) return
+    // A SIGN TYPED ON THE HEALTH SCREEN (27 Dec 2026; gp-hold.ts): the approved message at once, nothing recorded, nothing sent to
+    // the coach; the card stays for his taps, which are the answer.
+    const healthCard = messages.find(m => isLiveCard(m) && isHealthScreenSlot(m.slotCard))
+    if (!preRecorded && healthCard && namesASign(trimmed)) {
+      const ws = makeWorkingState()
+      ws.newMessages.push({ role: 'user', content: trimmed, forCoach: HEALTH_SAID },
+        { role: 'assistant', content: HEALTH_SAID, gpMessage: true, slotCard: 'healthSymptoms', ...(healthCard.slotCardEditing ? { slotCardEditing: true } : {}) })
+      ws.supersedeCards.add('healthSymptoms')
+      commitWorkingState(ws)
+      scrollToBottom(true)
+      return
+    }
     // CHANGING "FOODS TO AVOID" FROM THE SUMMARY IS SETTLED HERE, NOT BY THE
     // MODEL (test log H12, 11 Oct 2026). A typed answer to a text slot's edit
     // prompt used to go to the coach as an ordinary message, and was saved only
@@ -1352,7 +1381,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
         // earlier answer changed — equipment moved away from barbell-capable
         // after knowsWorkingLifts was already asked, say); never let a stale
         // card still resolve a write once that's happened.
-        if (!pendingDef || !isSlotApplicable(pendingDef, values)) continue
+        if (!pendingDef || CARD_ONLY_SLOTS.includes(pendingDef.key) || !isSlotApplicable(pendingDef, values)) continue
         const matched = tryExactLabelMatch(pendingDef, trimmed)
         if (matched === undefined) continue
         const candidate = makeWorkingState()
@@ -1502,7 +1531,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
     const priorMessages = messages
     // User bubble first, THEN the tap's receipt — the transcript reads in
     // the order things actually happened.
-    setMessages(prev => [...prev, { role: 'user', content: trimmed }])
+    setMessages(prev => [...prev, { role: 'user', content: trimmed, ...(forCoach ? { forCoach } : {}) }])
     if (immediateCommit) commitWorkingState(ws)
     // A TIMEOUT IS SAID AS ONE (29 Nov 2026): the phone's own 45 s abort and a server error used to share one catch and
     // one sentence, so a slow turn could not be told from a failed one.
@@ -1511,7 +1540,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
       const history = priorMessages
         .filter(m => !m.isReceipt && m.content.trim())
         .slice(-24)
-        .map(m => ({ role: m.role, content: m.content }))
+        .map(m => ({ role: m.role, content: m.forCoach ?? m.content }))
       const controller = new AbortController()
       const timeout = setTimeout(() => { timedOut = true; controller.abort() }, ONBOARDING_TURN_TIMEOUT_MS)
       const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/onboarding-chat`, {
@@ -1520,7 +1549,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
           Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ message: trimmed, history, state: buildState(ws) }),
+        body: JSON.stringify({ message: forCoach ?? trimmed, history, state: buildState(ws) }),
         signal: controller.signal,
       })
       if (!response.ok) {
@@ -1868,7 +1897,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
    * question apply), the summary stays away and the coach is asked, so the new
    * question arrives at the bottom of the conversation like any other.
    */
-  const settleEdit = (ws: WorkingState, said: string): boolean => {
+  const settleEdit = (ws: WorkingState, said: string, forCoach?: string): boolean => {
     if (!editingKey) return false
     const stillBuildable =
       missingRequiredSlots(ws.values).length === 0 && unconfirmedOptionalSlots(ws.confirmed, ws.values).length === 0
@@ -1878,7 +1907,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
       // answer came from a different card further up) would sit in the
       // conversation looking live under a summary that has moved on.
       ...prev.map(m => (isOpenEdit(m) ? { ...m, slotCardResolved: true } : m)),
-      { role: 'user', content: said },
+      { role: 'user', content: said, ...(forCoach ? { forCoach } : {}) },
     ])
     commitWorkingState(ws)
     setJustEdited(editingKey)
@@ -1918,6 +1947,24 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
     }
     if (settleEdit(ws, label)) return
     void sendMessage(label, ws)
+  }
+
+  /** The health screen's Next: its answers together, one turn. */
+  const handleResolveHealth = (a: HealthScreenAnswer) => {
+    const ws = makeWorkingState()
+    if (!applySlot(ws, 'healthSymptoms', a.symptoms, values, false) || !applySlot(ws, 'currentTraining', a.training, values, false)) return
+    const known = parseSportsSlot(values.otherSports) ?? []
+    const rest = known.slice(1)
+    if (a.sport || a.sportCleared) {
+      const sports = a.sport ? mergeSports(rest, [a.sport]) : rest
+      applySlot(ws, 'otherSports', sports.length > 0 ? formatSportsSlot(sports) : '', values, false)
+    }
+    ws.resolveCards.add('healthSymptoms')
+    const said = [displaySlotValue(getSlotDef('healthSymptoms')!, ws.values), displaySlotValue(getSlotDef('currentTraining')!, ws.values), ...(a.sport ? [describeActivity(a.sport)] : [])].join(' · ')
+    // THE COACH IS TOLD IT WAS ANSWERED, NEVER WHAT HE TICKED.
+    const told = ["I've answered the health questions on the app's card.", `Training right now: ${displaySlotValue(getSlotDef('currentTraining')!, ws.values)}.`, ...(a.sport ? [`I also do ${describeActivity(a.sport)}.`] : [])].join(' ')
+    if (settleEdit(ws, said, told)) return
+    void sendMessage(said, ws, told)
   }
 
   const handleResolveMulti = (key: SlotKey, companion?: { key: SlotKey; value: string }) => {
@@ -2450,7 +2497,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
               not drawn; nothing in them is lost (the review shows every
               answer, and every one can be changed there). */}
           {prevUserIdx >= 0 && (
-            <div className="ob-message-in ob-user-bubble ml-auto w-fit max-w-[78%]" data-onboarding-previous>
+            <div className="ob-message-in ob-user-bubble ml-auto w-fit max-w-[78%]" data-onboarding-previous data-tester-private={messages[prevUserIdx].forCoach ? '' : undefined}>
               {messages[prevUserIdx].content}
             </div>
           )}
@@ -2466,16 +2513,17 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
           {messages.map((msg, i) => i < turnStart || msg.isReceipt ? null : (
               <div key={i}>
                 {msg.role === 'user' ? (
-                  <div className="ob-message-in ob-user-bubble ml-auto w-fit max-w-[78%]">{msg.content}</div>
+                  <div className="ob-message-in ob-user-bubble ml-auto w-fit max-w-[78%]" data-tester-private={msg.forCoach ? '' : undefined}>{msg.content}</div>
                 ) : i === questionIdx ? (() => {
                   // THE QUESTION IS THE LAST SENTENCE THAT ASKS. A turn often
                   // opens with a sentence or two ("Nice — four days works.")
                   // before it; those read as the lead-in, small, and only the
                   // question itself is set large.
-                  const [lead, ask, after] = splitQuestion(msg.content)
+                  // (The health screen's headline is the app's own title, whoever asked and however.)
+                  const [lead, ask, after] = isHealthScreenSlot(cardOnScreen) ? ['', getSlotDef('healthSymptoms')!.question, ''] : splitQuestion(msg.content)
                   // WHY I'M ASKING, and the line between the halves (his "build it", 22 Nov 2026): only on the question
                   // on screen, so the transcript above stays a conversation.
-                  const askedKey = (msg.slotCard ?? msg.asksSlot) as SlotKey | undefined
+                  const askedKey = (isHealthScreenSlot(cardOnScreen) ? 'healthSymptoms' : msg.slotCard ?? msg.asksSlot) as SlotKey | undefined
                   const why = askedKey ? whyFor(askedKey, values, confirmed) : null
                   const firstFood = !!askedKey && FOOD_SLOTS.includes(askedKey) && !FOOD_SLOTS.some(k => confirmed.has(k))
                   // ONE CONTAINER for both halves: the card under it belongs to
@@ -2510,7 +2558,10 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
                     onResolve={handleResolveNumeric}
                   />
                 )}
-                {msg.slotCard && !msg.slotCardSuperseded && cardDrawn(i) && (
+                {isHealthScreenSlot(msg.slotCard) && !msg.slotCardSuperseded && !msg.slotCardResolved && cardDrawn(i) && (
+                  <HealthScreenCard symptoms={values.healthSymptoms ?? []} training={values.currentTraining ?? null} sport={(parseSportsSlot(values.otherSports) ?? [])[0] ?? null} busy={busy} typedSign={!!msg.gpMessage} onDone={handleResolveHealth} />
+                )}
+                {msg.slotCard && !isHealthScreenSlot(msg.slotCard) && !msg.slotCardSuperseded && cardDrawn(i) && (
                   <SlotChipsCard
                     slotKey={msg.slotCard}
                     values={values}
@@ -2588,6 +2639,8 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
                     onClick={() => handleEditSlot(def.key)}
                     disabled={busy}
                     data-review-row={def.key}
+                    data-tester-private={CARD_ONLY_SLOTS.includes(def.key) ? '' : undefined}
+                    data-no-log={CARD_ONLY_SLOTS.includes(def.key) ? '' : undefined}
                     className={`flex w-full items-center gap-1 text-left min-h-[44px] rounded px-1 -mx-1 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60 ${justEdited === def.key ? 'bg-muted' : ''}`}
                     aria-label={`Change ${def.shortLabel}`}
                   >

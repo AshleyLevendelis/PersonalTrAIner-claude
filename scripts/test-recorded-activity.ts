@@ -14,6 +14,7 @@ const store = new Map<string, string>()
 }
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true }) // the queue keeps the log on the phone; no network here
 
+import { noteGpHold } from '../src/lib/gp-hold-now'
 import { setSupabaseClient } from '../src/lib/supabase'
 import { cardioKindsFor, customCardioName, tracksSteps } from '../src/lib/cardio-kinds'
 import { activityFiguresLine, clockText, estimateActiveKcal, recordingFigures } from '../src/lib/activity-figures'
@@ -64,13 +65,14 @@ async function main() {
 
   console.log('\n3. Start, End, Keep going, Throw away')
   const t0 = new Date('2026-11-25T08:00:00Z')
-  const r = await startRecording('Run', t0)
+  noteGpHold({ id: 'p1', health_symptoms: null }) // not waiting for a GP (gp-hold-now.ts: nothing noted is held)
+  const r = await startRecording('Run', t0, 'p1')
   check('Start keeps the recording on the phone', currentRecording()?.activity === 'Run' && currentRecording()?.startedAt === t0.toISOString() && !!store.get('fitplan_activity_recording'))
-  const again = await startRecording('Walk', new Date('2026-11-25T08:05:00Z'))
+  const again = await startRecording('Walk', new Date('2026-11-25T08:05:00Z'), 'p1')
   check('a second Start never restarts a running recording', again.startedAt === r.startedAt && again.activity === 'Run')
   endRecording(new Date('2026-11-25T08:30:00Z'))
   check('End fixes the window', currentRecording()?.endedAt === '2026-11-25T08:30:00.000Z')
-  resumeRecording()
+  resumeRecording('p1')
   check('Keep going takes End back, from the same start', currentRecording()?.endedAt === undefined && currentRecording()?.startedAt === t0.toISOString())
   check('six hours is "forgotten", half an hour is not', looksForgotten({ activity: 'Walk', startedAt: t0.toISOString(), endedAt: '2026-11-25T15:00:00Z' }) && !looksForgotten({ activity: 'Walk', startedAt: t0.toISOString(), endedAt: '2026-11-25T08:30:00Z' }))
   discardRecording()
@@ -89,7 +91,7 @@ async function main() {
     heartRateSamples: async (s: Date) => Array.from({ length: 20 }, (_, i) => ({ bpm: 120 + i, at: new Date(s.getTime() + i * 60000).toISOString() })),
   }
   ;(globalThis as { __healthAdapterForTest?: unknown }).__healthAdapterForTest = phone
-  await startRecording('Walk', new Date('2026-11-25T08:00:00Z'))
+  await startRecording('Walk', new Date('2026-11-25T08:00:00Z'), 'p1')
   check('the first Start asks the phone once', store.get('fitplan_activity_access_asked') === '1')
   const ended = endRecording(new Date('2026-11-25T08:48:00Z'))!
   const g = await gatherFigures(ended, body)
@@ -167,7 +169,7 @@ async function main() {
 
     // An Assault Bike, on a phone that holds 5,012 steps and 3.84 km for that hour.
     discardRecording()
-    await startRecording('Assault Bike', new Date('2026-11-25T09:00:00Z'))
+    await startRecording('Assault Bike', new Date('2026-11-25T09:00:00Z'), 'p1')
     const bikeEnd = endRecording(new Date('2026-11-25T09:20:00Z'))!
     const before = windows.length
     const gb = await gatherFigures(bikeEnd, body)
@@ -224,7 +226,7 @@ async function main() {
     discardRecording()
     calls.length = 0
     phone.stepsBetween = async () => 0 // the watch has not synced: the phone's store holds nothing for the walk yet
-    const walk = await startRecording('Walk', new Date('2026-11-25T11:00:00Z'))
+    const walk = await startRecording('Walk', new Date('2026-11-25T11:00:00Z'), 'p1')
     await new Promise(r => setTimeout(r, 0))
     check('Start on foot starts the phone\'s step counter', calls.includes('start'), calls)
     stepsSend(250); stepsSend(312)
@@ -331,7 +333,7 @@ async function main() {
     check('logging keeps the counted steps, and clears the count', walkView?.steps === 562 && !store.get('fitplan_live_steps'), walkView)
 
     calls.length = 0
-    await startRecording('Assault Bike', new Date('2026-11-25T12:00:00Z'))
+    await startRecording('Assault Bike', new Date('2026-11-25T12:00:00Z'), 'p1')
     await new Promise(r => setTimeout(r, 0))
     stepsSend(900)
     const bikeEnd2 = endRecording(new Date('2026-11-25T12:10:00Z'))!

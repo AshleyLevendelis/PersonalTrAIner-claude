@@ -33,6 +33,7 @@ import { requestDayDelete, ADDED_SESSION_PREFIX } from '@/lib/day-delete-request
 import { Trophy, UtensilsCrossed, Activity, ChevronDown, Flame, Drumstick, Droplet, Footprints, CalendarDays, CalendarCheck, Check, Play, MoreHorizontal, Trash2 } from 'lucide-react'
 import type { UserProfile, MacroTargets, WorkoutDay, MesocycleWeek } from '@/lib/types'
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
+import { noteGpHold } from '@/lib/gp-hold-now'
 import { useOwnInstead } from '@/hooks/useOwnInstead'
 import { requestOwnWorkout } from '@/lib/open-request'
 import { HomeWeekStrip, HomeWeekBoundaryNote, sessionOrdinal } from '@/components/HomeWeekStrip'
@@ -541,6 +542,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   }, [profile.id, activeSession.date])
 
 
+  noteGpHold(profile)
   const instead = useOwnInstead(profile.id, activeSession.date, week.days.find(d => d.date === activeSession.date && d.state === 'swapped')?.swappedForActivity)
 
   if (!loading && loadError && !data) {

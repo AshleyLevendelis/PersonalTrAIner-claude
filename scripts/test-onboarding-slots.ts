@@ -69,6 +69,8 @@ const fullValues = (): OnboardingSlotValues => ({
   equipment: 'home_gym',
   trainingStyle: 'hybrid',
   injuries: ['knees'],
+  healthSymptoms: ['none'],
+  currentTraining: 'three_plus',
   dietaryPreferences: ['vegetarian'],
   mealsPerDay: 3,
   includeSnacks: false,
@@ -543,7 +545,7 @@ const barbell: OnboardingSlotValues = { ...initialSlotValues(), equipment: 'full
 console.log(`  → questions that can block a plan: ${blockingFor(fresh)} fresh, ${blockingFor(barbell)} for a barbell lifter (was 22 / 23)`)
 // MOVED 11 Nov 2026, 17 -> 18 and 18 -> 19: his ruling "My usual meals first" adds ONE asked question, "What do you
 // usually eat?" (optional, skippable). The bar is still a ceiling on setup's length: a second new question fails it.
-check('fresh blocking count is 19 or fewer (was 22; 17 until "what do you usually eat" was added by his ruling; 18 until "any training you enjoy?", his 15 Dec 2026 ruling)', blockingFor(fresh) <= 19, `got ${blockingFor(fresh)}`)
+check('fresh blocking count is 21 or fewer (was 22; 17 until "what do you usually eat" was added by his ruling; 18 until "any training you enjoy?", his 15 Dec 2026 ruling; 19 until the health screen\'s two, 25 Dec 2026)', blockingFor(fresh) <= 21, `got ${blockingFor(fresh)}`)
 check('...and the one that was added is the usual-meals question, asked and never required', ONBOARDING_SLOTS.some(sd => sd.key === 'usualFoods' && sd.required === false && sd.control === 'text') && !NEVER_BLOCKING_SLOTS.includes('usualFoods'))
 // The progress bar's denominator is defined independently in the component
 // as "applicable AND not never-blocking". It MUST equal the blocking count
@@ -554,7 +556,7 @@ const barDenominator = (v: OnboardingSlotValues) =>
 for (const [label, v] of [['fresh', fresh], ['barbell', barbell]] as [string, OnboardingSlotValues][]) {
   check(`${label}: bar denominator matches what can actually block`, barDenominator(v) === blockingFor(v), `${barDenominator(v)} vs ${blockingFor(v)}`)
 }
-check('barbell blocking count is 20 or fewer (was 23; 18 until the usual-meals question; 19 until "any training you enjoy?", 15 Dec 2026)', blockingFor(barbell) <= 20, `got ${blockingFor(barbell)}`)
+check('barbell blocking count is 21 or fewer (was 23; 18 until the usual-meals question; 19 until "any training you enjoy?", 15 Dec 2026; 20 until the health screen, 25 Dec 2026)', blockingFor(barbell) <= 21, `got ${blockingFor(barbell)}`)
 
 console.log('\n16. detectAllergenTags — deterministic safety backstop, model-independent')
 // A live onboarding transcript disclosed a "severe peanut allergy" and got a

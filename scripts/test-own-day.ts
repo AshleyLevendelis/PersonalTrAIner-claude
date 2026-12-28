@@ -26,6 +26,7 @@ async function main() {
   type Day = import('../src/lib/types').WorkoutDay
 
   const P = 'p1', TODAY = '2026-09-16', NOW = '2026-09-16T18:00:00.000Z'
+  ;(await import('../src/lib/gp-hold-now')).noteGpHold({ id: P, health_symptoms: null }) // not waiting for a GP
   const row = (n: number, over: Partial<Log> = {}): Log => ({ id: `s${n}-${over.exercise_id ?? 'press'}`, profile_id: P, date: TODAY, day: 'Wednesday', exercise_id: 'press', exercise_name: 'Dumbbell Bench Press', set_number: n, weight_kg: 20, reps_completed: 8, is_warmup: false, completed_at: NOW, ...over }) as unknown as Log
   const hotel = (over: Partial<Own> = {}, done: number[] = [51]): Own => ({
     id: 'w1', date: TODAY, name: 'Hotel workout', mode: 'live', startedAtIso: NOW, finishedAtIso: null,

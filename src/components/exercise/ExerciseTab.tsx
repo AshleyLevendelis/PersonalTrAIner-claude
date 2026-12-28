@@ -1,3 +1,5 @@
+import { GpHoldCard } from '@/components/GpHold'
+import { onEasyWalks } from '@/lib/gp-hold'
 import { FailedCardioNotice } from '@/components/exercise/FailedCardioNotice'
 import { forWeek } from '@/lib/edit-week'
 import { banLoses } from '@/lib/screen-ban'
@@ -118,6 +120,8 @@ interface ExerciseTabProps {
   onReforecastUndo?: () => Promise<{ ok: boolean; text: string }>
   /** Smarter blocks (smart-blocks-controller.ts): the one offer, if any; the same controller the coach is given. */
   smartBlocks?: import('@/lib/smart-blocks-controller').SmartBlockController | null
+  /** Walks he was given while waiting for a GP are still ahead (gp-walks.ts). */
+  gpWalksAhead?: boolean
   /** The readiness check-in (readiness-controller.ts): the same controller the coach is given. */
   readiness?: import('@/lib/readiness-controller').ReadinessController | null
 }
@@ -158,6 +162,7 @@ export function ExerciseTab({
   reforecastLine = null,
   onReforecastUndo,
   smartBlocks = null,
+  gpWalksAhead = false,
   readiness = null,
 }: ExerciseTabProps) {
   const { route } = useAppRoute()
@@ -489,6 +494,7 @@ export function ExerciseTab({
       <TodayPanel
         // WHAT THE APP HAS TO SAY SITS UNDER THE PAGE'S TITLE (22 Dec 2026): above it, "You've missed 2 sessions" was an
         // unlabelled card before the screen had said what it was.
+        gpCard={profile ? <GpHoldCard profile={profile} profileId={profileId} walksAhead={gpWalksAhead} /> : null}
         notices={(
           <>
           {/* A cardio log that failed to sync used to be invisible and
@@ -512,17 +518,17 @@ export function ExerciseTab({
             </Suspense>
           )}
           {/* SMARTER BLOCKS (his 15 Dec 2026 "Offer, one tap"): what the app saw and the one change, never applied unasked. */}
-          {smartBlocks && (
+          {smartBlocks && !(profile && onEasyWalks(profile)) && (
             <Suspense fallback={null}>
               <SmartBlockOffer smartBlocks={smartBlocks} mesocycle={mesocycle} />
             </Suspense>
           )}
-          {reforecastLine && onReforecastUndo && (
+          {reforecastLine && onReforecastUndo && !(profile && onEasyWalks(profile)) && (
             <Suspense fallback={null}>
               <ReforecastLine line={reforecastLine} onUndo={onReforecastUndo} />
             </Suspense>
           )}
-          {planUpdate && (planUpdate.outdated || planUpdate.canUndo()) && (
+          {planUpdate && !(profile && onEasyWalks(profile)) && (planUpdate.outdated || planUpdate.canUndo()) && (
             <Suspense fallback={null}>
               <PlanUpdateLine planUpdate={planUpdate} mesocycle={mesocycle} profileId={profileId} />
             </Suspense>

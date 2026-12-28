@@ -22,6 +22,7 @@ import { asksHowOrWhat } from '@/lib/cardio-days-advice'
 import { sportSessionsAWeek } from '@/lib/cardio-days'
 import { derivedStepsTargetFor } from '@/lib/steps-target'
 import { WATER_TARGET_MIN_ML, WATER_TARGET_MAX_ML } from '@/lib/water-units'
+import { waitsForGp } from './gp-hold'
 import { isPregnant } from '@/lib/health-conditions'
 
 type P = Partial<UserProfile>
@@ -167,6 +168,9 @@ const quick = (chips: string[]) => chips.length > 0 ? `\n[QUICK_REPLIES: ${chips
  */
 export function refusalTurn(o: { kind: string; args?: Record<string, unknown> | null; said: string; answer?: string | null; refusal: string; profile: P }): string {
   if (!asksHowOrWhat(o.said)) return o.refusal
+  // WAITING FOR A GP (gp-hold.ts): the app's own recommendation of sessions, days, styles and cardio is not said to him. The
+  // server's reply door cannot take it out, since this turn is written on the phone.
+  if (waitsForGp(o.profile) && !['meals', 'shopping'].includes(COACH_ACTIONS[o.kind]?.family ?? '')) return o.refusal
   const entry = decideEntryFor(o.kind)
   if (entry && 'builderAnswers' in entry) return o.refusal
   const decide = entry && 'decide' in entry ? entry.decide(o.profile, o.args ?? {}, o.said) : null

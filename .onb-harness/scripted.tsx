@@ -76,8 +76,12 @@ const state = new URLSearchParams(location.search).get('state') ?? 'fresh'
 // which is the door a refreshed or resumed conversation really comes through.
 if (state !== 'keep') localStorage.removeItem('fitplan_onboarding_draft')
 
+const healthAnswered = (values: Record<string, unknown>, confirmedSlots: string[]) => (new URLSearchParams(location.search).get('state') === 'health' || !confirmedSlots.includes('injuries')
+  ? { values, confirmedSlots }
+  : { values: { healthSymptoms: ['none'], currentTraining: 'three_plus', ...values }, confirmedSlots: [...confirmedSlots, 'healthSymptoms', 'currentTraining'] })
 const draft = (messages: unknown[], values: Record<string, unknown>, confirmedSlots: string[]) => ({
-  version: 1, values, confirmedSlots, messages, pendingContextFacts: [], pendingGoals: [],
+  // A setup past the injuries card has answered the health screen after it (27 Dec 2026), unless the state is about it.
+  version: 1, ...healthAnswered(values, confirmedSlots), messages, pendingContextFacts: [], pendingGoals: [],
 })
 const seed = (d: unknown) => localStorage.setItem('fitplan_onboarding_draft', JSON.stringify(d))
 
@@ -203,6 +207,21 @@ if (state === 'meals-card') {
       { role: 'assistant', content: 'How many meals a day works for you?', slotCard: 'mealsPerDay' },
     ],
     b as typeof SAM_SO_FAR,
+    Object.keys(b),
+  ))
+}
+
+if (state === 'health') {
+  // THE HEALTH SCREEN (his ruling 25 Dec 2026): injuries just answered; the coach asks the next thing in its own words.
+  const { trainingDays: _a, sessionDuration: _b, trainingStyle: _c, conditioningPreference: _d, kitTicks: _e, ...before } = SAM_SO_FAR
+  void _a; void _b; void _c; void _d; void _e
+  const b = { ...before, equipment: 'full_gym', injuries: [] }
+  seed(draft(
+    [
+      { role: 'user', content: 'Nothing bothers me' },
+      { role: 'assistant', content: 'Noted. Do you ever get chest pain when you exercise?', slotCard: 'healthSymptoms' },
+    ],
+    b,
     Object.keys(b),
   ))
 }

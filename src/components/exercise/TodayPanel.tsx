@@ -1,3 +1,5 @@
+import { gpHoldSay, onEasyWalks, waitsForGp } from '@/lib/gp-hold'
+import { noteGpHold } from '@/lib/gp-hold-now'
 import { classDayLiftLine } from '@/lib/hard-days'
 import { forWeek } from '@/lib/edit-week'
 import { latePregnancyHold } from '@/lib/late-pregnancy-hold'
@@ -179,6 +181,7 @@ const PLAN_NOT_SAVED_LINE = "It was built, but it couldn't be saved, so this scr
 export function TodayPanel({
   readiness = null,
   notices = null,
+  gpCard = null,
   plan,
   mesocycle,
   exclusions,
@@ -238,6 +241,8 @@ export function TodayPanel({
   onInjury?: (answer: Extract<ReasonAnswer, { type: 'injury' }>) => Promise<string | null>
   /** What the app has to say about the plan (an offer, a change that landed, a log that did not send), under the title. */
   notices?: React.ReactNode
+  /** The GP message, before anything the week says about itself (the third review, 27 Dec 2026). */
+  gpCard?: React.ReactNode
   /** The readiness check-in (readiness-controller.ts; his 15 Dec 2026 "When signs look off"): App's one controller. */
   readiness?: import('@/lib/readiness-controller').ReadinessController | null
   /** "I haven't got the kit" — rebuild this week around a different tier. Same owner, same reason. */
@@ -466,7 +471,8 @@ export function TodayPanel({
     // (H21) — the finisher, anything unplanned, and anything still waiting on
     // this phone. It never rejects, so a dead connection cannot stop the card.
     const cardio = (await readCardioLogsForDate(profileId!, today)).rows.map(cardioLine)
-    const card = { summary, prs, progressions, cardio }
+    // (Nothing about a next time while he is on easy walks: gp-hold.ts.)
+    const card = { summary, prs, progressions: profile && onEasyWalks(profile) ? [] : progressions, cardio }
     setSummaryData(card)
     if (profileId) saveSessionSummary(profileId, today, card)
     setSummaryOpen(true)
@@ -534,6 +540,7 @@ export function TodayPanel({
     && !(plainCell && (plainCell.state === 'done' || plainCell.state === 'rest_chosen' || !!plainCell.swappedForActivity || !!plainCell.markedMissed))
   // EACH DATE IN ITS OWN PLAN WEEK (device test, 29 Nov 2026, B2): on a Sunday the next session is next week's.
   const planOn = (date: string) => planDaysForDate(date, today, liveWeekPlan, mesocycle, planCreatedAt).days
+  // (On easy walks there is none to find: every day ahead in the plan is a walk; gp-walks.ts.)
   const tourPractice = !borrowedDayName && !!tourStage && TOUR_PRACTICE_STOPS.has(tourStage) && !plainHasSets
     ? nextTrainingDay(today, planOn)
     : null
@@ -573,10 +580,11 @@ export function TodayPanel({
   // "1/18 planned sets". Its counts and volume are read again from the sets as they stand; only once the day's sets
   // are known, so a card opened before they load shows what was saved and never a zero.
   const shownSummary = useMemo(() => {
+    if (profile && onEasyWalks(profile) && summaryData?.progressions.length) return { ...summaryData, progressions: [] }
     if (!summaryData || !workout || !setsKnown) return summaryData
     const { planned, prep } = summaryRowsOf(workout)
     return { ...summaryData, summary: summaryAsItStands(summaryData.summary, logs, planned, prep) }
-  }, [summaryData, workout, logs, setsKnown])
+  }, [summaryData, workout, logs, setsKnown, profile])
   // COMPUTED HERE, NEVER STORED (the tightness answer, see handleTightness). The
   // plan's warm-up is untouched; these exist for as long as today's answer does.
   // Injuries still veto a drill, and a drill the warm-up ALREADY holds is never
@@ -623,6 +631,9 @@ export function TodayPanel({
   const pausedToday = todayCell?.state === 'paused'
   const [resumeBusy, setResumeBusy] = useState(false)
   const [resumeError, setResumeError] = useState<string | null>(null)
+  /** Start, and why it did not when it may not (gp-hold.ts): never a button that does nothing and says nothing. */
+  const [startRefused, setStartRefused] = useState<string | null>(null)
+  const start = () => setStartRefused(startSession())
   const notThisSession = !!swappedToday || !!setAsideToday || pausedToday
 
   // MOVED, the third thing that can have happened to today. Same source as the
@@ -948,9 +959,9 @@ export function TodayPanel({
     return plan.ok ? plan : { ok: false, refusal: sayDayIn(plan.refusal, ref) ?? plan.refusal }
   }
   const kindConfirm = async (offer: SessionKindOffer): Promise<string | null> => {
-    if (!mesocycle) return 'No plan to edit.'
+    if (!mesocycle || !profile) return 'No plan to edit.'
     const { confirmSessionKindToday } = await import('@/lib/session-kind')
-    const done = confirmSessionKindToday(mesocycle, offer)
+    const done = confirmSessionKindToday(mesocycle, offer, profile)
     if (!done.ok) return done.refusal
     // Saved in the plan week the day is in, which for a later day can be next week's.
     return applySessionEdit({ mesocycle: done.mesocycle, changed: true }, 'today', undefined, undefined, offer.weekNumber)
@@ -1741,16 +1752,19 @@ export function TodayPanel({
       {status === 'idle' && (
         // A swapped day keeps the way in and loses the pretence: "Start" on a
         // session she has already replaced is the app telling her it did not hear.
+        <>
         <Button
           ref={heroStartRef}
           className={notThisSession ? 'mt-4 h-[52px] w-full text-[0.9375rem] font-semibold' : `mt-4 ${PRIMARY_CTA_CLASS}`}
           style={notThisSession ? undefined : PRIMARY_CTA_STYLE}
           variant={notThisSession ? 'outline' : 'default'}
-          onClick={startSession}
+          onClick={start}
           data-testid="hero-start"
         >
           {notThisSession ? 'Train it anyway' : 'Start session'}
         </Button>
+        {startRefused && <p role="alert" className="mt-2 text-[0.8125rem]" data-testid="start-refused">{startRefused}</p>}
+        </>
       )}
       {/* THE READINESS CHECK-IN (his 15 Dec 2026 "When signs look off", one tap since his 24 Dec "this big wall of
           questioning"): under Start, drawn only when the app sees signs, before today's session starts; the controller
@@ -1890,8 +1904,11 @@ export function TodayPanel({
   const [ownSeen, setOwnSeen] = useState(0)
   useEffect(() => { const a = subscribeOwnWorkouts(() => setOwnSeen(n => n + 1)); const b = subscribeOwnPlans(() => setOwnSeen(n => n + 1)); return () => { a(); b() } }, [])
   void ownSeen
-  const watchOwnPlans = isPhoneApp() && profileId ? ownPlans(profileId) : []
-  const watchOwn = ownMod && isPhoneApp() && profileId && !peekDay
+  // (Waiting for a GP, none of his own workouts go to the watch: the plan's walk does.)
+  noteGpHold(storedProfile ?? profile)
+  const ownHeld = !!profile && waitsForGp(profile)
+  const watchOwnPlans = isPhoneApp() && profileId && !ownHeld ? ownPlans(profileId) : []
+  const watchOwn = ownMod && isPhoneApp() && profileId && !peekDay && !ownHeld
     ? ownMod.watchOwnToday({ today, planShown: planOnWatchToday && !!workout && (workout.exercises.length > 0 || !!workout.plannedActivity) && !isMovedAway, workouts: loadOwnWorkouts(profileId), plans: watchOwnPlans })
     : null
   watchOwnInsteadRef.current = watchOwn?.mode === 'instead'
@@ -1980,6 +1997,7 @@ export function TodayPanel({
           <Button variant="outline" className="min-h-11" onClick={onOpenProgram} data-testid="plan-not-saved-program">See the plan<ChevronRight className="size-4" aria-hidden /></Button>
         )}
       </div>
+      {gpCard}
       {notices}
       </div>
     )
@@ -2013,6 +2031,7 @@ export function TodayPanel({
         coachNoteShownBelow={lineIsWeekNote}
         expanded={weekNotesOpen}
         onToggleExpanded={setWeekNotesOpen}
+        aboveNote={gpCard}
         hero={heroLeft}
         aboveHero={swappedToday ? ownNow : undefined}
         weekOpen={weekOpen}
@@ -2055,7 +2074,8 @@ export function TodayPanel({
         onLighter={lighterToday}
         onLighterPlan={lighterPlan}
         onRebuild={rebuildToday}
-        kindOptions={profile ? sessionKindsFor(profile) : []}
+        // Waiting for a GP: no other kind of session is offered (and the builder refuses one).
+        kindOptions={profile && !ownHeld ? sessionKindsFor(profile) : []}
         onKindPlan={kindPlan}
         onKindConfirm={kindConfirm}
         onRemoveAdded={(() => {
@@ -2263,7 +2283,7 @@ export function TodayPanel({
               <InsightBanner tone="warning" data-testid="peek-missed">
                 <div className="space-y-2">
                   <p className="text-sm font-semibold">{peekMissed.lead}</p>
-                  {peekMissed.runIt.kind === 'none' && <p className="text-[0.8125rem] text-muted-foreground" data-testid="peek-missed-no-day">{peekMissed.runIt.message}</p>}
+                  {peekMissed.runIt.kind === 'none' && peekMissed.runIt.message && <p className="text-[0.8125rem] text-muted-foreground" data-testid="peek-missed-no-day">{peekMissed.runIt.message}</p>}
                   <div className="flex flex-wrap gap-2">
                     {peekMissed.runIt.kind === 'move' && (() => {
                       const runIt = peekMissed.runIt
@@ -2393,14 +2413,15 @@ export function TodayPanel({
             </InsightBanner>
           )}
           {/* THE LIFT NUMBERS, ASKED AT THE FIRST SESSION (his ruling 14 Nov 2026, "Ask at the first session"). */}
-          <FirstSessionLiftsCard
+          {/* (Not while he is on easy walks: his numbers would build a training plan nobody may give him yet.) */}
+          {!(profile && onEasyWalks(profile)) && <FirstSessionLiftsCard
             profile={storedProfile ?? profile}
             profileId={profileId}
             today={today}
             week={currentMesoWeekObj}
             workingSetsToday={logs.filter(l => isPlanSet(l) && (l.drop_index ?? 0) === 0).length}
             onSave={onFirstSessionLifts}
-          />
+          />}
           {/* THE BLOCKS SHE LOGGED OFF THE TIMER, COUNTED AS TODAY'S WORKOUT in one tap (her ruling A,
               8 Oct 2026). Gone once it is counted: the swapped line below says so instead. */}
           <CircuitOffer
@@ -2655,7 +2676,8 @@ export function TodayPanel({
             </Suspense>
           )}
           <div ref={setListEl} data-today-exercises>
-          <ExerciseList
+          {/* WAITING FOR A GP: what he had done today stays as a record; no row he could tick is drawn (27 Dec 2026). */}
+          {ownHeld ? <HeldDone workout={workout!} logs={planLogs} /> : <ExerciseList
             onBuildUpDrawn={reportBuildUp}
             onLiftsOpen={setOpenLifts}
             workout={workout!}
@@ -2687,11 +2709,13 @@ export function TodayPanel({
               const restSeconds = parseRestSeconds(restStr)
               if (restSeconds > 0) startRest(label, restSeconds, targetSetNumber, next)
             }}
-          />
+          />}
           </div>
           {/* "Finish" for what ends the session; "Also today" for a session the
               plan set apart from it. FinishSection decides which is which. */}
-          <FinishSection cardio={workout!.recommendedCardio} mobilityFiller={workout!.mobilityFiller} coolDown={coolDownFor(workout, profile)} />
+          {/* Closed because he ticked a sign: nothing more is offered of it, a cool-down included, and the hold's own line says why. */}
+          {ownHeld ? <p className="px-1 text-[0.875rem]" data-testid="held-why">{gpHoldSay(profile)}</p>
+            : <FinishSection cardio={workout!.recommendedCardio} mobilityFiller={workout!.mobilityFiller} coolDown={coolDownFor(workout, profile)} />}
           <AdditionalWorkSection
             plannedExercises={workout!.exercises}
             plannedCardio={[workout!.recommendedCardio?.activity, workout!.mobilityFiller?.activity]}
@@ -2705,7 +2729,7 @@ export function TodayPanel({
               exercise" only where an edit can be saved (the gate onRemove and
               onMove use). */}
           <div className="flex flex-col items-center gap-0.5 pt-2" data-testid="session-foot-actions">
-            {profileId && mesocycle && (
+            {profileId && mesocycle && !ownHeld && (
               <button
                 type="button"
                 data-testid="add-exercise"
@@ -2757,6 +2781,7 @@ export function TodayPanel({
           exclusions={exclusions}
           onDayChanged={() => { refreshWeeks(); onLogsUpdated?.() }}
           swappedFor={swappedToday}
+          heldDone={ownHeld && !peekDay && !!workout && workout.exercises.length > 0}
         />
       )}
 
@@ -2784,7 +2809,7 @@ export function TodayPanel({
             className={notThisSession ? 'h-[52px] w-full text-[0.9375rem] font-semibold' : PRIMARY_CTA_CLASS}
             style={notThisSession ? undefined : PRIMARY_CTA_STYLE}
             variant={notThisSession ? 'outline' : 'default'}
-            onClick={startSession}
+            onClick={start}
           >
             {notThisSession ? 'Train it anyway' : 'Start session'}
           </Button>
@@ -3113,6 +3138,20 @@ function ExerciseList({
   )
 }
 
+
+/** Today's lifts he had logged before he ticked a sign: what was done, in words, with nothing to press. */
+function HeldDone({ workout, logs }: { workout: WorkoutDay; logs: readonly { exercise_name: string; is_warmup?: boolean | null }[] }) {
+  const done = workout.exercises.map(e => ({ name: e.name, sets: logs.filter(l => l.exercise_name === e.name && !l.is_warmup).length })).filter(e => e.sets > 0)
+  return (
+    <ul className="flex flex-col" data-testid="held-done">
+      {done.map(e => (
+        <li key={e.name} className="flex min-h-11 items-center justify-between gap-3 text-[0.9375rem]" style={{ borderBottom: '1px solid var(--hairline)' }}>
+          <span className="min-w-0 truncate">{e.name}</span><span className="shrink-0 text-[0.8125rem] text-muted-foreground">{e.sets} {e.sets === 1 ? 'set' : 'sets'} done</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 /**
  * The bottom of the range, beside its twin. Needed by the progression engine

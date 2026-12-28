@@ -15,11 +15,13 @@
 // something may have changed, and the facts are worked out again only when what they are made of did. A turn that finds
 // nothing new, every ten minutes, asks only what was said and whether they wrote.
 // ---------------------------------------------------------------------------
+import { onEasyWalks } from './gp-hold'
 import { isOwnNumber } from './circuit-sets'
 import { supabase } from './supabase'
 import {
   decide, detailOf, sentMessages, usualTimes, localParts, addDays, weekdayOf, daysBetween, isAnswered, OTHERS_PER_WEEK,
   type DecideState, type Finding, type Sent, type Silent, type UsualResult, type TrainingAnswer, type ChatLike, type LedgerLike, type MomentDetail, type Message, withSessionDeleted, pausedSpans, inPause,
+  mayGoWhileHeld,
 } from './coach-decide'
 import { coachButtons, coachSays, coachParts } from './coach-says'
 import { afterFindings, beforeFindings, otherFindings, type PlanFacts, type DaysHeld } from './coach-findings'
@@ -405,7 +407,9 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
     facts3 = worked = { profileId, key: madeOf, refs, before, after, other }
   }
   const { after } = facts3
-  const findings = [...facts3.before, ...after, ...facts3.other]
+  // Waiting for a GP (gp-hold.ts): the facts sent ahead for the server hold nothing about a session, a lift or the plan either.
+  const gpHeld = onEasyWalks(input.profile)
+  const findings = [...facts3.before, ...after, ...facts3.other].filter(f => !gpHeld || mayGoWhileHeld(f))
 
   // ---- sent ahead, so the server can speak when the app is shut ----------------------
   const packet = buildPacket({ now: nowMs, today, usual, days: held9, findings, foodQuiet: input.foodQuiet })
@@ -426,7 +430,7 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
     activity: { lastUserMessageAt: lastUser ? Date.parse(lastUser) : null, lastTrainedAt },
     lastActivityDate, plannedPast, switches,
     paused: !!(profile.plan_paused_since ?? row?.plan_paused_since),
-    planEnded: today >= planEndsOn,
+    planEnded: today >= planEndsOn, gpHeld,
     openOffer: speak.openOffer, introDone: speak.introDone, noPhone: !base.phones, sessionDone: done,
     trainingTimeAsked: !!(switches.training_time || switches.training_time_asked_at),
     birthdayToday: speak.birthdayToday, redFlagCheckIn: speak.redFlagCheckIn, foodQuiet: input.foodQuiet,

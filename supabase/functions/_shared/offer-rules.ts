@@ -900,6 +900,32 @@ export function painGated(toolOrCard: string): boolean {
   return !!a && PAIN_FAMILIES.includes(a.family) && !(tool in PAIN_EXEMPT)
 }
 
+// ---------------------------------------------------------------------------
+// WAITING FOR A GP (gp-hold.ts, 27 Dec 2026): while it holds, no card may put or change training. Held here, in the one
+// checkpoint both the coach's server and the phone run, so a new training tool is held without a line of its own. What is
+// left out changes no training, records something true, or rebuilds through the one road, which gives walks.
+// ---------------------------------------------------------------------------
+export const GP_EXEMPT: Record<string, string> = {
+  propose_plan_pause: 'a pause adds nothing',
+  propose_injury_recovered: 'ends an ease-off; the plan it goes back to is walks',
+  propose_rest_day: 'a rest day adds nothing',
+  propose_missed_session: 'a record of a day gone by',
+  propose_session_move: 'moves a walk',
+  propose_schedule_change: 'the rebuild is walks on the new days',
+  propose_goal_change: 'the rebuild is walks; his targets follow the goal as before',
+  propose_session_length: 'a setting; the rebuild is walks',
+  propose_injury_as_lasting: 'a record on his profile; the rebuild is walks',
+  propose_kit_change: 'a record of what he owns; the rebuild is walks',
+  propose_concurrent_activity: 'a record of a sport he already does',
+  propose_profile_answer: 'an answer on his profile; the rebuild is walks',
+}
+/** Is this tool (or card name) held while he waits for a GP? */
+export function gpGated(toolOrCard: string): boolean {
+  const tool = COACH_ACTIONS[toolOrCard] ? toolOrCard : CARD_KIND_TOOL[toolOrCard]
+  const a = tool ? COACH_ACTIONS[tool] : undefined
+  return !!a && PAIN_FAMILIES.includes(a.family) && !(tool in GP_EXEMPT)
+}
+
 const PAIN_WORDS = /\b(?:hurts?|hurting|pain(?:s|ful)?|sore(?:ness)?|aches?|aching|achy|niggl\w*|twinges?|tweak(?:ed)?|strain(?:ed)?|sprain(?:ed)?|pulled|injur(?:y|ed|ies)|twinged|jarred|flared?\s+up)\b/i
 // "doesn't hurt any more", "no pain", "pain-free", "the ache has gone": not a report of pain.
 const NO_PAIN = /\b(?:doesn'?t|does\s+not|don'?t|didn'?t|no\s+longer|isn'?t|is\s+not|not|never|stopped)\s+(?:\w+\s+){0,2}(?:hurt\w*|sore|aching|ache|painful)\b|\bno\s+(?:more\s+)?(?:pain|ache|soreness)\b|\bpain[- ]free\b|\b(?:pain|ache|soreness|niggle)\s+(?:is|has|'s)\s+(?:gone|cleared|settled)\b/i
@@ -923,7 +949,7 @@ function redFlagSay(opts: { symptom?: boolean; pregnant?: boolean }): string {
 }
 
 export interface WordsProblem {
-  rule: WordsRule
+  rule: WordsRule | 'gp'
   /** For the coach's retry: what was wrong, in a clause. */
   why: string
   /** The app's own sentence, when the coach's retry is not used. */
@@ -942,7 +968,7 @@ export const CARD_KIND_TOOL: Record<string, string> = Object.fromEntries(
 /** `scope` is the tool's own scope argument: a change the coach made for ONE DAY ('today', the volume change's
  *  "I'm knackered today") is not a lasting change, so "only one occasion" cannot be a reason to refuse it (28 Nov
  *  2026: "make it lighter today" was refused by the rule meant for "make it lighter from now on"). */
-export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown; priorCoach?: string | null; recentUser?: readonly (string | null | undefined)[]; cookedForMe?: unknown; liftedToday?: boolean; today?: string | null; date?: unknown; symptom?: boolean; pregnant?: boolean }): WordsProblem | null {
+export function offerWordsProblem(tool: string, message: string | null | undefined, opts: { hedged: boolean; scope?: unknown; priorCoach?: string | null; recentUser?: readonly (string | null | undefined)[]; cookedForMe?: unknown; liftedToday?: boolean; today?: string | null; date?: unknown; symptom?: boolean; pregnant?: boolean; /** Waiting for a GP: the sentence to say (gp-hold.ts gpHoldSay), else null. */ gpHold?: string | null }): WordsProblem | null {
   // HIS DESCRIBED MEAL MARKED AS COOKED FOR HIM (the lead's review of e1874c2a): the flag makes it an estimate for one
   // day, off his own meals and off his list, so it needs the same "somebody else cooks it" in his words as the weekly
   // card. Without it, it is his meal and his amounts are asked for.
@@ -956,6 +982,8 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
     if (t === 'red_flag') return { rule: 'triaged', why: RED_FLAG_WHY, say: redFlagSay(opts) }
     if (t === 'untriaged') return { rule: 'triaged', why: TRIAGE_WHY, say: TRIAGE_ASK }
   }
+  // THEN THE GP HOLD (after pain, whose red flag says more): the caller passes the sentence, since this file imports nothing.
+  if (opts.gpHold && gpGated(tool)) return { rule: 'gp', why: opts.gpHold, say: opts.gpHold }
   const rule = OFFER_RULES[tool] ?? OFFER_RULES[CARD_KIND_TOOL[tool] ?? '']
   if (!rule || !('words' in rule)) return null
   for (const w of rule.words) {

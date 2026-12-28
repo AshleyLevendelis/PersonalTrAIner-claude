@@ -83,6 +83,8 @@ async function newPlan(label, weight) {
       await wait(1300); continue
     }
     const c = page.locator('[data-slot-card]').last()
+    // The health screen (27 Dec 2026) holds Next until its first two questions are answered.
+    for (const label of ['None of these', 'Once or twice a week']) { const b = page.locator('[data-slot-card="healthSymptoms"]').getByText(label, { exact: true }); if (await b.count()) await b.click({ timeout: 3000 }).catch(() => {}) }
     if (await c.count()) {
       const n = c.locator('[data-slot-next]')
       // A screen carrying a second question (the days with their session length, since 14 Nov 2026) holds Next until

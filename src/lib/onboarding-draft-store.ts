@@ -29,6 +29,10 @@ const DRAFT_KEY = 'fitplan_onboarding_draft'
 export interface DraftMessage {
   role: 'user' | 'assistant'
   content: string
+  /** What the setup coach is sent in place of this message: his health answers stay on his screen (gp-hold.ts). */
+  forCoach?: string
+  /** The app's own approved GP message (GpHold.tsx GpFirstMessage), drawn as that box. */
+  gpMessage?: boolean
   /** Present when this assistant turn rendered a chip card; value = slot key. */
   slotCard?: string
   /**

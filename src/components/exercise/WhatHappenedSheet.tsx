@@ -28,6 +28,7 @@ import { ensureSessionSynced, prescriptionUnit, writeHistoricalSession, type Set
 import { isPlausibleCardioDuration, saveCardioLog } from '@/lib/cardio-log-store'
 import { rpeToStore, type EffortKey } from '@/lib/cardio-effort'
 import { EffortBox } from './CardioSetRow'
+import { isHeldRecord } from '@/lib/gp-held-day'
 import { resolveMoveTarget, sessionForDate, type MoveTarget, type SessionMove } from '@/lib/session-move'
 import { getExerciseEntry, getExerciseId } from '@/lib/exercise-db'
 import { isExternallyLoaded } from '@/lib/load-prescription'
@@ -184,7 +185,7 @@ export function WhatHappenedSheet({
     canShorten: !!onShorten, canLighter: !!onLighter, canRebuild: !!onRebuild,
     // A later day only where this week's view holds its cell, so a rest or swap he declared on it is seen (fix 8).
     canKind: !!onKindPlan && !!onKindConfirm && kindOptions.length > 0 && (isToday || !!cell),
-    partlyLogged, activityOnly,
+    partlyLogged, activityOnly, walkDay: activityOnly && session?.plannedActivity?.activity === 'Walk', canMove: !isHeldRecord(session),
   }) : []), [target, cell, isDone, hasSession, movedAway, beforePlan, isPast, isToday, declared.missed, declared.rest, declared.swapped, onShorten, onLighter, onRebuild, onKindPlan, onKindConfirm, kindOptions.length, partlyLogged, activityOnly])
 
   // Every day this week the resolver would accept as a destination — the
@@ -439,7 +440,7 @@ export function WhatHappenedSheet({
           <div className="space-y-2" data-testid="what-happened-verbs">
             {isDone && <p className="text-sm text-muted-foreground">Nothing to explain — this session is logged.</p>}
             {!isDone && (!hasSession || beforePlan) && !movedAway && <p className="text-sm text-muted-foreground" data-testid="what-happened-nothing-planned">No session was planned for {when}.</p>}
-            {isToday && hasSession && !isDone && (
+            {isToday && hasSession && !isDone && !activityOnly && (
               <p className="text-xs text-muted-foreground">Did it? Tick the sets below — every one you log counts.</p>
             )}
             {verbs.includes('did_elsewhere') && (

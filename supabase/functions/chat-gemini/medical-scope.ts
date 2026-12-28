@@ -26,6 +26,7 @@
 import { SYMPTOM_WORDS } from "../_shared/symptom-words.ts";
 import { detectPlanClaim } from "../_shared/plan-claim.ts";
 import { PREGNANCY_URGENT_LINE } from "./pregnancy-eating.ts";
+import { GP_FIRST_MESSAGE } from "../_shared/gp-hold.ts";
 import { painTriage, RED_FLAG_SAY } from "../_shared/offer-rules.ts";
 import { pregnancyWarning, PREGNANCY_IMPACT, PREGNANCY_LYING, PREGNANCY_ABDOMINAL_STRAIN, type PregnancyReason } from "../_shared/pregnancy-rules.ts";
 
@@ -264,6 +265,8 @@ export type ScopeReason = 'diagnosis' | 'safe' | 'clearance' | 'condition-diet' 
 
 /** Why this sentence of the coach's is out of scope on this turn, or null. */
 export function outOfScope(sentence: string, turn: Turn): ScopeReason | null {
+  // The approved GP message, whole (gp-hold.ts): "until your GP has said you're fine to train" clears nobody.
+  if (GP_FIRST_MESSAGE.some(p => p.includes(sentence.trim()) && sentence.trim().length > 20)) return null
   const s = sentence.replace(/[’']/g, "'")
   if (!s.trim() || WARNING.test(s) || MARKER.test(s)) return null
   // A CHANGE CLAIMED WITH NOTHING SAVED, ON A SYMPTOM TURN (T1's live run, 6 Dec 2026: "We're putting today's workout on

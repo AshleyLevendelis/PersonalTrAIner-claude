@@ -1,3 +1,5 @@
+import { gpHoldSay, isGpHoldSay, isWalkName } from '@/lib/gp-hold'
+import { noteGpHold } from '@/lib/gp-hold-now'
 import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
 import { shortDate as shortDateLabel } from '@/lib/day-labels'
 import { Suspense, useEffect, useState } from 'react'
@@ -10,7 +12,7 @@ import { getExerciseId } from '@/lib/exercise-db'
 import type { EquipmentAccess, UserProfile } from '@/lib/types'
 import { type OwnWorkout, ownWorkoutsOn, subscribeOwnWorkouts, newOwnWorkout, ownWorkoutSummary, saveOwnWorkout, isOwnWorkoutNow, ownRestWorkoutId } from '@/lib/own-workout'
 import {
-  type OwnPlan, type PlansSync, ownPlans, subscribeOwnPlans, newOwnPlan, planSummary, setPlanOnDate, syncOwnPlans, workoutFromPlan,
+  type OwnPlan, type PlansSync, planIsWalking, ownPlans, subscribeOwnPlans, newOwnPlan, planSummary, setPlanOnDate, syncOwnPlans, workoutFromPlan,
   planStopsOn,
 } from '@/lib/own-workout-plans'
 import { onOwnWorkoutOpen, takeOwnWorkoutOpen } from '@/lib/own-workout-open'
@@ -42,7 +44,7 @@ const synced = new Map<string, Promise<PlansSync>>()
  * time always, heart rate and calories from his watch or strap, steps and distance when it is on foot. It is drawn
  * here, on the day, until he ends and logs it. It used to live on Tools as a separate thing.
  */
-export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSession, equipmentAccess, profile, exclusions, onDayChanged, swappedFor = null }: {
+export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSession, equipmentAccess, profile, exclusions, onDayChanged, swappedFor = null, heldDone = false }: {
   profileId: string | undefined
   date: string
   today: string
@@ -56,6 +58,8 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
   onDayChanged?: () => void
   /** What today was swapped for: a workout of his own of that name is at the top of Exercise, so it is not listed here. */
   swappedFor?: string | null
+  /** Today's session was closed because he ticked a sign (gp-hold.ts): no separate workout is offered beside it. */
+  heldDone?: boolean
 }) {
   const session = useActiveSession()
   const [done, setDone] = useState<OwnWorkout[]>([])
@@ -87,6 +91,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
   }, [profileId, date])
   const [planStop, setPlanStop] = useState<string | null>(null)
   if (!profileId) return null
+  noteGpHold(profile)
 
   const isToday = date === today
   const ahead = date > today
@@ -95,11 +100,22 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
   const atTop = (name: string) => isToday && !!swappedFor && name === swappedFor
   const onThisDay = plans.filter(p => p.onDates.includes(date) && !done.some(w => w.planId === p.id) && !atTop(p.name))
 
-  const begin = (w: OwnWorkout) => { saveOwnWorkout(profileId, w); setChoosing(false); setOpen(w) }
+  // WAITING FOR A GP (gp-hold.ts): from today on, an easy walk is what starts here, and it says why. A past day is a record.
+  const waiting = profile && date >= today ? gpHoldSay(profile) : null
+  // ONE DOOR INTO A LIVE WORKOUT: the store refuses to open one that may not start (own-workout.ts asHeld), and then nothing opens.
+  const begin = (w: OwnWorkout) => {
+    if (!saveOwnWorkout(profileId, w) && waiting) { setPlanStop(waiting); return }
+    setChoosing(false); setOpen(w)
+  }
   const startEmpty = () => begin(newOwnWorkout(date, isToday ? 'live' : 'after', nowIso()))
   // A SAVED WORKOUT STARTED: its sets numbered after the day's. Today the session's own logs say what is taken; a past
   // day is read first (a failed read numbers from the workout alone, and the log's write renumbers within itself).
   const startPlan = async (p: OwnPlan) => {
+    // THE DAY'S OWN STOPS ARE ASKED HERE, IN THE START ITSELF, today or a day ahead (27 Dec 2026: the planned row's Start came
+    // straight here and opened five sets of squats for somebody waiting for a GP). A past day is a record, never asked.
+    const stop = profile && date >= today ? planStopsOn(p, profile, exclusions ?? [], date) : null
+    setPlanStop(stop ? stopSays(p, stop) : null)
+    if (stop) return
     let takenPast = new Map<string, number[]>()
     if (!isToday) {
       try {
@@ -114,6 +130,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
       : takenPast.get(id) ?? []
     begin(workoutFromPlan(p, date, isToday ? 'live' : 'after', nowIso(), taken))
   }
+  const stopSays = (p: OwnPlan, stop: string) => isGpHoldSay(stop) ? stop : `${p.name} can't go on ${isToday ? 'today' : 'that day'}: ${stop}`
   // A DAY IT STOOD IN FOR GETS ITS PLAN SESSION BACK (the lead's review, 18 Dec 2026, M9): a weekly workout put on
   // "instead of" the plan's sessions swapped each of its days under its own name; taking a day off, or deleting it,
   // puts those days back (only a swap that names it: one made some other way is not its to undo). Days gone by stay.
@@ -135,12 +152,11 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
   const takeOff = (p: OwnPlan) => { setPlanOnDate(profileId!, p.id, date, false, nowIso()); releaseSwaps(p, [date]) }
   const reopen = (w: OwnWorkout) => setOpen(w.date !== today && w.mode === 'live' ? { ...w, mode: 'after' } : w)
   const pick = (p: OwnPlan) => {
-    // THE DAY'S OWN STOPS, ASKED AGAIN (SHOULD D): today or a day ahead, never a past day (that is logging what he did).
-    const stop = profile && date >= today ? planStopsOn(p, profile, exclusions ?? [], date) : null
-    setPlanStop(stop ? `${p.name} can't go on ${isToday ? 'today' : 'that day'}: ${stop}` : null)
-    if (stop) return
-    if (ahead) { setPlanOnDate(profileId, p.id, date, true, nowIso()); setChoosing(false); return }
-    void startPlan(p)
+    if (!ahead) { void startPlan(p); return }
+    // PUT ON A DAY AHEAD: the same stops, on that day.
+    const stop = profile ? planStopsOn(p, profile, exclusions ?? [], date) : null
+    setPlanStop(stop ? stopSays(p, stop) : null)
+    if (!stop) { setPlanOnDate(profileId, p.id, date, true, nowIso()); setChoosing(false) }
   }
 
   const cardioName = cardioPick === 'other' ? customCardioName(cardioTyped) : cardioPick
@@ -149,7 +165,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
     setChoosing(false); setCardioPick(null); setCardioTyped('')
     // The recorder is its own download, fetched on this press (recording-store.ts holds only whether one is open).
     const name = cardioName
-    void import('@/lib/activity-recording').then(m => m.startRecording(name))
+    void import('@/lib/activity-recording').then(m => m.startRecording(name, new Date(), profileId))
   }
 
   const startLabel = ahead ? 'Plan a workout' : !isToday ? 'Log a workout you did' : planHasSession ? 'Start a separate workout' : 'Start a workout'
@@ -176,13 +192,14 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
 
       {/* HIS SAVED WORKOUTS PUT ON THIS DAY: Start today, Log it on a past day, take it off a day ahead. */}
       {onThisDay.map(p => (
-        <div key={p.id} className="flex min-h-[60px] items-center gap-3 rounded-2xl bg-card px-4 py-3" data-testid="own-day-planned" data-name={p.name}>
+        <div key={p.id} className={`flex min-h-[60px] items-center gap-3 rounded-2xl bg-card px-4 py-3 ${waiting && !planIsWalking(p) ? 'opacity-50' : ''}`} data-testid="own-day-planned" data-name={p.name}>
           <span className="min-w-0 flex-1">
             <span className="block text-[0.65625rem] font-semibold uppercase tracking-[.18em] text-[color:var(--role-ai-text)]">Planned · your workout</span>
             <span className="mt-0.5 block truncate text-[1rem] font-semibold">{p.name}</span>
-            <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-planned-summary">{circuitCardLine(p) ?? planSummary(p)}</span>
+            {/* Waiting for a GP: greyed, with no Start. The message above it, or the chooser's line, says why, once. */}
+            <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-planned-summary">{waiting && !planIsWalking(p) ? null : circuitCardLine(p) ?? planSummary(p)}</span>
           </span>
-          {ahead ? (
+          {waiting && !ahead && !planIsWalking(p) ? null : ahead ? (
             <button type="button" data-testid="own-day-unplan" onClick={() => takeOff(p)} className="min-h-11 shrink-0 px-2 text-[0.8125rem] text-muted-foreground">Take off</button>
           ) : (
             <button type="button" data-testid="own-day-planned-start" onClick={() => void startPlan(p)}
@@ -192,19 +209,22 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
         </div>
       ))}
 
-      {choosing ? (
+      {planStop && !(choosing && waiting === planStop) && <p role="alert" className="px-1 text-[0.8125rem] text-[color:var(--role-warn-text)]" data-testid="own-plan-stop">{planStop}</p>}
+
+      {heldDone && isToday ? null : choosing ? (
         <div className="rounded-2xl bg-[color:var(--surface-deep)] p-3" data-testid="own-chooser" data-tour={tourShows ? 'ownchooser' : undefined}
           // OPENED BY THE TOUR, IT IS A PICTURE (the lead's review, 5 Dec 2026): a tap or a key on it starts nothing.
           aria-disabled={tourShows || undefined} style={tourShows ? { pointerEvents: 'none' } : undefined}
           onClickCapture={tourShows ? e => { e.preventDefault(); e.stopPropagation() } : undefined}
           onKeyDownCapture={tourShows ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation() } } : undefined}>
+          {waiting && <p className="mb-3 text-[0.8125rem]" data-testid="own-gp-hold">{waiting}</p>}
           <p className="ds-label-compact mb-2">{ahead ? 'Put one of your workouts on this day' : 'Which workout?'}</p>
           {/* CARDIO FIRST: pick one, press Start. Today only (a recording is now), and never over one already open. */}
           {isToday && !recording && (
             <div className="mb-3" data-testid="own-choose-cardio">
               <p className="mb-1.5 text-[0.75rem] text-muted-foreground">Cardio · timed, with your heart rate, and your steps when it’s on foot</p>
               <div role="radiogroup" aria-label="Cardio workout" className="flex flex-wrap gap-1.5">
-                {[...cardioKindsFor(equipmentAccess), { label: 'Something else', activity: 'other' }].map(k => {
+                {[...cardioKindsFor(equipmentAccess), { label: 'Something else', activity: 'other' }].filter(k => !waiting || isWalkName(k.activity)).map(k => {
                   const on = cardioPick === k.activity
                   return (
                     <button key={k.activity} type="button" role="radio" aria-checked={on} data-cardio-kind={k.activity} onClick={() => setCardioPick(on ? null : k.activity)}
@@ -231,14 +251,14 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
           )}
           <div className="flex flex-col gap-1.5">
             {!ahead && (
-              <button type="button" data-testid="own-choose-empty" onClick={startEmpty} className="flex min-h-[52px] items-center gap-3 rounded-xl bg-card px-3.5 text-left">
+              <button type="button" data-testid="own-choose-empty" onClick={startEmpty} disabled={!!waiting} className="disabled:opacity-50 flex min-h-[52px] items-center gap-3 rounded-xl bg-card px-3.5 text-left">
                 <Plus className="size-4 shrink-0" aria-hidden />
                 <span className="flex-1"><span className="block text-[0.9375rem] font-semibold">Empty workout</span><span className="block text-[0.75rem] text-muted-foreground">Add exercises as you go</span></span>
               </button>
             )}
             {plans.map(p => (
               <div key={p.id} className="flex min-h-[52px] items-center gap-2 rounded-xl bg-card pl-3.5" data-testid="own-choose-plan" data-name={p.name}>
-                <button type="button" data-testid="own-choose-plan-go" onClick={() => pick(p)} className="flex min-h-[52px] flex-1 flex-col justify-center text-left">
+                <button type="button" data-testid="own-choose-plan-go" onClick={() => pick(p)} disabled={!!waiting && !planIsWalking(p)} className="disabled:opacity-50 flex min-h-[52px] flex-1 flex-col justify-center text-left">
                   <span className="text-[0.9375rem] font-semibold">{p.name}</span>
                   <span className="text-[0.75rem] text-muted-foreground">{circuitCardLine(p) ?? planSummary(p)}</span>
                 </button>
@@ -247,8 +267,8 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
                 </button>
               </div>
             ))}
-            <button type="button" data-testid="own-choose-build" onClick={() => setEditing({ plan: newOwnPlan(nowIso()), isNew: true })}
-              className="flex min-h-11 items-center gap-2 px-1 text-[0.875rem] font-semibold text-primary-text">
+            <button type="button" data-testid="own-choose-build" onClick={() => setEditing({ plan: newOwnPlan(nowIso()), isNew: true })} disabled={!!waiting}
+              className="disabled:opacity-50 flex min-h-11 items-center gap-2 px-1 text-[0.875rem] font-semibold text-primary-text">
               <Plus className="size-4" aria-hidden /> Build a new workout
             </button>
           </div>
@@ -320,14 +340,17 @@ export function OwnWorkoutNow({ profileId, today, weekNumber, planHasSession, eq
 }) {
   const session = useActiveSession()
   const instead = useOwnInstead(profileId, today, swappedFor)
+  noteGpHold(profile)
+  const held = !!profile && !!gpHoldSay(profile)
   const [now, setNow] = useState<OwnWorkout[]>([])
   const [open, setOpen] = useState<OwnWorkout | null>(null)
   useEffect(() => {
     if (!profileId) return
-    const read = () => setNow(ownWorkoutsOn(profileId, today).filter(w => isOwnWorkoutNow(w, today)))
+    // (Waiting for a GP, one left open asks for no more sets here; what he saved in it is in his history.)
+    const read = () => setNow(held ? [] : ownWorkoutsOn(profileId, today).filter(w => isOwnWorkoutNow(w, today)))
     read()
     return subscribeOwnWorkouts(read)
-  }, [profileId, today])
+  }, [profileId, today, held])
   // ITS REST GOES WITH IT (22 Dec 2026: the bar ran on after Finish, on every tab): finished here or on the watch, removed,
   // or closed with nothing saved.
   const { restLabel, dismissRest } = useActiveSession()
@@ -337,15 +360,20 @@ export function OwnWorkoutNow({ profileId, today, weekNumber, planHasSession, eq
   }, [now, restLabel, dismissRest, profileId, today])
   // A tap on "Rest done" anywhere in the app comes back into the workout.
   useEffect(() => {
-    const step = () => { if (now.length > 0 && takeOwnWorkoutOpen()) setOpen(o => o ?? now[now.length - 1]) }
+    const step = () => { if (!held && now.length > 0 && takeOwnWorkoutOpen()) setOpen(o => o ?? now[now.length - 1]) }
     step()
     return onOwnWorkoutOpen(step)
   }, [now])
   // STARTED FROM HERE as the day's own Start starts it: its sets numbered after any already on today.
+  const [planStop, setPlanStop] = useState<string | null>(null)
   const start = (p: OwnPlan) => {
+    // The day's own stops, asked in the start itself: Home's button came straight here (27 Dec 2026).
+    const stop = profile ? planStopsOn(p, profile, exclusions ?? [], today) : null
+    setPlanStop(stop ? (isGpHoldSay(stop) ? stop : `${p.name} can't go on today: ${stop}`) : null)
+    if (stop) return
     const taken = (id: string) => session.logs.filter(l => (l.exercise_id ?? getExerciseId(l.exercise_name)) === id).map(l => l.set_number)
     const w = workoutFromPlan(p, today, 'live', getAppNow(profileId!).toISOString(), taken)
-    saveOwnWorkout(profileId!, w); setOpen(w)
+    if (saveOwnWorkout(profileId!, w) || !held) setOpen(w)
   }
   // ASKED FOR FROM HOME'S START (open-request.ts), including when Exercise mounts because of it.
   useEffect(() => {
@@ -353,14 +381,15 @@ export function OwnWorkoutNow({ profileId, today, weekNumber, planHasSession, eq
       if (!instead) return
       const name = takeOwnWorkoutRequest()
       if (name !== instead.name) return
-      if (instead.state === 'todo') start(instead.plan); else setOpen(instead.workout)
+      // (Waiting for a GP: one left open is not opened again; the sheet itself refuses a live one too.)
+      if (instead.state === 'todo') start(instead.plan); else if (!(held && instead.state === 'open')) setOpen(instead.workout)
     }
     take()
     return onOpenRequest(take)
   })
-  const [planStop, setPlanStop] = useState<string | null>(null)
-  if (!profileId || (now.length === 0 && !open && !instead)) return null
-  const todo = instead?.state === 'todo' ? instead.plan : null
+  if (!profileId || (now.length === 0 && !open && !instead && !planStop)) return null
+  // Waiting for a GP: nothing of his is still to do today but a walk.
+  const todo = instead?.state === 'todo' && !(held && !planIsWalking(instead.plan)) ? instead.plan : null
   const done = instead?.state === 'done' ? instead.workout : null
   return (
     <div className="flex flex-col gap-2" data-testid="own-now">
@@ -374,11 +403,7 @@ export function OwnWorkoutNow({ profileId, today, weekNumber, planHasSession, eq
             <span className="block text-[0.8125rem] text-muted-foreground">{circuitCardLine(todo) ?? planSummary(todo)}</span>
           </span>
           <button type="button" data-testid="own-today-start" className="min-h-11 shrink-0 rounded-full px-5 text-[0.875rem] font-semibold" style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}
-            onClick={() => {
-              const stop = profile ? planStopsOn(todo, profile, exclusions ?? [], today) : null
-              setPlanStop(stop ? `${todo.name} can't go on today: ${stop}` : null)
-              if (!stop) start(todo)
-            }}>Start</button>
+            onClick={() => start(todo)}>Start</button>
         </div>
       )}
       {planStop && <p role="alert" className="text-[0.8125rem] text-[color:var(--role-warn-text)]">{planStop}</p>}

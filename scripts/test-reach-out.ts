@@ -7,6 +7,7 @@
  * fake that filters as it is asked) and the app's own decision (coach-decide.ts).
  * A read that failed is silence; every read names the person.
  */
+import { readFileSync } from 'node:fs'
 import { runReachOut, sessionOn, stateFor, type ReachOutDeps, type PushPayload, type PushSubscriptionRow } from '../supabase/functions/_shared/reach-out'
 import { reachOutReads } from '../supabase/functions/_shared/reach-out-reads'
 import { localParts } from '../src/lib/coach-decide'
@@ -408,6 +409,27 @@ async function main() {
     profileRow = { id: 'p1', notification_switches: { missed_yesterday: false } }
     const after = await loadSwitches('p1')
     check('the screen knows the switches are live only when the column exists on the row', before.live === false && after.live === true && after.switches.missed_yesterday === false, { before, after })
+  }
+
+  console.log('\nWaiting for a GP (gp-hold.ts): read off the profile row, whatever facts the phone sent before the tick')
+  {
+    const tick = { health_symptoms: ['chest_pain'], health_symptoms_on: '2026-12-21', gp_cleared_on: null }
+    let w = world({ profile: tick }), r = await go(w)
+    check('a session, its lift and its weight are not pushed', r.report.sent === 0 && w.pushes.length === 0 && !bubble(w), [r.said, w.pushes])
+    w = world({ profile: { health_symptoms: 'chest pain' } }); r = await go(w)
+    check('an answer that cannot be read holds it too', r.report.sent === 0 && w.pushes.length === 0, r.said)
+    for (const [who, profile] of [['the columns are not there yet', {}], ['none of these', { health_symptoms: [] }], ['cleared since', { ...tick, gp_cleared_on: '2026-12-21' }]] as [string, FakeRow][]) {
+      r = await go(world({ profile })); check(`...and it still goes where ${who}`, r.report.sent === 1, r.said)
+    }
+    r = await go(world({ profile: tick, facts: null }), at(TUE, '19:00'))
+    check('...nor is he asked about a session from the older facts, nor told he has gone quiet', r.report.sent === 0, r.said)
+    const low = { id: 'protein_low', kind: 'other', subject: 'protein', state: '2026-12-21', data: {} }
+    r = await go(world({ profile: tick, facts: packet({ findings: [low], days: {} }) }), at(MON, '18:00'))
+    check('food is still said', r.said?.finding === 'protein_low', r.said)
+    w = world(); w.db.table('fitness_profiles').length = 0; r = await go(w)
+    check('a profile row that is not there is not known: no session is pushed', r.report.sent === 0 && w.pushes.length === 0, r.said)
+    const phone = readFileSync('src/lib/coach-app.ts', 'utf8').replace(/\/\/.*$/gm, '')
+    check('the facts the phone sends ahead, and its own decision, are held too', /\.filter\(f => !gpHeld \|\| mayGoWhileHeld\(f\)\)/.test(phone) && /planEnded: [^\n]*, gpHeld,/.test(phone))
   }
 
   console.log(`\nreach-out: ${ran} checks ran`)

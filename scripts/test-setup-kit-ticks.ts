@@ -38,7 +38,7 @@ async function main() {
   console.log('\n1. Shown once, for every home choice, never for a full gym')
   check('the slot exists, as ticks', !!def && def.control === 'multi' && (def.options ?? []).length === 9, def)
   const keys = ONBOARDING_SLOTS.map(s => s.key)
-  check('after the equipment question and the injuries question (which stays in the opening block), before anything else', keys.indexOf('kitTicks') > keys.indexOf('equipment') && keys.indexOf('kitTicks') === keys.indexOf('injuries') + 1, keys.slice(keys.indexOf('equipment'), keys.indexOf('kitTicks') + 1))
+  check('after the equipment question and the injuries question (which stays in the opening block), before anything but the health screen (25 Dec 2026)', keys.indexOf('kitTicks') > keys.indexOf('equipment') && keys.slice(keys.indexOf('injuries') + 1, keys.indexOf('kitTicks')).join() === 'healthSymptoms,currentTraining', keys.slice(keys.indexOf('equipment'), keys.indexOf('kitTicks') + 1))
   check('shown for home gym, minimalist and bodyweight', !!def && ['home_gym', 'minimalist', 'bodyweight'].every(e => isSlotApplicable(def, v({ equipment: e }))))
   check('never for a full gym, and not before the equipment question is answered', !!def && !isSlotApplicable(def, v({ equipment: 'full_gym' })) && !isSlotApplicable(def, v({ equipment: null })))
   check('asked (not a never-asked slot), and only until answered', !NEVER_BLOCKING_SLOTS.includes('kitTicks')

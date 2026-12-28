@@ -83,7 +83,7 @@ export type WatchTimerCommand = ({ at?: number }) & (
 export interface WatchTimerApi {
   record: Pick<TimerRecord, 'mode' | 'running' | 'accumulatedMs' | 'startedAtIso' | 'roundConfig' | 'customRoundConfig' | 'countdownMs' | 'endedAtIso'>
   leadInSeconds: number
-  startRound(c: RoundConfig): void
+  startRound(c: RoundConfig, from: 'his' | 'plan'): void
   startCountdown(ms: number): void
   startClock(mode: 'stopwatch' | 'lap'): void
   pauseRound(): void
@@ -188,7 +188,7 @@ export function applyWatchTimerCommand(c: WatchTimerCommand, api: WatchTimerApi,
       }
       if (over(totalRoundSeconds({ ...config, leadInSeconds: api.leadInSeconds }) * 1000)) return { did: 'too late', say: WATCH_START_OVER }
       // The countdown he chose, written onto the run as the phone's own Start does (RoundTimerSheet).
-      api.startRound({ ...config, leadInSeconds: api.leadInSeconds })
+      api.startRound({ ...config, leadInSeconds: api.leadInSeconds }, circuit ? 'plan' : 'his')
       return { did: `round ${c.key}` }
     }
     if (c.kind === 'countdown') {

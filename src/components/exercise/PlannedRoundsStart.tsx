@@ -115,7 +115,7 @@ export function PlannedRoundsStart({ planned, big = false }: { planned: Planned;
       style={big ? PRIMARY_CTA_STYLE : undefined}
       data-testid="planned-rounds-start"
       onClick={() => {
-        timers.startRound({ ...config, leadInSeconds: lead, planned: { activity: planned.activity, date } })
+        timers.startRound({ ...config, leadInSeconds: lead, planned: { activity: planned.activity, date } }, 'plan')
         openIt()
       }}
     >

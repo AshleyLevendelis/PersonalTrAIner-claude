@@ -17,6 +17,9 @@
 import type { EffortKey } from './cardio-effort'
 import { getExerciseEntry } from './exercise-db'
 import { OWN_SET_FROM, isOwnNumber } from './circuit-sets'
+import { getAppNow } from './dev-clock'
+import { isEasyWalk } from './gp-hold'
+import { waitsForGpById } from './gp-hold-now'
 
 export interface OwnSet {
   setNumber: number
@@ -147,8 +150,30 @@ export function ownRestWorkoutId(label: string | null | undefined): string | nul
   return label?.startsWith('own:') ? label.split(':')[1] || null : null
 }
 
+/** Nothing in it but easy walks: what may go on while he waits for a GP. */
+export const isWalkingOnly = (w: Pick<OwnWorkout, 'items' | 'circuit'>): boolean =>
+  !w.circuit && w.items.length > 0 && w.items.every(i => i.kind === 'cardio' && isEasyWalk(i.activity, i.effort))
+
+/**
+ * WAITING FOR A GP (gp-hold.ts): no workout of his is ever kept OPEN, whoever asks. One with something saved in it is kept as
+ * finished where it stands; one with nothing in it is not started (null). Every road that starts one ends here.
+ */
+function asHeld(profileId: string, w: OwnWorkout): OwnWorkout | null {
+  if (w.finishedAtIso || w.mode !== 'live' || isWalkingOnly(w) || !waitsForGpById(profileId)) return w
+  return hasAnythingSaved(w) || w.scoreLine ? { ...w, finishedAtIso: getAppNow(profileId).toISOString() } : null
+}
+/** The workouts open when he ticked a sign: each one with sets in it is finished where it stands. */
+export function closeOwnWorkoutsWhileHeld(profileId: string): void {
+  for (const w of readAll(profileId)) {
+    const next = asHeld(profileId, w)
+    if (next && next !== w) saveOwnWorkout(profileId, next)
+  }
+}
+
 /** Saves (adds or replaces by id). Returns false when the phone would not keep it, so the screen can say so. */
-export function saveOwnWorkout(profileId: string, workout: OwnWorkout): boolean {
+export function saveOwnWorkout(profileId: string, given: OwnWorkout): boolean {
+  const workout = asHeld(profileId, given)
+  if (!workout) return false
   const rest = readAll(profileId).filter(w => w.id !== workout.id)
   const next = [...rest, workout].sort((a, b) => a.startedAtIso.localeCompare(b.startedAtIso)).slice(-KEEP)
   try {

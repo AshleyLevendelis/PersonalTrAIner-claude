@@ -251,7 +251,7 @@ check('the Exercise tab blanks a moved-away day rather than re-reading the plan'
   /return cell\?\.movedTo\s*\?\s*undefined\s*:/.test(resolverBody))
 check('...and still takes an ordinary day from the same hook, not its own plan lookup',
   // RE-ANCHORED 29 Nov 2026 (device test B2): the tour's practice day now answers between the two, by date.
-  /\(cell\?\.session \?\? undefined\) \?\? \([^\n]*liveWeekPlan\.find/.test(resolverBody))
+  /\(cell\?\.session \?\? undefined\) \?\? (?:shownOnDate)?\([^\n]*liveWeekPlan\.find/.test(resolverBody))
 const movedBranchAt = panel.indexOf('isMovedAway && movedAwayTo ? (')
 const restBranchAt = panel.indexOf('isRestDay ? (')
 check('a moved day has its own branch, ahead of the rest-day one — it is not a rest day',

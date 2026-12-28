@@ -29513,6 +29513,75 @@ Newest first. One line each.
 
 
 
+## 27 Dec 2026: the GP hold after its third review (gp-hold-scope.ts, App.tsx)
+What was wrong: the coach door took out "Ring your maternity unit now" and "Stop exercising now and rest" and left the walks line alone; a
+sign that came back could not be ticked again; a phone left open on walks showed them, and could build over the plan made on another phone.
+What changed: help sentences are recognised first and never removed; the app's symptom words stand first when a sign is told; the other
+phone's plan is taken with its answer; his yes is kept when refused; a failed read retries by itself. Full account: the plan, "After the
+third review". The rulings are the lead's; the retry times and what counts as a help sentence are mine.
+THE LESSON: an allow list built to stop training was never asked what it does to a warning. Any filter on the coach's words now runs over every
+safety line the app owns, for him and for her. And my own list of help words lost some of every fresh round, so an emergency number or
+service is help however the sentence is built.
+Not done: test:quality and the full sweep (the lead's); a real phone; the migration, deploys and the coach's exam.
+
+## 27 Dec 2026: the GP hold after its second review (gp-held-day.ts, gp-hold-store.ts, gp-hold-scope.ts)
+What was wrong: a missed session done today, or moved before the tick, brought its lifting onto a held day; a fast clock on one
+phone made a tick lose to an older "None"; another phone's tick waited for the app to be closed and opened; clearing could show
+old lifting before he had said yes; the coach's word filter let through anything it had no word for.
+What changed: one function answers "what is on this date" and says walk; walks last until his yes, kept as his own date
+(`gp_walks_since`, same unapplied migration); a tick made now always wins; answers are read again at the front; the coach's words are an
+allow list. Full account: the plan, "After the second review". The rulings are the lead's.
+Found by the last builder, trying to break it: (1) the app opened from its own copy compared the wrong object, so another phone's tick
+was never taken at opening (this work's own fault, an hour old, every check green); (2) a tick made while an older answer was being
+sent was deleted when that send finished; (3) "keep me on easy walks" refused by the database (an expired sign-in) was dropped with
+"Nothing has changed". Also three patterns in the coach's filter that could never match (a doubled backslash).
+THE LESSONS: a driver whose set-up step deletes the app's own copy cannot see what the copy does (section 15 keeps it); and "is this
+still what I put there?" asked by identity breaks the moment the thing put there is wrapped.
+Every shared guard was run with its ANSWER ignored, the call left in: 37 of 44 were caught by a script. Of the other seven, four are screen
+effects caught by `verify:gp-hold`, two are generated server copies (`test:shared-code-sync`), and one was inert (the watch's circuit:
+the round it starts is refused anyway) and is deleted, with the tour's second practice guard. 17 more were broken in a browser build.
+Not done: test:quality and the full sweep (the lead's); a real phone or watch; the migration and deploys; the coach's exam.
+
+## 27 Dec 2026: the GP hold after an independent review (gp-hold.ts and its doors)
+What was wrong: the hold was checked at the screens, so a road that did not come through one of them skipped it: "A different
+kind of session today", a saved workout already on a day, Home's Start and Continue for his own workout, an applied circuit's
+Start, and any activity with "walk" in its name. An old answer kept on one phone could overwrite a newer one from another, a
+clearance could clear a tick it never answered, the coach could still write "5 x 5 at 80 kg" in words, reminders still named
+his session, and a typed "Not at the moment" about injuries answered the training question.
+What changed: the check moved into the lowest shared functions, with the list of them derived from the code; answers are
+timed and compared; the coach's replies and the reminders are held in code; clearing asks once, can be undone, and never
+strands him. Full account: `docs/plans/setup-health-and-training-screen.md`, "After the independent review".
+Decided by the lead (CSCS): block 2 climbs by about a quarter a week (big jumps in volume are where returning lifters get sore
+and stop); the lighter week is two thirds of its loading weeks; 21 days without lifting restarts at week 1 with a testing week
+(strength holds about three weeks, then old weights are a guess); "once or twice a week" eases only when four or more days
+double what he does. Decided by me: the walk list is closed; a line said while in doubt is taken out of the coach's reply; the
+app's own "how long, how often" recommendations stop while he waits (found re-running the reviewer's script: written on the
+phone, so the server's door could not see it).
+THE LESSON: a hold checked where a thing is SHOWN is one new caller from being skipped; put it where the thing STARTS, and
+derive the list of starts. And my own day-menu check first passed on a rest day, where that choice is never offered to anyone:
+each browser check now shows the thing for somebody not waiting first.
+Not done: test:quality and the full sweep (the lead's); a real phone; the migration and deploys; whether the coach writes a
+good reply unaided on a held turn is the exam's.
+
+
+## 27 Dec 2026: the health and training screen in setup, BUILT (gp-hold.ts, gp-walks.ts, HealthScreenCard, GpHold)
+What was wrong: nobody was asked about chest pain, fainting or breathlessness, so the app could write heavy sets for them.
+Decided unprompted (CSCS, mine, each reversible): while held the plan is walks ONLY, not the pathway's home strength, runs
+or swims (a dizzy spell in water is worse than on a pavement); a set already ticked mid-session stays and the rest is not
+asked for; "Not at the moment" caps block 1 at three sets on the main lift, two elsewhere, easy cardio (ACSM: one to three
+sets for the untrained and detrained), and block 2 is the plan he would have had; a sport typed on the card is stored at
+Profile's own Easy 0.4 / Hard 0.8. The view App hands out is held as well as the stored plan, so a failed rebuild, an old
+Undo or an offline week cannot show lifting. THE LESSON: the first version of the browser check looked for set rows on a
+rest day, where there are none, and passed; it now proves the detector on somebody not waiting first.
+Not done: naming a symptom in free chat still takes the existing red-flag road; the watch's own cardio list is not held.
+
+## 25 Dec 2026: one short health and training screen in setup (his "Yes, add the screen to setup"; built 27 Dec, above)
+From the research report: setup never asks about chest pain, fainting or breathlessness, whether someone trains now, or
+their sport. Asked one question with a recommendation; he said yes. It narrows his 14 Nov "shorter setup" and "fold into
+injuries" for this one screen. A symptom means the GP line and the walking start until he says his GP has cleared him,
+never a diagnosis or a refusal (CSCS mine, the ACSM screen). The words wait for his sign-off (medical band).
+Plan `docs/plans/setup-health-and-training-screen.md`, drawing `docs/design/setup-health-2026-12-25/`.
+
 ## 22 Dec 2026: the setup clean-up could delete safety warnings, and "Got it." asked the question again
 
 **What was wrong (found by the wave-one integrity report, reproduced here).** The reply cleaner merged on 21 Dec read any

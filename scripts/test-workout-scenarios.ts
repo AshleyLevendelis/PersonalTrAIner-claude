@@ -456,7 +456,7 @@ async function main() {
   check('an activity swap changed since is not undone either', await holds.dayStillAsWritten('propose_session_activity_swap', { date: TUE, activityName: 'Run' }, PID) === false)
 
   // The chat asks all of it: the claim checks the offer, the undo checks the plan and the day (comments stripped).
-  check('THE CHAT CHECKS AN OFFER AT THE TAP (it passed async () => true)', /claimPendingAction\([^)]*,\s*\(_pre, pending\) => offerStillHolds\(/.test(chat) && !/claimPendingAction\([^,]+, async \(\) => true\)/.test(chat))
+  check('THE CHAT CHECKS AN OFFER AT THE TAP (it passed async () => true)', /claimPendingAction\([^)]*,\s*(?:async )?\(_pre, pending\) => [^\n]*offerStillHolds\(/.test(chat) && !/claimPendingAction\([^,]+, async \(\) => true\)/.test(chat))
   check('...and an Undo against the plan and the day', /undoStillFits\(row\.result\.planAfter/.test(chat) && /dayStillAsWritten\(row\.kind/.test(chat))
   check('...and records what each card left, with the scope it was applied with', /fingerprintWeeks\(stored\.weeks\)/.test(chat) && /scope: appliedScope/.test(chat))
   // SOURCE ONLY, and named so: the greeting is a placeholder the opener replaces within a second, so no driver can

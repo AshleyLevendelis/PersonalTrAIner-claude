@@ -20,6 +20,7 @@ import {
   ownPlans, ownPlansOn, setPlanOnDate, deleteOwnPlan, type OwnPlan,
 } from '../src/lib/own-workout-plans'
 import { setSupabaseClient } from '../src/lib/supabase'
+import { noteGpHold } from '../src/lib/gp-hold-now'
 
 const sent: Array<Record<string, unknown>> = []
 setSupabaseClient({
@@ -38,6 +39,8 @@ const store = new Map<string, string>()
 } as Storage
 
 let failures = 0
+// Nobody here is waiting for a GP (gp-hold-now.ts: nothing noted is held).
+for (const id of ['p1', 'p9']) noteGpHold({ id, health_symptoms: null })
 let ran = 0
 const check = (name: string, ok: boolean, detail: unknown = '') => {
   ran++

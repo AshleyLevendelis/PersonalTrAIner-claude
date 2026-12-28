@@ -145,6 +145,18 @@ export interface UserProfile {
   enjoyed_activities?: string[] | null
   /** What a doctor has said to watch (health-conditions.ts), ticked in setup's injuries card or on Profile (his ruling 14 Nov 2026, "Fold into injuries"). Not joints, so never in `injuries`. Column `health_conditions` (migration 20261114150000); missing before it runs. */
   health_conditions?: string[] | null
+  /** Setup's health screen (gp-hold.ts, migration 20261227120000): null = never asked, [] = "None of these". Read ONLY through gp-hold.ts. */
+  health_symptoms?: string[] | null
+  health_symptoms_on?: string | null
+  /** The moments the two answers were made (gp-hold-store.ts). */
+  health_symptoms_at?: string | null
+  current_training_at?: string | null
+  /** The day he said his GP is happy for him to train. */
+  gp_cleared_on?: string | null
+  /** His easy walks since this day, until he says yes to the training plan (gp-hold.ts onEasyWalks). */
+  gp_walks_since?: string | null
+  /** How often he trains now: 'none' starts the first block with fewer sets. */
+  current_training?: 'none' | 'one_two' | 'three_plus' | null
   /** When they agreed to help test the app (tester toolkit, 25 Nov 2026); null when not a tester. */
   tester_since?: string | null
   /** The due date, asked under the Pregnant tick (his ruling 15 Nov 2026, "Ask due date"). Column `due_date` (migration 20261115120000); missing before it runs. */
@@ -736,6 +748,8 @@ export interface WorkoutDay {
   /** A session HE ADDED to a day the plan left without one (session-edit.ts, 5 Dec 2026): the day as it was before
    *  (`prior`), so taking the session off puts it back exactly. `prior: null` means the plan had no row that day. */
   added_session?: { prior: WorkoutDay | null }
+  /** This walk stands where training would be, because he is waiting for a GP (gp-walks.ts): what the offer to build training back reads. */
+  waiting_for_gp?: true
   warmup?: import('./warmup').WarmupBlock
   conditioning_note?: string
   recommendedCardio?: RecommendedCardio
