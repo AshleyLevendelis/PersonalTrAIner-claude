@@ -22,7 +22,7 @@ check('1c. today keeps "Just today" (null)', justDayLabel('2026-11-29', '2026-11
 check('1d. no date keeps "Just today" (null)', justDayLabel(undefined, '2026-11-29') === null)
 
 console.log('§2 the chat reads days ahead, by date')
-check('2a. a second week read from today (the strip\'s window)', /useTrainingWeek\([^)]*mesocycle, activeSession\.date\)/.test(chat))
+check('2a. a second week read from today (the strip\'s window)', /useTrainingWeek\([^)]*shownPlan, activeSession\.date\)/.test(chat))
 check('2b. editDayFor resolves over the days ahead', /const editDayFor[\s\S]{0,400}cells: dayCells/.test(chat))
 check('2c. every sessionRefForDayArg call is given the days ahead', (chat.match(/sessionRefForDayArg\([^)]*cells: trainingWeek\.days/g) ?? []).length === 0 && (chat.match(/sessionRefForDayArg\(/g) ?? []).length >= 3)
 check('2d. editDayFor writes into the week the ref is in', /mesocycle\.find\(x => x\.week_number === target\.weekNumber\)/.test(chat) && /weekNumber: inWeek\.week_number/.test(chat))
@@ -65,7 +65,7 @@ check('4a. sets × reps read off the trial slot', /const incoming = trial\.find\
 check('4b. "unchanged" only when they match; a change is said beside the swap', /dose === oldDose \? \[`Sets × reps: \$\{oldDose\}`\] : \[\]/.test(chat) && /dose === oldDose \? \[\] : \[\{ severity: 'info' as const, text: `Sets × reps: \$\{oldDose\} → \$\{dose\}/.test(chat))
 
 console.log('§5 the next session, each date in its own week')
-check('5a. nextSessionAfter is given the mesocycle and the plan start', /nextSessionAfter\(\{[^}]*mesocycle, planCreatedAt:/.test(chat))
+check('5a. nextSessionAfter is given the mesocycle and the plan start', /nextSessionAfter\(\{[^}]*mesocycle: shownPlan, planCreatedAt:/.test(chat))
 check('5b. ...and the moves of both windows', /nextSessionAfter\(\{[^}]*moves: movesAround/.test(chat))
 check('5c. tomorrow\'s lifts reach the coach\'s header', /isTomorrow: upcomingSession\.isTomorrow, lifts: upcomingSession\.lifts/.test(chat))
 
