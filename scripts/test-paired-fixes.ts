@@ -728,6 +728,7 @@ void (async () => {
   // ------------------------------------------------------------- 21: the hamstring step never costs a block its hamstrings.
   const load1 = async (m: string) => { try { return await import(join(ROOT, 'src/lib', `${m}.ts`)) } catch { return {} as any } }
   const Q = (mask: string, o: any) => person(mask, { training_style: 'hybrid', ...o })
+  const tops1 = (m: any[]) => new Map(m.flatMap(w => rows([w]).filter(r => r.e.suggested_load_kg > 0).map(r => [`${r.e.name}|${w.week_number}|${r.d.day}`, r.e.suggested_load_kg] as [string, number])))
   const HIPS: [string, any][] = [
     ['q10', Q('0101010', { age: 19, weight_kg: 142, activity_level: 'active', fitness_goal: 'functional', training_experience: 'advanced', injuries: ['hips'], conditioning_preference: 'avoid' })],
     ...(['hips', 'knees', ''] as const).flatMap(j => (['functional', 'hypertrophy', 'conditioning'] as const).flatMap(g => (['novice', 'intermediate', 'advanced'] as const).map(x =>
@@ -887,6 +888,72 @@ void (async () => {
       check('24g. at 30 a leg press is left alone, and so is a light goblet squat', go(plan3(), person('1010100', { age: 30 })).join() === '30,40,80,50,100' && go(goblet, person('1010100', { age: 30 })).join() === '8,12')
       check('24e. a weight he set himself is his', go([wk(2, 1, 40), wk(5, 2, 80, {}, { weight_set_by_user: true })], old)[1] === 80)
     } else check('24c. (this tree has no such rule)', false)
+  }
+
+  // ------------------------------------------------------------- 25: the third review, on the return.
+  if (run(25)) {
+    console.log('\n=== 25. The return, at its edges: how it is read, missed reps, 20 to 22 days, late and wrong-day logs, a clock change ===')
+    const [card, lay, engine, back, sbm, eased, hist] = await Promise.all(['todays-card-weights', 'layoff', 'progression-engine', 'back-sessions', 'supabase', 'eased-log', 'training-base'].map(load1))
+    const p = person('1010100', { id: 'p', training_experience: 'intermediate' }), m = await build(p, 'edges'), idOf = (n: string) => db.getExerciseId(n)
+    const dateOf = (w: number, d: string) => today(w, DAYS.indexOf(d)), plus = (d: string, n: number) => new RealDate(RealDate.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10)
+    const lifts = (w: number, d: string) => m[w - 1].days.find((x: any) => x.day === d).exercises.filter((e: any) => e.tier !== 'tier_0_primer')
+    const set = (date: string, e: any, k: number, kg: number, n: number, o: any = {}) => ({ user_id: 'p', date, exercise_id: idOf(e.name), exercise_name: e.name, set_number: k + 1, weight_kg: kg, reps_completed: n, rpe: null, is_bodyweight: !kg, is_warmup: false, drop_index: 0, completed_at: `${date}T18:00:00Z`, ...o })
+    const session = (w: number, d: string, date = dateOf(w, d), f = (e: any) => ({ kg: e.suggested_load_kg ?? 0, n: reps(e)?.[1] ?? 10 })) => lifts(w, d).flatMap((e: any) => Array.from({ length: e.sets }, (_, k) => { const x = f(e); return set(date, e, k, x.kg, x.n) }))
+    const readsOf = (log: any[]): any => { const reader = (id: string) => async (b: string) => { const l = log.filter(x => x.exercise_id === id && x.date < b), d = l.reduce((x, y) => (y.date > x ? y.date : x), ''); return l.filter(x => x.date === d) }
+      return { trainingRows: async () => log, lastSessionSets: async (_u: string, id: string, b: string) => reader(id)(b), sessionReader: (_u: string, id: string) => reader(id), recommendation: (u: string, n: string, d: string, h: number, c: any = {}) => engine.getDoubleProgressionRecommendation(u, n, d, h, { ...c, readSets: c.readSets ?? reader(idOf(n)) }) } }
+    const show = async (log: any[], w: number, d: string, date = dateOf(w, d), reads: any = readsOf(log)) => { now = Date.parse(`${date}T12:00:00Z`); const wk = m[w - 1], workout = wk.days.find((x: any) => x.day === d), last = log.map(x => x.date).filter(x => x < date).sort().at(-1) ?? null, status = lay.layoffStatus(last, date)
+      const c = await quiet(() => card.todaysCardWeights({ profileId: 'p', today: date, liveWeek: w, workout, liveWeekPlan: wk.days, mesocycle: [...m], planCreatedAt: AT, currentWeek: wk, profile: p, layoff: status }, reads)); now = Date.parse(AT)
+      return workout.exercises.map((e: any) => card.liveRowExercise(e, { progressedLoads: c.loads, progressedAddedLoads: c.added, layoff: status, profile: p, notes: c.notes }).rowEx).filter((e: any) => e.tier !== 'tier_0_primer') }
+    const backs = async (log: any[]) => (await quiet(() => back.trainedBacks(m, AT, p, log, async () => null))).map((b: any) => b.date)
+    const block1 = [1, 2, 3, 4].flatMap(w => ['Monday', 'Wednesday', 'Friday'].flatMap(d => session(w, d))), five = [...block1, ...session(5, 'Monday')]
+
+    // How often the log is read, through the app's own reads, whatever his history.
+    const counts: Record<string, number> = {}
+    for (const weeks of [[9, 10], [6, 10], [2, 6, 10], [12, 13], [2, 6, 10, 13], [1, 4, 7, 10, 13]]) {
+      const log = weeks.flatMap(w => session(w, 'Monday')).map((x, i) => ({ ...x, id: `s${i}`, session_id: `d${x.date}`, unit: 'kg' }))
+      let calls = 0
+      sbm.setSupabaseClient({ auth: { getSession: async () => ({ data: { session: null } }) }, from: (t: string) => { const keep: ((x: any) => boolean)[] = []; const q: any = new Proxy({}, { get: (_x, k: string) => (k === 'then' ? (ok: any) => { calls++; ok({ data: t === 'exercise_set_logs' ? log.filter(x => keep.every(f => f(x))).sort((a, b) => b.completed_at.localeCompare(a.completed_at)) : [], error: null }) } : (...a: any[]) => { if (k === 'eq' && a[0] !== 'user_id') keep.push(x => x[a[0]] === a[1]); if (k === 'lt') keep.push(x => x[a[0]] < a[1]); if (k === 'gte') keep.push(x => x[a[0]] >= a[1]); return q }) }); return q } })
+      const w = weeks.at(-1)!, date = dateOf(w, 'Wednesday'), wk = m[w - 1]; now = Date.parse(`${date}T12:00:00Z`)
+      await quiet(() => card.todaysCardWeights({ profileId: `reads${weeks.join('')}`, today: date, liveWeek: w, workout: wk.days.find((x: any) => x.day === 'Wednesday'), liveWeekPlan: wk.days, mesocycle: [...m], planCreatedAt: AT, currentWeek: wk, profile: { ...p, id: 'p' }, layoff: lay.layoffStatus(dateOf(w, 'Monday'), date) }))
+      counts[weeks.join()] = calls; now = Date.parse(AT)
+    }
+    console.log(`      reads for one card, by the weeks he trained: ${JSON.stringify(counts)}`)
+    check('25a. a card reads the log no more than five times more, however many times he has been away', counts['9,10'] > 5 && counts['12,13'] > 5 && ['6,10', '2,6,10'].every(k => counts[k] <= counts['9,10'] + 5) && ['2,6,10,13', '1,4,7,10,13'].every(k => counts[k] <= counts['12,13'] + 5), counts)
+
+    // The return, missed; and done as asked beside it, so the check binds.
+    const returned = async (short: number) => { const asked = await show(five, 9, 'Monday'); const log = [...five, ...asked.flatMap((e: any) => Array.from({ length: e.sets }, (_, k) => set(dateOf(9, 'Monday'), e, k, e.suggested_load_kg ?? 0, Math.max(1, short > 0 ? reps(e)![0] - short : reps(e)![1]), short > 0 ? { rpe: 10 } : {})))]; return { asked, next: await show(log, 10, 'Monday') } }
+    const over: string[] = [], raised: string[] = []
+    for (const short of [1, 3]) { const r = await returned(short); for (const e of r.next) { const a = r.asked.find((x: any) => x.name === e.name); if (a?.suggested_load_kg && e.suggested_load_kg > a.suggested_load_kg + 0.01) over.push(`${short} short ${e.name} ${a.suggested_load_kg} to ${e.suggested_load_kg}`) } }
+    { const r = await returned(0); for (const e of r.next) { const a = r.asked.find((x: any) => x.name === e.name); if (a?.suggested_load_kg && e.suggested_load_kg > a.suggested_load_kg + 0.01) raised.push(e.name) } }
+    none('25b. short of what was asked on the first day back, nothing is asked for at more than he lifted', over)
+    check(`25c. ...and done as asked, it is read as the set it stood for (${raised.join(', ')})`, raised.length > 0)
+
+    const last = dateOf(5, 'Monday'), gap = async (n: number) => (await backs([...five, ...session(9, 'Monday', plus(last, n))])).includes(plus(last, n))
+    check('25d. twenty days away is not one, twenty-one and twenty-two are', !(await gap(20)) && await gap(21) && await gap(22), [await gap(20), await gap(21), await gap(22)])
+    const tz = process.env.TZ, clocks: string[] = []
+    for (const zone of ['Europe/London', 'America/New_York', 'Australia/Lord_Howe', 'Pacific/Auckland']) { process.env.TZ = zone; const got = [await gap(20), await gap(21), await gap(22)].join(); if (got !== 'false,true,true') clocks.push(`${zone} ${got}`) }
+    if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz
+    none('25e. ...the same across the clocks changing (25 October is inside it)', clocks)
+    const fortnight = [1, 3, 5, 7, 9, 11].flatMap(w => session(w, 'Monday'))
+    check('25f. somebody who trains every second Monday is never back from a break', (await backs(fortnight)).length === 0, await backs(fortnight))
+    const ret = dateOf(9, 'Monday'), returnLog = session(9, 'Monday', ret)
+    check('25g. a session of the weeks between, logged late, takes the return away; one logged late from before the break does not', !(await backs([...five, ...returnLog, ...session(7, 'Monday', dateOf(7, 'Monday'))])).includes(ret) && (await backs([...five.filter(x => x.date !== dateOf(4, 'Friday')), ...returnLog, ...session(4, 'Friday')])).includes(ret))
+    const wrong = await quiet(() => back.trainedBacks(m, AT, p, [...five, ...session(9, 'Monday', plus(ret, 1))], async () => null))
+    check('25h. logged on the wrong day, it is still the session it was, on the day it says', wrong.length === 1 && wrong[0].date === plus(ret, 1) && wrong[0].day.day === 'Monday', wrong.map((b: any) => [b.date, b.day.day]))
+    // A new plan begun inside the gap: his first session of it is in its testing week, and a test is read as it stands.
+    const fresh = [set('2026-08-05', { name: 'Barbell Bench Press' }, 0, 80, 8), ...session(1, 'Monday')], found = await quiet(() => back.trainedBacks(m, AT, p, fresh, async () => null)), plain = eased.readAsOrdinary(m, AT, dateOf(2, 'Monday'), p, found)
+    const main = lifts(1, 'Monday').find((e: any) => e.suggested_load_kg), rowsIn = fresh.filter((x: any) => x.exercise_id === idOf(main.name) && x.date === dateOf(1, 'Monday'))
+    check('25i. a new plan begun inside the gap: its testing week is read as he lifted it', m[0].isCalibrationWeek === true && rowsIn.length > 0 && JSON.stringify(plain.log(idOf(main.name), rowsIn)) === JSON.stringify(rowsIn))
+
+    // The climb rule never takes a lift he has logged down, whatever rebuilds the plan.
+    const old = person('1010100', { id: 'old', age: 78, weight_kg: 74, training_experience: 'intermediate' }), drawn = await build(old, 'climb')
+    const names = [...new Set(rows(drawn).filter(r => r.e.suggested_load_kg > 0).map(r => r.e.name))], half = names.filter((_, i) => i % 2 === 0)
+    const gen = (logged: Record<string, number>) => { hist.noteTrainingHistory('old', { baseWeeks: 6, provenMoves: [], loggedMaxKg: logged }); kept.clear(); return build(old, 'climb') }
+    const without = tops1(await gen(Object.fromEntries(names.map(n => [n, 100])))), some = tops1(await gen(Object.fromEntries(half.map(n => [n, 100])))), none25 = tops1(await gen({}))
+    hist.noteTrainingHistory('old', { baseWeeks: 0, provenMoves: [] }); kept.clear()
+    const lower = half.filter(n => [...some.keys()].some(k => k.startsWith(`${n}|`) && some.get(k)! < without.get(k)! - 0.01)), heldBack = names.filter(n => !half.includes(n) && [...some.keys()].some(k => k.startsWith(`${n}|`) && some.get(k)! < without.get(k)! - 0.01))
+    check(`25j. a lift he has logged is never held to one step a block; the others still are (${heldBack.join(', ')})`, lower.length === 0 && heldBack.length > 0 && none25.size > 0, lower)
+    check('25k. a rebuild says which lifts his log has set', /generateMesocycle\(against, plan\.plan, exclusions, undefined, context\.calendar\.planCreatedAt, name => fromHisLog\.has\(name\)\)/.test(readFileSync(join(ROOT, 'src/lib/plan-adaptations.ts'), 'utf8')))
   }
 
   console.log(`\n${ran} checks ran, ${failures} failed`)
