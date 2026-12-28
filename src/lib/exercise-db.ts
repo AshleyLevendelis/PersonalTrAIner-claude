@@ -7284,10 +7284,15 @@ export const DESIGNER_STATIONS: readonly ExerciseEntry[] = [
   },
 ]
 
+/** The catalogue by name, the first of a name winning: drawing one plan asks for a move tens of thousands of times. */
+let ownNames: Map<string, ExerciseEntry> | null = null
+function ownByLowerName(): Map<string, ExerciseEntry> {
+  if (!ownNames) { ownNames = new Map(); for (const e of [...EXERCISE_DATABASE, ...DESIGNER_STATIONS]) if (!ownNames.has(e.name.toLowerCase())) ownNames.set(e.name.toLowerCase(), e) }
+  return ownNames
+}
 export function getExerciseEntry(name: string): ExerciseEntry | undefined {
   const lower = name.toLowerCase()
-  return EXERCISE_DATABASE.find(e => e.name.toLowerCase() === lower)
-    ?? DESIGNER_STATIONS.find(e => e.name.toLowerCase() === lower)
+  return ownByLowerName().get(lower)
     ?? machineVersionsByLowerName().get(lower)
     ?? logOnlyByLowerName().get(lower)
 }
