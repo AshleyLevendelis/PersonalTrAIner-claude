@@ -550,6 +550,24 @@ void (async () => {
     }
     none(`10h. sets only, one from an exercise, the main lift last, pairs alike, never a lighter week; "Put the full session back" works (${cut} days)`, bad)
     check('10i. ...and the fixture reaches them', cut > 60, cut)
+    {
+      // Built by hand, so each rule is met where it binds: a lighter week with sets to spare, a testing week, and a day whose small work is one pair.
+      const row = (name: string, sets: number, tier: string, o: any = {}) => ({ name, sets, reps: '8-10', rest: '90 seconds', intensity: 'RPE 7-8', tier, ...o })
+      const day = { day: 'Monday', focus: 'Full Body', exercises: [row('Barbell Squats', 4, 'tier_1_primary'), row('Dumbbell Curls', 3, 'tier_3_accessory', { superset_label: 'A1' }), row('Tricep Pushdowns', 3, 'tier_3_accessory', { superset_label: 'A2' })] }
+      const at = (o: any) => write.planEasingBack({ week_number: 11, block_number: 3, week_in_block: 3, days: [day], ...o }, 'Monday', monday), sets = (w: any) => w?.days[0].exercises.map((e: any) => e.sets).join()
+      check('10j. a lighter week and a testing week are left alone, whatever sets they hold; on a loading one the pair gives and the main lift does not', at({ is_deload: true }) === null && at({ isCalibrationWeek: true }) === null && sets(at({})) === '4,2,2', [sets(at({})), sets(at({ is_deload: true }))])
+      // Two sessions running: the same two in the log, the earlier one the first back or an ordinary one.
+      const set = (date: string, kg: number, reps: number, k: number, rpe: number | null) => ({ user_id: 'p', date, exercise_id: 'x', exercise_name: 'Barbell Squats', set_number: k + 1, weight_kg: kg, reps_completed: reps, rpe, is_bodyweight: false, is_warmup: false, drop_index: 0, completed_at: `${date}T18:00:00Z` })
+      const two = async (eased: boolean, reps: number, rpe: number | null) => {
+        const log = ['2026-11-09', '2026-11-11'].map(d => ({ d, rows: [0, 1, 2].map(k => set(d, 100, reps, k, rpe)) }))
+        const slot = (d: string) => ({ kind: 'loading', block: 3, range: [6, 8], opening: [6, 8], sets: 3, otherDay: false, ...(eased && d === '2026-11-09' ? { eased: true } : {}) })
+        return engine.getDoubleProgressionRecommendation('p', 'Barbell Squats', '2026-11-16', 8, { repRangeLow: 6, prescribedSets: 3, readSets: async (b: string) => log.filter(x => x.d < b).pop()?.rows ?? [], planOn: slot, planToday: slot('2026-11-16'),
+          experience: 'advanced', flaggedJoints: [], otherInjury: false, pregnant: false, healthKnown: true } as any) }
+      const hard = [await two(false, 6, 9.5), await two(true, 6, 9.5)], top = [await two(false, 8, null), await two(true, 8, null)]
+      check('10k. the first session back is never one of two running: not the second Hard that takes a weight down, nor the second at the top that asks', hard[0]?.weightKg < 100 && hard[1]?.weightKg === 100 && !!top[0]?.easyAsk && !top[1]?.easyAsk, [hard.map(x => x?.weightKg), top.map(x => [x?.weightKg, !!x?.easyAsk])])
+    }
+    // (Source only: the card's own next weight already carries it on these people, so leaving it out moves no printed number here.)
+    check('10l. the weeks-ahead forecast reads every logged session through the same reading', (readFileSync(join(ROOT, 'src/lib/reforecast.ts'), 'utf8').match(/(?<!function )setsOfSession\(/g) ?? []).length === (readFileSync(join(ROOT, 'src/lib/reforecast.ts'), 'utf8').match(/(?:asRead|read)\(setsOfSession\(/g) ?? []).length)
   }
 
   if (run(11)) {

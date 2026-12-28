@@ -59,7 +59,7 @@ export function planEasingBack(week: MesocycleWeek | undefined, dayName: string,
   for (const from of [order, main ? [main] : []]) for (const e of from) {
     // (A pair done back to back keeps the same sets on both.)
     const pair = e.superset_label ? from.filter(x => x.superset_label?.[0] === e.superset_label![0]) : [e]
-    if (off < pair.length || pair.some(x => sets.get(x)! <= 2 || sets.get(x) !== x.sets)) continue
+    if (off < 1 || pair.some(x => sets.get(x)! <= 2 || sets.get(x) !== x.sets)) continue
     for (const x of pair) { sets.set(x, sets.get(x)! - 1); off -= 1 }
   }
   const exercises = day.exercises.map(e => (sets.get(e) === e.sets ? e : { ...e, sets: sets.get(e)!, ...(e.per_set_load ? { per_set_load: e.per_set_load.slice(-sets.get(e)!).map((s, i) => ({ ...s, set_number: i + 1 })) } : {}) }))
