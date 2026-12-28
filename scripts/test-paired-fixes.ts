@@ -6,6 +6,7 @@
 // ---------------------------------------------------------------------------
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
 
 const ROOT = process.env.TREE ?? join(dirname(fileURLToPath(import.meta.url)), '..')
 const AT = '2026-09-07T08:00:00.000Z', DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -16,6 +17,10 @@ const person = (mask: string, o: any = {}) => ({
   fitness_goal: 'hypertrophy', training_experience: 'beginner', equipment_access: 'full_gym', training_style: 'hybrid', injuries: [], health_conditions: [], session_duration_preference: '45-60', training_days: on(mask), ...o,
 }) as any
 const F = { gender: 'female' }
+// The clock stands where the change is made: the roads read the live week off today.
+const RealDate = Date
+let now = Date.parse(AT)
+globalThis.Date = class extends RealDate { constructor(...a: any[]) { if (a.length) super(...(a as [any])); else super(now) } static now() { return now } } as any
 
 let ran = 0, failures = 0
 const check = (name: string, ok: boolean, detail?: unknown) => {
@@ -46,8 +51,10 @@ void (async () => {
   const context = (w: number) => adapt.untrainedPlanContext({ planCreatedAt: AT, today: today(w), moves: [] })
   /** Down the rebuild road from week `w`, as Profile's offer runs it. */
   const after = async (p0: any, seed: string, w: number, change: any): Promise<{ was: any[]; now: any[]; p: any }> => {
-    const was = await build(p0, seed), p = { ...p0, ...change }, cause = rebuild.detectPlanInvalidation(p0, change)
+    now = Date.parse(AT); const was = await build(p0, seed); now = Date.parse(`${today(w)}T12:00:00Z`)
+    const p = { ...p0, ...change }, cause = rebuild.detectPlanInvalidation(p0, change)
     const r = await quiet(() => rebuild.rebuildFromCurrentWeek(p, [], structuredClone(was), w, context(w), { seedKey: `paired${seed}`, ...rebuild.rebuildKeepFor(p, cause) }))
+    now = Date.parse(AT)
     if (!r.ok) throw new Error(r.error)
     return { was, now: r.mesocycle, p }
   }
@@ -222,6 +229,95 @@ void (async () => {
     none(`4c. none after a sore back is added in week 5 (those weeks held ${had} before)`, rebuilt)
     none(`4d. none on the days an ease-off covers, their opening included (${opened} opened with a jump before)`, eased)
     check('4e. ...and those plans had them to lose', had > 20 && opened > 3, [had, opened])
+  }
+
+  if (run(5)) {
+    console.log('\n5. From 28 weeks pregnant no weight rises, on any road; from the due date nothing is due')
+    const late = await import(join(ROOT, 'src/lib/late-pregnancy-hold.ts'))
+    const PEOPLE = [['1010100', { training_experience: 'novice', weight_kg: 74, age: 35 }], ['1101000', { training_experience: 'intermediate', weight_kg: 66, age: 31, fitness_goal: 'functional' }], ['1001000', { training_experience: 'beginner', weight_kg: 58, age: 27, fitness_goal: 'fat_loss' }], ['1101100', { training_experience: 'intermediate', weight_kg: 70, age: 30, session_duration_preference: '60-90' }], ['1010100', { training_experience: 'novice', weight_kg: 78, age: 38, equipment_access: 'home_gym' }], ['1010100', { training_experience: 'advanced', weight_kg: 64, age: 33, session_duration_preference: '30-45' }]] as const
+    /** Each lift's heaviest loading number, week by week: one dated from 28 weeks above the last one before it. */
+    const rises = (m: any[], p: any, from: number, tag: string) => {
+      const last = new Map<string, number>(), out: string[] = []
+      for (const w of m) {
+        if (w.is_deload || w.isCalibrationWeek) continue
+        const top = new Map<string, Row>()
+        for (const r of rows([w], r => r.e.suggested_load_kg > 0)) if (!top.has(r.e.name) || top.get(r.e.name)!.e.suggested_load_kg < r.e.suggested_load_kg) top.set(r.e.name, r)
+        for (const [n, r] of top) {
+          if (w.week_number >= from && late.planWeekIsLate(p, AT, w.week_number) && last.has(n) && r.e.suggested_load_kg > last.get(n)! + 1e-9) out.push(`${tag} ${said(r)} was ${last.get(n)}`)
+          last.set(n, r.e.suggested_load_kg)
+        }
+      }
+      return out
+    }
+    const bad: Record<string, string[]> = {}
+    let plans = 0, lateWeeks = 0
+    const add = (road: string, m: any[], p: any, from: number, tag: string) => { plans++; lateWeeks += m.filter(w => late.planWeekIsLate(p, AT, w.week_number)).length; (bad[road] ??= []).push(...rises(m, p, from, tag)) }
+    for (const [i, [mask, o]] of PEOPLE.entries()) for (const s of ['s1', 's2', 's3']) for (const due of ['2026-12-21', '2027-01-11', '2027-02-08']) {
+      const base = person(mask, { ...F, height_cm: 165, health_conditions: ['pregnancy'], ...o }), p = { ...base, due_date: due }, tag = `#${i} ${s} due ${due}`
+      add('new plan', await build(p, s), p, 1, tag)
+      if (s === 's3') continue
+      const dated = await after(base, s, 5, { due_date: due }); add('a due date added', dated.now, dated.p, 5, tag)
+      const earlier = await after({ ...base, due_date: '2027-03-22' }, s, 5, { due_date: due }); add('a due date moved', earlier.now, earlier.p, 5, tag)
+      const days = await after(p, s, 6, { training_days: on('0100010') }); add('new days', days.now, days.p, 6, tag)
+      const sore = await after(p, s, 6, { injuries: ['lower_back'] }); add('an injury', sore.now, sore.p, 6, tag)
+      const ticked = await after({ ...base, health_conditions: [] }, s, 5, { health_conditions: ['pregnancy'], due_date: due }); add('the tick', ticked.now, ticked.p, 5, tag)
+    }
+    for (const [road, list] of Object.entries(bad)) none(`5a. no lift rises from 28 weeks: ${road}`, list)
+    check(`5b. ...over ${plans} plans and ${lateWeeks} weeks past 28`, plans > 200 && lateWeeks > 800, [plans, lateWeeks])
+    // THE DUE DATE. The assessors' own case: due on the first day of week 13.
+    const { restFromDueDate } = await import(join(ROOT, 'src/lib/due-date-rest.ts')).catch(() => ({ restFromDueDate: (w: any) => w }))
+    const ZOE = person('1001000', { ...F, age: 35, weight_kg: 74, height_cm: 165, training_experience: 'novice', health_conditions: ['pregnancy'], due_date: '2026-11-30' }), zoe = await build(ZOE, 's1')
+    const trains = (d: any) => d.exercises.length > 0 || !!d.plannedActivity || !!d.recommendedCardio || !!d.mobilityFiller || !!d.warmup
+    const shown = restFromDueDate(zoe, ZOE, AT, today(9)), dayIn = (m: any[], w: number, day: string) => m[w - 1].days.find((d: any) => d.day === day)
+    check('5c. seen in week 9, nothing is planned from the due date and everything before it stands', zoe[12].days.some(trains) && shown.slice(12).every((w: any) => !w.days.some(trains) && !w.coach_note) && shown.slice(0, 12).every((w: any, i: number) => w === zoe[i]))
+    const midweek = { ...ZOE, due_date: '2026-12-03' }, mid = restFromDueDate(zoe, midweek, AT, today(9))
+    check('5d. due on a Thursday, that week keeps its Monday and rests on the Thursday', trains(dayIn(mid, 13, 'Monday')) && !trains(dayIn(mid, 13, 'Thursday')))
+    check('5e. a day already gone by stays as it was once the date has passed', trains(dayIn(restFromDueDate(zoe, ZOE, AT, today(14)), 13, 'Monday')) && !trains(dayIn(restFromDueDate(zoe, ZOE, AT, today(14)), 14, 'Monday')))
+    check('5f. no due date, or no pregnancy, is the same plan untouched', restFromDueDate(zoe, { ...ZOE, due_date: null }, AT, today(9)) === zoe && restFromDueDate(zoe, { ...ZOE, health_conditions: [] }, AT, today(9)) === zoe)
+    const moved = await (async () => { now = Date.parse(`${today(9)}T12:00:00Z`); const p = { ...ZOE, due_date: '2027-01-25' }; const r = await quiet(() => rebuild.rebuildFromCurrentWeek(p, [], structuredClone(shown), 9, context(9), { seedKey: 'moved', ...rebuild.rebuildKeepFor(p, rebuild.detectPlanInvalidation(ZOE, { due_date: p.due_date })) })); now = Date.parse(AT); return r })()
+    check('5g. a date moved later gives the sessions back', moved.ok && moved.mesocycle.slice(12).every((w: any) => w.days.filter((d: any) => d.exercises.length > 0).length === 2), moved.ok ? moved.mesocycle.slice(12).map((w: any) => w.days.map((d: any) => d.exercises.length)) : moved.error)
+    const app = readFileSync(join(ROOT, 'src/App.tsx'), 'utf8').replace(/\/\/.*$/gm, '')
+    check('5h. App hands every screen, the watch and the coach that plan (one place: the plan it derives them from)', /const underGpHold = useCallback\([\s\S]{0,400}?planUnderGpHold\(\s*restFromDueDate\(weeks, profile,/.test(app) && /const mesocycle = useMemo\(\(\) => underGpHold\(storedMesocycle\)/.test(app))
+    const reads = await import(join(ROOT, 'supabase/functions/_shared/reach-out-reads.ts')), paused = async (row: any, day: string) => (await reads.reachOutReads(async () => [row] as any, new Date(`${day}T12:00:00Z`)).loadSettings('u', 'Europe/London')).pausedSince
+    const row = { due_date: '2026-11-30', health_conditions: ['pregnancy'], plan_paused_since: null }
+    check('5i. and the phone sends no session reminder from that day', await paused(row, '2026-11-30') === '2026-11-30' && await paused(row, '2026-11-29') === null && await paused({ ...row, health_conditions: [] }, '2026-12-05') === null)
+  }
+
+  if (run(6)) {
+    console.log('\n6. A session cut to 20, 25 or 30 minutes: the main lift whole, then a second and a third movement')
+    const third = (e: any) => { const p = entry(e.name)?.movement_pattern; return /_push$/.test(p) ? 'push' : /_pull$/.test(p) ? 'pull' : /knee_dominant|hip_hinge|single_leg/.test(p) ? 'legs' : null }
+    const dur = await import(join(ROOT, 'src/lib/session-duration.ts')), derive = await import(join(ROOT, 'src/lib/session-derive.ts'))
+    const EL = [['1010100', { training_experience: 'beginner' }], ['1010100', { training_experience: 'novice', fitness_goal: 'fat_loss', activity_level: 'sedentary', ...F, weight_kg: 78 }], ['1010100', { training_experience: 'intermediate', fitness_goal: 'conditioning', training_style: 'combat' }], ['1001000', { training_experience: 'intermediate', fitness_goal: 'functional', ...F, weight_kg: 65 }], ['1010100', { age: 66, training_experience: 'beginner', fitness_goal: 'functional', recovery_capacity: 'low', health_conditions: ['heart_condition'] }], ['1010100', { training_experience: 'novice', equipment_access: 'home_gym' }], ['1001000', { training_experience: 'novice', session_duration_preference: '60-90' }]] as const
+    const mainCut: string[] = [], silent: string[] = [], alone: Record<number, number> = {}, three: Record<number, number> = {}, over: string[] = [], rest: string[] = [], lost: string[] = []
+    let cuts = 0
+    for (const [mask, o] of EL) for (const s of ['s1', 's2', 's3']) { const p = person(mask, o); const m = await build(p, s); for (const wk of [3, 7, 11]) for (const d of m[wk - 1].days) {
+      const before = rows([{ ...m[wk - 1], days: [d] }]).map(r => r.e)
+      if (new Set(before.map(third).filter(Boolean)).size < 3) continue
+      const tier1 = before.filter(e => entry(e.name).mechanics_tier === 'tier1_compound'), main = tier1[0] ?? derive.dayAnchorExercise(d.exercises)
+      for (const minutes of [20, 25, 30]) {
+        const r = await quiet(() => plan.shortenOrFloor(structuredClone(m[wk - 1]), d.day, p, minutes))
+        if (!r.changed) continue
+        cuts++
+        const now = r.week.days.find((x: any) => x.day === d.day), kept = rows([{ ...r.week, days: [now] }]).map(r => r.e), took = Math.round(dur.estimateDaySeconds(now) / 60), tag = `${minutes}: ${d.focus} wk${wk} ${kept.map(e => `${e.name} ${e.sets}`).join(', ')} (${took})`
+        const m1 = kept.find(e => e.name === main?.name)
+        if (!m1 || m1.sets !== main.sets) mainCut.push(tag)
+        if (kept.length === 1) alone[minutes] = (alone[minutes] ?? 0) + 1
+        if (new Set(kept.map(third).filter(Boolean)).size === 3) three[minutes] = (three[minutes] ?? 0) + 1
+        if (took > minutes + 3 && kept.length > 1) over.push(tag)
+        if (took > minutes + 2 && !new RegExp(`about ${took} minutes`).test(r.note ?? '')) silent.push(tag)
+        for (const e of kept) { const was = before.find(x => x.name === e.name); if (e.rest !== was.rest && e.rest !== 'alternate' && parseInt(e.rest) < parseInt(was.rest) && was.rest !== 'alternate') rest.push(`${tag} ${e.name} ${was.rest} > ${e.rest}`); if (e.sets < 2 && was.sets >= 2) lost.push(tag) }
+        const half = kept.filter(e => e.superset_label); if (half.length === 1 || kept.some(e => e.rest === 'alternate' && !e.superset_label)) rest.push(`${tag} half a pair`)
+        const ramps = (now.warmup?.ramp_ups ?? []).filter((x: any) => !now.exercises.some((e: any) => e.name === x.exercise)); if (ramps.length) rest.push(`${tag} a build-up for ${ramps[0].exercise}, which is gone`)
+      }
+    } }
+    const per = cuts / 3
+    none(`6a. the main lift keeps every set in ${cuts} cuts`, mainCut)
+    check(`6b. at 25 and 30 minutes nine in ten hold legs, a push and a pull (25: ${three[25] ?? 0}, 30: ${three[30] ?? 0}, 20: ${three[20] ?? 0} of about ${Math.round(per)})`, (three[25] ?? 0) >= per * 0.88 && (three[30] ?? 0) >= per * 0.88, three)
+    check(`6c. and at 25 almost none is one lift alone (${alone[25] ?? 0})`, (alone[25] ?? 0) <= per * 0.05, alone)
+    none('6d. nothing is kept that runs more than three minutes over, but the main lift itself', over)
+    none('6e. where it runs over, the real minutes are said', silent)
+    none('6f. no rest is shortened, no pair is halved, no build-up is left for a lift that went', rest)
+    none('6g. what is kept beside it is done for two sets', lost)
   }
 
   console.log(`\n${ran} checks ran, ${failures} failed`)

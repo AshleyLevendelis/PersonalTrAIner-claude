@@ -6,6 +6,7 @@ import { HEALTH_NOT_READ } from '@/lib/health-conditions'
 import { onEasyWalks, planTakenPatch, waitsForGp, withHealthAnswers, clearancePatch, clearanceUndoPatch, gpHoldState, heldLong, GP_WORDS, SYMPTOMS_NOT_READ } from '@/lib/gp-hold'
 import { noteGpHold } from '@/lib/gp-hold-now'
 import { planUnderGpHold, trainingStillStored, setsLoggedToday, walksOnly } from '@/lib/gp-walks'
+import { restFromDueDate } from '@/lib/due-date-rest'
 import { goneWith, sameHealthAnswers, healthForCopy, healthOnOpening, healthSaveSay, healthScreenFrom, readHealthScreen, saveHealthScreen, sendPendingHealthScreen, keepHealthScreen, setGpClearHandler, HEALTH_SCREEN_COLUMNS, type HealthScreenPatch } from '@/lib/gp-hold-store'
 import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen, forShownProfile, isShown } from '@/lib/rebuild-guards'
 import { startupStep } from '@/lib/startup-step'
@@ -413,7 +414,8 @@ function App() {
   const underGpHold = useCallback((weeks: MesocycleWeek[]): MesocycleWeek[] => {
     if (!profile) return weeks
     const today = getLocalDateString(getAppNow(profile.id))
-    return planUnderGpHold(weeks, profile, { planCreatedAt: mesocycleCreatedAt ?? profile.created_at, today, loggedToday: profile.id ? setsLoggedToday(getLocalSetsForDate(profile.id, today).rows) : undefined })
+    // (And nothing from her due date on: due-date-rest.ts.)
+    return planUnderGpHold(restFromDueDate(weeks, profile, mesocycleCreatedAt ?? profile.created_at, today), profile, { planCreatedAt: mesocycleCreatedAt ?? profile.created_at, today, loggedToday: profile.id ? setsLoggedToday(getLocalSetsForDate(profile.id, today).rows) : undefined })
   // (targetDay: the app left open past midnight is on a new day, and yesterday is then a day gone by.)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile, mesocycleCreatedAt, dayOnScreen])
@@ -1050,12 +1052,12 @@ function App() {
     void (async () => {
       const [{ planComeBack }, { layoffStatus }, { getLastWorkingSessionDate, getSetsForDate }] = await Promise.all([import('@/lib/come-back-plan'), import('@/lib/layoff'), import('@/lib/set-log-store')])
       const status = layoffStatus(await getLastWorkingSessionDate(id, today), today)
-      const week = planComeBack(mesocycle.find(w => w.week_number === getActiveMesocycleWeek(createdAt, now, mesocycle.length)), now.toLocaleDateString('en-US', { weekday: 'long' }), status, profile)
+      const live = mesocycle.find(w => w.week_number === getActiveMesocycleWeek(createdAt, now, mesocycle.length))
+      const week = planComeBack(live, now.toLocaleDateString('en-US', { weekday: 'long' }), status, profile)
       if (!week || (await getSetsForDate(id, today)).length > 0) return
-      const next = mesocycle.map(w => (w.week_number === week.week_number ? week : w))
-      await saveMesocycle(id, next, createdAt)
-      // (Shown only over the plan it was worked out from: a change made while it saved stands.)
-      setMesocycle(was => (was === mesocycle ? next : was))
+      await saveMesocycle(id, mesocycle.map(w => (w === live ? week : w)), createdAt)
+      // (Shown only over the week it was worked out from: a change made while it saved stands.)
+      setMesocycle(was => was.map(w => (w === live ? week : w)))
       bumpCoachData()
     })().catch(err => console.warn('[come-back] today keeps the plan\'s own sets', err))
   }, [planFromServer, profile?.id, mesocycle]) // eslint-disable-line react-hooks/exhaustive-deps

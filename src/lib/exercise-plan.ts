@@ -27,6 +27,7 @@ import { snapPlanStart, planWeekStartDate } from './plan-week'
 import { easyCardioOnly, hasHealthCondition, healthCautionApplies, healthConditionsKnown, isPregnant, noteForProfile, lateInPregnancy, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, healthSetCeiling, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
 import { pregnancyExclusion, pregnancyWarning, type PregnancyReason } from './pregnancy-rules'
 import { WORKOUT_TYPE_WORDS } from './coach-voice'
+import { clearOrphanedSupersetLabels } from './superset-labels'
 import { knownLevelOf } from './training-level'
 import { loadGuidance, printedBackstopShare } from './load-prescription'
 import { barBackNote, DAY_ONE_VERSIONS, firstBlockStart, FIST_LADDER, isStepUpLadder, ladderNote, ladderReps, LAST_PUSH, onPushLadder, pastHisPress, PUSH_LADDER, pushRungOrder, pushUpForBlock, RAISED_PIKE, tooEasyNow, tooHardYet } from './first-block'
@@ -9636,6 +9637,33 @@ function mainLiftNamesOf(day: WorkoutDay): Set<string> {
 }
 
 const CLASS_SHORTEST_MINUTES = 10
+/** How far over the time asked for a cut session may run to keep a second and third movement (said in its note). */
+const SHORT_SESSION_OVER_SECONDS = 180
+
+/** Legs, push or pull: what a short session tries to hold one of each of. */
+function bodyThird(e: Exercise): 'legs' | 'push' | 'pull' | null {
+  const p = findEntry(e.name)?.movement_pattern
+  return p === 'horizontal_push' || p === 'vertical_push' ? 'push' : p === 'horizontal_pull' || p === 'vertical_pull' ? 'pull' : p === 'knee_dominant' || p === 'hip_hinge' || p === 'single_leg' ? 'legs' : null
+}
+/**
+ * THE TWO THAT GO WITH THE MAIN LIFT IN A SHORT SESSION: the day's own first compound for each third of the body the main lift leaves out, in
+ * the day's order; a day named for one part has no other third, so its next compounds, then its small work, each another movement.
+ */
+function shortSessionPartners(main: Exercise, work: readonly Exercise[]): Exercise[] {
+  const rest = work.filter(e => e !== main && findEntry(e.name)?.mechanics_tier !== 'cardio'), third = bodyThird(main)
+  const compound = (e: Exercise) => /_compound$/.test(findEntry(e.name)?.mechanics_tier ?? '')
+  const out = (['legs', 'push', 'pull'] as const).filter(t => t !== third).flatMap(t => rest.filter(e => bodyThird(e) === t).sort((a, b) => Number(compound(b)) - Number(compound(a))).slice(0, 1))
+  const pattern = (e: Exercise) => findEntry(e.name)?.movement_pattern
+  for (const e of [...rest.filter(compound), ...rest]) if (out.length < 2 && !out.includes(e) && !out.some(o => pattern(o) === pattern(e)) && pattern(e) !== pattern(main)) out.push(e)
+  return out.sort((a, b) => work.indexOf(a) - work.indexOf(b))
+}
+/** Two sets each, back to back where they work different thirds and neither is a top-rank lift (as shortSessionPairs has it: the second rests
+ *  while the first works), else each on its own rest. */
+function asPair(partners: Exercise[]): Exercise[] {
+  const two = partners.map(e => ({ ...e, sets: Math.min(2, e.sets), ...(e.per_set_load ? { per_set_load: resizePerSetLoads(e.per_set_load, Math.min(2, e.sets), findEntry(e.name)!) } : {}), superset_label: undefined, rest: e.rest === 'alternate' ? '60s' : e.rest }))
+  const pairs = two.length === 2 && two.every(e => findEntry(e.name)?.mechanics_tier !== 'tier1_compound') && bodyThird(two[0]) !== bodyThird(two[1])
+  return pairs ? [{ ...two[0], superset_label: 'A1' }, { ...two[1], superset_label: 'A2', rest: 'alternate' }] : two
+}
 
 export function shortenDayTo(
   week: MesocycleWeek,
@@ -9696,6 +9724,13 @@ export function shortenDayTo(
     }
   }
 
+  // THEN THE WALK, THEN THE WARM-UP'S LENGTH, BEFORE ANY LIFT (28 Dec 2026, the lead's CSCS rule, from the paired mark: a session cut to 25
+  // minutes was one lift and a walk). An easy walk can be had any day; a second and third movement cannot. The ramp-up sets, one
+  // stretch and an injury's own drill stay (shortenWarmupToFit).
+  const walk = yielded.recommendedCardio, walkGoes = !!walk && walk.timing === 'post_session' && (walk.targetRpe ?? 3) <= 4 && !walk.format
+  const walked: WorkoutDay = walkGoes ? { ...yielded, recommendedCardio: undefined, conditioning_note: undefined } : yielded
+  const lead = shortenWarmupToFit(walked, budgetSeconds, getFlaggedJoints(profile.injuries ?? []))
+
   const policy = getGoalPolicy(profile.fitness_goal || 'hypertrophy')
   // restAdjustSeconds 0: this day's rest is already prescribed and stored, so
   // there is no block-level adjustment still to come. The estimate reads what
@@ -9703,40 +9738,58 @@ export function shortenDayTo(
   // filler at all — the work alone is over the budget.
   // (With every accessory at its floor the trim had gone on to the main lift: a four-set bench came out at three, 27 Dec 2026.)
   const mains = mainLiftNamesOf(yielded)
-  const [sized] = sizeBlockToRestBudget([yielded], 0, budgetSeconds, mains, policy, undefined, mains)
+  const [sized] = sizeBlockToRestBudget([lead], 0, budgetSeconds, mains, policy, undefined, mains)
 
   // COPIED BEFORE THE MUTATING TRIM. sizeBlockToRestBudget returns a new day,
   // but the exercises it did not touch are the caller's own objects — the
   // trap settle-week.ts's header records paying for on 13 Sep.
   const shortened: WorkoutDay = { ...sized, exercises: sized.exercises.map(e => ({ ...e })) }
-  trimWeekRestForBudget([shortened], budgetSeconds, undefined, policy.minLoadedMainLiftRestSeconds, profile.training_style || 'hybrid')
+  // (Rests are not cut to make the time, his 18 Sep 2026 ruling "protect the rest, do less": fewer lifts are kept instead, below.)
+  if (!pastFloor) trimWeekRestForBudget([shortened], budgetSeconds, undefined, policy.minLoadedMainLiftRestSeconds, profile.training_style || 'hybrid')
 
   // PAST THE FLOOR WHEN THE TIME ASKS FOR IT (his ruling 28 Nov 2026, "advise, then allow"). Measured that day: asked
   // for 10, 15 or 20 minutes, the floor (the main lifts kept whole, three exercises) gave 27-31 minutes, so "I've
-  // only got 15 minutes" got a 30-minute session. Now, still over by more than two minutes, the session keeps its
-  // movement prep and its main lift only (CSCS, mine: the main lift carries the block's progression, and the
-  // accessories are the adjustable volume). The main lift keeps every set: his 13 Sep 2026 ruling protects it, and a
-  // second lift on the day (two tier-1s) goes before the first. Said before the tap, in `note`, with the minutes it
-  // really takes when even that is over.
+  // only got 15 minutes" got a 30-minute session.
+  // SO, STILL OVER BY MORE THAN TWO MINUTES (28 Dec 2026, the lead's CSCS rule; it was the main lift alone): the main lift with every set
+  // (his 13 Sep and 28 Nov rulings), then the day's two missing movements of legs, push and pull as a pair at two sets; one of
+  // them where two do not fit; the main lift alone where neither does. What there was no time for is a movement, never a set of
+  // the lift the block progresses. The minutes it really takes are said in `note` before the tap.
   let note: string | undefined
   if (pastFloor && estimateDaySeconds(shortened) > budgetSeconds + 120) {
-    const primers = new Set(shortened.exercises.filter(e => findEntry(e.name)?.mechanics_tier === 'primer').map(e => e.name))
-    let keep = shortened.exercises.filter(e => mains.has(e.name))
-    const lean = (k: typeof keep): WorkoutDay => ({ ...shortened, exercises: shortened.exercises.filter(e => primers.has(e.name) || k.includes(e)).map(e => ({ ...e })) })
-    let leanDay = lean(keep)
-    while (keep.length > 1 && estimateDaySeconds(leanDay) > budgetSeconds) { keep = keep.slice(0, -1); leanDay = lean(keep) }
-    if (keep.length > 0 && leanDay.exercises.length < shortened.exercises.length) {
-      const lifts = leanDay.exercises.filter(e => !primers.has(e.name))
-      const named = lifts.map(e => `${e.name} (${e.sets} sets)`).join(' and ')
-      const took = Math.round(estimateDaySeconds(leanDay) / 60)
-      note = `To fit ${minutes} minutes this keeps your warm-up and ${named} only; the rest of ${dayName} waits for next time, and it still counts as a session.`
+    const work = lead.exercises.filter(e => findEntry(e.name)?.mechanics_tier !== 'primer' && !e.jump_block)
+    const main = work.find(e => mains.has(e.name))
+    const flagged = getFlaggedJoints(profile.injuries ?? [])
+    const prep = (e: Exercise) => { const x = findEntry(e.name); return x?.mechanics_tier === 'primer' && (isIndicatedFor(x, flagged) || isRehabOnly(x)) }
+    const [first, second] = main ? shortSessionPartners(main, work) : []
+    const cardio = walkGoes ? undefined : lead.recommendedCardio
+    const lean = (partners: Exercise[], keepsCardio: boolean): WorkoutDay => {
+      const exercises = [...lead.exercises.filter(prep), ...(main ? [main] : []), ...asPair(partners)].map(e => ({ ...e }))
+      const gone = new Map(lead.exercises.filter(e => !exercises.some(k => k.name === e.name)).map(e => [e.name, 0]))
+      return shortenWarmupToFit({ ...lead, recommendedCardio: keepsCardio ? cardio : undefined, ...(keepsCardio ? {} : { conditioning_note: undefined }),
+        warmup: warmupAsDrawn(lead.warmup, gone) ?? lead.warmup, exercises }, budgetSeconds, flagged)
+    }
+    const both = [first, second].filter((e): e is Exercise => !!e), one = both.slice(0, 1), other = both.slice(1)
+    // (Cardio after the lifting gives way to a second movement too; where fitness is the goal, one movement gives way to it first.)
+    const tries: [Exercise[], boolean][] = profile.fitness_goal === 'conditioning'
+      ? [[both, true], [one, true], [both, false], [one, false], [other, false], [[], true], [[], false]]
+      : [[both, true], [both, false], [one, true], [one, false], [other, false], [[], true], [[], false]]
+    const options = tries.map(([partners, keepsCardio]) => lean(partners, keepsCardio))
+    const pick = options.find(o => estimateDaySeconds(o) <= budgetSeconds + SHORT_SESSION_OVER_SECONDS) ?? options[options.length - 1]
+    if (main && estimateDaySeconds(pick) < estimateDaySeconds(shortened)) {
+      const lifts = pick.exercises.filter(e => !prep(e)), took = Math.round(estimateDaySeconds(pick) / 60)
+      const named = lifts.map(e => `${e.name} (${e.sets} sets)`)
+      note = `To fit ${minutes} minutes this keeps your warm-up and ${named.length > 1 ? `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}` : named[0]} only; the rest of ${dayName} waits for next time, and it still counts as a session.`
         + (took > minutes + 2 ? ` It takes about ${took} minutes, the shortest that keeps every set of the main lift.` : '')
-      shortened.exercises = leanDay.exercises
+      Object.assign(shortened, pick)
     }
   }
 
+  // (A pair that lost one of its two is no pair: the label goes and the rest becomes its own.)
+  shortened.exercises = clearOrphanedSupersetLabels(shortened.exercises)
+  // (...and a build-up for a lift that went goes with it.)
+  shortened.warmup = warmupAsDrawn(shortened.warmup, new Map(day.exercises.filter(e => !shortened.exercises.some(k => k.name === e.name)).map(e => [e.name, 0]))) ?? shortened.warmup
   const keptBefore = new Map(day.exercises.map(ex => [ex.name, ex.sets]))
-  const droppedExercises = day.exercises.filter(ex => !shortened.exercises.some(e => e.name === ex.name)).map(ex => ex.name)
+  const droppedExercises = [...day.exercises.filter(ex => !shortened.exercises.some(e => e.name === ex.name)).map(ex => ex.name), ...(day.recommendedCardio && !day.recommendedCardio.is_filler && !shortened.recommendedCardio ? [day.recommendedCardio.activity.split(' — ')[0]] : [])]
   let setsRemoved = 0
   for (const ex of shortened.exercises) {
     const was = keptBefore.get(ex.name)
@@ -12945,9 +12998,10 @@ export function generateMesocycle(
     for (const w of weeks.slice(blockStartIndex)) for (let i = 0; i < w.days.length; i++) {
       const counts = new Map<string, number>()
       for (const ex of w.days[i].exercises) if (ex.superset_label) counts.set(ex.superset_label[0], (counts.get(ex.superset_label[0]) ?? 0) + 1)
-      if (![...counts.values()].some(n => n < 2)) continue
-      w.days[i] = { ...w.days[i], exercises: w.days[i].exercises.map(ex => ex.superset_label && (counts.get(ex.superset_label[0]) ?? 0) < 2
-        ? { ...ex, superset_label: undefined, rest: ex.rest === 'alternate' ? '60s' : ex.rest } : ex) }
+      if (![...counts.values()].some(n => n < 2) && !w.days[i].exercises.some(ex => !ex.superset_label && ex.rest === 'alternate')) continue
+      w.days[i] = { ...w.days[i], exercises: clearOrphanedSupersetLabels(w.days[i].exercises) }
+      // (Its own rest is longer than half of one: the warm-up's length gives, as everywhere a day runs over.)
+      w.days[i] = shortenWarmupToFit(w.days[i], getSessionMaximumSeconds(profile.session_duration_preference || '45-60') + optionalFillerSeconds(w.days[i]), getFlaggedJoints(profile.injuries ?? []))
       if (profile.session_duration_preference === '20-30') trimShortSessionSets(w.days, getSessionMaximumSeconds('20-30'), undefined, getFlaggedJoints(profile.injuries ?? []))
     }
     // EACH MUSCLE'S WEEK IS SETTLED LAST, ONCE A BLOCK (26 Dec 2026, block-volume.ts): nothing after it may add a set.
