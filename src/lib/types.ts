@@ -377,6 +377,8 @@ export interface Exercise {
    * his, never the prescription (the lead's ruling, 11 Dec 2026).
    */
   sets_by_person?: boolean
+  /** The first session back after weeks away has been decided for this row (come-back.ts): true, it was made smaller; false, he asked for the full session. */
+  eased_back?: boolean
   id?: string
   name: string
   sets: number

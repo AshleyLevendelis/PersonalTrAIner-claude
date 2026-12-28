@@ -150,6 +150,48 @@ void (async () => {
     check('2f. ...and a swap was made', made > 0, made)
   }
 
+  if (run(3)) {
+    console.log('\n3. The first session back after three weeks or more: fewer sets, no low reps, no hard effort')
+    const [back, write, lay, card, undo, count] = await Promise.all(['come-back', 'come-back-plan', 'layoff', 'todays-card-weights', 'lighter-today', 'session-count'].map(m => import(join(ROOT, 'src/lib', `${m}.ts`))))
+    const away = (days: number) => lay.layoffStatus(today(1), new Date(Date.parse(AT) + days * 864e5).toISOString().slice(0, 10))
+    const FRANK = person('1010100', { age: 77, weight_kg: 74, training_experience: 'intermediate', injuries: ['shoulders'] }), AL = person('1101100', { age: 27, weight_kg: 82, training_experience: 'intermediate', training_style: 'bodybuilding', session_duration_preference: '60-90' })
+    const asCard = (e: any, p: any, days: number) => card.liveRowExercise(e, { progressedLoads: {}, progressedAddedLoads: {}, layoff: away(days), profile: p }).rowEx
+    const low: string[] = [], hard: string[] = [], heavy: string[] = [], shares: number[] = [], thin: string[] = []
+    let strength = 0
+    for (const p of [FRANK, AL, CAL]) for (const s of ['s1', 's2']) for (const w of (await build(p, s)).filter(w => !w.is_deload && w.week_number >= 9)) for (const d of w.days) {
+      const work = rows([{ ...w, days: [d] }]); if (work.length === 0) continue
+      let had = 0, has = 0
+      for (const r of work) {
+        const now = asCard(r.e, p, 28), n = reps(now), was = reps(r.e)
+        had += r.e.sets; has += now.sets
+        if (was && was[0] < 6) strength++
+        if (n && (now.prescription_type ?? 'reps') === 'reps' && n[0] < (p.age >= 60 ? 8 : 6)) low.push(`${p.age} ${said({ ...r, e: now })}`)
+        if (rpe(now) > 6.5) hard.push(said({ ...r, e: now }))
+        if (r.e.sets > 2 && now.sets < 2) thin.push(said({ ...r, e: now }))
+        const mid = (x: any) => { const k = reps(x)!; return (k[0] + k[1]) / 2 + 10 - rpe(x) }
+        if (n && was && r.e.suggested_load_kg && now.reps !== r.e.reps && now.suggested_load_kg > Math.min(r.e.suggested_load_kg, r.e.suggested_load_kg / share(mid(r.e)) * share(mid(now))) * 0.9 + step(r.e) + 1e-6) heavy.push(`${said(r)} > ${said({ ...r, e: now })}`)
+      }
+      shares.push(has / had)
+    }
+    const mean = shares.reduce((a, b) => a + b, 0) / shares.length
+    check(`3a. about two thirds of the sets over ${shares.length} sessions (mean ${mean.toFixed(2)})`, shares.length > 60 && mean > 0.58 && mean < 0.75, mean)
+    none(`3b. nobody opens in a strength block's reps, and from 60 nothing is under eight (${strength} rows were under six)`, low)
+    none('3c. nothing harder than RPE 6-7', hard)
+    none('3d. where the reps moved the weight is nine tenths of what the printed set stands for at the new ones', heavy)
+    none('3e. an exercise with three sets or more keeps two', thin)
+    check('3f. ...and the fixture reaches the low-rep blocks', strength > 30, strength)
+    const m = await build(AL, 's1'), w11 = m[10], d = w11.days[0], bench = d.exercises.find((e: any) => reps(e) && entry(e.name)?.mechanics_tier === 'tier1_compound')
+    const same = (st: any) => back.comeBackRow(bench, st, 27) === bench
+    check("3g. twenty days away, no break, or one lift's own gap changes no set; twenty-one does", same(away(20)) && same(away(3)) && same({ ...away(30), perLift: true }) && !same(away(21)))
+    const wrote = write.planComeBack(w11, d.day, away(30), AL), after11 = wrote?.days.find((x: any) => x.day === d.day)
+    check('3h. written into the plan it is the day the card shows, once: opening the app again takes nothing more', !!after11 && after11.exercises.every((e: any) => asCard(e, AL, 30).sets === e.sets) && write.planComeBack(wrote, d.day, away(30), AL) === null)
+    check('3i. ...so a session done as shown is not counted short', !!after11 && count.sessionSetCount(after11, [])?.planned < count.sessionSetCount(d, [])?.planned)
+    const undone = wrote && undo.undoLighterToday([wrote], 11, d.day, 0), full = undone?.ok && undone.mesocycle[0].days.find((x: any) => x.day === d.day)
+    check('3j. "Put the full session back" gives every set back, and it stays back', !!full && full.exercises.every((e: any, i: number) => e.sets === d.exercises[i].sets && e.reps === d.exercises[i].reps)
+      && write.planComeBack({ ...w11, days: [full] }, d.day, away(30), AL) === null && full.exercises.every((e: any) => asCard(e, AL, 30).sets === e.sets))
+    check('3k. twelve weeks or more still offers the restart', away(84).band === 'restart' && away(83).band !== 'restart')
+  }
+
   if (run(4)) {
     console.log('\n4. A sore back: no jump, no landing, no hanging leg raise, no loaded twist')
     const IMPACT: string[] = [...preg.PREGNANCY_IMPACT], TRUNK = /^(Hanging Leg Raises|Cable Woodchops|Dumbbell Woodchop|Landmine Rotation|Russian Twist|Rotary Torso Machine)$/

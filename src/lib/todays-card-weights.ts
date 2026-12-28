@@ -16,6 +16,7 @@ import { getFlaggedJoints } from './exercise-plan'
 import { phaseOfLabel } from './periodization'
 import { repRange } from './set-nudge'
 import { easesWeights, easeWeightKg, easeAddedKg, layoffWeightFrom, liftLayoff, slotLastDate, NO_LAYOFF as NO_LAYOFF_STATUS, type LayoffStatus } from './layoff'
+import { comeBackRow } from './come-back'
 import { layoffLiftNote, staleLiftNote } from './coach-voice'
 import { planDaysForDate } from './plan-week'
 import { addDays as addDaysIso, daysBetween } from './session-move'
@@ -158,6 +159,8 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
   // WEEK 1 IS READ ONLY WHEN IT IS NOT A TESTING WEEK (4 Dec 2026, F8): a plan that skipped the testing week (he gave
   // his lifts) prices week 1's other lifts from the table, and their first session must open as a search too.
   if (!profileId || !workout || workout.exercises.length === 0) return NONE
+  // The first session back after weeks away is priced for the reps it shows (come-back.ts), never a strength block's.
+  workout = { ...workout, exercises: workout.exercises.map(ex => comeBackRow(ex, layoff, profile?.age)) }
   // THE WHOLE BREAK, for every ramp slot (item 1): a lift's own gap below can only add to it.
   const rampEased: Record<string, boolean> = {}
   for (const ex of workout.exercises) if (ex.calibration_ramp) rampEased[ex.name] = easesWeights(layoff)
@@ -1110,7 +1113,7 @@ export function liveRowExercise(
     ramp?: RampToday
   },
 ): { rowEx: Exercise; printedEasedFrom: number | null; progressedLoad: number | undefined } {
-  ex = withRampStoodDown(ex, ramp, profile)
+  ex = comeBackRow(withRampStoodDown(ex, ramp, profile), layoff, profile?.age)
   // The progressed added weight REPLACES the plan's figure on the row, so a
   // trainee who hit their reps last week actually sees +17.5kg rather than
   // the plan's +15kg with a note about it. Substituted here, on a copy,

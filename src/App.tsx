@@ -1036,6 +1036,29 @@ function App() {
     safetyTried.current = key
     void planUpdate.applySafetyFix().finally(() => setSafetySettled(n => n + 1))
   }, [safetyFixDue, profile?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  /**
+   * THE FIRST SESSION BACK AFTER WEEKS AWAY, WRITTEN INTO THE PLAN (28 Dec 2026, come-back.ts): the card already shows it smaller;
+   * this makes the session's own count agree, today and in the days after. Once an open, only over the server's plan, never once
+   * a set is logged today, never while paused. A save that fails changes nothing on screen and is asked again next open.
+   */
+  const comeBackTried = useRef('')
+  useEffect(() => {
+    if (!planFromServer || !profile?.id || mesocycle.length === 0) return
+    const id = profile.id, now = getAppNow(id), today = getLocalDateString(now), createdAt = mesocycleCreatedAt ?? profile.created_at
+    if (comeBackTried.current === `${id}|${today}` || isPausedOn(today, profile.plan_paused_since ?? dueDatePauseSince(profile, today))) return
+    comeBackTried.current = `${id}|${today}`
+    void (async () => {
+      const [{ planComeBack }, { layoffStatus }, { getLastWorkingSessionDate, getSetsForDate }] = await Promise.all([import('@/lib/come-back-plan'), import('@/lib/layoff'), import('@/lib/set-log-store')])
+      const status = layoffStatus(await getLastWorkingSessionDate(id, today), today)
+      const week = planComeBack(mesocycle.find(w => w.week_number === getActiveMesocycleWeek(createdAt, now, mesocycle.length)), now.toLocaleDateString('en-US', { weekday: 'long' }), status, profile)
+      if (!week || (await getSetsForDate(id, today)).length > 0) return
+      const next = mesocycle.map(w => (w.week_number === week.week_number ? week : w))
+      await saveMesocycle(id, next, createdAt)
+      // (Shown only over the plan it was worked out from: a change made while it saved stands.)
+      setMesocycle(was => (was === mesocycle ? next : was))
+      bumpCoachData()
+    })().catch(err => console.warn('[come-back] today keeps the plan\'s own sets', err))
+  }, [planFromServer, profile?.id, mesocycle]) // eslint-disable-line react-hooks/exhaustive-deps
   const smartBlocks: SmartBlockController | null = profile?.id && mesocycle.length > 0 && smartBlockMemory.current ? (() => {
     const createdAt = mesocycleCreatedAt ?? profile.created_at
     const now = getAppNow(profile.id)
