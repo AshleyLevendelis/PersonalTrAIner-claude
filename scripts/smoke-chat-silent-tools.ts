@@ -4,7 +4,7 @@
 // text (what Gemini does), and a fake database. Run with: npm run verify:chat-silent-tools
 /** What the health question (health-check.ts) gets back: a word, a failure, or nothing in time; and how often it was asked. */
 let healthSays: "yes" | "no" | "maybe so" | "error" | "slow" = "no"; let healthAsked = 0;
-const healthReply = async (signal?: AbortSignal) => { healthAsked++;
+let healthSaw = ""; const healthReply = async (signal?: AbortSignal, body = "") => { healthAsked++; healthSaw = body;
   if (healthSays === "error") return new Response("{}", { status: 500 });
   if (healthSays === "slow") await new Promise((r, no) => { const t = setTimeout(r, 2600); signal?.addEventListener("abort", () => { clearTimeout(t); no(new Error("aborted")); }); });
   return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: healthSays === "slow" ? "no" : healthSays }] }, finishReason: "STOP" }] }), { headers: { "Content-Type": "application/json" } }); };
@@ -13,7 +13,7 @@ let script: Array<Record<string, unknown>> = [];
 globalThis.fetch = async (input: any, init?: any) => {
   const url = typeof input === "string" ? input : input.url;
   if (url.includes("generativelanguage")) {
-    if (String(init?.body).includes("HEALTH CHECK ON ONE MESSAGE.")) return healthReply(init?.signal);
+    if (String(init?.body).includes("HEALTH CHECK ON ONE MESSAGE.")) return healthReply(init?.signal, String(init?.body));
     const next = script.shift() ?? { text: "Aching after two days back is normal: your muscles are adapting, and it eases in a couple of days." };
     const parts = "call" in next ? [{ functionCall: next.call }] : [{ text: next.text }];
     return new Response(JSON.stringify({ candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 } }), { headers: { "Content-Type": "application/json" } });
@@ -147,6 +147,15 @@ for (const [name, says, card, said, history] of cases) {
   healthSays = says; healthAsked = 0; const r = await turn(said, [move, WORDS], {}, history);
   check(`health: ${name}: ${card ? "the card" : "no card, and words"}`, healthAsked === 1 && (card ? r.body.proposal?.kind === "propose_session_move" : !r.body.proposal && /about that first/.test(r.body.reply ?? "")), { asked: healthAsked, body: r.body });
 }
+// The last review: the end of a long message, and anything beside a pain the app has already asked about.
+healthSays = "yes"; healthSaw = "";
+await turn("Work has been mad this week. ".repeat(40) + "Do push day today. I keep seeing spots.", [move, WORDS], {}, []);
+check("health: a long message is read to its end", /I keep seeing spots/.test(healthSaw), healthSaw.length);
+healthAsked = 0; healthSaw = "";
+const besides = await turn("Yes, just a niggle in my shoulder, and my waters might have gone", [move, WORDS], {}, OFFERED);
+check("health: a pain in the message does not skip the question, which asks about anything else", healthAsked === 1 && /something ELSE about their health/.test(healthSaw) && !besides.body.proposal, { healthAsked, body: besides.body });
+healthSaw = ""; await turn("yes, let's do legs", [move, WORDS], {}, OFFERED);
+check("health: ...and says so only when there is one", healthSaw !== "" && !/something ELSE/.test(healthSaw), healthSaw.length);
 healthSays = "yes"; healthAsked = 0;
 const bare = await turn("Yes please", [move], {}, OFFERED);
 check("health: a bare yes is not asked about", healthAsked === 0 && bare.body.proposal?.kind === "propose_session_move", { healthAsked, body: bare.body });

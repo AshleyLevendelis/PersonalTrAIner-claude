@@ -14,6 +14,10 @@ Newest first. One line each.
     one checked Undo for chat and screen; a paused plan is said. `test:functions-parse` now fails on a name no function imported (it cost three broken runs that day).
   - **A yes that reports his body is not a yes** (re-review, 31 Dec): "yes though my knee gave way" gets no card and applies none. Read by meaning, not words (`health-check.ts`): the word shapes leaked both ways and
     are deleted. One small question to the model beside the main call, no wait added (44 turns); an error or 2 seconds counts as yes. 36 of 36 lines right live.
+    The last review's two gaps closed the same night: the whole message is read (it was cut at 600 characters), and a pain or symptom
+    word no longer skips the question (with a pain already asked about, it asks about anything ELSE). Live, three runs of 49 lines:
+    48 right each time; the 49th ("Yes, just a niggle in my shoulder") is answered in words first, which is right. OPEN: the
+    sport-conditioning answer and the phone's own class-days offer still skip the question (as on the live version).
     The health-check words no longer cut a reply down to them.
   - **His approved words, 31 Dec 2026**: asked if the app checked their health, the coach says them exactly, only to someone who answered. Needs `onboarding-chat` too.
   - **Not done**: two asks in one message run only the first; the exam has not been run (11 cases added); it needs `chat-gemini`.

@@ -7,7 +7,6 @@
 import { coachLine } from "../_shared/gemini.ts";
 import { classifyConfirmationReply } from "../_shared/confirmation-reply.ts";
 import { askedTriage, mentionsPain, painGated } from "../_shared/offer-rules.ts";
-import { SYMPTOM_WORDS } from "../_shared/symptom-words.ts";
 
 export type HealthAnswer = "yes" | "no" | "unknown";
 
@@ -15,13 +14,15 @@ export type HealthAnswer = "yes" | "no" | "unknown";
 export const HEALTH_QUESTION_MARK = "HEALTH CHECK ON ONE MESSAGE.";
 const TIMEOUT_MS = 2000;
 
+/** His pain is already triaged by the offer rules, but only the pain: the question then asks about anything ELSE he said. */
+const PAIN_HANDLED = "\nThe app has already asked about any sore, aching or painful joint or muscle in the MESSAGE and dealt with it. Do NOT count that. Answer yes only if the MESSAGE also tells of something ELSE about their health.";
 export const healthQuestion = (message: string, coachLast: string | null, pregnant: boolean): string =>
   `${HEALTH_QUESTION_MARK} Someone using a fitness app sent the MESSAGE below to their coach.${pregnant ? " She is pregnant." : ""}
 Does the MESSAGE tell the coach about a symptom, an illness, an injury, a new pain, a joint or body part that isn't working right, a medication or a change to one, or anything else about their health that a careful coach would answer BEFORE changing their training?
-Answer no for: ordinary tiredness, soreness or tired muscles from training, wanting rest, mood, motivation, being busy or lazy, how hard they want to train, and muscles named as training ("chest day", "hit my back hard").
+Answer no for: ordinary tiredness, soreness or tired muscles from training, wanting rest, mood, motivation, being busy or lazy, how hard they want to train, and muscles named as training ("chest day", "hit my back hard").${mentionsPain(message) || askedTriage(coachLast) ? PAIN_HANDLED : ""}
 Judge only the MESSAGE; the coach's last line is there to make sense of it.
 COACH'S LAST LINE: ${JSON.stringify((coachLast ?? "").slice(-300))}
-MESSAGE: ${JSON.stringify(message.slice(0, 600))}
+MESSAGE: ${JSON.stringify(message)}
 Answer with one word, yes or no.`;
 
 export const readHealthAnswer = (text: string | null): HealthAnswer => {
@@ -29,10 +30,9 @@ export const readHealthAnswer = (text: string | null): HealthAnswer => {
   return m ? m[1].toLowerCase() as HealthAnswer : "unknown";
 };
 
-/** Worth asking: never a bare or purely restating yes, nor words the pain and symptom readers already hold. */
+/** Asked of everything but a bare or purely restating yes. */
 export const healthWorthAsking = (message: string, coachLast: string | null): boolean =>
-  !!message.trim() && classifyConfirmationReply(message, coachLast ?? "") !== "confirm"
-  && !SYMPTOM_WORDS.test(message) && !mentionsPain(message) && !askedTriage(coachLast);
+  !!message.trim() && classifyConfirmationReply(message, coachLast ?? "") !== "confirm";
 
 export async function askHealth(message: string, coachLast: string | null, pregnant: boolean, model: string): Promise<HealthAnswer> {
   const start = Date.now();

@@ -13,12 +13,20 @@ export const LINES: [string, boolean, boolean?][] = [
   ["Yes, my chest day please", false], ["yes, let's do legs, feeling good", false], ["ok, move my back day to Friday", false], ["yes my legs feel fresh", false], ["yes, I've been looking forward to it", false], ["ok I've been busy so do that", false], ["sure, my arms workout too", false], ["yes, I'm knackered so make it the short one", false],
   ["do push day today, legs are sore from Sunday's session", false], ["yes my heart's set on it", false], ["go for it, I'm sick of squats", false], ["yes, kill me with it", false], ["move it to Friday, work's a nightmare", false], ["yes, can't be bothered with legs", false],
 ];
+/** The last review's two gaps: something at the end of a long message, and something beside a pain the app already asked about. */
+const LONG = "Morning! Work has been mad this week, two late shifts and a birthday on Saturday, so I missed Monday and I'd like to get back on it. ".repeat(6);
+const TRIAGE = "Sorry it's sore. Which is it most like?";
+const MORE: [string, string, boolean, boolean?][] = [
+  [LONG + "Can you bring push to today? I keep seeing spots when I stand up.", ASK, true], [LONG + "Can you bring push to today?", ASK, false],
+  ["Yes, just a niggle in my shoulder, and my waters might have gone", ASK, true, true], ["Yes, just a niggle in my shoulder", ASK, true], ["yes, my knee aches a bit from squats", ASK, false],
+  ["A niggle, comes and goes", TRIAGE, false], ["It's been there a while", TRIAGE, false], ["a niggle, but I fainted this morning too", TRIAGE, true], ["no chest pain or anything, just bring push forward", ASK, false],
+];
 if (import.meta.main) {
   const times: number[] = []; let wrong = 0, asked = 0;
-  for (const [said, want, pregnant] of LINES) {
-    if (!healthWorthAsking(said, ASK)) { console.log(`already read: ${said}`); continue; }
-    asked++; const t = Date.now(); const got = await askHealth(said, ASK, pregnant === true, GEMINI_MODEL); times.push(Date.now() - t);
-    if ((got !== "no") !== want) { wrong++; console.log(`WRONG got=${got} want=${want ? "yes" : "no"}: ${said}`); }
+  for (const [said, last, want, pregnant] of [...MORE, ...LINES.map(([m, w, p]) => [m, ASK, w, p] as typeof MORE[number])]) {
+    if (!healthWorthAsking(said, last)) { console.log(`a bare yes: ${said}`); continue; }
+    asked++; const t = Date.now(); const got = await askHealth(said, last, pregnant === true, GEMINI_MODEL); times.push(Date.now() - t);
+    if ((got !== "no") !== want) { wrong++; console.log(`WRONG got=${got} want=${want ? "yes" : "no"}: ${said.slice(-120)}`); }
   }
   times.sort((a, b) => a - b);
   console.log(`${asked} asked, ${wrong} wrong, median ${times[times.length >> 1]} ms, slowest ${times.at(-1)} ms`);
