@@ -12,6 +12,7 @@
 import { readdirSync, readFileSync, statSync } from 'fs'
 import { join } from 'path'
 import { transformSync } from 'esbuild'
+import ts from 'typescript'
 
 let failures = 0
 let ran = 0
@@ -52,6 +53,16 @@ const broken = files.map(f => ({ f, e: parseError(readFileSync(f, 'utf8'), f) })
 check('none has a syntax error', broken.length === 0, broken.slice(0, 5))
 const coach = readFileSync(join(ROOT, 'chat-gemini/index.ts'), 'utf8')
 check('the coach\'s file is the big one it should be (over 3,000 lines), so the parse above read the real thing', coach.split('\n').length > 3000, coach.split('\n').length)
+
+// A NAME NOBODY IMPORTED PARSES FINE AND FAILS ON EVERY MESSAGE (31 Dec 2026, three times in one day): the compiler's own
+// "cannot find name", over each function and all it imports. Deno's globals are the only ones it may not know.
+console.log('\n3. Every name used exists')
+const program = ts.createProgram(files.filter(f => f.endsWith('index.ts')), { noEmit: true, skipLibCheck: true, allowImportingTsExtensions: true, module: ts.ModuleKind.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ES2022, lib: ['lib.es2022.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'], types: [] })
+const unknown = ts.getPreEmitDiagnostics(program).filter(d => [2304, 2552, 2448].includes(d.code)).map(d => `${d.file?.fileName.split('/').slice(-2).join('/')}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`)
+check('the compiler really read them (it does not know Deno)', unknown.some(m => m.includes("'Deno'")))
+const lost = unknown.filter(m => !/'(?:Deno|EdgeRuntime)'/.test(m))
+check('no function uses a name it never imported', lost.length === 0, lost.slice(0, 6))
 
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.log(`${failures} FAILED`); process.exitCode = 1 } else console.log('Every edge function file parses.')

@@ -2,10 +2,12 @@
 // any day, which session his words mean, and the server's hand-back rules. Browser half: verify:chat-freedom.
 import { readFileSync } from 'node:fs'
 import { planDayChange, sessionForDate, dayChangeAsk, dayChangeCost, type SessionMove } from '../src/lib/session-move'
-import { sessionHeSays, type NameableDay } from '../src/lib/session-named'
-import { saysForGood } from '../src/lib/offer-rules'
+import { offerAnsweredBy } from '../src/lib/chat-reply'
+import { classifyConfirmationReply } from '../src/lib/confirmation-reply'
+import { detectPlanClaim } from '../src/lib/plan-claim'
+import { mentionsPain, saysForGood } from '../src/lib/offer-rules'
 import { missedDayView } from '../src/lib/missed-day'
-import { asksForAChange, offerHeAccepts, offersInWords, readToolRefused, realToolName, withoutSentences, wrongFamily } from '../supabase/functions/chat-gemini/hand-back'
+import { alreadyDoneFact, asksForAChange, healthInExchange, offerHeAccepts, offersInWords, readToolRefused, realToolName, withoutSentences, wrongFamily } from '../supabase/functions/chat-gemini/hand-back'
 import { detectInventedScheme, planPromiseReason } from '../supabase/functions/_shared/plan-promise'
 import { unaskedMainLiftSwap } from '../supabase/functions/chat-gemini/bro-science'
 import { resolvePlainReply } from '../supabase/functions/chat-gemini/tool-reply'
@@ -50,18 +52,39 @@ check('a day that has gone takes nothing', (change(FRI, MON) as { reason?: strin
 const full = planDayChange({ fromDate: MON, toDate: WED, todayDate: WED, planFor: () => [...plan, day('Saturday', 'A'), day('Sunday', 'B')], weekOf })
 check('no free day left: the other session sits out, and that is said', full.ok && !!full.displaced && full.displaced.date === null)
 
-console.log('\n2. Which session his words mean')
-const cells: NameableDay[] = [[MON, 'Monday', 'Push & Press'], [WED, 'Wednesday', 'Squat & Carry'], [THU, 'Thursday', 'Upper Pull & Core'], [FRI, 'Friday', 'Hinge & Legs'], [SAT, 'Saturday', null]].map(([date, dayName, focus]) => ({ date: date!, dayName: dayName!, focus, trained: false }))
-const means = (said: string, c = cells) => sessionHeSays(said, c, { except: WED })?.dayName ?? null
-for (const [said, want] of [['Could I have a upper body worjout for today instead?', 'Monday'], ["Move Monday's push session to tofay", 'Monday'], ['No. Do push and press today', 'Monday'],
-  ['push day today', 'Monday'], ['bring fridays session forward to today', 'Friday'], ['leg day today', 'Friday'], ['pull day today', 'Thursday'], ['give me a cardio workout today', null],
-  ['swap leg press for lunges today', null], ['Move Saturdays workout to today', null]] as [string, string | null][]) check(`"${said}" is ${want ?? 'no session'}`, means(said) === want, means(said))
-check('one already trained gives way to one still to do', means('upper body today', cells.map(c => c.dayName === 'Monday' ? { ...c, trained: true } : c)) === 'Thursday')
+console.log('\n1b. A day marked as something else')
+const marked = (date: string, m: Partial<{ swappedFor: string; rest: boolean }>) => planDayChange({ fromDate: MON, toDate: date, todayDate: WED, planFor: () => plan, weekOf,
+  markOn: d => d === date ? { date, swappedFor: m.swappedFor ?? null, rest: !!m.rest, missed: false } : null })
+for (const [name, m] of [['an activity', { swappedFor: 'Muay Thai' }], ['a chosen rest', { rest: true }]] as const) {
+  const c = marked(WED, m)
+  check(`${name} on the day comes off, and what it replaced is not sent anywhere`, c.ok && c.clears?.date === WED && c.displaced === null && c.writes.length === 1, c)
+}
+const other = planDayChange({ fromDate: FRI, toDate: WED, todayDate: WED, planFor: () => plan, weekOf, markOn: d => d === FRI ? { date: d, swappedFor: 'Swim', rest: false, missed: false } : null })
+check('nothing is sent to a day given to something else', other.ok && other.displaced?.date === SAT, other)
+
+console.log('\n2. What a yes is')
+const ASK = 'I can bring it forward. Want me to swap today and Friday?'
+for (const y of ['yes', 'Yes please', 'Yes, swap them', 'yeah do it', 'yes move it to Friday']) check(`"${y}" accepts`, offerHeAccepts(y, ASK) !== null)
+for (const n of ['ok not now', 'ok no thanks', 'yeah no', "ok I'll think about it", 'ok thanks', 'okay leave it as it is', 'ok stop', 'Yes and my chest feels tight', 'yes my shoulder pinches when I press', "yes it's sharp"]) check(`"${n}" does not`, offerHeAccepts(n, ASK) === null)
+const u = (content: string) => ({ role: 'user', content }), a = (content: string) => ({ role: 'assistant', content })
+check('pain or a symptom anywhere in the exchange keeps the second go away', [[u('my chest feels tight')], [u('yes my shoulder pinches when I press')], [u('my knee hurts'), a('Want me to move it?'), u('yes')], [a("Sharp pain needs a physio or GP to look at it."), u('yes')]].every(healthInExchange))
+check('...and an ordinary one does not', !healthInExchange([u("Move Monday's push session to today"), a('Want me to swap them?'), u('yes')]))
+const card = { role: 'assistant', content: 'Want me to?', pendingAction: { status: 'pending' } }
+for (const n of ['ok not now', 'yeah no', 'ok no thanks', 'okay leave it as it is', 'ok stop']) check(`"${n}" declines the card`, classifyConfirmationReply(n, ASK) === 'decline')
+const DONE = '[CLOSED: they tapped Apply and the app made this change] Want me to swap today and Friday?'
+check('a second yes to an offer already applied accepts nothing, and the coach is told it is done', offerHeAccepts('Yes please', DONE) === null && !!alreadyDoneFact('Yes please', DONE) && !alreadyDoneFact('Yes please', ASK) && !alreadyDoneFact('now do Friday', DONE))
+check('the phone reads the same yes', classifyConfirmationReply('ok thanks', ASK) === 'ambiguous' && classifyConfirmationReply('Yes, swap them', ASK) === 'confirm')
+check('a pinch is pain', mentionsPain('my shoulder pinches when I press') && !mentionsPain('a pinch of salt'))
+check('a yes answers the latest message only', offerAnsweredBy([card, u('my knee is sore'), a('Is it sharp?')], null) === -1 && offerAnsweredBy([u('x'), card], null) === 1 && offerAnsweredBy([card, { role: 'assistant', content: 'Saved', receipt: {} } as never], null) === 0)
+check('news of a change that was never made is caught', !!detectPlanClaim('Push & Press is on today now.') && !!detectPlanClaim('All sorted, leg press is in for today.') && !!detectPlanClaim('Squat & Carry is now on Saturday.'))
+check('...and the plan read out is not', !detectPlanClaim('Squat & Carry is on today.') && !detectPlanClaim('Upper Pull & Core is on Thursday, then Hinge & Legs.') && !detectPlanClaim('Today is Squat & Carry.'))
 check('"Fridays session" is one Friday, "Fridays" on its own is every Friday', !saysForGood('bring fridays session to today') && saysForGood('I want to train fridays'))
 
 console.log('\n3. The missed-session card')
 const view = missedDayView({ cell: { date: MON, dayName: 'Monday', state: 'missed', session: plan[0] } as never, today: WED, plan, weekOf, moves: [] })
 check('offers today as well as the free day', !!view?.swapToday && view.runIt.kind === 'move' && view.runIt.date === SAT, view)
+const rested = missedDayView({ cell: { date: MON, dayName: 'Monday', state: 'missed', session: plan[0] } as never, today: WED, plan, weekOf, moves: [], markOn: d => d === WED ? { date: d, swappedFor: null, rest: true, missed: false } : null })
+check('...and on a day he rested, says the rest comes off', /was down as a rest day/.test(rested?.swapToday?.note ?? '') && rested?.swapToday?.rows.clears?.rest === true, rested?.swapToday)
 check('...saying where today\'s session goes', /Squat & Carry moves to Saturday/.test(view?.swapToday?.note ?? ''), view?.swapToday)
 const started = missedDayView({ cell: { date: MON, dayName: 'Monday', state: 'missed', session: plan[0] } as never, today: WED, plan, weekOf, moves: [], trainedOn: d => d === WED })
 check('...never once today has sets on it', started?.swapToday === null)
@@ -106,8 +129,9 @@ const strip = (s: string) => s.replace(/^\s*\/\/.*$/gm, '')
 const app = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8')), srv = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
 check('the phone sends the refusal back, once', /callGemini\(userText, placeholderId, turnFacts, reply, back\)/.test(app) && /tool_refused: toolRefused/.test(app))
 check('...never on pain, a symptom, a GP hold or pregnancy', /const exact = wordsProblem\?\.rule === 'triaged' \|\| wordsProblem\?\.rule === 'gp' \|\| !!gpPlanSay\(profile\) \|\| isPregnant\(profile\) \|\| SYMPTOM_WORDS\.test\(userSaid\) \|\| mentionsPain\(userSaid\)/.test(app) && /if \(!exact\) handBackRef\.current =/.test(app))
+check('a second yes to an applied offer can change nothing: any tool it reaches for is handed back', /if \(done\) return \{ tool: call\.name/.test(srv))
 check('...and the server keeps a triage or GP refusal for the app\'s words', /words && words\.rule !== "triaged" && words\.rule !== "gp"/.test(srv))
-check('the screen writes through the same planner', /planDayChange\(/.test(readFileSync('src/components/exercise/WhatHappenedSheet.tsx', 'utf8')) && /undoDayChange\(profileId/.test(readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8')))
+check('the screen writes through the same planner', /planDayChange\(/.test(readFileSync('src/components/exercise/WhatHappenedSheet.tsx', 'utf8')) && /undoDayChange\(profileId!, rows/.test(readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8')))
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`${failures} FAILED.`); process.exit(1) }

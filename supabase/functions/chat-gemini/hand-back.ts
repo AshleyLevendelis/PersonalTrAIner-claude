@@ -5,6 +5,11 @@
 // what must be exact: pain, symptoms, a GP hold, pregnancy, an allergen.
 // ---------------------------------------------------------------------------
 
+import { askedTriage, mentionsPain } from "../_shared/offer-rules.ts";
+import { SYMPTOM_WORDS } from "../_shared/symptom-words.ts";
+import { carriesSafetyLine, touchesMedicalBand } from "./medical-scope.ts";
+import { classifyConfirmationReply } from "../_shared/confirmation-reply.ts";
+
 type Part = { text?: string; functionCall?: { name: string; args?: Record<string, unknown> } };
 
 const FOOD_WORDS = /\b(?:meals?|breakfasts?|lunch(?:es)?|dinners?|snacks?|food|eat|eating|ate|dish(?:es)?|cook\w*|recipe|supper|tea|brunch|chicken|beef|salmon|fish|rice|pasta|salad|soup|curry|eggs?|oats|yogh?urt|protein|calories)\b/i;
@@ -26,14 +31,29 @@ export function realToolName(name: string, declared: ReadonlySet<string>): strin
   return name;
 }
 
-const YES = /^\s*(?:(?:oh|ok(?:ay)?|right|cool)[, ]+)?(?:yes|yeah|yea|yep|yup|ye|sure|ok(?:ay)?|go on|go ahead|go for it|do (?:it|that)|please do|sounds good|perfect|great|definitely|absolutely|let'?s do (?:it|that))\b(?!.*\bbut\b).{0,70}$/i;
+/**
+ * PAIN, A SYMPTOM OR A HEALTH MATTER anywhere in the last few turns: then nothing here runs, and the coach's own answer
+ * stands under the safety passes. Asked of the readers those passes use.
+ */
+export function healthInExchange(turns: readonly { role?: string; content?: unknown }[]): boolean {
+  return turns.some(t => {
+    const text = typeof t?.content === "string" ? t.content : "";
+    return t?.role === "assistant" ? askedTriage(text) || carriesSafetyLine(text)
+      : SYMPTOM_WORDS.test(text) || mentionsPain(text) || touchesMedicalBand({ message: text });
+  });
+}
+
 const OFFER_Q = /\b(?:want me to|want to|shall (?:i|we)|should (?:i|we)|would you like|do you want|happy for me to|fancy)\b[^?\n]{0,220}\?/gi;
 
 const spoken = (t: string) => (t ?? "").replace(/\[(?:QUICK_REPLIES|ACTION|LESSON):?[^\]]*\]/g, " ").replace(/^\[said[^\]]*\]\s*/i, "");
 
-/** The offer his "yes" answers: the coach's last question that offered something, or null. */
+/**
+ * The offer his "yes" answers, or null. The WHOLE message has to be a yes, or a yes that only restates the offer: the
+ * phone's own reader (confirmation-reply.ts). "Yes and my chest feels tight" or "ok not now" is the coach's to answer.
+ */
 export function offerHeAccepts(message: string, priorCoach: string | null): string | null {
-  if (!priorCoach || !YES.test(message ?? "")) return null;
+  // The phone stamps an offer already answered (OUTCOME_STAMP): a second yes to it accepts nothing.
+  if (!priorCoach || priorCoach.includes("[CLOSED:") || classifyConfirmationReply(message ?? "", spoken(priorCoach)) !== "confirm") return null;
   const all = spoken(priorCoach).match(OFFER_Q);
   return all ? all[all.length - 1].trim() : null;
 }
@@ -41,11 +61,16 @@ export function offerHeAccepts(message: string, priorCoach: string | null): stri
 export const yesFact = (offer: string): string =>
   `HE IS SAYING YES to your last offer: "${offer}" That yes is the go-ahead: call the tool that does exactly that, now, with the days and names from this conversation. Never ask it again. If no tool can do it, say so plainly and offer what one can.`;
 
+/** A second yes to an offer already applied (31 Dec 2026, live: it was read as "swap them back"): nothing is left to do. */
+export const alreadyDoneFact = (message: string, priorCoach: string | null): string | null =>
+  priorCoach?.includes("[CLOSED: they tapped Apply") && classifyConfirmationReply(message ?? "") === "confirm"
+    ? "WHAT THEY SAID YES TO IS ALREADY DONE. Call no tool and change nothing more: one short line, that it's done and what's next." : null;
+
 /** He asked for something to be done, rather than asking about it. */
 export function asksForAChange(message: string): boolean {
   const m = (message ?? "").trim();
   if (/^(?:why|what|whats|how|when|who|is|are|does|did|should|do i|am)\b/i.test(m)) return false;
-  return /\b(?:move|swap|switch|change|chnge|put|do|train|add|remove|take|cut|shorten|bring|push|skip|replace|make|drop|reschedule|shift|instead|rather)\b/i.test(m);
+  return /\b(?:move|swap|switch|change|chnge|put|do|train|add|remove|take|cut|shorten|bring|push|skip|replace|make|drop|reschedule|shift|instead|rather|give|rebuild)\b/i.test(m);
 }
 
 /** The coach offered or promised a change in words, on a turn that called nothing. */

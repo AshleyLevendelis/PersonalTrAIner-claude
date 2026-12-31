@@ -29,11 +29,12 @@ The model invented a tool ("propose_session_day_move") because two real ones had
 - Server: `hand-back.ts`. One more go with the tools on for: a tool that does not exist, a meal tool on words with no food, a tool his words do not license,
   an offer in words where he asked for the thing, a yes that called nothing. `tool_refused` from the phone. A busy model (503, 429) is asked once more.
 - Checks: `strip` on the plan-promise and main-lift checks; then his question asked again; the canned paragraphs are no longer reachable there.
-- App: `planDayChange` (session-move.ts), `sessionHeSays` (session-named.ts), `writeDayChange` / `undoDayChange`; the same move column, no migration.
+- App: `planDayChange` (session-move.ts), `writeDayChange` / `undoDayChange` / `dayChangeStands` (daily-tracking.ts); the same move column, no migration.
+- After the independent review: the phone's reading of his words into a session (`sessionHeSays`) is deleted, the tool descriptions say it; a day given to an
+  activity or a chosen rest gives that mark up (said on the card, back with Undo); "both" with a later session rests that session's own day.
 - Deleted: the "a day cannot take a second session" rule from the prompt and the tool.
 
 ## Left open
 - Two asks in one message: only the first tool runs. The present model with low thinking sends both calls; running both is not built.
 - A session stays inside its plan week, so a plan that began mid-week still cannot bring last week's Monday forward.
-- "Do both" on a later session leaves that session on its own day too.
 - No thinking or model was changed. With low thinking the present model's FIRST call was right on 8 of 8 hard messages against 3 of 8 without; the owner's cost to approve.

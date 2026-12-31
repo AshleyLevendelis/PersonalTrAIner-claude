@@ -455,10 +455,15 @@ export function sessionForDate(input: {
 
 export interface MoveWrite { fromDate: string; toDate: string | null; was: string | null }
 
+/** What a day's row says instead of its session: an activity in its place, a chosen rest, a miss. */
+export interface DayMark { date: string; swappedFor: string | null; rest: boolean; missed: boolean }
+export const markedDay = (c: { date: string; swappedForActivity?: string | null; markedMissed?: boolean; state?: string } | undefined | null): DayMark | null =>
+  c && (c.swappedForActivity || c.markedMissed || c.state === 'rest_chosen') ? { date: c.date, swappedFor: c.swappedForActivity ?? null, rest: c.state === 'rest_chosen', missed: !!c.markedMissed } : null
+
 export interface DisplacedSession { focus: string; homeDate: string; homeDayName: string; date: string | null; dayName: string | null; changedPlaces: boolean }
 
 export type DayChange =
-  | { ok: true; writes: MoveWrite[]; focus: string; homeDate: string; homeDayName: string; sitsOn: string; toDate: string; toDayName: string; displaced: DisplacedSession | null }
+  | { ok: true; writes: MoveWrite[]; /** The mark that comes off the day it lands on, so it is due there; Undo puts it back. */ clears: DayMark | null; focus: string; homeDate: string; homeDayName: string; sitsOn: string; toDate: string; toDayName: string; displaced: DisplacedSession | null }
   | { ok: false; reason: 'waiting_for_gp' | 'no_session' | 'same_day' | 'gone' | 'other_week' | 'already_trained' | 'started'; message: string }
 
 export function planDayChange(input: {
@@ -471,8 +476,10 @@ export function planDayChange(input: {
   existing?: SessionMove[]
   /** Working sets, or a finished session, already on that date. */
   trainedOn?: (date: string) => boolean
+  /** What each date's row says in place of its session (markedDay). */
+  markOn?: (date: string) => DayMark | null
 }): DayChange {
-  const { fromDate, toDate, todayDate, planFor, weekOf, existing = [], trainedOn = () => false } = input
+  const { fromDate, toDate, todayDate, planFor, weekOf, existing = [], trainedOn = () => false, markOn = () => null } = input
   const at = (date: string) => sessionForDate({ date, plan: planFor(date), moves: existing })
   const homeOf = (date: string) => existing.find(m => m.toDate === date)?.fromDate ?? date
   const no = (reason: Extract<DayChange, { ok: false }>['reason'], message: string): DayChange => ({ ok: false, reason, message })
@@ -492,11 +499,14 @@ export function planDayChange(input: {
   const was = (h: string) => existing.find(m => m.fromDate === h)?.toDate ?? null
   const writes: MoveWrite[] = [{ fromDate: home, toDate: toDate === home ? null : toDate, was: was(home) }]
   let displaced: DisplacedSession | null = null
-  if (dayHasSession(there.day)) {
+  // A day already given to something else owes no session: what stood there stays replaced, never sent to another day.
+  const clears = markOn(toDate)
+  if (clears && there.movedFrom) return no('started', `${toName} already had another session moved onto it that was then replaced, so it can't take this one.`)
+  if (dayHasSession(there.day) && !clears) {
     const yHome = homeOf(toDate)
     const sameWeek = (d: string) => weekOf(d) === weekOf(yHome)
-    const free = (d: string) => d !== toDate && d !== fromDate && sameWeek(d) && !trainedOn(d) && !dayHasSession(at(d).day)
-    let dest: string | null = fromDate >= todayDate && sameWeek(fromDate) ? fromDate : null
+    const free = (d: string) => d !== toDate && d !== fromDate && sameWeek(d) && !trainedOn(d) && !markOn(d) && !dayHasSession(at(d).day)
+    let dest: string | null = fromDate >= todayDate && sameWeek(fromDate) && !markOn(fromDate) ? fromDate : null
     if (!dest) {
       const span = Array.from({ length: 14 }, (_, i) => addDays(todayDate, i))
       dest = span.find(d => d > toDate && free(d)) ?? span.find(free) ?? null
@@ -505,8 +515,13 @@ export function planDayChange(input: {
     // No free day left: what was there simply sits out (the day now shows the session that landed), and the card says so.
     writes.push({ fromDate: yHome, toDate: dest === yHome ? null : dest, was: was(yHome) })
   }
-  return { ok: true, writes, focus: x.day.focus, homeDate: home, homeDayName: dayNameOf(home), sitsOn: fromDate, toDate, toDayName: toName, displaced }
+  return { ok: true, writes, clears, focus: x.day.focus, homeDate: home, homeDayName: dayNameOf(home), sitsOn: fromDate, toDate, toDayName: toName, displaced }
 }
+
+/** What the day it lands on held instead, said before the tap. */
+export const clearedMarkLine = (m: DayMark | null, dayName: string): string | null => !m ? null
+  : m.swappedFor ? `${dayName} was down as ${m.swappedFor}: anything you logged stays, and this session is due there too.`
+  : m.rest ? `${dayName} was down as a rest day, and won't be any more.` : `${dayName} was marked missed, and won't be any more.`
 
 /** What the change does, in one plain ask: "put Monday's Push & Press on today and Squat & Carry on Saturday". */
 export function dayChangeAsk(c: Extract<DayChange, { ok: true }>, todayDate: string): string {

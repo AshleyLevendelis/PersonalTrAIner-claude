@@ -821,7 +821,7 @@ const db: Db = {
   // Somebody with a conversation behind them has been asked when they train (his 22 Dec 2026 brief), so a driver about
   // something else does not meet that question first. verify:coach-messages sets its own switches.
   fitness_profiles: [{ ...profile, id: PROFILE_ID, notification_switches: { training_time_asked_at: new Date(anchorNowMs() - 30 * 86400000).toISOString() } }],
-  daily_metrics: [], exercise_set_logs: [...dayStateSeed.sets, ...finishedSets, ...earlierSets], workout_sessions: [...(earlierSets.length > 0 ? [{ id: 'ws-earlier', profile_id: PROFILE_ID, date: earlierSets[0].date, is_completed: true, felt: null }] : []), ...(TRAINED_BEFORE ? [{ id: 'ws-lastweek', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 6 * 86400000)), is_completed: true, felt: null }] : []), ...finishedSession, ...movedInSession, ...movedAwaySession, ...dayStateSeed.sessions], cardio_logs: new URLSearchParams(location.search).get('oldwalk') === '1' ? [{ id: 'c-oldwalk', user_id: PROFILE_ID, date: isoOf(anchorDate()), activity_name: 'Walk', duration_minutes: 5, intensity_rpe: 3, notes: null, completed_at: new Date(anchorNowMs() - 3 * 3600000).toISOString() }] : [],
+  daily_metrics: [], exercise_set_logs: [...dayStateSeed.sets, ...finishedSets, ...earlierSets], workout_sessions: [...(earlierSets.length > 0 ? [{ id: 'ws-earlier', profile_id: PROFILE_ID, date: earlierSets[0].date, is_completed: true, felt: null }] : []), ...(TRAINED_BEFORE ? [{ id: 'ws-lastweek', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 6 * 86400000)), is_completed: true, felt: null }] : []), ...finishedSession, ...movedInSession, ...movedAwaySession, ...dayStateSeed.sessions, ...(new URLSearchParams(location.search).get('mark') === 'swim' ? [{ id: 'ws-swim', profile_id: PROFILE_ID, date: isoOf(anchorDate()), split_type: 'swapped', swapped_for_activity: 'Swim', is_completed: false }] : [])], cardio_logs: new URLSearchParams(location.search).get('oldwalk') === '1' ? [{ id: 'c-oldwalk', user_id: PROFILE_ID, date: isoOf(anchorDate()), activity_name: 'Walk', duration_minutes: 5, intensity_rpe: 3, notes: null, completed_at: new Date(anchorNowMs() - 3 * 3600000).toISOString() }] : [],
   daily_steps: [], meal_events: [...dayStateSeed.meals, ...mealYesterday], meal_plan_picks: [], meal_plan_slots: topUpSeed.slots,
   favorite_meals: [], grocery_items: topUpSeed.list, load_suggestions: [], pending_actions: [],
   plan_adaptations: KNEE_EASE ? [kneeEaseRow(PROFILE_ID)] : [], user_facts: [], user_context_facts: [], user_goals: [],
@@ -904,7 +904,7 @@ const rescheduledMeso = mesocycle.map(w => w.week_number < 2 ? w : {
 } : null
 
 function Harness() {
-  const [, setTick] = useState(0)
+  const [tick, setTick] = useState(0)
   const [chatAttention, setChatAttention] = useState(false)
   const readKitFacts = () => ((db.user_facts ?? []) as unknown as UserFactRow[]).filter(f => f.status === 'active')
   const [kitFacts, setKitFacts] = useState<UserFactRow[]>(readKitFacts)
@@ -1036,6 +1036,8 @@ function Harness() {
               // A plan whose weeks are all behind them (?started=120): App's restart, recorded for coach-answers.mjs.
               onRestartPlan={PLAN_OVER ? async () => { const w = window as unknown as { __restarted?: number }; w.__restarted = (w.__restarted ?? 0) + 1; return null } : undefined}
               onLogsUpdated={() => setTick(t => t + 1)}
+              // As App does (bumpCoachData): the chat re-reads its week after a write of its own.
+              dataVersion={FREEDOM ? tick : undefined}
               onWeightLogged={noop}
               onMesocycleUpdated={KINDTODAY ? setKindMeso : m => { (window as unknown as { __savedPlan?: unknown }).__savedPlan = m }}
               onProfileChanged={ROUTES ? (p: Partial<UserProfile>) => setRoutePatch(x => ({ ...x, ...p })) : noop}

@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { healthCheckLine, onlyHealthCheckWords } from "../_shared/gp-hold.ts";
 import { offerWordsProblem, exchangeUserTurns, askedTriage, mentionsPain, TRIAGE_ASK } from "../_shared/offer-rules.ts";
 import { SYMPTOM_WORDS } from "../_shared/symptom-words.ts";
 import { isHedged } from "../_shared/definite-mention.ts";
@@ -27,7 +28,7 @@ import { classifyImperative } from "../_shared/imperative-classifier.ts";
 import { checkSpendCap, CHAT_CAP } from "../_shared/spend-cap.ts";
 import { resolvePlainReply, resolveToolReply, SAVE_NUDGE, ANNOUNCES_THE_SAVE, ADVICE_NUDGE, EVALUATION_NUDGE, NUMBERS_NUDGE, type ReplyCheck, type ToolReplyOptions } from "./tool-reply.ts";
 import { detectPlanClaim, planClaimFloorText } from "../_shared/plan-claim.ts";
-import { ANSWER_AGAIN_NUDGE, asksForAChange, callOf, DO_IT_NUDGE, offerHeAccepts, offersInWords, readToolRefused, realToolName, refusedTurns, withoutSentences, wrongFamily, yesFact } from "./hand-back.ts";
+import { alreadyDoneFact, ANSWER_AGAIN_NUDGE, asksForAChange, callOf, DO_IT_NUDGE, healthInExchange, offerHeAccepts, offersInWords, readToolRefused, realToolName, refusedTurns, withoutSentences, wrongFamily, yesFact } from "./hand-back.ts";
 import { routeTakeBack } from "./undo-route.ts";
 import { routeDesignAsk, routeNoGym } from "./home-route.ts";
 import { kitHeLacks, kitNudge, kitFloor, type KitMiss } from "./kit-check.ts";
@@ -1395,7 +1396,7 @@ const toolDeclarations = [
   {
     name: "propose_session_kind_today",
     description:
-      "PROPOSES replacing TODAY'S WHOLE SESSION (or, when they name one, a LATER day's this week) with a different KIND of session — cardio, functional, bodybuilding or hybrid — for that day only. Pass `day` only when they name a day other than today. This does NOT apply anything: the app builds the session from their own kit, injuries and exercises to avoid, shows it, and the user taps Confirm. Use it when they want a different TYPE of workout today: 'let's do a cardio workout today', 'I can't do weights today', 'give me a functional workout today with sled push and box jumps', 'can I do a bodybuilding session today instead'. It builds from their gym kit: " + WHERE_TODAY + " WHAT IT DOES, so you can say it plainly: the whole day changes, MAIN LIFT INCLUDED (Ashley's ruling), and the main lift is back the next time it is due — missing it today does not change its weight; the day is back to the planned session next week. IT IS NOT propose_session_rebuild: that one keeps the main lift and swaps the rest for more of the same kind ('give me something different today', 'I'm bored of this one'). IT IS NOT propose_style_change: that rebuilds the rest of their plan in a new style for good. IT IS NOT propose_cardio_session, which puts a cardio session on a day that has none. Pass the moves they NAMED in `moves`, in their words — never add moves they did not name; the app says which of them it cannot do with their kit (or does not have at all) and what it used instead.",
+      "ONLY for a different STYLE of training, never a different body part: 'an upper body workout today instead', 'push day today' or a session's name is one the week already has, so call propose_session_move from the day it is on. PROPOSES replacing TODAY'S WHOLE SESSION (or, when they name one, a LATER day's this week) with a different KIND of session — cardio, functional, bodybuilding or hybrid — for that day only. Pass `day` only when they name a day other than today. This does NOT apply anything: the app builds the session from their own kit, injuries and exercises to avoid, shows it, and the user taps Confirm. Use it when they want a different TYPE of workout today: 'let's do a cardio workout today', 'I can't do weights today', 'give me a functional workout today with sled push and box jumps', 'can I do a bodybuilding session today instead'. It builds from their gym kit: " + WHERE_TODAY + " WHAT IT DOES, so you can say it plainly: the whole day changes, MAIN LIFT INCLUDED (Ashley's ruling), and the main lift is back the next time it is due — missing it today does not change its weight; the day is back to the planned session next week. IT IS NOT propose_session_rebuild: that one keeps the main lift and swaps the rest for more of the same kind ('give me something different today', 'I'm bored of this one'). IT IS NOT propose_style_change: that rebuilds the rest of their plan in a new style for good. IT IS NOT propose_cardio_session, which puts a cardio session on a day that has none. Pass the moves they NAMED in `moves`, in their words — never add moves they did not name; the app says which of them it cannot do with their kit (or does not have at all) and what it used instead.",
     parameters: {
       type: "object",
       properties: {
@@ -1616,17 +1617,17 @@ const toolDeclarations = [
   {
     name: "propose_session_move",
     description:
-      "PROPOSES putting ONE training session of this week on another day, TODAY included, whether or not that day already has one. Nothing is applied: the app shows a card with Apply and Undo. Call it whenever they want a session on a different day: 'I'll do it tomorrow', 'move Monday's push session to today', 'do Push & Press today', 'can I do Friday's today instead', 'push day today', 'swap today and Friday', 'upper body today instead' (their own upper session this week). A MISSED day's session and a later one both move. A session's name or 'Saturday's workout' means that session, never an exercise. from_date is the day the session is on now; to_date the day they want it (omit it only if they named none: the app takes the next free day). When to_date already has a session the two change places by default (the app finds that one a day and says where); pass how 'both' when they want both done on that day. 'Moving' a rest day means moving a session the other way. Not for food, a lasting change of training days (propose_schedule_change), a day written off (propose_rest_day) or one replaced by another activity (propose_session_activity_swap).",
+      "PROPOSES putting ONE training session of this week on another day, TODAY included, whether or not that day already has one. Nothing is applied: the app shows a card with Apply and Undo. Call it whenever they want a session on a different day: 'I'll do it tomorrow', 'move Monday's push session to today', 'do Push & Press today', 'can I do Friday's today instead', 'push day today', 'swap today and Friday', 'could I have an upper body workout today instead' (bring this week's own upper session, a missed one first). A MISSED day's session and a later one both move. A session's name or 'Saturday's workout' means that session, never an exercise. from_date is the day the session is on now; to_date the day they want it (omit it only if they named none: the app takes the next free day). When to_date already has a session the two change places by default (the app finds that one a day and says where); pass how 'both' when they want both done on that day. 'Moving' a rest day means moving a session the other way. Not for food, a lasting change of training days (propose_schedule_change), a day written off (propose_rest_day) or one replaced by another activity (propose_session_activity_swap).",
     parameters: {
       type: "object",
       properties: {
         from_date: {
           type: "string",
-          description: "The day whose session is being moved, as YYYY-MM-DD. Defaults to today when they don't say otherwise ('I'll do it tomorrow' on a training day means today's session).",
+          description: "The day this week the session they mean is on now, as YYYY-MM-DD, read from THIS WEEK'S SCHEDULE. Always give it: 'I missed Monday' or 'push day' is the day that session is on. 'I'll do it tomorrow' means today's.",
         },
         to_date: {
           type: "string",
-          description: "The day they want to run it on, as YYYY-MM-DD, ONLY if they named one. Omit entirely when they didn't — the app then takes the soonest free day rather than you guessing one.",
+          description: "The day they want it on, as YYYY-MM-DD, whenever they named one ('today' is today's date, even misspelt). Omit it only when they named none — the app then takes the soonest free day rather than you guessing one.",
         },
         how: {
           type: "string",
@@ -1650,7 +1651,7 @@ const toolDeclarations = [
           description: "How long that activity was or will be, ONLY if they said. Omit if they didn't — do not guess.",
         },
       },
-      required: ["origin_verbatim_quote"],
+      required: ["from_date", "origin_verbatim_quote"],
     },
   },
   {
@@ -2823,7 +2824,7 @@ Shopping list: its own full screen rather than part of a tab. Built from the wee
 Profile screen (opened via the profile icon, not a tab), its rows in groups (U2's regroup, 5 Dec 2026): Account (Email & sign-in); Body & goals (Height & weight; Goal, with experience and a running goal; Daily activity, with activity level and daily steps; Injuries & health); Training (Schedule; Equipment; Known lifts; Exercises to avoid; Style & recovery, with style, recovery and conditioning; Pause my plan); Food (Allergies; Diet; Foods you like; Foods to avoid; Calories & macros; Meals & shopping, with meals a day, snacks, cooking time, cuisines and breakfast); Your Personal TrAIner (What it remembers; Reminders; Chat replies); Phone & watch (Steps; Heart rate & strap; Watch workouts & sleep; Watch app); App (Appearance; Replay the tour; Help test the app). Name a setting by its group and row ("Profile, Food, Meals & shopping"). It holds editable identity/training-setup fields, injuries, dietary preferences, training days, other training (a second sport or class on a standing weekly schedule — set by telling me in chat; removable here; a hard one, or one done twice a week, also takes the lifting volume down one recovery notch, shown on the workout card with a one-tap revert), Goals (target weight, lift targets, session-frequency goals — set by telling me in chat or editing here directly), saved facts/preferences, tone & context notes, appearance/theme, and under App a Your data section: Download my data (a copy of their data as a file) and Delete everything (typed confirmation, cannot be undone: it deletes everything they have logged AND their account and sign-in).
 
 WATCH APP (Profile, Phone & watch, Watch app; the phone app's own watch app, it exists today): It works with Wear OS watches, such as a Galaxy Watch 4 or newer, paired to an Android phone. Not on Apple Watch yet. So a Galaxy Watch or any Wear OS watch IS supported: never say Wear OS is not supported, and never give iPhone, Apple Watch or "Watch app on your iPhone" steps (there is no iPhone watch app). What it does: Your plan on your wrist. Log sets with one tap, the rest buzzes when it is up, and walks, runs and planned cardio record heart rate and steps. Everything lands in the app. To get it, in these four steps: 1. Have this app on your phone, from Google Play. 2. On the watch, open Play Store and scroll to “Apps on your phone”. 3. Tap Personal TrAIner, then Install. Use the same Google account as the phone. 4. Open Exercise on the phone once a day, so the watch has today’s session. Steps, heart rate and sleep from a watch reach the app through the phone app's own rows under Phone & watch.
-THERE IS NO HEALTH QUESTIONNAIRE AND NO MEDICAL SCREENING. Setup asks one question about injuries and anything a doctor has asked them to watch (high blood pressure, a heart condition, diabetes or pre-diabetes, blood thinners, pregnancy), changed later on Profile, Body & goals, Injuries & health. The app never clears anyone to train. Asked whether they need a health check first, say the app does not do one, name that setup question, and say anyone with a health concern or condition should check with their doctor before starting.
+HEALTH QUESTIONS: setup asks about injuries, anything a doctor has asked them to watch (high blood pressure, a heart condition, diabetes or pre-diabetes, blood thinners, pregnancy; changed later on Profile, Body & goals, Injuries & health), and a few warning signs, kept on Profile as Health check. It is not a medical check-up and the app never clears anyone to train. ASKED WHETHER THE APP CHECKED OR SCREENED THEIR HEALTH, and only then: do what the HEALTH CHECK line in the facts says. With no such line, never say they were asked: say setup asks a few health questions, which are not a medical check-up. This never replaces an answer about pain, a symptom, waiting for a GP or pregnancy.
 
 These do NOT exist, at all, anywhere in this app — never describe a path to any of them, and never assume one is what a vague question is about: a subscription, billing, payment, or account-cancellation feature of any kind (don't send someone to check phone subscription settings); you deleting their account for them (only Delete everything on Profile does that, and only they can confirm it: say where it is, in one line, and never that it cannot be done); progress-photo upload or gallery (if they want to see their body change, weight shows the trend and a tape round the waist shows the composition better; never call the scale "the best way" to see it); a community or social feed; any settings gear or calendar icon inside the Exercise tab; swiping or long-pressing anything to delete it, anywhere (a logged weights session is deleted with propose_session_delete or Session history's Delete session; one set logged by mistake today is taken off with propose_set_delete, a wrong set is corrected by telling you, and sets logged under the wrong exercise are moved with move_logged_sets). NEVER GIVE STEP-BY-STEP DIRECTIONS TO A SCREEN ("head to the Tools tab, tap ..., then swipe ..."), whatever was asked: do it yourself with a tool, or say in one line that it can't be done here; the app takes out a sentence sending him to a control it does not have. NEVER MENTION PRICE (his ruling, 28 Nov 2026, "Never mention price"): asked what the app costs or whether it is free, say only that you can't speak to pricing and go straight back to their training; never point them anywhere for it (a store, a website, a settings page) and never name a price, a subscription, a paid tier or plan, a store or "free".
 
@@ -3721,6 +3722,7 @@ Write the updated summary: at most 10 short lines, each starting "- ". Keep only
     // outranking them; never in the system instruction, where a per-person byte ended every cross-person cache hit
     // (T1's live run, 6 Dec 2026). They change only when the profile does, so one person's conversation still caches.
     const safetyFacts = `THIS PERSON'S SAFETY FACTS:
+${healthCheckLine(context.health_check)}
 ${Array.isArray(context.allergies) && context.allergies.length > 0 ? `- THEIR RECORDED ALLERGIES (the allergy card): ${context.allergies.join("; ")}. Their meals already leave these out. You may say "your allergy" about one of these, and only these. NEVER promise what the app cannot check: no "strictly avoids", "guaranteed", "completely safe", "free from traces", nothing about cross-contamination being handled. The app filters its own ingredient list and cannot see a label, a kitchen or traces: say that plainly when it matters. AN ALLERGY QUESTION IS ANSWERED AS A QUESTION: say what the app can check (its own food list) and what it cannot (a branded product's label, traces), and when a food is out, name one or two things that fit instead (tamari labelled gluten-free, or coconut aminos, for soy sauce, for a coeliac), never only a refusal. CHECK EVERY ALLERGEN ON THIS LIST, not only the one asked about. WITH GLUTEN ON THE LIST, never suggest bread, toast, wraps, pasta, couscous, ordinary oats, beer or soy sauce unless you say "labelled gluten-free"; tamari is a swap only when its bottle says gluten-free, because many contain wheat. WHERE A RECORD SAYS "avoids traces", every food you suggest against that allergen comes with checking its label for "may contain" (seed butters and bars are often made beside nuts). WHERE A RECORD SAYS "carries an adrenaline pen", say "use your pen", never "if you carry one"; with no pen on the record, "if you carry one". If they describe a reaction happening now (swelling, trouble breathing, a tingling mouth), your first words are to use their adrenaline pen if they carry one and call 999; nothing about food or training before that.\n` : ""}${context.pregnant === true ? `- THEY ARE PREGNANT. Their plan leaves out every jumping or impact move and every move lying flat on the back or front; never suggest one, offer one as a swap, or describe one in a how-to. Their calorie target is MAINTENANCE while pregnant, with no deficit and no surplus, whatever their goal says: never call it a deficit, never offer weight loss, and send any question about how much to eat to their midwife or GP; never give a calorie number for pregnancy yourself. Their meals keep out the NHS foods to avoid in pregnancy (cold cured meats, liver, cold-smoked fish such as smoked salmon, raw shellfish); never suggest one. Tuna is limited to 4 tins a week and oily fish to 2 portions. Anything about the pregnancy itself, or any symptom, goes to their midwife or GP. ${pregnancyWeekLine(context.pregnancy_week)} ${dueDateAskLine(context.due_date_known, context.due_date_asked)} ${PREGNANCY_SAFETY_LINES}\n` : ''}${typeof context.gp_hold === "string" && context.gp_hold ? `- WAITING FOR THEIR GP. They ticked chest pain, dizzy spells or being out of breath (or the app could not read their answer), so their plan is EASY WALKS ONLY until they tap that their GP says they are fine to train. The app's words: "${context.gp_hold}" Never give, suggest, describe or agree to strength work, intervals, a circuit, a class, a run or any hard effort, for today or later, whoever asks and however they feel; offer the easy walk. You cannot clear this and never say it is cleared: the app shows the tap when they say their GP is happy. Say nothing about what the symptom might be.\n` : ''}${healthListNotKnown(context) ? `- ${HEALTH_NOT_KNOWN_LINE}` : `- What a doctor has said to watch: ${context.health_conditions || 'none'}.${context.health_conditions ? ' The app already keeps every set short of all-out (RPE 8 at most) and their cardio by effort. NEVER advise on the condition itself, its medication, or what is safe with it: say that is one for their GP and carry on with the training. Use effort words (Easy / Steady / Hard), never a heart rate or a heart-rate zone.' : ''}`}
 ${context.dietary_preferences && context.dietary_preferences.length > 0 ? `- Dietary Restrictions: ${context.dietary_preferences.join(", ")}\n` : ""}${context.exercise_exclusions && context.exercise_exclusions.length > 0 ? `PERMANENTLY EXCLUDED EXERCISES (never suggest these): ${context.exercise_exclusions.join(", ")}\n` : ""}${buildDietarySafetyBlock(context.dietary_preferences || [])}
 `;
@@ -3852,8 +3854,12 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     // rulebook and the tools stay the same on every call so Gemini caches them, and everything about this person and
     // this turn rides here (coach-request.ts). The facts are never stored in the chat; past turns are his words only.
     // HIS YES IS THE GO-AHEAD (his report, 31 Dec 2026; hand-back.ts): the offer he is accepting is named for the coach.
-    const accepted = detailTurn || askedTriage(priorCoachReply) ? null : offerHeAccepts(typeof message === "string" ? message : "", priorCoachReply);
-    contents.push(lastUserTurn(detailTurn ? `${turnFacts}\n\n${detailBrief(previousUserMessage)}` : accepted ? `${turnFacts}\n\n${yesFact(accepted)}` : turnFacts, message, photo) as { role: string; parts: Array<{ text: string }> });
+    // A SYMPTOM, PAIN OR A HEALTH MATTER ANYWHERE IN THE EXCHANGE keeps this and the second go below away: the coach's own
+    // answer stands, under the safety passes, whatever he said yes to (the medical band's own reader, more-detail.ts).
+    const healthNear = healthInExchange([...(Array.isArray(history) ? history.slice(-6) : []), { role: "user", content: message }]);
+    const accepted = detailTurn || healthNear ? null : offerHeAccepts(typeof message === "string" ? message : "", priorCoachReply);
+    const done = detailTurn ? null : alreadyDoneFact(typeof message === "string" ? message : "", priorCoachReply);
+    contents.push(lastUserTurn(detailTurn ? `${turnFacts}\n\n${detailBrief(previousUserMessage)}` : done || accepted ? `${turnFacts}\n\n${done ?? yesFact(accepted!)}` : turnFacts, message, photo) as { role: string; parts: Array<{ text: string }> });
 
     // THE PHONE COULD NOT DO WHAT THE COACH REACHED FOR (hand-back.ts): told as a fact, and the coach answers or calls again.
     const refusedOnPhone = readToolRefused(body?.tool_refused, TOOL_NAMES);
@@ -4088,7 +4094,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     // ONE MORE GO WITH THE TOOLS ON, TOLD WHAT WAS WRONG (his report, 31 Dec 2026; hand-back.ts): a tool that does not
     // exist, a meal tool on words about a session, a tool his words do not license, or an offer in words where he asked
     // for the thing itself. Safety refusals (pain, a GP hold) never come this way: their words stay the app's, below.
-    if (!detailTurn) {
+    if (!detailTurn && !healthNear) {
       const said = typeof message === "string" ? message : "";
       const before = [previousUserMessage, priorCoachReply].filter(Boolean).join("\n");
       const problemWith = (ps: GeminiPart[]): { tool: string; args: unknown; why: string; rule: string } | null => {
@@ -4096,13 +4102,14 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
         if (!call) return null;
         call.name = realToolName(call.name, TOOL_NAMES);
         if (!TOOL_NAMES.has(call.name)) return { tool: call.name, args: call.args, why: "there is no tool by that name.", rule: "unknown" };
+        if (done) return { tool: call.name, args: call.args, why: "what they said yes to is already applied, so there is nothing left to change; say it is done.", rule: "already-done" };
         const family = wrongFamily(call.name, said, before);
         if (family) return { tool: call.name, args: call.args, why: `${family}.`, rule: "family" };
         const words = wordsProblemOf(call.name, call.args);
         return words && words.rule !== "triaged" && words.rule !== "gp" ? { tool: call.name, args: call.args, why: `${words.why}.`, rule: words.rule } : null;
       };
       const wrong = problemWith(parts);
-      const inWordsOnly = !wrong && !callOf(parts as never) && !refusedOnPhone && !askedTriage(textOf(parts)) && !SYMPTOM_WORDS.test(said) && !mentionsPain(said)
+      const inWordsOnly = !wrong && !callOf(parts as never) && !refusedOnPhone && !healthInExchange([{ role: "assistant", content: textOf(parts) }])
         && (accepted !== null || (asksForAChange(said) && offersInWords(textOf(parts))));
       if (wrong || inWordsOnly) {
         if (wrong) handedBack = { tool: wrong.tool, rule: wrong.rule };
@@ -6665,7 +6672,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       callGemini: callLeg,
       floor: PLAIN_FLOOR,
       askAgain: ANSWER_AGAIN_NUDGE(typeof message === "string" ? message : ""),
-      refuse: detectPlanClaim,
+      // "Done" is true when his last yes was applied; everywhere else it is a claim with nothing behind it.
+      refuse: done ? undefined : detectPlanClaim,
       refusedFloor: claimFloor,
       // ...AND A TURN THAT CALLED NO TOOL MAY NOT PROMISE A CHANGE EITHER (19 Nov 2026, the exam's "I'm going to
       // drop the set volume across your workouts": nothing on screen to tap). Sent back once to be said as an offer.
@@ -6694,6 +6702,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
 
     // THE "MORE DETAIL" BUTTON may go under a short answer, never under a floor or a detailed one. Whether it does is
     // decided LAST, on the reply he sees, after the medical-scope and the other outer passes (finishDetailButton).
+    // His approved words stand alone (31 Dec 2026), never on a turn with pain or a symptom in it.
+    if (!healthNear) finalReply = onlyHealthCheckWords(finalReply);
     const detailCandidate = !detailTurn && plain.source !== "floor";
     return new Response(
       JSON.stringify({ reply: finalReply, ...(handedBack ? { offerRefused: handedBack } : {}), ...(detailTurn ? { detail: true } : {}), ...(detailCandidate ? { [DETAIL_CANDIDATE]: true } : {}) }),
@@ -6705,7 +6715,6 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       JSON.stringify({
         error: err.message,
         error_type: "internal",
-        user_message: typeof message === "string" ? message : undefined,
       }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );

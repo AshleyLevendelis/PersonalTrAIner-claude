@@ -2,7 +2,7 @@ import { supabase } from './supabase'
 import { readRoundsOf, roundsOfLine } from './rounds-of'
 import { readCircuitNote, rpeSaid } from './circuit-note'
 import { getAppNow } from './dev-clock'
-import { type MoveWrite, addDays, type SessionMove } from './session-move'
+import { type DayMark, type MoveWrite, addDays, type SessionMove } from './session-move'
 import { readCardioLogs } from './cardio-log-store'
 import type { DailyMetric, DailyNutritionTarget, WorkoutSession, WorkoutExerciseRow, ExerciseSetLog, CardioLog } from './types'
 import { setLabelLong, honestSessionMinutes, type SetRef } from './session-derive'
@@ -328,18 +328,55 @@ export async function setSessionMove(
   return !error
 }
 
+/** Puts a day's mark back, or takes it off (the session moved onto it is due there). */
+async function setDayMark(profileId: string, m: DayMark, on: boolean): Promise<boolean> {
+  const { error } = await supabase.from('workout_sessions')
+    .update({ ...(m.swappedFor ? { swapped_for_activity: on ? m.swappedFor : null } : {}), ...(m.rest ? { deliberate_rest: on } : {}), ...(m.missed ? { marked_missed: on } : {}), updated_at: new Date().toISOString() })
+    .eq('profile_id', profileId).eq('date', m.date)
+  if (error) console.error('setDayMark failed', error)
+  return !error
+}
+
+export interface DayChangeRows { writes: MoveWrite[]; clears?: DayMark | null }
+
 /** Writes the rows in order; one that fails puts the earlier ones back, so half a swap is never left standing. */
-export async function writeDayChange(profileId: string, writes: MoveWrite[]): Promise<boolean> {
-  for (let i = 0; i < writes.length; i++) {
-    if (await setSessionMove(profileId, writes[i].fromDate, writes[i].toDate)) continue
-    for (const w of writes.slice(0, i).reverse()) await setSessionMove(profileId, w.fromDate, w.was)
+export async function writeDayChange(profileId: string, c: DayChangeRows, undo = false): Promise<boolean> {
+  const steps: { go: () => Promise<boolean>; back: () => Promise<boolean> }[] = c.writes.map(w => {
+    const to = () => setSessionMove(profileId, w.fromDate, w.toDate), was = () => setSessionMove(profileId, w.fromDate, w.was)
+    return undo ? { go: was, back: to } : { go: to, back: was }
+  })
+  const m = c.clears
+  if (m) steps.push({ go: () => setDayMark(profileId, m, undo), back: () => setDayMark(profileId, m, !undo) })
+  for (let i = 0; i < steps.length; i++) {
+    if (await steps[i].go()) continue
+    for (const s of steps.slice(0, i).reverse()) await s.back()
     return false
   }
   return true
 }
-/** The same rows, as they were. */
-export const undoDayChange = (profileId: string, writes: MoveWrite[]): Promise<boolean> =>
-  writeDayChange(profileId, [...writes].reverse().map(w => ({ fromDate: w.fromDate, toDate: w.was, was: w.toDate })))
+
+/**
+ * WHETHER A DAY CHANGE CAN STILL BE PUT BACK, for the chat's Undo and the screen's: every row as it was written, and no
+ * sets logged since on a day it touched. Null when the rows could not be read.
+ */
+export async function dayChangeStands(profileId: string, c: DayChangeRows): Promise<boolean | null> {
+  const dates = [...new Set([...c.writes.flatMap(w => [w.fromDate, w.toDate, w.was]), c.clears?.date].filter((d): d is string => !!d))]
+  try {
+    for (const w of c.writes) {
+      const { data, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', profileId).eq('date', w.fromDate).maybeSingle()
+      if (error) return null
+      if (((data as { moved_to_date?: string | null } | null)?.moved_to_date ?? null) !== w.toDate) return false
+    }
+    for (const d of dates) if (((await getWeeklyDashboard(profileId, d, d)).find(r => r.date === d)?.workingLogs.length ?? 0) > 0) return false
+    return true
+  } catch { return null }
+}
+
+/** The same rows, as they were; refused when a day has moved on since. */
+export async function undoDayChange(profileId: string, c: DayChangeRows): Promise<'done' | 'changed' | 'failed'> {
+  const stands = await dayChangeStands(profileId, c)
+  return stands === null ? 'failed' : !stands ? 'changed' : await writeDayChange(profileId, c, true) ? 'done' : 'failed'
+}
 
 /**
  * Records — or clears — "I missed this day's session".

@@ -23,13 +23,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { markSessionCompleted, setDeliberateRest, setMarkedMissed, setSessionMove, setSwappedForActivity, writeDayChange } from '@/lib/daily-tracking'
+import { markSessionCompleted, setDeliberateRest, setMarkedMissed, setSessionMove, setSwappedForActivity, writeDayChange, type DayChangeRows } from '@/lib/daily-tracking'
 import { ensureSessionSynced, prescriptionUnit, writeHistoricalSession, type SetUnit } from '@/lib/set-log-store'
 import { isPlausibleCardioDuration, saveCardioLog } from '@/lib/cardio-log-store'
 import { rpeToStore, type EffortKey } from '@/lib/cardio-effort'
 import { EffortBox } from './CardioSetRow'
 import { isHeldRecord } from '@/lib/gp-held-day'
-import { planDayChange, resolveMoveTarget, sessionForDate, type DayChange, type MoveTarget, type MoveWrite, type SessionMove } from '@/lib/session-move'
+import { markedDay, planDayChange, resolveMoveTarget, sessionForDate, type DayChange, type MoveTarget, type SessionMove } from '@/lib/session-move'
 import { swapNote } from '@/lib/missed-day'
 import { getExerciseEntry, getExerciseId } from '@/lib/exercise-db'
 import { isExternallyLoaded } from '@/lib/load-prescription'
@@ -113,7 +113,7 @@ export function WhatHappenedSheet({
   /** Fired after any write lands, so the strip, Home and the chat re-read. */
   onChanged: () => void
   /** Two days changed places: the screen's own line with its Undo. */
-  onDaysChanged?: (done: { text: string; writes: MoveWrite[] }) => void
+  onDaysChanged?: (done: { text: string; rows: DayChangeRows }) => void
   /**
    * Cut today's session down to `minutes`. Returns a refusal to show, or null
    * on success.
@@ -195,21 +195,12 @@ export function WhatHappenedSheet({
   // same function, the same rules (a free day, inside this mesocycle week,
   // not before tomorrow-or-today), so the screen never offers a day the coach
   // would refuse.
-  const moveCandidates = useMemo(() => {
-    if (!target) return [] as { date: string; dayName: string; remapFrom?: string }[]
-    return weekDays
-      .filter(d => d.date !== date)
-      .map(d => resolveMoveTarget({ fromDate: date, requestedDate: d.date, todayDate: today, plan, weekOf, existing: moves }))
-      .filter((r): r is Extract<MoveTarget, { ok: true }> => r.ok && r.asWanted)
-      .map(r => ({ date: r.date, dayName: r.dayName, remapFrom: r.remapFrom }))
-  }, [target, weekDays, date, today, plan, weekOf, moves])
-
-  // A DAY THAT HAS A SESSION TRADES PLACES (his report, 31 Dec 2026): the same planner the coach's card uses.
-  const swapCandidates = useMemo(() => !target ? [] : weekDays
+  // EVERY DAY IT CAN GO ON, from the one planner the coach's card uses: a free day, or one that trades places.
+  const dayOptions = useMemo(() => !target ? [] : weekDays
     .filter(d => d.date !== date && d.date >= today)
     .map(d => planDayChange({ fromDate: date, toDate: d.date, todayDate: today, planFor: () => plan, weekOf, existing: moves,
-      trainedOn: x => ['done', 'partial'].includes(weekDays.find(c => c.date === x)?.state ?? '') }))
-    .filter((c): c is Extract<DayChange, { ok: true }> => c.ok && !!c.displaced),
+      trainedOn: x => ['done', 'partial'].includes(weekDays.find(c => c.date === x)?.state ?? ''), markOn: x => markedDay(weekDays.find(c => c.date === x)) }))
+    .filter((c): c is Extract<DayChange, { ok: true }> => c.ok),
   [target, weekDays, date, today, plan, weekOf, moves])
 
   const nextFree = useMemo(() => {
@@ -461,8 +452,8 @@ export function WhatHappenedSheet({
               <Button variant="outline" className="w-full justify-start" disabled={busy} onClick={markMissed} data-verb="missed">I missed it</Button>
             )}
             {verbs.includes('move') && (
-              <Button variant="outline" className="w-full justify-start" disabled={busy || moveCandidates.length + swapCandidates.length === 0} onClick={() => setPhase('move')} data-verb="move">
-                {moveCandidates.length + swapCandidates.length > 0 ? 'Move it to another day' : 'Move it — no free day left this training week'}
+              <Button variant="outline" className="w-full justify-start" disabled={busy || dayOptions.length === 0} onClick={() => setPhase('move')} data-verb="move">
+                {dayOptions.length > 0 ? 'Move it to another day' : 'Move it — no free day left this training week'}
               </Button>
             )}
             {verbs.includes('rest') && (onRemoveAdded ? (
@@ -607,16 +598,16 @@ export function WhatHappenedSheet({
         {phase === 'move' && (
           <div className="space-y-2" data-testid="what-happened-move">
             <p className="text-sm">Which day?</p>
-            {moveCandidates.map(c => (
-              <Button key={c.date} variant="outline" className="w-full justify-start" disabled={busy} onClick={() => moveTo(c)} data-move-to={c.dayName}>{c.dayName}</Button>
-            ))}
-            {swapCandidates.map(c => (
-              <Button key={c.toDate} variant="outline" className="w-full h-auto min-h-11 justify-start text-left whitespace-normal" disabled={busy} data-swap-with={c.toDayName}
-                onClick={() => run(async () => { const ok = await writeDayChange(profileId!, c.writes); if (ok) onDaysChanged?.({ text: `${c.focus} is on ${c.toDate === today ? 'today' : c.toDayName} now.`, writes: c.writes }); return ok }, 'close')}>
-                <span className="flex flex-col py-1"><span>{c.toDate === today ? 'Today' : c.toDayName}: swap with {c.displaced!.focus}</span>
-                  <span className="text-xs text-muted-foreground font-normal">{swapNote(c, today, plan, moves)}</span></span>
+            {dayOptions.map(c => {
+              const note = swapNote(c, today, plan, moves)
+              return (
+              <Button key={c.toDate} variant="outline" className="w-full h-auto min-h-11 justify-start text-left whitespace-normal" disabled={busy} {...(c.displaced ? { 'data-swap-with': c.toDayName } : { 'data-move-to': c.toDayName })}
+                onClick={() => run(async () => { const ok = await writeDayChange(profileId!, c); if (ok) onDaysChanged?.({ text: `${c.focus} is on ${c.toDate === today ? 'today' : c.toDayName} now.`, rows: { writes: c.writes, clears: c.clears } }); return ok }, 'close')}>
+                <span className="flex flex-col py-1"><span>{c.displaced ? `${c.toDate === today ? 'Today' : c.toDayName}: swap with ${c.displaced.focus}` : c.toDayName}</span>
+                  {note && <span className="text-xs text-muted-foreground font-normal">{note}</span>}</span>
               </Button>
-            ))}
+              )
+            })}
             <Button variant="ghost" size="sm" onClick={() => setPhase('menu')}>Back</Button>
           </div>
         )}

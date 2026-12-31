@@ -426,7 +426,7 @@ check('the write is reported honestly — a failed save is not a moved session',
 // THE PROPERTY, not the `await`: since 27 Oct 2026 the undo RETURNS the write's result (an Undo that did not save
 // says so), so the call is `return setSessionMove(...)`. What this protects is that it clears the one column.
 check('undo clears the column rather than writing a second fact',
-  /return payload\.writes \? undoDayChange\(profileId, payload\.writes\) : setSessionMove\(profileId, payload\.fromDate, null\)/.test(exec))
+  /return payload\.writes \? writeDayChange\(profileId, \{ writes: payload\.writes, clears: payload\.clears \}, true\) : setSessionMove\(profileId, payload\.fromDate, null\)/.test(exec))
 
 // ---------------------------------------------------------------------------
 console.log('\n[12] Home, from the aggregator itself — a moved day is moved, not rest')

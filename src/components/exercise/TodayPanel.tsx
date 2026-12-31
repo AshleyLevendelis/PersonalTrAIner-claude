@@ -51,7 +51,7 @@ import { layoffStatus, easesWeights, NO_LAYOFF, type LayoffStatus } from '@/lib/
 import { isWarmupRestLabel, restLiftName } from '@/lib/warmup-rest'
 import { lastLiftLogged, liftNow, nextAfterSet, pairMembers, workIsDone, type RestNext, type SessionRow } from '@/lib/session-next'
 import { getLastWorkingSessionDate } from '@/lib/set-log-store'
-import { addDays, dayNameOf, type MoveWrite } from '@/lib/session-move'
+import { addDays, dayNameOf, markedDay } from '@/lib/session-move'
 import { lastDayOfBlock } from '@/lib/block-swap-until'
 import { restartStillOffered } from '@/lib/plan-restart'
 import { layoffCardLine, layoffLiftNote, layoffRestartOffer } from '@/lib/coach-voice'
@@ -135,7 +135,7 @@ const AddExerciseSheet = lazyWithReload(() => import('./AddExerciseSheet').then(
 // the Finish button and a session finished short, and 1.3 kB. A finish must never wait on the network.
 import { FinishCheckSheet } from './FinishCheckSheet'
 import { getActiveMesocycleWeek } from '@/lib/calculations'
-import { setSessionMove, setMarkedMissed, setDeliberateRest, undoDayChange, writeDayChange } from '@/lib/daily-tracking'
+import { setSessionMove, setMarkedMissed, setDeliberateRest, undoDayChange, writeDayChange, type DayChangeRows } from '@/lib/daily-tracking'
 import { missedDayView, runItLabel } from '@/lib/missed-day'
 import { readSessionSummary, saveSessionSummary } from '@/lib/session-summary-store'
 import { SessionSummaryDialog, type SessionSummaryData } from './SessionSummaryDialog'
@@ -1542,13 +1542,20 @@ export function TodayPanel({
   const peekWeekOf = (d: string) => getActiveMesocycleWeek(planCreatedAt, new Date(`${d}T12:00:00`), mesocycle?.length || 4)
   const peekMissed = peekCell && profileId
     ? missedDayView({ cell: peekCell, today, plan: liveWeekPlan, weekOf: peekWeekOf, moves: stripWeek.moves,
-      trainedOn: d => (d === today && logs.length > 0) || ['done', 'partial'].includes(stripWeek.days.find(c => c.date === d)?.state ?? '') })
+      trainedOn: d => (d === today && logs.length > 0) || ['done', 'partial'].includes(stripWeek.days.find(c => c.date === d)?.state ?? ''), markOn: d => markedDay(stripWeek.days.find(c => c.date === d)) })
     : null
   const [missedBusy, setMissedBusy] = useState(false)
   const [missedError, setMissedError] = useState<string | null>(null)
   useEffect(() => { setMissedError(null) }, [peekDate])
   // TWO DAYS CHANGED PLACES, said once with its Undo (his "Undo line" rulings; 31 Dec 2026).
-  const [daysChanged, setDaysChanged] = useState<{ text: string; writes: MoveWrite[]; note?: string } | null>(null)
+  const [daysChanged, setDaysChanged] = useState<{ text: string; rows?: DayChangeRows } | null>(null)
+  // Its Undo goes after ten minutes, as every Undo here does.
+  useEffect(() => { if (!daysChanged) return; const t = setTimeout(() => setDaysChanged(null), 10 * 60_000); return () => clearTimeout(t) }, [daysChanged])
+  const undoDaysChanged = async (rows: DayChangeRows) => {
+    const r = logs.length > 0 && [...rows.writes.map(w => w.toDate), ...rows.writes.map(w => w.fromDate)].includes(today) ? 'changed' : await undoDayChange(profileId!, rows)
+    setDaysChanged(r === 'done' ? { text: 'Put back as it was.' } : r === 'changed' ? { text: 'One of those days has changed since, so they stay as they are.' } : { text: "That didn't undo. Try again in a moment.", rows })
+    refreshWeeks(); onLogsUpdated?.()
+  }
   const runMissed = async (write: () => Promise<boolean>) => {
     setMissedBusy(true); setMissedError(null)
     let ok = false
@@ -2179,9 +2186,9 @@ export function TodayPanel({
           edit's Undo is the shared screen-edit line), or why it could not. */}
       {daysChanged && profileId && (
         <p className="text-[0.8125rem] text-muted-foreground flex flex-wrap items-center gap-x-2" role="status" data-testid="days-changed-line">
-          <span>{daysChanged.note ?? daysChanged.text}</span>
-          {!daysChanged.note && <button type="button" className="hit-slop-44 font-semibold text-primary-text" data-testid="days-changed-undo"
-            onClick={() => { const w = daysChanged.writes; void undoDayChange(profileId, w).then(ok => { setDaysChanged(ok ? { text: '', writes: w, note: 'Put back as it was.' } : { text: "That didn't undo. Try again in a moment.", writes: w }); refreshWeeks(); onLogsUpdated?.() }) }}>Undo</button>}
+          <span>{daysChanged.text}</span>
+          {daysChanged.rows && <button type="button" className="hit-slop-44 font-semibold text-primary-text" data-testid="days-changed-undo"
+            onClick={() => void undoDaysChanged(daysChanged.rows!)}>Undo</button>}
         </p>
       )}
       {addedRemoveLine && (
@@ -2308,7 +2315,7 @@ export function TodayPanel({
                     })()}
                     {peekMissed.swapToday && profileId && (
                       <Button size="sm" className="min-h-11" disabled={missedBusy} data-testid="peek-missed-today"
-                        onClick={() => { const t = peekMissed.swapToday!; void runMissed(async () => { const ok = await writeDayChange(profileId, t.writes); if (ok) setDaysChanged({ text: t.done, writes: t.writes }); return ok }) }}>
+                        onClick={() => { const t = peekMissed.swapToday!; void runMissed(async () => { const ok = await writeDayChange(profileId, t.rows); if (ok) setDaysChanged({ text: t.done, rows: t.rows }); return ok }) }}>
                         Do it today
                       </Button>
                     )}

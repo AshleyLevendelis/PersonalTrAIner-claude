@@ -53,7 +53,9 @@ const PLAN_OBJECT = new RegExp(
 const IT_IS_DONE = new RegExp(
   `\\b(?:that's|it's|this is|that is|it is)\\s+(?:all\\s+)?(?:been\\s+)?(?:${AGENT_VERB}|done|sorted)\\b` +
   `|\\b(?:is|are)\\s+now\\s+(?:down as|marked|set|logged|showing|a rest day)\\b` +
-  `|^\\s*(?:done|all set|sorted|all done)\\b`,
+  `|^\\s*(?:done|all set|(?:all )?sorted|all done)\\b` +
+  // "Push & Press is on today now": the NOW is what makes it news; "is on today" is his plan read out.
+  `|\\bis\\s+(?:now\\s+(?:on|in)\\s+(?:for\\s+)?(?:${DAY_WORD})|(?:on|in)\\s+(?:for\\s+)?(?:${DAY_WORD})\\s+now)\\b`,
   'im',
 )
 

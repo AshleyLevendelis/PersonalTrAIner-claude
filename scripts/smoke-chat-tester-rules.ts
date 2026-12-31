@@ -79,6 +79,11 @@ const { dueDateAsked } = await import("../src/lib/due-date-ask.ts");
 const m = (role: string, content: string) => ({ role, content });
 check("C13. the conversation reader: a coach question about her due date counts; her own words or a statement do not", dueDateAsked([m("assistant", "Great question. When is your due date? It helps the plan match your stage.")]) && dueDateAsked([m("assistant", "When are you due?")]) && !dueDateAsked([m("user", "Everyone asks me when are you due? and I never know what to say.")]) && !dueDateAsked([m("assistant", "Adding your due date on Profile lets the plan match your stage.")]) && !dueDateAsked([]) && !dueDateAsked([m("assistant", "Your due date isn't on Profile yet. How are you feeling today?")]));
 
+// D. DID THE APP CHECK MY HEALTH? (his approved words, 31 Dec 2026)
+const WORDS = "When you set up, I asked a few health questions. They tell me if you should see your GP before training. They're not a medical check-up, so if anything has changed or worries you, speak to your GP.";
+check("D1. answered: the facts carry his words exactly", (await prompt("did the app check my health?", { health_check: "answered" })).includes(WORDS));
+check("D2. not answered, or an older app that does not say: the words are nowhere in what the coach reads", !(await prompt("did the app check my health?", { health_check: "not_answered" })).includes(WORDS) && !(await prompt("did the app check my health?", {})).includes(WORDS));
+
 console.log(`\n${ran} checks ran, ${failures} failed.`);
 if (failures > 0) { console.log("verify:chat-tester-rules FAILED"); Deno.exit(1); }
 console.log("verify:chat-tester-rules PASSED");

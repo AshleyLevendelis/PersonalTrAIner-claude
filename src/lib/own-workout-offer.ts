@@ -77,6 +77,8 @@ export interface OwnWorkoutPayload {
   items: OwnWorkoutOfferItem[]
   /** The plan session on its day, when it holds one: "Instead of tomorrow's <focus>" swaps it out (Builder E15). */
   replaces?: { date: string; dayName: string; focus: string }
+  /** Both on one day: the later day this session came from, made a rest day so it is not owed twice. */
+  restOn?: string
   /** A designed circuit (workout-designer.ts): what the round timer runs, station by station. */
   circuit?: OwnCircuitShape
   /** Designed for a place with no gym (workout-designer.ts designHasNoGym). */

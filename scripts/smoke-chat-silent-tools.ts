@@ -119,6 +119,22 @@ check("BATCH2 a set delete arrives as its card, carrying only the exercise in hi
 const lr = await turn("take my lunch off, I didn't eat it", [{ call: { name: "propose_log_remove", args: { what: "meal", item: "lunch", origin_verbatim_quote: "take my lunch off" } } }], {}, [])
 check("BATCH2 taking a log off arrives as its card, carrying only what and which in his words", lr.status === 200 && lr.body.proposal?.kind === "propose_log_remove" && lr.body.proposal?.rawArgs?.what === "meal" && lr.body.proposal?.rawArgs?.item === "lunch", lr.body)
 
+// THE INDEPENDENT REVIEW, 31 Dec 2026 (docs/plans/chat-freedom.md): what a yes may do, through the real handler.
+const move = { call: { name: "propose_session_move", args: { from_date: "2026-11-16", to_date: "2026-11-18", origin_verbatim_quote: "x" } } };
+const OFFERED = [{ role: "user", content: "can I do push day today" }, { role: "assistant", content: "I can bring Monday's push session to today. Want me to swap them?" }];
+const y1 = await turn("Yes please", [{ text: "Great, that suits your week well." }, move], {}, OFFERED);
+check("a yes answered only in words becomes the change he said yes to", y1.body.proposal?.kind === "propose_session_move", y1.body);
+const y2 = await turn("Yes and my chest feels tight", [{ text: "Stop training now and speak to your GP today about your chest." }, move], {}, OFFERED);
+check("...a yes with a symptom in it never does: the coach's own answer stands", !y2.body.proposal && /GP/.test(y2.body.reply ?? ""), y2.body);
+const y3 = await turn("ok not now", [{ text: "No problem, we'll leave it." }, move], {}, OFFERED);
+check("...nor does a no", !y3.body.proposal && /leave it/.test(y3.body.reply ?? ""), y3.body);
+const y6 = await turn("Yes please", [{ text: "Let's hear from the physio first." }, move], {}, [{ role: "user", content: "my knee hurts, can I do push day today" }, OFFERED[1]]);
+check("...nor a yes with pain in the message before it", !y6.body.proposal && /physio first/.test(y6.body.reply ?? ""), y6.body);
+const y4 = await turn("Yes please", [move, move, { text: "That's in place, so warm up and enjoy it." }], {}, [OFFERED[0], { role: "assistant", content: "[CLOSED: they tapped Apply and the app made this change] Want me to do Monday's Push & Press today?" }]);
+check("a second yes to an offer already applied changes nothing", !y4.body.proposal && /in place/.test(y4.body.reply ?? ""), y4.body);
+const y5 = await turn("Move Monday's push session to tofay", [{ call: { name: "propose_session_day_move", args: { from_date: "2026-11-16", to_date: "2026-11-18" } } }]);
+check("a tool name it made up is the real one", y5.body.proposal?.kind === "propose_session_move", y5.body);
+
 console.log(`\n${ran} checks ran.`);
 if (failures > 0) { console.log(`${failures} FAILED.`); Deno.exit(1); }
 console.log("All silent-tool checks passed.");

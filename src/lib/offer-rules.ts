@@ -915,7 +915,7 @@ export function gpGated(toolOrCard: string): boolean {
   return !!a && PAIN_FAMILIES.includes(a.family) && !(tool in GP_EXEMPT)
 }
 
-const PAIN_WORDS = /\b(?:hurts?|hurting|pain(?:s|ful)?|sore(?:ness)?|aches?|aching|achy|niggl\w*|twinges?|tweak(?:ed)?|strain(?:ed)?|sprain(?:ed)?|pulled|injur(?:y|ed|ies)|twinged|jarred|flared?\s+up)\b/i
+const PAIN_WORDS = /\b(?:hurts?|hurting|pain(?:s|ful)?|sore(?:ness)?|aches?|aching|achy|niggl\w*|twing\w*|pinch(?:es|ing|ed)|throb\w*|stabbing|tweak(?:ed)?|strain(?:ed)?|sprain(?:ed)?|pulled|injur(?:y|ed|ies)|twinged|jarred|flared?\s+up)\b/i
 // "doesn't hurt any more", "no pain", "pain-free", "the ache has gone": not a report of pain.
 const NO_PAIN = /\b(?:doesn'?t|does\s+not|don'?t|didn'?t|no\s+longer|isn'?t|is\s+not|not|never|stopped)\s+(?:\w+\s+){0,2}(?:hurt\w*|sore|aching|ache|painful)\b|\bno\s+(?:more\s+)?(?:pain|ache|soreness)\b|\bpain[- ]free\b|\b(?:pain|ache|soreness|niggle)\s+(?:is|has|'s)\s+(?:gone|cleared|settled)\b/i
 // Training soreness (DOMS) said as such, with no word of hurt or injury: a coach does not triage that.

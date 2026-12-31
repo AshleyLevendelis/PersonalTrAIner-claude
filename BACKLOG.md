@@ -9,6 +9,10 @@ Newest first. One line each.
     chat, day menu and missed card, with Undo; his yes is the tap; an older card for the day gives way without "This offer has closed".
   - **Decided by the lead** (31 Dec), on his 28 Nov rulings. CSCS: legs next to legs is said as one line of cost, never a block; the work is moved, not lost; load ceilings,
     injuries, bans, pregnancy and the GP hold are untouched.
+  - **After the independent review (31 Dec)**: a yes is the whole message, to the latest coach message, never with pain or a symptom near; the phone no longer turns
+    the coach's tool into another; "both" says why it can't, and a later session's own day rests; a day given to an activity or a rest gives that mark up, with Undo;
+    one checked Undo for chat and screen; a paused plan is said. `test:functions-parse` now fails on a name no function imported (it cost three broken runs that day).
+  - **His approved words, 31 Dec 2026**: asked if the app checked their health, the coach says them exactly, only to someone who answered. Needs `onboarding-chat` too.
   - **Not done**: two asks in one message run only the first; the exam has not been run (11 cases added); it needs `chat-gemini`.
 
 - [ ] **SOMEBODY IN CHARGE OF WEEKLY VOLUME (27 DEC 2026, wave 2), on `claude/plans-weekly-volume`. NOT merged to `main`; it holds `claude/silent-weight-fix`.** Nothing added up a muscle's week. Design:
