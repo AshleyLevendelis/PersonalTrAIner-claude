@@ -55,7 +55,7 @@ abstract class PtTile extends TileService {
         LayoutElementBuilders.Box box = new LayoutElementBuilders.Box.Builder()
                 .setWidth(DimensionBuilders.expand()).setHeight(DimensionBuilders.expand())
                 .setModifiers(new ModifiersBuilders.Modifiers.Builder()
-                        .setBackground(new ModifiersBuilders.Background.Builder().setColor(ColorBuilders.argb(WatchStyle.BG)).build())
+                        .setBackground(new ModifiersBuilders.Background.Builder().setColor(ColorBuilders.argb(WatchStyle.GROUND)).build())
                         // Clear of the round edge.
                         .setPadding(new ModifiersBuilders.Padding.Builder().setStart(DimensionBuilders.dp(20)).setEnd(DimensionBuilders.dp(20)).build())
                         .setClickable(new ModifiersBuilders.Clickable.Builder().setId("open").setOnClick(

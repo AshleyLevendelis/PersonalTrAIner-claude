@@ -116,7 +116,7 @@ console.log('\n2. A designed circuit: Start runs the phone\'s round timer')
   check('...a key the phone cannot find starts nothing, and says so', none.did === 'no such round' && startedWith === null, none)
   check('the watch reads the circuit and starts it by its key (the phone reads the numbers)',
     /JSONObject cc = o\.optJSONObject\("circuit"\);/.test(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayStore.java'))
-    && /mint\("Start circuit", [^;]*sendTimer\("start", "round", key, 0\)\);/.test(strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java'))))
+    && /edge\("Start circuit", true, [^;]*sendTimer\("start", "round", key, 0\)\);/.test(strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java'))))
   check('...and the phone reads it at the moment the start lands, for a circuit: key only',
     /cmd\.key\.startsWith\('circuit:'\)[\s\S]{0,200}circuitRoundOnPhone\(profileRef\.current!, cmd\.key\)/.test(strip(read('src/hooks/useTimers.tsx'))))
 }
