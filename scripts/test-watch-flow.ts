@@ -107,8 +107,8 @@ public final class FlowCheck {
             // THE FUNCTION THE APP USES (the lead's review M2): the next set's count, the phone's when it sent one.
             TodayStore.Exercise sp2 = ex("sp", "Side Plank", 2, "40-55s", "", 45); sp2.perSide = true; sp2.nextReps = 45;
             out("hold.target", LiftFlow.nextReps(sp) + "," + LiftFlow.nextReps(sp2) + "," + LiftFlow.nextReps(pl));
-            out("hold.words", LiftFlow.holdStart(LiftFlow.nextReps(sp), true) + "|" + LiftFlow.holdStart(LiftFlow.nextReps(pl), false) + "|" + LiftFlow.setsLine(sp)
-                + "|" + LiftFlow.setsLine(pl) + "|" + LiftFlow.prescription(sp) + "|" + LiftFlow.repsLine(40, sp.reps) + "|" + LiftFlow.timed("40-55s"));
+            out("hold.words", LiftFlow.holdStart(LiftFlow.nextReps(sp), true) + "|" + LiftFlow.holdStart(LiftFlow.nextReps(pl), false)
+                + "|" + LiftFlow.prescription(sp) + "|" + LiftFlow.repsText(40, sp.reps) + "|" + LiftFlow.timed("40-55s"));
             out("hold.kicker", LiftFlow.holdKicker(LiftFlow.holdAt(1000, 40, true), true) + "|" + LiftFlow.holdKicker(LiftFlow.holdAt(7000, 40, true), true) + "|"
                 + LiftFlow.holdKicker(LiftFlow.holdAt(46000, 40, true), true) + "|" + LiftFlow.holdKicker(LiftFlow.holdAt(52000, 40, true), true) + "|" + LiftFlow.holdKicker(LiftFlow.holdAt(7000, 40, false), false));
             StringBuilder bz = new StringBuilder();
@@ -323,8 +323,8 @@ public final class FlowCheck {
         TodayStore.Exercise plank = ex("p", "Plank", 1, "30s", "BW", 60);
         out("ui.title", String.join("|", LiftFlow.titleLines("Lower Body & Core")) + "/" + String.join("|", LiftFlow.titleLines("Barbell Squats")) + "/" + String.join("|", LiftFlow.titleLines("Plank"))
             + "/" + String.join("|", LiftFlow.titleLines("Single-Arm Half-Kneeling Landmine Press")) + "/" + String.join("|", LiftFlow.titleLines("Assisted Pull-Up Machine")));
-        out("ui.sets", LiftFlow.setsLine(squat) + "/" + LiftFlow.setsLine(plank));
-        out("ui.session", LiftFlow.sessionLine(java.util.Arrays.asList(squat, plank)));
+        out("ui.sets", String.join(" ", LiftFlow.timeTaken(52 * 60_000L)) + "/" + String.join(" ", LiftFlow.timeTaken(60_000L)) + "/" + String.join(" ", LiftFlow.timeTaken(74 * 60_000L)) + "/" + String.join(" ", LiftFlow.timeTaken(6_000L)) + "/" + String.join(" ", LiftFlow.timeTaken(3_590_000L)));
+        out("ui.session", String.join("/", LiftFlow.sessionLines(java.util.Arrays.asList(squat, plank))));
         out("ui.of", LiftFlow.exerciseOf(java.util.Arrays.asList(squat, plank), plank) + "/" + LiftFlow.setOf(2, 3));
         // WA1: his own workout's lifts beside the plan's are counted among themselves, under its name.
         TodayStore.Exercise ownPu = ex("own:h:1", "Push-Ups", 3, "10", "BW", 60); ownPu.part = "Hotel workout";
@@ -344,10 +344,10 @@ public final class FlowCheck {
         out("feel.shown", LiftFlow.kgShown(0, true) + "/" + LiftFlow.kgShown(12, true) + "/" + LiftFlow.kgShown(0, false) + "/" + LiftFlow.kgShown(47.5, false));
         out("feel.send", LiftFlow.sendsKg(true, true, false, 0, 0) + "/" + LiftFlow.sendsKg(true, true, true, 0, 0) + "/" + LiftFlow.sendsKg(true, true, false, 12, 0) + "/" + LiftFlow.sendsKg(true, false, false, 100, 100) + "/" + LiftFlow.sendsKg(true, false, false, 90, 100) + "/" + LiftFlow.sendsKg(false, false, true, 0, -1) + "/" + LiftFlow.sendsKg(true, true, false, 12, 12));
         StringBuilder bk = new StringBuilder();
-        for (String sc : new String[] { "HOME", "NEXT", "LOG", "EDIT", "REST", "SUMMARY", "LIST", "CARDIO_START", "CARDIO", "PAUSED", "CARDIO_DONE", "EFFORT", "SENT" })
-            bk.append(sc).append('>').append(LiftFlow.backTarget(sc, true, false, false)).append(';');
+        for (String sc : new String[] { "HOME", "LOG", "EDIT", "REST", "SUMMARY", "LIST", "CARDIO_START", "CARDIO", "PAUSED", "CARDIO_DONE", "EFFORT", "SENT" })
+            bk.append(sc).append('>').append(LiftFlow.backTarget(sc, true, false)).append(';');
         out("back.lifting", bk.toString());
-        out("back.cases", LiftFlow.backTarget("CARDIO_START", false, false, false) + "/" + LiftFlow.backTarget("LIST", true, true, true) + "/" + LiftFlow.backTarget("LOG", true, false, true));
+        out("back.cases", LiftFlow.backTarget("CARDIO_START", false, false) + "/" + LiftFlow.backTarget("LIST", true, true) + "/" + LiftFlow.backTarget("LOG", true, false));
         out("ui.joined", LiftFlow.joined("0.4 km", "512 steps") + "/" + LiftFlow.joined("84 kcal", "") + "/" + LiftFlow.joined("", "5 steps"));
         // THE BUILD-UP (his gym report, 1 Dec 2026: "deadlifts went straight to my working sets on the watch"). Trap Bar
         // Deadlift 3 x 6 @ 95 kg, rest 2:30, built up 40 x 8, 60 x 5, 80 x 3, then 2:00 before Set 1 (warmup-rest.ts).
@@ -365,7 +365,7 @@ public final class FlowCheck {
                 if (LiftFlow.onWarmup(x, st)) {
                     int n = LiftFlow.warmupNumber(x, st);
                     seen.append(LiftFlow.warmupOf(n, x.warmReps.length)).append(' ').append(LiftFlow.kgText(LiftFlow.warmupKg(x, n)))
-                        .append('x').append(LiftFlow.warmupReps(x, n)).append(" [").append(LiftFlow.warmupLogLabel(x, st)).append("] rest=")
+                        .append('x').append(LiftFlow.warmupReps(x, n)).append(" rest=")
                         .append(LiftFlow.restAfterWarmupMs(x, st)).append(';');
                     warm.add(x.id + ":" + n);
                 } else {
@@ -392,7 +392,7 @@ public final class FlowCheck {
             out("wu.none", LiftFlow.onWarmup(curl, st) + "," + LiftFlow.warmupsLeft(curl, st));
             TodayStore.Exercise bw = ex("pu", "Pull-Ups", 3, "6", "BW", 90);
             bw.warmReps = new int[] { 3 }; bw.warmKg = new double[] { Double.NaN };
-            out("wu.bodyweight", LiftFlow.warmupKg(bw, 1) + "," + LiftFlow.warmupReps(bw, 1) + "," + LiftFlow.warmupOf(1, 1) + "," + LiftFlow.warmupLogLabel(bw, st));
+            out("wu.bodyweight", LiftFlow.warmupKg(bw, 1) + "," + LiftFlow.warmupReps(bw, 1) + "," + LiftFlow.warmupOf(1, 1));
             // BY NUMBER (the lead's review S1): Warm-up 2 ticked alone on the phone leaves 1 and 3 open, in that order.
             warm.clear(); done.clear();
             dl.warmN = new int[] { 1, 2, 3 }; dl.warmSaved = new boolean[] { false, true, false };
@@ -401,7 +401,7 @@ public final class FlowCheck {
                 + "," + LiftFlow.warmupKg(dl, 3) + "," + LiftFlow.upNextSet(dl, st));
             // ...and the last open row (Warm-up 3, with Warm-up 2 already saved) is the one followed by the rest.
             warm.add("dl:1");
-            out("wu.lastOpen", LiftFlow.warmupNumber(dl, st) + "," + LiftFlow.restAfterWarmupMs(dl, st) + "," + LiftFlow.warmupLogLabel(dl, st));
+            out("wu.lastOpen", LiftFlow.warmupNumber(dl, st) + "," + LiftFlow.restAfterWarmupMs(dl, st));
             // A HAND-ADDED ROW (number 4, no weight typed) on a loaded lift: "Weight by feel", never "Bodyweight" (S3).
             warm.clear();
             dl.warmN = new int[] { 1, 2, 3, 4 }; dl.warmSaved = new boolean[] { true, true, true, false };
@@ -418,11 +418,13 @@ public final class FlowCheck {
             // WHAT COMES NEXT, DURING THE REST (his watch report, 1 Dec 2026). The phone's next set is 24 kg x 10 (nudged
             // up, reps copied) where the plan printed 22 per hand: the rest says the phone's numbers.
             TodayStore.Exercise lc = ex("lc", "Dumbbell Leg Curl", 3, "8-10", "22 kg per hand", 60);
+            out("up.newLift", LiftFlow.nextUp(lc, st, true) + "/" + LiftFlow.nextUp(lc, st, false));
             out("up.first", LiftFlow.upNextSet(lc, st) + " · " + LiftFlow.upNextLoad(lc, st, 24, 10));
             done.put("lc", 1);
             out("up.same", LiftFlow.upNextSet(lc, st) + " · " + LiftFlow.upNextLoad(lc, st, 24, 10));
             out("up.line", LiftFlow.upNextLine(lc, st, 24, 10));
             done.clear();
+            out("up.newWarm", LiftFlow.nextUp(dl, st, true) + "/" + LiftFlow.nextUp(dl, st, false));
             out("up.warm", LiftFlow.upNextSet(dl, st) + " · " + LiftFlow.upNextLoad(dl, st, 95, 6));
             warm.add("dl:1"); warm.add("dl:2"); warm.add("dl:3");
             out("up.afterWarm", LiftFlow.upNextSet(dl, st) + " · " + LiftFlow.upNextLoad(dl, st, 95, 6));
@@ -528,9 +530,6 @@ public final class FlowCheck {
             // W-C 6: asked once every working set of a lift the phone asks about is done, in the phone's words.
             out("lf.effort", LiftFlow.asksEffort(true, 3, 3) + "," + LiftFlow.asksEffort(true, 2, 3) + "," + LiftFlow.asksEffort(false, 3, 3) + "," + LiftFlow.asksEffort(true, 0, 0)
                 + "|" + LiftFlow.EFFORT_ASK + "|" + LiftFlow.effortLabel("easy") + "/" + LiftFlow.effortLabel("right") + "/" + LiftFlow.effortLabel("hard") + "|" + String.join(",", LiftFlow.EFFORTS));
-            // W-C 7: recovery since the set, shown and never judged.
-            out("lf.recovery", LiftFlow.recovery(152, 130, 30_000) + "|" + LiftFlow.recovery(150, 154, 30_000) + "|" + LiftFlow.recovery(140, 140, 30_000) + "|" + LiftFlow.recovery(152, 130, 5_000)
-                + "|" + LiftFlow.recovery(0, 130, 30_000) + "|" + LiftFlow.recovery(152, 0, 30_000));
             // W-C 8: the timer in ambient, never a count that would stand still.
             java.util.TimeZone utcA = java.util.TimeZone.getTimeZone("UTC");
             out("pt.ambient", String.join("/", PhoneTimer.ambient(pr, T + 12_000, utcA)) + "#" + String.join("/", PhoneTimer.ambient(paused, T, utcA)) + "#" + String.join("/", PhoneTimer.ambient(fin, T, utcA))
@@ -583,7 +582,7 @@ public final class FlowCheck {
             for (IntervalFlow.Buzz bb : PhoneTimer.buzzes(sw)) bzc.append("SW");
             out("pt.buzzOther", bzc.toString().trim());
             out("pt.keys", PhoneTimer.key(pr).equals(PhoneTimer.key(pt("round", true, T, 0, 8, 20, 10, 10, 0, false))) + "," + PhoneTimer.key(pr).equals(PhoneTimer.key(paused)) + "," + PhoneTimer.key(pr).equals(PhoneTimer.key(pt("round", true, T + 5, 0, 8, 20, 10, 10, 0, false))) + "," + PhoneTimer.live(new PhoneTimer.State()));
-            out("pt.back", LiftFlow.backTarget("TIMER", true, false, false) + "/" + LiftFlow.backTarget("TIMER", false, false, false));
+            out("pt.back", LiftFlow.backTarget("TIMER", true, false) + "/" + LiftFlow.backTarget("TIMER", false, false));
             // THE PHONE'S OWN ENGINE AND THIS ONE, MOMENT BY MOMENT: 5 x 40/20 with a 10 s get-ready; 6 x 30/0 (a continuous
             // run); 4 x 20/15 carried 2. Each line: phase, round, whole seconds left, every 1.5 s.
             for (int[] cf : new int[][] { { 5, 40, 20, 10, 0 }, { 6, 30, 0, 0, 0 }, { 4, 20, 15, 5, 2 } }) {
@@ -628,20 +627,20 @@ check('"Next exercise" is offered while another exercise is still to come', is('
 
 console.log('\n1b. The build-up comes first (his gym report, 1 Dec 2026)')
 check('a lift with a build-up shows each warm-up row, its own weight and reps, before Set 1; the short rest comes only after the last',
-  is('wu.walk', 'WARM-UP 1 OF 3 40x8 [Log warm-up] rest=0;WARM-UP 2 OF 3 60x5 [Log warm-up] rest=0;WARM-UP 3 OF 3 80x3 [Log warm-up · rest 2:00] rest=120000;SET 1 OF 3;SET 2 OF 3;SET 3 OF 3;'), got['wu.walk'])
-check('warm-ups never move "SET N OF M": three logged, still set 1 of 3, no working set counted', is('wu.notCounted', '0,false,SET 1 OF 3'), got['wu.notCounted'])
+  is('wu.walk', 'Warm-up 1 of 3 40x8 rest=0;Warm-up 2 of 3 60x5 rest=0;Warm-up 3 of 3 80x3 rest=120000;Set 1 of 3;Set 2 of 3;Set 3 of 3;'), got['wu.walk'])
+check('warm-ups never move "Set n of m": three logged, still set 1 of 3, no working set counted', is('wu.notCounted', '0,false,Set 1 of 3'), got['wu.notCounted'])
 check('a warm-up logged on the phone is not shown again: the watch opens on warm-up 2, "Log all 2 warm-ups"', is('wu.phoneAhead', '2,2,Log all 2 warm-ups'), got['wu.phoneAhead'])
 check('once a working set is logged the build-up never comes back (the phone\'s own rule)', is('wu.afterWork', 'false,0'), got['wu.afterWork'])
 check('"Skip warm-ups" goes straight to Set 1 and logs nothing', is('wu.skipped', 'false,0,Skip warm-ups'), got['wu.skipped'])
 check('"Log all N warm-ups" in the phone\'s words, only with two or more open', is('wu.logAll', 'Log all 3 warm-ups|Log all 2 warm-ups|'), got['wu.logAll'])
-check('the row says what it builds toward', is('wu.then', 'Then set 1 of 3 · 95 kg|Then set 1 of 3'), got['wu.then'])
+check('the row says what it builds toward', is('wu.then', 'Then 95 kg|Then set 1 of 3'), got['wu.then'])
 check('a lift with no build-up goes straight to its sets', is('wu.none', 'false,0'), got['wu.none'])
-check('a bodyweight build-up row has reps and no weight, and no rest when nothing follows it', is('wu.bodyweight', '-1.0,3,WARM-UP 1 OF 1,Log warm-up'), got['wu.bodyweight'])
+check('a bodyweight build-up row has reps and no weight, and no rest when nothing follows it', is('wu.bodyweight', '-1.0,3,Warm-up 1 of 1'), got['wu.bodyweight'])
 
 check('a warm-up ticked out of order on the phone: the watch opens on the first OPEN row by its number, and lists exactly the open rows (1 and 3)',
   is('wu.outOfOrder', '1,2,2:1+3,80.0,Warm-up 1 of 3'), got['wu.outOfOrder'])
 check('...the last OPEN row (3, with 2 saved on the phone) is the one followed by the rest before Set 1',
-  is('wu.lastOpen', '3,120000,Log warm-up · rest 2:00'), got['wu.lastOpen'])
+  is('wu.lastOpen', '3,120000'), got['wu.lastOpen'])
 check('a row added on the phone with no weight, on a loaded lift, reads "Weight by feel", never "Bodyweight"; a bodyweight lift\'s row is not by feel',
   is('wu.added', '4,true,Weight by feel × 3,false'), got['wu.added'])
 
@@ -651,6 +650,8 @@ check('the rest names the set, the weight with its unit and "per hand", and the 
   is('up.first', 'Set 1 of 3 · 24 kg per hand × 10'), got['up.first'])
 check('...the same lift again: "Set 2 of 3 · 24 kg per hand × 10"', is('up.same', 'Set 2 of 3 · 24 kg per hand × 10'), got['up.same'])
 check('...the screen-off line carries the lift as well', is('up.line', 'Dumbbell Leg Curl · Set 2 of 3 · 24 kg per hand × 10'), got['up.line'])
+check('the rest names the set, or "Next lift" before a lift he is not on (his "Build A", 31 Dec 2026)', got['up.newLift'] !== undefined && got['up.newLift'].split('/')[0] === 'Next lift' && /^Next, set \d of \d$/.test(got['up.newLift'].split('/')[1] ?? ''), got['up.newLift'])
+check('...and "Next lift, warm-up" where a build-up comes first', /^Next lift\b.*\/Next, warm-up \d of \d$/.test(got['up.newWarm'] ?? ''), got['up.newWarm'])
 check('...a build-up row next says so, with its own weight and reps', is('up.warm', 'Warm-up 1 of 3 · 40 kg × 8'), got['up.warm'])
 check('...and after the build-up, Set 1 at the working numbers', is('up.afterWarm', 'Set 1 of 3 · 95 kg × 6'), got['up.afterWarm'])
 check('...bodyweight, a hold, added weight and "by feel" each read right',
@@ -704,12 +705,12 @@ check('+15s adds fifteen seconds', is('rest.plus', '75000'))
 check('−15s never goes below zero, +15s never past ten minutes', is('rest.floor', '0') && is('rest.cap', '600000'))
 check('a short buzz 10s before the end, on a rest of 30s or more only', is('rest.warn', '10000,0'))
 console.log('\n9. A planned cardio session on the wrist (IntervalFlow)')
-check('it opens on round 1 of work, the whole 3 minutes left, "WORK" and "Round 1 of 4"', is('iv.start', '1,true,180000,WORK|Round 1 of 4'))
-check('20s into the rest: "REST", 40s left, and what comes next', is('iv.rest', '1,false,40000,REST|Next: round 2 of 4'))
+check('it opens on round 1 of work, the whole 3 minutes left, "WORK" and "Round 1 of 4"', is('iv.start', '1,true,180000,Work|Round 1 of 4'))
+check('20s into the rest: "REST", 40s left, and what comes next', is('iv.rest', '1,false,40000,Rest|Next: round 2 of 4'))
 check('a minute\'s rest later it is round 2 of work', is('iv.round2', '2,true'))
 check('the session is 4 × 3 min with three rests between (no rest after the last): 15 min', is('iv.total', '900000'))
 check('...and it is done at 15 minutes, not a moment before', is('iv.done', 'true,false'))
-check('a steady session counts its minutes down under its effort', is('iv.steady', 'true,1140000,EASY|20 min session'))
+check('a steady session counts its minutes down under its effort', is('iv.steady', 'true,1140000,Easy|20 min session'))
 check('the buzzes: ten seconds left (t) in a work or rest of 20 s or more, rest at each round\'s end, 3-2-1 before work after a rest of 10s or more, work, and the end', is('iv.buzz', '50t 60r 80t 87c 88c 89c 90w 140t 150r 170t 177c 178c 179c 180w 230t 240e'), got['iv.buzz'])
 check('...no countdown after a rest under 10s', is('iv.buzzShortRest', '20t 30r 35w 55t 65e'), got['iv.buzzShortRest'])
 check('...and a steady session buzzes once, at its end', is('iv.buzzSteady', '1200e'))
@@ -741,17 +742,17 @@ check('whole minutes, an hour as "1 h 05 min", and a pause said', is('amb', '0 m
 
 console.log('\n10. The redesigned screens\' words (28 Nov 2026)')
 check('a name is two lines, split before "&" or at the last space, and a long one shared evenly (23 Dec 2026: "Single-Arm Half-Kneeling Landmine" over "Press" was unreadable)', is('ui.title', 'Lower Body|& Core/Barbell|Squats/|Plank/Single-Arm Half-Kneeling|Landmine Press/Assisted Pull-Up|Machine'), got['ui.title'])
-check('"3 sets × 9 reps", and a hold in seconds ("30 s")', is('ui.sets', '3 sets × 9 reps/1 set × 30 s'), got['ui.sets'])
-check('the start screen\'s length is about each set\'s work and rest', is('ui.session', '~9 min · 2 exercises'), got['ui.session'])
-check('"EXERCISE 2 OF 2" and "SET 2 OF 3"', is('ui.of', 'EXERCISE 2 OF 2/SET 2 OF 3'))
-check('WA1: his workout beside the plan\'s session is named and counted on its own ("HOTEL WORKOUT · 2 OF 2"), the plan\'s lifts among the plan\'s; his workout alone reads as any session',
-  is('ui.ofPart', 'HOTEL WORKOUT · 2 OF 2/EXERCISE 2 OF 2/EXERCISE 1 OF 2'))
+check('the summary\'s time: minutes, hours past an hour, seconds under a minute', is('ui.sets', '52 minutes/1 minute/1:14 hours/6 seconds/1:00 hours'), got['ui.sets'])
+check('the start screen\'s length is about each set\'s work and rest', is('ui.session', '2 lifts/about 9 min'), got['ui.session'])
+check('"Lift 2 of 2" and "Set 2 of 3"', is('ui.of', 'Lift 2 of 2/Set 2 of 3'))
+check('WA1: his workout beside the plan\'s session is named and counted on its own ("Hotel workout, 2 of 2"), the plan\'s lifts among the plan\'s; his workout alone reads as any session',
+  is('ui.ofPart', 'Hotel workout, 2 of 2/Lift 2 of 2/Lift 1 of 2'))
 check('the set before is shown from set 2 on, a hold in seconds and no weight', is('ui.previous', 'Set 1: 52.5 kg × 8//Set 1: × 30s'), got['ui.previous'])
 check('the rest says the next set, the next exercise, or that it was the last', is('ui.rest', 'Next: set 2 of 3/Next: Plank/That was your last set'), got['ui.rest'])
 check('the five zones are named his way (29 Nov 2026: one short word each, for the curved pill), and none without a zone', is('ui.zones', ';Recovery;Base;Tempo;Threshold;Peak;'), got['ui.zones'])
 check('the done screen names the zone in its word, never "Zone 1" (his device check, 29 Nov 2026)', is('ui.zoneSummary', 'Recovery for 12 min/Threshold for 3 min//'), got['ui.zoneSummary'])
 check('...and the watch\'s done screen draws that line', /LiftFlow\.zoneSummary\(zone, minutes\)/.test(readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8')) && !/"Zone " \+ zone/.test(readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8')))
-check('the summary says sets, exercises and kilograms', is('ui.summary', '18 sets · 6 exercises/4,860 kg lifted'), got['ui.summary'])
+check('the summary says sets, exercises and kilograms', is('ui.summary', '18 sets, 6 lifts/4,860 kg lifted'), got['ui.summary'])
 check('each set opens on the plan\'s numbers until he decides otherwise (one named setting)', is('ui.carry', 'false'))
 check('ending cardio takes a 1.5 s hold', is('ui.hold', '1500'))
 check('steps are counted in words, and not shown for an activity that records none', is('ui.steps', '1,234 steps/1 step/0 steps/'), got['ui.steps'])
@@ -766,7 +767,7 @@ check('...and its weight is sent only once he has set one (never the empty 0, ev
   const store = W('TodayStore.java'), act = W('MainActivity.java')
   check('the watch reads "weighable" as a weight starting empty, never on a lift that has a number', /if \(x\.kg < 0 && e\.optBoolean\("weighable", false\)\) \{ x\.byFeel = true;[^}]*x\.kg = 0; \}/.test(store))
   check('...and a set sends the weight through sendsKg, with the lift\'s by-feel flag', /boolean sendKg = LiftFlow\.sendsKg\(x\.kg >= 0, x\.byFeel, x\.planOnly, kg, TodayStore\.plannedKg\(x\)\)/.test(W('SetLog.java')) && /if \(!SetLog\.set\(this, s, x, kg, reps\)\)/.test(act))
-  check('...the set screen and the − / + screen draw it with kgShown', /load\[0\] = LiftFlow\.kgShown\(kg, x\.byFeel\)/.test(act) && /LiftFlow\.kgShown\(ekg, editing\.byFeel\)/.test(act))
+  check('...the set screen and the − / + screen draw it with kgShown', /pair\(LiftFlow\.kgShown\(kg, x\.byFeel\), /.test(act) && /LiftFlow\.kgShown\(editKg, editing\.byFeel\)/.test(act))
   const { watchTodayPayload } = await import('../src/lib/watch-session')
   const row = (name: string, load: string | null) => ({ id: name, name, sets: 3, reps: '8', suggestedLoad: load, restSeconds: 60, done: 0 })
   const sent = JSON.parse(watchTodayPayload({ date: '2026-11-29', title: 'T', estimatedMax: null, rows: [row('Dumbbell Woodchop', 'Choose by feel'), row('Push-Up', 'BW'), row('Cable Woodchops', null), row('Dumbbell Woodchop', '~8kg'), row('Walking Lunges', 'BW'), row('Forearm Pronation-Supination', 'Choose by feel'), row('Calf Raises', 'Bodyweight'), row('Plank', null)] }) ?? '{}')
@@ -775,7 +776,7 @@ check('...and its weight is sent only once he has set one (never the empty 0, ev
 }
 
 // 11. BACK STEPS BACK A SCREEN (his watch report, 29 Nov 2026: Back did not go to the screen before)
-check('every screen\'s Back: Home exits, the rest step back, an ended cardio stays, nothing ends a workout', is('back.lifting', 'HOME>exit;NEXT>HOME;LOG>NEXT;EDIT>LOG;REST>HOME;SUMMARY>HOME;LIST>LIFT;CARDIO_START>HOME;CARDIO>HOME;PAUSED>HOME;CARDIO_DONE>stay;EFFORT>CARDIO_DONE;SENT>HOME;'), got['back.lifting'])
+check('every screen\'s Back: Home exits, the rest step back, an ended cardio stays, nothing ends a workout', is('back.lifting', 'HOME>exit;LOG>HOME;EDIT>LOG;REST>HOME;SUMMARY>HOME;LIST>LIFT;CARDIO_START>HOME;CARDIO>HOME;PAUSED>HOME;CARDIO_DONE>stay;EFFORT>CARDIO_DONE;SENT>HOME;'), got['back.lifting'])
 check('...the cardio start is the home with no lifting; the list goes back to a running rest; a set already logged goes Home', is('back.cases', 'exit/REST/HOME'), got['back.cases'])
 {
   const act = readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
@@ -841,8 +842,6 @@ check('S2: the watch app comes up for a timer START only: never a resumed stopwa
 check('S5: a typed 47.3 steps to the nearest quarter in the direction asked (47.25 down, 47.5 up), never skipping past it', is('s5.offgrid', '47.25,47.5,47.25'), got['s5.offgrid'])
 check('W-C 8: the timer in ambient: what it is over the clock, and when the phase ENDS on the clock (a time, never a count that would stand still), Paused, Done, or a stopwatch Running; nothing for no timer',
   is('pt.ambient', 'WORK · ROUND 1 OF 8/Ends 08:00:30#REST · ROUND 1 OF 8/Paused#DONE/Done#STOPWATCH/Running#/'), got['pt.ambient'])
-check('W-C 7: heart rate recovery in the rest, "−22 bpm since your set" (a rise as "+4", no change "±0"), from 10 s in, and nothing without a reading at the set\'s end or now; no word judges it',
-  is('lf.recovery', '\u221222 bpm since your set|+4 bpm since your set|\u00b10 bpm since your set|||'), got['lf.recovery'])
 check('W-C 6: "How did that feel?" once every working set of a lift the phone asks about is done (not before, not on a lift it does not ask about), with the phone\'s three answers',
   is('lf.effort', 'true,false,false,false|How did that feel?|Too easy/About right/Too hard|easy,right,hard'), got['lf.effort'])
 check('W-C 5: the watch app is brought up for a timer the phone JUST started, not one already shown, a re-send ten minutes on, a pause, or one already over',
@@ -896,7 +895,7 @@ check('Back from the timer goes to the lift, or Home', is('pt.back', 'LIFT/HOME'
   check('...a get-ready, the hold counting down, held = seconds reached; each side holds the shorter side', is('hold.at', phone) && phone.startsWith('0,1,5,0;0,1,5,0;0,1,4,0;') && phone.includes('1,1,40,0;') && phone.includes('2,1,0,40;') && /1,2,\d+,(\d+);/.test(phone))
 }
 check('a hold reads as seconds: "Start 40s each side", "Start 30s", "2 sets × 40-55 s each side", "3 sets × 30-45 s", "2 × 40-55 s", "× 40 s hold"',
-  is('hold.words', 'Start 40s each side|Start 30s|2 sets × 40-55 s each side|3 sets × 30-45 s|2 × 40-55 s|× 40 s hold|true'), got['hold.words'])
+  is('hold.words', 'Start 40s each side|Start 30s|2 × 40-55 s|40 s hold|true'), got['hold.words'])
 {
   // STOP AT EVERY STATE, the phone's rule against the watch's (the lead's review M1).
   const { holdStop: phoneStop } = await import('../src/lib/hold-countdown')
@@ -906,7 +905,7 @@ check('a hold reads as seconds: "Start 40s each side", "Start 30s", "2 sets × 4
 }
 check('the hold\'s seconds are the next set\'s count, the function the app uses: the plan\'s low end, or the phone\'s next set', is('hold.target', '40,45,30'), got['hold.target'])
 check('a workout started at 23:30 in Sydney belongs to that day; 01:30 is the next (an End after midnight is dated by its start, in his zone)', is('hold.date', '2025-12-04,2025-12-05'), got['hold.date'])
-check('...GET READY, SIDE 1 · HOLD, SWITCH SIDES, SIDE 2 · HOLD; HOLD alone for a two-sided one', is('hold.kicker', 'GET READY|SIDE 1 · HOLD|SWITCH SIDES|SIDE 2 · HOLD|HOLD'), got['hold.kicker'])
+check('...Get ready; Side 1, hold; Switch sides; Side 2, hold; Hold alone for a two-sided one', is('hold.kicker', 'Get ready|Side 1, hold|Switch sides|Side 2, hold|Hold'), got['hold.kicker'])
 check('...a buzz as each hold starts and as the last ends (from the workout service, so with the screen off)', is('hold.buzz', '5000:0 50000:0 90000:1 5000:0 35000:1'), got['hold.buzz'])
 check('THE SCREEN KEPT ON (4 Dec 2026): a rest, a hold and the phone\'s running timer until they end (-1); a timer paused or finished (23 Dec 2026), a set being logged or edited and live cardio for 2 min after the last touch or screen change; never Home, a list, setup, a summary, paused cardio, with no workout, or in ambient',
   is('keepOn', '-1,0,0,-1,0,-1,120000,120000,1000,0,120000,90000,0,120000,0,0,0,0,0,0,0,0,'), got['keepOn'])

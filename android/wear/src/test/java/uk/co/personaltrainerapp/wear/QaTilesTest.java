@@ -61,7 +61,7 @@ public class QaTilesTest extends QaBase {
             log("NOTIFICATION " + when + ": \"" + n.extras.getCharSequence("android.title") + "\" / \"" + n.extras.getCharSequence("android.text") + "\" chrono=" + n.extras.getBoolean("android.showChronometer") + " down=" + n.extras.getBoolean("android.chronometerCountDown") + " full=" + (n.fullScreenIntent != null) + " ongoing=" + ((n.flags & Notification.FLAG_ONGOING_EVENT) != 0));
     }
     @Test public void notifications() throws Exception {
-        sendToday(today("Lower Body & Core", legDay())); launch(); tap("Start workout"); notes("lift running"); tap("Start"); tap("Log set"); notes("resting"); pass(151_000); notes("rest over");
+        sendToday(today("Lower Body & Core", legDay())); launch(); tap("Start workout"); notes("lift running"); tap("Log set"); notes("resting"); pass(151_000); notes("rest over");
         ac.pause().stop(); note("/pt/timer", timerNote().toString()); notes("phone timer started, app away, lift running");
     }
     @Test public void sessionWake() throws Exception { WorkoutService.appVisible = false; sendToday(with(today("Lower Body & Core", legDay()), "started", now() - 4_000)); notes("phone session started, app closed"); }

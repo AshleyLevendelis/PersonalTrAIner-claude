@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * ONE LINE OF THE DESIGN'S TEXT, drawn as its HTML draws it (28 Nov 2026): a line box of the design's height with the
- * words centred in it, in one or more colours and sizes ("47.5" + "kg"), with the soft glow on the big numbers. A line
+ * words centred in it, in one or more colours and sizes ("24:37" + "min"). A line
  * too wide for the round face shrinks to fit rather than wrapping or clipping. Sizes are in the design's 480 units.
  */
 final class Line extends View {
@@ -23,8 +23,7 @@ final class Line extends View {
     private final List<Part> parts = new ArrayList<>();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final float unit, height;
-    private float maxWidth = 400f, spacing, glow;
-    private int glowColor;
+    private float maxWidth = 400f, spacing;
 
     Line(Context c, float unit, float height) {
         super(c);
@@ -134,12 +133,14 @@ final class Line extends View {
         return big * fit()[1];
     }
 
+    /** How far it had to shrink to fit, 1 for not at all. */
+    float shrink() { return fit()[1]; }
+
     /** ...and how wide they are drawn, pixels. */
     float drawnWidth() { float[] f = fit(); return width(f[1], f[0]); }
 
     Line max(float units) { maxWidth = units; return this; }
     Line spacing(float em) { spacing = em; return this; }
-    Line glow(float radius, int color) { glow = radius; glowColor = color; return this; }
 
     @Override
     protected void onMeasure(int w, int h) {
@@ -160,7 +161,6 @@ final class Line extends View {
         for (Part p : parts) {
             style(p, k, gap);
             x += p.gap * unit * k;
-            if (glow > 0) paint.setShadowLayer(glow * unit, 0, 0, glowColor); else paint.clearShadowLayer();
             canvas.drawText(p.text, x, baseline, paint);
             x += paint.measureText(p.text);
         }
