@@ -130,6 +130,8 @@ const y3 = await turn("ok not now", [{ text: "No problem, we'll leave it." }, mo
 check("...nor does a no", !y3.body.proposal && /leave it/.test(y3.body.reply ?? ""), y3.body);
 const y6 = await turn("Yes please", [{ text: "Let's see how that settles first." }, move], {}, [{ role: "user", content: "my knee hurts, can I do push day today" }, OFFERED[1]]);
 check("...nor a yes with pain in the message before it", !y6.body.proposal && /settles first/.test(y6.body.reply ?? ""), y6.body);
+const y7 = await turn("yes though my knee gave way on the stairs yesterday", [move, { text: "Let's get that knee looked at by a physio before anything moves." }], {}, OFFERED);
+check("...and when the coach reaches for the card itself on a yes about his body, there is none", !y7.body.proposal && /physio/.test(y7.body.reply ?? ""), y7.body);
 const y4 = await turn("Yes please", [move, move, { text: "That's in place, so warm up and enjoy it." }], {}, [OFFERED[0], { role: "assistant", content: "[CLOSED: they tapped Apply and the app made this change] Want me to do Monday's Push & Press today?" }]);
 check("a second yes to an offer already applied changes nothing", !y4.body.proposal && /in place/.test(y4.body.reply ?? ""), y4.body);
 const y5 = await turn("Move Monday's push session to tofay", [{ call: { name: "propose_session_day_move", args: { from_date: "2026-11-16", to_date: "2026-11-18" } } }]);

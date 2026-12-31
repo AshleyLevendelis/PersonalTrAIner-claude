@@ -1980,7 +1980,7 @@ that has not happened. "I want it to give real coaching and real value."
   where he names a day): a busy day swaps, the other session goes to the day it came from or the next free one
   (`planDayChange`, the one planner for chat, day menu and missed card); "both" is a second workout beside it; hard stops
   unchanged. His yes is the tap: a whole-message yes to the coach's LATEST message only, never with pain or a symptom
-  in the exchange. The tool the coach chose stands; nothing on the phone turns it into another. `test:chat-freedom`, `verify:chat-freedom`, `verify:missed-day` B1. Needs the `chat-gemini` deploy
+  in the exchange, nor a yes that reports his body (`yesButBody`, read by shape, server and phone). The tool the coach chose stands; nothing on the phone turns it into another. `test:chat-freedom`, `verify:chat-freedom`, `verify:missed-day` B1. Needs the `chat-gemini` deploy
 
 - **Asked whether the app checked or screened their health, the coach says exactly his approved words, 31 Dec 2026, "Yes, use that wording"** ("When you set up, I asked a few health questions. They tell me if you should see your GP before training. They're not a medical check-up, so if anything has changed or worries you, speak to your GP."), only once those questions are answered (`healthCheckFact`); else it offers Health check on Profile. Never in place of a pain, symptom, GP-hold or pregnancy answer. `test:coach-first-timer-note` §1b. Needs the `chat-gemini` and `onboarding-chat` deploys
 

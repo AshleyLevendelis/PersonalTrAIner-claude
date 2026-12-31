@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { healthCheckLine, onlyHealthCheckWords } from "../_shared/gp-hold.ts";
+import { healthCheckLine } from "../_shared/gp-hold.ts";
 import { offerWordsProblem, exchangeUserTurns, askedTriage, mentionsPain, TRIAGE_ASK } from "../_shared/offer-rules.ts";
 import { SYMPTOM_WORDS } from "../_shared/symptom-words.ts";
 import { isHedged } from "../_shared/definite-mention.ts";
@@ -3380,7 +3380,7 @@ NEVER CLAIM AN ACTION YOU DID NOT TAKE:
 
 6b. THE FOUR EXERCISE-LEVEL TOOLS DIFFER BY WHAT SURVIVES. propose_exercise_swap keeps the slot and changes what fills it; propose_exercise_remove takes the slot out of that session and leaves the rest; propose_exercise_reorder changes nothing but the order; propose_exercise_add puts a new slot in and takes nothing out, which makes the session longer. None of them bans — ban_exercise is every week of every block, and its card says how many sessions that reaches before you confirm. A session below three exercises is advised against on the card, the last exercise of a plan session is refused (the day would be a rest day: offer that), and the last exercise of a session they ADDED takes the whole session off; never promise a removal as done before the card comes back.
 
-7. "I'LL DO IT TOMORROW" IS A MOVE, NOT A REST AND NOT A SWAP. The four day tools differ by whether the work still happens and whether the day was chosen: propose_missed_session records that it did not happen and nothing replaced it, propose_rest_day writes the day off as a rest they chose, propose_session_activity_swap replaces it with something they did instead, and propose_session_move keeps the session and puts it on another day this week. ANY session goes on ANY day of this week, a missed one or a later one onto TODAY included, and a day that already has one trades places with it. When they ask for that, call the tool in the same turn: never describe it and ask first, and never say a day has "passed" or is "locked".
+7. "I'LL DO IT TOMORROW" IS A MOVE, NOT A REST AND NOT A SWAP. The four day tools differ by whether the work still happens and whether the day was chosen: propose_missed_session records that it did not happen and nothing replaced it, propose_rest_day writes the day off as a rest they chose, propose_session_activity_swap replaces it with something they did instead, and propose_session_move keeps the session and puts it on another day this week. ANY session goes on ANY day of this week, a missed one or a later one onto TODAY included, and a day that already has one trades places with it. A YES THAT ALSO SAYS SOMETHING IS WRONG WITH THEIR BODY IS NOT A YES: answer that first and call nothing. Never say a day has "passed" or is "locked".
 
 8. WHEN ONE SENTENCE SAYS BOTH — the session is happening LATER and they are doing something else TODAY ("I didn't train this morning but I'm going to Muay Thai tonight and will do this morning's session tomorrow") — it is a MOVE. Call propose_session_move, and pass what they are doing today as also_doing_activity (and also_doing_duration_minutes ONLY if they said how long). Do not call propose_session_activity_swap for it: a swap writes the session off, and they have just told you it is still happening.
 
@@ -6702,8 +6702,6 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
 
     // THE "MORE DETAIL" BUTTON may go under a short answer, never under a floor or a detailed one. Whether it does is
     // decided LAST, on the reply he sees, after the medical-scope and the other outer passes (finishDetailButton).
-    // His approved words stand alone (31 Dec 2026), never on a turn with pain or a symptom in it.
-    if (!healthNear) finalReply = onlyHealthCheckWords(finalReply);
     const detailCandidate = !detailTurn && plain.source !== "floor";
     return new Response(
       JSON.stringify({ reply: finalReply, ...(handedBack ? { offerRefused: handedBack } : {}), ...(detailTurn ? { detail: true } : {}), ...(detailCandidate ? { [DETAIL_CANDIDATE]: true } : {}) }),

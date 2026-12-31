@@ -11,7 +11,7 @@
  * added to make the failure mode unmistakable rather than merely forbidden
  * in the abstract.
  */
-import { healthCheckFact, healthCheckLine, onlyHealthCheckWords } from '../src/lib/gp-hold'
+import { healthCheckFact, healthCheckLine } from '../src/lib/gp-hold'
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -55,7 +55,7 @@ console.log('\n1b. Asked whether the app checked their health: his approved word
   }
   check('answered: his words exactly', healthCheckLine('answered').includes(`say exactly this and nothing else: "${WORDS}"`))
   check('...never for someone who has not answered, or is not known: Health check on Profile is offered', ['not_answered', 'not_known', undefined].every(f => !healthCheckLine(f).includes(WORDS) && /Never say or imply they were asked/.test(healthCheckLine(f)) && /Health check on Profile/.test(healthCheckLine(f))))
-  check('...and nothing is added to them; any other reply is untouched', onlyHealthCheckWords(WORDS.replace('. They\'re', '.\n\nThey\'re') + '\n\nYour plan is tailored.') === WORDS && onlyHealthCheckWords('Morning.') === 'Morning.' && /if \(!healthNear\) finalReply = onlyHealthCheckWords\(finalReply\)/.test(fn))
+  check('...supplied to the coach, and no reply is ever cut down to them', !/onlyHealthCheckWords/.test(fn) && !/HEALTH_CHECK_SAY/.test(fn))
   check('VISION says the same', !/no health questionnaire/i.test(vision) && /Setup asks a few health questions/.test(vision))
   check('an old profile reads as not answered, an unread one as not known, an answered one as answered',
     healthCheckFact({ health_symptoms: null }) === 'not_answered' && healthCheckFact({ health_symptoms: [], health_symptoms_on: '2026-12-26' } as never) === 'answered', [healthCheckFact({ health_symptoms: null }), healthCheckFact({ health_symptoms: [] } as never)])

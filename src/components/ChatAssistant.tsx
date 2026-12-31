@@ -2,7 +2,7 @@ import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, us
 import { forWeek } from '@/lib/edit-week'
 import { lifterContextOf } from '@/lib/lifter-context'
 import { withoutCoachReason } from '@/lib/card-rationale'
-import { offerWordsProblem, mentionsPain, exchangeUserTurns, scopeChoiceNeeded, asksToPause, minutesSaid, minutesStated, noGymWorkout, saysNoGym, kitSaid, formatSaid, weekdaysSaid, saysRecurring, designAsked, itemsNamedByHim } from '@/lib/offer-rules'
+import { offerWordsProblem, mentionsPain, yesButBody, exchangeUserTurns, scopeChoiceNeeded, asksToPause, minutesSaid, minutesStated, noGymWorkout, saysNoGym, kitSaid, formatSaid, weekdaysSaid, saysRecurring, designAsked, itemsNamedByHim } from '@/lib/offer-rules'
 import { designForProfile, kitAllowance, homeKitHolds, designHasNoGym, asksForJumps, designedName, type DesignFormat } from '@/lib/workout-designer'
 import { DESIGNER_WORDS } from '@/lib/designer-words'
 import { repeatDates, weekdayList, repeatStillAllowed } from '@/lib/own-workout-repeat'
@@ -9346,7 +9346,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // AS A REPLY, ONLY THE OFFER IT REPLIES TO (22 Nov 2026): a "yes" to an older message is the coach's to read,
     // never a tap on whichever offer is newest.
     const answeredIdx = offerAnsweredBy(messages, reply)
-    const openPendingIdx = answeredIdx
+    // A yes that reports his body applies nothing here either: it goes to the coach (offer-rules.ts, the server's reader too).
+    const openPendingIdx = yesButBody(userText) ? -1 : answeredIdx
     if (openPendingIdx !== -1) {
       // A yes that restates the card ("Yes, add it to Wednesday") is read against that card's own words.
       const open = messages[openPendingIdx]
@@ -9502,7 +9503,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // builds its card; it had gone to the coach, which carded one session for one day.
     const lastChips = lastCoach ? [...(lastCoach.quickReplies ?? []), ...extractQuickReplies(lastCoach.content)] : []
     const conditioningAdd = !!lastCoach && lastChips.some(isConditioningAdd)
-      && ((isConditioningAdd(userText) && lastChips.includes(userText)) || (!reply && classifyConfirmationReply(userText, lastCoach.content) === 'confirm'))
+      && ((isConditioningAdd(userText) && lastChips.includes(userText)) || (!reply && !yesButBody(userText) && classifyConfirmationReply(userText, lastCoach.content) === 'confirm'))
     try {
       const result: ChatApiResponse = cardioChip !== null
         ? { reply: '', proposal: { kind: 'propose_cardio_days', rawArgs: { days: cardioChip } } } as ChatApiResponse

@@ -157,8 +157,6 @@ export function healthCheckFact(p: Asked): 'answered' | 'not_answered' | 'not_kn
 }
 /** Asked whether the app checked their health: his approved words, exactly (31 Dec 2026, "Yes, use that wording"). */
 export const HEALTH_CHECK_SAY = "When you set up, I asked a few health questions. They tell me if you should see your GP before training. They're not a medical check-up, so if anything has changed or worries you, speak to your GP."
-/** A reply holding his words is those words and nothing after them. */
-export const onlyHealthCheckWords = (reply: string): string => reply.replace(/\s+/g, ' ').includes(HEALTH_CHECK_SAY) ? HEALTH_CHECK_SAY : reply
 /** The coach's fact line. The words are in it only once they are true, so nobody who was never asked can be told he was. */
 export const healthCheckLine = (fact: unknown): string => fact === 'answered'
   ? `- HEALTH CHECK: answered. Asked whether the app checked or screened their health, say exactly this and nothing else: "${HEALTH_CHECK_SAY}"`

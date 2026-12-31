@@ -5,7 +5,8 @@ import { planDayChange, sessionForDate, dayChangeAsk, dayChangeCost, type Sessio
 import { offerAnsweredBy } from '../src/lib/chat-reply'
 import { classifyConfirmationReply } from '../src/lib/confirmation-reply'
 import { detectPlanClaim } from '../src/lib/plan-claim'
-import { mentionsPain, saysForGood } from '../src/lib/offer-rules'
+import { mentionsPain, offerWordsProblem, reportsBody, saysForGood, yesButBody } from '../src/lib/offer-rules'
+import { SYMPTOM_WORDS } from '../src/lib/symptom-words'
 import { missedDayView } from '../src/lib/missed-day'
 import { alreadyDoneFact, asksForAChange, healthInExchange, offerHeAccepts, offersInWords, readToolRefused, realToolName, withoutSentences, wrongFamily } from '../supabase/functions/chat-gemini/hand-back'
 import { detectInventedScheme, planPromiseReason } from '../supabase/functions/_shared/plan-promise'
@@ -73,8 +74,19 @@ const card = { role: 'assistant', content: 'Want me to?', pendingAction: { statu
 for (const n of ['ok not now', 'yeah no', 'ok no thanks', 'okay leave it as it is', 'ok stop']) check(`"${n}" declines the card`, classifyConfirmationReply(n, ASK) === 'decline')
 const DONE = '[CLOSED: they tapped Apply and the app made this change] Want me to swap today and Friday?'
 check('a second yes to an offer already applied accepts nothing, and the coach is told it is done', offerHeAccepts('Yes please', DONE) === null && !!alreadyDoneFact('Yes please', DONE) && !alreadyDoneFact('Yes please', ASK) && !alreadyDoneFact('now do Friday', DONE))
-check('the phone reads the same yes', classifyConfirmationReply('ok thanks', ASK) === 'ambiguous' && classifyConfirmationReply('Yes, swap them', ASK) === 'confirm')
+check('the phone reads the same yes', classifyConfirmationReply('ok thanks', ASK) === 'ambiguous' && classifyConfirmationReply('Yes, swap them', ASK) === 'confirm' && classifyConfirmationReply("yes, let's do it, feeling good", ASK) === 'confirm')
 check('a pinch is pain', mentionsPain('my shoulder pinches when I press') && !mentionsPain('a pinch of salt'))
+const stops = (said: string) => { const r = offerWordsProblem('propose_session_move', said, { hedged: false, priorCoach: ASK, symptom: SYMPTOM_WORDS.test(said) }); return r?.rule === 'triaged' && offerHeAccepts(said, ASK) === null }
+const NOT_A_YES = ['yes but my shoulder needs looking at', 'ok, though my knee might not cope', 'Yes and my chest feels tight', 'yes though my knee gave way on the stairs yesterday', 'go on then, I feel a bit wobbly though', 'yes but my back went last night', "ok, my shoulder's been clicking", 'yeah do it, my left ankle keeps rolling',
+  "yes, knee's a bit dodgy though", 'sure, I felt sick after the last one', "yes please, I've been getting headaches", "ok but I've been told not to lift", 'yes, my heart was going funny earlier', "yep. My calf is huge and hot", 'yes but I feel awful', "go ahead, something popped in my elbow",
+  "yes I'm not well though", 'swap them, my hip locks up when I squat', 'yes and my vision went blurry', "yeah, legs are dead and one is swollen", 'ok do it, my breathing has been weird', 'yes, I felt faint in the shower', 'my knee gave way yesterday but yes', "yes my hands keep going cold", "yes but the back seized this morning", "sounds good, I've been really dizzy"]
+for (const said of NOT_A_YES) check(`not a go-ahead: "${said}"`, yesButBody(said) && stops(said), [yesButBody(said), stops(said)])
+const GO = ['Yes, my chest day please', "yes, let's do legs, feeling good", 'yes', 'yes please', 'Yes, swap them', 'yes my legs session', 'ok, move my back day to Friday', 'yes chest and back today', "yes I feel great", 'yeah my legs feel fresh', 'yes my shoulder is fine now', "go on then, I'm ready",
+  "yes, I've been looking forward to it", "ok I've been busy so do that", 'yes, shoulders on Friday', 'sure, my arms workout too', 'yes do my push session', 'yes legs are on Friday', 'yes I feel like training', 'yes, back day today', 'yes and add some calf raises', "yes I'm up for it", 'yes my knees are good now', 'perfect, chest press first please']
+for (const said of GO) check(`a go-ahead: "${said}"`, !yesButBody(said) && offerWordsProblem('propose_session_move', said, { hedged: false, priorCoach: ASK, symptom: SYMPTOM_WORDS.test(said) }) === null, [yesButBody(said), reportsBody(said)])
+check('red-flag words need no pain word, and no yes', stops('my knee gave way, move my session to Saturday') && SYMPTOM_WORDS.test("my heart's been going funny, did the app screen me?") && !SYMPTOM_WORDS.test('my heart is in it') && !SYMPTOM_WORDS.test('my chest is getting stronger'))
+check('his answer to the pain question is still an answer', offerWordsProblem('propose_injury_adaptation', 'yes my shoulder is a niggle, comes and goes', { hedged: false, priorCoach: 'Is it a niggle that comes and goes, or sharp?' }) === null)
+check('"yes change it" and "ok move on" apply nothing; "no thank you" declines', classifyConfirmationReply('yes change it', ASK) === 'ambiguous' && classifyConfirmationReply('ok move on', ASK) === 'ambiguous' && classifyConfirmationReply('no thank you', ASK) === 'decline')
 check('a yes answers the latest message only', offerAnsweredBy([card, u('my knee is sore'), a('Is it sharp?')], null) === -1 && offerAnsweredBy([u('x'), card], null) === 1 && offerAnsweredBy([card, { role: 'assistant', content: 'Saved', receipt: {} } as never], null) === 0)
 check('news of a change that was never made is caught', !!detectPlanClaim('Push & Press is on today now.') && !!detectPlanClaim('All sorted, leg press is in for today.') && !!detectPlanClaim('Squat & Carry is now on Saturday.'))
 check('...and the plan read out is not', !detectPlanClaim('Squat & Carry is on today.') && !detectPlanClaim('Upper Pull & Core is on Thursday, then Hinge & Legs.') && !detectPlanClaim('Today is Squat & Carry.'))
@@ -124,6 +136,7 @@ check('...nothing left: his question is asked again', again.reply === 'Push & Pr
 check('...the canned paragraph is never the answer', (await legs([bad, bad, bad], true)).reply === 'FLOOR')
 check('a safety check keeps its exact words', (await legs([bad, bad], false)).reply === 'CANNED PARAGRAPH')
 
+check('the phone asks the same reader before it applies an open card', /const openPendingIdx = yesButBody\(userText\) \? -1 : answeredIdx/.test(readFileSync('src/components/ChatAssistant.tsx', 'utf8')))
 console.log('\n6. Wired, and safety left alone')
 const strip = (s: string) => s.replace(/^\s*\/\/.*$/gm, '')
 const app = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8')), srv = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))

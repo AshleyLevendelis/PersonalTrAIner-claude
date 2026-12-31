@@ -5,7 +5,7 @@
 // what must be exact: pain, symptoms, a GP hold, pregnancy, an allergen.
 // ---------------------------------------------------------------------------
 
-import { askedTriage, mentionsPain } from "../_shared/offer-rules.ts";
+import { askedTriage, mentionsPain, yesButBody } from "../_shared/offer-rules.ts";
 import { SYMPTOM_WORDS } from "../_shared/symptom-words.ts";
 import { carriesSafetyLine, touchesMedicalBand } from "./medical-scope.ts";
 import { classifyConfirmationReply } from "../_shared/confirmation-reply.ts";
@@ -39,7 +39,7 @@ export function healthInExchange(turns: readonly { role?: string; content?: unkn
   return turns.some(t => {
     const text = typeof t?.content === "string" ? t.content : "";
     return t?.role === "assistant" ? askedTriage(text) || carriesSafetyLine(text)
-      : SYMPTOM_WORDS.test(text) || mentionsPain(text) || touchesMedicalBand({ message: text });
+      : SYMPTOM_WORDS.test(text) || mentionsPain(text) || yesButBody(text) || touchesMedicalBand({ message: text });
   });
 }
 
