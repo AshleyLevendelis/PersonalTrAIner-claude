@@ -424,11 +424,8 @@ export function sessionForDate(input: {
   const { date, plan, moves } = input
   const own = plan.find(d => d.day === dayNameOf(date)) ?? null
 
-  const away = moves.find(m => m.fromDate === date)
-  if (away) {
-    return { day: null, movedFrom: null, movedTo: { date: away.toDate, dayName: dayNameOf(away.toDate) } }
-  }
-
+  // WHAT LANDED HERE IS READ FIRST (31 Dec 2026, two days swapped): a day whose own session left AND which was given
+  // another day's holds that session, so it is never read as empty. Read the other way round, a swapped day drew nothing.
   const onto = moves.find(m => m.toDate === date)
   if (onto) {
     const source = plan.find(d => d.day === dayNameOf(onto.fromDate)) ?? null
@@ -441,5 +438,96 @@ export function sessionForDate(input: {
     return { day: source, movedFrom: { date: onto.fromDate, dayName: dayNameOf(onto.fromDate) }, movedTo: null }
   }
 
+  const away = moves.find(m => m.fromDate === date)
+  if (away) {
+    return { day: null, movedFrom: null, movedTo: { date: away.toDate, dayName: dayNameOf(away.toDate) } }
+  }
+
   return { day: shownOnDate(own, date), movedFrom: null, movedTo: null }
+}
+
+// ---------------------------------------------------------------------------
+// ANY SESSION ON ANY DAY (his report, 31 Dec 2026; his 28 Nov ruling lets a busy day be trained). Moving a session onto
+// a day that has one SWAPS them: the session that was there goes to the day the other came from, or, when that day has
+// passed, to the next free day. One planner for the coach's card, the missed-session card and the day menu, so all
+// three name the same days. Written with the move records that already exist: one row per session, on its own day.
+// ---------------------------------------------------------------------------
+
+export interface MoveWrite { fromDate: string; toDate: string | null; was: string | null }
+
+export interface DisplacedSession { focus: string; homeDate: string; homeDayName: string; date: string | null; dayName: string | null; changedPlaces: boolean }
+
+export type DayChange =
+  | { ok: true; writes: MoveWrite[]; focus: string; homeDate: string; homeDayName: string; sitsOn: string; toDate: string; toDayName: string; displaced: DisplacedSession | null }
+  | { ok: false; reason: 'waiting_for_gp' | 'no_session' | 'same_day' | 'gone' | 'other_week' | 'already_trained' | 'started'; message: string }
+
+export function planDayChange(input: {
+  /** The day the session sits on now. */
+  fromDate: string
+  toDate: string
+  todayDate: string
+  planFor: (date: string) => WorkoutDay[]
+  weekOf: (date: string) => number
+  existing?: SessionMove[]
+  /** Working sets, or a finished session, already on that date. */
+  trainedOn?: (date: string) => boolean
+}): DayChange {
+  const { fromDate, toDate, todayDate, planFor, weekOf, existing = [], trainedOn = () => false } = input
+  const at = (date: string) => sessionForDate({ date, plan: planFor(date), moves: existing })
+  const homeOf = (date: string) => existing.find(m => m.toDate === date)?.fromDate ?? date
+  const no = (reason: Extract<DayChange, { ok: false }>['reason'], message: string): DayChange => ({ ok: false, reason, message })
+  const x = at(fromDate)
+  const fromName = dayNameOf(fromDate), toName = dayNameOf(toDate)
+  if (isHeldRecord(x.day)) return no('waiting_for_gp', GP_FIRST_MESSAGE[1])
+  if (x.movedTo) return planDayChange({ ...input, fromDate: x.movedTo.date })
+  if (!dayHasSession(x.day)) return no('no_session', `There's no session on ${fromName} to move.`)
+  if (fromDate === toDate) return no('same_day', `${x.day.focus} is already on ${toName}.`)
+  if (toDate < todayDate) return no('gone', `${toName} has already gone.`)
+  if (trainedOn(fromDate)) return no('already_trained', `${x.day.focus} on ${fromName} is already trained.`)
+  const home = homeOf(fromDate)
+  if (weekOf(toDate) !== weekOf(home)) return no('other_week', `${toName} is in a different week of the plan from ${dayNameOf(home)}'s ${x.day.focus}, and a session stays inside its own week.`)
+  const there = at(toDate)
+  if (isHeldRecord(there.day)) return no('waiting_for_gp', GP_FIRST_MESSAGE[1])
+  if (trainedOn(toDate)) return no('started', `Sets are already logged on ${toName}, so what was trained there stays there.`)
+  const was = (h: string) => existing.find(m => m.fromDate === h)?.toDate ?? null
+  const writes: MoveWrite[] = [{ fromDate: home, toDate: toDate === home ? null : toDate, was: was(home) }]
+  let displaced: DisplacedSession | null = null
+  if (dayHasSession(there.day)) {
+    const yHome = homeOf(toDate)
+    const sameWeek = (d: string) => weekOf(d) === weekOf(yHome)
+    const free = (d: string) => d !== toDate && d !== fromDate && sameWeek(d) && !trainedOn(d) && !dayHasSession(at(d).day)
+    let dest: string | null = fromDate >= todayDate && sameWeek(fromDate) ? fromDate : null
+    if (!dest) {
+      const span = Array.from({ length: 14 }, (_, i) => addDays(todayDate, i))
+      dest = span.find(d => d > toDate && free(d)) ?? span.find(free) ?? null
+    }
+    displaced = { focus: there.day.focus, homeDate: yHome, homeDayName: dayNameOf(yHome), date: dest, dayName: dest ? dayNameOf(dest) : null, changedPlaces: dest === fromDate }
+    // No free day left: what was there simply sits out (the day now shows the session that landed), and the card says so.
+    writes.push({ fromDate: yHome, toDate: dest === yHome ? null : dest, was: was(yHome) })
+  }
+  return { ok: true, writes, focus: x.day.focus, homeDate: home, homeDayName: dayNameOf(home), sitsOn: fromDate, toDate, toDayName: toName, displaced }
+}
+
+/** What the change does, in one plain ask: "put Monday's Push & Press on today and Squat & Carry on Saturday". */
+export function dayChangeAsk(c: Extract<DayChange, { ok: true }>, todayDate: string): string {
+  const on = (d: string) => d === todayDate ? 'today' : dayNameOf(d)
+  const there = c.displaced ? c.displaced.date ? `, and move ${c.displaced.focus} to ${on(c.displaced.date)}` : ` in place of ${c.displaced.focus}` : ''
+  return c.toDate === todayDate ? `do ${c.homeDayName}'s ${c.focus} today${there}` : `put ${c.homeDate === todayDate ? "today's" : `${c.homeDayName}'s`} ${c.focus} on ${on(c.toDate)}${there}`
+}
+
+/** Heavy lower-body days sitting next to each other after the change, said as one line; a cost, never a block. */
+export function dayChangeCost(change: Extract<DayChange, { ok: true }>, focusOn: (date: string) => string | null): string | null {
+  const legs = (f: string | null) => !!f && /squat|hinge|leg|lower|full body/i.test(f)
+  const after = (d: string) => d === change.toDate ? change.focus
+    : change.displaced && d === change.displaced.date ? change.displaced.focus
+      : d === change.sitsOn ? null : focusOn(d)
+  for (const d of [change.toDate, change.displaced?.date].filter((v): v is string => !!v)) {
+    const here = after(d)
+    if (!legs(here)) continue
+    for (const n of [addDays(d, -1), addDays(d, 1)]) {
+      const next = after(n)
+      if (legs(next)) return `That puts ${here} (${dayNameOf(d)}) next to ${next} (${dayNameOf(n)}), so your legs get less recovery between them.`
+    }
+  }
+  return null
 }

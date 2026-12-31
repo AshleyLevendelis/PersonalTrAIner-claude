@@ -34,10 +34,10 @@ import { saveMesocycle, saveMesocycleWeek, saveScopedEdit, weeksTouchedByScope, 
 import { getExerciseEntry } from './exercise-db'
 import { swapPoolMeal, clearMealPick, getMealPicksForDate, getMealPicksForDates, setMealPick, USER_REQUESTED_TAG, type MealSlotName } from './meal-store'
 import { supabase } from './supabase'
-import { setSessionMove, setDeliberateRest, setMarkedMissed, setSwappedForActivity } from './daily-tracking'
+import { setSessionMove, undoDayChange, writeDayChange, setDeliberateRest, setMarkedMissed, setSwappedForActivity } from './daily-tracking'
 import { saveCardioLog, deleteCardioLogsMatching } from './cardio-log-store'
 import { cardioReadback } from './cardio-effort'
-import { alsoDoingIsLoggable, type AlsoDoing } from './session-move'
+import { alsoDoingIsLoggable, type AlsoDoing, type DisplacedSession, type MoveWrite } from './session-move'
 import type { MealAdditionPayload } from './meal-addition'
 import { takeOffEaten, putBackEaten, logCorrected, undoEatenCorrection } from './eaten-correction'
 import type { MealMovePayload } from './meal-move'
@@ -2624,6 +2624,11 @@ export interface SessionMovePayload {
    * is still to come marks nothing, and the coach asks afterwards.
    */
   alsoDoing?: AlsoDoing
+  /** Every row this card writes, and what each held before (31 Dec 2026): a swap writes two. Absent on an older card. */
+  writes?: MoveWrite[]
+  displaced?: DisplacedSession | null
+  /** The day it sat on when the card was made (its own day unless it had been moved). */
+  sitsOn?: string
 }
 
 export async function executeSessionMove(
@@ -2633,7 +2638,7 @@ export async function executeSessionMove(
   if (!profile.id) {
     return { receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
   }
-  const ok = await setSessionMove(profile.id, payload.fromDate, payload.toDate)
+  const ok = payload.writes ? await writeDayChange(profile.id, payload.writes) : await setSessionMove(profile.id, payload.fromDate, payload.toDate)
   if (!ok) {
     return { receipt: { landed: [], failed: [{ op: 'save', error: "Couldn't move that session — try again in a moment" }] } }
   }
@@ -2674,7 +2679,7 @@ export async function executeSessionMove(
  * fact. The activity has its own Undo on the Exercise tab.
  */
 export async function undoSessionMove(profileId: string, payload: SessionMovePayload): Promise<boolean> {
-  return setSessionMove(profileId, payload.fromDate, null)
+  return payload.writes ? undoDayChange(profileId, payload.writes) : setSessionMove(profileId, payload.fromDate, null)
 }
 
 // ---------------------------------------------------------------------------

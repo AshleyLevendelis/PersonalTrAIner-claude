@@ -125,7 +125,10 @@ const MOVED_AWAY = new URLSearchParams(location.search).get('movedaway') === '1'
 if (new URLSearchParams(location.search).get('paused') === '1') setPlanPausedSince(PROFILE_ID, (() => { const d = anchorDate(); d.setDate(d.getDate() - 3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })())
 const DAY_STATE = new URLSearchParams(location.search).get('day')
 const ATE = new URLSearchParams(location.search).get('ate') === '1'
-const availableIdx = new Set(MOVED_IN
+// ?freedom=1: HIS WEEK OF 31 DEC 2026 (verify:chat-freedom). Monday's Push & Press missed, today's session
+// Squat & Carry, Thursday and Friday train, the weekend rests. INPUT only: the training days, the goal and the style.
+const FREEDOM = new URLSearchParams(location.search).get('freedom') === '1'
+const availableIdx = new Set(FREEDOM ? [1, 3, 4, 5] : MOVED_IN
   ? [(todayIdx + 6) % 7, (todayIdx + 2) % 7, (todayIdx + 4) % 7, (todayIdx + 5) % 7]
   : DAY_STATE === 'rest'
   ? [(todayIdx + 1) % 7, (todayIdx + 2) % 7, (todayIdx + 4) % 7, (todayIdx + 5) % 7]
@@ -163,6 +166,7 @@ const profile: UserProfile = {
   created_at: new Date(anchorNowMs() - Number(new URLSearchParams(location.search).get('started') ?? 9) * 86400000).toISOString(),
   // ?pregnant=1 (28 Nov 2026, the swap card's hard stop): INPUT only; what it rules out is the app's to decide.
   ...(new URLSearchParams(location.search).get('pregnant') === '1' ? { gender: 'female' as const, health_conditions: ['pregnancy'] } : {}),
+  ...(FREEDOM ? { fitness_goal: 'functional' as const, training_style: 'functional' as const } : {}),
 } as UserProfile
 // ?bday=today / ?bday=tomorrow (9 Nov 2026, the birthday wish): a date of birth 30 years before the harness's today, or
 // the day after it. INPUT only: whether today is the birthday is the app's to decide.
@@ -865,7 +869,7 @@ const KIT = new URLSearchParams(location.search).get('kit') === '1'
 // the chat writes is held here as App holds it, so the driver can read what today
 // became; and the app's OWN trial is exposed, so the driver can compare the card
 // with what the day menu would build (parity by construction, read off both).
-const KINDTODAY = new URLSearchParams(location.search).get('kindtoday') === '1'
+const KINDTODAY = FREEDOM || new URLSearchParams(location.search).get('kindtoday') === '1'
 // ITEM 1's four coach routes (28 Nov 2026): the real controllers and App-shaped saves, recorded on window so the driver
 // can read what Apply and Undo actually wrote. INPUT only: the cards are the planners' own.
 const ROUTES = new URLSearchParams(location.search).get('routes') === '1'

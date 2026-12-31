@@ -169,17 +169,24 @@ const SCHEME_NAME = /\b(?:\d+|one|two|three|four|five|six)[- ]week (?:rep |loadi
 const WEEK_ANCHOR = /\b(?:this week|next week|the week after|week (?:one|two|three|four|1|2|3|4))\b/gi
 const REPS_TOKEN = /\b\d+s\b|\b\d+\s*reps?\b|\bsets? of \d+\b|\b\d+\s*x\s*\d+\b/gi
 
+/** A week and its reps within one clause, either way round: "5s this week", "week two: sets of 6". */
+const WEEK_THEN_REPS = /(?:\b(?:this week|next week|the week after|week (?:one|two|three|four|1|2|3|4))\b[^.;!?\n]{0,40}?(?:\b\d+s\b|\b\d+\s*reps?\b|\bsets? of \d+\b|\b\d+\s*x\s*\d+\b)|(?:\b\d+s\b|\b\d+\s*reps?\b|\bsets? of \d+\b|\b\d+\s*x\s*\d+\b)[^.;!?\n]{0,25}?\b(?:this week|next week|the week after|week (?:one|two|three|four|1|2|3|4))\b)/gi
+
 export function detectInventedScheme(text: string, userMessage = ''): string | null {
   const said = (userMessage ?? '').toLowerCase()
   for (const s of sentences(text ?? '')) {
     const name = SCHEME_NAME.exec(s)
     if (name && !said.includes(name[0].toLowerCase().replace(/^\d+|^(?:one|two|three|four|five|six)/, '').trim())) return s
   }
+  // HE ASKED WHAT IS COMING: his printed plan has its own reps every week, and reading it out is not a scheme.
+  if (/\b(?:move|shift|reschedule|next week|coming weeks?|this week|week \d|rest of (?:the|this|my) (?:week|block|plan)|schedule)\b/i.test(said)) return null
   // Laid out over weeks: across the whole reply, since a cycle is often told one week a sentence.
   const visible = (text ?? '').replace(/\[(?:QUICK_REPLIES|ACTION|LESSON):?[^\]]*\]/g, ' ')
   const weeks = new Set((visible.match(WEEK_ANCHOR) ?? []).map(w => w.toLowerCase()))
   const reps = (visible.match(REPS_TOKEN) ?? []).length
-  if (weeks.size >= 2 && reps >= 2) {
+  // Each week needs its OWN reps: an answer about days that mentions one lift's "3 x 8" and two weeks is not a cycle.
+  const weeksWithReps = (visible.match(WEEK_THEN_REPS) ?? []).length
+  if (weeks.size >= 2 && reps >= 2 && weeksWithReps >= 2) {
     const anchor = new RegExp(WEEK_ANCHOR.source, 'i')
     return sentences(visible).find(s => anchor.test(s)) ?? visible.slice(0, 120)
   }

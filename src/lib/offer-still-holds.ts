@@ -21,7 +21,7 @@
 // ---------------------------------------------------------------------------
 import { planIsOlder } from './plan-version'
 import type { MesocycleWeek, WorkoutDay } from './types'
-import { addDays, resolveMoveTarget, sessionForDate } from './session-move'
+import { addDays, resolveMoveTarget, sessionForDate, planDayChange } from './session-move'
 import { dayHasSession } from './day-verbs'
 import { getSessionMovesInRange, getWeeklyDashboard } from './daily-tracking'
 import { supabase } from './supabase'
@@ -226,6 +226,15 @@ export async function offerStillHolds(kind: string, payload: Record<string, unkn
     // WHERE THE SESSION SITS NOW: a session already moved once is moved again from the day it sits on, and the card
     // recorded its ORIGINAL day (a re-move rewrites the original record).
     const sitting = moves.find(m => m.fromDate === date)?.toDate ?? date
+    // A CARD THAT WRITES ITS OWN ROWS (31 Dec 2026, any day): planned again now, it must come to the same rows, and no
+    // day it touches may have been trained since.
+    if (Array.isArray(payload.writes)) {
+      const from = String(payload.sitsOn ?? sitting)
+      const trained = new Set<string>()
+      for (const d of [from, String(payload.toDate)]) if (((await dayRows(d))?.workingLogs.length ?? 0) > 0) trained.add(d)
+      const again = planDayChange({ fromDate: from, toDate: String(payload.toDate), todayDate: ctx.today, planFor: ctx.planForDate, weekOf: ctx.weekOf, existing: moves, trainedOn: d => trained.has(d) })
+      return again.ok && JSON.stringify(again.writes) === JSON.stringify(payload.writes)
+    }
     const toDate = String(payload.toDate)
     if (sitting === toDate) return false
     const there = await dayRows(sitting)
@@ -257,6 +266,14 @@ export async function dayStillAsWritten(kind: string, payload: Record<string, un
   const date = String(kind === 'propose_session_move' ? payload.fromDate : payload.date)
   const { data, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', profileId).eq('date', date).maybeSingle()
   if (error) return null
+  if (kind === 'propose_session_move' && Array.isArray(payload.writes)) {
+    for (const w of payload.writes as { fromDate: string; toDate: string | null }[]) {
+      const r = await supabase.from('workout_sessions').select('*').eq('profile_id', profileId).eq('date', w.fromDate).maybeSingle()
+      if (r.error) return null
+      if (((r.data as { moved_to_date?: string | null } | null)?.moved_to_date ?? null) !== w.toDate) return false
+    }
+    return true
+  }
   const row = data as { moved_to_date?: string | null; swapped_for_activity?: string | null } | null
   return kind === 'propose_session_move'
     ? row?.moved_to_date === payload.toDate

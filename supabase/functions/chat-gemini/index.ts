@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { offerWordsProblem, exchangeUserTurns, askedTriage, TRIAGE_ASK } from "../_shared/offer-rules.ts";
+import { offerWordsProblem, exchangeUserTurns, askedTriage, mentionsPain, TRIAGE_ASK } from "../_shared/offer-rules.ts";
 import { SYMPTOM_WORDS } from "../_shared/symptom-words.ts";
 import { isHedged } from "../_shared/definite-mention.ts";
 import { acceptEstimates, estimateAssumption, notCountedQuestion } from "../_shared/log-estimate.ts";
@@ -27,6 +27,7 @@ import { classifyImperative } from "../_shared/imperative-classifier.ts";
 import { checkSpendCap, CHAT_CAP } from "../_shared/spend-cap.ts";
 import { resolvePlainReply, resolveToolReply, SAVE_NUDGE, ANNOUNCES_THE_SAVE, ADVICE_NUDGE, EVALUATION_NUDGE, NUMBERS_NUDGE, type ReplyCheck, type ToolReplyOptions } from "./tool-reply.ts";
 import { detectPlanClaim, planClaimFloorText } from "../_shared/plan-claim.ts";
+import { ANSWER_AGAIN_NUDGE, asksForAChange, callOf, DO_IT_NUDGE, offerHeAccepts, offersInWords, readToolRefused, realToolName, refusedTurns, withoutSentences, wrongFamily, yesFact } from "./hand-back.ts";
 import { routeTakeBack } from "./undo-route.ts";
 import { routeDesignAsk, routeNoGym } from "./home-route.ts";
 import { kitHeLacks, kitNudge, kitFloor, type KitMiss } from "./kit-check.ts";
@@ -1615,7 +1616,7 @@ const toolDeclarations = [
   {
     name: "propose_session_move",
     description:
-      "PROPOSES running ONE prescribed session on a different day this week — this does NOT apply anything, the app shows a card and the user taps Confirm. Call this when they say a session is not happening when the plan says but IS still happening: 'I'll do it tomorrow', 'can I move today's session to Thursday', 'I'll make Tuesday's up later in the week'. THE DIFFERENCE FROM THE OTHER TWO DAY TOOLS IS WHETHER THE WORK STILL HAPPENS: propose_rest_day is for a day they are writing off ('taking today off'), propose_session_activity_swap is for a day they replaced with something else ('Muay Thai instead'), and this one is for a day they are simply doing later. Do NOT call it for a lasting change to which weekdays they train — that is propose_schedule_change — and do not call it for a session they already logged. YOU DO NOT PICK THE DAY: pass the day they named and the app resolves where it can actually go, because a day that already has a session on it cannot take a second one. If they name no day at all, omit to_date and the app takes the soonest free day. Never say the session has been moved: they tap Confirm, and until they do nothing has happened.",
+      "PROPOSES putting ONE training session of this week on another day, TODAY included, whether or not that day already has one. Nothing is applied: the app shows a card with Apply and Undo. Call it whenever they want a session on a different day: 'I'll do it tomorrow', 'move Monday's push session to today', 'do Push & Press today', 'can I do Friday's today instead', 'push day today', 'swap today and Friday', 'upper body today instead' (their own upper session this week). A MISSED day's session and a later one both move. A session's name or 'Saturday's workout' means that session, never an exercise. from_date is the day the session is on now; to_date the day they want it (omit it only if they named none: the app takes the next free day). When to_date already has a session the two change places by default (the app finds that one a day and says where); pass how 'both' when they want both done on that day. 'Moving' a rest day means moving a session the other way. Not for food, a lasting change of training days (propose_schedule_change), a day written off (propose_rest_day) or one replaced by another activity (propose_session_activity_swap).",
     parameters: {
       type: "object",
       properties: {
@@ -1626,6 +1627,11 @@ const toolDeclarations = [
         to_date: {
           type: "string",
           description: "The day they want to run it on, as YYYY-MM-DD, ONLY if they named one. Omit entirely when they didn't — the app then takes the soonest free day rather than you guessing one.",
+        },
+        how: {
+          type: "string",
+          enum: ["swap", "both"],
+          description: "'both' only when they said they want both sessions done on that day ('do both', 'as well as'). Otherwise omit it.",
         },
         reason: {
           type: "string",
@@ -2490,6 +2496,7 @@ const toolDeclarations = [
 
 /** Each declared tool's name and argument names, for the tool-call-as-text check (tool-leak.ts). */
 const DECLARED_TOOLS = declaredToolsOf(toolDeclarations);
+const TOOL_NAMES: ReadonlySet<string> = new Set(toolDeclarations.map(t => t.name));
 
 // Dietary-safety audit fix — this tag list must match diet-rules.ts's
 // DIETARY_PREFERENCES exactly (that file is the canonical source; this
@@ -3372,7 +3379,7 @@ NEVER CLAIM AN ACTION YOU DID NOT TAKE:
 
 6b. THE FOUR EXERCISE-LEVEL TOOLS DIFFER BY WHAT SURVIVES. propose_exercise_swap keeps the slot and changes what fills it; propose_exercise_remove takes the slot out of that session and leaves the rest; propose_exercise_reorder changes nothing but the order; propose_exercise_add puts a new slot in and takes nothing out, which makes the session longer. None of them bans — ban_exercise is every week of every block, and its card says how many sessions that reaches before you confirm. A session below three exercises is advised against on the card, the last exercise of a plan session is refused (the day would be a rest day: offer that), and the last exercise of a session they ADDED takes the whole session off; never promise a removal as done before the card comes back.
 
-7. "I'LL DO IT TOMORROW" IS A MOVE, NOT A REST AND NOT A SWAP. The four day tools differ by whether the work still happens and whether the day was chosen: propose_missed_session records that it did not happen and nothing replaced it, propose_rest_day writes the day off as a rest they chose, propose_session_activity_swap replaces it with something they did instead, and propose_session_move keeps the session and puts it on another day this week. Use the third whenever they say a session is happening LATER ("I'll do it tomorrow", "can I shift today's to Thursday", "I'll make Tuesday's up later this week"). YOU DO NOT CHOOSE THE DAY — pass the day they named, or omit it if they named none, and the app takes the next day that is actually free, because a day that already has a session cannot take a second one. When it lands somewhere other than the day they asked for, the card says so; do not pre-empt it with a guess of your own.
+7. "I'LL DO IT TOMORROW" IS A MOVE, NOT A REST AND NOT A SWAP. The four day tools differ by whether the work still happens and whether the day was chosen: propose_missed_session records that it did not happen and nothing replaced it, propose_rest_day writes the day off as a rest they chose, propose_session_activity_swap replaces it with something they did instead, and propose_session_move keeps the session and puts it on another day this week. ANY session goes on ANY day of this week, a missed one or a later one onto TODAY included, and a day that already has one trades places with it. When they ask for that, call the tool in the same turn: never describe it and ask first, and never say a day has "passed" or is "locked".
 
 8. WHEN ONE SENTENCE SAYS BOTH — the session is happening LATER and they are doing something else TODAY ("I didn't train this morning but I'm going to Muay Thai tonight and will do this morning's session tomorrow") — it is a MOVE. Call propose_session_move, and pass what they are doing today as also_doing_activity (and also_doing_duration_minutes ONLY if they said how long). Do not call propose_session_activity_swap for it: a swap writes the session off, and they have just told you it is still happening.
 
@@ -3844,7 +3851,13 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     // HIS MESSAGE GOES LAST, WITH THE APP'S FACTS FOR THIS TURN JUST BEFORE IT (his ruling (A), 6 Dec 2026): the
     // rulebook and the tools stay the same on every call so Gemini caches them, and everything about this person and
     // this turn rides here (coach-request.ts). The facts are never stored in the chat; past turns are his words only.
-    contents.push(lastUserTurn(detailTurn ? `${turnFacts}\n\n${detailBrief(previousUserMessage)}` : turnFacts, message, photo) as { role: string; parts: Array<{ text: string }> });
+    // HIS YES IS THE GO-AHEAD (his report, 31 Dec 2026; hand-back.ts): the offer he is accepting is named for the coach.
+    const accepted = detailTurn || askedTriage(priorCoachReply) ? null : offerHeAccepts(typeof message === "string" ? message : "", priorCoachReply);
+    contents.push(lastUserTurn(detailTurn ? `${turnFacts}\n\n${detailBrief(previousUserMessage)}` : accepted ? `${turnFacts}\n\n${yesFact(accepted)}` : turnFacts, message, photo) as { role: string; parts: Array<{ text: string }> });
+
+    // THE PHONE COULD NOT DO WHAT THE COACH REACHED FOR (hand-back.ts): told as a fact, and the coach answers or calls again.
+    const refusedOnPhone = readToolRefused(body?.tool_refused, TOOL_NAMES);
+    if (refusedOnPhone) contents.push(...refusedTurns(refusedOnPhone.tool, refusedOnPhone.args, refusedOnPhone.why) as typeof contents);
 
     // ONE FUNCTION FOR EVERY MODEL CALL THIS TURN. The first leg runs with
     // tools. The second pass a tool handler may run afterwards (tool-reply.ts)
@@ -3875,6 +3888,11 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
         // A stored cache that has gone (expired, evicted) is never his problem: forget it and send the plain request.
         console.log(`cache use failed status=${r.status}; plain request instead`);
         forgetExplicitCache();
+        r = await send(null);
+      }
+      // A BUSY MODEL IS ASKED ONCE MORE (31 Dec 2026: 5 of 62 live messages met a 503, and each one was an error on his screen).
+      if (r.status === 503 || r.status === 429) {
+        await new Promise(done => setTimeout(done, 700));
         r = await send(null);
       }
       const usage = r.ok ? await r.clone().json().catch(() => null) : null;
@@ -3956,6 +3974,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       test: (t: string) => { const r = planPromiseReason(t, guardMessage); if (r) promiseKind = r.kind; return r ? `${r.kind}: ${r.sentence}` : null; },
       nudge: (why: string) => planPromiseNudge((why.split(":")[0] as PlanPromiseKind) || promiseKind),
       get floor() { return planPromiseFloor(promiseKind); },
+      strip: (t: string) => withoutSentences(t, x => planPromiseReason(x, guardMessage)?.sentence ?? null),
     };
 
     // THE REPLY AGAINST THE APP'S OWN FACTS (AI testers, 5 Dec 2026, Builder E13): kit he has not got, and lifts or a
@@ -3982,7 +4001,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       {
         test: (t: string) => unaskedMainLiftSwap(t, mainLifts, guardMessage, priorCoachReply ?? ""),
         nudge: () => MAIN_LIFT_SWAP_NUDGE,
-        floor: PLAN_SCHEME_FLOOR,
+        strip: (t: string) => withoutSentences(t, x => unaskedMainLiftSwap(x, mainLifts, guardMessage, priorCoachReply ?? "")),
       },
       {
         test: (t: string) => { kitMisses = kitHeLacks(t, fitList, guardMessage, kitKnown); if (kitMisses.length > 0) kitFloorText = kitFloor(t, kitMisses); return kitMisses.length > 0 ? kitMisses.map(m => m.kit).join(", ") : null; },
@@ -4057,6 +4076,44 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
         }
       }
     }
+    const recentUserTurns = exchangeUserTurns(Array.isArray(history) ? history.filter((t: { role?: string; content?: unknown }) => t && typeof t.content === "string" && t.content.trim() !== "").slice(-12).map((t: { role: string; content: string }) => ({ role: t.role, content: t.content, recent: !/\[said (on|earlier)/.test(t.content.slice(0, 160)) })) : [], message);
+    /** The one words check every offer passes (offer-rules.ts), for the first call and for the coach's second go. */
+    const wordsProblemOf = (name: string, args: unknown) => {
+      const priorCoach = priorCoachReply, recentUser = recentUserTurns;
+      const dayFacts = { liftedToday: context.workout_logged_today === true, today: typeof context.current_local_date === "string" ? context.current_local_date : null, date: (args as Record<string, unknown> | undefined)?.date };
+      return offerWordsProblem(name, message, { hedged: isHedged(message), gpHold: typeof context.gp_hold === "string" ? context.gp_hold : null, scope: (args as Record<string, unknown> | undefined)?.scope, cookedForMe: (args as Record<string, unknown> | undefined)?.cooked_for_me, ...dayFacts, priorCoach, recentUser, symptom: SYMPTOM_WORDS.test(typeof message === "string" ? message : ""), pregnant: context.pregnant === true });
+    };
+    // ONE MORE GO WITH THE TOOLS ON, TOLD WHAT WAS WRONG (his report, 31 Dec 2026; hand-back.ts): a tool that does not
+    // exist, a meal tool on words about a session, a tool his words do not license, or an offer in words where he asked
+    // for the thing itself. Safety refusals (pain, a GP hold) never come this way: their words stay the app's, below.
+    if (!detailTurn) {
+      const said = typeof message === "string" ? message : "";
+      const before = [previousUserMessage, priorCoachReply].filter(Boolean).join("\n");
+      const problemWith = (ps: GeminiPart[]): { tool: string; args: unknown; why: string } | null => {
+        const call = callOf(ps as never);
+        if (!call) return null;
+        call.name = realToolName(call.name, TOOL_NAMES);
+        if (!TOOL_NAMES.has(call.name)) return { tool: call.name, args: call.args, why: "there is no tool by that name." };
+        const family = wrongFamily(call.name, said, before);
+        if (family) return { tool: call.name, args: call.args, why: `${family}.` };
+        const words = wordsProblemOf(call.name, call.args);
+        return words && words.rule !== "triaged" && words.rule !== "gp" ? { tool: call.name, args: call.args, why: `${words.why}.` } : null;
+      };
+      const wrong = problemWith(parts);
+      const inWordsOnly = !wrong && !callOf(parts as never) && !refusedOnPhone && !askedTriage(textOf(parts)) && !SYMPTOM_WORDS.test(said) && !mentionsPain(said)
+        && (accepted !== null || (asksForAChange(said) && offersInWords(textOf(parts))));
+      if (wrong || inWordsOnly) {
+        const again = await callGemini(wrong
+          ? [...contents, ...refusedTurns(wrong.tool, wrong.args, wrong.why)]
+          : [...contents, { role: "model", parts }, { role: "user", parts: [{ text: DO_IT_NUDGE }] }]);
+        const c2 = again.ok ? (await again.json().catch(() => null))?.candidates?.[0] : null;
+        const p2 = c2?.content?.parts ?? [];
+        const still = problemWith(p2);
+        console.log(`hand-back ${wrong ? `tool=${wrong.tool}` : accepted ? "his-yes" : "offer-in-words"} then=${callOf(p2)?.name ?? (textOf(p2) ? "words" : "nothing")}${still ? " still-wrong" : ""}`);
+        if (p2.length > 0 && !still) { candidate = c2; parts = p2; }
+        else if (wrong) parts = [{ text: textOf(parts) }].filter(p => p.text) as typeof parts;
+      }
+    }
     const finishReason = candidate?.finishReason;
     // TAKING BACK SOMETHING HE LOGGED REACHES ITS TOOL (AI testers, 5 Dec 2026; undo-route.ts): a logged set, meal or
     // water entry he asks to take off goes to the card that takes it off, never a plan change, a negative log or a
@@ -4107,10 +4164,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       // HIS EARLIER TURNS IN THIS EXCHANGE (the lead's reviews): the coach calls a kit change once it knows kit AND days,
       // so the triggering turn is often "6 days" with the kit named before; but never yesterday's words. A turn the
       // phone stamped "[said …]" is over 90 minutes old (stampTurnTime); the phone's own check holds it to 30.
-      const recentUser = exchangeUserTurns(Array.isArray(history) ? history.filter((t: { role?: string; content?: unknown }) => t && typeof t.content === "string" && t.content.trim() !== "").slice(-12).map((t: { role: string; content: string }) => ({ role: t.role, content: t.content, recent: !/\[said (on|earlier)/.test(t.content.slice(0, 160)) })) : [], message);
       // A rest day on a day already trained (AI testers, 4 Dec 2026): what the app logged today, today, and the card's date.
-      const dayFacts = { liftedToday: context.workout_logged_today === true, today: typeof context.current_local_date === "string" ? context.current_local_date : null, date: (args as Record<string, unknown> | undefined)?.date };
-      const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message), gpHold: typeof context.gp_hold === "string" ? context.gp_hold : null, scope: (args as Record<string, unknown> | undefined)?.scope, cookedForMe: (args as Record<string, unknown> | undefined)?.cooked_for_me, ...dayFacts, priorCoach, recentUser, symptom: SYMPTOM_WORDS.test(typeof message === "string" ? message : ""), pregnant: context.pregnant === true });
+      const wordsProblem = wordsProblemOf(name, args);
       if (wordsProblem) {
         console.log(`offer-check refused tool=${name} rule=${wordsProblem.rule}`);
         const spoken = await toolReply({
@@ -4713,6 +4768,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       }
 
       if (name === "propose_session_move") {
+        // ANY DAY SINCE 31 DEC 2026 (his 28 Nov ruling): a busy day trades places, planned on the phone (planDayChange).
         // Proposal, not a write, and deliberately NOT a decision either. The
         // server forwards the two dates the user described; where the session
         // may actually land is resolved on the client against the LIVE plan
@@ -4729,7 +4785,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
             proposal: {
               kind: "propose_session_move",
               rawArgs: {
-                from_date: args.from_date, to_date: args.to_date, reason: args.reason,
+                from_date: args.from_date, to_date: args.to_date, reason: args.reason, how: args.how,
                 // The activity riding along (rule 8), with its timing read
                 // from the message here rather than trusted from the model:
                 // "tonight" logs nothing yet, and the card says so.
@@ -6538,6 +6594,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
         firstParts: [],
         callGemini: callLeg,
         floor: PLAIN_FLOOR,
+        askAgain: ANSWER_AGAIN_NUDGE(typeof message === "string" ? message : ""),
         silentNudge: NO_SUCH_TOOL_NUDGE,
         refuse: detectPlanClaim,
         refusedFloor: planClaimFloorText(),
@@ -6604,6 +6661,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       firstParts: parts,
       callGemini: callLeg,
       floor: PLAIN_FLOOR,
+      askAgain: ANSWER_AGAIN_NUDGE(typeof message === "string" ? message : ""),
       refuse: detectPlanClaim,
       refusedFloor: claimFloor,
       // ...AND A TURN THAT CALLED NO TOOL MAY NOT PROMISE A CHANGE EITHER (19 Nov 2026, the exam's "I'm going to

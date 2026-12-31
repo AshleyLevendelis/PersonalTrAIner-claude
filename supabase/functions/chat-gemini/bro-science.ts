@@ -77,6 +77,9 @@ export function unaskedMainLiftSwap(text: string, mainLifts: readonly string[], 
   const about = `${userMessage ?? ''}\n${priorCoach ?? ''}`.toLowerCase()
   for (const s of sentencesOf(text)) {
     if (!SWAP_VERB.test(s)) continue
+    // A SESSION, A WORKOUT OR A DAY changed for another is not a lift changed for another (his report, 31 Dec 2026:
+    // "swap today's workout for a Push session" was answered with a paragraph about weights).
+    if (/\b(?:sessions?|workouts?|days?|(?:mon|tues|wednes|thurs|fri|satur|sun)day(?:'s)?)\b/i.test(s) && !names.some(n => s.toLowerCase().includes(n))) continue
     // The lift being changed is his main lift: named in the sentence, or the lift the conversation is about. A swap of
     // an accessory is not this check's business.
     const lower = s.toLowerCase()

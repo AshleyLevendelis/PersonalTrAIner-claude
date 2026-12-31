@@ -2,7 +2,7 @@ import { supabase } from './supabase'
 import { readRoundsOf, roundsOfLine } from './rounds-of'
 import { readCircuitNote, rpeSaid } from './circuit-note'
 import { getAppNow } from './dev-clock'
-import { addDays, type SessionMove } from './session-move'
+import { type MoveWrite, addDays, type SessionMove } from './session-move'
 import { readCardioLogs } from './cardio-log-store'
 import type { DailyMetric, DailyNutritionTarget, WorkoutSession, WorkoutExerciseRow, ExerciseSetLog, CardioLog } from './types'
 import { setLabelLong, honestSessionMinutes, type SetRef } from './session-derive'
@@ -327,6 +327,19 @@ export async function setSessionMove(
   if (error) console.error('setSessionMove: insert failed', error)
   return !error
 }
+
+/** Writes the rows in order; one that fails puts the earlier ones back, so half a swap is never left standing. */
+export async function writeDayChange(profileId: string, writes: MoveWrite[]): Promise<boolean> {
+  for (let i = 0; i < writes.length; i++) {
+    if (await setSessionMove(profileId, writes[i].fromDate, writes[i].toDate)) continue
+    for (const w of writes.slice(0, i).reverse()) await setSessionMove(profileId, w.fromDate, w.was)
+    return false
+  }
+  return true
+}
+/** The same rows, as they were. */
+export const undoDayChange = (profileId: string, writes: MoveWrite[]): Promise<boolean> =>
+  writeDayChange(profileId, [...writes].reverse().map(w => ({ fromDate: w.fromDate, toDate: w.was, was: w.toDate })))
 
 /**
  * Records — or clears — "I missed this day's session".

@@ -11,7 +11,7 @@
 // that training week (decided as a CSCS coach: two full sessions stacked in one day is not "catching up", it
 // is a worse version of both). With no free day left, it says so and offers nothing it cannot do.
 // ---------------------------------------------------------------------------
-import { resolveMoveTarget, type SessionMove } from './session-move'
+import { dayChangeCost, planDayChange, sessionForDate, resolveMoveTarget, type DayChange, type MoveWrite, type SessionMove } from './session-move'
 import type { WorkoutDay } from './types'
 import type { TrainingWeekDay } from '@/hooks/useTrainingWeek'
 
@@ -20,11 +20,22 @@ export type MissedRunIt =
   | { kind: 'none'; message: string }
 
 export interface MissedDayView {
+  /** Today is busy: the swap that puts it on today anyway, or null when today is free (runIt) or already trained. */
+  swapToday: { writes: MoveWrite[]; note: string; done: string } | null
   /** The sentence at the top of the day. */
   lead: string
   runIt: MissedRunIt
   /** "Mark it missed" is offered only until she has said it. */
   canMark: boolean
+}
+
+/** Where the other session goes, and what that costs, in one line under the button. */
+export function swapNote(change: Extract<DayChange, { ok: true }>, today: string, plan: WorkoutDay[], moves: SessionMove[]): string {
+  const d = change.displaced
+  if (!d) return ''
+  const goes = d.date ? `${d.focus} moves to ${d.date === today ? 'today' : d.dayName}.` : `There's no free day left for ${d.focus} this week, so it sits out.`
+  const cost = dayChangeCost(change, x => sessionForDate({ date: x, plan, moves }).day?.focus ?? null)
+  return cost ? `${goes} ${cost}` : goes
 }
 
 export function missedDayView(input: {
@@ -33,8 +44,10 @@ export function missedDayView(input: {
   plan: WorkoutDay[]
   weekOf: (date: string) => number
   moves: SessionMove[]
+  /** Dates with training already logged; today's sets keep today as it is. */
+  trainedOn?: (date: string) => boolean
 }): MissedDayView | null {
-  const { cell, today, plan, weekOf, moves } = input
+  const { cell, today, plan, weekOf, moves, trainedOn } = input
   if (cell.state !== 'missed') return null
   const what = cell.session?.focus ? `${cell.dayName}'s ${cell.session.focus}` : `${cell.dayName}'s session`
   const lead = cell.markedMissed ? `You marked ${what} as missed.` : `${what} didn't happen.`
@@ -43,7 +56,11 @@ export function missedDayView(input: {
     ? { kind: 'move', date: r.date, dayName: r.dayName, isToday: r.date === today, remapFrom: r.remapFrom }
     // Waiting for a GP the card says only that it was missed: the message above it says why he is on walks.
     : { kind: 'none', message: r.reason === 'waiting_for_gp' ? '' : r.message }
-  return { lead, runIt, canMark: !cell.markedMissed }
+  // DO IT TODAY, WHATEVER TODAY HOLDS (his report, 31 Dec 2026: the card only ever offered Saturday). Today's own session
+  // changes day and the card says where, before the tap.
+  const change = runIt.kind === 'move' && runIt.isToday ? null : planDayChange({ fromDate: cell.date, toDate: today, todayDate: today, planFor: () => plan, weekOf, existing: moves, trainedOn })
+  const swapToday = change?.ok && change.displaced ? { writes: change.writes, note: swapNote(change, today, plan, moves), done: `${change.focus} is on today now.` } : null
+  return { lead, runIt, canMark: !cell.markedMissed, swapToday }
 }
 
 /** The first button's words: today when today is free, else the day it would actually go to. */

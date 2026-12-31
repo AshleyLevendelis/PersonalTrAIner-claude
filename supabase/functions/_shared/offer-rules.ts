@@ -199,7 +199,9 @@ export function isOneOffMention(message: string | null | undefined): boolean {
 
 /** True when the message asks for something from now on, rather than for one day. */
 export function saysForGood(message: string | null | undefined): boolean {
-  return FOR_GOOD.test(String(message ?? ''))
+  // "Fridays session", "Saturdays workout" is one day's session with its apostrophe left out, never every Friday (his own
+  // typing, 31 Dec 2026).
+  return FOR_GOOD.test(String(message ?? '').replace(/\b((?:mon|tues|wednes|thurs|fri|satur|sun)day)s(?=\s+(?:\w+\s+)?(?:session|workout|one|training|push|pull|legs?|squats?|lift|dinner|lunch|breakfast|meals?)\b)/gi, '$1'))
 }
 
 /**
