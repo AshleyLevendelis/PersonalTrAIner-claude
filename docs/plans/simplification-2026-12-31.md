@@ -22,6 +22,16 @@ Also checked: the weather check blocks "I don't have live weather updates" (4 of
 ## Before starting
 Two branches overlap this. Engine steps start after **plans-paired-fixes** merges (it rewrites about 300 lines of the plan file, so re-run the switch-offs there first). Coach steps start after **chat-freedom** merges (it already fixes the busy-day rule and part of the canned replies). One step per branch, never two at once.
 
+## His direction for the coach (31 Dec 2026), ahead of steps 1, 5 and 6
+
+His words: "we have an AI chat, but it still responds with canned, ready responses rather than hearing what the user is saying and responding on that, but keeping to the rules that we've set."
+
+So the rules are LIMITS the coach works inside, never scripts it recites:
+- The coach writes every reply, in answer to what he said. The app supplies facts (his plan, week, food, health) and limits (what is not allowed, and why).
+- App-written words stay only for safety (red flags, pain, GP hold, pregnancy, allergens) and for what a change will do on its card.
+- A reply that breaks a limit goes back to the coach to say again, with the reason. It is never swapped for a set sentence outside safety.
+- **First piece of work after chat-freedom is live: a trial, not a trim.** Write a short coach from scratch (about 30,000 characters: who he is, the limits, the tools) and run it beside the live one on the same messages (the 62, his nine, the safety phrases, 30 new follow-up conversations), marked blind, with brief thinking on and off. If it wins and breaks no safety case, build it; steps 1, 5 and 6 then become part of it. If not, trim line by line as below.
+
 ## The eight steps
 
 ### 1. Correct what the coach is told (under a day, low risk)
