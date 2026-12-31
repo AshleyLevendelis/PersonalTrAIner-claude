@@ -1972,6 +1972,15 @@ that has not happened. "I want it to give real coaching and real value."
 `npm run sim:coach-messages`), `test:coach-people` (ten invented people, every message held against the log and the cards), `verify:coach-messages`, `verify:coach-answers`, `verify:chat-own-messages`. Needs migration
 20261222120000 and the `coach-reach-out` and `chat-gemini` deploys, in that order after the app, and an exam run.
 
+### His report of 31 Dec 2026, "it can only give pre prepared responses" (`docs/plans/chat-freedom.md`)
+- **The coach answers what is asked; the app's own sentence is the last resort.** A tool that cannot run (on the server or
+  the phone) goes back to the coach once as a fact, tools on (`hand-back.ts`, `tool_refused`); a check not about safety or a
+  false "done" only takes its sentence out (`ReplyCheck.strip`), never swaps in a paragraph. Exact as before: pain, symptoms,
+  a GP hold, pregnancy, allergens, "not done yet". **Any session goes on any day** (it REPLACES 8 Sep's next-free-day rule
+  where he names a day): a busy day swaps, the other session goes to the day it came from or the next free one
+  (`planDayChange`, the one planner for chat, day menu and missed card); "both" is a second workout beside it; hard stops
+  unchanged. His yes is the tap. `test:chat-freedom`, `verify:chat-freedom`, `verify:missed-day` B1. Needs the `chat-gemini` deploy
+
 ### His ruling of 20 Dec 2026, sport classes
 - **Heavy on class days: his ruling 20 Dec 2026, "Heavy on class days"** (over keeping his 6 Sep "lighter sessions on class
   days" and over asking each user). It REVERSES the 6 Sep rule for a HARD sport (stated effort 0.7+, or combat more than

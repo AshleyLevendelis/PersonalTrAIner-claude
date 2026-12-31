@@ -2,6 +2,15 @@
 
 Newest first. One line each.
 
+- [ ] **THE CHAT DOES WHAT HE ASKS (31 DEC 2026, his report with nine screenshots), on `claude/chat-freedom`. NOT merged, NOT deployed.** `docs/plans/chat-freedom.md`.
+  - **What was wrong**, reproduced live: the model invented a move tool, the retry reached the MEAL tool, a busy day was refused, and two checks replaced answers about days
+    with a paragraph about weights. Push & Press reached today in 0 of 5 replays; once "Yes please" swapped a dinner.
+  - **What changed**: a tool that cannot run goes back to the coach as a fact; style checks take out a sentence, never the answer; any session on any day, one planner for
+    chat, day menu and missed card, with Undo; his yes is the tap; an older card for the day gives way without "This offer has closed".
+  - **Decided by the lead** (31 Dec), on his 28 Nov rulings. CSCS: legs next to legs is said as one line of cost, never a block; the work is moved, not lost; load ceilings,
+    injuries, bans, pregnancy and the GP hold are untouched.
+  - **Not done**: two asks in one message run only the first; the exam has not been run (11 cases added); it needs `chat-gemini`.
+
 - [ ] **SOMEBODY IN CHARGE OF WEEKLY VOLUME (27 DEC 2026, wave 2), on `claude/plans-weekly-volume`. NOT merged to `main`; it holds `claude/silent-weight-fix`.** Nothing added up a muscle's week. Design:
   `docs/plans/weekly-volume-owner.md`. Decisions the lead's (CSCS); no migration; `PLAN_ENGINE_VERSION` 10, an ordinary offer.
   - **What it does**: one count (first muscle one, others half), one band (floor 4, or 8 for muscle with four long days; ceiling 20, novice 16, beginner 14,

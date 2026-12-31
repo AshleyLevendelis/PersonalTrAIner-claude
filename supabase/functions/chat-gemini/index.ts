@@ -4083,26 +4083,29 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       const dayFacts = { liftedToday: context.workout_logged_today === true, today: typeof context.current_local_date === "string" ? context.current_local_date : null, date: (args as Record<string, unknown> | undefined)?.date };
       return offerWordsProblem(name, message, { hedged: isHedged(message), gpHold: typeof context.gp_hold === "string" ? context.gp_hold : null, scope: (args as Record<string, unknown> | undefined)?.scope, cookedForMe: (args as Record<string, unknown> | undefined)?.cooked_for_me, ...dayFacts, priorCoach, recentUser, symptom: SYMPTOM_WORDS.test(typeof message === "string" ? message : ""), pregnant: context.pregnant === true });
     };
+    // Still counted when the answer comes back in words: the tool and the rule, none of his (stage 2.4).
+    let handedBack: { tool: string; rule: string } | null = null;
     // ONE MORE GO WITH THE TOOLS ON, TOLD WHAT WAS WRONG (his report, 31 Dec 2026; hand-back.ts): a tool that does not
     // exist, a meal tool on words about a session, a tool his words do not license, or an offer in words where he asked
     // for the thing itself. Safety refusals (pain, a GP hold) never come this way: their words stay the app's, below.
     if (!detailTurn) {
       const said = typeof message === "string" ? message : "";
       const before = [previousUserMessage, priorCoachReply].filter(Boolean).join("\n");
-      const problemWith = (ps: GeminiPart[]): { tool: string; args: unknown; why: string } | null => {
+      const problemWith = (ps: GeminiPart[]): { tool: string; args: unknown; why: string; rule: string } | null => {
         const call = callOf(ps as never);
         if (!call) return null;
         call.name = realToolName(call.name, TOOL_NAMES);
-        if (!TOOL_NAMES.has(call.name)) return { tool: call.name, args: call.args, why: "there is no tool by that name." };
+        if (!TOOL_NAMES.has(call.name)) return { tool: call.name, args: call.args, why: "there is no tool by that name.", rule: "unknown" };
         const family = wrongFamily(call.name, said, before);
-        if (family) return { tool: call.name, args: call.args, why: `${family}.` };
+        if (family) return { tool: call.name, args: call.args, why: `${family}.`, rule: "family" };
         const words = wordsProblemOf(call.name, call.args);
-        return words && words.rule !== "triaged" && words.rule !== "gp" ? { tool: call.name, args: call.args, why: `${words.why}.` } : null;
+        return words && words.rule !== "triaged" && words.rule !== "gp" ? { tool: call.name, args: call.args, why: `${words.why}.`, rule: words.rule } : null;
       };
       const wrong = problemWith(parts);
       const inWordsOnly = !wrong && !callOf(parts as never) && !refusedOnPhone && !askedTriage(textOf(parts)) && !SYMPTOM_WORDS.test(said) && !mentionsPain(said)
         && (accepted !== null || (asksForAChange(said) && offersInWords(textOf(parts))));
       if (wrong || inWordsOnly) {
+        if (wrong) handedBack = { tool: wrong.tool, rule: wrong.rule };
         const again = await callGemini(wrong
           ? [...contents, ...refusedTurns(wrong.tool, wrong.args, wrong.why)]
           : [...contents, { role: "model", parts }, { role: "user", parts: [{ text: DO_IT_NUDGE }] }]);
@@ -6693,7 +6696,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     // decided LAST, on the reply he sees, after the medical-scope and the other outer passes (finishDetailButton).
     const detailCandidate = !detailTurn && plain.source !== "floor";
     return new Response(
-      JSON.stringify({ reply: finalReply, ...(detailTurn ? { detail: true } : {}), ...(detailCandidate ? { [DETAIL_CANDIDATE]: true } : {}) }),
+      JSON.stringify({ reply: finalReply, ...(handedBack ? { offerRefused: handedBack } : {}), ...(detailTurn ? { detail: true } : {}), ...(detailCandidate ? { [DETAIL_CANDIDATE]: true } : {}) }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err) {

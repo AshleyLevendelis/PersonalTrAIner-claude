@@ -131,7 +131,7 @@ async function main() {
   check('the check is built from her pregnancy and her message', /const pregnancyEating = pregnancyEatingCheck\(context\.pregnant, guardMessage\);/.test(plain) && /const guardMessage = checkMessage\(message, previousUserMessage/.test(code))
   check('...the reply is resolved through her last resort', /const plain = pregnancyLastResort\(await resolvePlainReply\(\{/.test(plain) && /\}\), pregnancyEating, PLAIN_FLOOR\);/.test(plain))
   check('...her check runs first, before today\'s facts and the promise check (the list section 3 runs)', /checks: \[\.\.\.\(pregnancyEating \? \[pregnancyEating\] : \[\]\), \.\.\.todayChecks, PLAN_PROMISE_CHECK[,\]]/.test(plain))
-  check('...the silent and refusal floors are the ordinary ones', /floor: PLAIN_FLOOR,\s*refuse: detectPlanClaim,\s*refusedFloor: claimFloor,/.test(plain))
+  check('...the silent and refusal floors are the ordinary ones', /floor: PLAIN_FLOOR,\s*askAgain: ANSWER_AGAIN_NUDGE\([^\n]*\),\s*refuse: detectPlanClaim,\s*refusedFloor: claimFloor,/.test(plain))
   check('...and the second-pass edit may not take the referral out', /finalReply = pregnancyEating && pregnancyEating\.test\(voiced\.reply\) \? plain\.reply : voiced\.reply;/.test(plain))
 
   console.log(`\npregnancy-eating: ${ran} checks ran`)

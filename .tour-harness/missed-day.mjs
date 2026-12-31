@@ -123,7 +123,14 @@ for (let n = -1; n >= -6 && !MISSED; n--) { const c = await until(() => cell(day
 check('B0. the fixture bites: an earlier day this week is missed, and today trains', !!MISSED && !!todayCellB && !/(rest|recovery)/.test(todayCellB), { MISSED, today: todayCellB })
 await tap(`[aria-label^="${MISSED}:"]`); await wait(900)
 const b = await until(btns)
-check('B1. "Do it today" is NOT offered while today has its own session', !!b && !b.includes('Do it today'), b)
+// HIS REPORT, 31 DEC 2026: the card only ever offered the free day, never today. Today is offered too, saying where its own session goes.
+check('B1. "Do it today" is offered though today has its own session', !!b && b.includes('Do it today'), b)
+check('B1b. ...saying first where that one goes', /^Today: .+ (moves to \w+day|sits out)/.test(await ev(`document.querySelector('[data-testid="peek-missed-swap-note"]')?.innerText ?? ''`)))
+const movedRows = () => ev(`(window.__fakeDb?.workout_sessions ?? []).filter(s => s.moved_to_date).length`)
+check('B1c. ...one tap writes both days', await clickSel('[data-testid="peek-missed-today"]') && await until(async () => (await movedRows()) >= 1) === true && /is on today now, and .+ is on \w+day/.test(await until(() => ev(`document.querySelector('[data-testid="days-changed-line"]')?.innerText ?? null`)) || ''), await movedRows())
+await shoot('missed-day-today')
+check('B1d. ...and its Undo puts them back', await clickSel('[data-testid="days-changed-undo"]') && await until(async () => (await movedRows()) === 0) === true, await movedRows())
+await wait(800); if (!(await has('[data-testid="peek-missed"]'))) { await tap(`[aria-label^="${MISSED}:"]`); await wait(900) }
 check('B2. ...the next free day is, by name', !!b && /^Do it (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)$/.test(b[0] || '') || !!(await has('[data-testid="peek-missed-no-day"]')), b)
 await shoot('missed-day-b')
 check('B3. "It was a rest day"', await clickSel('[data-testid="peek-missed-rest"]'))

@@ -6160,7 +6160,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const meant = sessionHeSays(said ?? '', nameableDays(), { except: toDate })
     const from = !dayHasSession(day(fromDate)) && meant ? meant.date : fromDate
     // SWAPPED WITH A REST DAY: the only session of the two is the other day's, so that is the one that moves.
-    const other = !dayHasSession(day(from)) && dayHasSession(day(toDate)) && from >= activeSession.date && from !== toDate
+    // Only on a swap: "move Saturday's workout to today", with nothing on Saturday, is told so and never turned round.
+    const other = /\b(?:swap|switch|trade)\w*\b/i.test(said ?? '') && !dayHasSession(day(from)) && dayHasSession(day(toDate)) && from >= activeSession.date && from !== toDate
     if (other) return anyDayMove(rawArgs, toDate, from)
     const change = planDayChange({ fromDate: from, toDate, todayDate: activeSession.date, planFor: planForDate, existing: movesAround, trainedOn: trainedOnDate,
       weekOf: (d: string) => getActiveMesocycleWeek(planCreatedAt ?? profile.created_at, new Date(`${d}T12:00:00`), mesocycle.length > 0 ? mesocycle.length : 4) })
@@ -6181,6 +6182,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       diff: {
         lead: `${alsoDoing ? `${alsoDoingLeadClause(alsoDoing).trim()} ` : ''}${ask(dayChangeAsk(change, activeSession.date))}`,
         rows: [
+          // The day it LEFT, for a plain move: the day that would otherwise read as missed.
+          ...(displaced ? [] : [{ field: change.homeDayName, before: change.focus, after: `Moved to ${change.toDayName}` }]),
           { field: change.toDayName, before: displaced?.focus ?? (day(change.toDate)?.focus || 'Rest day'), after: change.focus },
           ...(displaced?.date ? [{ field: displaced.dayName!, before: displaced.changedPlaces ? change.focus : (day(displaced.date)?.focus || 'Rest day'), after: displaced.focus }] : []),
           ...(alsoDoing ? [alsoDoingRow(alsoDoing)] : []),
@@ -6189,7 +6192,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           ...(cost ? [{ severity: 'warn' as const, text: cost }] : []),
           ...(displaced && !displaced.date ? [{ severity: 'warn' as const, text: `There's no free day left this week for ${displaced.focus}, so it sits out until next week.` }] : []),
           ...(alsoDoing ? [{ severity: 'info' as const, text: alsoDoingImplication(alsoDoing) }] : []),
-          { severity: 'info' as const, text: 'This week only: your plan itself is unchanged.' },
+          { severity: 'info' as const, text: `${change.homeDayName} won't count as a missed session. This week only: your plan itself is unchanged.` },
         ],
         ...(displaced ? { alternatives: [{ label: `Do both ${onDay}`, note: 'More work in one go, so less recovery.', prompt: `Do both ${onDay}: ${change.focus} as well as ${displaced.focus}` }], alternativesLead: 'Or instead' } : {}),
         reversible: true,
@@ -6205,8 +6208,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     diff: import('@/lib/pending-actions-store').ProposalDiff
   } | { ok: false; reason: string } => {
     const iso = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null)
-    const fromDate = iso(rawArgs.from_date) ?? activeSession.date
-    const requestedDate = iso(rawArgs.to_date)
+    const missed = /\b(?:missed|skipped)\s+(?:my\s+)?(\w+day)\b/i.exec(said ?? '')?.[1]?.toLowerCase()
+    const missedCell = missed ? nameableDays().find(d => d.date < activeSession.date && d.dayName.toLowerCase() === missed && d.focus && !d.trained) : null
+    const fromDate = missedCell?.date ?? iso(rawArgs.from_date) ?? activeSession.date
+    // THE DAY IN HIS OWN WORDS STANDS where the coach left it out: "to today", and "I missed Monday" is Monday's session.
+    const requestedDate = iso(rawArgs.to_date) ?? (/\b(?:today|tofay|toady|tdoay)\b/i.test(said ?? '') && !/\btoday'?s\b/i.test(said ?? '') && fromDate !== activeSession.date ? activeSession.date : null)
 
     // THE DAY HE NAMED IS THE DAY IT GOES ON (31 Dec 2026), whether or not it has a session: planDayChange, the one planner
     // the day menu and the missed-session card use. No day named keeps the next free day, below.
@@ -9361,11 +9367,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // A yes that restates the card ("Yes, add it to Wednesday") is read against that card's own words.
       const open = messages[openPendingIdx]
       const verdict = classifyConfirmationReply(userText, open.pendingAction ? `${open.content}\n${describeProposalClientSide(open.pendingAction)}\n${(open.pendingAction.diff?.rows ?? []).map(r => `${r.field} ${r.after}`).join('\n')}` : open.content)
-      if (verdict !== 'ambiguous') {
+      // "YES, SWAP THEM" IS A YES (31 Dec 2026): the verb only repeats the offer it answers, so it is never asked again.
+      const repeatsTheYes = verdict === 'ambiguous' && !!open.pendingAction && openPendingIdx === lastAssistantIdx
+        && /^\s*(?:yes|yeah|yep|yup|ok(?:ay)?|sure)[,.! ]*(?:please[,.! ]*)?(?:swap|move|do|change|switch|put)\s+(?:them|it|that|those)(?:\s+(?:round|around|over|in|please|then))*[.! ]*$/i.test(userText)
+      if (verdict !== 'ambiguous' || repeatsTheYes) {
         persistUserMessage(userText, sent)
         setIsLoading(true)
         try {
-          if (verdict === 'confirm') await handleConfirmProposal(openPendingIdx)
+          if (verdict === 'confirm' || repeatsTheYes) await handleConfirmProposal(openPendingIdx)
           else await handleRejectProposal(openPendingIdx)
         } finally {
           setIsLoading(false)

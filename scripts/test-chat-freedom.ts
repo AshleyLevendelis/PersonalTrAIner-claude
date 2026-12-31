@@ -79,6 +79,7 @@ check('the phone\'s refusal is read defensively', readToolRefused({ tool: 'nope'
 
 console.log('\n5. A check that is not about safety never replaces the answer')
 check('an answer about days is not a rep scheme', detectInventedScheme("Move it to Saturday. This week you've got Front Squats 4 x 8 on Wednesday and next week it goes back to normal, 3 sets of 10 for the rest.", 'move it') === null)
+check('...nor is one that names two weeks and one day\'s sets', detectInventedScheme("You've got three sessions left this week. Wednesday is Front Squats, 4 x 8, then carries for 3 sets of 10. The block carries on as normal from there, next week included.", 'my squat feels stuck') === null)
 check('...a real one still is', detectInventedScheme('Drop to 5s this week, build to 6s next week, then add weight.', 'my squat is stuck') !== null)
 check('...and his printed plan read out is not', detectInventedScheme('This week is 3 x 8, next week is 3 x 9.', 'what does next week look like?') === null)
 check('a session changed for another is not a main lift changed', unaskedMainLiftSwap("Would you rather swap today's workout for a Push session instead?", ['Front Squats'], 'do push today', 'Front Squats first today.') === null)

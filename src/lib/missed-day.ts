@@ -59,7 +59,7 @@ export function missedDayView(input: {
   // DO IT TODAY, WHATEVER TODAY HOLDS (his report, 31 Dec 2026: the card only ever offered Saturday). Today's own session
   // changes day and the card says where, before the tap.
   const change = runIt.kind === 'move' && runIt.isToday ? null : planDayChange({ fromDate: cell.date, toDate: today, todayDate: today, planFor: () => plan, weekOf, existing: moves, trainedOn })
-  const swapToday = change?.ok && change.displaced ? { writes: change.writes, note: swapNote(change, today, plan, moves), done: `${change.focus} is on today now.` } : null
+  const swapToday = change?.ok && change.displaced ? { writes: change.writes, note: swapNote(change, today, plan, moves), done: `${change.focus} is on today now${change.displaced.dayName ? `, and ${change.displaced.focus} is on ${change.displaced.dayName}` : ''}.` } : null
   return { lead, runIt, canMark: !cell.markedMissed, swapToday }
 }
 
