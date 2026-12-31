@@ -8962,9 +8962,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       if (!built) {
         // WHAT THE COACH IS TOLD (31 Dec 2026): the app's reason, handed back so the coach answers in its own words or calls
         // the right tool. Never for what must be exact: pain or a symptom, a GP hold, pregnancy, or a food against his rules.
+        // Nor when the app has already asked a clear question with its answers on buttons: a second go is only a slower one.
+        const asked = /\[QUICK_REPLIES:/.test(refusal ?? '')
         const exact = wordsProblem?.rule === 'triaged' || wordsProblem?.rule === 'gp' || !!gpPlanSay(profile) || isPregnant(profile) || SYMPTOM_WORDS.test(userSaid) || mentionsPain(userSaid)
           || (FOOD_OFFER_KINDS.has(result.proposal.kind) && !MEAL_PLACE_KINDS.has(result.proposal.kind))
-        if (!exact) handBackRef.current = { tool: result.proposal.kind, args: result.proposal.rawArgs ?? {}, why: (refusal ?? UNKNOWN_PROPOSAL_REFUSAL).replace(/\[QUICK_REPLIES:\s*([^\]]*)\]/g, ' Choices the app can do: $1.') }
+        if (!exact && !asked) handBackRef.current = { tool: result.proposal.kind, args: result.proposal.rawArgs ?? {}, why: refusal ?? UNKNOWN_PROPOSAL_REFUSAL }
         // A QUESTION IS NEVER ANSWERED WITH A BARE QUESTION (5 Dec 2026, refusal-turn.ts): on a turn where he asked, the
         // coach's answer stays first and the app adds its recommendation or how-to-decide line before its own question.
         return { text: refusalTurn({ kind: result.proposal.kind, args: result.proposal.rawArgs, said: userSaid, answer: answerFirstText(result), refusal: refusal ?? UNKNOWN_PROPOSAL_REFUSAL, profile }), outcome: 'refused' }
