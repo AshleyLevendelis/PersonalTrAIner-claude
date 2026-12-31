@@ -27,7 +27,7 @@ Two branches overlap this. Engine steps start after **plans-paired-fixes** merge
 ### 1. Correct what the coach is told (under a day, low risk)
 - **Removed:** the wrong or clashing lines: pull-up bar and bag; class days "lighter"; session length and training days "on Profile"; the two-week set offer (two places); the "cottage cheese, it's off your plans" example; the old stuck-lift advice (deload, variation swap, 10% off); the dead [ACTION] tags; the fixed allergy counts.
 - **Replaces it:** one route for how he feels today (the readiness tool, his 15 Dec ruling); time goes to shorten; volume change is for lasting changes. The sore-knee example becomes the three-way pain question.
-- **Needs him:** the health-check wording, in both prompt copies, VISION and the check that holds the old line. It is medical wording. The lead signs the allergy facts.
+- **Needs him:** the health-check wording, in both prompt copies, VISION and the check that holds the old line. **APPROVED 31 Dec 2026 ("Yes, use that wording"):** "When you set up, I asked a few health questions. They tell me if you should see your GP before training. They're not a medical check-up, so if anything has changed or worries you, speak to your GP." Being built on the chat-freedom branch. It is medical wording. The lead signs the allergy facts.
 - **Proof:** the 62 everyday messages and his nine, five runs, before and after; new cases for tired, short on time, always too much; a coach exam run, no hard-rule breach added.
 
 ### 2. One balance rule when a plan is edited (value high, risk medium)
