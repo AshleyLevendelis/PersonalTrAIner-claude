@@ -12,7 +12,8 @@ Newest first. One line each.
   - **After the independent review (31 Dec)**: a yes is the whole message, to the latest coach message, never with pain or a symptom near; the phone no longer turns
     the coach's tool into another; "both" says why it can't, and a later session's own day rests; a day given to an activity or a rest gives that mark up, with Undo;
     one checked Undo for chat and screen; a paused plan is said. `test:functions-parse` now fails on a name no function imported (it cost three broken runs that day).
-  - **A yes that reports his body is not a yes** (re-review, 31 Dec): "yes though my knee gave way" gets no card and applies none; one reader for both sides, a corpus of 50 lines.
+  - **A yes that reports his body is not a yes** (re-review, 31 Dec): "yes though my knee gave way" gets no card and applies none. Read by meaning, not words (`health-check.ts`): the word shapes leaked both ways and
+    are deleted. One small question to the model beside the main call, no wait added (44 turns); an error or 2 seconds counts as yes. 36 of 36 lines right live.
     The health-check words no longer cut a reply down to them.
   - **His approved words, 31 Dec 2026**: asked if the app checked their health, the coach says them exactly, only to someone who answered. Needs `onboarding-chat` too.
   - **Not done**: two asks in one message run only the first; the exam has not been run (11 cases added); it needs `chat-gemini`.

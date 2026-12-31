@@ -388,6 +388,7 @@
     "test:swap-target": "tsx scripts/test-swap-target.ts",
     "test:plan-unknown": "tsx scripts/test-plan-unknown.ts",
     "test:moved-session-stuck": "tsx scripts/test-moved-session-stuck.ts",
+    "live:health-check": "npx -y deno@2.9.6 run --allow-net --allow-env --no-lock --quiet scripts/live-health-check.ts",
     "test:chat-freedom": "tsx scripts/test-chat-freedom.ts",
     "test:session-move": "tsx scripts/test-session-move.ts",
     "test:home-week-strip": "tsx scripts/test-home-week-strip.ts",

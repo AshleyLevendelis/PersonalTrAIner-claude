@@ -28,6 +28,7 @@ import { classifyImperative } from "../_shared/imperative-classifier.ts";
 import { checkSpendCap, CHAT_CAP } from "../_shared/spend-cap.ts";
 import { resolvePlainReply, resolveToolReply, SAVE_NUDGE, ANNOUNCES_THE_SAVE, ADVICE_NUDGE, EVALUATION_NUDGE, NUMBERS_NUDGE, type ReplyCheck, type ToolReplyOptions } from "./tool-reply.ts";
 import { detectPlanClaim, planClaimFloorText } from "../_shared/plan-claim.ts";
+import { askHealth, healthWorthAsking, heldForHealthNudge, trainingCardIn, type HealthAnswer } from "./health-check.ts";
 import { alreadyDoneFact, ANSWER_AGAIN_NUDGE, asksForAChange, callOf, DO_IT_NUDGE, healthInExchange, offerHeAccepts, offersInWords, readToolRefused, realToolName, refusedTurns, withoutSentences, wrongFamily, yesFact } from "./hand-back.ts";
 import { routeTakeBack } from "./undo-route.ts";
 import { routeDesignAsk, routeNoGym } from "./home-route.ts";
@@ -4021,6 +4022,11 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       },
     ];
 
+    // HIS HEALTH, READ BY MEANING, BESIDE THE MAIN CALL (health-check.ts): it matters only if a training card comes back.
+    const saidNow = typeof message === "string" ? message : "";
+    const healthAsk: Promise<HealthAnswer> | null = !detailTurn && healthWorthAsking(saidNow, priorCoachReply)
+      ? askHealth(saidNow, priorCoachReply, context.pregnant === true, COACH_MODEL) : null;
+
     let response = await callGemini(contents, !detailTurn, detailTurn ? "detail" : "main");
 
     if (!response.ok) {
@@ -6620,6 +6626,20 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
       })();
+      const heldKind = healthAsk ? trainingCardIn(await toolResponse.clone().json().catch(() => null)) : null;
+      const health = heldKind ? await healthAsk! : "no";
+      if (health !== "no") {
+        const tool = functionCallPart.functionCall.name;
+        console.log(`health-check held tool=${tool} answer=${health}`);
+        const spoken = await resolveToolReply({
+          contents, firstParts: [], callGemini: callLeg, log: console.error,
+          outcome: { name: tool, args: functionCallPart.functionCall.args, response: { status: "not_offered", note: "nothing was proposed or recorded" } },
+          nudge: heldForHealthNudge(health),
+          floor: PLAIN_FLOOR,
+          checks: [...todayChecks, { test: (t: string) => detectPlanClaim(t) ? "it says the plan changed" : null, nudge: () => "(System: your reply said their plan or day changed, and nothing changed. Reply again without saying anything was changed.)", floor: PLAIN_FLOOR }],
+        });
+        return new Response(JSON.stringify({ reply: spoken.reply, offerRefused: { tool, rule: "health" } }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
       return await answerFirst(toolResponse, { message, contents, firstParts: parts, name: functionCallPart.functionCall.name, args: functionCallPart.functionCall.args, callLeg, log: console.log });
     }
 

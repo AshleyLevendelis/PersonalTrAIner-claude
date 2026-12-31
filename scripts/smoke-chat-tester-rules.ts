@@ -11,6 +11,8 @@ let lastPrompt = "";
 globalThis.fetch = async (input: any, init?: any) => {
   const url = typeof input === "string" ? input : input.url;
   if (url.includes("generativelanguage")) {
+    // The one-word health question beside the main call (health-check.ts): nothing about his health here.
+    if (String(init?.body).includes("HEALTH CHECK ON ONE MESSAGE.")) return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "no" }] }, finishReason: "STOP" }] }), { headers: { "Content-Type": "application/json" } });
     lastPrompt += typeof init?.body === "string" ? init.body : "";
     return new Response(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: "Keep the effort comfortable today." }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 } }), { headers: { "Content-Type": "application/json" } });
   }

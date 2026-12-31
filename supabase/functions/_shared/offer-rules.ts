@@ -856,7 +856,6 @@ export function askedTriage(priorCoach: string | null | undefined): boolean {
 }
 export const TRIAGE_ASK = "Sorry it's sore. Which is it most like?\n[QUICK_REPLIES: \"A niggle, comes and goes\" | \"It's been there a while\" | \"Sharp, or getting worse\"]"
 const RED_FLAG_WHY = 'they described sharp, one-sided or worsening pain, or a symptom: name a physio or GP and change NOTHING (no card, no plan change)'
-const YES_BUT_BODY_WHY = 'they said yes AND told you something is not right with their body, so it is not a go-ahead: answer that first and ask what it is; nothing changes until you know'
 const TRIAGE_WHY = 'pain is triaged before anything changes: ask which kind it is, with the three buttons ("A niggle, comes and goes" | "It\'s been there a while" | "Sharp, or getting worse"), and offer the card on the answer'
 // A SYMPTOM (dizzy, breathless, chest pain...): his ruled words for the coach-down case (4 Dec 2026, "Use as written"),
 // held equal to coach-down-answer.ts by test:offer-rules. The coach answers in its own words first; this is the floor.
@@ -944,38 +943,6 @@ export function mentionsPain(message: string | null | undefined): boolean {
   return true
 }
 
-// ---------------------------------------------------------------------------
-// A YES THAT REPORTS HOW HIS BODY IS, IS NOT A YES (the re-review, 31 Dec 2026: "Yes and my chest feels tight" got the
-// card it was a yes to). Read by SHAPE, since no list holds every way to say it: "my <body part> <anything that is not
-// training>", "I feel <anything but good>", "I've been <anything but busy, training, thinking...>". A body part as
-// training ("my chest day", "let's do legs", "back on Friday") is not a report, and neither is good news.
-// ---------------------------------------------------------------------------
-const PART = "(?:head|neck|jaw|throat|chest|ribs?|heart|lungs?|back|spine|shoulders?|arms?|elbows?|wrists?|hands?|fingers?|side|stomach|tummy|belly|gut|hips?|groin|pelvis|legs?|thighs?|hamstrings?|hammy|quads?|glutes?|knees?|cal(?:f|ves)|shins?|ankles?|foot|feet|toes?|heels?|achilles|tendons?|joints?|muscles?|eyes?|vision|breathing|body)"
-const VERB = "(?:\\s+(?:was|were|has|have|had|feels?|felt|keeps?|kept|gave|gives|went|goes|got|gets|seems?|looks?|won'?t|can'?t|started|starts|clicks?|clicked|popped|locked|locks|seized|cramps?|cramped|swelled|gone|doing|playing|acting|hurts?|ach(?:es|ed)))"
-const GOOD = "(?:(?:really|so|very|much|a\\s+lot|all|totally|pretty|absolutely|feeling|now|actually|quite|doing|been|back\\s+to|nice\\s+and)\\s+)*(?:good|fine|great|ok|okay|better|best|ready|strong(?:er)?|fresh|recovered|rested|loose|normal|happy|alright|all\\s+right|well|up\\s+for|amazing|brilliant|motivated|energi[sz]ed|confident|sorted|healed|excited|pumped|keen|positive)\\b"
-const TRAINING_NEXT = "(?:day|days|session|sessions|workouts?|training|exercises?|work|stuff|bits?|one|please|today|tomorrow|tonight|this|next|now|on|to|and|or|first|last|instead|too|then|as|with|for|over|from|press|presses|rows?|raises?|curls?|routine|programme|program|plan|thanks|mate|coach|if|is\\s+(?:on|due|next|first)|are\\s+(?:on|due|next|first)|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\\b"
-const BODY_REPORT = [
-  // "my knee gave way", "my left shoulder keeps clicking": whatever follows his body part, unless it is training or good.
-  new RegExp(`\\bmy\\s+(?:(?!(?:and|or|day|next)\\b)\\w+\\s+){0,2}?${PART}(?!\\w)(?!\\s*(?:$|[,.!?;&]))(?!\\s+${TRAINING_NEXT})(?!(?:'s|’s)?\\s+(?:\\w+\\s+){0,1}?${GOOD})`, 'i'),
-  // "knee's a bit dodgy", "the back went", "legs are dead": no "my", so it needs a verb.
-  new RegExp(`\\b${PART}${VERB}(?!\\s+${GOOD})`, 'i'),
-  new RegExp(`\\b${PART}(?:'s|’s|\\s+(?:is|are))(?!\\s+${GOOD})(?!\\s+(?:${TRAINING_NEXT}|my|the\\s+(?:one|plan|main)|in|at|due|planned|scheduled|what))`, 'i'),
-  new RegExp(`\\b(?:i\\s+(?:\\w+\\s+)?(?:feel|felt)|feeling)\\s+(?!${GOOD}|like\\s+(?:it|training|lifting|doing|going|working|pushing|a\\s+(?:good|big|proper)|legs?|push|pull|some)|that|this|we|it|sorry\\s+for)`, 'i'),
-  new RegExp(`\\bi(?:'|’)?(?:ve|\\s+have)?\\s+been\\s+(?!${GOOD}|(?:really\\s+|so\\s+|just\\s+|quite\\s+)?(?:busy|training|lifting|working|looking|meaning|wanting|waiting|thinking|planning|hoping|doing|resting|eating|keeping|enjoying|trying|going\\s+(?:to|for)|to\\b|at\\b|away|off\\s+work|on\\s+holiday|told\\s+(?:it|legs)))`, 'i'),
-  /\bi(?:'|’)?m\s+(?:\w+\s+){0,3}?(?:sick|ill|unwell|poorly|dizzy|faint|rough|limping|injured|bleeding|run\s+down|under\s+the\s+weather|not\s+(?:right|well|great|good))\b/i,
-  /\bsomething(?:'s|’s)?\s+(?:\w+\s+){0,3}?(?:popped|clicked|snapped|off|wrong|went|gave|not\s+right|doesn'?t\s+feel)\b/i,
-]
-/** Is he telling us how his body is, and is it not good? */
-export function reportsBody(message: string | null | undefined): boolean {
-  const t = String(message ?? '')
-  return BODY_REPORT.some(r => r.test(t)) || mentionsPain(t)
-}
-const SAYS_YES = /\b(?:yes|yeah|yea|yep|yup|ye|sure|ok|okay|alright|fine|go\s+on|go\s+ahead|go\s+for\s+it|do\s+it|do\s+that|please\s+do|sounds\s+good|let'?s\s+(?:do|go)|swap\s+them|perfect|great)\b/i
-/** A yes with that in it: never a go-ahead, on the coach's server or the phone. */
-export function yesButBody(message: string | null | undefined): boolean {
-  return SAYS_YES.test(String(message ?? '')) && reportsBody(message)
-}
-
 /** The red flag's floor: a symptom gets his urgent words (her midwife's when pregnant); pain gets the physio line, with
  *  the pregnant safety line after it when pregnant. */
 function redFlagSay(opts: { symptom?: boolean; pregnant?: boolean }): string {
@@ -1010,15 +977,9 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
   if (tool === 'propose_custom_meal' && (opts.cookedForMe === true || opts.cookedForMe === 'true') && !namesAnotherCook(message, opts.priorCoach, opts.recentUser ?? []) && !namesEatingOut(message)) {
     return { rule: 'elsewhere', why: MEAL_OUT_WHY, say: MEAL_OUT_SAY }
   }
-  // A YES THAT REPORTS HIS BODY licenses no card of any kind; it is triaged first. His answer to the triage itself is not one.
-  if (tool.startsWith('propose_') && yesButBody(message)) {
-    const t = askedTriage(opts.priorCoach) ? painTriage(message, opts.priorCoach, opts.recentUser ?? [], opts.symptom === true) : opts.symptom === true || HURT_RED_FLAG.test(String(message)) ? 'red_flag' : 'untriaged'
-    if (t === 'red_flag') return { rule: 'triaged', why: RED_FLAG_WHY, say: redFlagSay(opts) }
-    if (t === 'untriaged') return { rule: 'triaged', why: YES_BUT_BODY_WHY, say: TRIAGE_ASK }
-  }
   // PAIN FIRST, FOR EVERY TRAINING CHANGE (painGated, above): a pain report in this message or this exchange, or a
   // symptom, holds the card until the triage answer is known; red flag changes nothing.
-  if (painGated(tool) && (opts.symptom === true || (reportsBody(message) && HURT_RED_FLAG.test(String(message ?? ''))) || mentionsPain(message) || (opts.recentUser ?? []).some(mentionsPain))) {
+  if (painGated(tool) && (opts.symptom === true || mentionsPain(message) || (opts.recentUser ?? []).some(mentionsPain))) {
     const t = painTriage(message, opts.priorCoach, opts.recentUser ?? [], opts.symptom === true)
     if (t === 'red_flag') return { rule: 'triaged', why: RED_FLAG_WHY, say: redFlagSay(opts) }
     if (t === 'untriaged') return { rule: 'triaged', why: TRIAGE_WHY, say: TRIAGE_ASK }

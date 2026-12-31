@@ -1359,8 +1359,7 @@ console.log('\n3. Nothing has crept back up')
   // AND the hold's second review the same day (one answer to what is on a date, walks until his yes, answers re-read at the front): MEASURED 4888.
   // AND its third review the same day (a plan built on another phone, a returning sign, a failed read asked again): MEASURED 4890.
   // MOVED 31 Dec 2026: any session on any day from the screen and the chat (planDayChange, the day menu's swaps, the missed card's "Do it today", Undo): MEASURED 4903.
-  // AND its re-review (a yes that reports his body, read by shape on the phone too): MEASURED 4907.
-  const TOTAL_BUDGET_KB = 4908
+  const TOTAL_BUDGET_KB = 4905
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
