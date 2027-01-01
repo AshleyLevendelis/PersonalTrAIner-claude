@@ -43,6 +43,7 @@ import { swapExerciseInMesocycle, type SwapScope } from '@/lib/mesocycle-edit'
 import { removeExerciseFromSession, moveExerciseInSession, warmUpNowAfterWork, type SessionEditResult } from '@/lib/session-edit'
 import { sayDayIn } from '@/lib/session-ref'
 import { saveScreenSessionEdit } from '@/lib/screen-session-save'
+import { rowNow } from '@/lib/plan-live'
 import { screenEditText } from '@/lib/screen-edit-undo'
 import { describeEditImpact } from '@/lib/session-balance-cost'
 import type { ReasonAnswer } from './EditReasonStep'
@@ -63,7 +64,10 @@ import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
 
 interface ExerciseTabProps {
   plan: WorkoutDay[]
+  /** The plan as stored: what every edit here is made to. */
   mesocycle?: MesocycleWeek[]
+  /** The plan as it is drawn, where that differs (rest from her due date, due-date-rest.ts): looked at, never edited or saved. */
+  shownPlan?: MesocycleWeek[]
   exclusions: string[]
   /** Soft likes/dislikes — reorders the swap list, removes nothing. */
   softExercisePreferences?: { liked: string[]; disliked: string[] }
@@ -129,6 +133,7 @@ interface ExerciseTabProps {
 export function ExerciseTab({
   plan,
   mesocycle,
+  shownPlan = mesocycle,
   exclusions,
   softExercisePreferences,
   profile,
@@ -213,9 +218,9 @@ export function ExerciseTab({
   const [programRemove, setProgramRemove] = useState<{ weekNumber: number; dayName: string; sayDay: string; exIndex: number; exerciseName: string; past: boolean } | null>(null)
   const [programEditError, setProgramEditError] = useState<string | null>(null)
   // Said as the day the program LISTS it under (a session moved there is another weekday's row): sayDayIn.
-  const saveProgramEdit = async (next: SessionEditResult, weekNumber: number, scope: SwapScope, undoText: string, day: { planDayName: string; sayDay: string }, undoNote?: string | null): Promise<string | null> => {
+  const saveProgramEdit = async (edit: (plan: MesocycleWeek[]) => SessionEditResult, weekNumber: number, scope: SwapScope, undoText: string, day: { planDayName: string; sayDay: string }, undoNote?: string | null): Promise<string | null> => {
     if (!profileId || !mesocycle) return 'No plan to edit.'
-    const said = await saveScreenSessionEdit({ profileId, before: mesocycle, next, weekNumber, scope, undoText: sayDayIn(undoText, day) ?? undoText, undoNote: sayDayIn(undoNote ?? null, day), onMesocycleUpdated })
+    const said = await saveScreenSessionEdit({ profileId, before: mesocycle, edit, weekNumber, scope, undoText: sayDayIn(undoText, day) ?? undoText, undoNote: sayDayIn(undoNote ?? null, day), onMesocycleUpdated })
     if (!said) onLogsUpdated?.()
     return sayDayIn(said, day)
   }
@@ -223,16 +228,17 @@ export function ExerciseTab({
     mesocycle?.find(w => w.week_number === weekNumber)?.days.find(d => d.day === dayName)?.exercises[exIndex]?.name ?? 'that exercise'
   const moveProgramExercise = async (t: { weekNumber: number; dayName: string; sayDay: string; exIndex: number; direction: -1 | 1 }) => {
     if (!profile || !mesocycle) return
-    const moved = moveExerciseInSession({ mesocycle, profile, weekNumber: t.weekNumber, dayName: t.dayName, fromIndex: t.exIndex, toIndex: t.exIndex + t.direction, scope: 'today' })
+    const move = (plan: MesocycleWeek[]) => { const at = rowNow(mesocycle, plan, t.weekNumber, t.dayName, t.exIndex); return moveExerciseInSession({ mesocycle: plan, profile, weekNumber: t.weekNumber, dayName: t.dayName, fromIndex: at, toIndex: at + t.direction, scope: 'today' }) }
+    const moved = move(mesocycle)
     // A MOVE THAT LEAVES THE WARM-UP MOVE BEHIND THE WORK SAYS SO, as on today's card (session-edit warmUpNowAfterWork).
     const dayIn = (m: MesocycleWeek[]) => m.find(w => w.week_number === t.weekNumber)?.days.find(d => d.day === t.dayName)?.exercises ?? []
     const late = moved.changed ? warmUpNowAfterWork(dayIn(mesocycle), dayIn(moved.mesocycle)) : null
-    setProgramEditError(await saveProgramEdit(moved, t.weekNumber, 'today', screenEditText('reorder', programExerciseName(t.weekNumber, t.dayName, t.exIndex), t.direction < 0 ? 'earlier' : 'later'), { planDayName: t.dayName, sayDay: t.sayDay }, late))
+    setProgramEditError(await saveProgramEdit(move, t.weekNumber, 'today', screenEditText('reorder', programExerciseName(t.weekNumber, t.dayName, t.exIndex), t.direction < 0 ? 'earlier' : 'later'), { planDayName: t.dayName, sayDay: t.sayDay }, late))
   }
   const dropProgramExercise = async (scope: SwapScope): Promise<string | null> => {
     if (!profile || !mesocycle || !programRemove) return 'No plan to edit.'
     const { weekNumber, dayName, exIndex } = programRemove
-    return saveProgramEdit(removeExerciseFromSession({ mesocycle, profile, weekNumber, dayName, exIndex, scope }), weekNumber, scope, screenEditText('remove', programExerciseName(weekNumber, dayName, exIndex)), { planDayName: dayName, sayDay: programRemove.sayDay })
+    return saveProgramEdit(plan => removeExerciseFromSession({ mesocycle: plan, profile, weekNumber, dayName, exIndex: rowNow(mesocycle, plan, weekNumber, dayName, exIndex), scope }), weekNumber, scope, screenEditText('remove', programExerciseName(weekNumber, dayName, exIndex)), { planDayName: dayName, sayDay: programRemove.sayDay })
   }
   const programRemoveCost = (scope: SwapScope): { cost: string | null; balancing: string | null } => {
     if (!profile || !mesocycle || !programRemove) return { cost: null, balancing: null }
@@ -418,7 +424,7 @@ export function ExerciseTab({
         )}
         <Suspense fallback={null}><ProgramBrowse
           plan={plan}
-          mesocycle={mesocycle}
+          mesocycle={shownPlan}
           profileId={profileId}
           injuries={storedProfile?.injuries ?? profile?.injuries}
           poolProfile={profile}
@@ -538,6 +544,7 @@ export function ExerciseTab({
         readiness={readiness}
         plan={plan}
         mesocycle={mesocycle}
+        shownPlan={shownPlan}
         exclusions={exclusions}
         profile={profile}
         adaptationsKnown={adaptationsKnown}
@@ -611,7 +618,7 @@ export function ExerciseTab({
         open={sessionHistoryOpen}
         onOpenChange={setSessionHistoryOpen}
         profileId={profileId}
-        mesocycle={mesocycle}
+        mesocycle={shownPlan}
         planCreatedAt={planCreatedAt}
       /></Suspense>}
     </>

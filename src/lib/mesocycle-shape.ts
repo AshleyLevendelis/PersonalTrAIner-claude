@@ -21,6 +21,9 @@ export interface MesocycleWeekRow {
 }
 
 export function toRow(profileId: string, week: MesocycleWeek): MesocycleWeekRow {
+  // A DAY ONLY DRAWN AS REST (due-date-rest.ts) IS NEVER THE PLAN: a save that was handed one is refused, whatever road it came by, and the
+  // caller says it did not save. The sessions behind it would be gone for good otherwise.
+  if (week.days?.some(d => d?.drawn_rest)) throw new Error('This week is only drawn as rest from the due date; the stored plan is what gets saved.')
   return {
     profile_id: profileId,
     week_number: week.week_number,

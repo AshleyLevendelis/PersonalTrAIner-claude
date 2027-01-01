@@ -23,8 +23,10 @@ import { forWeek } from './edit-week'
 import { allowedEquipmentFor, fillShortDays, getFlaggedJoints, givesWayOnRebuild, heldBackNow, isEquipmentAllowed, isPlacedWithCompounds, withCompoundPlaced, withLaterCompoundsPlaced } from './exercise-plan'
 import { MAIN_LIFT_VARIATIONS, scheduledBaseOf, variationNote } from './main-lift-variation'
 import { getExerciseEntry, isIndicatedFor, isRehabOnly, dayLiftPatterns, isContraindicatedFor, type ExerciseEntry } from './exercise-db'
+import { muscleShare } from './weekly-volume'
 import { settleWeek, settlePlanTypes } from './settle-week'
 import { oldBelt, oldGuess } from './repriced-lifts'
+import { openingRuledOut } from './warmup'
 import { ensureNearCopies } from './near-copies-loader'
 import { patchBlockFromLiftedKg, type LiftedAnchor } from './beat-target-offer'
 import { priceLaterBlocksFromMax } from './calibration-anchor'
@@ -72,12 +74,35 @@ export function earnedMainKg(his: { suggested_load_kg?: number | null; reps?: st
   return (his.suggested_load_kg * (1 + from / 30)) / (1 + to / 30)
 }
 
-/** The day of his plan this fresh day stands for: the same focus in the same week (a session may move), else the same weekday. */
-function hisDay(original: MesocycleWeek, fresh: WorkoutDay): WorkoutDay | undefined {
-  const sameName = original.days.find(d => d.day === fresh.day)
-  if (sameName && lower(sameName.focus) === lower(fresh.focus)) return sameName
-  return original.days.find(d => d.exercises.length > 0 && lower(d.focus) === lower(fresh.focus)) ?? sameName
+/**
+ * The day of his plan this fresh day stands for: the same focus in the same week (a session may move), else the same weekday.
+ * EACH OF HIS DAYS STANDS FOR ONE NEW DAY (28 Dec 2026): Monday, Wednesday and Friday full body moved to Tuesday and Saturday read
+ * Monday twice, so both days were the same deadlift session and nobody squatted. The next one of its kind comes next; a day is read twice only when none is left.
+ */
+function hisDay(original: MesocycleWeek, fresh: WorkoutDay, week: MesocycleWeek): WorkoutDay | undefined {
+  const same = (d: WorkoutDay | undefined, f: WorkoutDay) => !!d && lower(d.focus) === lower(f.focus)
+  const named = (f: WorkoutDay) => original.days.find(d => d.day === f.day), sameName = named(fresh)
+  if (same(sameName, fresh)) return sameName
+  const kind = original.days.filter(d => d.exercises.length > 0 && same(d, fresh))
+  const asked = week.days.filter(f => f.exercises.length > 0 && same(f, fresh)), stays = new Set(asked.map(named).filter(d => kind.includes(d!) ))
+  const free = kind.filter(d => !stays.has(d))
+  return free[asked.filter(f => !same(named(f), f)).findIndex(f => f.day === fresh.day)] ?? kind[0] ?? sameName
 }
+
+/**
+ * ANOTHER KIND OF SESSION (28 Dec 2026, the paired mark): his day by that weekday was a back day and the new one is full body. Matched
+ * slot by slot on tier, his rows and pulldowns took the squat's, the press's and the lunge's places: a two-day week held 16 to 22
+ * back sets against four of chest, and one day no leg work of its own. The same where the number of days changed: two of three days might both hinge. A full-body day takes his lifts from the whole week, movement for movement.
+ */
+const fullBody = (focus: string) => /^full body/i.test(focus)
+const anotherKind = (his: WorkoutDay, fresh: WorkoutDay, original: MesocycleWeek, week: MesocycleWeek): boolean => {
+  const lifting = (w: MesocycleWeek) => w.days.filter(d => d.exercises.length > 0).length
+  return fullBody(fresh.focus) && (!fullBody(his.focus) || lifting(original) !== lifting(week))
+}
+/** A deadlift's place is not a hip thrust's: it is the week's hamstring work. */
+const hams = (name: string): number => { const x = getExerciseEntry(name); return (x && muscleShare(x).hamstrings) ?? 0 }
+/** The movement a lift may stand for on such a day: a lunge for a squat, never a row for a press. */
+const movementOf = (pattern: string | undefined) => (pattern === 'single_leg' ? 'knee_dominant' : pattern)
 
 /**
  * The same session: the same exercises, total working sets within one, the warm-up within a minute and the length within
@@ -321,12 +346,15 @@ export async function keepHisLifts(
     const profile = opts.profileFor(week.week_number)
     let w = week
     const touched = new Set<string>()
+    // (Two or three full-body days: the fresh week's hamstring work is six sets a week, and of his leg work only a hamstring lift takes its place.)
+    const lifts = week.days.filter(d => d.exercises.length > 0), fewFullBody = lifts.length <= 3 && lifts.every(d => fullBody(d.focus))
     const moved: { day: string; name: string; from: string }[] = []
     for (const day of week.days) {
       if (!regenerated(week.week_number, day.day) || day.exercises.length === 0) continue
-      const his = hisDay(original, day)
+      const his = hisDay(original, day, week)
       if (!his || his.exercises.length === 0) continue
-      const used = new Set<string>()
+      const used = new Set<string>(), other = anotherKind(his, day, original, week)
+      const hisLifts = other ? [his, ...original.days.filter(d => d !== his)].flatMap(d => d.exercises) : his.exercises
       for (let i = 0; i < day.exercises.length; i++) {
         const current = w.days.find(d => d.day === day.day)!
         const slot = current.exercises[i]
@@ -339,7 +367,10 @@ export async function keepHisLifts(
         // His lift for this slot: his main lift for the main slot; otherwise the first of his not yet placed with the
         // same movement, then the same tier. A slot already holding one of his keeps it.
         // HIS SLOT'S ROLE, never a stand-in's own (B6 fourth review, 4): a stand-in still running matches by the slot it holds.
-        const mine = his.exercises.filter(e => !isMovementPrepRow(e) && !e.added_by_person && !rehab(e.name) && !used.has(lower(e.name)) && isMainLiftSlot(roleOf(e)) === main)
+        const mine = hisLifts.filter(e => !isMovementPrepRow(e) && !e.added_by_person && !rehab(e.name) && !used.has(lower(e.name)) && isMainLiftSlot(roleOf(e)) === main
+          && !((other || fewFullBody) && hams(slot.name) === 1 && hams(e.name) < 1 && ['knee_dominant', 'hip_hinge'].includes(movementOf(roleOf(e).movement_pattern) ?? ''))
+          && (!other || (movementOf(roleOf(e).movement_pattern) === movementOf(roleOf(slot).movement_pattern) && roleOf(e).tier === roleOf(slot).tier
+            && !w.days.some(d => d.exercises.some(x => x !== slot && lower(x.name) === lower(e.name))))))
         const already = mine.find(e => lower(e.name) === lower(slot.name))
         // A MOVE OF HIS HE HAS NEVER DONE AND IS NOT READY FOR gives way to the version the fresh plan chose (givesWayOnRebuild), where
         // that version is one he can do. One he swapped in or added himself is his choice and stays.
@@ -386,7 +417,7 @@ export async function keepHisLifts(
         if (!main && twist && alike.length === 0 && !already) { used.add(lower(twist.name)); arrived.push({ week: week.week_number, day: day.day, name: slot.name, replaces: twist.name }); continue }
         const pick = (main ? want : undefined) ?? already
           ?? (main ? mine[0] : spare.find(e => roleOf(e).movement_pattern && roleOf(e).movement_pattern === slot.movement_pattern) ?? spare.find(e => roleOf(e).tier && roleOf(e).tier === slot.tier))
-        if (!pick) { if (!main && !his.exercises.some(e => lower(e.name) === lower(slot.name))) arrived.push({ week: week.week_number, day: day.day, name: slot.name }); continue }
+        if (!pick) { if ((!main || other) && !hisLifts.some(e => lower(e.name) === lower(slot.name))) arrived.push({ week: week.week_number, day: day.day, name: slot.name }); continue }
         used.add(lower(pick.name))
         if (lower(pick.name) === lower(slot.name)) {
           // A stand-in stays one (K3): its provenance comes with it, so his lift returns when the reason ends.
@@ -436,14 +467,14 @@ export async function keepHisLifts(
     // lighter start). Only while every exercise of his day is still his to do.
     w = { ...w, days: w.days.map(d => {
       if (!regenerated(week.week_number, d.day)) return week.days.find(x => x.day === d.day) ?? d
-      const his = hisDay(original, d)
+      const his = hisDay(original, d, week)
       if (!(his && his.day === d.day && sameSession(his, d) && his.exercises.every(e => stillHis(profile, week.week_number, e.name)))) return d
       // ON A ROAD WHOSE CAUSE IS NOT ABOUT LOAD, with no load rule reaching any lift of the day, the same session is HIS
       // DAY as it was (another draw of the set split or the warm-up is not a new version of it: no card that does nothing).
       // (...unless it holds something the plan built today would not give him: an old belt, or a move that gives way, its warm-up too.)
       const inWeek = forWeek(profile, week, opts.planCreatedAt), twin = (e: Exercise) => d.exercises.find(x => lower(x.name) === lower(e.name))
       const outdated = (e: Exercise) => { const x = getExerciseEntry(e.name); return oldBelt(e, twin(e), profile) || (!!x && !twin(e) && !e.swapped_for && !e.added_by_person && givesWayOnRebuild(x, inWeek)) }
-      if (opts.loadCarries && !his.exercises.some(outdated) && his.exercises.every(e => !loadRuleApplies(w, profile, e.name, e.suggested_load_kg))) return { ...his, ...(d.engine_version != null ? { engine_version: d.engine_version } : {}) }
+      if (opts.loadCarries && !his.exercises.some(outdated) && !openingRuledOut(his, inWeek) && his.exercises.every(e => !loadRuleApplies(w, profile, e.name, e.suggested_load_kg))) return { ...his, ...(d.engine_version != null ? { engine_version: d.engine_version } : {}) }
       // His order for the working rows, at the places the fresh day has working rows (its warm-up drill stays first).
       const queue = his.exercises.filter(e => !isMovementPrepRow(e))
       const fresh = d.exercises.filter(e => !isMovementPrepRow(e))

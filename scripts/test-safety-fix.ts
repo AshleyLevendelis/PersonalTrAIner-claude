@@ -93,8 +93,8 @@ async function main() {
   const reset = () => { memory = { landing: null }; live = old; saves = []; shown = 0; paused = false; readFails = false; saveFails = false; mem.clear() }
 
   console.log('\n1. Which versions are safety fixes, and when one is pending')
-  check('versions 6 (the testing week\'s first-session weights) and 9 (26 Dec, four kinds of weight) are safety fixes, 7, 8 and 10 (27 Dec, each muscle\'s week) are offers; every marked version exists',
-    PLAN_ENGINE_VERSION === 10 && SAFETY_FIX_VERSIONS.join() === '6,9' && SAFETY_FIX_VERSIONS.every(v => v >= 1 && v <= PLAN_ENGINE_VERSION && !!SAFETY_FIX_REACH[v]), SAFETY_FIX_VERSIONS)
+  check('versions 6 (the testing week\'s first-session weights) and 9 (26 Dec, four kinds of weight) are safety fixes, 7, 8, 10 (27 Dec, each muscle\'s week) and 11 (28 Dec, the paired mark) are offers; every marked version exists',
+    PLAN_ENGINE_VERSION === 11 && SAFETY_FIX_VERSIONS.join() === '6,9' && SAFETY_FIX_VERSIONS.every(v => v >= 1 && v <= PLAN_ENGINE_VERSION && !!SAFETY_FIX_REACH[v]), SAFETY_FIX_VERSIONS)
   check('a plan ahead below a safety version has it pending; one at today\'s version has none',
     pendingSafetyFix(old, ahead) === 9 && pendingSafetyFix(current, ahead) === null, [pendingSafetyFix(old, ahead), pendingSafetyFix(current, ahead)])
   check('ANOTHER VERSION STAYS AN OFFER: with no safety version above the plan\'s, nothing is pending (the offer is unchanged)',
@@ -130,9 +130,12 @@ async function main() {
   const untrained = ['Tuesday', 'Thursday', 'Friday']
   // Today's engine, on the same answers and seed, prints the same exercises on these days: each slot of his is now exactly
   // the slot today's engine prints (D1 moved only the weight), its build-up and its words included.
+  // (But for a rest that alternated with nobody, which today's engine prints as 60 seconds, and a set weight past the sets his saved plan asks for,
+  // 28 Dec 2026: a weight fix leaves both as they were saved.)
+  const own = <T extends { rest: string; sets: number; superset_label?: string | null; per_set_load?: unknown[] | null }>(e: T): T => ({ ...e, ...(e.rest === 'alternate' && !e.superset_label ? { rest: '60s' } : {}), ...(e.per_set_load ? { per_set_load: e.per_set_load.slice(0, e.sets) } : {}) })
   const slotsMatchEngine = untrained.every(day => {
     const mine = dayOf(after, 1, day)?.exercises ?? [], fresh = dayOf(current, 1, day)?.exercises ?? []
-    return mine.length > 0 && mine.length === fresh.length && mine.every((e, i) => JSON.stringify(e) === JSON.stringify(fresh[i]))
+    return mine.length > 0 && mine.length === fresh.length && mine.every((e, i) => JSON.stringify(own(e)) === JSON.stringify(fresh[i]))
   })
   check('...every untrained testing-week slot is now exactly what today\'s engine prints for him', slotsMatchEngine)
   check('...EVERY EXERCISE, ITS ORDER AND EVERY WARM-UP DRILL STAY: on every day, only the weight fields moved',
@@ -227,10 +230,12 @@ async function main() {
 
   console.log('\n8. The wiring')
   const app = code('src/App.tsx')
-  const effect = app.slice(app.indexOf('const safetyFixDue'), app.indexOf('const safetyFixDue') + 500)
+  const effect = app.slice(app.indexOf('const safetyFixDue'), app.indexOf('const safetyFixDue') + 900)
   check('App applies a pending safety fix itself, only once the server\'s plan is in, once per fix an open',
     /const safetyFixDue = planFromServer && profile\?\.id \? planUpdate\?\.safetyFix \?\? null : null/.test(effect) && /if \(safetyFixDue == null/.test(effect)
-    && /void planUpdate\.applySafetyFix\(\)/.test(effect) && /if \(safetyTried\.current === key\) return/.test(effect), effect.slice(0, 400))
+    && /void noLongerThan\(planUpdate\.applySafetyFix\(\)\)/.test(effect) && /if \(safetyTried\.current === key\) \{ next\(\); return \}\s*safetyTried\.current = key/.test(effect)
+    // (28 Dec 2026: and in its turn in the start-up chain, which it hands on whether or not it had anything to do.)
+    && /if \(!safetyTurn \|\| !profile\?\.id\) return/.test(effect) && /applySafetyFix\(\)\)\.then\(\(\) => \{[^}]*next\(\)/.test(effect), effect.slice(0, 400))
   const line = code('src/components/exercise/PlanUpdateLine.tsx')
   check('the Exercise line says what was applied, with its Undo (the controller\'s lastApplied, never its own copy)',
     /const applied = planUpdate\.lastApplied\(\)/.test(line) && /\{applied && planUpdate\.canUndo\(\) &&/.test(line))
@@ -238,7 +243,7 @@ async function main() {
   const fix = upd.slice(upd.indexOf('async applySafetyFix()'), upd.indexOf('async plan()'))
   check('the fix is a trial of the update\'s own road under its guards, and only the CARRY reaches his plan',
     /await build\(live, context, /.test(fix) && /changeable\(context\)/.test(fix) && /carryPrescription\(weeks, built\.next/.test(fix)
-    && /live\.save\(carried\.weeks\)/.test(fix) && !/live\.save\(built\.next\)/.test(fix) && /safety: v/.test(fix) && /rememberSafetyUndone\(/.test(upd))
+    && /live\.save\(carried\.weeks, true\)/.test(fix) && !/live\.save\(built\.next/.test(fix) && /safety: v/.test(fix) && /rememberSafetyUndone\(/.test(upd))
 
   console.log('\n9. Version 9: four kinds of weight nobody had lifted, in every week ahead')
   {
@@ -397,7 +402,10 @@ async function main() {
     check('A VERSION 9 PLAN: only the offer, whatever its weights', says9.join() === ',true' && got9.saves.length === 0 && got9.said === null, [says9, got9.said])
     mem.clear()
     const tenOld = stamped(eight, 10), says10 = says(now9, tenOld), got10 = await go(man, tenOld, 2)
-    check('A VERSION 10 PLAN: nothing at all', says10.join() === ',false' && got10.saves.length === 0 && got10.said === null, [says10, got10.said])
+    check('A VERSION 10 PLAN: only the offer', says10.join() === ',true' && got10.saves.length === 0 && got10.said === null, [says10, got10.said])
+    mem.clear()
+    const elevenOld = stamped(eight, 11), says11 = says(now9, elevenOld), got11 = await go(man, elevenOld, 2)
+    check('A VERSION 11 PLAN: nothing at all', says11.join() === ',false' && got11.saves.length === 0 && got11.said === null, [says11, got11.said])
   }
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.log(`${failures} failure(s)`); process.exit(1) }

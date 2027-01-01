@@ -1985,6 +1985,10 @@ that has not happened. "I want it to give real coaching and real value."
 
 - **Asked whether the app checked or screened their health, the coach says exactly his approved words, 31 Dec 2026, "Yes, use that wording"** ("When you set up, I asked a few health questions. They tell me if you should see your GP before training. They're not a medical check-up, so if anything has changed or worries you, speak to your GP."), only once those questions are answered (`healthCheckFact`); else it offers Health check on Profile. Never in place of a pain, symptom, GP-hold or pregnancy answer. `test:coach-first-timer-note` §1b. Needs the `chat-gemini` and `onboarding-chat` deploys
 
+### His rulings of 1 Jan 2027, the coach as a person
+- **It speaks like a person and steers to training: his words, "it should speak like a person but steer the conversation to training"** (after it missed wishing him a happy new year): the day itself is a fact the coach says once (`occasions.ts`), their life is answered first, and it never makes up a life of its own. `test:slim-coach`
+- **Somebody in crisis: "Yes add it"**: the app itself says 999 if in danger now and Samaritans on 116 123, no training, in chat and setup, then quiet for 48 hours. HIS wording band: change `CRISIS_LINE` only with his word. `test:crisis-words`, `verify:chat-dislike-redflag` 4
+
 ### His ruling of 20 Dec 2026, sport classes
 - **Heavy on class days: his ruling 20 Dec 2026, "Heavy on class days"** (over keeping his 6 Sep "lighter sessions on class
   days" and over asking each user). It REVERSES the 6 Sep rule for a HARD sport (stated effort 0.7+, or combat more than
@@ -2591,6 +2595,11 @@ that has not happened. "I want it to give real coaching and real value."
   are gone, and with them "Match system" and every light-canvas rule. A saved retired theme opens on its accent's new one.
   The "81 theme x accent pairs" figures in this file are now 45, with no named shortfalls. `test:appearance`,
   `verify:appearance-themes`, `verify:chat-bubbles`
+- **A round shows its heart rate, zones and calories as a walk does: his words 1 Jan 2027** ("we should also see the heart rate zones
+  like we do when I log a cardio session like a walk ... also ... calories burned"): every timer road that logs (card, full screen, End
+  and log, planned rounds and timed sessions, circuits, the watch's Log) gives its window to the WALK's readers and summary
+  (`timed-run.ts`, never a second zone or calorie sum), under the question, never holding the log. Mine: pauses are in no figure; effort
+  stays his tap, not the zone's word. `test:timed-run`, `verify:round-figures`. Needs a phone app rebuild. NOT on a real phone yet
 - **Live while a recorded workout runs: his words "While the exercise is running I should be able to see my heart rate
   and the zone and steps if applicable"**: heart rate with its zone ("♥ 150 · Zone 4", narrowing the strap's "never a
   zone" for this card), steps on foot from the phone's own step counter (Android, the "Physical activity" permission;

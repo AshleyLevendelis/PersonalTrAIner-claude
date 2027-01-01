@@ -73,7 +73,7 @@ console.log('\n1. Swapping an exercise')
   check('a failed save is reported, not only logged',
     /setWriteError\(\s*await swapOnScreen\(/.test(body) && /return SWAP_DID_NOT_SAVE/.test(caught))
   check('...and the screen is put back rather than left showing the swap',
-    /show:\s*setMesocycle/.test(body) && /show\(mesocycle\)/.test(caught))
+    /show: weeks => drawPlan\(profile\.id!, weeks\)/.test(body) && /show\(mesocycle\)/.test(caught))
   check('...and a swap that changed NOTHING says so instead of saving the same week and closing',
     /if \(updated === mesocycle\) return SWAP_CHANGED_NOTHING/.test(swap)
     && swap.indexOf('updated === mesocycle') < swap.indexOf('saveScopedEdit('))

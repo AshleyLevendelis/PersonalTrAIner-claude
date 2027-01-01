@@ -18,6 +18,7 @@ import type { MesocycleWeek, UserProfile } from './types'
 import type { ExerciseEntry } from './exercise-db'
 import { swapExerciseInMesocycle, type SwapScope } from './mesocycle-edit'
 import { saveScopedEdit } from './mesocycle-persistence'
+import { onLatestPlan, rowNow } from './plan-live'
 import { sweepStaleForTarget } from './pending-actions-store'
 import { publishScreenEdit, recordScreenEdit, screenEditText } from './screen-edit-undo'
 
@@ -37,6 +38,10 @@ export async function swapOnScreen(input: {
   planCreatedAt: string | null | undefined
   show: (mesocycle: MesocycleWeek[]) => void
 }): Promise<string | null> {
+  // On the plan as it is, and again when it moved while the new exercise was priced (plan-live.ts).
+  return onLatestPlan(input.profile.id, input.mesocycle, plan => swapOn({ ...input, mesocycle: plan, exIndex: rowNow(input.mesocycle, plan, input.weekNumber, input.dayName, input.exIndex) }))
+}
+async function swapOn(input: Parameters<typeof swapOnScreen>[0]): Promise<string | null> {
   const { profile, mesocycle, weekNumber, dayName, exIndex, newExercise, scope, planCreatedAt, show } = input
   const updated = await swapExerciseInMesocycle({
     mesocycle, profile, currentWeekNumber: weekNumber, dayName, exIndex, newExercise, scope, planCreatedAt,
@@ -51,7 +56,7 @@ export async function swapOnScreen(input: {
     // WITH NO SIGNAL THE SWAP IS KEPT ON THE PHONE AND SENT LATER (10 Nov 2026, a gym with no Wi-Fi): "the machine is
     // taken" is the edit a gym floor asks for most, and it used to be drawn, fail, and be put back. A refusal from
     // the database still throws, and the plan still goes back.
-    await saveScopedEdit(profile.id, updated, weekNumber, scope, { keepOffline: true })
+    await saveScopedEdit(profile.id, updated, weekNumber, scope, { keepOffline: true, from: mesocycle })
     // VISION-ARCHITECTURE.md §2.3 — after a tap, sweep pending proposals on
     // the same target so nobody confirms a card their own tap invalidated.
     // Same key the chat's swap card is filed under: the PLAN ROW and index.

@@ -15,7 +15,10 @@ import { testingWeekFactor, SMALLEST_TESTING_WEEK_FACTOR, LARGEST_TESTING_WEEK_F
 import { getFlaggedJoints } from './exercise-plan'
 import { phaseOfLabel } from './periodization'
 import { repRange } from './set-nudge'
-import { easesWeights, easeWeightKg, easeAddedKg, layoffWeightFrom, liftLayoff, slotLastDate, NO_LAYOFF as NO_LAYOFF_STATUS, type LayoffStatus } from './layoff'
+import { easesWeights, easeWeightKg, easeAddedKg, layoffWeightFrom, layoffStatus, liftLayoff, slotLastDate, NO_LAYOFF as NO_LAYOFF_STATUS, type LayoffStatus } from './layoff'
+import { comeBackRow } from './come-back'
+import { readAsOrdinary, readsAsOrdinary } from './eased-log'
+import type { TrainedBack } from './back-sessions'
 import { layoffLiftNote, staleLiftNote } from './coach-voice'
 import { planDaysForDate } from './plan-week'
 import { addDays as addDaysIso, daysBetween } from './session-move'
@@ -23,7 +26,7 @@ import { lateInPregnancy, isPregnant, healthConditionsKnown, PREGNANCY_HOLD_NOTE
 import { helpHolds, planWeekIsLate } from './late-pregnancy-hold'
 import { prescribedRepsHigh } from './set-plausibility'
 import { getExerciseEntry, getExerciseId, isIndicatedFor, type ExerciseEntry } from './exercise-db'
-import { getLastSessionSets, lastSessionReader } from './set-log-store'
+import { getLastSessionSets, getTrainingRows, lastSessionReader } from './set-log-store'
 import { rampHoldsToday, rampTodayOf, type RampToday } from './ramp-today'
 import { rampSchemeFor } from './warmup'
 import { assistanceToday, type AssistedSession } from './assistance-hold'
@@ -139,11 +142,69 @@ export interface CardWeightsReads {
   recommendation: typeof getDoubleProgressionRecommendation
   /** Session after session off one read, where a rule walks the whole plan (set-log-store.ts). Absent: one read each. */
   sessionReader?: typeof lastSessionReader
+  /** Every working set of the last months (getTrainingRows): which session was the first after weeks away. Null: not read. */
+  trainingRows?: (userId: string) => Promise<ExerciseSetLog[] | null>
+  /** The first sessions back already worked out, for the card of a day gone by (backsInLog): never worked out again from here. */
+  backs?: readonly TrainedBack[]
 }
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const REAL_READS: CardWeightsReads = { lastSessionSets: getLastSessionSets, recommendation: getDoubleProgressionRecommendation, sessionReader: lastSessionReader }
+const REAL_READS: CardWeightsReads = { lastSessionSets: getLastSessionSets, recommendation: getDoubleProgressionRecommendation, sessionReader: lastSessionReader, trainingRows: getTrainingRows }
+
+/** Reads that answer one lift at a time: the same rows, walked back over the plan's lifts. */
+async function rowsLiftByLift(given: CardWeightsReads, userId: string, mesocycle: readonly MesocycleWeek[]): Promise<ExerciseSetLog[]> {
+  const names = [...new Set(mesocycle.flatMap(w => w.days.flatMap(d => d.exercises.map(e => e.name))))]
+  const out = await Promise.all(names.map(async name => {
+    const id = getExerciseId(name), read = given.sessionReader?.(userId, id) ?? ((b: string) => given.lastSessionSets(userId, id, b)), rows: ExerciseSetLog[] = []
+    for (let before = '9999-12-31', n = 0; n < 60; n++) {
+      const sets = await read(before), date = sets?.[0]?.date
+      if (!date || date >= before) break
+      rows.push(...sets)
+      before = date
+    }
+    return rows
+  }))
+  return out.flat()
+}
+/** The card's reads off rows already in hand: a day gone by is asked about without another request. */
+function readsOffRows(rows: readonly ExerciseSetLog[], backs: readonly TrainedBack[]): CardWeightsReads {
+  const byLift = new Map<string, ExerciseSetLog[]>()
+  for (const r of rows) if (!r.circuit && r.exercise_id) byLift.set(r.exercise_id, [...(byLift.get(r.exercise_id) ?? []), r])
+  const reader = (id: string) => async (before: string) => {
+    const mine = (byLift.get(id) ?? []).filter(r => r.date < before), date = mine.reduce((d, r) => (r.date > d ? r.date : d), '')
+    return mine.filter(r => r.date === date)
+  }
+  return {
+    lastSessionSets: (_u, id, before) => reader(id)(before), sessionReader: (_u, id) => reader(id), backs,
+    recommendation: (u, name, date, high, ctx = {}) => getDoubleProgressionRecommendation(u, name, date, high, { ...ctx, readSets: ctx.readSets ?? reader(getExerciseId(name)) }),
+  }
+}
+const backsHeld = new WeakMap<MesocycleWeek[], { rows: readonly ExerciseSetLog[]; profile: unknown; backs: Promise<TrainedBack[]> }>()
+/**
+ * THE FIRST SESSIONS BACK THE LOG SHOWS (back-sessions.ts), for whoever reads it for a weight. Nothing, with no work done, for everyone who
+ * has not been away three weeks since the plan began (nearly everyone). Not read: the marks in the plan are all there is. ONE READ whatever his
+ * history: the rows are read once, and each return is worked out from them, oldest first, on the answers of the ones before it (28 Dec 2026, the
+ * third review: every return had asked the log again for each one before it, 988 requests after three).
+ */
+export async function backsInLog(mesocycle: MesocycleWeek[] | null | undefined, planCreatedAt: string | null | undefined, profile: UserProfile | null | undefined, profileId: string | null | undefined, given: CardWeightsReads): Promise<TrainedBack[]> {
+  if (given.backs) return [...given.backs]
+  if (!mesocycle || mesocycle.length === 0 || !planCreatedAt || !profileId) return []
+  const rows = await (given.trainingRows ? given.trainingRows(profileId) : rowsLiftByLift(given, profileId, mesocycle)).catch(() => null)
+  if (!rows) return []
+  const dates = [...new Set(rows.map(r => r.date))].sort()
+  if (!dates.some((d, i) => i > 0 && d >= planCreatedAt.slice(0, 10) && easesWeights(layoffStatus(dates[i - 1], d)))) return []
+  const held = backsHeld.get(mesocycle)
+  if (held && held.rows === rows && held.profile === profile) return held.backs
+  const backs = import('./back-sessions').then(m => m.trainedBacks(mesocycle, planCreatedAt, profile, rows, (date, week, workout, status, weeks, earlier) => todaysCardRows(
+    { profileId, today: date, liveWeek: week.week_number, workout, liveWeekPlan: week.days, mesocycle: weeks, planCreatedAt, currentWeek: week, profile, layoff: status },
+    { reads: readsOffRows(rows, earlier), known: { layoff: true, adaptations: true }, budgetMs: 15_000 }))).catch(() => [] as TrainedBack[])
+  backsHeld.set(mesocycle, { rows, profile, backs })
+  return backs
+}
 
 export async function todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, layoff }: CardWeightsInput, given: CardWeightsReads = REAL_READS): Promise<CardWeights> {
+  // The first session back after weeks away is read as the session it stood for (eased-log.ts).
+  const plain = readAsOrdinary(mesocycle, planCreatedAt, today, profile, workout && workout.exercises.length > 0 ? await backsInLog(mesocycle, planCreatedAt, profile, profileId, given) : [])
+  if (plain.any) { mesocycle = plain.mesocycle; liveWeekPlan = plain.days(liveWeekPlan); given = readsAsOrdinary(given, plain.log) }
   // EVERY HISTORY READ REPORTS A FAILURE (the lead's review of 158d55b, item 1): the reads below answer from the offline
   // queue alone when the server read fails, which looks exactly like "nothing logged since". A lift any of whose reads
   // failed (its own id, by name or by row) is noted here, and a ramp slot so noted is not known (stands down).
@@ -158,6 +219,8 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
   // WEEK 1 IS READ ONLY WHEN IT IS NOT A TESTING WEEK (4 Dec 2026, F8): a plan that skipped the testing week (he gave
   // his lifts) prices week 1's other lifts from the table, and their first session must open as a search too.
   if (!profileId || !workout || workout.exercises.length === 0) return NONE
+  // The first session back after weeks away is priced for the reps it shows (come-back.ts), never a strength block's.
+  workout = { ...workout, exercises: workout.exercises.map(ex => comeBackRow(ex, layoff, profile?.age)) }
   // THE WHOLE BREAK, for every ramp slot (item 1): a lift's own gap below can only add to it.
   const rampEased: Record<string, boolean> = {}
   for (const ex of workout.exercises) if (ex.calibration_ramp) rampEased[ex.name] = easesWeights(layoff)
@@ -820,7 +883,7 @@ function planSlotReader({ today, liveWeekPlan, mesocycle, planCreatedAt, profile
     const opens = opensAt(week, day, name), todayOpens = own ? undefined : opensAt(todayWeek, todayName, name)
     const mine = own ? undefined : then.days.find(d => d.day === todayName)?.exercises.find(e => e.name === name)
     return {
-      kind: week?.is_deload ? 'deload' : week?.isCalibrationWeek ? 'testing' : 'loading', block: week?.block_number ?? null,
+      ...(slot.eased_back === true && !own ? { eased: true } : {}), kind: week?.is_deload ? 'deload' : week?.isCalibrationWeek ? 'testing' : 'loading', block: week?.block_number ?? null,
       range: repRange(slot.reps), opening: herOpening(opens ? repRange(opens.reps) : null, week, day, name), sets: slot.sets, perSetKg: slot.per_set_load?.map(x => x.load_kg),
       // Another weekday's slot at other reps: that week's own slot for today's weekday says so, or, where today's was added
       // since, the reps this block opened each at.
@@ -1110,7 +1173,7 @@ export function liveRowExercise(
     ramp?: RampToday
   },
 ): { rowEx: Exercise; printedEasedFrom: number | null; progressedLoad: number | undefined } {
-  ex = withRampStoodDown(ex, ramp, profile)
+  ex = comeBackRow(withRampStoodDown(ex, ramp, profile), layoff, profile?.age)
   // The progressed added weight REPLACES the plan's figure on the row, so a
   // trainee who hit their reps last week actually sees +17.5kg rather than
   // the plan's +15kg with a note about it. Substituted here, on a copy,

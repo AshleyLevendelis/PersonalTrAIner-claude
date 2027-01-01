@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2 } from 'lucide-react'
 import type { MesocycleWeek } from '@/lib/types'
 import { RECEIPTS_UNDONE } from '@/lib/coach-voice'
-import { currentScreenEditId, forgetScreenEdit, lastScreenEdit, onMenuUndoRequest, publishScreenEdit, saveWeekFor, takeMenuUndoRequest, undoScreenEdit, useScreenEdit, type ScreenEditRecord } from '@/lib/screen-edit-undo'
+import { currentScreenEditId, forgetScreenEdit, lastScreenEdit, onMenuUndoRequest, publishScreenEdit, saveWeeksFor, takeMenuUndoRequest, undoScreenEdit, useScreenEdit, type ScreenEditRecord } from '@/lib/screen-edit-undo'
 
 /** How long the line stays: long enough to read an exercise name or two, short enough not to sit over the session. */
 const SCREEN_UNDO_LINE_MS = 8000
@@ -75,7 +75,7 @@ export function ScreenEditUndoLine({
     if (!profileId || !mesocycle) { setNote({ text: UNDO_NOT_READY, undo: false }); arm(); return }
     setBusy(true)
     const loggedSince = loggedToday != null && loggedToday > (loggedAtChange.get(target.id) ?? loggedToday)
-    const out = await undoScreenEdit(target, mesocycle, Date.now(), saveWeekFor(profileId), loggedSince)
+    const out = await undoScreenEdit(target, mesocycle, Date.now(), saveWeeksFor(profileId, mesocycle), loggedSince)
     setBusy(false)
     if (out.ok) {
       onMesocycleUpdated?.(out.mesocycle)

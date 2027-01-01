@@ -25,6 +25,7 @@ import { programHash, groceryHash } from '@/lib/app-route'
 // THE FULL-SCREEN ROUND FIELD, fetched only when a round fills the screen (3 Dec 2026: off the first paint).
 // THE SCORE AT A DESIGNED CIRCUIT'S END (circuit scoring, 19 Dec 2026): loaded only when one ends.
 const CircuitScoreSheet = lazyWithReload(() => import('@/components/timers/CircuitScoreSheet').then(m => ({ default: m.CircuitScoreSheet })))
+const LoggedRunFigures = lazyWithReload(() => import('@/components/RunFigures').then(m => ({ default: m.LoggedRunFigures })), { ambient: true })
 const RoundField = lazyWithReload(() => import('@/components/timers/RoundField').then(m => ({ default: m.RoundField })))
 import { RoundCard } from '@/components/timers/RoundCard'
 import { useTimers } from '@/hooks/useTimers'
@@ -36,6 +37,7 @@ import { blockShape, parseConditioningInterval, ROUND_PRESETS, roundLogAt } from
 import { roundsOfLine } from '@/lib/rounds-of'
 import { takeWatchRoundLog, WATCH_TIMER_LOG } from '@/lib/timer-store'
 import { splitActivity } from '@/lib/cardio-lines'
+import { useLoggedRun } from '@/lib/timed-run'
 import type { WorkoutDay, MesocycleWeek, EquipmentAccess, UserProfile } from '@/lib/types'
 import { useTodaysCardRows } from '@/hooks/useTodaysCardRows'
 import type { RoundLogSummary } from '@/lib/timer-engine'
@@ -177,6 +179,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
   // app" — it never wrote anything, and it never said so either.
   const [roundToLog, setRoundToLog] = useState<RoundLogSummary | null>(null)
   const [loggedNote, setLoggedNote] = useState<string | null>(null)
+  const justRun = useLoggedRun()
   // LOG SESSION TAPPED ON THE WATCH (W-B): the same sheet as the phone's own Log session, for the finished round.
   useEffect(() => {
     // A round the watch ended early is logged as what was done (11 Dec 2026), the phone's own End and log.
@@ -342,6 +345,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
       // this beside RoundField, which is fixed and opaque over the whole
       // viewport — so an in-flow sheet opened where nobody could see it.
       overlay
+      run={timers.timedRun}
       prefill={roundToLog
         ? { durationMinutes: roundToLog.durationMinutes, notes: roundToLog.detail }
         : undefined}
@@ -505,6 +509,8 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
           onChanged={() => { week.refresh(); onLogsUpdated?.() }}
         />
       )}
+      {/* THE ROUND'S SUMMARY STAYS under the note and "Did this replace today's?", as a walk's does (1 Jan 2027). */}
+      {loggedNote && justRun && <Suspense fallback={null}><LoggedRunFigures /></Suspense>}
 
       <div className="flex flex-col gap-1">
         {eyebrow && (

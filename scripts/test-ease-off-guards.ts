@@ -20,7 +20,7 @@ import { endAdaptationEarly, checkAndRevertExpiredAdaptations, recordEaseOffOrPu
 import { makeEaseOffReads, restoreClaimsScreen, forShownProfile, isShown } from '../src/lib/rebuild-guards'
 import { saveEaseOffWeeks, markEaseOffStandIns, bringStandInsBack, planAsSavedRead } from '../src/lib/pending-action-executor'
 import { toRow } from '../src/lib/mesocycle-shape'
-import { EASE_OFF_HALF_SAVED, easeOffHalfSaved, STAND_INS_PART_BACK_UNREAD } from '../src/lib/coach-voice'
+import { EASE_OFF_HALF_SAVED, easeOffHalfSaved } from '../src/lib/coach-voice'
 import { substituteForInjury } from '../src/lib/plan-adaptations'
 import { keepHisLifts, bringBackStandIns, profileForWeeks } from '../src/lib/keep-his-lifts'
 import { isConnectionFailure } from '../src/lib/connection-error'
@@ -45,9 +45,9 @@ let saveFails = false
 let insertFails = false
 /** Week numbers whose save is refused (one week of an ease-off that reaches two). */
 const failWeeks = new Set<number>()
-/** Weeks allowed this many more saves, then refused (a week that lands and whose put-back is then refused). */
-const savesLeft = new Map<number, number>()
 const saved: { week: number; first: string | undefined; days?: MesocycleWeek['days'] }[] = []
+/** The weeks of every save asked for, landed or not. */
+const requests: number[][] = []
 /** What a read of the stored plan returns (null: the read fails, as restoreMesocycle reads an empty answer). */
 let storedRows: unknown[] | null = null
 const builder = (table: string) => {
@@ -74,12 +74,12 @@ const builder = (table: string) => {
     select: () => b, update: (v: Record<string, unknown>) => { state.op = 'update'; state.patch = v; return b },
     insert: (v: Record<string, unknown>) => { state.op = 'insert'; state.patch = v; return b },
     single: () => Promise.resolve(result()),
-    upsert: (v: Record<string, unknown>) => {
-      const w = v as { week_number: number; days: MesocycleWeek['days'] }
-      const left = table === 'mesocycle_weeks' ? savesLeft.get(w.week_number) : undefined
-      if (left !== undefined) savesLeft.set(w.week_number, left - 1)
-      const refused = saveFails || (table === 'mesocycle_weeks' && (failWeeks.has(w.week_number) || (left !== undefined && left <= 0)))
-      if (!refused && table === 'mesocycle_weeks') saved.push({ week: w.week_number, first: w.days.find(d => d.exercises.length > 0)?.exercises[0]?.name, days: w.days })
+    // One request, one answer (as Postgres gives it): a refused week refuses every week sent with it.
+    upsert: (v: Record<string, unknown> | Record<string, unknown>[]) => {
+      const weeks = (Array.isArray(v) ? v : [v]) as unknown as { week_number: number; days: MesocycleWeek['days'] }[]
+      const refused = saveFails || (table === 'mesocycle_weeks' && weeks.some(w => failWeeks.has(w.week_number)))
+      if (table === 'mesocycle_weeks') requests.push(weeks.map(w => w.week_number))
+      if (!refused && table === 'mesocycle_weeks') for (const w of weeks) saved.push({ week: w.week_number, first: w.days.find(d => d.exercises.length > 0)?.exercises[0]?.name, days: w.days })
       return Promise.resolve({ error: refused ? { message: 'refused' } : null })
     },
     eq: (k: string, v: unknown) => { state.filters[k] = v; return b }, lt: () => b, order: () => b,
@@ -224,31 +224,23 @@ async function main() {
   const ok = await silently(() => recordEaseOffOrPutBack(input, plan, eased))
   check('a row that saves: recorded, nothing written back', !!ok.row && rows.length === 1 && saved.length === 0, { ok, saved })
 
-  // A WEEK SAVE THAT HALF-LANDS (B6 second review, 1): an ease-off reaching weeks 2 and 3, week 3 refused. Week 2 landed,
-  // so it is saved back as it was; nothing is left eased with no row to end it.
+  // A WEEK SAVE NEVER HALF-LANDS (B6 second review, 1; one request since 28 Dec 2026): an ease-off reaching weeks 2 and 3, week 3
+  // refused. Neither is in storage, so nothing is left eased with no row to end it, and nothing had to be put back.
   const w3 = plan.find(w => w.week_number === 3)!
   const d3 = w3.days.find(d => d.exercises.length > 0)!
   const easedTwo = eased.map(w => w.week_number !== 3 ? w : { ...w, days: w.days.map(d => d.day !== d3.day ? d : { ...d, exercises: d.exercises.map((e, i) => (i === 0 ? { ...e, name: STAND_IN } : e)) }) })
-  saved.length = 0; failWeeks.add(3)
+  saved.length = 0; requests.length = 0; failWeeks.add(3)
   const half = await silently(() => saveEaseOffWeeks(sam.id!, plan, easedTwo, 'test'))
   failWeeks.clear()
-  const lastOf = (n: number) => [...saved].reverse().find(x => x.week === n)
-  check('fixture: week 2 really landed eased first (so the put-back binds)', saved.some(x => x.week === 2 && x.first === STAND_IN), saved)
-  check('one week of two refused: the save fails, and the week that landed is saved back as it was (never left eased)',
-    half === 'refused' && lastOf(2)?.first === d2.exercises[0].name && lastOf(3) === undefined, { half, saved })
+  check('both weeks go in one save', JSON.stringify(requests) === '[[2,3]]', requests)
+  check('one week of two refused: the save fails, and neither week is left eased', half === 'refused' && saved.length === 0, { half, saved })
   saved.length = 0
   const whole = await silently(() => saveEaseOffWeeks(sam.id!, plan, easedTwo, 'test'))
   check('both weeks land: the save holds, nothing written back', whole === 'saved' && saved.length === 2 && saved.every(x => x.first === STAND_IN), saved)
 
-  // D (third review): the week that landed cannot be put back either. Said as that, never as a plain "didn't save".
-  saved.length = 0; failWeeks.add(3); savesLeft.set(2, 1)
-  const stuckSave = await silently(() => saveEaseOffWeeks(sam.id!, plan, easedTwo, 'test'))
-  failWeeks.clear(); savesLeft.clear()
-  check('a week refused AND the put-back of the one that landed refused: reported as stuck (part of it stayed), never as a clean refusal',
-    stuckSave === 'stuck' && saved.length === 1 && saved[0].week === 2 && saved[0].first === STAND_IN, { stuckSave, saved })
   const execSrcD = strip0(readFileSync(new URL('../src/lib/pending-action-executor.ts', import.meta.url), 'utf8'))
-  check('both ease-off executors say a stuck save in its own words (the half-saved sentence), a refused one as "didn\'t save"',
-    (execSrcD.match(/=== 'stuck' \? EASE_OFF_HALF_SAVED : didNotSave\('The adaptation'\)/g) ?? []).length === 2)
+  check('both ease-off executors say a refused save as "didn\'t save" (no half of one can stay)',
+    (execSrcD.match(/= await saveEaseOffWeeks\([^\n]*\n\s*if \(saved\w+ !== 'saved'\) \{\s*return [^\n]*didNotSave\('The adaptation'\)/g) ?? []).length === 2 && !/'stuck'|EASE_OFF_HALF_SAVED/.test(execSrcD))
 
   console.log('\nf. An ease-off\'s swaps are stand-ins, so a rebuild puts his lifts back once it is over (B6 second review, 2)')
   // The case measured: a knee ease-off over a week whose Thursday holds five knee lifts. The ending could not be worked
@@ -327,20 +319,18 @@ async function main() {
   const backRow = onPlan.week.days.find(d => d.day === 'Thursday')?.exercises.find(e => e.name === hisMain?.name)
   check('ended on the plan: his main lift is back as the main lift (tier 1), at his own reps',
     backRow?.tier === 'tier_1_primary' && backRow.reps === hisMain?.reps, { back: backRow && `${backRow.tier} ${backRow.sets}x${backRow.reps}`, his: hisMain && `${hisMain.sets}x${hisMain.reps}` })
-  // C: the recovered card's bring-back saves all or nothing. Two weeks hold the stand-in; week 2's save is refused, so week
-  // 1, which landed, is put back as it was (the stand-in), and nothing reports his lift back.
+  // C: the recovered card's bring-back saves all or nothing. Two weeks hold the stand-in; week 2 is refused, so week 1, sent
+  // with it, does not land either, and nothing reports his lift back.
   const salTwo = salEased.map(w => w.week_number !== 2 ? w : { ...w, days: w.days.map(d => d.day !== 'Thursday' ? d : { ...d, exercises: d.exercises.map((e, i) => (i === mainAt ? { ...salEased[0].days.find(x => x.day === 'Thursday')!.exercises[mainAt] } : e)) }) })
   const salCal = { planCreatedAt: KIM_CREATED, today: '2026-10-04', moves: [] }
   const salCtx = { isProtected: () => false, constraints: NO_ACTIVE_ADAPTATIONS, calendar: salCal, constrainedUntil: null, readFailed: false } as never
   const salWithId = { ...sal, id: 'p-guards' } as UserProfile
-  saved.length = 0; failWeeks.add(2)
+  saved.length = 0; requests.length = 0; failWeeks.add(2)
   const half2 = await silently(() => bringStandInsBack(salWithId, salTwo, salCtx, []))
   failWeeks.clear()
-  check('fixture: week 1 landed with his lift back first (so the put-back binds)', saved.some(x => x.week === 1 && x.days?.find(d => d.day === 'Thursday')?.exercises[mainAt]?.name === hisMain?.name), saved.map(x => x.week))
-  const week1Last = [...saved].reverse().find(x => x.week === 1)
-  check('C. his lifts back, one week refused: nothing reported back, failed said, and the week that landed is put back as it was',
-    half2.failed === true && half2.back === 0 && half2.mesocycle === salTwo && !saved.some(x => x.week === 2)
-    && week1Last?.days?.find(d => d.day === 'Thursday')?.exercises[mainAt]?.name === STAND, { half2: { failed: half2.failed, back: half2.back }, saved: saved.map(x => ({ week: x.week, thu: x.days?.find(d => d.day === 'Thursday')?.exercises[mainAt]?.name })) })
+  check('fixture: both weeks were sent, together', JSON.stringify(requests) === '[[1,2]]', requests)
+  check('C. his lifts back, one week refused: nothing reported back, failed said, and storage holds neither',
+    half2.failed === true && half2.back === 0 && half2.mesocycle === salTwo && saved.length === 0, { half2: { failed: half2.failed, back: half2.back }, saved: saved.length })
   saved.length = 0
   const whole2 = await silently(() => bringStandInsBack(salWithId, salTwo, salCtx, []))
   check('C. ...and when every week saves, his lift is back in both', whole2.failed === false && whole2.back === 2, { failed: whole2.failed, back: whole2.back })
@@ -352,22 +342,9 @@ async function main() {
   const readBadNone = await silently(() => bringStandInsBack(salWithId, salPlan, { ...(salCtx as object), readFailed: true } as never, []))
   check('2. a failed read with stand-ins on the plan: failed, said as a read, nothing written', readBad.failed === true && readBad.why === 'read' && readBad.back === 0 && readBad.mesocycle === salTwo && saved.length === 0, { readBad: { failed: readBad.failed, why: readBad.why }, saved: saved.length })
   check('2. ...and with none on the plan: nothing to say', readBadNone.failed === false && readBadNone.back === 0, { failed: readBadNone.failed, why: readBadNone.why })
-  // FOURTH REVIEW, 3: refused (the landed week put back) and stuck (it could not be) are told apart.
-  saved.length = 0; failWeeks.add(2); savesLeft.set(1, 1)
-  const stuck2 = await silently(() => bringStandInsBack(salWithId, salTwo, salCtx, []))
-  failWeeks.clear(); savesLeft.clear()
-  check('3. one week refused and the landed one cannot be put back: failed, as STUCK (part of it stayed)', stuck2.failed === true && stuck2.why === 'stuck' && stuck2.back === 0, { failed: stuck2.failed, why: stuck2.why })
-  check('3. ...while a refusal whose landed week went back is REFUSED', half2.why === 'refused', half2.why)
-  // FIFTH REVIEW: stuck with the stored plan unreadable (the connection is gone) draws the plan from before and says so
-  // (unread, so the card does not claim "your plan now shows what was saved"); readable, it draws the stored plan.
-  check('5. stuck and the read-back fails: the plan from before, marked unread', stuck2.mesocycle === salTwo && stuck2.unread === true, { unread: stuck2.unread, same: stuck2.mesocycle === salTwo })
-  storedRows = salPlan.map(w => toRow(salWithId.id!, w))
-  saved.length = 0; failWeeks.add(2); savesLeft.set(1, 1)
-  const stuckRead = await silently(() => bringStandInsBack(salWithId, salTwo, salCtx, []))
-  failWeeks.clear(); savesLeft.clear(); storedRows = null
-  check('5. ...and when it reads back: the stored plan, not marked unread', stuckRead.why === 'stuck' && stuckRead.unread !== true && stuckRead.mesocycle !== salTwo && stuckRead.mesocycle.length === salPlan.length, { unread: stuckRead.unread, why: stuckRead.why })
+  check('3. ...a refused save is said as REFUSED, never as a read', half2.why === 'refused', half2.why)
   // The words follow: the unread line never claims the plan on screen is what was saved, the read one does.
-  check('5. the unread half-saved lines drop "your plan now shows what was saved"', !/now shows what was saved/i.test(STAND_INS_PART_BACK_UNREAD) && !/now shows what was saved/i.test(easeOffHalfSaved(false)) && easeOffHalfSaved(true) === EASE_OFF_HALF_SAVED && /now shows what was saved/i.test(EASE_OFF_HALF_SAVED))
+  check('5. the unread half-saved line drops "your plan now shows what was saved"', !/now shows what was saved/i.test(easeOffHalfSaved(false)) && easeOffHalfSaved(true) === EASE_OFF_HALF_SAVED && /now shows what was saved/i.test(EASE_OFF_HALF_SAVED))
   // The read-back flag every half-saved line is chosen by: a failed save whose stored plan cannot be read draws the plan
   // from before, NOT read back; one that reads draws the stored plan, read back.
   const unreadDraw = await silently(() => planAsSavedRead(salWithId.id, { mesocycle: salTwo, preImage: salPlan, receipt: { failed: [1] } }, salPlan))
@@ -381,8 +358,8 @@ async function main() {
   // The screen and the card choose the line by the read-back (sources: the receipt swaps the line when the read failed).
   const rec5 = strip0(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
   const scr5 = strip0(readFileSync('src/lib/screen-adaptations.ts', 'utf8'))
-  check('5. the coach card swaps the half-saved line when the plan was not read back (both ease-off kinds), and the stand-ins line by unread',
-    (rec5.match(/if \(!drawn\.readBack\) result\.receipt = [^\n]*easeOffHalfSaved\(false\)/g) ?? []).length === 2 && /back\.unread \? STAND_INS_PART_BACK_UNREAD : STAND_INS_PART_BACK/.test(rec5))
+  check('5. the coach card swaps the half-saved line when the plan was not read back (both ease-off kinds)',
+    (rec5.match(/if \(!drawn\.readBack\) result\.receipt = [^\n]*easeOffHalfSaved\(false\)/g) ?? []).length === 2)
   check('5. the screen says the half-saved line through the read-back', /saidFailure\(failed, drawn\.readBack\)/.test(scr5) && !/EASE_OFF_HALF_SAVED, mesocycle:/.test(scr5))
 
   // FOURTH REVIEW, 4: a stand-in STILL RUNNING when the plan is rebuilt (Update my plan during the ease-off) matches by the
@@ -491,10 +468,13 @@ async function main() {
     && !probe('if (chainShown()) { a() }\n setX(1)') && probe('if (catchup && chainShown()) {\n setX(1)'))
   const writes = [...restore.matchAll(/setMesocycle\(|setAdaptationMessages\(|setManualMealPicks\(/g)].map(m => m.index!)
   const unguarded = writes.filter(i => !guardedAt(restore, i))
+  // (The three checks after the sweep land through one function, `landCheck`, whose own write is among these and guarded there.)
+  const landed = (restore.match(/[^.\w]landCheck\(/g) ?? []).length - (/const landCheck = \(result/.test(restore) ? 1 : 0)
+  // (10 measured 28 Dec 2026: the sweep and the start-up checks draw nothing themselves now, App draws the plan in hand of the id on screen.)
   check('c. every plan, message and meal-pick write in the restore is behind the on-screen profile check',
-    restoreAt >= 0 && restoreEnd > restoreAt && writes.length >= 12 && unguarded.length === 0
+    restoreAt >= 0 && restoreEnd > restoreAt && writes.length + landed >= 10 && /if \(savedProfile\.id && [^\n]*shownProfileId\.current === savedProfile\.id\) holdPlan\(/.test(appSrc) && unguarded.length === 0
     && /const chainShown = \(\) => shownProfileId\.current === restoredProfile\.id/.test(appSrc),
-    { writes: writes.length, unguarded: unguarded.map(i => restore.slice(i - 80, i + 20)) })
+    { writes: writes.length, landed, unguarded: unguarded.map(i => restore.slice(i - 80, i + 20)) })
   check('c. the restore\'s memory and shopping-list reads land only for the profile still on screen',
     /reloadMemory\(restoredProfile\.id, true\)/.test(restore) && /reloadGrocery\(restoredProfile\.id, true\)/.test(restore)
     && /const reloadMemory = async \(profileId: string, onlyIfShown = false\) => \{[^}]*?await Promise\.all\([\s\S]*?\n\s*if \(onlyIfShown && shownProfileId\.current !== profileId\) return\n/.test(appSrc)
@@ -535,7 +515,7 @@ async function main() {
   // all-or-nothing week save (B6 second review, 1), never a bare Promise.all of week saves.
   const exec = strip(readFileSync(new URL('../src/lib/pending-action-executor.ts', import.meta.url), 'utf8'))
   const execBody = (name: string) => { const at = exec.indexOf(`export async function ${name}(`); return exec.slice(at, exec.indexOf('\nexport ', at + 10)) }
-  check('e. both ease-off executors save their weeks all or nothing (a refused week puts back the ones that landed)',
+  check('e. both ease-off executors save their weeks all or nothing (one request)',
     ['executeInjuryAdaptation', 'executeEquipmentAdaptation'].every(n => { const b = execBody(n); return /saveEaseOffWeeks\(profile\.id/.test(b) && !/saveMesocycleWeek\(/.test(b) }))
   check('e. the exercise row: each start reads the week save\'s receipt first, then records through the put-back road',
     rowStarts.length === 2 && !/createPlanAdaptation\(/.test(rowSrc)
@@ -545,21 +525,23 @@ async function main() {
     const at = chat.indexOf(`row.kind === '${k}'`)
     return chat.slice(at, chat.indexOf('} else if (row.kind', at + 10))
   })
-  check('e. the exercise row says a half-saved ease-off in its own words (the executor\'s stuck receipt passes through)',
+  check('e. the exercise row says a half-saved ease-off in its own words (its row refused and the put-back failed)',
     /const saidFailure = \(failed: readonly \{ error: string \}\[\], readBack: boolean\) => \(failed\.some\(f => f\.error === EASE_OFF_HALF_SAVED\) \? easeOffHalfSaved\(readBack\) : DID_NOT_SAVE\)/.test(rowSrc))
   check('e. the coach: each start records through the put-back road before the plan reaches the screen, and a refused row fails the receipt',
     !/createPlanAdaptation\(/.test(chat) && chatStarts.every(b => {
       const rec = b.indexOf('recordEaseOffOrPutBack('), shown = b.indexOf('onMesocycleUpdated(')
       return rec > 0 && shown > rec && /if \(!recorded\.row\) result\.receipt = \{ landed: \[\], failed: \[\{ op: 'save', error: recorded\.putBack \? didNotSave\('The adaptation'\) : EASE_OFF_HALF_SAVED \}\] \}/.test(b)
     }))
+  check('e. ...and a refused row puts back the plan the ease-off was worked out on, never the one the card was drawn from (1 Jan 2027)',
+    chatStarts.every(b => /recordEaseOffOrPutBack\(\{[\s\S]*?\}, result\.preImage, result\.mesocycle\)/.test(b)))
   // C (third review): the recovered card works on the plan AFTER the ending and the profile after the change.
   const rec = chat.slice(chat.indexOf("row.kind === 'propose_injury_recovered'"), chat.indexOf("} else if (row.kind === 'propose_kit_change')"))
   check('C. the coach\'s recovered card brings his lifts back from the stored plan once an ease-off was ended (never the plan the card was drawn on), with the profile after',
     /const planNow = payload\.alsoEndAdaptationId \? \(await restoreMesocycle\(profile\.id!\)/.test(rec)
-    && /bringStandInsBack\(profileAfter, planNow, await loadPlanEditContext\(profileAfter, planNow,/.test(rec) && !/bringStandInsBack\([^)]*, mesocycle,/.test(rec))
+    && /onLatestPlan\(profile\.id, planNow, async plan => bringStandInsBack\(profileAfter, plan, await loadPlanEditContext\(profileAfter, plan,/.test(rec) && !/bringStandInsBack\([^)]*, mesocycle,/.test(rec))
   check('C. ...and says so when they did not come back (STAND_INS_NOT_BACK)', /else if \(back\.failed\)[\s\S]{0,300}STAND_INS_NOT_BACK/.test(rec))
-  check('3. ...and a stuck one in its own words (STAND_INS_PART_BACK, or _UNREAD when the read-back failed), a refused or unread-plan one as STAND_INS_NOT_BACK (only with a stand-in on the card\'s plan)',
-    /else if \(back\.failed\)[\s\S]{0,400}back\.why === 'stuck' \? \(back\.unread \? STAND_INS_PART_BACK_UNREAD : STAND_INS_PART_BACK\) : STAND_INS_NOT_BACK/.test(rec) && /: \{ mesocycle: null, back: 0, failed: mesocycle\.some\([^\n]*stands_in_for[^\n]*why: 'read'/.test(rec))
+  check('3. ...a refused save or a plan it could not read alike, the last only with a stand-in on the card\'s plan',
+    /: \{ mesocycle: null, back: 0, failed: mesocycle\.some\([^\n]*stands_in_for[^\n]*why: 'read'/.test(rec))
 
   console.log('\nE, F (third review)')
   check('E. a fault in the app\'s own code is never a dropped connection, even quoting "timeout"',
@@ -610,7 +592,7 @@ async function main() {
     handedMeso.length >= 2 && handedProfile.length >= 4 && handedMeso.every(h => h === 'mesocycleUpdatedForShown') && handedProfile.every(h => h === 'profilePatchedForShown'), { handedMeso, handedProfile })
   check('H4. each is bound to the profile drawn this render, judged by who is on screen at the call, and kept per person',
     /const shownId = storedProfile\?\.id \?\? null/.test(appH)
-    && /mesocycleUpdatedForShown = useMemo\(\(\) => forShownProfile\(shownId, \(\) => shownProfileId\.current, [^\n]*setMesocycle\(weeks\)\), \[shownId\]\)/.test(appH)
+    && /mesocycleUpdatedForShown = useMemo\(\(\) => forShownProfile\(shownId, \(\) => shownProfileId\.current, [^\n]*setMesocycle\(planInHand\(shownId, weeks\)\)\), \[shownId\]\)/.test(appH)
     && /profilePatchedForShown = useMemo\(\(\) => forShownProfile\(shownId, \(\) => shownProfileId\.current, [^\n]*profilePatchedNow\.current\(patch\)\), \[shownId\]\)/.test(appH))
   const lateApp = [...appH.matchAll(/\.then\([^\n]*handleProfilePatched\(|saveMealsElsewhere[\s\S]{0,200}?handleProfilePatched\(|runPlanPause\([\s\S]{0,600}?handleProfilePatched\(|patch: patch => handleProfilePatched\(/g)]
   check('H5. App\'s own profile patches said after a save go through patchProfileFor (the person they were saved for)',
@@ -694,7 +676,7 @@ async function main() {
   const toAdj = rsSave >= 0 ? rsp.slice(rsSave, rsp.indexOf('saveCalorieAdjustment(profile.id', rsSave)) : ''
   check('H12c. the restart saves her plan and its fat-loss reset before any "not shown" return; the screen side is guarded',
     rsSave >= 0 && rsp.indexOf('saveCalorieAdjustment(profile.id', rsSave) > rsSave && !/\breturn\b/.test(toAdj)
-    && /if \(!stillShown\(profile\.id\)\) return null\s+setMesocycle\(weeks\)/.test(rsp), toAdj)
+    && /if \(!stillShown\(profile\.id\)\) return null\s+drawPlan\(profile\.id, weeks\)/.test(rsp), toAdj)
   const rar = bodyOf('runAutomaticRebuild')
   const afterRun = rar.slice(rar.indexOf('await rebuildPlanFrom('))
   const firstReturn = afterRun.search(/\breturn\b/)

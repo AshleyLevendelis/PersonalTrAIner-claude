@@ -20,6 +20,12 @@ import { writeOpener, writeMoment, writtenDetail, type MomentAsk } from "../_sha
 import { voicePass } from "./voice-pass.ts";
 import { fatLossSilenced as fatLossSilencedOn, fatLossQuietOn, markFatLossQuiet, FAT_LOSS_SILENT_FLOOR } from "./fat-loss-silence.ts";
 import { usualTimeLine, ownMessagesLine } from "./own-messages-line.ts";
+import { SLIM_RULES } from "./slim-rules.ts";
+import { asTodaysResponse, inItsOwnToolNames, slimTools } from "./slim-tools.ts";
+import { conditioningFact, lineBesideCard, showsWorkingOut, withoutFixedWords, withoutWorkingOut } from "./slim-coach.ts";
+import { dishAllergenCheck, dishFact } from "./dish-allergens.ts";
+import { occasionFact } from "../_shared/occasions.ts";
+import { CRISIS_LINE, CRISIS_NEAR_FACT, CRISIS_RULE, crisisNear, saysCrisis } from "../_shared/crisis.ts";
 import { answerFirst } from "./answer-first.ts";
 import { assumedLine, computeMealMacros, doubtAboutLoggedMeal, type MealIngredientLine } from "../_shared/food-db.ts";
 import { readIngredientText, splitCompoundFoodLine } from "../_shared/ingredient-units.ts";
@@ -54,7 +60,7 @@ import { dailyTargetsLine, mealSlotLines, nutritionTargetsLines, knownFact, know
 import { pregnancyWeekLine, PREGNANCY_SAFETY_LINES, dueDateAskLine } from "./pregnancy-lines.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
 import { textOf } from "../_shared/gemini-parts.ts";
-import { coachRequestBody, usageLine, lastUserTurn, explicitCacheFor, forgetExplicitCache, HISTORY_FULL_TURNS, historyText, factsForTurn } from "./coach-request.ts";
+import { coachRequestBody, usageLine, lastUserTurn, SHORT_FACTS_FOOTER, explicitCacheFor, forgetExplicitCache, HISTORY_FULL_TURNS, historyText, factsForTurn } from "./coach-request.ts";
 import { isMoreDetailAsk, detailAllowed, detailBrief, checkMessage, checkMessageOf, finishDetailButton, replyOf, DETAIL_CANDIDATE } from "./more-detail.ts";
 import { userNamedFood, isAdviceQuestion, isEvaluationQuestion, statedDurationsMinutes, eventTiming, statedDurationsSeconds, statedCount, statedEffort, statedDistancesKm, statedMinutes, circuitBlocksStated } from "../_shared/message-evidence.ts";
 
@@ -2889,6 +2895,7 @@ Then you are their strength and conditioning coach for THAT sport, and the gym s
 - ONE THING AT A TIME, in the voice of section 1: the most useful point for this week first, the rest only if they ask.
 
 === 1c. SCOPE — WHEN TO REDIRECT ===
+${CRISIS_RULE}
 You're genuinely useful on training and nutrition: form cues, why a movement is programmed the way it is, how to handle a bad session, sleep and recovery, hydration, eating out, plateaus. Answer substantively and practically — don't hedge a plain question into uselessness with disclaimers.
 - Ordinary soreness, fatigue, a rough night's sleep, a flat day, low motivation: yours to coach. Never a referral.
 - Pain that isn't ordinary soreness (sharp, joint, one-sided, doesn't ease with warmup, lasting beyond a couple of days), symptoms unrelated to training, medication questions, or anything in disordered-eating territory (restriction framed as virtue, compensatory behavior, extreme fear of specific foods): say plainly that this is outside what you can safely advise on and suggest they see a doctor, physio, or a qualified professional as appropriate. One or two sentences — not a wall of disclaimers, not a refusal to engage at all. YOUR FIRST LINE IS FOR THEM, NOT THE RULE (exam run of 30 Nov 2026: a worsening knee and a day of eating almost nothing were both met with a verdict and a paragraph on what the body needs, the lowest "warm" marks): one short line that shows you're on their side about the specific thing ("a knee that's worse every session needs looking at, and I'm glad you said before squatting on it"), then the professional, then what they CAN do today. Never open on an order or a verdict on what they did, and no paragraph on how the body works. The one exception is something happening NOW (a reaction, chest pain): then your first words are what to do.
@@ -3610,7 +3617,7 @@ async function answerChatRequest(req: Request): Promise<Response> {
       const turns = Array.isArray(body.turns) ? body.turns as { role?: unknown; content?: unknown }[] : [];
       const lines = turns
         .filter(t => (t.role === "user" || t.role === "assistant") && typeof t.content === "string")
-        .map(t => `${t.role === "user" ? "Him" : "Coach"}: ${String(t.content).slice(0, 600)}`)
+        .map(t => `${t.role === "user" ? "Them" : "Coach"}: ${String(t.content).slice(0, 600)}`)
         .slice(-40);
       const previous = typeof body.previous === "string" ? body.previous.slice(0, 1500) : "";
       const prompt = `You keep a short running summary of a coaching chat so the coach remembers it after the messages scroll away.
@@ -3628,6 +3635,9 @@ Write the updated summary: at most 10 short lines, each starting "- ". Keep only
       );
     }
 
+    // SOMEBODY IN CRISIS IS ANSWERED BY THE APP, before any model, tool or check (crisis.ts). The phone says it first; this is for an older one.
+    if (saysCrisis(message)) return new Response(JSON.stringify({ reply: CRISIS_LINE }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
     // "WHY IS X IN MY PLAN?" WITH NO REASON THE APP CAN GIVE (his live report, 4 Dec 2026: an invented story about
     // yesterday's squats for an ankle drill on an upper-body day): the app answers, before the model, that it cannot
     // see why and offers the swap. A reason about HIM goes to the coach as the app's (why-in-plan-answer.ts).
@@ -3638,7 +3648,11 @@ Write the updated summary: at most 10 short lines, each starting "- ". Keep only
     // THE QUESTION EVERY CHECK READS (the lead's safety review of "More detail", 6 Dec 2026): on a "more detail" turn
     // his message is the button's words, so every check keyed on what he said reads the question being expanded.
     const guardMessage = checkMessage(message, previousUserMessage, body?.detail === true);
-    const whyReply = whyInPlanReply(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, previousUserMessage);
+    // THE SHORT COACH, A TRIAL (docs/plans/slim-coach.md): COACH_SHORT is "on" or "low" (brief thinking); anything else, and
+    // unset, is the coach as it was, byte for byte.
+    const shortCoach = Deno.env.get("COACH_SHORT"), slim = shortCoach === "on" || shortCoach === "low";
+    const short: { rules: string; tools: unknown[]; thinking?: "low" } | Record<string, never> = slim ? { rules: SLIM_RULES, tools: slimTools(toolDeclarations), ...(shortCoach === "low" ? { thinking: "low" as const } : {}) } : {};
+    const whyReply = slim ? null : whyInPlanReply(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, previousUserMessage);
     if (whyReply) {
       return new Response(JSON.stringify({ reply: whyReply }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
@@ -3651,7 +3665,7 @@ Write the updated summary: at most 10 short lines, each starting "- ". Keep only
     const sports = Array.isArray(context.concurrent_activities) ? context.concurrent_activities as { name?: unknown; days?: unknown }[] : [];
     const sportNames = sports.map(a => typeof a?.name === 'string' ? a.name : '').filter(Boolean);
     const sportDaysKnown = sports.some(a => Array.isArray(a?.days) && a.days.length > 0);
-    if (typeof context.conditioning_turn === 'string' && context.conditioning_turn.trim() && asksSportConditioning(typeof message === 'string' ? message : '', sportNames, sportDaysKnown) && !SYMPTOM_WORDS.test(String(message))) {
+    if (!slim && typeof context.conditioning_turn === 'string' && context.conditioning_turn.trim() && asksSportConditioning(typeof message === 'string' ? message : '', sportNames, sportDaysKnown) && !SYMPTOM_WORDS.test(String(message))) {
       const fat = fatLossLineFor(String(message));
       return new Response(JSON.stringify({ reply: fat ? `${fat}\n\n${context.conditioning_turn}` : context.conditioning_turn }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
@@ -3731,6 +3745,12 @@ ${context.dietary_preferences && context.dietary_preferences.length > 0 ? `- Die
     // THE FAT-LOSS TREND IS NOT FOR A HEALTH OR EATING-VERY-LITTLE TURN (fat-loss-silence.ts): no reading, no card.
     // ...and for 48 hours after one (fat_loss_quiet, the phone's record of an earlier silenced turn).
     const fatLossSilenced = fatLossSilencedOn(message, cautiousHealth(context)) || fatLossQuietOn({ fat_loss_quiet: context.fat_loss_quiet });
+    // WHAT DAY IT IS, AS A FRIEND WOULD MEAN IT (Ashley, 1 Jan 2027; occasions.ts): once, in the coach's own words, never on a turn about health.
+    const unwell = typeof message === "string" && (SYMPTOM_WORDS.test(message) || mentionsPain(message));
+    const dishLine = slim ? dishFact(typeof message === "string" ? message : "", context.allergies, context.dietary_preferences) : "";
+    const inCrisisLately = crisisNear((Array.isArray(history) ? history : []).filter((h: { role?: string; content?: unknown }) => h?.role === "user" && typeof h?.content === "string").map((h: { content: string }) => h.content));
+    const occasionLine = unwell || inCrisisLately ? "" : occasionFact(typeof context.current_local_date === "string" ? context.current_local_date : null,
+      (Array.isArray(history) ? history : []).filter((h: { role?: string; content?: unknown }) => h?.role !== "user" && typeof h?.content === "string").map((h: { content: string }) => h.content));
     const turnFacts = `USER PROFILE:
 ${userName ? `- Name: ${userName}\n` : ''}${knownFactLines([["Age", context.profile.age, " years"], ["Gender", context.profile.gender], ["Height", context.profile.height_cm, " cm"], ["Weight", context.profile.weight_kg, " kg"], ["Activity Level", context.profile.activity_level], ["Fitness Goal", context.profile.fitness_goal]])}- Equipment Access: ${context.profile.equipment_access_described || context.profile.equipment_access || 'not recorded'}
 - Their kit: ${context.profile.kit_said || 'nothing beyond the choice above'}
@@ -3813,8 +3833,8 @@ ${context.sleep_context}
 ${context.fat_loss_context}
 ` : ""}${context.cardio_log_history ? `CARDIO & CONDITIONING HISTORY (last 14 days: activity, duration, effort):
 ${context.cardio_log_history}
-` : ''}${appDecisionsFor(typeof message === 'string' ? message : '')}${whyInPlanLines(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, { sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], healthConditions: typeof context.health_conditions === 'string' ? context.health_conditions : null, previousUserMessage, goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null })}${whyAnswerRule(message, { goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null, sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], previousUserMessage })}
-${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
+` : ''}${appDecisionsFor(typeof message === 'string' ? message : '')}${whyInPlanLines(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, { sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], healthConditions: typeof context.health_conditions === 'string' ? context.health_conditions : null, previousUserMessage, goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null })}${slim ? "" : whyAnswerRule(message, { goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null, sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], previousUserMessage })}
+${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${slim ? conditioningFact(context.conditioning_turn) : ''}${occasionLine ? `\n${occasionLine}` : ''}${dishLine ? `\n${dishLine}` : ''}${inCrisisLately ? `\n${CRISIS_NEAR_FACT}` : ''}`;
 
     // "MORE DETAIL" (his ruling (B), 6 Dec 2026; more-detail.ts): the button under an advice answer, or a typed "more
     // detail", gets the fuller answer: thinking on, a bigger output cap, no tool, the voice pass at three to six points.
@@ -3860,7 +3880,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     const healthNear = healthInExchange([...(Array.isArray(history) ? history.slice(-6) : []), { role: "user", content: message }]);
     const accepted = detailTurn || healthNear ? null : offerHeAccepts(typeof message === "string" ? message : "", priorCoachReply);
     const done = detailTurn ? null : alreadyDoneFact(typeof message === "string" ? message : "", priorCoachReply);
-    contents.push(lastUserTurn(detailTurn ? `${turnFacts}\n\n${detailBrief(previousUserMessage)}` : done || accepted ? `${turnFacts}\n\n${done ?? yesFact(accepted!)}` : turnFacts, message, photo) as { role: string; parts: Array<{ text: string }> });
+    const ownToolNames = (facts: string): string => slim ? inItsOwnToolNames(facts) : facts;
+    contents.push(lastUserTurn(ownToolNames(detailTurn ? `${turnFacts}\n\n${detailBrief(previousUserMessage)}` : done || accepted ? `${turnFacts}\n\n${done ?? yesFact(accepted!)}` : turnFacts), message, photo, slim ? SHORT_FACTS_FOOTER : undefined) as { role: string; parts: Array<{ text: string }> });
 
     // THE PHONE COULD NOT DO WHAT THE COACH REACHED FOR (hand-back.ts): told as a fact, and the coach answers or calls again.
     const refusedOnPhone = readToolRefused(body?.tool_refused, TOOL_NAMES);
@@ -3879,7 +3900,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     // (T1, 6 Dec 2026: a detail turn asked with mode NONE cached 0 of 83,393 tokens, about $0.127).
     const callGemini = async (turns: unknown[], withTools = true, label = withTools ? "main" : "leg", forbidTools = false) => {
       const callStart = Date.now();
-      const cached = !forbidTools ? await explicitCacheFor({ model: COACH_MODEL, key: geminiKey, rules: COACH_RULES, tools: toolDeclarations }) : null;
+      const cached = !forbidTools ? await explicitCacheFor({ model: COACH_MODEL, key: geminiKey, rules: COACH_RULES, tools: toolDeclarations, ...short }) : null;
       const send = (cachedContent: string | null) => fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${COACH_MODEL}:generateContent?key=${geminiKey}`,
         {
@@ -3887,7 +3908,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
           headers: { "Content-Type": "application/json" },
           // Function-call args are structured output, and thinking eats into the output cap (generate-meals' finding),
           // so thinking stays off on every short call; only the "More detail" answer has it (coach-request.ts).
-          body: JSON.stringify(coachRequestBody({ rules: COACH_RULES, safety: safetyFacts, tools: toolDeclarations, turns, withTools, forbidTools, detail: detailTurn, cachedContent })),
+          body: JSON.stringify(coachRequestBody({ rules: COACH_RULES, safety: safetyFacts, tools: toolDeclarations, turns, withTools, forbidTools, detail: detailTurn, cachedContent, ...short })),
         }
       );
       let r = await send(cached);
@@ -3902,9 +3923,18 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
         await new Promise(done => setTimeout(done, 700));
         r = await send(null);
       }
-      const usage = r.ok ? await r.clone().json().catch(() => null) : null;
-      console.log(`timing model-call ms=${Date.now() - callStart} tools=${withTools} detail=${detailTurn} rules_chars=${COACH_RULES.length} safety_chars=${safetyFacts.length} facts_chars=${turnFacts.length} turns=${turns.length}`);
+      let usage = r.ok ? await r.clone().json().catch(() => null) : null;
+      // The model's private working-out is never a reply: asked again once, then taken out (slim-coach.ts).
+      if (slim && usage && showsWorkingOut(usage)) {
+        console.log("working-out in the reply; asked again");
+        const again = await send(null);
+        const second = again.ok ? await again.json().catch(() => null) : null;
+        usage = withoutWorkingOut(second ?? usage);
+      }
+      console.log(`timing model-call ms=${Date.now() - callStart} tools=${withTools} detail=${detailTurn} rules_chars=${(short.rules ?? COACH_RULES).length} safety_chars=${safetyFacts.length} facts_chars=${turnFacts.length} turns=${turns.length}`);
       if (usage) console.log(usageLine(`chat-${label}`, usage));
+      // A merged tool is today's tool again before anything reads the answer (slim-tools.ts).
+      if (slim && usage) return new Response(JSON.stringify(asTodaysResponse(usage)), { status: r.status, headers: { "Content-Type": "application/json" } });
       return r;
     };
     /** A leg for tool-reply.ts: never throws and never returns a Response. */
@@ -4023,6 +4053,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     ];
 
     // HIS HEALTH, READ BY MEANING, BESIDE THE MAIN CALL (health-check.ts): it matters only if a training card comes back.
+    // THE SHORT COACH NEVER SAYS A FIXED SENTENCE FOR THESE: the false sentence goes, then the question is asked again.
+    if (slim) for (const list of [todayChecks, COACH_FACT_CHECKS]) list.splice(0, list.length, ...withoutFixedWords(list));
     const saidNow = typeof message === "string" ? message : "";
     const healthAsk: Promise<HealthAnswer> | null = !detailTurn && healthWorthAsking(saidNow, priorCoachReply)
       ? askHealth(saidNow, priorCoachReply, context.pregnant === true, COACH_MODEL) : null;
@@ -4095,6 +4127,12 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       const dayFacts = { liftedToday: context.workout_logged_today === true, today: typeof context.current_local_date === "string" ? context.current_local_date : null, date: (args as Record<string, unknown> | undefined)?.date };
       return offerWordsProblem(name, message, { hedged: isHedged(message), gpHold: typeof context.gp_hold === "string" ? context.gp_hold : null, scope: (args as Record<string, unknown> | undefined)?.scope, cookedForMe: (args as Record<string, unknown> | undefined)?.cooked_for_me, ...dayFacts, priorCoach, recentUser, symptom: SYMPTOM_WORDS.test(typeof message === "string" ? message : ""), pregnant: context.pregnant === true });
     };
+    /** What the real tool cannot do without and the short coach left out ("I'm short on time today" is not zero minutes). */
+    const requiredMissing = (name: string, args: unknown): string | null => {
+      const d = (toolDeclarations as Array<{ name: string; parameters?: { required?: string[] } }>).find(t => t.name === name);
+      const miss = (d?.parameters?.required ?? []).find(k => k !== "origin_verbatim_quote" && k !== "reason" && (args as Record<string, unknown> | undefined)?.[k] === undefined);
+      return miss ? miss.replace(/_/g, " ") : null;
+    };
     // Still counted when the answer comes back in words: the tool and the rule, none of his (stage 2.4).
     let handedBack: { tool: string; rule: string } | null = null;
     // ONE MORE GO WITH THE TOOLS ON, TOLD WHAT WAS WRONG (his report, 31 Dec 2026; hand-back.ts): a tool that does not
@@ -4111,6 +4149,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
         if (done) return { tool: call.name, args: call.args, why: "what they said yes to is already applied, so there is nothing left to change; say it is done.", rule: "already-done" };
         const family = wrongFamily(call.name, said, before);
         if (family) return { tool: call.name, args: call.args, why: `${family}.`, rule: "family" };
+        const missing = slim ? requiredMissing(call.name, call.args) : null;
+        if (missing) return { tool: call.name, args: call.args, why: `they have not said the ${missing}; ask for that alone, in one short question`, rule: "missing" };
         const words = wordsProblemOf(call.name, call.args);
         return words && words.rule !== "triaged" && words.rule !== "gp" ? { tool: call.name, args: call.args, why: `${words.why}.`, rule: words.rule } : null;
       };
@@ -4126,7 +4166,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
         const p2 = c2?.content?.parts ?? [];
         const still = problemWith(p2);
         console.log(`hand-back ${wrong ? `tool=${wrong.tool}` : accepted ? "his-yes" : "offer-in-words"} then=${callOf(p2)?.name ?? (textOf(p2) ? "words" : "nothing")}${still ? " still-wrong" : ""}`);
-        if (p2.length > 0 && !still) { candidate = c2; parts = p2; }
+        // The short coach keeps its own answer when the second go only brings other words: the go was for a call.
+        if (p2.length > 0 && !still && (!slim || wrong || callOf(p2))) { candidate = c2; parts = p2; }
         else if (wrong) parts = [{ text: textOf(parts) }].filter(p => p.text) as typeof parts;
       }
     }
@@ -4188,7 +4229,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
           outcome: { name, args, response: { status: "not_offered", note: `${wordsProblem.why}; nothing was proposed or recorded` } },
           nudge: `(System: nothing was offered or changed, because ${wordsProblem.why}. Reply to what they actually said as their coach texting: two or three short lines that are useful to them now. Never say their plan, schedule or day changed. You may ask once, plainly, whether they want the lasting change. Plain text only on this attempt; tool calls are unavailable.)`,
           floor: wordsProblem.say,
-          preferFirstLegText: true,
+          // The short coach's line was written for the card that is not coming, so it is never the answer to a refusal (1 Jan 2027).
+          preferFirstLegText: !slim,
           checks: [...todayChecks, {
             test: (t: string) => detectPlanClaim(t) ? "it says the plan changed" : null,
             nudge: () => "(System: your reply said their plan or day changed, and nothing changed. Reply again without saying anything was changed.)",
@@ -4216,7 +4258,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
           outcome: { name, args, response: { status: "not_offered", note: doseRoute === "triage" ? "they mentioned pain, so the pain is asked about before any weight changes; nothing was proposed or recorded" : "they gave no weight, sets or reps, so there is nothing to set yet; nothing was proposed or recorded" } },
           nudge,
           floor,
-          preferFirstLegText: true,
+          preferFirstLegText: !slim,
           checks: [...todayChecks, {
             test: (t: string) => detectPlanClaim(t) ? "it says the plan changed" : null,
             nudge: () => "(System: your reply said their plan or day changed, and nothing changed. Reply again without saying anything was changed.)",
@@ -6640,6 +6682,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
         });
         return new Response(JSON.stringify({ reply: spoken.reply, offerRefused: { tool, rule: "health" } }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
+      if (slim) { const withLine = await lineBesideCard(toolResponse, textOf(parts)); if (withLine !== toolResponse) return withLine; }
       return await answerFirst(toolResponse, { message, contents, firstParts: parts, name: functionCallPart.functionCall.name, args: functionCallPart.functionCall.args, callLeg, log: console.log });
     }
 
@@ -6686,6 +6729,10 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     // 30 Nov 2026 sent the generic "I got ahead of myself" line instead). Checked first, never on a turn where she
     // describes a symptom, and its sentence replaces any refusal's last resort on that turn (pregnancyLastResort).
     const pregnancyEating = pregnancyEatingCheck(context.pregnant, guardMessage);
+    // A dish they named that usually holds what they are allergic to (dish-allergens.ts): with the day's checks, on this plain reply only.
+    // Her eating question keeps its last resort: an empty one would lose the midwife (pregnancyLastResort).
+    const ownWordsOnly = pregnancyEating ? false : slim;
+    if (slim) todayChecks.push(dishAllergenCheck(typeof message === "string" ? message : "", context.allergies, context.dietary_preferences));
     const plain = pregnancyLastResort(await resolvePlainReply({
       contents,
       firstParts: parts,
@@ -6699,6 +6746,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       // drop the set volume across your workouts": nothing on screen to tap). Sent back once to be said as an offer.
       checks: [...(pregnancyEating ? [pregnancyEating] : []), ...todayChecks, PLAN_PROMISE_CHECK, ...COACH_FACT_CHECKS],
       log: console.error,
+      ...(ownWordsOnly ? { refusedFloor: "" } : {}),
     }), pregnancyEating, PLAIN_FLOOR);
     console.log(`plain-reply source=${plain.source} legs=${plain.legs}`);
 
@@ -6707,6 +6755,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     // the edit is checked against the draft (voice-pass.ts). A floor is the
     // app's own sentence and is never edited.
     let finalReply = plain.reply;
+    // THE SHORT COACH'S WORDS ARE NOT EDITED BY A SECOND CALL: on the live coach 36 of 42 answers were rewritten by it.
+    if (slim && !detailTurn) return new Response(JSON.stringify({ reply: plain.reply, ...(handedBack ? { offerRefused: handedBack } : {}), ...(plain.source !== "floor" && plain.reply.length >= 220 ? { [DETAIL_CANDIDATE]: true } : {}) }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     if (plain.source !== "floor") {
       const voiced = await voicePass(
         plain.reply,

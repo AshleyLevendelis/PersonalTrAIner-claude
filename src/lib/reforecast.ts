@@ -29,7 +29,7 @@
 
 import type { MesocycleWeek, UserProfile, ExerciseSetLog, Exercise } from './types'
 import type { ExerciseHistorySession } from './exercise-history'
-import { getExerciseEntry } from './exercise-db'
+import { getExerciseEntry, getExerciseId } from './exercise-db'
 import { isExternallyLoaded, categorize, capToPlateKg, loadingMode, statedClimbKg, getLoadIncrementKg, loadUnitWords, impliedMaxKg, weightForMaxKg, printedClimbCapKg, printedWeeklyStepKg, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { carriedForRepRange, patchBlockFromLiftedKg, writeForecastKg, type ForecastSource } from './beat-target-offer'
 import { carriedBlockMaxKg, loadSetByAnotherRoad } from './exercise-plan'
@@ -40,7 +40,8 @@ import { isPregnant, lateInPregnancy, hasHealthCondition, healthConditionsKnown 
 import { readTestedSets, type TestedSets } from './calibration-ramp'
 import { sessionRaiseCeilingKg } from './outgrown'
 import { getDoubleProgressionRecommendation, progressionShape, readSessionOn, resumeAfterDeloadFor } from './progression-engine'
-import { beforeDeloadOf, cardCtxReader } from './todays-card-weights'
+import { backsInLog, beforeDeloadOf, cardCtxReader, type CardWeightsReads } from './todays-card-weights'
+import { readAsOrdinary } from './eased-log'
 import { addDays } from './session-move'
 import { layoffStatus } from './layoff'
 import { holdLatePregnancyWeeks } from './late-pregnancy-hold'
@@ -83,11 +84,23 @@ function setsOfSession(s: ExerciseHistorySession): ExerciseSetLog[] {
  * HIS SESSIONS IN THE STORE'S SHAPE, newest first, for the card's own function (WorkingSetContext.readSets): the last
  * session before a date, a day's sets together, as set-log-store.ts hands them to the card.
  */
-function readerOf(sessions: readonly ExerciseHistorySession[]): (before: string) => Promise<ExerciseSetLog[]> {
+function readerOf(sessions: readonly ExerciseHistorySession[], read: (sets: ExerciseSetLog[]) => ExerciseSetLog[]): (before: string) => Promise<ExerciseSetLog[]> {
   const byDate = new Map<string, ExerciseSetLog[]>()
-  for (const s of sessions) byDate.set(s.date, [...(byDate.get(s.date) ?? []), ...setsOfSession(s)])
+  for (const s of sessions) byDate.set(s.date, [...(byDate.get(s.date) ?? []), ...read(setsOfSession(s))])
   const dates = [...byDate.keys()].sort().reverse()
   return async before => { const d = dates.find(x => x < before); return d ? [...byDate.get(d)!].sort((a, b) => a.set_number - b.set_number) : [] }
+}
+
+/** The histories in hand as the card's reads, so a first session back is worked out here as the card worked it out (back-sessions.ts). */
+function readsOf(mesocycle: readonly MesocycleWeek[], historyFor: (name: string) => readonly ExerciseHistorySession[], rows?: readonly ExerciseSetLog[] | null): CardWeightsReads {
+  const names = new Map(mesocycle.flatMap(w => w.days.flatMap(d => d.exercises.map(e => [getExerciseId(e.name), e.name] as const))))
+  const named = (id: string) => (sets: ExerciseSetLog[]) => sets.map(s => ({ ...s, exercise_id: id, exercise_name: names.get(id)! }))
+  const reader = (id: string) => (names.has(id) ? readerOf(historyFor(names.get(id)!), named(id)) : async () => [])
+  const every = rows ? [...rows] : [...names].flatMap(([id, name]) => historyFor(name).flatMap(s => named(id)(setsOfSession(s))))
+  return {
+    lastSessionSets: async (_u, id, before) => reader(id)(before), sessionReader: (_u, id) => reader(id), trainingRows: async () => every,
+    recommendation: (u, name, date, high, ctx = {}) => getDoubleProgressionRecommendation(u, name, date, high, { ...ctx, readSets: ctx.readSets ?? reader(getExerciseId(name)) }),
+  }
 }
 
 /** Is he back from a break: his last session of the lift of ANY kind before today (a deload week's included: training
@@ -158,9 +171,14 @@ export async function planReforecast(params: {
   skip?: (name: string) => boolean
   /** Local dates a red flag was raised on: a session on one of them was ended by it and changes nothing in the plan. */
   redFlagDates?: readonly string[]
+  /** Every working set of the last months (set-log-store.ts getTrainingRows). Absent or not read: the histories' own dates. */
+  trainingRows?: readonly ExerciseSetLog[] | null
 }): Promise<ReforecastPlan> {
-  const { mesocycle, profile, planCreatedAt, liveWeek, today, historyFor } = params
-  const none: ReforecastPlan = { next: mesocycle, moves: [], changedWeeks: [], sources: [] }
+  const { profile, planCreatedAt, liveWeek, today, historyFor } = params
+  // READ with the first session back after weeks away as the one it stood for (eased-log.ts); WRITTEN on the plan as it is (`next`).
+  const found = await backsInLog(params.mesocycle, planCreatedAt, profile, profile.id ?? 'p', readsOf(params.mesocycle, historyFor, params.trainingRows))
+  const plain = readAsOrdinary(params.mesocycle, planCreatedAt, addDays(params.throughDate ?? today, 1), profile, found), mesocycle = plain.mesocycle
+  const none: ReforecastPlan = { next: params.mesocycle, moves: [], changedWeeks: [], sources: [] }
   // The weights hold from 28 weeks pregnant, and pregnant with the date not known is read as that (fails safe). A HEALTH
   // LIST NOT READ is not known (pregnancy lives there): nothing moves until it is (item 4).
   if (!healthConditionsKnown(profile) || lateInPregnancy(profile, today) || (isPregnant(profile) && !profile.due_date)) return none
@@ -175,7 +193,7 @@ export async function planReforecast(params: {
   if (names.size === 0) return none
 
   const lifter = lifterContextOf(profile)
-  let next = mesocycle
+  let next = params.mesocycle
   /** The sessions each lift's weeks were worked out from this time: an Undo is remembered against every one of them. */
   const sourceOf = new Map<string, Set<string>>()
   const from_ = (name: string, session: string) => sourceOf.set(name, (sourceOf.get(name) ?? new Set()).add(session))
@@ -249,7 +267,8 @@ export async function planReforecast(params: {
     const nextRow = nextWeek && slotIn(nextWeek.week_number, name)
     if (!nextWeek || !nextRow) continue
     const cardCtx = cardCtxReader({ today: dateOfDay(planCreatedAt, nextWeek.week_number, nextRow.day), liveWeekPlan: nextWeek.days, mesocycle, planCreatedAt, profile })(nextRow.e)
-    const readSets = readerOf(before)
+    const asRead = (sets: ExerciseSetLog[]) => plain.log(getExerciseId(name), sets)
+    const readSets = readerOf(before, asRead)
     const said = await getDoubleProgressionRecommendation('', name, addDays(through, 1), rangeOf(nextRow.e.reps)?.[1] ?? 0, { ...cardCtx, readSets })
     if (!said?.lastDate) continue
     const latest = [...all].filter(s => s.date === said.lastDate).sort((a, b) => b.sets.length - a.sets.length)[0]
@@ -397,10 +416,11 @@ export async function planReforecast(params: {
     const liftedIn = (w: MesocycleWeek) => {
       const r = getWeekDateRange(planCreatedAt, w.week_number)
       const mine = read.filter(s => s.date >= r.start && s.date < r.end && (s.date === latest.date || on(w.week_number, weekdayOf(s.date)) && rowOnDay(mesocycle, planCreatedAt, s.date, name) != null))
-      return mine.reduce((m, s) => Math.max(m, readSessionOn(setsOfSession(s).filter(x => !x.is_bodyweight && Number(x.weight_kg) > 0), cardCtx).kg), 0)
+      return mine.reduce((m, s) => Math.max(m, readSessionOn(asRead(setsOfSession(s)).filter(x => !x.is_bodyweight && Number(x.weight_kg) > 0), cardCtx).kg), 0)
     }
     const weeksNow = ordered.filter(w => w.block_number === block && isLoading(w)).flatMap(w => {
-      const e = slotIn(w.week_number, name)?.e
+      const at = slotIn(w.week_number, name)
+      const e = at && plain.any ? mesocycle.find(x => x.week_number === w.week_number)?.days.find(d => d.day === at.day)?.exercises.find(x => x.name === name) ?? at.e : at?.e
       const lifted = w.week_number <= liveWeek ? liftedIn(w) : 0
       // A loading week gone by with nothing logged on the lift is not evidence, printed or not.
       const kg = lifted > 0 ? lifted : w.week_number < liveWeek ? 0 : e?.suggested_load_kg ?? 0
@@ -433,14 +453,14 @@ export async function planReforecast(params: {
   const moves: ReforecastMove[] = []
   const changed = new Set<number>()
   for (const w of next) {
-    const was = mesocycle.find(o => o.week_number === w.week_number)
+    const was = params.mesocycle.find(o => o.week_number === w.week_number)
     if (was && was !== w && JSON.stringify(was) !== JSON.stringify(w)) changed.add(w.week_number)
   }
   const movedSomewhere = new Set<string>()
   // The first LOADING week a lift moved in; a lift whose deload alone moved is said by its deload.
   const say = (deloads: boolean) => {
   for (const w of [...next].filter(x => changed.has(x.week_number)).sort((a, b) => a.week_number - b.week_number)) {
-    const was = mesocycle.find(o => o.week_number === w.week_number)!
+    const was = params.mesocycle.find(o => o.week_number === w.week_number)!
     w.days.forEach(d => d.exercises.forEach((e, i) => {
       const before = was.days.find(x => x.day === d.day)?.exercises[i]
       if (!before || before.name !== e.name || e.suggested_load_kg == null || before.suggested_load_kg == null || e.suggested_load_kg === before.suggested_load_kg) return
@@ -515,20 +535,6 @@ export interface FailedReforecast { failed: true; text: string }
 export const isFailedReforecast = (r: AppliedReforecast | FailedReforecast | null): r is FailedReforecast => !!r && 'failed' in r
 
 /**
- * SAVE ALL OR NOTHING (item 7). Every week is saved; when any save fails the ones that landed are put back, so the plan
- * is as it was. `ok` false with `stuck` naming any week that could not be put back either (the caller says so).
- */
-export async function saveAllOrNothing(profileId: string, weeks: readonly MesocycleWeek[], previous: readonly MesocycleWeek[],
-  saveMesocycleWeek?: (profileId: string, week: MesocycleWeek) => Promise<void>): Promise<{ ok: true } | { ok: false; stuck: number[] }> {
-  saveMesocycleWeek ??= (await import('./mesocycle-persistence')).saveMesocycleWeek
-  const results = await Promise.allSettled(weeks.map(w => saveMesocycleWeek(profileId, w)))
-  if (results.every(r => r.status === 'fulfilled')) return { ok: true }
-  const landed = weeks.filter((_, i) => results[i].status === 'fulfilled').map(w => w.week_number)
-  const back = await Promise.allSettled(landed.map(n => saveMesocycleWeek(profileId, previous.find(p => p.week_number === n)!)))
-  return { ok: false, stuck: landed.filter((_, i) => back[i].status === 'rejected') }
-}
-
-/**
  * THE WEEKS AHEAD AS THE SWEEP BELOW WILL WRITE THEM, nothing saved. One reader for the sweep and for the coach's note after
  * a session (coach-app.ts): "87.5kg next time" was said a moment before the sweep made the next card 90.
  */
@@ -559,13 +565,13 @@ export async function forecastFrom(params: {
       if (ex.calibration_ramp === 'block' && await blockRampTakesOffersPlace(reads, profile, ex, day.day, rampDays, today)) owned.add(ex.name)
     }
   }
-  return planReforecast({ mesocycle, profile, planCreatedAt, liveWeek, today, throughDate, historyFor: n => histories.get(n) ?? [], skip: n => owned.has(n), redFlagDates })
+  return planReforecast({ mesocycle, profile, planCreatedAt, liveWeek, today, throughDate, historyFor: n => histories.get(n) ?? [], skip: n => owned.has(n), redFlagDates, trainingRows: await (await import('./set-log-store')).getTrainingRows(profileId) })
 }
 
 /**
  * THE SWEEP (App, after a log lands, the day turns or the plan is read): reads each lift's log (strictly: a failed read
- * writes nothing), plans the re-forecast, saves the weeks it wrote ALL OR NOTHING, and hands back the line. Nothing when
- * nothing moved, or when the plan moved under it while reading. A save that fails is said (FailedReforecast).
+ * writes nothing), plans the re-forecast, saves the weeks it wrote in one request, and hands back the line. Nothing when
+ * nothing moved; worked out again when he changed the plan while it was reading (plan-live.ts). A save that fails is said.
  */
 export async function applyReforecast(params: {
   profileId: string
@@ -595,17 +601,18 @@ export async function applyReforecast(params: {
   const liveWeek = getActiveMesocycleWeek(planCreatedAt, now, mesocycle.length)
   const { getExerciseHistory } = await import('./exercise-history')
   const { getExerciseId } = await import('./exercise-db')
-  const plan = await forecastFrom({ profileId, profile, mesocycle, planCreatedAt, today, throughDate, now, redFlagDates,
+  const { writeForApp } = await import('./plan-live')
+  await import('./mesocycle-persistence')
+  const r = await writeForApp(profileId, mesocycle, { profile }, async (from, who) => {
+  const plan = await forecastFrom({ profileId, profile: who.pool, mesocycle: from, planCreatedAt, today, throughDate, now, redFlagDates,
     historyOf: name => getExerciseHistory(profileId, getExerciseId(name), 60, { strict: true, localDates: true, progression: true }) })
   const line = reforecastLine(plan.moves)
   if (!line || plan.changedWeeks.length === 0) return null
-  // The plan as read is the plan written over: an edit landed while the log was read is never overwritten.
-  if (current() !== mesocycle) return null
-  const after = plan.next.filter(w => plan.changedWeeks.includes(w.week_number))
-  const before = mesocycle.filter(w => plan.changedWeeks.includes(w.week_number))
-  const saved = await saveAllOrNothing(profileId, after, before)
-  if (!saved.ok) return { failed: true, text: saved.stuck.length > 0 ? reforecastPartLine(saved.stuck) : REFORECAST_NOT_SAVED_LINE }
-  return { line, next: plan.next, before, after, liveWeek, sources: plan.sources, signature: plan.sources.join('|') }
+  return { next: plan.next, value: { line, before: from.filter(w => plan.changedWeeks.includes(w.week_number)), changed: plan.changedWeeks, sources: plan.sources } }
+  })
+  if (!r.landed) return r.error ? { failed: true, text: REFORECAST_NOT_SAVED_LINE } : null
+  const { line, before, changed, sources } = r.value
+  return { line, next: r.plan, before, after: r.plan.filter(w => changed.includes(w.week_number)), liveWeek, sources, signature: sources.join('|') }
 }
 
 /**
@@ -622,45 +629,6 @@ async function finishedToday(profileId: string, today: string): Promise<boolean>
   const { data, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', profileId).eq('date', today)
   if (error) throw error
   return ((data ?? []) as { is_completed?: boolean | null }[]).some(s => s.is_completed === true)
-}
-
-/**
- * THE SCREEN MOVED WHILE THE SWEEP SAVED (item 7: never saved and unsaid). Each week it wrote that the screen still holds
- * as it was read is taken; a week the screen changed meanwhile keeps the screen's version, which is saved back over the
- * forecast so the plan on the phone and the plan stored agree. Returns the plan to draw, the re-forecast that still
- * stands (its line and Undo cover only the weeks taken; null when none), and the weeks to save back.
- */
-export function adoptOnto(current: MesocycleWeek[], applied: AppliedReforecast): { next: MesocycleWeek[]; applied: AppliedReforecast | null; resave: MesocycleWeek[] } {
-  const taken = applied.after.filter(a => current.find(w => w.week_number === a.week_number) === applied.before.find(b => b.week_number === a.week_number))
-  const resave = applied.after.filter(a => !taken.includes(a)).map(a => current.find(w => w.week_number === a.week_number)).filter((w): w is MesocycleWeek => !!w)
-  const byNumber = new Map(taken.map(w => [w.week_number, w]))
-  const next = current.map(w => byNumber.get(w.week_number) ?? w)
-  if (taken.length === 0) return { next: current, applied: null, resave }
-  const numbers = new Set(taken.map(w => w.week_number))
-  return { next, resave, applied: { ...applied, next, after: taken, before: applied.before.filter(b => numbers.has(b.week_number)) } }
-}
-
-/**
- * WHAT THE SWEEP LEAVES ON SCREEN once its save landed (item 7, the lead's re-review): the weeks the screen still holds as
- * read take the forecast; a week the screen changed meanwhile keeps the screen's version, saved back ALL OR NOTHING
- * (saveAllOrNothing, put back to the forecast as stored if any save fails). A save-back that fails is SAID, and the line
- * that says it is never overwritten by the success line: `said` carries it (the Undo goes with it, since the phone and the
- * stored plan no longer agree). `next` null: nothing to draw.
- */
-export async function settleAdopted(profileId: string, applied: AppliedReforecast, current: MesocycleWeek[], unchanged: boolean,
-  saveMesocycleWeek?: (profileId: string, week: MesocycleWeek) => Promise<void>): Promise<{ next: MesocycleWeek[] | null; applied: AppliedReforecast | null; said: string | null }> {
-  const adopted = unchanged ? { next: applied.next, applied, resave: [] as MesocycleWeek[] } : adoptOnto(current, applied)
-  let said: string | null = null
-  if (adopted.resave.length > 0) {
-    const stored = applied.after.filter(a => adopted.resave.some(w => w.week_number === a.week_number))
-    const saved = await saveAllOrNothing(profileId, adopted.resave, stored, saveMesocycleWeek)
-      .catch(() => ({ ok: false as const, stuck: [] as number[] }))
-    if (!saved.ok) {
-      console.error('[reforecast] saving the screen\'s weeks back failed')
-      said = reforecastPartLine(adopted.resave.map(w => w.week_number))
-    }
-  }
-  return { next: adopted.applied ? adopted.next : null, applied: adopted.applied, said }
 }
 
 /** Every row of each undone lift after `liveWeek` marked with the session it was read from (item 6). */
@@ -686,9 +654,9 @@ export async function undoReforecast(profileId: string, applied: AppliedReforeca
   const back = new Map(applied.before.map(w => [w.week_number, w]))
   const restored = current.map(w => back.get(w.week_number) ?? w)
   const next = markUndone(restored, applied.sources, applied.liveWeek)
-  const toSave = next.filter((w, i) => w !== current[i])
-  const saved = await saveAllOrNothing(profileId, toSave, current)
-  if (!saved.ok) return { ok: false, text: saved.stuck.length > 0 ? reforecastPartLine(saved.stuck) : "That didn't save. Try Undo again." }
+  const { savePlan } = await import('./plan-live')
+  await import('./mesocycle-persistence')
+  try { await savePlan(profileId, current, next) } catch { return { ok: false, text: "That didn't save. Try Undo again." } }
   return { ok: true, next, text: REFORECAST_UNDONE_LINE }
 }
 
@@ -704,7 +672,3 @@ export function reforecastLine(moves: readonly ReforecastMove[]): string | null 
 const REFORECAST_UNDONE_LINE = 'Put back as it was. It moves again after your next logged session.'
 /** (Item 7, new wording for his sign-off) The forecast could not be saved, and nothing changed. */
 const REFORECAST_NOT_SAVED_LINE = "Your next weeks couldn't be updated from your log just now, so they're as they were. It tries again after your next session."
-/** (Item 7) A save that half landed and could not be put back: the weeks it left changed are named. */
-export function reforecastPartLine(weeks: readonly number[]): string {
-  return `Only part of that saved: week${weeks.length > 1 ? 's' : ''} ${weeks.join(', ')} changed and the rest didn't. Reopen the app to see your plan as stored.`
-}

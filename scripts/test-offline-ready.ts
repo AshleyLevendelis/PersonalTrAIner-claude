@@ -240,7 +240,7 @@ async function main() {
       delete: () => ({ eq: () => ({ gt: async () => ({ error: null }) }) }),
     }),
   } as never)
-  const P = await import('../src/lib/mesocycle-persistence')
+  const P = await import('../src/lib/mesocycle-persistence'), { SAVE_WAIT_MS } = await import('../src/lib/plan-live')
   const wk = (n: number, label: string, block = 1) => ({ week_number: n, block_number: block, label, days: [{ day: 'Monday', focus: label, exercises: [] }] }) as never
   const plan = (labels: Record<number, string>) => [1, 2, 3, 4].map(n => wk(n, labels[n] ?? `week ${n}`))
   const reset = () => { server.clear(); ls.clear(); net = 'up'; downFor = () => true }
@@ -287,7 +287,8 @@ async function main() {
 
   reset(); net = 'down'; downFor = n => n === 3
   const halfSent = await safe(() => P.saveScopedEdit('p1', plan({ 2: 'b2', 3: 'b3', 4: 'b4' }), 2, 'permanent', { keepOffline: true }))
-  check('a whole-block edit that half arrived: the weeks that reached the server are saved, the one that did not is kept', halfSent === 'kept' && [...P.keptPlanWeeks('p1').keys()].join() === '3' && serverLabel('p1', 2) === 'b2' && serverLabel('p1', 4) === 'b4', { halfSent, kept: [...P.keptPlanWeeks('p1').keys()] })
+  // (28 Dec 2026: one request for the whole edit, so none of it can arrive without the rest.)
+  check('a whole-block edit never half arrives: nothing of it is on the server and all of it is kept', halfSent === 'kept' && [...P.keptPlanWeeks('p1').keys()].join() === '2,3,4' && [2, 3, 4].every(n => serverLabel('p1', n) == null), { halfSent, kept: [...P.keptPlanWeeks('p1').keys()] })
   net = 'up'
   await safe(() => P.saveMesocycle('p1', plan({ 1: 'new plan' })))
   check('a whole new plan drops everything kept from the old one', P.keptPlanWeeks('p1').size === 0)
@@ -296,16 +297,16 @@ async function main() {
   reset(); net = 'hang'
   const t0 = Date.now()
   // Bounded here too, so a save with no limit FAILS the check rather than hanging the gate.
-  const hung = await Promise.race([safe(() => P.saveScopedEdit('p1', plan({ 2: 'swapped, no answer' }), 2, 'today', { keepOffline: true })), new Promise<'still waiting'>(r => setTimeout(() => r('still waiting'), P.SAVE_WEEK_WAIT_MS + 4000))])
+  const hung = await Promise.race([safe(() => P.saveScopedEdit('p1', plan({ 2: 'swapped, no answer' }), 2, 'today', { keepOffline: true })), new Promise<'still waiting'>(r => setTimeout(() => r('still waiting'), SAVE_WAIT_MS + 4000))])
   const waited = Date.now() - t0
-  check(`a save that never answers is KEPT on the phone after ${P.SAVE_WEEK_WAIT_MS / 1000}s, never waited on for ever`,
-    hung === 'kept' && waited < P.SAVE_WEEK_WAIT_MS + 1500 && (P.keptPlanWeeks('p1').get(2) as { label?: string } | undefined)?.label === 'swapped, no answer', { hung, waited })
+  check(`a save that never answers is KEPT on the phone after ${SAVE_WAIT_MS / 1000}s, never waited on for ever`,
+    hung === 'kept' && waited < SAVE_WAIT_MS + 1500 && (P.keptPlanWeeks('p1').get(2) as { label?: string } | undefined)?.label === 'swapped, no answer', { hung, waited })
   check('...and the last-session read has its own limit, so the swap never waits on it either',
     /await Promise\.race\(\[read, late\]\)/.test(strip(readFileSync('src/lib/set-log-store.ts', 'utf8'))) && /void sweepStaleForTarget\(/.test(strip(readFileSync('src/lib/screen-swap.ts', 'utf8'))))
 
   reset(); net = 'down'
-  await safe(() => P.saveWeekKeepingOffline('p1', wk(2, 'will be refused')))
-  await safe(() => P.saveWeekKeepingOffline('p7', wk(2, 'another person')))
+  await safe(() => P.saveWeeks('p1', [wk(2, 'will be refused')], undefined, { keepOffline: true }))
+  await safe(() => P.saveWeeks('p7', [wk(2, 'another person')], undefined, { keepOffline: true }))
   net = 'refuse'
   check('a kept change the server REFUSES is dropped, not knocked for ever', (await safe(() => P.sendKeptPlanWeeks('p1'))) === 0 && P.keptPlanWeeks('p1').size === 0)
   check('...leaving another person\'s kept change alone', P.keptPlanWeeks('p7').size === 1)
@@ -316,11 +317,11 @@ async function main() {
   setOnline(true)
 
   const swapSrc = strip(readFileSync('src/lib/screen-swap.ts', 'utf8'))
-  check('the screen\'s swap asks to be kept', /saveScopedEdit\(profile\.id, updated, weekNumber, scope, \{ keepOffline: true \}\)/.test(swapSrc))
+  check('the screen\'s swap asks to be kept', /saveScopedEdit\(profile\.id, updated, weekNumber, scope, \{ keepOffline: true, from: mesocycle \}\)/.test(swapSrc))
   check('...and a sweep of old offers that threw could not put the old exercise back (a precaution: it does not throw today)', /sweepStaleForTarget\([^)]*\)\s*\n?\s*\.catch\(/.test(swapSrc))
   // WHICH week is saved is behaviour, held by verify:session-kind §11 on the Thursday-start plan (the lead's review).
-  check('so do remove, move and add', /saveScopedEdit\(profileId, next\.mesocycle, \w+, scope, \{ keepOffline: true \}\)/.test(today))
-  check('...and their Undo', /saveWeekFor = \(profileId: string\) => \(week: MesocycleWeek\) => saveWeekKeepingOffline\(profileId, week\)\.then\(\(\) => undefined\)\s*$/m.test(strip(readFileSync('src/lib/screen-edit-undo.ts', 'utf8'))) && !/saveMesocycleWeek/.test(strip(readFileSync('src/lib/screen-edit-undo.ts', 'utf8'))))
+  check('so do remove, move and add', /saveScopedEdit\(profileId, next\.mesocycle, \w+, scope, \{ keepOffline: true, from: mesocycle \}\)/.test(today))
+  check('...and their Undo', /saveWeeksFor = \(profileId: string, live: MesocycleWeek\[\]\) => \(weeks: MesocycleWeek\[\]\) => saveWeeks\(profileId, weeks, live, \{ keepOffline: true \}\)/.test(strip(readFileSync('src/lib/screen-edit-undo.ts', 'utf8'))) && !/saveMesocycleWeek/.test(strip(readFileSync('src/lib/screen-edit-undo.ts', 'utf8'))))
   check('the coach\'s cards do NOT (it cannot be reached offline; a card that "applied" on the phone alone would lie)', !/keepOffline/.test(strip(readFileSync('src/lib/pending-action-executor.ts', 'utf8'))))
   const sender = strip(readFileSync('src/hooks/useKeptPlanSender.ts', 'utf8'))
   check('the sender knocks when the app opens, when the signal returns, and while anything waits', /\n\s*send\(\)\n/.test(sender) && /addEventListener\('online', send\)/.test(sender) && /setInterval\(send, KNOCK_MS\)/.test(sender))

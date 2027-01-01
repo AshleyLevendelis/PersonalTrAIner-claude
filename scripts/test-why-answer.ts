@@ -57,7 +57,7 @@ check('the calorie question picks the goal entry', pickAppDecisions('why is my c
 
 console.log('wired')
 const idx = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
-check('the prompt carries the four-part block for this message, with his goal and sports', /\$\{whyAnswerRule\(message, \{ goal: typeof context\.profile\?\.fitness_goal === 'string'[^\n]*sports: Array\.isArray\(context\.concurrent_activities\)[^\n]*previousUserMessage \}\)\}/.test(idx))
+check('the prompt carries the four-part block for this message, with his goal and sports', /\$\{(?:slim \? "" : )?whyAnswerRule\(message, \{ goal: typeof context\.profile\?\.fitness_goal === 'string'[^\n]*sports: Array\.isArray\(context\.concurrent_activities\)[^\n]*previousUserMessage \}\)\}/.test(idx))
 check('the exercise lines get his goal', /whyInPlanLines\([^\n]*goal: typeof context\.profile\?\.fitness_goal === 'string'/.test(idx))
 
 console.log(`\n${ran} checks ran, ${failures} failed.`)

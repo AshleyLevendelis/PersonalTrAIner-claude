@@ -171,7 +171,7 @@ async function main() {
       check(`${name}: still current, nothing offered`, Array.isArray(after) && after.length > 0 && !planIsOlder(after, ahead) && !makeLazyPlanUpdateController({ ...liveOf(after, () => ctx) }).outdated)
     }
     // EACH ROAD, DERIVED: every file that saves the plan is one this section drives or one that only copies days.
-    const savers = execSync(`grep -rlE "saveMesocycle\\(|saveMesocycleWeek\\(|saveScopedEdit\\(|saveWeekKeepingOffline\\(" src --include=*.ts --include=*.tsx`, { cwd: ROOT }).toString().trim().split('\n').filter(f => !/mesocycle-persistence\.ts$/.test(f)).sort()
+    const savers = execSync(`grep -rlE "saveMesocycle\\(|saveMesocycleWeek\\(|saveScopedEdit\\(|saveWeeks\\(|savePlan\\(|writeForApp\\(|sendWeeks\\(" src --include=*.ts --include=*.tsx`, { cwd: ROOT }).toString().trim().split('\n').filter(f => !/mesocycle-persistence\.ts$/.test(f)).sort()
     // Each saver, and why it keeps a current plan current: it writes back weeks of the plan it was handed (a copied or
     // spliced day reads as the plan's stamp), or it is a road driven above.
     const reviewed: Record<string, string> = {
@@ -185,6 +185,7 @@ async function main() {
       'src/lib/kit-change.ts': 'rebuildAgainstProfile and slot substitution (driven above)',
       'src/lib/load-suggestions.ts': 'patches weights in weeks of the plan',
       'src/lib/pending-action-executor.ts': 'the coach: rebuildFromCurrentWeek, swaps, adds, an emptyRestRow (driven above)',
+      'src/lib/plan-live.ts': 'the queue every other row here writes through: whole days as it was handed them (test:plan-queue 7d-7e: an update stamps only days that landed)',
       'src/lib/reforecast.ts': 're-prices weights in weeks of the plan it read (through the beat-target writer); its Undo puts back weeks as they were',
       'src/lib/plan-adaptations-store.ts': 'substitution and rebuild for an injury (driven above)',
       'src/lib/screen-ban.ts': 'banExerciseFromMesocycle (driven above)',

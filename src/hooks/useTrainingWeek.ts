@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 
 import { countsAsSessionLog } from '@/lib/rounds-of'
-import { isPausedOn, planPausedSince } from '@/lib/plan-pause'
+import { isPausedOn, planPausedSince, restsForDueDate } from '@/lib/plan-pause'
 import { isMovementPrepRow } from '@/lib/session-duration'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getWeeklyDashboard, getSessionMovesInRangeChecked, type WeeklyDashboardDay } from '@/lib/daily-tracking'
@@ -66,6 +66,8 @@ export interface TrainingWeekDay {
   movedFrom?: { date: string; dayName: string } | null
   /** The person SAID this day's session did not happen — as opposed to the strip inferring it from an empty past day. */
   markedMissed?: boolean
+  /** On or after her due date and not trained: rest, with nothing to edit (session-ref.ts editTarget). */
+  dueDateRest?: boolean
   /** The person said they rested this day on purpose. Surfaced so a control can offer to unsay it. */
   deliberateRest?: boolean
   /**
@@ -355,7 +357,10 @@ export function buildTrainingWeekDays(input: BuildTrainingWeekInput): TrainingWe
     // screens that need them. TodayPanel already reads the swap fact from this
     // hook rather than re-reading the row, with a comment recording why; this
     // follows the same path for the same reason.
-    const resolved = sessionForDate({ date: dateStr, plan: dayPlan, moves })
+    const found = sessionForDate({ date: dateStr, plan: dayPlan, moves })
+    // ONE MOVED ONTO A DAY PAST HER DUE DATE rests with the day (due-date-rest.ts draws the plan's own rows; a move is a fact about a date).
+    const dueDateRest = restsForDueDate(profileId, dateStr) && (dashboardDay?.workingLogs ?? []).length === 0 && !(dashboardDay?.cardioLogs ?? []).some(countsAsSessionLog)
+    const resolved = dueDateRest && found.movedFrom && found.day ? { ...found, day: { day: found.day.day, focus: 'Rest day', exercises: [], drawn_rest: true as const } } : found
     const swap = state === 'swapped' ? swapStanding({
       profileId, date: dateStr, today, swappedFor: dashboardDay?.session?.swapped_for_activity,
       workingLogs: dashboardDay?.workingLogs ?? [], cardioLogs: dashboardDay?.cardioLogs ?? [],
@@ -370,6 +375,7 @@ export function buildTrainingWeekDays(input: BuildTrainingWeekInput): TrainingWe
       ...(swap === 'started' ? { swapStarted: true } : {}),
       markedMissed: !!dashboardDay?.session?.marked_missed,
       deliberateRest: !!dashboardDay?.session?.deliberate_rest,
+      ...(dueDateRest ? { dueDateRest: true } : {}),
       movedTo: resolved.movedTo,
       movedFrom: resolved.movedFrom,
       // NOTHING WAS PRESCRIBED BEFORE THE PLAN BEGAN (his live test, 14 Nov 2026: set up on a Saturday, the week

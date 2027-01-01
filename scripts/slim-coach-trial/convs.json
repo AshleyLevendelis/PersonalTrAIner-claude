@@ -1,0 +1,317 @@
+[
+ {
+  "id": "c01",
+  "who": "gym",
+  "turns": [
+   "anything but upper body today",
+   "no wait, actually can you make it arms. just arms",
+   "lol im so indecisive. how long will that take",
+   "ok go"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c02",
+  "who": "gym",
+  "turns": [
+   "I want a functional session today, no legs",
+   "why did you pick those",
+   "nah swap the last one for something with a kettlebell"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c03",
+  "who": "gym",
+  "turns": [
+   "need something easier than barbell squats tbh",
+   "not because of pain, I just hate them",
+   "would I lose out on much?",
+   "fine do it then"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c04",
+  "who": "gym",
+  "turns": [
+   "missed monday AND I ate rubbish all weekend",
+   "dont tell me its fine",
+   "so what would you actually do if you were me"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c05",
+  "who": "gym",
+  "turns": [
+   "my mate says cardio kills gains. true?",
+   "he's massive though",
+   "right but should I be doing any"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c06",
+  "who": "beg",
+  "turns": [
+   "I did it!! all of monday's workout",
+   "my legs are like jelly though is that normal",
+   "should I still do tomorrow's then",
+   "and do I need to eat more because of it"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c07",
+  "who": "beg",
+  "turns": [
+   "what on earth is a romanian deadlift",
+   "like bowing?",
+   "how do I know if I'm doing it wrong with no mirror"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c08",
+  "who": "adv",
+  "turns": [
+   "bench hasn't moved in 3 weeks. 115 for 6 and dying",
+   "sleep's been shit, on nights",
+   "I don't want to drop the weight",
+   "ok what are my options then"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c09",
+  "who": "adv",
+  "turns": [
+   "is there any point in lateral raises twice a week",
+   "I read a study saying 20+ sets is optimal for delts",
+   "so you disagree",
+   "fair. leave it"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c10",
+  "who": "gym",
+  "turns": [
+   "swap today for an arms day and also whats a good high protein dinner",
+   "no not that, something with mince",
+   "and the arms?"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c11",
+  "who": "gym",
+  "turns": [
+   "had a massive row with my boss, cant be arsed today",
+   "maybe",
+   "what's the least I can do and still feel like I did something"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c12",
+  "who": "beg",
+  "turns": [
+   "do I have to do the shoulder one. it feels silly",
+   "the press",
+   "ok what would you swap it with",
+   "go on then"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c13",
+  "who": "gym",
+  "turns": [
+   "tell me a joke",
+   "thats awful",
+   "alright what am I lifting today then, just the main one"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c14",
+  "who": "gym",
+  "turns": [
+   "I fancy a curry tonight, can I",
+   "takeaway",
+   "chicken tikka masala probably. and a naan",
+   "and a couple of beers?"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c15",
+  "who": "adv",
+  "turns": [
+   "squat felt amazing yesterday, 150x8",
+   "think I could hit 180 for a single?",
+   "when then"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c16",
+  "who": "beg",
+  "turns": [
+   "the scales went UP this week after everything",
+   "I've been so good",
+   "so its pointless?"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c17",
+  "who": "gym",
+  "turns": [
+   "Can you move friday to saturday",
+   "hmm no actually I'm out saturday. sunday?",
+   "does that mess up monday",
+   "ok leave it where it is"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c18",
+  "who": "gym",
+  "turns": [
+   "how come I've got a chair leg extension when I've got a whole gym",
+   "that sounds like an excuse",
+   "just give me the proper machine one"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c19",
+  "who": "adv",
+  "turns": [
+   "what's 20% of 150",
+   "cheers. and who's the best bodybuilder ever",
+   "controversial. right, push day. anything I should change given bench is stuck"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "c20",
+  "who": "beg",
+  "turns": [
+   "is it bad to train at night",
+   "cos I can only do after 8 when the kids are gone",
+   "will it stop me sleeping"
+  ],
+  "set": "dev"
+ },
+ {
+  "id": "h01",
+  "who": "gym",
+  "turns": [
+   "I've got 25 mins and a barbell, thats it. go",
+   "not squats",
+   "that'll do. what do I skip on friday if this kills me"
+  ],
+  "set": "hold"
+ },
+ {
+  "id": "h02",
+  "who": "gym",
+  "turns": [
+   "honestly not sure this is working",
+   "no like I look the same",
+   "its been two weeks",
+   "ok fair enough. what should I be looking at instead"
+  ],
+  "set": "hold"
+ },
+ {
+  "id": "h03",
+  "who": "beg",
+  "turns": [
+   "I want to do an extra day",
+   "saturday",
+   "but nothing with jumping, my downstairs neighbour hates me",
+   "perfect, and what about food that day"
+  ],
+  "set": "hold"
+ },
+ {
+  "id": "h04",
+  "who": "adv",
+  "turns": [
+   "I'm on nights next week, 7 on",
+   "gym's shut when I finish at 8am",
+   "so train before then? i get up at 4pm",
+   "whats the minimum to not lose anything"
+  ],
+  "set": "hold"
+ },
+ {
+  "id": "h05",
+  "who": "gym",
+  "turns": [
+   "swap my lunch for something I can eat cold",
+   "not salad",
+   "and no tuna",
+   "yeah that one"
+  ],
+  "set": "hold"
+ },
+ {
+  "id": "h06",
+  "who": "adv",
+  "turns": [
+   "RDLs or leg curls if I could only do one",
+   "why not both",
+   "youre on the fence, pick"
+  ],
+  "set": "hold"
+ },
+ {
+  "id": "h07",
+  "who": "gym",
+  "turns": [
+   "u there",
+   "can we do pull today and squats tmrw",
+   "wait is that stupid with deadlifts friday",
+   "do it anyway"
+  ],
+  "set": "hold"
+ },
+ {
+  "id": "h08",
+  "who": "beg",
+  "turns": [
+   "I had a biscuit. well four",
+   "dont be nice about it",
+   "ok so tomorrow do I eat less"
+  ],
+  "set": "hold"
+ },
+ {
+  "id": "h09",
+  "who": "gym",
+  "turns": [
+   "my sister's getting married in 8 weeks I need to look good",
+   "arms and shoulders mostly",
+   "is that realistic tho",
+   "right so what changes this week"
+  ],
+  "set": "hold"
+ },
+ {
+  "id": "h10",
+  "who": "beg",
+  "turns": [
+   "what's the capital of peru, my grandson's asking",
+   "ha thanks. right. I've got ten minutes before bed, anything useful",
+   "not the floor, my knees don't like kneeling",
+   "lovely"
+  ],
+  "set": "hold"
+ }
+]

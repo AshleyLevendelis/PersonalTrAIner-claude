@@ -40,7 +40,8 @@ import {
 } from './plan-adaptations'
 import { planDaysInWindow, shortDate, type PlanDayOnDate } from './plan-guard'
 import { loadPlanEditContext } from './plan-edit-context'
-import { saveMesocycleWeek } from './mesocycle-persistence'
+import { onLatestPlan } from './plan-live'
+import { saveWeeks } from './mesocycle-persistence'
 import { createFact, retireFact } from './memory-store'
 import { rebuildWarmup, warmupDrillsNeedingMissingKit } from './warmup'
 
@@ -312,7 +313,11 @@ export async function planKitChange(params: KitChangeParams): Promise<KitChangeP
  * Returns what the trial returned. The caller sets the plan it is handed and
  * reloads memory; App's one derivation then gives every tab the new kit.
  */
-export async function recordKitStatement(params: KitChangeParams): Promise<KitChangeResult> {
+export function recordKitStatement(params: KitChangeParams): Promise<KitChangeResult> {
+  // Worked out again on the plan as it is when it changed meanwhile (plan-live.ts): the statement is written after the plan, so once.
+  return onLatestPlan(params.profile.id, params.mesocycle, mesocycle => recordKitOn({ ...params, mesocycle }))
+}
+async function recordKitOn(params: KitChangeParams): Promise<KitChangeResult> {
   let plan: KitChangePlan
   try {
     plan = await planKitChange(params)
@@ -331,7 +336,7 @@ export async function recordKitStatement(params: KitChangeParams): Promise<KitCh
 
   try {
     const changed = plan.mesocycle.filter((week, i) => week !== params.mesocycle[i])
-    await Promise.all(changed.map(week => saveMesocycleWeek(params.profile.id!, week)))
+    await saveWeeks(params.profile.id, changed, params.mesocycle)
     for (const statement of plan.statements) {
       await createFact({
         profileId: params.profile.id,

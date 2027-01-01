@@ -6,6 +6,7 @@
 // fails, and the Undo line published with words that say what changed. The same steps as TodayPanel's own.
 // ---------------------------------------------------------------------------
 import { saveScopedEdit } from './mesocycle-persistence'
+import { onLatestPlan } from './plan-live'
 import { publishScreenEdit, recordScreenEdit } from './screen-edit-undo'
 import type { SessionEditResult } from './session-edit'
 import type { SwapScope } from './mesocycle-edit'
@@ -15,18 +16,22 @@ import type { MesocycleWeek } from './types'
 export async function saveScreenSessionEdit(input: {
   profileId: string
   before: MesocycleWeek[]
-  next: SessionEditResult
+  /** The edit, worked out on the plan in hand, and again if that moved meanwhile (plan-live.ts). */
+  edit: (plan: MesocycleWeek[]) => SessionEditResult
   weekNumber: number
   scope: SwapScope
   undoText: string
   undoNote?: string | null
   onMesocycleUpdated?: (m: MesocycleWeek[]) => void
 }): Promise<string | null> {
-  const { profileId, before, next, weekNumber, scope, undoText, undoNote, onMesocycleUpdated } = input
+  return onLatestPlan(input.profileId, input.before, plan => saveOn(plan, input.edit(plan), input))
+}
+async function saveOn(before: MesocycleWeek[], next: SessionEditResult, input: Parameters<typeof saveScreenSessionEdit>[0]): Promise<string | null> {
+  const { profileId, weekNumber, scope, undoText, undoNote, onMesocycleUpdated } = input
   if (!next.changed) return next.refusal ?? "That couldn't be changed."
   onMesocycleUpdated?.(next.mesocycle)
   try {
-    await saveScopedEdit(profileId, next.mesocycle, weekNumber, scope, { keepOffline: true })
+    await saveScopedEdit(profileId, next.mesocycle, weekNumber, scope, { keepOffline: true, from: before })
   } catch (err) {
     console.error('[screen-session-save] save failed', err)
     onMesocycleUpdated?.(before)

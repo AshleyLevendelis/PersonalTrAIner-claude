@@ -334,8 +334,9 @@ console.log('\n1. The libraries are cached separately from the app')
   // AND AGAIN THE SAME DAY: 663 -> 666. The second review's list (one big day, half pairs, rehab last, an unread log, the ease-off's set cap and its way back, late blocks). MEASURED 665.
   // AND the hold's second review the same day (one answer to what is on a date, walks until his yes, answers re-read at the front): MEASURED 676.
   // AND its third review the same day (a plan built on another phone, a returning sign, a failed read asked again): MEASURED 677.
-  headroom('a deploy re-downloads', appGzip, 680, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 680`, appGzip < 680, appGzip)
+  // MOVED 1 Jan 2027 by the lead: 680 -> 684. Measured 680 with the round's colour on the timer bar (under 1 kB); main was within 1 kB of the line.
+  headroom('a deploy re-downloads', appGzip, 696, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 696`, appGzip < 696, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -523,9 +524,10 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MOVED AGAIN 27 Dec 2026: 817 -> 819. The review's list (his own exercises, the caps and the lighter week on rebuilds, the tick's ceiling on copied days). MEASURED 818 that day.
   // AND AGAIN THE SAME DAY: 819 -> 822. The second review's list (one big day, half pairs, rehab last, an unread log, the ease-off's set cap and its way back, late blocks). MEASURED 821.
   // AND the hold's second review the same day (one answer to what is on a date, walks until his yes, answers re-read at the front): MEASURED 833.
-  headroom('first paint fetches', firstLoadGzip, 837, 'kB gzipped')
+  // AND 1 Jan 2027, a round's heart rate zones and calories (timed-run.ts): MEASURED 837, from 836 the same day without it.
+  headroom('first paint fetches', firstLoadGzip, 853, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 837, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 853, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -811,7 +813,23 @@ console.log('\n3. Nothing has crept back up')
   // AND its third review the same day (a plan built on another phone, a returning sign, a failed read asked again): MEASURED 2228.
   // MOVED 31 Dec 2026: any session on any day from the screen and the chat (planDayChange, the day menu's swaps, the missed card's "Do it today", Undo): MEASURED 2234.
   // AND its review the same day (a day's mark comes off and goes back, one checked Undo): MEASURED 2236.
-  const APP_CHUNK_BUDGET_KB = 2238
+  // MOVED 1 Jan 2027: a round's heart rate zones and calories (timed-run.ts: when a timer ran and the log's own figures; the readers and the summary are fetched when one stops): MEASURED 2242, from 2237 the same day without it.
+  // MOVED 28 Dec 2026, the paired mark's fixes (plan rules, the first session back, the due-date rest; the written-back day loads on demand): MEASURED
+  // 679 / 836 / 2236 / 4898, so 678 -> 680, 834 -> 837, 2229 -> 2237 and 4891 -> 4899, each 1 kB over.
+  // MOVED 28 Dec 2026, items 7 and 8 of the paired mark (two-day weeks, honest first weights), measured that day: 680 / 2239 / 4902
+  // against 679 / 2236 / 4898 before them (first paint 836, now 837, so 837 -> 839), so 680 -> 682, 2237 -> 2241 and 4899 -> 4904.
+  // MOVED 28 Dec 2026, the review of those fixes (the rest from her due date as a drawing, the first session back read as an ordinary one, one start-up
+  // chain, a set cap on edits, first pulls by body weight): MEASURED 682 / 839 / 2247 / 4916, so 682 -> 684, 839 -> 841, 2241 -> 2249 and 4904 -> 4918.
+  // MOVED 28 Dec 2026 (the paired fixes' second review: the return read off the log, start-up writes laid over his edits, the block climb): MEASURED
+  // 686 / 843 / 2257 / 4927 with them, so 684 -> 688, 841 -> 845, 2249 -> 2259 and 4918 -> 4930.
+  // MOVED 28 Dec 2026, the third review (one queue for every write to his plan: it is asked by the first screen that saves): MEASURED
+  // 688 / 845 / 2262 / 4931, so 688 -> 690, 845 -> 847, 2259 -> 2266 and 4930 -> 4936.
+  // MOVED 1 Jan 2027, main merged in (its "any session on any day" beside the queue): MEASURED 691 / 847 / 2270 / 4946, so 690 -> 693, 847 -> 849,
+  // 2266 -> 2273 and 4936 -> 4949.
+  // MOVED the same day (an app write is for the person as they are now, and the queue's review): MEASURED 693 / 849 / 2274 / 4950, so 693 -> 695,
+  // 849 -> 851, 2273 -> 2277 and 4949 -> 4953.
+  // AND 1 Jan 2027, the round's heart rate merged on top: MEASURED 694 / 851 / 2280 / 4960, so 696, 853, 2282 and 4962.
+  const APP_CHUNK_BUDGET_KB = 2282
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1359,7 +1377,9 @@ console.log('\n3. Nothing has crept back up')
   // AND the hold's second review the same day (one answer to what is on a date, walks until his yes, answers re-read at the front): MEASURED 4888.
   // AND its third review the same day (a plan built on another phone, a returning sign, a failed read asked again): MEASURED 4890.
   // MOVED 31 Dec 2026: any session on any day from the screen and the chat (planDayChange, the day menu's swaps, the missed card's "Do it today", Undo): MEASURED 4903.
-  const TOTAL_BUDGET_KB = 4905
+  // MOVED 1 Jan 2027: a round's heart rate zones and calories (timed-run.ts: when a timer ran and the log's own figures; the readers and the summary are fetched when one stops): MEASURED 4913, from 4904 the same day without it.
+  // AND 1 Jan 2027, the crisis words and the new coach's shared checks: MEASURED 695 / 851 / 2281 / 4965, so the total is 4967.
+  const TOTAL_BUDGET_KB = 4967
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

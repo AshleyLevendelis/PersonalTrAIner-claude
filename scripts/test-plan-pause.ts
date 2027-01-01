@@ -74,7 +74,7 @@ console.log('\n3. One function pauses and resumes, from every surface')
   const app = read('src/App.tsx')
   // 22 Nov 2026: the due date also pauses (his ruling "A"); the mirror and Home's card take it beside the chosen pause.
   check('the profile reads the pause (as running before the database has it)', /plan_paused_since: typeof profileRow\.plan_paused_since === 'string' \? profileRow\.plan_paused_since : null/.test(app))
-  check('...and mirrors it into the store while drawing, so the first strip knows', /if \(profile\?\.id\) setPlanPausedSince\(profile\.id, profile\.plan_paused_since \?\? (?:null|dueDatePause)\b/.test(app))
+  check('...and mirrors it into the store while drawing, so the first strip knows', /if \(profile\?\.id\) \{? ?setPlanPausedSince\(profile\.id, profile\.plan_paused_since \?\? (?:null|dueDatePause)\b/.test(app))
   const h = app.slice(app.indexOf('const handlePlanPause = async'), app.indexOf('const handleProfilePatched'))
   // 12 Dec 2026: the sequence moved into plan-pause.ts runPlanPause (the lead's #14), driven with fakes by
   // test:pause-resume; here, that App hands it today and mirrors what it returns.
@@ -86,10 +86,10 @@ console.log('\n3. One function pauses and resumes, from every surface')
   check('the write says when the database has no column, never pretends', /if \(isMissingColumnError\(error, 'plan_paused_since'\)\) return 'not-yet'/.test(store))
   check('the migration adds the column', /add column if not exists plan_paused_since date/.test(fs.readFileSync('supabase/migrations/20261114180000_add_plan_paused_since.sql', 'utf8')))
   const today = read('src/components/exercise/TodayPanel.tsx')
-  check('today\'s card stops offering the session and offers Resume', /const pausedToday = todayCell\?\.state === 'paused'/.test(today) && /const notThisSession = !!swappedToday \|\| !!setAsideToday \|\| pausedToday/.test(today) && /setResumeError\(await onPlanPause\(false\)\)/.test(today))
+  check('today\'s card stops offering the session and offers Resume', /const pausedToday = pausedCardOn\(todayCell, profileId, today\)/.test(today) && /const notThisSession = !!swappedToday \|\| !!setAsideToday \|\| pausedToday/.test(today) && /setResumeError\(await onPlanPause\(false\)\)/.test(today))
   const home = read('src/components/Dashboard.tsx')
   // RE-ANCHORED 5 Dec 2026: Home's reading of the day is one shared function the chat's Start also reads (one-page.ts).
-  check('Home says "Plan paused" and offers nothing to start', todayStartBlockedBy({ state: 'paused' }) === 'paused' && /const blockedBy = todayStartBlockedBy\(todayCell\)/.test(home) && /const declaredToday = blockedBy === 'swapped' \? null : blockedBy/.test(home) && /declaredToday === 'paused' && !done\) \{\s*title = (?:pausedForDueDate \? PAUSE_WORDS\.dueDateCard : )?PAUSE_WORDS\.card\b/.test(home))
+  check('Home says "Plan paused" and offers nothing to start', todayStartBlockedBy({ state: 'paused' }) === 'paused' && /const blockedBy = todayStartBlockedBy\(pausedCardOn\(todayCell, profile\.id, data\.today\) \? \{ state: 'paused' \} : todayCell\)/.test(home) && /const declaredToday = blockedBy === 'swapped' \? null : blockedBy/.test(home) && /declaredToday === 'paused' && !done\) \{\s*title = (?:pausedForDueDate \? PAUSE_WORDS\.dueDateCard : )?PAUSE_WORDS\.card\b/.test(home))
   const prof = read('src/components/ProfileScreen.tsx')
   check('Profile pauses and resumes', /setPauseNote\(await onPlanPause\(!(?:profile\.plan_paused_since|pausedSince)\)\)/.test(prof) && (!/onPlanPause\(!pausedSince\)/.test(prof) || /const pausedSince = planPausedSince\(profileId\) \?\? profile\.plan_paused_since/.test(prof)))
 }

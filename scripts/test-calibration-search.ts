@@ -381,7 +381,8 @@ check('the tab threads it through', /onCalibrationSessionFinished=\{onCalibratio
 const app = strip(read('src/App.tsx'))
 const handler = app.slice(app.indexOf('const handleCalibrationSessionFinished = '), app.indexOf('const handleBanExercise = '))
 check('the app plans the anchor from that day', /applyCalibrationAnchors\(\{/.test(handler))
-check('...adopts the rewritten program', /setMesocycle\(r\.next\)/.test(handler))
+// (28 Dec 2026: the anchor lands through the plan's queue, and App draws the plan in hand: plan-live.ts, test:plan-queue.)
+check('...adopts the rewritten program', !/setMesocycle\(/.test(handler) && /return onPlanInHand\(id, setMesocycle\)/.test(app) && /writeForApp\(/.test(strip(read('src/lib/calibration-anchor.ts'))))
 check('...and says so in the coach\'s voice', /calibrationAnchorMessage\(/.test(handler))
 check('...only when there is something true to say — a null sentence is never shown', /const said = calibrationAnchorMessage\([^\n]*\)\s*\n\s*if \(said\) setAdaptationMessages\(/.test(handler), handler.match(/calibrationAnchorMessage[\s\S]{0,160}/)?.[0])
 check('...wired to the exercise tab', /onCalibrationSessionFinished=\{handleCalibrationSessionFinished\}/.test(app))
@@ -626,7 +627,7 @@ console.log('\n9. The testing week counts however it was logged, and its evidenc
     { date: '2026-09-07', dayName: day.day, sets },
     { date: '2026-09-08', dayName: otherDay?.day ?? 'none', sets: otherSets },
   ])
-  // (Intermittent inside a full sweep, on 4077d0e too, never alone: the detail says what moved when it next fails.)
+  // (About one run in twenty, on 4077d0e too: a "used" stamp in the testing week goes up once more (29.5 -> 31 on a cable row) and no weight moves.)
   check('a second sweep of the same days changes nothing', sweptAgain.changedWeeks.length === 0 && sweptAgain.applied.length === 0 && sweptAgain.next === swept.next,
     { changed: sweptAgain.changedWeeks.map(w => w.week_number), applied: sweptAgain.applied.map(a => `${a.exerciseName} ${a.plannedKg}->${a.liftedKg}`), sameObject: sweptAgain.next === swept.next })
 
@@ -657,8 +658,9 @@ console.log('\n9. The testing week counts however it was logged, and its evidenc
   const appSrc = strip(read('src/App.tsx'))
   check('the app calls the sweep', /sweepCalibrationWeek\(/.test(appSrc))
   const finishFn = appSrc.slice(appSrc.indexOf('const handleCalibrationSessionFinished'), appSrc.indexOf('const mesocycleNow'))
+  // (28 Dec 2026: adopted as it lands, inside the write itself, so before Finish has an answer to say anything about.)
   check('Finish adopts the plan whenever a week changed, before deciding whether there is anything to say',
-    finishFn.indexOf('r.changedWeeks.length > 0') >= 0 && finishFn.indexOf('r.applied.length === 0') >= 0 && finishFn.indexOf('r.changedWeeks.length > 0') < finishFn.indexOf('r.applied.length === 0'))
+    finishFn.indexOf('await applyCalibrationAnchors(') >= 0 && finishFn.indexOf('r.applied.length === 0') > finishFn.indexOf('await applyCalibrationAnchors(') && /return onPlanInHand\(id, setMesocycle\)/.test(appSrc))
 }
 
 console.log(failures === 0 ? '\nAll calibration-search checks passed.' : `\n${failures} calibration-search check(s) FAILED`)

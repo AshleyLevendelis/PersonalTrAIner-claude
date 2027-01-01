@@ -22,9 +22,14 @@ import { plannedHow, plannedRoundsOf } from '@/lib/planned-rounds'
 import { blockShape, roundLogSummary, type RoundConfig, type RoundLogSummary } from '@/lib/timer-engine'
 import { readCircuitNote } from '@/lib/circuit-note'
 import { ownWorkoutsOn } from '@/lib/own-workout'
+import { runColumns, runLogged, useLoggedRun, type TimedRun } from '@/lib/timed-run'
+import { isPhoneApp } from '@/lib/steps-store'
 import type { TrainingFormat } from '@/lib/types'
 // Loaded only beside a scored circuit's log.
 const CircuitScoreChange = lazyWithReload(() => import('@/components/timers/CircuitScoreOpener').then(m => ({ default: m.CircuitScoreChange })), { ambient: true })
+// A timed round's summary under its log, only when one has just been logged (timed-run.ts, 1 Jan 2027).
+const LoggedRunFigures = lazyWithReload(() => import('@/components/RunFigures').then(m => ({ default: m.LoggedRunFigures })), { ambient: true })
+const RunFigures = lazyWithReload(() => import('@/components/RunFigures'), { ambient: true })
 // Loaded only when a walk with a start is on screen: most days have none, and the main download stays small.
 const RouteMap = lazyWithReload(() => import('@/components/RouteMap').then(m => ({ default: m.RouteMap })), { ambient: true })
 
@@ -195,6 +200,7 @@ export function CardioReadback({
   const heart = heartLine(log.avg_heart_rate, log.max_heart_rate)
   // A RECORDED WALK OR RUN's steps and calories (activity-figures.ts), an estimate marked as one.
   const figures = activityFiguresLine(log)
+  const justRun = useLoggedRun()
 
   const handleUndo = async () => {
     if (!log.clientId) return
@@ -266,6 +272,7 @@ export function CardioReadback({
       </div>
       {figures && <p className="pl-2.5 pt-1 text-[0.75rem] text-muted-foreground tabular-mono" data-testid="cardio-figures">{figures}</p>}
       {heart && <p className="pl-2.5 pt-1 text-[0.75rem] text-muted-foreground tabular-mono" data-testid="cardio-heart">{heart}</p>}
+      {justRun && sameLog(justRun.log, log) && <Suspense fallback={null}><LoggedRunFigures of={log} /></Suspense>}
       {/* THE ROUTE the watch recorded on foot (his ruling 28 Nov 2026, "Save the route"); nothing when there is none. */}
       {log.started_at && log.user_id && <Suspense fallback={null}><RouteMap profileId={log.user_id} activity={log.activity_name} startedAt={log.started_at} /></Suspense>}
       {error && <p className="text-[0.625rem] text-destructive px-1 mt-0.5">{error}</p>}
@@ -573,7 +580,10 @@ export function UnplannedCardioEntry({
   defaultMinutes,
   onEaseOffQuestion,
   date: forDate,
+  run,
 }: {
+  /** The timer's run this is the log of: its heart rate and calories go with it (timed-run.ts). */
+  run?: TimedRun | null
   /**
    * THE DAY IT IS LOGGED ON, when it is not today: his own workout logged after the fact (25 Nov 2026). Omitted, today.
    */
@@ -649,10 +659,12 @@ export function UnplannedCardioEntry({
       durationMinutes: mins,
       intensityRpe: rpeToStore(effort, chosen?.rpe),
       notes: notes ?? null,
-      distanceKm: km,
+      ...runColumns(run),
+      ...(km != null || !run ? { distanceKm: km } : {}),
     })
     setSaving(false)
     if (!view) { setError("That didn't save — try again in a moment."); return }
+    if (run) runLogged(view, run, { activity: activityName, minutes: mins, rounds: true })
     setPick(null)
     setOtherName('')
     setMinutes('')
@@ -805,15 +817,22 @@ export function EaseOffAsk({ question, onDone }: { question: EaseOffQuestion; on
  * A TIMED PLANNED SESSION, LOGGED AT ITS END (24 Nov 2026): the minutes the timer actually ran (at least one), under the
  * session's own name so the day reads done, at the effort he tapped.
  */
-export function logPlannedTimed(args: { profileId: string; date: string; planned: { activity: string; targetRpe?: number }; minutes: number; effort: EffortKey }): boolean {
+export function logPlannedTimed(args: { profileId: string; date: string; planned: { activity: string; targetRpe?: number }; minutes: number; effort: EffortKey; run?: TimedRun | null }): boolean {
   const view = saveCardioLog({
     userId: args.profileId,
     date: args.date,
     activityName: args.planned.activity,
     durationMinutes: Math.max(1, Math.round(args.minutes)),
     intensityRpe: rpeToStore(args.effort, args.planned.targetRpe),
+    ...runColumns(args.run),
   })
+  runLogged(view, args.run, { activity: args.planned.activity, minutes: Math.max(1, Math.round(args.minutes)), rounds: false })
   return !!view
+}
+
+/** A stopped timer's summary, under the question that logs it: nothing on the website, and nothing when it never ran. */
+export function RunSummary({ run, ...about }: { run: TimedRun | null | undefined; activity: string; minutes: number; rounds: boolean }) {
+  return run && isPhoneApp() ? <Suspense fallback={null}><RunFigures run={run} {...about} /></Suspense> : null
 }
 
 /**
@@ -821,7 +840,7 @@ export function logPlannedTimed(args: { profileId: string; date: string; planned
  * the day reads done, the time it ran, the score and shape as the note, at the effort he tapped, else as the design
  * prescribed it (RPE 7: "go hard but even", and the caution's cap), the rule a plan logged as prescribed keeps.
  */
-export function logCircuitWorkout(args: { profileId: string; date: string; name: string; minutes: number; note: string; effort: EffortKey | null; prescribedRpe?: number }): CardioLogView | null {
+export function logCircuitWorkout(args: { profileId: string; date: string; name: string; minutes: number; note: string; effort: EffortKey | null; prescribedRpe?: number; run?: TimedRun | null }): CardioLogView | null {
   return saveCardioLog({
     userId: args.profileId,
     date: args.date,
@@ -829,6 +848,7 @@ export function logCircuitWorkout(args: { profileId: string; date: string; name:
     durationMinutes: Math.max(1, Math.round(args.minutes)),
     intensityRpe: circuitRpe(args.effort, args.prescribedRpe),
     notes: args.note,
+    ...runColumns(args.run),
   })
 }
 /** The effort stored for a circuit: his word, else as prescribed (and the note says he gave none: circuit-note.ts). */
@@ -838,7 +858,7 @@ export function circuitRpe(effort: EffortKey | null, prescribedRpe: number = CIR
 /** A designed circuit's prescribed effort: hard but even (RPE 7), which is also the health caution's cap. */
 export const CIRCUIT_PRESCRIBED_RPE = 7
 
-export function logPlannedRound(args: { profileId: string; date: string; planned: { activity: string; targetRpe?: number }; config: RoundConfig; effort: EffortKey; summary?: RoundLogSummary }): boolean {
+export function logPlannedRound(args: { profileId: string; date: string; planned: { activity: string; targetRpe?: number }; config: RoundConfig; effort: EffortKey; summary?: RoundLogSummary; run?: TimedRun | null }): boolean {
   // Ended early: what was done ("4 of 5 rounds · ..." in the note, the minutes actually run), else the whole round.
   const summary = args.summary ?? roundLogSummary(args.config)
   const view = saveCardioLog({
@@ -848,6 +868,8 @@ export function logPlannedRound(args: { profileId: string; date: string; planned
     durationMinutes: summary.durationMinutes,
     intensityRpe: rpeToStore(args.effort, args.planned.targetRpe),
     notes: summary.detail,
+    ...runColumns(args.run),
   })
+  runLogged(view, args.run, { activity: args.planned.activity, minutes: summary.durationMinutes, rounds: true })
   return !!view
 }

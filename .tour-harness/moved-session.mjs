@@ -185,21 +185,20 @@ await ev(`(() => { const b = [...document.querySelectorAll('button')].find(b => 
 // missing. Wait for both.
 const moved = await until(x => x.hasCard && /Shall I\?/.test(x.text))
 check('8. tapping it gets a card, not the same question again', moved.hasCard, moved.sample)
-check('9. ...whose sentence names the TRUE origin, not the day it was sitting on',
-  new RegExp(`put ${YESTERDAY_NAME}'s`).test(moved.text) && !new RegExp(`put ${TODAY_NAME}'s`).test(moved.text), moved.sample)
-// Confirming rewrites the ORIGINAL move, so afterwards today is an ordinary
-// day and yesterday is the day the session left. A row naming today was
-// describing a state that would never exist — found here, on the screen,
-// after the resolver's own gate was green.
+// RE-ANCHORED 1 Jan 2027. These three held the day the plan first wrote it for; his "Move Sundays push session to
+// today" was then answered with "Monday's Push & Press". The property is now the day he SEES it on (dayChangeAsk):
+// today, so the offer says "today's", and today is the day it leaves. The move saved is still the original one (§below).
+check('9. ...whose sentence names the day he sees it on, never the day it was first written for',
+  /put today's /.test(moved.text) && !new RegExp(`${YESTERDAY_NAME}'s`).test(moved.text.slice(moved.text.lastIndexOf('Want me to'))), moved.sample)
 // RE-ANCHORED 20 Oct 2026 (Ashley, "text + small buttons always"): the row is a line of the offer's text now
 // ("<day>: <before> → Moved to …"), read off the offer's own change lines instead of a leaf's grandparent.
 const rows = await ev(`[...document.querySelectorAll('[data-testid="proposal-card"] [data-offer-line="change"]')]
   .map(n => n.textContent.trim()).filter(t => /Moved to /.test(t))`)
 check('9b. ...and so does the row under it, and the promise beside it',
-  Array.isArray(rows) && rows.some(t => t.includes(YESTERDAY_NAME)) && !rows.some(t => t.includes(TODAY_NAME)), rows)
+  Array.isArray(rows) && rows.some(t => t.startsWith(TODAY_NAME)) && !rows.some(t => t.includes(YESTERDAY_NAME)), rows)
 check('9c. the day that will not count as missed is the day it LEFT',
-  new RegExp(`${YESTERDAY_NAME} won't count as a missed session`).test(moved.text)
-    && !new RegExp(`${TODAY_NAME} won't count as a missed session`).test(moved.text), moved.sample)
+  new RegExp(`${TODAY_NAME} won't count as a missed session`).test(moved.text)
+    && !new RegExp(`${YESTERDAY_NAME} won't count as a missed session`).test(moved.text), moved.sample)
 // RE-ANCHORED 15 Sep 2026, same reason as verify:activity-swap. This pinned the
 // literal "Shall I?" — Ashley's old card grammar — so her change that day
 // ("Want me to X?") turned it red with nothing wrong, and it would have stayed
