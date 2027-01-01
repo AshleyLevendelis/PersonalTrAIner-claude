@@ -132,7 +132,7 @@ export function blueprintPlanFor(profile: UserProfile, exclusions: string[] = []
   }
 }
 
-/** A build-up set is at least the bar (or the lightest pair); under that it is the empty bar, once. A carry builds up on its first trip. */
+/** A build-up set is at least the bar (or the lightest pair); under that it is the empty bar, once. A carry (small work here) builds up on its first trip. */
 const RAMP_SET_SECONDS = 75
 function withLeadIns(day: WorkoutDay, d: BlueprintDay, profile: UserProfile): WorkoutDay {
   const lead = d.rows.find(r => r.tier === 1)?.name, short = (day.warmup?.ramp_ups.length ?? 0) > 1 && /^(20-30|30-45)$/.test(profile.session_duration_preference)
@@ -140,7 +140,7 @@ function withLeadIns(day: WorkoutDay, d: BlueprintDay, profile: UserProfile): Wo
   const ramp_ups = (day.warmup?.ramp_ups ?? []).flatMap(block => {
     const ex = day.exercises.find(e => e.name === block.exercise), entry = getExerciseEntry(block.exercise), row = d.rows.find(r => r.name === block.exercise)
     const kg = ex?.suggested_load_kg
-    if (!ex || !entry || !row || kg == null || entry.prescription_type === 'distance_load' || row.tier === 3) return []
+    if (!ex || !entry || !row || kg == null || row.tier === 3) return []
     const isLead = block.exercise === lead
     if (!isLead && (short || ++extra > 2)) return []
     const floor = getEquipmentFloorKg(entry), bar = loadingMode(entry) === 'barbell' || loadingMode(entry) === 'ez_bar'

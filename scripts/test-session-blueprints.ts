@@ -323,12 +323,12 @@ const PLAN_RULES: Record<string, PlanRule> = {
   'no related lift is off its partner by more than the engine\'s own tolerance': x => loading(x).flatMap(w => Object.values(scorePlan(x.p, [{ ...w, week_number: 1 }], x.id, { skipComparisons: true }).dimensions).flatMap(x => x.deductions).filter(d => d.rule === 'load_incoherent').map(d => `${tag(x, w)} ${d.detail}`)),
   'nobody presses heavier dumbbells than they row': x => loading(x).flatMap(w => { const heaviest = (names: string[]) => Math.max(0, ...w.days.flatMap(d => d.exercises).filter(e => names.includes(e.name)).map(e => e.suggested_load_kg ?? 0)); const press = heaviest(['Dumbbell Bench Press', 'Dumbbell Floor Press', 'Incline Dumbbell Press']), row = heaviest(['Chest-Supported Row', 'Dumbbell Rows', 'Bent-Over Dumbbell Row']); return press && row && press > row ? [`${tag(x, w)} press ${press} row ${row}`] : [] }),
   // (Never more than a tenth under: a dumbbell squat in sets of five to seven steps back one pair for its sets of six to eight.)
-  'a new block is never less work on a lift than the block before': x => {
-    const best = new Map<string, { max: number; said: string }>()
+  'a new block is never less work on a lift than the block before, and never fewer reps at the same weight': x => {
+    const best = new Map<string, { max: number; kg: number; top: number; said: string }>()
     return loading(x).filter(w => w.week_in_block === 3).flatMap(w => {
       const now = gym(w).flatMap(d => lifts(d).map(e => ({ e, d, r: range(e.reps) }))).filter(o => o.r && o.e.suggested_load_kg)
-      const bad = lateInPregnancy(x.p, weekDate(w)) ? [] : now.filter(o => { const was = best.get(`${o.d.day} ${o.e.name}`); return was && (o.e.suggested_load_kg! * (1 + o.r![1] / 30)) < was.max * 0.9 }).map(o => `${tag(x, w, o.d, o.e)} after ${best.get(`${o.d.day} ${o.e.name}`)!.said}`)
-      for (const o of now) best.set(`${o.d.day} ${o.e.name}`, { max: o.e.suggested_load_kg! * (1 + o.r![1] / 30), said: `${o.e.reps} at ${o.e.suggested_load_kg}` })
+      const bad = lateInPregnancy(x.p, weekDate(w)) ? [] : now.filter(o => { const was = best.get(`${o.d.day} ${o.e.name}`); return was && (o.e.suggested_load_kg! * (1 + o.r![1] / 30) < was.max * 0.9 || (o.e.suggested_load_kg === was.kg && o.r![1] < was.top)) }).map(o => `${tag(x, w, o.d, o.e)} after ${best.get(`${o.d.day} ${o.e.name}`)!.said}`)
+      for (const o of now) best.set(`${o.d.day} ${o.e.name}`, { max: o.e.suggested_load_kg! * (1 + o.r![1] / 30), kg: o.e.suggested_load_kg!, top: o.r![1], said: `${o.e.reps} at ${o.e.suggested_load_kg}` })
       return bad
     })
   },
@@ -374,7 +374,7 @@ const SPOIL: Record<string, () => Plan> = {
   'a body-weight move never asks for more than the person\'s own estimate': () => { const x = planOf('Tom'); dayOf(x, 3, 2).exercises.find(e => e.name === 'Pull-Ups')!.reps = '12-15'; return x },
   'no related lift is off its partner by more than the engine\'s own tolerance': () => { const x = planOf('Tom'); dayOf(x, 7, 2).exercises.push({ ...dayOf(x, 7, 2).exercises[0], name: 'Barbell Bench Press', suggested_load_kg: 30 }); return x },
   'nobody presses heavier dumbbells than they row': () => { const x = planOf('Karen'); dayOf(x, 11).exercises.find(e => e.name === 'Dumbbell Bench Press')!.suggested_load_kg = 14; return x },
-  'a new block is never less work on a lift than the block before': () => { const x = planOf('Priya'); dayOf(x, 7).exercises[0].suggested_load_kg = 20; return x },
+  'a new block is never less work on a lift than the block before, and never fewer reps at the same weight': () => { const x = planOf('Priya'); dayOf(x, 7).exercises[0].suggested_load_kg = 20; return x },
   'hard stops hold on the date of every week: injury, pregnancy, age, level, kit, bans': () => { const x = planOf('due in February, novice'); dayOf(x, 14).exercises[0].name = 'Bulgarian Split Squats'; return x },
   'from 28 weeks pregnant the weights hold and the effort stays at 7': () => { const x = planOf('due in February, novice'); for (const e of dayOf(x, 15).exercises) if (e.suggested_load_kg) e.suggested_load_kg += 10; return x },
   'a health tick holds the big lifts at 8 and the cardio at 7, with no rounds': () => { const x = planOf('blood pressure, advanced'); dayOf(x, 11).exercises[0].intensity = 'RPE 9'; return x },
