@@ -9,6 +9,15 @@ import { setLabelLong, honestSessionMinutes, type SetRef } from './session-deriv
 import { isMalformedZeroWeight } from './set-log-store'
 import type { Within } from './time-limit'
 
+// A DAY MOVED, RESTED, MISSED OR SWAPPED FROM THIS PHONE: counted, so a write of the app's being worked out for the day as it was is worked out
+// again (plan-live.ts standing, through mesocycle-persistence.ts).
+const dayMarks = new Map<string, number>()
+export const dayMarkStamp = (profileId: string): number => dayMarks.get(profileId) ?? 0
+function marked(profileId: string, landed: boolean): boolean {
+  if (landed) dayMarks.set(profileId, dayMarkStamp(profileId) + 1)
+  return landed
+}
+
 export async function upsertDailyMetric(metric: Omit<DailyMetric, 'id' | 'created_at' | 'updated_at'>) {
   const { data, error } = await supabase
     .from('daily_metrics')
@@ -185,7 +194,7 @@ export async function setDeliberateRest(
       .update({ deliberate_rest: resting, updated_at: new Date().toISOString() })
       .eq('id', existing.id)
     if (error) console.error('setDeliberateRest: update failed', error)
-    return !error
+    return marked(profileId, !error)
   }
 
   // Nothing to clear if there is no row — and creating one to say "not
@@ -203,7 +212,7 @@ export async function setDeliberateRest(
     deliberate_rest: true,
   })
   if (error) console.error('setDeliberateRest: insert failed', error)
-  return !error
+  return marked(profileId, !error)
 }
 
 /**
@@ -306,7 +315,7 @@ export async function setSessionMove(
       .update({ moved_to_date: toDate, updated_at: new Date().toISOString() })
       .eq('id', existing.id)
     if (error) console.error('setSessionMove: update failed', error)
-    return !error
+    return marked(profileId, !error)
   }
 
   // Nothing to clear if there is no row, and creating one to say "not moved"
@@ -325,7 +334,7 @@ export async function setSessionMove(
     moved_to_date: toDate,
   })
   if (error) console.error('setSessionMove: insert failed', error)
-  return !error
+  return marked(profileId, !error)
 }
 
 /** Puts a day's mark back, or takes it off (the session moved onto it is due there). */
@@ -334,7 +343,7 @@ async function setDayMark(profileId: string, m: DayMark, on: boolean): Promise<b
     .update({ ...(m.swappedFor ? { swapped_for_activity: on ? m.swappedFor : null } : {}), ...(m.rest ? { deliberate_rest: on } : {}), ...(m.missed ? { marked_missed: on } : {}), updated_at: new Date().toISOString() })
     .eq('profile_id', profileId).eq('date', m.date)
   if (error) console.error('setDayMark failed', error)
-  return !error
+  return marked(profileId, !error)
 }
 
 export interface DayChangeRows { writes: MoveWrite[]; clears?: DayMark | null }
@@ -412,7 +421,7 @@ export async function setMarkedMissed(
       .update({ marked_missed: missed, updated_at: new Date().toISOString() })
       .eq('id', existing.id)
     if (error) console.error('setMarkedMissed: update failed', error)
-    return !error
+    return marked(profileId, !error)
   }
 
   // Nothing to clear if there is no row — and creating one to say "not
@@ -429,7 +438,7 @@ export async function setMarkedMissed(
     marked_missed: true,
   })
   if (error) console.error('setMarkedMissed: insert failed', error)
-  return !error
+  return marked(profileId, !error)
 }
 
 /**
@@ -463,7 +472,7 @@ export async function setSwappedForActivity(
       .update({ swapped_for_activity: activity, updated_at: new Date().toISOString() })
       .eq('id', existing.id)
     if (error) console.error('setSwappedForActivity: update failed', error)
-    return !error
+    return marked(profileId, !error)
   }
 
   if (!activity) return true
@@ -477,7 +486,7 @@ export async function setSwappedForActivity(
     swapped_for_activity: activity,
   })
   if (error) console.error('setSwappedForActivity: insert failed', error)
-  return !error
+  return marked(profileId, !error)
 }
 
 /**

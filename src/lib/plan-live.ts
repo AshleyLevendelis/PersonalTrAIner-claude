@@ -93,10 +93,15 @@ export function onPlanInHand(id: string, listener: (plan: Plan) => void): () => 
 }
 /** A plan read or made: it is the one in hand from now on. `isNew`: it takes another's place, so whatever the app was working out for the old one goes. */
 export function holdPlan(id: string, plan: Plan, isNew = false): void {
+  // THE FIRST PLAN OF A VISIT MAY BE OLDER THAN HIS LAST EDIT (the phone's own copy is written a moment after it): what he changed with no signal
+  // goes on top, so the screen shows it and nothing is ever sent without it.
+  const kept = isNew || hands.has(id) ? [] : send?.onPhone(id) ?? []
+  if (kept.length > 0) { plan = withWeeks(plan, kept); for (const w of kept) owe(id, w.week_number) }
   hands.set(id, { plan, made: isNew || !hands.has(id) ? ++made : hands.get(id)!.made })
   tell(id)
 }
-export const forgetPlan = (id: string): void => { hands.delete(id) }
+export const forgetPlan = (id: string): void => { hands.delete(id); owed.delete(id) }
+const withWeeks = (plan: Plan, weeks: readonly MesocycleWeek[]): Plan => plan.map(w => weekOf(weeks, w.week_number) ?? w)
 /** A read of the stored plan that began at `readFrom`, with what changed here since: what is waiting to be saved, or landed after it began. */
 export function withNewer(id: string, read: Plan, readFrom: number): Plan {
   const h = hands.get(id)
@@ -134,7 +139,9 @@ export interface PlanSend {
   drop: (id: string, weeks: number[]) => void
   /** The weeks on the phone that no save of this visit is carrying. */
   waiting: (id: string) => number[]
-  /** Whether he has begun today's session, and when a red flag was last raised, as prints. */
+  /** Every week of his kept there, as he left it. */
+  onPhone: (id: string) => MesocycleWeek[]
+  /** What he has logged today and which session today is, and when a red flag was last raised, as prints. */
   today?: (id: string) => string
   redFlag?: (id: string) => string
   /** No answer, so it may or may not have landed (against a plain refusal). */
@@ -197,9 +204,12 @@ export function savePlan(id: string, from: Plan, next: Plan, o: SaveOptions = {}
   if (his && !put()) return Promise.reject(new PlanMoved())
   const born = hands.get(id)?.made
   if (his && o.keepOffline) { for (const n of send?.waiting(id) ?? []) owe(id, n); send?.keep(id, weeksIn(planInHand(id, next), weeks)) }
-  let done!: Landing['done'], fail!: Landing['fail']
-  const landing = new Promise<'saved' | 'kept'>((yes, no) => { done = yes; fail = no })
-  const job: Landing = { who: his ? 'his' : 'app', weeks, changes, o, done, fail, inHand: his, settled: landing.catch(() => 'failed' as const), run: async () => {
+  let done!: Landing['done'], fail!: Landing['fail'], answer!: Landing['done']
+  const settled = new Promise<'saved' | 'kept'>((yes, no) => { done = yes; fail = no })
+  // HE IS ANSWERED IN SIX SECONDS, whoever is ahead of him in the queue: his edit is on the phone, and goes when its turn comes.
+  const soon = his && o.keepOffline ? setTimeout(() => { for (const n of job.weeks) owe(id, n); send?.kept(id, weeksIn(planInHand(id, next), job.weeks)); answer('kept') }, SAVE_WAIT_MS) : undefined
+  const landing = new Promise<'saved' | 'kept'>((yes, no) => { answer = yes; settled.then(yes, no).finally(() => clearTimeout(soon)) })
+  const job: Landing = { who: his ? 'his' : 'app', weeks, changes, o, done, fail, inHand: his, settled: settled.catch(() => 'failed' as const), run: async () => {
     // (Another plan has taken this one's place since: what was worked out for the old one is not written into it.)
     if (born !== undefined && hands.get(id)?.made !== born) { if (his) job.done('saved'); else job.fail(new PlanMoved()); return }
     if (!his && !put()) { job.fail(new PlanMoved()); return }
@@ -259,10 +269,11 @@ const asOf = (id: string, job: Job): Plan => laterFor(id, job).reverse().reduce(
 /** Weeks of his kept on the phone that have not landed. */
 const owed = new Map<string, Set<number>>()
 const owe = (id: string, n: number) => owed.set(id, (owed.get(id) ?? new Set()).add(n))
-/** These weeks are in storage: the phone's copy goes, but for a week he has changed again since. */
+/** These weeks are in storage: the phone's copy goes, but for a week he has changed again since and that is to be kept there. */
 function landedOn(id: string, job: Job, weeks: readonly number[]): void {
-  for (const n of weeks) owed.get(id)?.delete(n)
-  send!.drop(id, weeks.filter(n => !laterFor(id, job).some(j => j.weeks.includes(n))))
+  const gone = weeks.filter(n => !laterFor(id, job).some(j => j.o.keepOffline && j.weeks.includes(n)))
+  for (const n of gone) owed.get(id)?.delete(n)
+  send!.drop(id, gone)
 }
 const weeksIn = (plan: Plan, weeks: readonly number[]) => plan.filter(w => weeks.includes(w.week_number))
 const touch = (id: string, weeks: readonly number[]) => { for (const n of weeks) touched.set(`${id}|${n}`, Date.now()) }
@@ -271,8 +282,11 @@ const laterFor = (id: string, job: Job) => (queues.get(id) ?? []).filter((j): j 
 
 /** Weeks kept on the phone, on their way at last: the plan in hand holds them already, so its version goes. */
 export const sendWeeks = (id: string, weeks: MesocycleWeek[]): Promise<void> => new Promise((done, fail) => {
-  const numbers = weeks.map(w => w.week_number)
-  const job: Job = { who: 'his', weeks: numbers, run: async () => {
+  const job: Job = { who: 'his', weeks: weeks.map(w => w.week_number), run: async () => {
+    // (Sent since, or on its way with a later change: nothing to do. Kept by another window: the plan in hand takes it first.)
+    const still = send!.waiting(id), numbers = job.weeks.filter(n => still.includes(n)), unseen = weeks.filter(w => numbers.includes(w.week_number) && !owed.get(id)?.has(w.week_number))
+    if (numbers.length === 0) { done(); return }
+    if (hands.has(id) && unseen.length > 0) { hands.get(id)!.plan = withWeeks(hands.get(id)!.plan, unseen); tell(id) }
     const sending = weeksIn(hands.has(id) ? asOf(id, job) : weeks, numbers)
     try { await send!.weeks(id, sending, { waitMs: SAVE_WAIT_MS }); touch(id, numbers); landedOn(id, job, numbers); done() } catch (e) { if (!send!.unsure(e)) for (const n of numbers) owed.get(id)?.delete(n); fail(e) }
   } }

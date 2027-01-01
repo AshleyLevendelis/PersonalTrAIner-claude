@@ -4,6 +4,8 @@ import { toRow, fromRow, type MesocycleWeekRow } from './mesocycle-shape'
 import { snapPlanStart } from './plan-week'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { getLocalSetsForDate } from './set-log-store'
+import { dayMarkStamp } from './daily-tracking'
+import { readBorrowedDay } from './borrowed-day'
 import { getActiveSessionRecord } from './active-session-store'
 import { readRedFlag } from './red-flag'
 import { SAVE_WAIT_MS, connectPlanStore, planInHand, replacePlan, savePlan, sendWeeks, withNewer, type SaveOptions } from './plan-live'
@@ -57,8 +59,10 @@ connectPlanStore({
   kept: (id, weeks) => keepWeeks(id, weeks),
   drop: (id, numbers) => { for (const n of numbers) dropKeptWeeks(id, n) },
   waiting: id => Object.values(loadKept()).filter(k => k.profileId === id && k.sending !== KEEPER).map(k => k.week.week_number),
+  onPhone: id => [...keptPlanWeeks(id).values()],
   unsure: isNetworkFailure,
-  today: id => { try { const d = getLocalDateString(getAppNow(id)); return `${getLocalSetsForDate(id, d).rows.length > 0}|${getActiveSessionRecord(id, d)?.status === 'running'}` } catch { return '' } },
+  // (Which lifts and how many sets, whether the session is running, a session borrowed for today, and any day moved, swapped, rested or marked.)
+  today: id => { try { const d = getLocalDateString(getAppNow(id)); const logged = getLocalSetsForDate(id, d).rows; return [logged.length, [...new Set(logged.map(r => r.exercise_name))].sort(), getActiveSessionRecord(id, d)?.status === 'running', readBorrowedDay(id, d), dayMarkStamp(id)].join('|') } catch { return '' } },
   redFlag: id => String(readRedFlag(id)?.at ?? ''),
 })
 

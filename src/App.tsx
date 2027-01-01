@@ -3311,16 +3311,16 @@ function App() {
       const [{ comeBackToday }, { layoffStatus }, { getLastWorkingSessionDate, getLocalSetsForDate, getSetsForDate, getTrainingRows }, { sessionTrainedOn }, { backBefore }] = await Promise.all([import('@/lib/come-back-plan'), import('@/lib/layoff'), import('@/lib/set-log-store'), import('@/lib/session-trained'), import('@/lib/back-sessions')])
       const lastSessionDate = await getLastWorkingSessionDate(id, sweepToday), status = layoffStatus(lastSessionDate, sweepToday)
       if ((await getSetsForDate(id, sweepToday)).length > 0 || shownProfileId.current !== id) return
-      // The session he trains TODAY: moved here, borrowed ("Train anyway"), or the weekday's own. Moved away or not read: nothing is written,
-      // and the log says what it was afterwards (back-sessions.ts).
-      const trains = createdAt ? await sessionTrainedOn(id, sweepToday, createdAt, mesocycleNow.current.length) : null
-      if (!trains) return
       const since = backBefore(await getTrainingRows(id), sweepToday)
       if (!createdAt) return
       // Worked out on the plan as it stands, and again if he or a sweep changed it meanwhile (plan-live.ts).
       const wrote = await writeForApp(id, planNow(id), { profile, pool: poolProfile ?? profile }, async (plan, who) => {
         // (A set logged since the reads above: he has begun, and the session stays as he sees it.)
         if (shownProfileId.current !== id || getLocalSetsForDate(id, sweepToday).rows.length > 0) return null
+        // The session he trains TODAY: moved here, borrowed ("Train anyway"), or the weekday's own. Moved away or not read: nothing is written,
+        // and the log says what it was afterwards (back-sessions.ts). Asked each time: he may have moved it since.
+        const trains = await sessionTrainedOn(id, sweepToday, createdAt, plan.length)
+        if (!trains) return null
         const week = await comeBackToday({ profileId: id, profile: who.pool, mesocycle: plan, planCreatedAt: createdAt, liveWeek: getActiveMesocycleWeek(createdAt, now, plan.length), today: sweepToday, status, lastSessionDate, trains, ...(since !== undefined ? { since } : {}) })
         return week ? { next: plan.map(w => (w.week_number === week.week_number ? week : w)), value: null } : null
       })

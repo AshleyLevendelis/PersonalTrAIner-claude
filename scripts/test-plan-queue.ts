@@ -389,6 +389,50 @@ void (async () => {
     })
   }
 
+  if (section(9)) {
+    say('\n9. The re-review of 1 Jan 2027')
+    const d = DAYS[0], [clock9, logs, daily, borrowed] = await Promise.all(['dev-clock', 'set-log-store', 'daily-tracking', 'borrowed-day'].map(L))
+    const mark = (p: any[], w: number, note: string) => p.map((x: any) => (x.week_number === w ? { ...x, coach_note: note } : x)), noteOf = (w: number) => storedPlan()[w - 1].coach_note
+    await quiet(async () => {
+      // Closed within a moment of an edit made with no signal: the phone's own copy of the plan is older than the edit.
+      open(); mode = () => 'lost'; const p = live.planInHand('p', []); await saveScreen(p, removeRow(p, d, 3)); mode = () => 'ok'
+      live.forgetPlan('p'); live.holdPlan('p', asStored(PLAN)); const seen = names(screen, W, d).length; await store.sendKeptPlanWeeks('p')
+      check('9a. opened again on a copy of the plan older than the edit: the screen has it, and it is what is sent', seen === names(PLAN, W, d).length - 1 && names(storedPlan(), W, d).length === seen && !store.hasKeptPlanWeeks() && !differ(), [seen, names(storedPlan(), W, d).length, differ()])
+      // Kept by another window, while this one holds the plan as it was.
+      open(); box.set('fitplan_plan_pending_v1', JSON.stringify({ [`p|${W}`]: { profileId: 'p', week: removeRow(asStored(PLAN), d, 3)[W - 1], keptAt: AT } })); await store.sendKeptPlanWeeks('p')
+      check('9b. kept by another window: the plan in hand takes it before it is sent', names(storedPlan(), W, d).length === names(PLAN, W, d).length - 1 && !differ(), differ())
+      // Kept, and then saved with a later change of his while a third waits: the copy on the phone is done with.
+      open(); mode = () => 'lost'; const k = live.planInHand('p', []); await saveScreen(k, mark(k, W, 'kept')); let n = 0; delay = () => 20; mode = () => (n++ < 2 ? 'ok' : 'refuse')
+      const at = (w: number, text: string) => { const x = live.planInHand('p', []); return store.saveScopedEdit('p', text === 'day' ? removeRow(x, d, 3) : mark(x, w, text), w, 'today', { from: x }).then(() => 'saved', () => 'not saved') }
+      const three9 = [at(1, 'ahead'), at(W, 'later'), at(W, 'day')]; await three9[1]; const then9 = store.keptPlanWeeks('p').size, said = await Promise.all(three9); await live.planSettled('p'); mode = () => 'ok'; await store.sendKeptPlanWeeks('p')
+      check('9c. an older kept copy never comes back over a later change that was saved', said.join() === 'saved,saved,not saved' && noteOf(W) === 'later' && then9 === 0 && store.keptPlanWeeks('p').size === 0 && !differ(), [said, noteOf(W), then9, store.keptPlanWeeks('p').size])
+    })
+    await quiet(async () => {
+      const today = clock9.getLocalDateString(clock9.getAppNow('p')), set = (name: string, n: number) => logs.saveSet({ userId: 'p', sessionId: 's9', date: today, exerciseId: name, exerciseName: name, setNumber: n, weightKg: 20, reps: 8, repsCompleted: 8 })
+      await set('Goblet Squats', 1); const wrong: any[] = []
+      for (const [what, happens, want] of [
+        ['nothing', async () => {}, 1],
+        ['another lift logged, with one there already', () => set('Dumbbell Rows', 1), 2],
+        ['a day moved', () => daily.setSessionMove('p', '2026-09-09', today), 2],
+        ['a day swapped for an activity', () => daily.setSwappedForActivity('p', today, 'Tennis'), 2],
+        ['a rest day', () => daily.setDeliberateRest('p', today, true), 2],
+        ['a missed day', () => daily.setMarkedMissed('p', today, true), 2],
+        ['another day\'s session trained today', async () => borrowed.writeBorrowedDay('p', today, 'Friday'), 2],
+      ] as [string, () => Promise<unknown>, number][]) {
+        let tries = 0; const plan = asStored(PLAN); live.forgetPlan('p'); live.holdPlan('p', plan, true); delay = () => 1; mode = () => 'ok'
+        const app = live.writeForApp('p', plan, { profile }, async (p: any[]) => { tries++; await wait(25); return { next: mark(p, 2, `n${Math.random()}`), value: 1 } }); await wait(5); await happens(); const r = await app
+        if (tries !== want || !r.landed) wrong.push([what, tries, r.landed])
+      }
+      none('9d. what he logged today, or which session today is, changes while the app is working: worked out again (and not when nothing has)', wrong)
+    })
+    await quiet(async () => {
+      // (Real seconds.) The app's save of the whole plan takes nine; his edit is made just after it left.
+      open(); let n = 0; delay = () => (n++ === 0 ? 9000 : 1); const all = live.planInHand('p', []), app = live.writeForApp('p', all, { profile }, async (p: any[]) => ({ next: p.map((x: any) => ({ ...x, coach_note: 'app' })), value: 1 })); await wait(50)
+      const p = live.planInHand('p', []), began = Date.now(), said = await saveScreen(p, removeRow(p, d, 3)), took = Date.now() - began, pill = store.hasKeptPlanWeeks(); const r = await app; await live.planSettled('p')
+      check('9e. behind a slow save of the app\'s, his edit is answered in six seconds: kept, and then sent in its turn', said === 'kept' && took < 7000 && pill && r.landed && names(storedPlan(), W, d).length === names(PLAN, W, d).length - 1 && store.keptPlanWeeks('p').size === 0 && !differ(), [said, took, pill, r.landed, differ()])
+    })
+  }
+
   if (section(6)) {
     say('\n6. No other road to the plan (source)')
     const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/[^\n]*/g, '$1')
@@ -419,6 +463,8 @@ void (async () => {
       if (/(?<![.\w])(?:profile|poolProfile|restoredProfile|exclusions|effectiveExclusions)\b(?!\s*:)/.test(work)) own.push(`${f}: ${work.trim().slice(0, 160)}`)
     }
     check(`6f. ...and every one of them for the person it is handed (${found})`, found >= 8 && own.length === 0, [found, own])
+    const back = app.slice(app.indexOf('const wrote = await writeForApp('), app.indexOf('const wrote = await writeForApp(') + 1200)
+    check('6g. the first session back asks which session is today\'s each time it is worked out', /await sessionTrainedOn\(id, sweepToday, createdAt, plan\.length\)/.test(back) && (app.match(/await sessionTrainedOn\(/g) ?? []).length === 1)
     none('6e. the app\'s own checks write as the app', ['block-review', 'block-consistency', 'ceiling-reconcile', 'calibration-anchor', 'reforecast', 'plan-adaptations-store'].filter(f => !/writeForApp\(/.test(all.find(([x]) => x === `src/lib/${f}.ts`)![1])))
   }
 
