@@ -8,13 +8,13 @@
 // the reps climb, then the next block takes either more reps or the next real weight. Never less weight for the same reps, never the same of both.
 import type { UserProfile } from './types'
 import { getFlaggedJoints } from './exercise-plan'
-import type { ExerciseEntry } from './exercise-db'
+import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import type { BlueprintRow } from './blueprint-week'
 import { effortLabel, raiseReps } from './blueprint-plan'
 import { knownLevelOf } from './training-level'
 import { categorize, effectiveLoadingCeilingKg, loadingMode, prescribeLoad, printedWeeklyStepKg, roundDownToPlate, smallestStepKg, smallLoadStepShare, startsHeldBack, testingWeekFactor, unverifiedRampStepKg } from './load-prescription'
 import { climbsSlowly } from './guessed-climb'
-import { CLIMB, ADVANCED_GAP, DELTS, NEXT_STEP, PRICES, REP_LADDER, WEEKLY_MOST } from './session-blueprints'
+import { CLIMB, ADVANCED_GAP, DELTS, NEXT_STEP, PRICES, RAISE_OF_PRESS, REP_LADDER, WEEKLY_MOST } from './session-blueprints'
 
 interface Standing { block: number; kg: number; /** The block's range. */ reps: string; small: boolean; /** Blocks it has stood at this weight and range. */ still: number }
 export interface SheetLoad { kg: number; reps: string; small: boolean; /** The weight and reps without the advanced climb, where that is what raised them. */ from?: { kg: number; reps: string } }
@@ -46,6 +46,12 @@ export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => bo
     return Math.min(own, roundDownToPlate(was + (own - was) * gapClosed(block), loadingMode(entry)), effectiveLoadingCeilingKg(entry, categorize(entry), profile), PRICES[entry.name]?.most ?? Infinity)
   }
   const stood = new Map<string, { block: number; kg: number; range: string }>()
+  /** A raise or a fly in the hands goes up to the next dumbbell once that is no more than half of what they press overhead that block. (Anything else: NEXT_STEP.) */
+  const pressAllows = (entry: ExerciseEntry, row: BlueprintRow, block: number, next: number): boolean => {
+    const press = DELTS.has(row.slot) && loadingMode(entry) === 'dumbbell' ? getExerciseEntry('Dumbbell Shoulder Press') : undefined
+    const kg = press && prescribeLoad(press, profile, { targetRpeLabel: 'RPE 8', repRangeLabel: '8-10', quietTableCeiling: true, share: shareAt(block * 3 + 2, topFor(press)) }).starting_weight_kg
+    return !!kg && next <= kg * RAISE_OF_PRESS + 1e-9
+  }
   const climbed = (entry: ExerciseEntry, row: BlueprintRow, block: number, w: number, written: string, ceiling: number, plain: SheetLoad | null): SheetLoad | null => {
     if (!plain || block === 0 || logged(entry.name) || !climbsToOwnPrice(entry, profile, holds(entry))) return plain
     const end = towardOwn(entry, row, block, 3, written, ceiling)
@@ -59,7 +65,7 @@ export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => bo
     let range = written
     if (before?.block === block) range = before.range
     else if (small && !carry && before && given <= before.kg) {
-      const next = REP_LADDER.find(x => top(x) > top(before.range) && (top(x) <= 15 || DELTS.has(row.slot)))
+      const next = REP_LADDER.find(x => top(x) > top(before.range))
       range = next && (prescribeLoad(entry, profile, { targetRpeLabel: effortLabel(row, 3, ceiling), repRangeLabel: next, quietTableCeiling: true, share: 1, ownLevel: true }).starting_weight_kg ?? 0) >= before.kg ? next : before.range
     }
     const kg = before && before.block !== block ? Math.max(given, small ? before.kg : 0) : small && before ? before.kg : given
@@ -91,9 +97,9 @@ export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => bo
           // (a 2 kg step on a small dumbbell) do the reps climb a range at a time first. (A carry has its distance; a lift held at the estimate waits for his log.)
           const next = before.kg + step, far = before.still ? NEXT_STEP.last : NEXT_STEP.later
           const near = (range: string, over: number) => !held && next <= (priced(end, range, carry ? over : over * (1 - step / 2 / next)) ?? 0) + 1e-9
-          const more = block === 0 || carry || held || !written.includes('-') ? undefined : REP_LADDER.find(x => top(x) > top(before.reps) && top(x) > top(written) - 1 && (top(x) <= 15 || DELTS.has(row.slot)))
+          const more = block === 0 || carry || held || !written.includes('-') ? undefined : REP_LADDER.find(x => top(x) > top(before.reps) && top(x) > top(written) - 1)
           if (near(written, carry ? far : NEXT_STEP.soon)) kg = next
-          else if (block > 0 && !more && near(REP_LADDER[0], far)) { kg = next; reps = top(written) > 12 ? REP_LADDER[0] : written }
+          else if (block > 0 && !more && !held && (near(REP_LADDER[0], far) || (top(before.reps) >= 15 && pressAllows(entry, row, block, next)))) { kg = next; reps = top(written) > 12 ? REP_LADDER[0] : written }
           else { kg = before.kg; reps = more ?? (top(before.reps) > top(written) ? before.reps : written) }
         }
       } else {

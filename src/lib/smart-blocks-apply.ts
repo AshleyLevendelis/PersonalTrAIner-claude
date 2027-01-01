@@ -188,10 +188,10 @@ const EASIER_RPE_CAP = 7
 /** "RPE 7-8" -> "RPE 6-7": T11's deload stops 3 or more reps from failure (RPE 7 at most). */
 export function easedIntensity(intensity: string | undefined): string | undefined {
   if (!intensity) return intensity
-  return intensity.replace(/RPE\s*(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?/i, (all, a: string, b?: string) => {
+  return intensity.replace(/RPE\s*(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?(?:, last set \d+)?/i, (all, a: string, b?: string) => {
     const lo = Number(a)
     const hi = b != null ? Number(b) : lo
-    if (hi <= EASIER_RPE_CAP) return all
+    if (hi <= EASIER_RPE_CAP) return all.replace(/, last set.*/, '')
     const newHi = EASIER_RPE_CAP
     const newLo = Math.min(lo, newHi - 1)
     return newLo === newHi ? `RPE ${newHi}` : `RPE ${newLo}-${newHi}`

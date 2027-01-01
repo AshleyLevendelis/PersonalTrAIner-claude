@@ -640,11 +640,13 @@ export async function priceAddedLift(
 
 /** This effort label, no higher than a health tick allows ("RPE 8-9" is "RPE 7-8"); unchanged without one. */
 export function healthEffort<T extends string | undefined>(profile: UserProfile, intensity: T, name: string): T {
-  const m = /^RPE (\d+)(?:-(\d+))?$/.exec(intensity ?? ''), entry = getExerciseEntry(name)
+  const m = /^RPE (\d+)(?:-(\d+))?(?:, last set (\d+))?$/.exec(intensity ?? ''), entry = getExerciseEntry(name)
   const most = healthSetCeiling(profile, !!entry && isLoadedCompoundEntry(entry))
   if (!m || most == null) return intensity
-  const top = Number(m[2] ?? m[1])
+  const top = Number(m[3] ?? m[2] ?? m[1])
   if (top <= most) return intensity
+  // (A harder last set goes first, and the rest may already be inside.)
+  if (m[3] && Number(m[2] ?? m[1]) <= most) return intensity!.replace(/, last set.*/, '') as T
   return (m[2] ? `RPE ${Math.min(Number(m[1]), most - 1)}-${most}` : `RPE ${most}`) as T
 }
 

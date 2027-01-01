@@ -21,7 +21,7 @@ import { impliedMaxKg, weightForMaxKg } from './load-prescription'
 import { rebuildLoadForExercise } from './late-pregnancy-hold'
 
 /** RPE 6-7 at most: "RPE 8-9" reads "RPE 6-7", an easier label stays. */
-const easedIntensity = (label: Exercise['intensity']): Exercise['intensity'] => { const m = /^RPE (\d+)(?:-(\d+))?/.exec(label ?? ''); return m && Number(m[2] ?? m[1]) > 7 ? 'RPE 6-7' : label }
+const easedIntensity = (label: Exercise['intensity']): Exercise['intensity'] => { const m = /^RPE (\d+)(?:-(\d+))?/.exec(label ?? ''); return m && Number(m[2] ?? m[1]) > 7 ? 'RPE 6-7' : label?.replace(/, last set .*/, '') as Exercise['intensity'] }
 const BACK_REPS = '8-10'
 const OLDER_FROM = 60
 const LOWEST_REPS = 6, LOWEST_REPS_OLDER = 8

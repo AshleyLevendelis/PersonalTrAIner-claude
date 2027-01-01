@@ -73,7 +73,7 @@ First name that the person can do wins. "Home gym" is dumbbells, bench and bands
 | CALF | `Standing Calf Raise Machine`, `Seated Calf Raises` | `Single-Leg Dumbbell Calf Raise`, `Calf Raises (Bodyweight)` | `Single-Leg Dumbbell Calf Raise`, `Calf Raises (Bodyweight)` | `Single-Leg Calf Raise (Bodyweight)`, `Calf Raises (Bodyweight)` |
 | HIP-SIDE | `Hip Abduction Machine` | none | none | none |
 | TRUNK | `Cable Crunch`, `Hanging Leg Raises`, `Reverse Crunch` | `Dead Bug`, `Side Plank`, `Reverse Crunch` | `Dead Bug`, `Side Plank`, `Reverse Crunch` | `Dead Bug`, `Side Plank`, `Reverse Crunch` |
-| ANTI-ROTATION | `Pallof Press`, `Cable Woodchops` | `Pallof Press`, `Dumbbell Woodchop` | `Pallof Press`, `Dumbbell Woodchop` | `Side Plank`, `Bird Dog` |
+| ANTI-ROTATION | `Pallof Press`, `Side Plank` | `Pallof Press`, `Side Plank` | `Pallof Press`, `Side Plank` | `Side Plank`, `Bird Dog` |
 | ROTATION | `Landmine Rotation`, `Cable Woodchops` | `Dumbbell Woodchop` | `Dumbbell Woodchop` | none |
 | POWER | `Medicine Ball Slams` | `Medicine Ball Slams` | `Medicine Ball Slams` | `Medicine Ball Slams` |
 | JUMP | `Box Jumps`, `Broad Jumps` | `Broad Jumps` | `Broad Jumps` | `Broad Jumps` |
@@ -209,9 +209,9 @@ Listed in the order trained and kept: cuts come from the bottom, essentials (**E
 - **A learner** (Full Body A): SQUAT **E**, H-PRESS **E**, ROW **E**, CURL **E** (pair B) [fat_loss/functional/conditioning], SIDE DELT (pair B) [fat_loss/functional/conditioning], TRUNK [fat_loss/functional/conditioning], CURL **E** (pair B) x 2 [hypertrophy], CHEST-ISO (pair B) x 2 [hypertrophy], TRICEPS (pair C) x 2 [hypertrophy], CALF (pair C) x 2 [hypertrophy]
 - **B learner** (Full Body B): HINGE **E**, QUAD-2 **E** [hypertrophy; not 20-30], SINGLE-LEG **E** [fat_loss/functional/conditioning; not 20-30], V-PULL **E**, V-PRESS **E**, BICEPS x 2 [hypertrophy], REAR DELT (pair B) x 2, TRUNK (pair B) x 2
 - **C learner** (Full Body C): THRUST **E** [a bench or body weight only], SQUAT **E** from `Dumbbell Front Squat` [dumbbells only], INCLINE **E**, ROW **E**, SQUAT x 2 at 4 left [fat_loss/functional/conditioning; a bench or body weight only], THRUST x 2 [dumbbells only], CURL **E** [fat_loss/functional/conditioning], CARRY x 2 [fat_loss/functional/conditioning], CURL **E** (pair B) x 2 [hypertrophy], SIDE DELT (pair B) x 2 [hypertrophy], BICEPS (pair C) x 2 [hypertrophy], TRICEPS (pair C) x 2 [hypertrophy]
-- **A older** (Full Body A): SQUAT **E**, H-PRESS **E**, ROW **E**, CURL **E** [not 20-30], TRUNK x 2 [45 minutes and up], REAR DELT (pair B) x 2, BALANCE **E** (pair B), CALF x 2
-- **B older** (Full Body B): HINGE **E**, SINGLE-LEG **E** [45-60, 60-90, 90+], SINGLE-LEG [30-45], V-PULL **E**, V-PRESS **E**, CARRY **E** x 2, BALANCE **E**
-- **C older** (Full Body C): SIT-TO-STAND **E**, THRUST **E**, INCLINE **E**, ROW **E**, CURL x 2, ANTI-ROTATION (pair B) x 2, BALANCE **E** (pair B)
+- **A older** (Full Body A): SQUAT **E**, H-PRESS **E**, ROW **E**, CURL **E** [not 20-30], TRUNK x 2 [45 minutes and up], REAR DELT x 2, BALANCE **E** (first), CALF x 2
+- **B older** (Full Body B): HINGE **E**, SINGLE-LEG **E** [45-60, 60-90, 90+], SINGLE-LEG [30-45], V-PULL **E**, V-PRESS **E**, CARRY **E** x 2, BALANCE **E** (first)
+- **C older** (Full Body C): SIT-TO-STAND **E**, THRUST **E**, INCLINE **E**, ROW **E**, CURL x 2, ANTI-ROTATION x 2, BALANCE **E** (first)
 - **A build** (Full Body A): SQUAT **E**, H-PRESS **E** (pair A) +1 muscle, ROW **E** (pair A) +1 muscle, CURL **E**, SIDE DELT (pair B), TRICEPS (pair B), TRUNK x 2, CHEST-ISO [60-90, 90+], CALF [60-90, 90+]
 - **B build** (Full Body B): HINGE **E** from `Romanian Deadlifts`, QUAD-2 **E** [hypertrophy; not 20-30], SINGLE-LEG **E** [fat_loss; not 20-30], V-PULL **E** (pair A), V-PRESS **E** (pair A), CHEST-ISO x 2 [two-day week], REAR DELT (pair B), BICEPS (pair B) [hypertrophy], CARRY x 2 [fat_loss; hybrid/functional/combat style], CALF (pair C) x 2, TRUNK (pair C) x 2 [three days or more]
 - **C build** (Full Body C): THRUST **E** [a bench or body weight only], SQUAT **E** from `Dumbbell Front Squat` [dumbbells only], CURL **E** (pair B), QUAD-ISO (pair B), INCLINE **E** (pair A), ROW **E** (pair A), BICEPS (pair C) x 2 [hypertrophy], TRICEPS (pair C) x 2 [hypertrophy], SIDE DELT [fat_loss], CALF x 2
@@ -234,7 +234,7 @@ Listed in the order trained and kept: cuts come from the bottom, essentials (**E
 - **Upper and Power** (Upper Strength and Rotational Power (no loaded legs)): POWER x 3 [intermediate/advanced], ROTATION x 3, H-PRESS **E**, V-PULL **E** x as the lead from `Pull-Ups`, the same all plan, V-PRESS from `Landmine Press`, REAR DELT
 - **Easy Day** (Easy Day (Row, Light Press, Easy Aerobic)): ROW **E** x as the lead at 3 left, INCLINE **E** at 3 left, REAR DELT (pair B), TRUNK (pair B) at 3 left
 - **A2 learner** (Full Body A): SQUAT **E**, H-PRESS **E**, V-PULL **E**, CURL **E** (pair B) [fat_loss/functional/conditioning], SIDE DELT (pair B) [fat_loss/functional/conditioning], TRUNK [fat_loss/functional/conditioning], CURL **E** (pair B) x 2 [hypertrophy], SIDE DELT (pair B) x 2 [hypertrophy], TRICEPS (pair C) x 2 [hypertrophy], CALF (pair C) x 2 [hypertrophy]
-- **A2 older** (Full Body A): SQUAT **E**, H-PRESS **E**, V-PULL **E**, CURL **E** [not 20-30], TRUNK x 2 [45 minutes and up], REAR DELT (pair B) x 2, BALANCE **E** (pair B), CALF x 2
+- **A2 older** (Full Body A): SQUAT **E**, H-PRESS **E**, V-PULL **E**, CURL **E** [not 20-30], TRUNK x 2 [45 minutes and up], REAR DELT x 2, BALANCE **E** (first), CALF x 2
 - **A2 build** (Full Body A): SQUAT **E**, H-PRESS **E** (pair A) +1 muscle, V-PULL **E** (pair A) +1 muscle, CURL **E**, SIDE DELT (pair B), TRICEPS (pair B), TRUNK x 2, CHEST-ISO [60-90, 90+], CALF [60-90, 90+]
 - **A2 perform** (Full Body A): SQUAT **E**, H-PRESS **E** (pair A), V-PULL **E** (pair A), CURL **E**, ANTI-ROTATION x 2, REAR DELT, CALF
 
@@ -470,8 +470,11 @@ Weights are an estimate nobody has lifted. The testing week's discount for the l
 | `Cable Curls` | 1.15 | 1.5 |  |  |  |  |
 | `Preacher Curl (EZ bar)` | 1.05 | 1.25 |  |  |  |  |
 | `Cable Crunch` | 1.5 | 1.7 |  |  |  |  |
-| `Dumbbell Woodchop` | 1.5 | 2 |  |  |  |  |
-| `Cable Woodchops` | 1.2 | 1.4 |  |  |  |  |
+| `Dumbbell Woodchop` | 0.7 | 0.9 |  |  |  |  |
+| `Cable Woodchops` | 0.6 | 0.7 |  |  |  |  |
+| `Landmine Rotation` | 0.7 | 0.7 |  |  |  |  |
+| `Front Squat` | 1.02 | 1.02 |  |  |  |  |
+| `Deadlifts` | 0.93 | 0.93 |  |  |  |  |
 | `Rope Tricep Pushdown` | 1 | 1.35 |  |  |  |  |
 | `Overhead Tricep Extension` | 1 | 1.25 |  |  |  |  |
 | `Lying Dumbbell Tricep Extension` | 1.1 | 1.4 |  |  |  |  |
@@ -488,6 +491,7 @@ Weights are an estimate nobody has lifted. The testing week's discount for the l
 | `Incline Dumbbell Press` | `Dumbbell Shoulder Press` | 0.65 to 1 | overhead sits just under incline |
 | `Barbell Bench Press` | `Incline Barbell Bench Press` | 0.72 to 0.88 | four fifths of the flat press |
 | `Dumbbell Shoulder Press` | `Lateral Raises`, `Rear Delt Flyes` | 0.25 to 0.52 | one joint on a long arm: a third to a half of the press |
+| `Trap Bar Deadlift` | `Deadlifts` | 0.9 to 0.96 | the trap bar sits closer and starts higher |
 | `Goblet Squats` | `Dumbbell Front Squat` | 0.95 to 1.4 | two at the shoulders are never lighter than one at the chest |
 | `Preacher Curl (EZ bar)` or `Cable Curls` | `Hammer Curls`, `Incline Dumbbell Curls`, `Dumbbell Curls` | 0.7 to 1.45 | the pair together is near the bar |
 | `Rope Tricep Pushdown` or `Skull Crushers` | `Preacher Curl (EZ bar)`, `Cable Curls` | 0.65 to 1.25 | front and back of the arm are close |
@@ -548,3 +552,18 @@ Where this differs from the tables above, this wins.
 ## (n) The card waits for a ticked set (the owner, 1 Jan 2027: "Hold until the exercise has been ticked off"; the details CSCS)
 
 Every plan, not only these. The weeks ahead are a forecast; today's weight for a lift with nothing ticked is what its first loading week asked, in this block's reps and effort, without the weekly steps, the block's gain or (k)'s climb. So (k) is seen in the weeks ahead and never on the card of somebody who logs nothing, and a log puts a lift on its own sets. Basis: a load nobody has lifted yet has produced no adaptation to build on.
+
+## (o) Small sheet fixes (1 Jan 2027, CSCS, after the third look at whole plans)
+
+Where this differs from anything above, this wins.
+
+1. **A pull-up or chin-up is built up to with their own body weight**, one set of five (three where the work is fives or fewer, or has nothing added). The printed plan had called it an empty bar; the card never did.
+2. **Two left is the hardest a lift of more than one joint is asked for**, in any block. One to two only for the advanced, muscle gain, high recovery, third block. A small lift stays at two left and takes its **last set** to one ("RPE 8, last set 9"). An advanced lifter's first block is untouched on the big lifts, so the effort no longer builds for them: the weight does.
+3. **A minute after each half of a pair**, at every length. A press with a pull takes 75 s from 45 minutes, comes down to the minute first when the day is over its time, and then the small pair gives a set off both halves, never under two. A few minutes over is answered that way before a place is dropped. Cost: a 20-30 minute day is two sets of its press and pull, not three.
+4. **A front squat is 80 to 85% of the back squat of the same block, a trap bar 5 to 10% over a straight bar at equal reps** (the straight bar came down 7%; the trap bar did not go up). A front squat in week 7 can still match the back squat of week 3: that is (k), four weeks on, not a front squat priced as a back squat.
+5. **Nobody from 60, nor a novice from 50 training for everyday strength, has a walk set on a lifting day.** Both of the week's walks are on days off, so they show as optional, as everything on a day off does.
+6. **Balance opens the day**, on fresh legs, as part of the warm-up. Never last, never in a pair.
+7. **Single-leg work meets a weight before it works with one.** From 50, a novice goes from a split squat with nothing in the hands (block 1) to a light pair with four left (block 2) to a working pair (block 3). A sore lower back still gets no kettlebell deadlift, raised or not: the exclusion list rules it out.
+8. **A twist for speed is light and has no effort number**: "fast, stop when it slows", at about half of what could be turned slowly, and it holds there. Woodchops left the anti-rotation place, which a side plank shares with the band press. The fighter's hard gym day opens with two sets of three small jumps, outside the count of places.
+9. **A raise stops at fifteen reps.** At fifteen it takes the next dumbbell once that is half of what they press overhead or less; until then it holds at fifteen.
+10. **Calves twice a week for a three-day novice** (the second trunk drill gave way), **curls twice for a muscle-gain beginner** (the rear-delt fly gave way: three rows a week already train it, and the 18 sets are full), and a five-day week near 105 sets: 75 s rests on small lifts from an hour up, and no extra set on a straight-arm pulldown.

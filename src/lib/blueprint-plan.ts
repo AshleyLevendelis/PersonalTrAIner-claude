@@ -6,7 +6,7 @@ import type { TrainingPhase } from './periodization'
 import { getExerciseEntry } from './exercise-db'
 import { mapTier, OPTIONAL_CARDIO_FOCUS } from './exercise-plan'
 import { blueprintBlocks, RAMP_SET_SECONDS, unitsOf, type BlueprintCardio, type BlueprintDay, type BlueprintRow, type BlueprintWeek } from './blueprint-week'
-import { BLOCK_PHASES, LEAD_IN, LIGHT_WEEK, WEEK_IN_HAND } from './session-blueprints'
+import { BLOCK_PHASES, BODY_MOVES, LAST_SET, LEAD_IN, LIGHT_WEEK, WEEK_IN_HAND } from './session-blueprints'
 import { resolveLoadFields, primerPrescription, type RampBlock, type WarmupBlock, type WarmupItem } from './warmup'
 import { getEquipmentFloorKg, loadingMode, prescribeLoad } from './load-prescription'
 import { healthCautionApplies } from './health-conditions'
@@ -21,11 +21,12 @@ const isPrimer = (r: { name: string }) => getExerciseEntry(r.name)?.mechanics_ti
 /** "2-3" left is RPE 7-8. Weeks 1 and 2 of a block sit a little under the written effort, and a ceiling (health, late pregnancy) holds. */
 export function effortLabel(r: BlueprintRow, weekInBlock: number, ceiling = 10): string {
   const left = /^(\d)(?:-(\d))?/.exec(r.effort)
-  if (isPrimer(r)) return r.slot === 'BALANCE' ? 'Steady, not a struggle' : /fast/.test(r.effort) ? 'Fast: stop while every rep is fast' : 'Light and controlled'
+  if (/^fast/.test(r.effort)) return 'Fast: stop when it slows'
+  if (isPrimer(r)) return r.slot === 'BALANCE' ? 'Steady, not a struggle' : 'Light and controlled'
   if (!left) return `RPE ${Math.min(7, ceiling)}: ${r.effort}`
   const inHand = WEEK_IN_HAND[Math.min(weekInBlock, 3) - 1], top = Math.min(ceiling, 10 - Number(left[1])), low = Math.min(top, 10 - Number(left[2] ?? left[1]))
   const from = Math.floor(low - inHand), to = Math.ceil(top - inHand)
-  return `RPE ${from === to ? to : `${from}-${to}`}`
+  return `RPE ${from === to ? to : `${from}-${to}`}${r.effort === LAST_SET && to < ceiling ? `, last set ${to + 1}` : ''}`
 }
 
 /** The range for a lift whose weight cannot move: its bottom comes up, its top never passes the written one. */
@@ -131,11 +132,13 @@ export function withLeadIns(day: WorkoutDay, rows: readonly Pick<BlueprintRow, '
   const lead = rows.find(r => r.tier === 1)?.name, short = (day.warmup?.ramp_ups.length ?? 0) > 1 && /^(20-30|30-45)$/.test(profile.session_duration_preference)
   let extra = 0
   // (Every day's first lift is built up to, whatever the engine's own rule says of it: a hip thrust, a pair of dumbbells, a pull-up with a belt on.)
-  const given = day.warmup?.ramp_ups ?? [], first = day.exercises.find(e => e.name === lead), belt = !!first?.suggested_added_load_kg
-  const built: RampBlock[] = first && !given.some(r => r.exercise === lead) && (belt || first.suggested_load_kg != null)
-    ? [{ exercise: first.name, abbreviated: false, sets: belt ? [{ set_number: 1, load_percent: 0, reps: 5, note: 'Your own weight, nothing added' }] : LEAD_IN.map((s, i) => ({ set_number: i + 1, ...s, note: `${s.load_percent}% of today's working weight` })) }, ...given] : given
+  const given = day.warmup?.ramp_ups ?? [], first = day.exercises.find(e => e.name === lead)
+  // A pull-up is built up to with a few of their own, never with a bar: three where the work is fives or fewer, or with nothing added.
+  const belt = !!first?.suggested_added_load_kg, own = !!first && first.suggested_assistance_kg == null && (belt || BODY_MOVES[first.name]?.lift === 'pull'), few = !belt || Number(first!.reps.split('-').pop()) <= 6 ? 3 : 5
+  const built: RampBlock[] = first && (own || (!given.some(r => r.exercise === lead) && first.suggested_load_kg != null))
+    ? [{ exercise: first.name, abbreviated: false, sets: own ? [{ set_number: 1, load_percent: 0, reps: few, note: 'Your own weight, nothing added' }] : LEAD_IN.map((s, i) => ({ set_number: i + 1, ...s, note: `${s.load_percent}% of today's working weight` })) }, ...given.filter(r => r.exercise !== lead)] : given
   const ramp_ups = built.flatMap(block => {
-    if (belt && block.exercise === lead) return [block]
+    if (own && block.exercise === lead) return [block]
     const ex = day.exercises.find(e => e.name === block.exercise), entry = getExerciseEntry(block.exercise), row = rows.find(r => r.name === block.exercise)
     const kg = ex?.suggested_load_kg
     if (!ex || !entry || !row || kg == null) return []

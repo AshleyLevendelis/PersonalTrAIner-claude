@@ -19,7 +19,7 @@ import { hasLogged } from './training-base'
 /** A day the sheet wrote, that still holds one of its places. */
 export const onSheet = (d: Pick<WorkoutDay, 'day_type' | 'exercises'> | null | undefined): boolean => BLUEPRINTS_IN_BUILD && !!d?.day_type && d.exercises.some(e => e.slot)
 /** The day's first lift: the place the rest of the day is built round, whatever its own tier. */
-export const sheetLead = (d: Pick<WorkoutDay, 'exercises'>): Exercise | undefined => d.exercises.find(e => e.in_main_place || e.tier === 'tier_1_primary') ?? d.exercises[0]
+export const sheetLead = (d: Pick<WorkoutDay, 'exercises'>): Exercise | undefined => d.exercises.find(e => e.in_main_place || e.tier === 'tier_1_primary') ?? d.exercises.find(e => e.slot !== 'BALANCE') ?? d.exercises[0]
 /** A plan the sheet wrote. */
 export const sheetPlan = (weeks: readonly Pick<MesocycleWeek, 'days'>[]): boolean => BLUEPRINTS_IN_BUILD && weeks.some(w => w.days.some(onSheet))
 /** The person as a road prices them: on a plan from the sheet, by the sheet's prices. Never saved. */

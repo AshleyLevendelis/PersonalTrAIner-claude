@@ -83,7 +83,8 @@ const RULES: Record<string, (x: After) => string[]> = {
     const max = (o: Exercise) => impliedMaxKg(o.suggested_load_kg!, o.reps, o.intensity) ?? 0
     const else_ = x.now.filter(o => o.week_number === w.week_number).flatMap(o => o.days.filter(q => q.day !== d.day).flatMap(q => q.exercises)).find(o => o.name === e.name && o.suggested_load_kg)
     if (!else_) return []
-    const gap = Math.abs(max(e) - max(else_)), step = smallestStepKg(getExerciseEntry(e.name)!) * 1.5
+    // (One real step of weight, read in the same terms as the gap.)
+    const gap = Math.abs(max(e) - max(else_)), step = (max(else_) / else_.suggested_load_kg!) * smallestStepKg(getExerciseEntry(e.name)!) * 1.01
     return gap > Math.max(step, max(else_) * 0.12) ? [`${tag(x, w, d, e)} against ${else_.reps} ${else_.suggested_load_kg}`] : []
   })),
   'every new lift that carries a weight has one': x => changed(x).flatMap(({ w, d }) => d.exercises.filter(e => e.slot && /kg/.test(e.suggested_load ?? '') !== !!e.suggested_load_kg && !e.suggested_added_load_kg).map(e => tag(x, w, d, e))),

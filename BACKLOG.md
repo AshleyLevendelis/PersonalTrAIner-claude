@@ -2,6 +2,13 @@
 
 Newest first. One line each.
 
+- [ ] **SESSION BLUEPRINTS, SMALL SHEET FIXES (1 JAN 2027), on `claude/blueprints`. Blueprint plans only, off by default.** Ten faults of the third look, each fixed in the sheet (CSCS, `blueprints.md` (o)).
+  - Effort: no lift of more than one joint past two left (one to two only for the advanced, muscle gain, high recovery, third block); a small lift reaches nine on its last set alone. Pairs rest a minute or more. A straight bar is priced 7% under a trap bar.
+  - Shape: balance opens the day; a twist for speed is light with no effort number; raises stop at fifteen reps; three small jumps before the fighter's squat; calves twice for a three-day novice, curls twice for a muscle-gain beginner; a five-day week near 105 sets.
+  - A walk is never set on a lifting day from 60, or from 50 for everyday strength. On a day off the app calls everything optional (the owner's ruling), so Alan's and Grace's week now has no cardio that counts as due: his to say.
+  - Checked and refused: a light raised kettlebell deadlift for a sore lower back (the exclusion list rules it out). Said plainly: a week 7 front squat can still match week 3's back squat, because the owner's climb moved the squat on.
+  - A 20-30 minute day pays for the longer pair rests with a set off its press and pull (22 sets a week to 18 for the low-recovery two-day lifter).
+
 - [ ] **THE CARD'S WEIGHT HOLDS UNTIL THE LIFT IS TICKED (1 JAN 2027), on `claude/blueprints`. NOT merged; EVERY plan, old ones too.** The owner: **"Hold until the exercise has been ticked off"**, over climbing by date.
   - A lift with no set ticked stays at what its first loading week asked, said in a new block's reps and effort (`card-hold.ts`, read only by `todays-card-weights.ts`, so card, build-up, coach, watch, Home and the program's today row agree). Carries, belts, assisted help and a weight given at setup hold too. The forecast ahead still climbs; generation is unchanged.
   - Found: the first-session price already held most of it, but rose inside a block as the effort did, and the "how your other lifts compare" price was taken of the climbing number. A logged lift moves one session's step at most and not at all after ten days away: nothing date-driven found there.
