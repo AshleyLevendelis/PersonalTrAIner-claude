@@ -3328,7 +3328,7 @@ const LEG_BELT: ReadonlySet<string> = new Set(['single_leg', 'knee_dominant', 'h
  * What a dip or a pull-up moves (the body and the belt) against the same person's bench or row, one rep each, at the generous end of the
  * published strength tables (CSCS): women carry a smaller press for the same dip.
  */
-const BODY_LIFT_OF_BAR = { male: 1.45, female: 1.6 }
+export const BODY_LIFT_OF_BAR = { male: 1.45, female: 1.6 }
 
 export function prescribeAddedLoad(
   entry: ExerciseEntry,

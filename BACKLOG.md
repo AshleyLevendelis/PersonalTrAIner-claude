@@ -2,6 +2,14 @@
 
 Newest first. One line each.
 
+- [ ] **SESSION BLUEPRINTS, STEP 1: THE SHEET AS CODE (1 JAN 2027, his "why are we still getting exercise plans which are not good enough"), on `claude/blueprints`. NOT merged; no change to any plan the app makes.**
+  - Today's plans were blind-marked about 4.8 of 10; eight weeks written by hand from the blueprint sheet 8.9. `session-blueprints.ts` is the sheet as data, `blueprint-week.ts` gives one person's week from it: first name on the slot's list
+    they can do, the written dose, lowest places dropped until it fits, every gap said with its reason. Nothing is scored. Kit, injuries, pregnancy, age, level and bans are the engine's own pool, never a copy.
+  - Thirteen calls made where the sheet was impossible or open (CSCS): (h) of `docs/plans/session-blueprints/blueprints.md`. A sore lower back's hinge is a hip thrust and a leg curl.
+  - No screen asks for a split and setup always writes "ai_recommendation", so nobody can have chosen one today; an old row's full body, upper/lower or push/pull/legs is respected where written, a body-part split stays on the old engine.
+  - `test:session-blueprints` (64 checks on 774 weeks); 30 breaks of the code, 30 caught, two only after the check or its cases were mended. `code-weeks.md` is the twelve people's weeks, for a blind mark.
+  - Not done: weights, block 3's extra set, the lighter fourth week, close variations, every edit road, runners and the pathway (steps 2-7 of `build-plan.md`). Not marked by anyone yet.
+
 - [ ] **THE SHORT COACH, A TRIAL (1 JAN 2027, his "canned, ready responses"), on `claude/slim-coach`. NOT merged, switch off by default (`COACH_SHORT`).** `docs/plans/slim-coach.md`.
   - A rulebook of 18,400 characters (live 188,657) and 53 tools (79). Blind marks on 20 conversations: short with brief thinking beats the live coach 77%; short alone 55%. Cost a reply about
     $0.014 against $0.033. Safety 66 of 74 against 58, but worse than live in five cases, corrected and NOT re-run: the model account ran out of prepaid credit (402) after 480 calls.
