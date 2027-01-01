@@ -397,7 +397,7 @@ console.log('\n13. Work and rest are told apart in every theme, with every accen
   check('the gap check still fires on Golden as it was (both brown)', deltaE('#8E5400', '#A85F00') < PHASE_GAP)
   check('the timer, its card and its session strip all take rest from that one colour', ['RoundField', 'RoundCard', 'ProtocolChips', 'RoundTimerSheet', 'round-phase'].every(f => !/rest: [^\n]*--role-warn|(?:bg|background|boxShadow)[^\n]*(?<!12%[^\n]*)var\(--role-warn\)(?! 12%)/.test(readFileSync(join(ROOT, `src/components/timers/${f}.${f === 'round-phase' ? 'ts' : 'tsx'}`), 'utf8'))))
 }
-check('the paper rule no longer sets the ring colours (the theme does, after it)', !/\[data-canvas="light"\]\s*\{[^}]*--chart-/.test(css))
+check('the paper rule no longer sets the ring colours (the theme does, after it)', !/\[data-canvas="light"\]\s*\{[^}]*--chart-[\w-]+\s*:/.test(css))
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed\n`); process.exit(1) }
 console.log('\nAppearance: every value reachable, every preview honest.\n')

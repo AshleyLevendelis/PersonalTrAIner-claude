@@ -71,9 +71,9 @@ export function NextSetButton({ root, bottom, workDone, onFinish, onFinishShown 
       style={{ bottom, background: 'linear-gradient(to top, var(--background) 70%, transparent)' }}
     >
       {finish || !next ? (
-        <Button className="h-[52px] w-full text-[0.9375rem] font-semibold" data-testid="finish-fixed" onClick={press}>Finish session</Button>
+        <Button className="h-[58px] w-full rounded-full text-[1.0625rem] font-semibold" data-testid="finish-fixed" onClick={press}>Finish session</Button>
       ) : (
-      <Button className="h-auto min-h-[52px] w-full py-1.5 text-[0.9375rem] font-semibold" data-next-set-button aria-label={nextSetLabel(next)} onClick={press}>
+      <Button className="h-auto min-h-[58px] w-full rounded-full py-1.5 text-[1rem] font-semibold" data-next-set-button aria-label={nextSetLabel(next)} onClick={press}>
         {/* THE LIFT'S NAME IS READ FIRST, AND NOTHING IS EVER CUT (22 Dec 2026: "Log set 2 · I… 20 kg per hand × 15" with
             large text). What does not fit on a line goes on the next one, the weight, its unit and the reps together. */}
         <span className="min-w-0 max-w-full whitespace-normal text-center leading-[1.2]">

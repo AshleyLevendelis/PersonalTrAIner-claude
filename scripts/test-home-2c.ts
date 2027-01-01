@@ -82,7 +82,7 @@ async function main() {
   }))
   const fresh = hero('not_started')
   check('not started: "Today · Session 2 of 3", the length on the right', /Today · Session 2 of 3/.test(text(fresh)) && /data-testid="home-session-length">~45 min</.test(fresh), text(fresh).slice(0, 120))
-  check('...the name with its last word in mint', /data-home-title[^>]*>Full Body <span class="text-primary-text"[^>]*>Power<\/span>/.test(fresh), fresh.match(/data-home-title[^>]*>.*?<\/span><\/span>/)?.[0])
+  check('...the name, whole and in one colour over the figure', /data-home-title[^>]*>Full Body Power<\//.test(fresh), fresh.match(/data-home-title[^>]*>.*?<\/span><\/span>/)?.[0])
   check('...no set bar before the first set', !/data-home-set-progress/.test(fresh))
   check('...the Start button inside the card, under the name and above the week', fresh.indexOf('data-home-title') < fresh.indexOf('data-home-cta') && fresh.indexOf('data-home-cta') < fresh.indexOf('data-home-week') && fresh.indexOf('data-home-title') > 0)
   check('...and the card is the hero (the tour\'s anchor and the state it is in)', /data-tour="hero" data-home-hero="not_started"/.test(fresh))
@@ -97,9 +97,9 @@ async function main() {
   const rest = renderToStaticMarkup(React.createElement(SessionHero as React.FC<Record<string, unknown>>, {
     status: 'rest', data: { ...data('rest'), today: '2026-09-08', dayName: 'Tuesday' }, week: tally, sessionGlance: '', done: false, minutes: null, setsLogged: 0, setsPlanned: 0, prCount: 0, topPr: null, cta: false,
   }))
-  check('rest: "Rest day", the eyebrow says only "Today", the week\'s count on the right, no bar', /Rest <span[^>]*>day<\/span>/.test(rest) && /data-home-eyebrow="[^"]*">Today</.test(rest) && /1 of 3 sessions done/.test(text(rest)) && !/data-home-set-progress/.test(rest), text(rest).slice(0, 160))
+  check('rest: "Rest day", the eyebrow says only "Today", the week\'s count on the right, no bar', /data-home-title[^>]*>Rest day<\//.test(rest) && /data-home-eyebrow="[^"]*">Today</.test(rest) && /1 of 3 sessions done/.test(text(rest)) && !/data-home-set-progress/.test(rest), text(rest).slice(0, 160))
   const moved = hero('moved', { cta: false })
-  check('moved: "Moved to Thursday", the session named as waiting', /Moved to <span[^>]*>Thursday</.test(moved) && /Full Body Power is waiting for you on Thursday/.test(text(moved)))
+  check('moved: "Moved to Thursday", the session named as waiting', /data-home-title[^>]*>Moved to Thursday<\//.test(moved) && /Full Body Power is waiting for you on Thursday/.test(text(moved)))
   const unknown = hero('unknown', { cta: false })
   check('unknown: "Checking your plan…", no mint word, no Start button', /Checking your plan…/.test(text(unknown)) && !/text-primary-text"[^>]*>plan…/.test(unknown) && !/data-home-cta/.test(unknown))
   const home = strip(readFileSync('src/components/Dashboard.tsx', 'utf8'))
@@ -127,18 +127,19 @@ async function main() {
   check('Home keeps its rotation rules: held while touched or focused, never under reduced motion', /onPointerDown=\{\(\) => setHeld\(true\)\}/.test(home) && /if \(count < 2 \|\| reduced \|\| held\) return/.test(home))
 
   console.log('\n5. The ring row')
-  const ring = (share: number | null) => renderToStaticMarkup(React.createElement(RingCell, { k: 'water', share, color: 'blue', icon: React.createElement('i'), value: '0.8 L', label: 'water', onClick: () => {}, ariaLabel: 'Water' }))
+  // THE BODY LOOK (1 Jan 2027): a number over a slim bar in place of a ring; the share it shows is the same one.
+  const ring = (share: number | null) => renderToStaticMarkup(React.createElement(RingCell, { k: 'water', share, color: 'blue', value: '0.8 L', label: 'Water', of: '2L', onClick: () => {}, ariaLabel: 'Water' }))
   const quarter = ring(0.25)
-  const dash = quarter.match(/stroke-dasharray="([\d.]+) ([\d.]+)"/)
-  check('a ring is drawn to its share (a quarter of the way round)', !!dash && Math.abs(Number(dash[1]) / Number(dash[2]) - 0.25) < 0.001, dash?.[0])
-  check('...a ring with no target is an empty track, marked so', /data-share="none"/.test(ring(null)) && /opacity="0"/.test(ring(null)))
-  check('...and the ring, its value and its label are one button (44px tall at least)', /^<button type="button"[^>]*min-h-\[44px\][^>]*data-key-row="water"/.test(quarter) && /0\.8 L[\s\S]*water<\/span><\/span><\/button>$/.test(quarter))
+  check('the bar is drawn to its share (a quarter of the way)', /data-ring="water" data-share="0.250" style="width:25%/.test(quarter), quarter)
+  check('...one with no target is an empty track, marked so', /data-share="none" style="width:0%/.test(ring(null)))
+  check('...past its target it is full, never wider than its track', /style="width:100%/.test(ring(1.6)))
+  check('...and the bar, its value and its label are one button (52px tall at least)', /^<button type="button"[^>]*min-h-\[52px\][^>]*data-key-row="water"/.test(quarter) && /0\.8 L[\s\S]*Water<\/span>[\s\S]*of 2L<\/span><\/button>$/.test(quarter), quarter)
   const cells = [...home.matchAll(/<RingCell k="(\w+)"[\s\S]*?\/>\n/g)].map(m => ({ k: m[1], src: m[0] }))
   // RE-ANCHORED 26 Nov 2026: this said "the word sleep is absent from Home", true while the app recorded none. He picked
   // sleep option A that day (a ROW against his usual, never a target and never a score), so the property is the ring.
-  check('four rings in one row: calories, protein, water, steps (no sleep RING: sleep is a row against his usual, never a target)', cells.map(c => c.k).join(',') === 'calories,protein,water,steps' && !/<RingCell k="sleep/i.test(home) && !/sleep[^\n]{0,40}(score|target|%)/i.test(home.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')) && // RE-ANCHORED 22 Dec 2026: four across while each number fits, two by two with large text; what is on screen is
+  check('four numbers in one row: calories, protein, water, steps (no sleep RING: sleep is a row against his usual, never a target)', cells.map(c => c.k).join(',') === 'calories,protein,water,steps' && !/<RingCell k="sleep/i.test(home) && !/sleep[^\n]{0,40}(score|target|%)/i.test(home.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')) && // RE-ANCHORED 22 Dec 2026: four across while each number fits, two by two with large text; what is on screen is
       // measured, verify:everyday-screens G3. The starter tier ("Show numbers" off) draws only water and steps, in two.
-      /RING_COLUMNS = '[^']*50% - 2px[^']*4 \* var\(--ring-min\)/.test(home) && /grid \$\{showNumbers \? '[^']*' : 'grid-cols-2'\}[^\n]*gridTemplateColumns: RING_COLUMNS[^\n]*data-home-today data-home-rings/.test(home), cells.map(c => c.k))
+      /RING_COLUMNS = '[^']*50% - 7px[^']*4 \* var\(--ring-min\)/.test(home) && /grid \$\{showNumbers \? '[^']*' : 'grid-cols-2'\}[^\n]*gridTemplateColumns: RING_COLUMNS[^\n]*data-home-today data-home-rings/.test(home), cells.map(c => c.k))
   check('steps opens the steps entry here; the other three open Nutrition (where water is logged)', /onClick=\{\(\) => setStepsOpen\(o => !o\)\}/.test(cells.find(c => c.k === 'steps')?.src ?? '') && cells.filter(c => c.k !== 'steps').every(c => /onClick=\{toNutrition\}/.test(c.src)))
   check('"N% of targets" is the mean of the four rings', /todaySoFarPercent\(\[calShare, proteinShare, waterShare, stepsShare\]\)/.test(home) && /data-testid="home-so-far">\{soFar == null \? '—' : `\$\{soFar\}%`\}/.test(home))
 

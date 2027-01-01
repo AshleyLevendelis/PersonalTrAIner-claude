@@ -63,6 +63,8 @@ const PLAN_DAYS_AGO = new URLSearchParams(location.search).has('plan-days-ago') 
 const STRENGTH_WEEK = new URLSearchParams(location.search).has('strength-week')
 const created = PLAN_SUNDAY ? sundayBefore.toISOString() : new Date(anchorNowMs() - (PLAN_TODAY ? 0 : PLAN_DAYS_AGO + (STRENGTH_WEEK ? 56 : 0)) * 86400000).toISOString()
 const TRAIN_TODAY = new URLSearchParams(location.search).has('session-day')
+// ?session-day=first: today is the week's FIRST training day, an upper-body one (the figure's push-day drawing).
+const TRAIN_FIRST = new URLSearchParams(location.search).get('session-day') === 'first'
 // ?cardio-day: he trains Sunday, Monday, Wednesday and Friday and asked for two cardio days a week (INPUTS: Profile's
 // days and "Cardio days a week"); the generator then decides which days are cardio. verify:watch-workouts reads the
 // plan beside a workout the watch recorded on such a day.
@@ -235,7 +237,7 @@ const profileRow = {
   session_duration_preference: '45-60', workout_split_preference: 'upper_lower',
   // ?session-day makes the anchor's Wednesday a training day (an INPUT: which days she trains), for a driver that
   // needs a session today on the whole app (verify:live-set-count). Without it the page is exactly as before.
-  training_days: DAYS.map((day, i) => ({ day, available: (RUNNING_GOAL ? [0, 1, 3, 5] : CARDIO_DAY ? [0, 1, 3, 5] : TRAIN_TODAY ? [1, 3, 4, 5] : [1, 2, 4, 5]).includes(i) })),
+  training_days: DAYS.map((day, i) => ({ day, available: (RUNNING_GOAL ? [0, 1, 3, 5] : CARDIO_DAY ? [0, 1, 3, 5] : TRAIN_TODAY ? (TRAIN_FIRST ? [3, 4, 5, 6] : [1, 3, 4, 5]) : [1, 2, 4, 5]).includes(i) })),
   ...(RUNNING_GOAL ? { running_goal: '5k' } : {}),
   ...(CARDIO_DAY ? { cardio_days_per_week: 2 } : {}),
   weekly_schedule: {}, dietary_preferences: [], exercise_exclusions: [],

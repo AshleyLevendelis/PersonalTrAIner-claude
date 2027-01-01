@@ -7,13 +7,16 @@ import { cn } from "@/lib/utils"
 // one line is what propagates the borderless treatment to every screen that
 // wasn't individually redesigned. Call sites that want a hairline back must
 // now ask for it explicitly.
+//
+// THE BODY LOOK (1 Jan 2027, his pick): every card is the same glass, a lit top edge and a soft shadow (.body-panel in
+// index.css, in the components layer so a call site's own fill or radius still wins).
 // ---------------------------------------------------------------------------
 
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="card"
-      className={cn("bg-card text-card-foreground rounded-xl", className)}
+      className={cn("body-panel text-card-foreground", className)}
       {...props}
     />
   )

@@ -16,7 +16,7 @@ import type { Tab } from '@/lib/app-route'
 // TAB_BAR_HEIGHT_PX, which BottomDock.tsx imports to compute its own offset.
 // ---------------------------------------------------------------------------
 
-export const TAB_BAR_HEIGHT_PX = 64
+export const TAB_BAR_HEIGHT_PX = 72
 
 /**
  * `data-tour` keys for the app tour's nav stops (AppTour.tsx). Derived from
@@ -98,14 +98,16 @@ export function BottomTabBar({
     // Borderless: the top hairline is replaced by a fade from transparent into
     // --surface-deep, so the bar separates from the canvas by fill alone (3a/3b).
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 bg-[color:var(--surface-deep)]"
+      className="fixed inset-x-0 bottom-0 z-40"
       style={{
         paddingBottom: 'env(safe-area-inset-bottom)',
-        backgroundImage: 'linear-gradient(180deg, rgba(0,0,0,0) 0%, var(--surface-deep) 45%)',
+        background: 'linear-gradient(180deg, transparent 0%, var(--background) 42%)',
       }}
       aria-label="Primary"
     >
-      <div className="mx-auto flex max-w-6xl items-stretch" style={{ height: TAB_BAR_HEIGHT_PX }}>
+      {/* A FLOATING BAR (the body look, 1 Jan 2027): one rounded panel off the edges, the page fading out under it. */}
+      <div className="mx-auto max-w-lg px-3" style={{ height: TAB_BAR_HEIGHT_PX }}>
+      <div className="body-bar flex h-[64px] items-stretch rounded-full px-1" data-tab-bar>
         {leftTabs.map(t => (
           <SideTabButton key={t.tab} {...t} active={activeTab === t.tab} onClick={() => onTabChange(t.tab)} />
         ))}
@@ -124,7 +126,7 @@ export function BottomTabBar({
             // the bar — straight into the middle of a composer or add bar
             // sitting directly on it. Everywhere else it stays raised.
             className={`relative flex shrink-0 items-center justify-center rounded-full text-primary-foreground transition-shadow glow-mint-box ${
-              flatChatDisc ? 'mt-0 size-11' : '-mt-6 size-14'
+              flatChatDisc ? 'size-11' : 'size-[52px]'
             } ${
               chatAttention ? 'chat-unread' : ''
             } ${
@@ -151,6 +153,7 @@ export function BottomTabBar({
         {rightTabs.map(t => (
           <SideTabButton key={t.tab} {...t} active={activeTab === t.tab} onClick={() => onTabChange(t.tab)} />
         ))}
+      </div>
       </div>
     </nav>
   )

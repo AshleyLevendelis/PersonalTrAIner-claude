@@ -1,0 +1,29 @@
+# The body look (phone)
+
+His pick, 1 Jan 2027: look "I, The body", then "Build the body look". Turned down on the way: dials everywhere, pictures
+everywhere ("too many icons and looks too childish"), a plain one. The one thing he liked in the first was the plate
+calculator's loaded bar, so the bar is in this one. The drawing: `docs/design/phone/body-look.png`.
+
+## What it is
+- **One figure, today's.** It stands at the top of Home and beside the session on Exercise, and lights the muscles today's
+  lifts are aimed at; what only helps is dim. Push day chest and shoulders, leg day cropped on the legs, pull day the
+  back, a rest day unlit. A woman's app draws a woman. Read off the same muscle map as the exercise sheets.
+- **No boxes round the main thing.** The session's name, large, in one colour, on the page; panels are glass with depth.
+- **The set he is on, in big**: weight and reps with − and +, and the bar as it should be loaded. It types into the row's
+  own boxes; it holds no numbers itself.
+- **The rest is the watch's violet**, a bar that drains.
+- One lettering everywhere (the watch's), figures of even width. The typewriter face is gone.
+- Every theme draws the figure from its own colours, light ones included.
+
+## Rules it keeps
+His earlier rulings: no rings on today's workout, Start as the one big button, 44px taps, nothing removed, "N of M weeks"
+and never a streak, the week list only when asked. The figure fades before the words begin, so they always read.
+
+## Order
+1. Home, Exercise, lifting, rest, the tab bar, the shared card. **Built.**
+2. Nutrition: four tall bars in place of the five rings (this replaces his 11 Nov "one circle with all the rings"), the
+   calories as the big number. 3. Chat. 4. Tools. Then a full sweep before any merge.
+
+## Held by
+`test:body-look` (the figure over generated plans, the bar's sum, the themes), `verify:body-look` (the whole app booted).
+The women's figure is from react-native-body-highlighter (MIT, licence in the file), as the man's is.

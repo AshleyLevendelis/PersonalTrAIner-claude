@@ -64,6 +64,8 @@ import { seededRngFromKey } from '@/lib/seeded-random'
 import { executeSecondSportVolume } from '@/lib/pending-action-executor'
 import { loadPlanEditContext } from '@/lib/plan-edit-context'
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
+import { BodyStage } from '@/components/BodyStage'
+import { bodyFor } from '@/hooks/useBodyShapes'
 import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
 import { useBottomDockHeight } from '@/hooks/useBottomDockHeight'
 import { ceilingToAskFor, saveStatedCeiling, declineStatedCeilings } from '@/lib/load-ceiling-prompt'
@@ -1737,9 +1739,9 @@ export function TodayPanel({
   )
   const heroLeft = showsTodaysSession ? (
     <div>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="whitespace-nowrap text-[0.625rem] font-semibold uppercase tracking-[.12em] text-primary-text">
+          <span className="on-body whitespace-nowrap text-[0.8125rem] font-semibold text-primary-text">
             {/* TODAY IS TODAY'S NAME even when another day's session is borrowed onto it (user
                 test 8 Oct 2026, finding 16). */}
             {status === 'running' ? 'Today · in progress' : `Today · ${todayName}`}
@@ -1767,16 +1769,15 @@ export function TodayPanel({
         ) : status === 'finished' ? (
           <span className="shrink-0 whitespace-nowrap text-[0.6875rem] text-text-tertiary" data-testid="hero-status">Done</span>
         ) : sessionEstimate.length ? (
-          <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[0.75rem] text-text-tertiary" data-testid="hero-length">
+          <span className="on-body flex shrink-0 items-center gap-1 whitespace-nowrap text-[0.8125rem]" data-testid="hero-length">
             <Clock className="size-3.5" aria-hidden /> {sessionEstimate.length}
           </span>
         ) : null}
       </div>
       {/* THE NAME, ITS LAST WORD LIT. NO META LINE UNDER IT: his 12 Nov 2026 ruling, "remove the ring and the three
           lines of text here and leave the rest" (kicker, time, name, Start). */}
-      <p className="mt-2 break-words text-[1.75rem] font-bold leading-[1.1] tracking-[-.03em]" data-testid="hero-focus">
-        {focusWords.slice(0, -1).join(' ')}{focusWords.length > 1 ? ' ' : ''}
-        <span className="text-primary-text glow-text">{focusWords[focusWords.length - 1]}</span>
+      <p className="on-body mt-3 max-w-[13rem] break-words text-[2.375rem] font-bold leading-none tracking-[-.04em]" data-testid="hero-focus">
+        {focusWords.join(' ')}
       </p>
       {/* THE REASON BESIDE THE NUMBER (audit §6.5): "why is it shorter than I asked for", always visible,
           never behind an expander, under the length it explains. */}
@@ -1795,7 +1796,7 @@ export function TodayPanel({
         <>
         <Button
           ref={heroStartRef}
-          className={notThisSession ? 'mt-4 h-[52px] w-full text-[0.9375rem] font-semibold' : `mt-4 ${PRIMARY_CTA_CLASS}`}
+          className={notThisSession ? 'mt-6 h-[54px] w-full rounded-full text-[0.9375rem] font-semibold' : `mt-6 ${PRIMARY_CTA_CLASS}`}
           style={notThisSession ? undefined : PRIMARY_CTA_STYLE}
           variant={notThisSession ? 'outline' : 'default'}
           onClick={start}
@@ -2073,6 +2074,7 @@ export function TodayPanel({
         onToggleExpanded={setWeekNotesOpen}
         aboveNote={gpCard}
         hero={heroLeft}
+        body={heroLeft ? <BodyStage place="session" sex={bodyFor(profile?.gender)} exercises={workout?.exercises} /> : undefined}
         aboveHero={swappedToday ? ownNow : undefined}
         weekOpen={weekOpen}
         onToggleWeek={() => { setWeekOpen(o => !o); setPeekDate(null) }}

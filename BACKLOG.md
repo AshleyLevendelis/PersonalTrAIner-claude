@@ -2,6 +2,18 @@
 
 Newest first. One line each.
 
+- [ ] **THE PHONE IN THE BODY LOOK, PART 1: HOME AND EXERCISE (1 JAN 2027, his "Build the body look").** `docs/plans/phone-body-look.md`. Nutrition, the chat and Tools are still to do; NOT merged.
+  - **Chosen by him** from a fourth drawing. Built: today's muscles on a figure (his or hers), the session's name unboxed, the big weight and reps with the loaded bar, a violet draining rest, a floating tab
+    bar, glass on every card, one lettering.
+  - **Decided here**: a muscle is lit in full when a lift is AIMED at it, dim when it only helps. By a share of the day's sets a push day often left the chest dim, because shoulders take more small lifts.
+    The figure is at half strength or less behind the session's name. The set rows stay under the big panel: it types into them, so edit, delete, warm-ups and drops are all where they were.
+  - **CSCS**: nothing prescribed changes. + and − move by the kit's smallest real step and never under the bar.
+  - Re-anchored on the new drawing: `test:home-2c`, `test:hero-surface`, `test:exercise-demo`, `test:appearance`. New: `test:body-look` (22), `verify:body-look` (16). 14 deliberate breaks: 12 caught,
+    one showed a guard that did nothing (deleted), one did not create the fault and was caught when made properly.
+  - App size: 2 kB more to download; a woman's figure is 49 kB of its own, fetched only on her phone. Ceilings moved to the measured figures.
+  - NOT PROVEN: a real phone, and the other browser drivers (they run in the full sweep before any merge).
+- [ ] **THE WATCH TO MATCH THE PHONE (1 JAN 2027, his "make the watch ui match the phone").** DRAWN, not built: `docs/design/watch/body-look-2027-01-01.png`. It would replace the round timer's look he picked
+  the same morning. The figure needs the phone to send today's lit muscles, so it wants a phone AND watch rebuild; an older phone sends none and no figure is drawn.
 - [x] **THE WATCH IN HIS ROUND TIMER'S LOOK (1 JAN 2027, his "Build this look").** Every screen of the watch app, not only the ten drawn. `docs/plans/watch-round-timer-look.md`, pictures in
   `docs/design/watch/round-timer-look/`.
   - **Chosen by him** from the third drawing; C and D were turned down. It replaces the black of 31 Dec, whose layout rules stand.

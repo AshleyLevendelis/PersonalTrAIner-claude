@@ -2507,6 +2507,10 @@ that has not happened. "I want it to give real coaching and real value."
   31 Dec "Build A" and its "no capitals"; what stands from that: ONE main action on every screen as the curved band at the foot of the glass (mint to do it, dark to leave a wait), weight × reps side by side,
   a number logged from the screen it was changed on, no zone WHILE LIFTING (cardio keeps his zone names), no "next exercise" screen, "How did that feel?" on a screen of its own with 48 dp answers. The round
   timer's setup (next line) is untouched. A new watch screen uses `FaceView`, `EdgeButton`, `GlassPill`. `test:watch-real` measures it. Needs a watch rebuild
+- **The phone's look is "the body": his ruling 1 Jan 2027, "Build the body look"** (after three others were turned down; `docs/plans/phone-body-look.md`): a figure at the top of Home and beside the
+  session on Exercise lights what today's lifts are aimed at (his or hers by profile, unlit on a rest day); the set he is on is big, with − and + and the loaded bar, typed into the row's own boxes; the rest is
+  violet and drains; cards are glass; one lettering, no typewriter face. It fades before the words begin, and every theme draws it in its own colours. Four bars replace Nutrition's five rings (his 11 Nov 3d) when
+  that screen is built. `test:body-look`, `verify:body-look`
 - **Outdoor records location, indoor never does: his ruling 1 Jan 2027** ("outdooe should record location and indoor shoudnt"): Run, Walk and a planned session on foot carry Outdoor / Indoor on the watch's
   start screen; Indoor never switches location on, and the choice is kept. It NARROWS his 28 Nov "Save the route" to outdoors. `test:watch-real`, `test:watch-app`. Needs a watch rebuild
 - **The watch's round timer setup is his chosen design: his words 4 Dec 2026, "this is better"**

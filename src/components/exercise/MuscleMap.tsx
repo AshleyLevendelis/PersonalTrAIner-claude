@@ -32,38 +32,9 @@
 // there is nothing for prefers-reduced-motion to suppress.
 // ---------------------------------------------------------------------------
 
-import { useEffect, useState } from 'react'
 import { readMuscleMap, type MuscleTier } from '@/lib/muscle-map'
 import type { BodyView } from '@/lib/body-paths'
-
-type Shapes = typeof import('@/lib/body-paths').BODY_SHAPES
-
-// THE SHAPES ARE THEIR OWN CHUNK, loaded the first time a figure is drawn. They
-// are about 45 kB of path data and nobody needs them until an exercise sheet
-// opens, so they stay off first paint. This is still "drawn in the bundle, not
-// fetched": the build lists every file it makes and the service worker saves
-// them all to the phone (vite-asset-manifest.ts), so the chunk is there with no
-// signal. `import(` below is the ONE dynamic import in this file and names an
-// own-bundle module, never a host.
-let loaded: Shapes | null = null
-let loading: Promise<Shapes> | null = null
-function loadShapes(): Promise<Shapes> {
-  loading ??= import('@/lib/body-paths').then(m => (loaded = m.BODY_SHAPES))
-  return loading
-}
-
-/** The shapes once the chunk is in, and `failed` if it could not be had (a stale tab, a cleared cache). */
-function useBodyShapes(): { shapes: Shapes | null; failed: boolean } {
-  const [shapes, setShapes] = useState<Shapes | null>(loaded)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    if (loaded) return
-    let live = true
-    loadShapes().then(s => { if (live) setShapes(s) }).catch(() => { loading = null; if (live) setFailed(true) })
-    return () => { live = false }
-  }, [])
-  return { shapes, failed }
-}
+import { useBodyShapes } from '@/hooks/useBodyShapes'
 
 /**
  * Each figure is cropped to its own body (the library's sheet puts the front

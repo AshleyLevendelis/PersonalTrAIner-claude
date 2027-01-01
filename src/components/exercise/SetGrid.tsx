@@ -30,7 +30,8 @@ import { repRange, setNudgeFor, type SetNudge } from '@/lib/set-nudge'
 import { bodyweightEffortLine, bodyweightSetNudge, bodyweightOfferOpen, type BodyweightAllowance } from '@/lib/bodyweight-progression'
 import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged } from '@/lib/pr-engine'
 import { getExerciseEntry, isBandEquipped } from '@/lib/exercise-db'
-import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, takesPlateCalculator, plateBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
+import { SetStepper } from '@/components/exercise/SetStepper'
+import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, smallestStepKg, takesPlateCalculator, plateBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
 import { checkLoggedSetWeight, typedWeightQuestion, MAX_LOGGABLE_SET_KG, repsLookImpossible, prescribedRepsHigh } from '@/lib/set-plausibility'
 import { blankWeightFor, blankWorkingRepsFor, carriedWeightFor, tickedRepsFor, type BlankWeight } from '@/lib/set-row'
 import type { UserProfile } from '@/lib/types'
@@ -1155,8 +1156,33 @@ export function SetGrid({
     </button>
   ) : null
 
+  // THE SET TO DO NOW, IN BIG (SetStepper.tsx): what the open row's boxes show, typed into the same boxes.
+  const stepper = onCard && activeRow ? (() => {
+    const input = inputFor(activeRow)
+    const kg = Number(probeNeedsWeight(activeRow) ? input.weight : (input.weight || defaultWeightFor(activeRow)))
+    const count = Number(input.reps || blankRepsFor(activeRow))
+    const seconds = prescriptionUnit(prescriptionType) === 'seconds'
+    const metres = prescriptionUnit(prescriptionType) === 'meters'
+    return (
+      <SetStepper
+        title={isWarm(activeRow) ? setLabelLong(activeRow) : `Set ${activeRow.setNumber} of ${Math.max(totalSets, activeRow.setNumber)}`}
+        warm={isWarm(activeRow)}
+        weight={bandOnly || input.isBodyweight || (!!catalogEntry && !isExternallyLoaded(catalogEntry) && !(kg > 0)) ? undefined : kg > 0 ? kg : null}
+        unit={loadUnitLabel ?? 'kg'}
+        stepKg={catalogEntry ? smallestStepKg(catalogEntry) : 2.5}
+        barKg={plateButton && !takesAddedLoad && !(loadUnitLabel && loadUnitLabel !== 'kg') ? plateBarKg(catalogEntry) : undefined}
+        count={count > 0 ? count : null}
+        countWord={seconds ? 'sec' : metres ? 'm' : 'reps'}
+        countStep={seconds || metres ? 5 : 1}
+        onWeight={v => updateInput(activeRow, 'weight', String(v))}
+        onCount={v => updateInput(activeRow, 'reps', String(v))}
+      />
+    )
+  })() : null
+
   return (
     <div className={`pb-1 space-y-1 ${onCard ? '@container/sets' : ''}`}>
+      {stepper}
       {hasFold && (
         <button
           type="button"
