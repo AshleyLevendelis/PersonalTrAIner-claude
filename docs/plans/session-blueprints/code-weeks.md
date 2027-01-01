@@ -284,11 +284,11 @@ No kilos: the app sets weights. Effort is reps left in the tank. A1 and A2 are d
 | 3 | Bulgarian Split Squats | 2 x 6-10 each side | 120 s | 2 |
 | 4 | Seated Leg Curl | 3 x 8-12 | 75 s | 2 |
 | 5 | Seated Cable Row | 3 x 6-10 | 120 s | 2 |
-| 6 | Suitcase Carry | 4 x 30 s each side | 30 s | stop with 10 s in hand |
+| 6 | Suitcase Carry | 3 x 30 s each side | 30 s | stop with 10 s in hand |
 
 **Cardio:** 17 minutes. 4 rounds of 3 minutes hard, 1 minute easy between, then 2 minutes easy (effort 8 out of 10), on the Assault Bike.
 
-**Minutes:** warm-up 7 + build-up sets 2.5 + work 13.3 + rests 35.3 + setup 4 + cardio 17 = **79 min**.
+**Minutes:** warm-up 7 + build-up sets 2.5 + work 12.3 + rests 34.8 + setup 4 + cardio 17 = **78 min**.
 
 ### Saturday and Sunday: cardio
 
@@ -298,7 +298,7 @@ Rest, or a 20-30 minute easy walk. The classes and the hard gym day are the week
 
 12,000 steps a day.
 
-**Working sets per muscle this week (secondary at half):** trunk 7 · chest 7 · front delts 6.5 · triceps 5 · back 11 · biceps 5.5 · side delts 1.5 · rear delts 9.5 · quads 6 · glutes 4.5 · hamstrings 6
+**Working sets per muscle this week (secondary at half):** trunk 6.5 · chest 7 · front delts 6.5 · triceps 5 · back 11 · biceps 5.5 · side delts 1.5 · rear delts 9.5 · quads 6 · glutes 4.5 · hamstrings 6
 
 A better week, if it can be done: lift on the class days, earlier, with the class later, so the days between are easy.
 

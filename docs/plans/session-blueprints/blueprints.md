@@ -227,7 +227,7 @@ Listed in the order trained and kept: cuts come from the bottom, essentials (**E
 - **Push 2** (Push (Upper Chest-led)): INCLINE **E**, H-PRESS **E**, CHEST-ISO **E**, SIDE DELT **E**, TRICEPS, TRICEPS
 - **Pull** (Pull (Back, Rear Delts, Biceps)): ROW **E**, V-PULL **E** +1 recovery, LAT-ISO, REAR DELT **E** +1 recovery, BICEPS **E**, BICEPS, TRUNK
 - **Pull 2** (Pull (Pull-Up-led)): V-PULL **E**, ROW **E**, LAT-ISO, REAR DELT **E**, BICEPS **E**, BICEPS
-- **Hard Gym** (Heavy Legs, Row, Carry and Rounds (the hard gym day)): SQUAT **E**, HINGE **E**, SINGLE-LEG x 2, CURL **E**, ROW, CARRY x as the lead
+- **Hard Gym** (Heavy Legs, Row, Carry and Rounds (the hard gym day)): SQUAT **E**, HINGE **E**, SINGLE-LEG x 2, CURL **E**, ROW, CARRY x 3
 - **Upper and Power** (Upper Strength and Rotational Power (no loaded legs)): POWER x 3 [intermediate/advanced], ROTATION x 3, H-PRESS **E**, V-PULL **E** x as the lead, V-PRESS, REAR DELT
 - **Easy Day** (Easy Day (Row, Light Press, Easy Aerobic)): ROW **E** x as the lead, INCLINE **E**, REAR DELT (pair B), TRUNK (pair B) x 2
 - **A2 learner** (Full Body A): SQUAT **E**, H-PRESS **E**, V-PULL **E**, CURL **E** (pair B), SIDE DELT (pair B), TRUNK
