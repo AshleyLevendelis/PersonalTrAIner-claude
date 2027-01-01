@@ -1,0 +1,725 @@
+{
+"Barbell Bench Press": {
+"clip": "barbell-bench-press"
+},
+"Smith Machine Bench Press": {
+"clip": "smith-machine-bench-press"
+},
+"Dumbbell Bench Press": {
+"clip": "dumbbell-bench-press"
+},
+"Barbell Floor Press": {
+"clip": "barbell-floor-press"
+},
+"Dumbbell Floor Press": {
+"clip": "floor-press"
+},
+"Neutral-Grip Dumbbell Press": {
+"clip": "neutral-grip-dumbbell-bench-press"
+},
+"Landmine Press": null,
+"Chest-Supported Row": {
+"clip": "chest-supported-dumbbell-row"
+},
+"Neutral-Grip Seated Cable Row": {
+"clip": "machine-seated-cable-row"
+},
+"Incline Dumbbell Press": {
+"clip": "dumbbell-incline-bench-press"
+},
+"Incline Machine Press": {
+"clip": "incline-machine-chest-press",
+"differs": "Plate-loaded lever press with a steep path that finishes overhead; reads between incline and shoulder press."
+},
+"Cable Flyes": {
+"clip": "cable-pec-fly"
+},
+"Pec Deck Machine": {
+"clip": "machine-pec-fly"
+},
+"Dumbbell Flyes": {
+"clip": "dumbbell-chest-fly"
+},
+"Push-Ups": {
+"clip": "push-up"
+},
+"Incline Push-Ups": {
+"clip": "incline-push-up"
+},
+"Deficit Push-Ups": null,
+"Archer Push-Ups": {
+"clip": "archer-push-up"
+},
+"Chest Dips": {
+"clip": "parralel-bar-dips"
+},
+"Chest Press Machine": {
+"clip": "machine-chest-press"
+},
+"Cable Crossover": {
+"clip": "cable-high-to-low-fly"
+},
+"Barbell Rows": {
+"clip": "barbell-bent-over-row-overhand"
+},
+"Cable Rows": {
+"clip": "machine-seated-cable-row"
+},
+"Seated Cable Row": {
+"clip": "machine-seated-cable-row"
+},
+"Dumbbell Rows": {
+"clip": "dumbbell-single-arm-row"
+},
+"Bent-Over Dumbbell Row": {
+"clip": "dumbbell-row-bilateral"
+},
+"T-Bar Rows": {
+"clip": "landmine-t-bar-rows"
+},
+"Landmine Row": {
+"clip": "barbell-landmine-row"
+},
+"Inverted Row": {
+"clip": "inverted-row"
+},
+"Towel Row": {
+"clip": "towel-doorframe-row"
+},
+"Backpack Row": null,
+"Table Row": null,
+"Face Pulls": {
+"clip": "cable-rope-kneeling-face-pull",
+"differs": "Rope face pull kneeling on one knee with the cable above head height; app says set the cable at face height (standing implied)."
+},
+"Reverse Pec Deck": {
+"clip": "reverse-pec-deck"
+},
+"Rear Delt Flyes": {
+"clip": "dumbbell-rear-delt-fly"
+},
+"Seated Machine Row": {
+"clip": "machine-neutral-row"
+},
+"T-Bar Row Machine": {
+"clip": "chest-supported-t-bar-row"
+},
+"Lat Pulldown": {
+"clip": "lat-pulldown"
+},
+"Single-Arm Lat Pulldown": {
+"clip": "single-arm-lat-pulldown"
+},
+"Kneeling Band Lat Pulldown": {
+"clip": "band-kneeling-pulldown"
+},
+"Pull-Ups": {
+"clip": "pull-ups"
+},
+"Chin-Ups": null,
+"Pull-Ups (Assisted)": {
+"clip": "machine-assisted-pull-up"
+},
+"Close-Grip Lat Pulldown": {
+"clip": "neutral-grip-lat-pulldown"
+},
+"Straight-Arm Pulldown": {
+"clip": "straight-arm-lat-pulldown"
+},
+"Dumbbell Pullover": {
+"clip": "dumbbell-pullover"
+},
+"Overhead Press": {
+"clip": "barbell-overhead-press"
+},
+"Dumbbell Shoulder Press": {
+"clip": "dumbbell-seated-overhead-press"
+},
+"Smith Machine Shoulder Press": {
+"clip": "smith-machine-seated-overhead-press"
+},
+"Arnold Press": {
+"clip": "arnold-press"
+},
+"Band Shoulder Press": {
+"clip": "band-overhead-press"
+},
+"Lateral Raises": {
+"clip": "dumbbell-lateral-raise"
+},
+"Cable Lateral Raises": {
+"clip": "cable-low-single-arm-lateral-raise"
+},
+"Shrugs": {
+"clip": "barbell-shrug"
+},
+"Dumbbell Shrugs": {
+"clip": "dumbbell-shrug"
+},
+"Machine Shrug": {
+"clip": "standing-calf-raise-machine-shrug"
+},
+"Shoulder Press Machine": {
+"clip": "selectorized-overhead-press-machine"
+},
+"Front Raises": {
+"clip": "dumbbell-front-raise"
+},
+"Band Lateral Raise": {
+"clip": "band-lateral-raise"
+},
+"Machine Lateral Raise": {
+"clip": "seated-machine-lateral-raise-elbow-pads"
+},
+"Band Shrug": {
+"clip": "band-shrug"
+},
+"Cable Shrug": {
+"clip": "cable-30-degree-shrug",
+"differs": "Cable shrug with low pulleys and arms held about 30 degrees out, not straight by the sides."
+},
+"Deadlifts": {
+"clip": "barbell-deadlift"
+},
+"Trap Bar Deadlift": {
+"clip": "trap-bar-deadlift"
+},
+"Romanian Deadlifts": {
+"clip": "barbell-romanian-deadlift"
+},
+"Cable Pull-Through": {
+"clip": "cable-pull-through"
+},
+"Good Mornings": {
+"clip": "barbell-good-morning"
+},
+"Back Extension Machine": {
+"clip": "machine-45-degree-back-extension"
+},
+"Reverse Hyper Machine": null,
+"Kettlebell Swing (Heavy)": {
+"clip": "kettlebell-swing"
+},
+"Glute Bridge": {
+"clip": "glute-bridge"
+},
+"Single-Leg RDL (Bodyweight)": {
+"clip": "single-legged-romanian-deadlifts"
+},
+"Bodyweight Good Morning": {
+"clip": "good-mornings"
+},
+"Sliding Leg Curl": {
+"clip": "towel-slide-leg-curl"
+},
+"Single-Leg Sliding Leg Curl": {
+"clip": "slider-leg-curl"
+},
+"Seated Band Leg Curl": null,
+"Lying Leg Curl": {
+"clip": "lying-leg-curl"
+},
+"Nordic Hamstring Curl": {
+"clip": "nordic-hamstring-curl"
+},
+"Iso-Lateral Kneeling Leg Curl": null,
+"Seated Leg Curl": {
+"clip": "seated-leg-curl"
+},
+"Dumbbell Leg Curl": {
+"clip": "dumbbell-leg-curl"
+},
+"Hip Thrust": {
+"clip": "barbell-hip-thrust"
+},
+"Dumbbell Hip Thrust": {
+"clip": "dumbbell-heels-elevated-hip-thrust",
+"differs": "Heels raised on plates (upper back on bench, dumbbell on hips); app's is feet flat."
+},
+"Machine Hip Thrust": {
+"clip": "machine-hip-thrust"
+},
+"Glute Kickback Machine": {
+"clip": "glute-kickback-machine"
+},
+"Hip Abduction Machine": {
+"clip": "machine-hip-abduction"
+},
+"Hip Adduction Machine": {
+"clip": "machine-hip-adduction"
+},
+"Multi-Hip Machine": null,
+"Barbell Squats": {
+"clip": "barbell-squat"
+},
+"Smith Machine Squat": {
+"clip": "smith-machine-squat"
+},
+"Leg Press": {
+"clip": "machine-leg-press"
+},
+"Goblet Squats": {
+"clip": "dumbbell-goblet-squat"
+},
+"Hack Squat": {
+"clip": "machine-hack-squat"
+},
+"Belt Squat": {
+"clip": "belt-squat"
+},
+"Leg Extensions": {
+"clip": "machine-leg-extension"
+},
+"Sissy Squat": null,
+"Wall Sit": {
+"clip": "wall-sit"
+},
+"Spanish Squat": null,
+"Banded Terminal Knee Extension": null,
+"Chair Leg Extension": null,
+"Seated Short-Arc Quad Set": null,
+"Walking Lunges": {
+"clip": "dumbbell-walking-lunges"
+},
+"Dumbbell Reverse Lunge": {
+"clip": "dumbbell-reverse-lunge"
+},
+"Bulgarian Split Squats": {
+"clip": "dumbbell-bulgarian-split-squat"
+},
+"Step-Ups": {
+"clip": "dumbbell-step-up-low"
+},
+"Air Squat": {
+"clip": "bodyweight-squat"
+},
+"Box Squat (Bodyweight)": {
+"clip": "bodyweight-box-squat"
+},
+"Split Squat (Bodyweight)": {
+"clip": "static-lunge"
+},
+"Step-Ups (Bodyweight)": {
+"clip": "bodyweight-step-up"
+},
+"Low Box Step-Up": {
+"clip": "bodyweight-step-up"
+},
+"Step-Down (Eccentric)": {
+"clip": "single-leg-step-down"
+},
+"Pistol Squat Progression": {
+"clip": "assisted-pistol-squat"
+},
+"Farmer's Walk": {
+"clip": "dumbbell-farmer-carry"
+},
+"Suitcase Carry": {
+"clip": "dumbbell-suitcase-carry"
+},
+"Overhead Carry": null,
+"Trap Bar Carry": {
+"clip": "trap-bar-carry"
+},
+"Loaded Backpack Walk": null,
+"Farmer Squat Hold (Isometric Carry)": null,
+"Calf Raises": {
+"clip": "standing-calf-raise-machine"
+},
+"Standing Calf Raise Machine": {
+"clip": "standing-calf-raise-machine"
+},
+"Seated Calf Raises": {
+"clip": "machine-seated-calf-raises"
+},
+"Single-Leg Dumbbell Calf Raise": {
+"clip": "dumbbell-single-leg-calf-raise"
+},
+"Calf Raises (Bodyweight)": null,
+"Single-Leg Calf Raise (Bodyweight)": {
+"clip": "single-leg-standing-calf-raise",
+"differs": "Holds a dumbbell in each hand and has no wall or support; app's is bodyweight."
+},
+"Barbell Curls": {
+"clip": "barbell-curl"
+},
+"Dumbbell Curls": {
+"clip": "dumbbell-curl"
+},
+"Hammer Curls": {
+"clip": "dumbbell-hammer-curl"
+},
+"Band Curl": {
+"clip": "band-curl"
+},
+"Cable Curls": {
+"clip": "cable-bar-curl"
+},
+"Cable Rope Hammer Curl": {
+"clip": "cable-rope-hammer-curl"
+},
+"Incline Dumbbell Curls": {
+"clip": "dumbbell-incline-curl"
+},
+"Preacher Curl (EZ bar)": {
+"clip": "ez-bar-preacher-curl"
+},
+"Machine Preacher Curl": {
+"clip": "machine-preacher-curl"
+},
+"Tricep Dips": null,
+"Assisted Dip Machine": {
+"clip": "assisted-dip-machine"
+},
+"Tricep Pushdowns": {
+"clip": "cable-bar-pushdown"
+},
+"Rope Tricep Pushdown": {
+"clip": "cable-rope-pushdown"
+},
+"Straight-Bar Tricep Pushdown": {
+"clip": "cable-bar-pushdown"
+},
+"Band Tricep Pushdown": null,
+"Band Tricep Kickback": {
+"clip": "band-tricep-kickbacks"
+},
+"Dumbbell Tricep Kickback": {
+"clip": "dumbbell-tricep-kickback"
+},
+"Lying Dumbbell Tricep Extension": {
+"clip": "dumbbell-skullcrusher"
+},
+"Overhead Tricep Extension": {
+"clip": "dumbbell-seated-overhead-tricep-extension"
+},
+"Skull Crushers": {
+"clip": "ez-bar-skullcrusher"
+},
+"Treadmill Intervals": {
+"clip": "treadmill-run"
+},
+"Cycling Intervals": {
+"clip": "indoor-cycling-spin"
+},
+"Jump Rope": {
+"clip": "jump-rope"
+},
+"Burpees": {
+"clip": "burpee"
+},
+"Rowing Machine": {
+"clip": "rowing-machine-steady-state"
+},
+"Elliptical": {
+"clip": "elliptical"
+},
+"Battle Ropes": {
+"clip": "battle-ropes"
+},
+"Mountain Climbers": {
+"clip": "mountain-climber"
+},
+"Plank": {
+"clip": "front-plank"
+},
+"Dead Bug": {
+"clip": "dead-bug"
+},
+"Pallof Press": {
+"clip": "pallof-press"
+},
+"Hanging Leg Raises": {
+"clip": "hanging-leg-raise"
+},
+"Ab Wheel Rollout": null,
+"Cable Woodchops": {
+"clip": "standing-cable-chop"
+},
+"Russian Twist": {
+"clip": "bodyweight-russian-twist",
+"differs": "No medicine ball: hands only."
+},
+"Rotary Torso Machine": {
+"clip": "selectorized-torso-rotation-machine"
+},
+"Ankle Alphabet": null,
+"Banded Ankle Dorsiflexion": null,
+"Single-Leg Balance Hold": {
+"clip": "single-leg-balance"
+},
+"Wrist Circles": null,
+"Banded Wrist Extension": null,
+"Banded Wrist Flexion": null,
+"Isometric Grip Squeeze": null,
+"Eccentric Wrist Extension": {
+"clip": "loaded-wrist-extensor-eccentric"
+},
+"Forearm Pronation-Supination": {
+"clip": "controlled-forearm-pronation-supination"
+},
+"Clamshell": {
+"clip": "banded-clamshell"
+},
+"Side-Lying Hip Abduction": null,
+"Standing Band Hip Abduction": {
+"clip": "band-hip-abduction"
+},
+"Bird Dog": {
+"clip": "bird-dog"
+},
+"Side Plank": {
+"clip": "elbow-side-plank"
+},
+"Box Jumps": {
+"clip": "box-jump"
+},
+"Bodyweight Squat Marches": null,
+"Band Pull-Aparts": null,
+"Medicine Ball Slams": {
+"clip": "medicine-ball-slam"
+},
+"Broad Jumps": {
+"clip": "broad-jump"
+},
+"Kettlebell Swings": {
+"clip": "kettlebell-swing"
+},
+"Plyo Push-Ups": {
+"clip": "plyometric-push-up-test",
+"differs": "Push-up where the hands leave the floor only just; the library calls it a plyometric push-up test."
+},
+"Scapular Push-Ups": null,
+"Wall Slides": {
+"clip": "wall-angel-test"
+},
+"Prone Y-T Raises": {
+"clip": "prone-y-t-raises"
+},
+"Arm Circles": {
+"clip": "arm-circles-front-back"
+},
+"Band Dislocates": {
+"clip": "band-shoulder-dislocates"
+},
+"Band Face Pulls": {
+"clip": "band-high-face-pull"
+},
+"Leg Swings": {
+"clip": "leg-swings-front-to-back"
+},
+"Lateral Step Touches": {
+"clip": "step-touch"
+},
+"Band Lat Pulldown": {
+"clip": "band-seated-pulldown"
+},
+"Single-Arm Band Pulldown": null,
+"Pull-Up Negatives": {
+"clip": "negative-pull-up"
+},
+"Scapular Pull-Ups": {
+"clip": "scapular-pull-up"
+},
+"High Knees": {
+"clip": "high-knees-running"
+},
+"Jumping Jacks": {
+"clip": "jumping-jack"
+},
+"Shadow Boxing": {
+"clip": "shadow-boxing"
+},
+"Bear Crawl": {
+"clip": "bear-crawl"
+},
+"Skater Bounds": {
+"clip": "skater-bound"
+},
+"Prone Hamstring Curl (Bodyweight)": null,
+"Single-Leg Glute Bridge": {
+"clip": "single-leg-glute-bridge"
+},
+"Bodyweight Hip Hinge to Wall": {
+"clip": "hip-hinge-drill",
+"differs": "Hip hinge drill with no wall behind."
+},
+"Reverse Nordic Curl": null,
+"Wall Sit March": null,
+"Single-Leg Calf Raise Hold": null,
+"Bent-Knee Calf Raise (Bodyweight)": {
+"clip": "bent-knee-soleus-raise"
+},
+"Knee Push-Ups": {
+"clip": "bodyweight-knee-push-ups"
+},
+"Wall Push-Ups": {
+"clip": "wall-push-up"
+},
+"Wall Push-Ups (Fists)": {
+"clip": "wall-push-up",
+"differs": "Palms flat on the wall, not on fists."
+},
+"Incline Push-Ups (Fists)": {
+"clip": "incline-push-up",
+"differs": "Palms flat on the box, not on fists."
+},
+"Push-Ups (Fists)": {
+"clip": "push-up",
+"differs": "Palms flat on the floor, not on fists."
+},
+"Cushion Chest Squeeze": null,
+"Wide Push-Ups": {
+"clip": "wide-push-up"
+},
+"Pike Push-Ups (Hands Raised)": null,
+"Pike Push-Ups": {
+"clip": "pike-push-up"
+},
+"Chair Dips": {
+"clip": "bench-dips",
+"differs": "On a gym bench, not a chair, with legs straight out (the harder version)."
+},
+"Tempo Air Squat": {
+"clip": "eccentric-squat",
+"differs": "Eccentric squat with arms held forward; four-second lower and pause not confirmed to the second."
+},
+"Cossack Squat (Bodyweight)": {
+"clip": "cossack-squat"
+},
+"Backpack Lateral Raise": null,
+"Backpack Shrug": null,
+"Backpack Curl": {
+"clip": "backpack-curls",
+"differs": "One arm, pack held by its top handle; app's holds the pack in both hands."
+},
+"Backpack Overhead Press": null,
+"Backpack Front Raise": null,
+"Seated Dip Machine": {
+"clip": "machine-dips"
+},
+"Machine Tricep Extension": {
+"clip": "machine-tricep-extension"
+},
+"Cable Rear Delt Fly": null,
+"Single-Arm Cable Row": {
+"clip": "cable-seated-single-arm-row"
+},
+"Iso-Lateral High Row": {
+"clip": "hammer-strength-high-row"
+},
+"Iso-Lateral Pulldown": {
+"clip": "lever-lateral-wide-pulldown"
+},
+"Cable Y-Raise": null,
+"Bayesian Cable Curl": {
+"clip": "bayesian-curl"
+},
+"Leg Press Calf Raise": {
+"clip": "leg-press-calf-raise"
+},
+"Smith Machine Split Squat": {
+"clip": "smith-machine-lunge"
+},
+"Single-Leg Leg Press": {
+"clip": "single-leg-press"
+},
+"Single-Leg Leg Extension": null,
+"Cable Glute Kickback": {
+"clip": "cable-kickback"
+},
+"Cable Crunch": {
+"clip": "kneeling-cable-crunch"
+},
+"Half-Kneeling Single-Arm Dumbbell Press": null,
+"Sumo Deadlift": {
+"clip": "sumo-deadlift"
+},
+"Barbell Glute Bridge": {
+"clip": "barbell-glute-bridge"
+},
+"Push Press": null,
+"Barbell Reverse Lunge": {
+"clip": "barbell-reverse-lunge"
+},
+"Landmine Rotation": null,
+"Single-Arm Dumbbell Bench Press": {
+"clip": "dumbbell-single-arm-chest-press"
+},
+"Dumbbell Lateral Lunge": {
+"clip": "dumbbell-lateral-lunge"
+},
+"Single-Leg Dumbbell RDL": {
+"clip": "single-leg-dumbbell-romanian-deadlift",
+"differs": "A dumbbell in EACH hand; app's is one dumbbell opposite the standing leg."
+},
+"Dumbbell Woodchop": null,
+"Front Squat": {
+"clip": "front-squat"
+},
+"Incline Barbell Bench Press": {
+"clip": "barbell-incline-bench-press"
+},
+"Close-Grip Bench Press": {
+"clip": "barbell-close-grip-bench-press"
+},
+"Dumbbell Squeeze Press": null,
+"Renegade Row": {
+"clip": "dumbbell-renegade-row"
+},
+"Dumbbell Front Squat": {
+"clip": "dumbbell-front-squat"
+},
+"Suitcase Deadlift": null,
+"Smith Machine Romanian Deadlift": null,
+"Smith Machine Bent-Over Row": {
+"clip": "smith-machine-bent-over-row"
+},
+"Smith Machine Shrug": {
+"clip": "smith-machine-standing-shrugs"
+},
+"Smith Machine Hip Thrust": null,
+"Smith Machine Calf Raise": {
+"clip": "smith-machine-calf-raise"
+},
+"Machine Pullover": {
+"clip": "machine-lat-pullover"
+},
+"Ab Crunch Machine": {
+"clip": "machine-crunch"
+},
+"Cable Front Raise": {
+"clip": "cable-front-raise"
+},
+"Kettlebell Deadlift": {
+"clip": "kettlebell-deadlift"
+},
+"Single-Arm Kettlebell Press": {
+"clip": "single-arm-kettlebell-military-press-to-side"
+},
+"Single-Arm Kettlebell Row": {
+"clip": "kettlebell-single-arm-row"
+},
+"Reverse Lunge (Bodyweight)": {
+"clip": "bodyweight-reverse-lunge"
+},
+"Lateral Lunge (Bodyweight)": {
+"clip": "bodyweight-alternating-lateral-lunge"
+},
+"Close-Grip Push-Ups": null,
+"Decline Push-Ups": {
+"clip": "decline-push-up"
+},
+"Hollow Body Hold": {
+"clip": "hollow-body-hold"
+},
+"Plank Shoulder Taps": {
+"clip": "plank-shoulder-tap"
+},
+"Copenhagen Plank": {
+"clip": "copenhagen-plank"
+},
+"Reverse Crunch": {
+"clip": "reverse-crunch"
+}
+}

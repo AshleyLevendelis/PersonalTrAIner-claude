@@ -21,3 +21,13 @@ Gym pack (604, full list not visible), hand-picked YouTube videos, filming our o
 - **To build, after the blueprints work**: an upload script for his machine (shrinks, renames, uploads to a private bucket on both
   projects), a migration for the bucket and its read rule, a name map on the catalogue, the player on How to with the poster first and
   reduced motion respected, an offline copy of this week's exercises, and a check that no clip file is ever committed.
+
+## Checked by eye, 1 Jan 2027 (replaces the name-only counts above)
+
+Bought the same day; its API key is saved on the cloud environment (never in the repo). Every candidate clip was looked at as still frames:
+203 show the exercise, 15 more show it with a harmless difference to caption (`differs`), 54 have none and keep the YouTube button: **218
+of 272, and 126 of the 148 the blueprints use (85%)**. The map is `exercise-demonstrations-map.json`. The lead re-read 30 of the 126 at
+random: 30 right. Rejected as misleading: the library's chin-up (looks like a wide pull-up), one-arm landmine press (presses sideways),
+both-sides clips for one-sided moves, a diamond push-up for a close-grip one.
+Shrunk to 640 px the 216 clips and posters are 15 MB in all. Stills cannot prove tempo: play each once before it ships.
+The API answers 403 (a checkpoint) after a burst: ask for about 50 links a request and wait.
