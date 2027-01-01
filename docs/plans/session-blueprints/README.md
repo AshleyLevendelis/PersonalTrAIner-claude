@@ -15,4 +15,8 @@ blind markers 4.7 to 5.5. Sessions written by hand from his notes, in the same l
 **The pass mark from here on is an independent blind mark of finished plans (9), with the owner's own marks above it, never the app's scorer.** 
 
 **Step 1 is built (1 Jan 2027), and changes nothing the app does.** `src/lib/session-blueprints.ts` (the sheet as data), `src/lib/blueprint-week.ts` (one person's week from it), `npm run print:blueprint-week` and
-`test:session-blueprints`. `code-weeks.md` is what the code gives the twelve people in `scripts/blueprint-people.json`; it waits for its own blind mark before step 2.
+`test:session-blueprints`. `code-weeks.md` is what the code gives the twelve people in `scripts/blueprint-people.json`; they marked 8.8 of 10 blind against 5.1 for today's engine.
+
+**Step 2 is built (1 Jan 2027), and is off.** With `PLAN_SOURCE=blueprint` a new plan is the sheet's sixteen weeks (`src/lib/blueprint-plan.ts`) and the engine's own weights, testing week, build-ups, lighter
+week, caps and hard stops; with it unset (the default) every plan is what it was and none of the blueprint code is in the app's download. A day says which sheet it came from (`day_type`), an exercise which
+slot (`slot`). `code-plans.txt` is weeks 3, 4, 7, 11 and 15 of the twelve people's plans with their weights: it waits for its own blind mark. `round-3-faults.txt` is what the markers said of step 1.

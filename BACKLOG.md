@@ -2,6 +2,18 @@
 
 Newest first. One line each.
 
+- [ ] **SESSION BLUEPRINTS, STEP 2: WHOLE PLANS WITH WEIGHTS, BEHIND A SWITCH (1 JAN 2027), on `claude/blueprints`. NOT merged; `PLAN_SOURCE` is 'scored' by default and nobody's plan changes.**
+  - On, a new plan is the sheet's four blocks (main lifts all plan, small lifts to the next name in their own slot, a lighter fourth week, block 3's extra set, close variations) and the engine's own weights, testing week, caps and hard
+    stops. The picking, trimming, filling and balancing passes are skipped for it. Off: 164 seeded plans byte-identical to before, and the blueprint code is not shipped.
+  - **The markers' faults, fixed in the sheet**: a beginner's muscle-gain week has triceps, calves and a fly inside the 18 sets (the cap is what ends the day, and it says so); dumbbells with no bench lead with a front squat, not a floor bridge
+    to 20; step-ups and split squats before Bulgarians for a novice from 50; a day is named by what is on it; pairs are equal; style and goal change the week ((h) 14).
+  - **Weights, blueprint plans only** (so the switch off stays identical): reps of a body-weight move never pass the person's own estimate; a new lift opens at the share its kind is at; one real step a block, and where none fits a small lift goes
+    up a rep range, never fewer reps at the same weight; no build-up set under the bar, none for a carry.
+  - **Found by the whole-plan checks, not by reading**: a place dropped in one block and back in the next; a leg-day lead that changed name when a hinge was out; an incline press pulled down to a squeeze press; pull-ups under a pregnancy's eight reps.
+  - Calls made (CSCS): (h) 14-18 of `blueprints.md`. His 14 November ruling stands over the sheet: no rest-day cardio for a beginner under 60 or low recovery, so their walks sit on training days.
+  - `test:session-blueprints`: 102 checks, 1,888 whole-plan weeks for 118 people, every one broken once on purpose. Named: a hip thrust prints under the squat (the app prices it at about half a deadlift), and advanced lifters start light; both are price
+    questions for him. NOT done: swap, shorten, rebuild and every other edit road (step 4), runners, the pathway, a blind mark of `code-plans.txt`.
+
 - [ ] **SESSION BLUEPRINTS, STEP 1: THE SHEET AS CODE (1 JAN 2027, his "why are we still getting exercise plans which are not good enough"), on `claude/blueprints`. NOT merged; no change to any plan the app makes.**
   - Today's plans were blind-marked about 4.8 of 10; eight weeks written by hand from the blueprint sheet 8.9. `session-blueprints.ts` is the sheet as data, `blueprint-week.ts` gives one person's week from it: first name on the slot's list
     they can do, the written dose, lowest places dropped until it fits, every gap said with its reason. Nothing is scored. Kit, injuries, pregnancy, age, level and bans are the engine's own pool, never a copy.
