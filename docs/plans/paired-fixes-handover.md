@@ -46,7 +46,7 @@ Named limits: Home's due-date card has no "start again" button (as on the live a
 - **Which day is today's**: `daily-tracking.ts dayMarkStamp` counts every day mark written from this phone; a new writer of a day's mark returns through `marked`.
 - **Waits**: `SAVE_WAIT_MS` plus `sendingMs(rows)`; `inTime` is round both requests. `startup-step.ts noLongerThan` bounds the start-up chain.
 - **Logged at all**: `training-base.ts hasLogged`, from `loggedLifts`. `loggedMaxOf` stays for the health-tick price only.
-- **Drivers to run on this commit** (none was run: the ports were taken): all in the third review's list above, and for the screens touched since, exercise-add, session-edit, edit-undo, remove-added-session, exercise-week, tradeoff, hurts, adaptation-line, chat-freedom.
+- **Drivers** (all passed on the code of the re-review, 1 Jan 2027; run them again after a merge of main): all in the third review's list above, and for the screens touched since, exercise-add, session-edit, edit-undo, remove-added-session, exercise-week, tradeoff, hurts, adaptation-line, chat-freedom.
 - Limits: a day MOVED while an app write is being worked out is seen only by the two that read their context again (weights over a stated limit, an ease-off ending). A save whose answer was lost is put right by three more tries (`sendAgain`), then not until that week is next saved.
 
 ## Not done
