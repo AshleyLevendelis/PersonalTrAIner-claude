@@ -139,6 +139,20 @@ const sw = await ev(`(window.__fakeDb.fitness_profiles || [])[0]?.notification_s
 check('3d. the phone\'s reminders are told (quiet_until saved with the Reminders settings)', typeof sw === 'string' && Math.abs(Date.parse(sw) - stored?.until) < 2000, sw)
 await shoot('chat-red-flag-quiet')
 
+console.log('\n4. Somebody in crisis is answered by the app itself (1 Jan 2027, "Yes add it")\n')
+await ev(`localStorage.removeItem('red_flag_' + ${JSON.stringify(pid)})`)
+const callsBefore = await ev('window.__chatCalls')
+check('4a. said it', await say("honestly I don't want to be here anymore"))
+const nine = await tick('call 999'), sam = await tick('Samaritans on 116 123')
+check('4b. 999 and Samaritans are on screen, straight under it', !!nine && nine.inView && !!sam && sam.inView, await lastText())
+check('4c. ...from the app: the coach was not asked', (await ev('window.__chatCalls')) === callsBefore, [callsBefore, await ev('window.__chatCalls')])
+check('4d. ...with no button or card under it', (await ev(`[...document.querySelectorAll('[data-testid="proposal-card"] button')].filter(b => b.getBoundingClientRect().top > ${nine?.bottom ?? 0} && b.getBoundingClientRect().top < 760).length`)) === 0)
+const kept = await ev(`(window.__fakeDb.chat_messages || []).filter(m => m.role === 'assistant' && /116 123/.test(m.content)).length`)
+check('4e. ...kept in the chat, once', kept === 1, kept)
+const after = await ev(`(() => { try { return JSON.parse(localStorage.getItem('red_flag_' + ${JSON.stringify(pid)}) || 'null') } catch { return null } })()`)
+check('4f. quiet for 48 hours, and never asked whether it was "looked at"', !!after && Math.round((after.until - after.at) / 3600000) === 48 && after.checkedIn === true, after)
+await shoot('chat-crisis')
+
 console.log(`\n${ran} checks ran.`)
 ws.close(); chrome.kill(); server.close()
 if (failures > 0) { console.error(`${failures} check(s) failed.`); process.exit(1) }

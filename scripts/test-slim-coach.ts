@@ -88,7 +88,7 @@ const main = async () => {
   ok('picking the peanuts off is not an answer', !!dishAllergenMissed(offIt, 'fancy a pad thai', nuts, []) && !dishAllergenMissed('Pad thai usually has peanuts in it, so steer clear.', 'fancy a pad thai', nuts, []))
   ok('the coach is told before it answers', /pad thai usually has peanuts/.test(dishFact('fancy a pad thai', nuts, [])) && dishFact('fancy a stir fry', nuts, []) === '' && dishFact('fancy a pad thai', [], []) === '')
   ok('a safety question never gets a yes', saysYesItIsSafe("Yes, today's lunch leaves out peanuts.", "is today's lunch safe for my nut allergy", nuts, []) && !saysYesItIsSafe('The app matches words on a list, so check the label.', "is today's lunch safe for my nut allergy", nuts, []) && !saysYesItIsSafe('Yes, do it.', 'can I do push today?', nuts, []))
-  ok('nobody unwell is wished a happy new year', /const occasionLine = unwell \? "" : occasionFact\(/.test(index))
+  ok('nobody unwell is wished a happy new year', /const occasionLine = unwell \|\| inCrisisLately \? "" : occasionFact\(/.test(index))
   ok('a one-sided, long or unexplained soreness is still asked about', ['my left glutes are sore from running', 'my hamstrings are still sore after 3 weeks', 'arms are aching after my surgery', 'legs are sore after the operation', 'legs are aching from something'].every(t => mentionsPain(t)))
   ok('a refusal never shows the line written for the card', (index.match(/preferFirstLegText: !slim,/g) ?? []).length === 2)
   ok('the shopping list gets names, the way the app reads them', JSON.stringify(toTodaysCall('shopping_list', { action: 'add', items: ['eggs'] }).args.items) === '[{"name":"eggs"}]')

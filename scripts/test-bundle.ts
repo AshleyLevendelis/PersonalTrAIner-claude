@@ -1378,7 +1378,8 @@ console.log('\n3. Nothing has crept back up')
   // AND its third review the same day (a plan built on another phone, a returning sign, a failed read asked again): MEASURED 4890.
   // MOVED 31 Dec 2026: any session on any day from the screen and the chat (planDayChange, the day menu's swaps, the missed card's "Do it today", Undo): MEASURED 4903.
   // MOVED 1 Jan 2027: a round's heart rate zones and calories (timed-run.ts: when a timer ran and the log's own figures; the readers and the summary are fetched when one stops): MEASURED 4913, from 4904 the same day without it.
-  const TOTAL_BUDGET_KB = 4962
+  // AND 1 Jan 2027, the crisis words and the new coach's shared checks: MEASURED 695 / 851 / 2281 / 4965, so the total is 4967.
+  const TOTAL_BUDGET_KB = 4967
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

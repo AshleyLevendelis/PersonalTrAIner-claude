@@ -10,6 +10,7 @@ import { recordDesignerSwaps, forgetDesignerSwaps, recheckDesignerSwaps, readDes
 import { allowedEquipmentFor } from '@/lib/exercise-plan'
 import { plannedWeightCeiling } from '@/lib/weight-ceiling'
 import { SYMPTOM_WORDS } from '@/lib/symptom-words'
+import { CRISIS_LINE, saysCrisis } from '@/lib/crisis'
 import { dayAndDate, justDayLabel, withoutOfferWords } from '@/lib/offer-text'
 import { dayArgInHisWords, liftMissingToday } from '@/lib/said-day'
 import { bestFor } from '@/lib/hold-best'
@@ -9334,6 +9335,27 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // WHAT SHE SENDS IS ON SCREEN (1 Nov 2026, whole-app test): scrolled up, or after a long reply, the chat only
     // followed new messages while she was already near the bottom, so her own message landed out of sight. Sending
     // is her saying "I'm here now": follow from this message on.
+    // SOMEBODY IN CRISIS (his "Yes add it", 1 Jan 2027; crisis.ts): the app answers at once, signal or not, before an open card, a
+    // timer ask or the coach can read it. Nothing on the plan changes, and nothing unprompted for 48 hours, here or on the phone.
+    if (saysCrisis(userText)) {
+      setInput('')
+      persistUserMessage(userText, sent)
+      const lineId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined
+      setMessages(prev => [...prev, { id: lineId, role: 'assistant' as const, content: CRISIS_LINE, status: 'complete' as const, created_at: new Date().toISOString() }])
+      setQuickRepliesDismissed(true)
+      isNearBottomRef.current = true
+      scrollToBottom()
+      if (profile.id) {
+        const pid = profile.id
+        void supabase.from('chat_messages').insert({ ...(lineId ? { id: lineId } : {}), profile_id: pid, role: 'assistant', content: CRISIS_LINE, status: 'complete' })
+          .then(({ error }) => { if (error) console.error('crisis line: not saved', error) })
+        // Quiet, with no "did you get it looked at?" afterwards: that question is for a symptom.
+        const state = { ...redFlagStateAt(getAppNow(pid).getTime()), checkedIn: true }
+        writeRedFlag(pid, state)
+        void import('@/lib/coach-app').then(m => m.mergeSwitches(pid, { quiet_until: new Date(state.until).toISOString() }))
+      }
+      return
+    }
     isNearBottomRef.current = true
     setShowScrollPill(false)
     // INSTANT, NOT SMOOTH (17 Nov 2026): replies now land all at once, and a smooth scroll still running when one

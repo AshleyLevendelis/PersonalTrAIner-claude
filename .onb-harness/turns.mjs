@@ -991,6 +991,18 @@ await section(31, 'Daily activity is asked, never guessed from a job (the coelia
   check('the level he names himself is recorded', d2?.values?.activityLevel === 'sedentary', d2?.values?.activityLevel)
 })
 
+await section(32, 'Somebody in crisis is answered by the app, in setup too (1 Jan 2027)', async () => {
+  await open('days')
+  const before = JSON.stringify((await evj(`__draft()`))?.values ?? null)
+  await say('I feel suicidal')
+  const text = await ev('document.body.innerText')
+  check('999 and Samaritans are said at once', /call 999/.test(text) && /Samaritans on 116 123/.test(text), text.slice(-500))
+  const seen = await ev(`(() => { const el = [...document.querySelectorAll('*')].reverse().find(e => e.children.length === 0 && /116 123/.test(e.textContent || '')); const r = el && el.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight })()`)
+  check('...where it can be seen', seen === true)
+  check('...and nothing is recorded as an answer', JSON.stringify((await evj(`__draft()`))?.values ?? null) === before)
+  await shot('crisis')
+})
+
 if (!isGone()) {
   try { check('harness: every request in this run was scripted', (await ev(`window.__onbUnscripted`)) === 0) } catch {}
 }
