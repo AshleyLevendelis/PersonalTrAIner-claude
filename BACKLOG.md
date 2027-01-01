@@ -29667,6 +29667,9 @@ Newest first. One line each.
 
 
 
+## Every prompt in the app, read (1 Jan 2027, the owner: "run prompt audit")
+The short coach's faults are fixed (`docs/plans/slim-coach.md`). QUEUED, setup: no 999 or stop-now line anywhere in its prompt (the approved symptom words exist); two rules that order opposite things (who opens the lift boxes; whether health questions may be asked); dated stories of other testers written as "she told you", which it can take for this person; the main chat's tool list, which it does not have. Meal writer: its protein, carb and fat suggestions read vegan / vegetarian / pescatarian only, so a soy-free vegan is pushed tofu, nut-free is pushed nuts, halal is pushed pork (each dish is still refused afterwards: thinner pools, not unsafe meals). Macro calibration: nothing in the app calls it and it is still deployed; remove it. HIS: no prompt has words for somebody in crisis.
+
 ## The short coach is ready to switch on, and it knows what day it is (1 Jan 2027)
 The owner, 31 Dec: the chat "still responds with canned, ready responses"; 1 Jan: "the chat missed an opportunity to wish me a happy new year ... it should speak like a person but steer the conversation to training". Full record and numbers: `docs/plans/slim-coach.md`. Behind COACH_SHORT; unset is the old coach.
 Both coaches gain: the day as a fact (`occasions.ts`), muscle soreness FROM training no longer read as pain (never a joint, the back, one leg, a fall or swelling), "are all clear" read as an allergen promise, and "I'll mark today as ..." read as a promise. `test:slim-coach` (95 checks).

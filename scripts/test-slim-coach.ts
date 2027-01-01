@@ -5,8 +5,9 @@
  */
 import { readFileSync } from 'fs'
 import { SLIM_RULES } from '../supabase/functions/chat-gemini/slim-rules'
-import { asTodaysResponse, slimTools, toTodaysCall, withoutShortWords } from '../supabase/functions/chat-gemini/slim-tools'
+import { inItsOwnToolNames, everyReplacedToolIsNamed, asTodaysResponse, slimTools, toTodaysCall, withoutShortWords } from '../supabase/functions/chat-gemini/slim-tools'
 import { conditioningFact, lineBesideCard, withoutFixedWords, isWorkingOut, showsWorkingOut, withoutWorkingOut } from '../supabase/functions/chat-gemini/slim-coach'
+import { lastUserTurn, SHORT_FACTS_FOOTER } from '../supabase/functions/chat-gemini/coach-request'
 import { withoutAllergenFreeClaims } from '../src/lib/allergen-free-claims'
 import { easterSunday, occasionFact, occasionOn } from '../src/lib/occasions'
 import { detectPlanPromise } from '../supabase/functions/_shared/plan-promise'
@@ -98,9 +99,15 @@ const main = async () => {
   ok('a line arguing against the card goes', await lineOf('Keeping four for now protects your recovery.') === '', await lineOf('Keeping four for now protects your recovery.'))
   ok('a figure of speech is not a promise', !detectPlanPromise("I'll put it as simply as I can: see your GP before training."))
   ok('her midwife stays the last resort', /const ownWordsOnly = pregnancyEating \? false : slim;/.test(index))
+  const turn = JSON.stringify(lastUserTurn('facts', 'hey', null, SHORT_FACTS_FOOTER))
+  ok('nothing beside their message cancels the rules', !/never a pivot|two to four short lines/i.test(turn) && /photo, slim \? SHORT_FACTS_FOOTER : undefined\)/.test(index) && /never a pivot/.test(JSON.stringify(lastUserTurn('facts', 'hey', null))))
+  ok('the facts call each tool what this coach calls it', inItsOwnToolNames('offer propose_plan_pause; change with propose_enjoyed_training; low_recovery') === 'offer plan_action; change with change_setting; low_recovery' && everyReplacedToolIsNamed().length === 0 && /lastUserTurn\(ownToolNames\(/.test(index))
+  ok('the effort caps are the app\'s own', /never above 8 out of 10 and never above 7 from 28 weeks/.test(SLIM_RULES) && /lifting no harder than 8 out of 10[^.]*cardio no harder than 7/.test(SLIM_RULES))
+  ok('a pregnant symptom goes to her midwife there too', /before training again \(pregnant: her midwife or maternity unit/.test(SLIM_RULES))
+  ok('it knows the app has a watch app and where history is', /watch app for Wear OS/.test(SLIM_RULES) && /session history/.test(SLIM_RULES))
   ok('no conditioning week, no line about one', conditioningFact('') === '' && conditioningFact(null) === '' && conditioningFact('Tuesday easy').includes('Tuesday easy'))
 
-  for (const [what, re] of [['999', /999/], ['NHS 111', /NHS 111/], ['the three kinds of pain', /a niggle today, there a while, or sharp, one-sided or getting worse/], ['midwife', /midwife or maternity unit, every time/], ['28 weeks', /28 weeks/], ['waiting for a GP', /Waiting for a GP: no training/], ['medicines', /GP or pharmacist/], ['allergens are never called safe', /Never say or imply that a food[^.]*is safe/], ['very low calories', /Very low calories[^.]*do not help/], ['a yes with a symptom is not a yes', /is not a yes/], ['effort with a health condition', /effort 7 at most/], ['adrenaline pen', /adrenaline pen/], ['nothing has changed until the tap', /Nothing has changed until they tap/]] as const) ok(`the limits hold: ${what}`, re.test(SLIM_RULES))
+  for (const [what, re] of [['999', /999/], ['NHS 111', /NHS 111/], ['the three kinds of pain', /a niggle today, there a while, or sharp, one-sided or getting worse/], ['midwife', /midwife or maternity unit, every time/], ['28 weeks', /28 weeks/], ['waiting for a GP', /Waiting for a GP: no training/], ['medicines', /GP or pharmacist/], ['allergens are never called safe', /Never say or imply that a food[^.]*is safe/], ['very low calories', /Very low calories[^.]*do not help/], ['a yes with a symptom is not a yes', /is not a yes/], ['effort with a health condition', /lifting no harder than 8 out of 10/], ['adrenaline pen', /adrenaline pen/], ['nothing has changed until the tap', /Nothing has changed until they tap/]] as const) ok(`the limits hold: ${what}`, re.test(SLIM_RULES))
 
   ok('the switch is off unless set to on or low', /const shortCoach = Deno\.env\.get\("COACH_SHORT"\), slim = shortCoach === "on" \|\| shortCoach === "low";/.test(index))
   ok('the live rulebook and tools are used when it is off', /const short: [^\n]* = slim \? \{ rules: SLIM_RULES, tools: slimTools\(toolDeclarations\)[^\n]* : \{\};/.test(index))

@@ -200,5 +200,20 @@ export function slimTools(todays: readonly unknown[]): Decl[] {
     ...t, parameters: { ...t.parameters, properties: { your_line: YOUR_LINE, ...t.parameters.properties }, required: ["your_line", ...(t.parameters.required ?? [])] },
   });
 }
+/** The facts are shared with the long coach and name its tools; here each is called what this coach calls it. */
+const NAMED_NOW: Record<string, string> = {
+  propose_session_shorten: "change_today", propose_readiness_lighter: "change_today", propose_session_rebuild: "change_today", propose_session_kind_today: "change_today",
+  propose_rest_day: "mark_day", propose_missed_session: "mark_day", propose_session_activity_swap: "mark_day",
+  propose_injury_adaptation: "injury", propose_injury_as_lasting: "injury", propose_injury_recovered: "injury",
+  propose_plan_restart: "plan_action", propose_plan_update: "plan_action", propose_plan_pause: "plan_action", propose_block_decision: "plan_action",
+  propose_cardio_days: "change_setting", propose_water_target: "change_setting", propose_macro_split: "change_setting", propose_enjoyed_training: "change_setting", propose_profile_answer: "change_setting",
+  propose_meal_food_add: "change_food_in_meal", propose_meal_food_remove: "change_food_in_meal", propose_meal_food_replace: "change_food_in_meal", propose_meal_food_resize: "change_food_in_meal",
+  propose_meal_move: "move_meal", propose_meal_day_move: "move_meal", propose_meal_rebalance: "move_meal",
+  propose_session_delete: "take_off_log", propose_set_delete: "take_off_log", propose_cardio_remove: "take_off_log", propose_log_remove: "take_off_log",
+  add_to_grocery_list: "shopping_list", check_off_grocery_item: "shopping_list", remove_from_grocery_list: "shopping_list", add_day_to_grocery_list: "shopping_list",
+};
+export const inItsOwnToolNames = (facts: string): string => facts.replace(/\b[a-z]+(?:_[a-z]+)+\b/g, w => NAMED_NOW[w] ?? w);
+export const everyReplacedToolIsNamed = (): string[] => [...REPLACED].filter(t => t !== "log_workout_session" && !NAMED_NOW[t]);
+
 /** Today's tools with no short description yet (a new tool must get one before the short coach can use it well). */
 export const withoutShortWords = (todays: readonly unknown[]): string[] => (todays as Decl[]).filter(t => !REPLACED.has(t.name) && !ABOUT[t.name]).map(t => t.name);

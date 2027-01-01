@@ -21,7 +21,7 @@ import { voicePass } from "./voice-pass.ts";
 import { fatLossSilenced as fatLossSilencedOn, fatLossQuietOn, markFatLossQuiet, FAT_LOSS_SILENT_FLOOR } from "./fat-loss-silence.ts";
 import { usualTimeLine, ownMessagesLine } from "./own-messages-line.ts";
 import { SLIM_RULES } from "./slim-rules.ts";
-import { asTodaysResponse, slimTools } from "./slim-tools.ts";
+import { asTodaysResponse, inItsOwnToolNames, slimTools } from "./slim-tools.ts";
 import { conditioningFact, lineBesideCard, showsWorkingOut, withoutFixedWords, withoutWorkingOut } from "./slim-coach.ts";
 import { dishAllergenCheck, dishFact } from "./dish-allergens.ts";
 import { occasionFact } from "../_shared/occasions.ts";
@@ -59,7 +59,7 @@ import { dailyTargetsLine, mealSlotLines, nutritionTargetsLines, knownFact, know
 import { pregnancyWeekLine, PREGNANCY_SAFETY_LINES, dueDateAskLine } from "./pregnancy-lines.ts";
 import type { GeminiLegResult, GeminiPart } from "../_shared/gemini-parts.ts";
 import { textOf } from "../_shared/gemini-parts.ts";
-import { coachRequestBody, usageLine, lastUserTurn, explicitCacheFor, forgetExplicitCache, HISTORY_FULL_TURNS, historyText, factsForTurn } from "./coach-request.ts";
+import { coachRequestBody, usageLine, lastUserTurn, SHORT_FACTS_FOOTER, explicitCacheFor, forgetExplicitCache, HISTORY_FULL_TURNS, historyText, factsForTurn } from "./coach-request.ts";
 import { isMoreDetailAsk, detailAllowed, detailBrief, checkMessage, checkMessageOf, finishDetailButton, replyOf, DETAIL_CANDIDATE } from "./more-detail.ts";
 import { userNamedFood, isAdviceQuestion, isEvaluationQuestion, statedDurationsMinutes, eventTiming, statedDurationsSeconds, statedCount, statedEffort, statedDistancesKm, statedMinutes, circuitBlocksStated } from "../_shared/message-evidence.ts";
 
@@ -3615,7 +3615,7 @@ async function answerChatRequest(req: Request): Promise<Response> {
       const turns = Array.isArray(body.turns) ? body.turns as { role?: unknown; content?: unknown }[] : [];
       const lines = turns
         .filter(t => (t.role === "user" || t.role === "assistant") && typeof t.content === "string")
-        .map(t => `${t.role === "user" ? "Him" : "Coach"}: ${String(t.content).slice(0, 600)}`)
+        .map(t => `${t.role === "user" ? "Them" : "Coach"}: ${String(t.content).slice(0, 600)}`)
         .slice(-40);
       const previous = typeof body.previous === "string" ? body.previous.slice(0, 1500) : "";
       const prompt = `You keep a short running summary of a coaching chat so the coach remembers it after the messages scroll away.
@@ -3827,7 +3827,7 @@ ${context.sleep_context}
 ${context.fat_loss_context}
 ` : ""}${context.cardio_log_history ? `CARDIO & CONDITIONING HISTORY (last 14 days: activity, duration, effort):
 ${context.cardio_log_history}
-` : ''}${appDecisionsFor(typeof message === 'string' ? message : '')}${whyInPlanLines(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, { sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], healthConditions: typeof context.health_conditions === 'string' ? context.health_conditions : null, previousUserMessage, goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null })}${whyAnswerRule(message, { goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null, sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], previousUserMessage })}
+` : ''}${appDecisionsFor(typeof message === 'string' ? message : '')}${whyInPlanLines(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, { sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], healthConditions: typeof context.health_conditions === 'string' ? context.health_conditions : null, previousUserMessage, goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null })}${slim ? "" : whyAnswerRule(message, { goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null, sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], previousUserMessage })}
 ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${slim ? conditioningFact(context.conditioning_turn) : ''}${occasionLine ? `\n${occasionLine}` : ''}${dishLine ? `\n${dishLine}` : ''}`;
 
     // "MORE DETAIL" (his ruling (B), 6 Dec 2026; more-detail.ts): the button under an advice answer, or a typed "more
@@ -3874,7 +3874,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${
     const healthNear = healthInExchange([...(Array.isArray(history) ? history.slice(-6) : []), { role: "user", content: message }]);
     const accepted = detailTurn || healthNear ? null : offerHeAccepts(typeof message === "string" ? message : "", priorCoachReply);
     const done = detailTurn ? null : alreadyDoneFact(typeof message === "string" ? message : "", priorCoachReply);
-    contents.push(lastUserTurn(detailTurn ? `${turnFacts}\n\n${detailBrief(previousUserMessage)}` : done || accepted ? `${turnFacts}\n\n${done ?? yesFact(accepted!)}` : turnFacts, message, photo) as { role: string; parts: Array<{ text: string }> });
+    const ownToolNames = (facts: string): string => slim ? inItsOwnToolNames(facts) : facts;
+    contents.push(lastUserTurn(ownToolNames(detailTurn ? `${turnFacts}\n\n${detailBrief(previousUserMessage)}` : done || accepted ? `${turnFacts}\n\n${done ?? yesFact(accepted!)}` : turnFacts), message, photo, slim ? SHORT_FACTS_FOOTER : undefined) as { role: string; parts: Array<{ text: string }> });
 
     // THE PHONE COULD NOT DO WHAT THE COACH REACHED FOR (hand-back.ts): told as a fact, and the coach answers or calls again.
     const refusedOnPhone = readToolRefused(body?.tool_refused, TOOL_NAMES);

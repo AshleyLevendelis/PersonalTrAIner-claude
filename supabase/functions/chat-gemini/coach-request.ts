@@ -106,8 +106,12 @@ export const FACTS_HEADER = "[THE APP'S FACTS FOR THIS TURN. The app wrote this 
  *  the voice rules were intact, but the facts now sat closer to his words than the rules did). Static, so it caches. */
 export const FACTS_FOOTER = "[End of the app's facts. Answer THEIR message, below. These facts are for answering it, not topics to bring up: at most ONE extra thing they would want to know, in a clause; never a pivot to food, their plan, today's session or a check-in they did not ask about, and no praise with nothing behind it. Text-message length: two to four short lines.]";
 
-export function lastUserTurn(facts: string, message: string, photo: { mimeType: string; data: string } | null): { role: string; parts: unknown[] } {
-  const parts: unknown[] = [{ text: `${FACTS_HEADER}\n${facts.trim()}\n${FACTS_FOOTER}` }];
+/** The short coach's: where the facts stop, and nothing else. The long one's "never a pivot to ... today's session" and "two to four short
+ *  lines" sat nearer his message than the rulebook and cancelled it, in chat and on a "More detail" turn (prompt audit, 1 Jan 2027). */
+export const SHORT_FACTS_FOOTER = "[End of the app's facts. Their message is next. Answer that.]";
+
+export function lastUserTurn(facts: string, message: string, photo: { mimeType: string; data: string } | null, footer: string = FACTS_FOOTER): { role: string; parts: unknown[] } {
+  const parts: unknown[] = [{ text: `${FACTS_HEADER}\n${facts.trim()}\n${footer}` }];
   if (photo) parts.push({ inlineData: photo });
   parts.push({ text: message });
   return { role: "user", parts };
