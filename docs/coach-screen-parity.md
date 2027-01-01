@@ -90,7 +90,7 @@ it is wrong.
 | `propose_missed_session` | SCREEN | The day menu → "What happened?". |
 | `propose_rest_day` | SCREEN | The day menu → "What happened?". |
 | `propose_schedule_change` | SCREEN | Profile → training days. |
-| `propose_session_move` | SCREEN | The day menu → "What happened?". |
+| `propose_session_move` | SCREEN | The day menu → "What happened?" (a free day, or "swap with" a day that has a session) and the missed day's "Do it today". Doing both on one day is the Exercise screen's own workout, "as well as". |
 | `propose_cardio_session` | SCREEN | "Make this a cardio day" on the rest / recovery card, since 15 Sep 2026. Same executor as the coach confirm, so both write the rest of the block. |
 | `propose_session_shorten` | SCREEN | The day menu, since 13 Sep 2026. |
 | `propose_session_length` | SCREEN | Profile → "Session length". Both surfaces since 16 Sep 2026, and **both rebuild** — Ashley's ruling that day, from three options: rebuild the rest of the block around the new length, over trimming what is already there and over waiting for the next block. The screen half had to change too: `session_duration_preference` was not in `PLAN_INVALIDATING_FIELDS`, so setting it wrote the number and left every session at the old length. Distinct from `propose_session_shorten`, which is TODAY only — the time scope is the whole difference and both carry a figure in minutes. |

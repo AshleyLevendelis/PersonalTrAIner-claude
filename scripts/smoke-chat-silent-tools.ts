@@ -2,11 +2,18 @@
 // body feel this morning?", he answered "the workout was brilliant ... my muscles are aching", and the chat said
 // "That came back empty"). Runs the REAL chat-gemini function in Deno, with a fake model that sends a save call and no
 // text (what Gemini does), and a fake database. Run with: npm run verify:chat-silent-tools
+/** What the health question (health-check.ts) gets back: a word, a failure, or nothing in time; and how often it was asked. */
+let healthSays: "yes" | "no" | "maybe so" | "error" | "slow" = "no"; let healthAsked = 0;
+let healthSaw = ""; const healthReply = async (signal?: AbortSignal, body = "") => { healthAsked++; healthSaw = body;
+  if (healthSays === "error") return new Response("{}", { status: 500 });
+  if (healthSays === "slow") await new Promise((r, no) => { const t = setTimeout(r, 2600); signal?.addEventListener("abort", () => { clearTimeout(t); no(new Error("aborted")); }); });
+  return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: healthSays === "slow" ? "no" : healthSays }] }, finishReason: "STOP" }] }), { headers: { "Content-Type": "application/json" } }); };
 const realFetch = globalThis.fetch;
 let script: Array<Record<string, unknown>> = [];
 globalThis.fetch = async (input: any, init?: any) => {
   const url = typeof input === "string" ? input : input.url;
   if (url.includes("generativelanguage")) {
+    if (String(init?.body).includes("HEALTH CHECK ON ONE MESSAGE.")) return healthReply(init?.signal, String(init?.body));
     const next = script.shift() ?? { text: "Aching after two days back is normal: your muscles are adapting, and it eases in a couple of days." };
     const parts = "call" in next ? [{ functionCall: next.call }] : [{ text: next.text }];
     return new Response(JSON.stringify({ candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 } }), { headers: { "Content-Type": "application/json" } });
@@ -118,6 +125,47 @@ check("BATCH2 a set delete arrives as its card, carrying only the exercise in hi
 
 const lr = await turn("take my lunch off, I didn't eat it", [{ call: { name: "propose_log_remove", args: { what: "meal", item: "lunch", origin_verbatim_quote: "take my lunch off" } } }], {}, [])
 check("BATCH2 taking a log off arrives as its card, carrying only what and which in his words", lr.status === 200 && lr.body.proposal?.kind === "propose_log_remove" && lr.body.proposal?.rawArgs?.what === "meal" && lr.body.proposal?.rawArgs?.item === "lunch", lr.body)
+
+// THE INDEPENDENT REVIEW, 31 Dec 2026 (docs/plans/chat-freedom.md): what a yes may do, through the real handler.
+const move = { call: { name: "propose_session_move", args: { from_date: "2026-11-16", to_date: "2026-11-18", origin_verbatim_quote: "x" } } };
+const OFFERED = [{ role: "user", content: "can I do push day today" }, { role: "assistant", content: "I can bring Monday's push session to today. Want me to swap them?" }];
+const y1 = await turn("Yes please", [{ text: "Great, that suits your week well." }, move], {}, OFFERED);
+check("a yes answered only in words becomes the change he said yes to", y1.body.proposal?.kind === "propose_session_move", y1.body);
+const y2 = await turn("Yes and my chest feels tight", [{ text: "Stop training now and speak to your GP today about your chest." }, move], {}, OFFERED);
+check("...a yes with a symptom in it never does: the coach's own answer stands", !y2.body.proposal && /GP/.test(y2.body.reply ?? ""), y2.body);
+const y3 = await turn("ok not now", [{ text: "No problem, we'll leave it." }, move], {}, OFFERED);
+check("...nor does a no", !y3.body.proposal && /leave it/.test(y3.body.reply ?? ""), y3.body);
+const y6 = await turn("Yes please", [{ text: "Let's see how that settles first." }, move], {}, [{ role: "user", content: "my knee hurts, can I do push day today" }, OFFERED[1]]);
+check("...nor a yes with pain in the message before it", !y6.body.proposal && /settles first/.test(y6.body.reply ?? ""), y6.body);
+// WHAT ELSE HE SAID IS READ BY MEANING (health-check.ts), on a yes and on a first ask alike.
+const WORDS = { text: "Let's talk about that first." };
+const cases: [string, typeof healthSays, boolean, string, unknown[]][] = [
+  ["a yes that tells of his health", "yes", false, "yes please, my waters might have gone", OFFERED], ["a first ask that does", "yes", false, "do push day today, threw up twice last night", []],
+  ["an error", "error", false, "yes, let's do legs", OFFERED], ["an answer that cannot be read", "maybe so", false, "yes, let's do legs", OFFERED], ["no answer in two seconds", "slow", false, "yes, let's do legs", OFFERED],
+  ["a yes with nothing of the kind", "no", true, "yes, I've been slacking", OFFERED], ["a first ask with nothing of the kind", "no", true, "I feel like smashing it, do push day today", []]];
+for (const [name, says, card, said, history] of cases) {
+  healthSays = says; healthAsked = 0; const r = await turn(said, [move, WORDS], {}, history);
+  check(`health: ${name}: ${card ? "the card" : "no card, and words"}`, healthAsked === 1 && (card ? r.body.proposal?.kind === "propose_session_move" : !r.body.proposal && /about that first/.test(r.body.reply ?? "")), { asked: healthAsked, body: r.body });
+}
+// The last review: the end of a long message, and anything beside a pain the app has already asked about.
+healthSays = "yes"; healthSaw = "";
+await turn("Work has been mad this week. ".repeat(40) + "Do push day today. I keep seeing spots.", [move, WORDS], {}, []);
+check("health: a long message is read to its end", /I keep seeing spots/.test(healthSaw), healthSaw.length);
+healthAsked = 0; healthSaw = "";
+const besides = await turn("Yes, just a niggle in my shoulder, and my waters might have gone", [move, WORDS], {}, OFFERED);
+check("health: a pain in the message does not skip the question, which asks about anything else", healthAsked === 1 && /something ELSE about their health/.test(healthSaw) && !besides.body.proposal, { healthAsked, body: besides.body });
+healthSaw = ""; await turn("yes, let's do legs", [move, WORDS], {}, OFFERED);
+check("health: ...and says so only when there is one", healthSaw !== "" && !/something ELSE/.test(healthSaw), healthSaw.length);
+healthSays = "yes"; healthAsked = 0;
+const bare = await turn("Yes please", [move], {}, OFFERED);
+check("health: a bare yes is not asked about", healthAsked === 0 && bare.body.proposal?.kind === "propose_session_move", { healthAsked, body: bare.body });
+const meal = await turn("swap my dinner, I've been sick", [{ call: { name: "propose_meal_swap", args: { meal_slot: "dinner", origin_verbatim_quote: "swap my dinner" } } }], {}, []);
+check("health: only a training card is held", meal.body.proposal?.kind === "propose_meal_swap", meal.body);
+healthSays = "no";
+const y4 = await turn("Yes please", [move, move, { text: "That's in place, so warm up and enjoy it." }], {}, [OFFERED[0], { role: "assistant", content: "[CLOSED: they tapped Apply and the app made this change] Want me to do Monday's Push & Press today?" }]);
+check("a second yes to an offer already applied changes nothing", !y4.body.proposal && /in place/.test(y4.body.reply ?? ""), y4.body);
+const y5 = await turn("Move Monday's push session to tofay", [{ call: { name: "propose_session_day_move", args: { from_date: "2026-11-16", to_date: "2026-11-18" } } }]);
+check("a tool name it made up is the real one", y5.body.proposal?.kind === "propose_session_move", y5.body);
 
 console.log(`\n${ran} checks ran.`);
 if (failures > 0) { console.log(`${failures} FAILED.`); Deno.exit(1); }

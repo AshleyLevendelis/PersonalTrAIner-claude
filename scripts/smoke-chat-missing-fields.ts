@@ -20,6 +20,8 @@ let lastSystem = "";
 globalThis.fetch = async (input: any, init?: any) => {
   const url = typeof input === "string" ? input : input.url;
   if (url.includes("generativelanguage")) {
+    // The one-word health question beside the main call (health-check.ts): nothing about his health here.
+    if (String(init?.body).includes("HEALTH CHECK ON ONE MESSAGE.")) return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "no" }] }, finishReason: "STOP" }] }), { headers: { "Content-Type": "application/json" } });
     lastPrompt += typeof init?.body === "string" ? init.body : "";
     try { const b = JSON.parse(init.body); const sys = (b.systemInstruction?.parts ?? b.system_instruction?.parts ?? []).map((p: any) => p.text ?? "").join("\n"); if (sys) lastSystem = sys; } catch { /* not JSON */ }
     return new Response(JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: "Let's get your session done." }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 } }), { headers: { "Content-Type": "application/json" } });

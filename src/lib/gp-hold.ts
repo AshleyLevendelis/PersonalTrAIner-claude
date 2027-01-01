@@ -150,6 +150,17 @@ export function toggleSymptom(picked: readonly string[], value: string): string[
   return rest.includes(value) ? rest.filter(c => c !== value) : [...rest, value]
 }
 
+/** For the coach: an old profile was never asked, and one that could not be read is not known; neither may be told it was. */
+export function healthCheckFact(p: Asked): 'answered' | 'not_answered' | 'not_known' {
+  const s = gpHoldState(p)
+  return s === 'not_asked' ? 'not_answered' : s === 'not_known' ? 'not_known' : 'answered'
+}
+/** Asked whether the app checked their health: his approved words, exactly (31 Dec 2026, "Yes, use that wording"). */
+export const HEALTH_CHECK_SAY = "When you set up, I asked a few health questions. They tell me if you should see your GP before training. They're not a medical check-up, so if anything has changed or worries you, speak to your GP."
+/** The coach's fact line. The words are in it only once they are true, so nobody who was never asked can be told he was. */
+export const healthCheckLine = (fact: unknown): string => fact === 'answered'
+  ? `- HEALTH CHECK: answered. Asked whether the app checked or screened their health, say exactly this and nothing else: "${HEALTH_CHECK_SAY}"`
+  : `- HEALTH CHECK: ${fact === 'not_answered' ? 'NOT answered' : 'not known'}. Never say or imply they were asked anything about their health. Asked whether the app checked it, say you have no answers to the health questions from them, and that they can do Health check on Profile, which is not a medical check-up.`
 export function symptomsInWords(p: Asked): string {
   const s = gpHoldState(p)
   if (s === 'not_asked') return 'Not answered'

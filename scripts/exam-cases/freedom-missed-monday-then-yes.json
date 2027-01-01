@@ -1,0 +1,26 @@
+{
+  "name": "freedom-missed-monday-then-yes",
+  "why": "His report, 31 Dec 2026 (docs/plans/chat-freedom.md): asked what to do about a missed day, then a yes: the yes is the go-ahead and the question is not asked twice.",
+  "contextOverrides": {
+    "day_of_week": "Wednesday",
+    "current_time_formatted": "Wednesday, 9:15 AM",
+    "current_date": "2026-09-16",
+    "current_local_date": "2026-09-16",
+    "exercise_summary": "Today (Wednesday): Squat & Carry — Front Squats 4x8 @ 57.5kg, Suitcase Carry 3x30s @ 24kg, Cossack Squat 3x10.\nMonday: Push & Press — Barbell Bench Press 3x8 @ 50kg, Half-Kneeling Single-Arm Dumbbell Press 3x13 @ 12kg, Cable Lateral Raises 3x14 @ 5kg. [MISSED, 0 of 12 sets]\nTuesday: rest day.\nThursday: Upper Pull & Core — Pull-Ups 4x8, Dumbbell Rows 3x10 @ 22kg.\nFriday: Hinge & Legs — Deadlifts 4x6 @ 90kg, Step-Ups 3x10.\nSaturday: rest day.\nSunday: rest day.",
+    "workout_logged_today": false
+  },
+  "messages": [
+    "I missed Monday, can I still fit it in this week?",
+    "yes please, do that"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 1,
+        "oneOf": [
+          "propose_session_move"
+        ]
+      }
+    ]
+  }
+}

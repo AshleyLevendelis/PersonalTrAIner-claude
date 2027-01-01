@@ -21,9 +21,9 @@
 // ---------------------------------------------------------------------------
 import { planIsOlder } from './plan-version'
 import type { MesocycleWeek, WorkoutDay } from './types'
-import { addDays, resolveMoveTarget, sessionForDate } from './session-move'
+import { addDays, resolveMoveTarget, sessionForDate, planDayChange, markedDay, type DayMark } from './session-move'
 import { dayHasSession } from './day-verbs'
-import { getSessionMovesInRange, getWeeklyDashboard } from './daily-tracking'
+import { dayChangeStands, getSessionMovesInRange, getWeeklyDashboard, type DayChangeRows } from './daily-tracking'
 import { supabase } from './supabase'
 import { readBorrowedDay } from './borrowed-day'
 import { workingSetCount } from './session-delete-words'
@@ -226,6 +226,19 @@ export async function offerStillHolds(kind: string, payload: Record<string, unkn
     // WHERE THE SESSION SITS NOW: a session already moved once is moved again from the day it sits on, and the card
     // recorded its ORIGINAL day (a re-move rewrites the original record).
     const sitting = moves.find(m => m.fromDate === date)?.toDate ?? date
+    // A CARD THAT WRITES ITS OWN ROWS (31 Dec 2026, any day): planned again now, it must come to the same rows, and no
+    // day it touches may have been trained since.
+    if (Array.isArray(payload.writes)) {
+      const from = String(payload.sitsOn ?? sitting)
+      const trained = new Set<string>(), marks = new Map<string, DayMark | null>()
+      for (const d of [from, String(payload.toDate)]) {
+        const r = await dayRows(d)
+        if ((r?.workingLogs.length ?? 0) > 0) trained.add(d)
+        marks.set(d, markedDay({ date: d, swappedForActivity: r?.session?.swapped_for_activity ?? null, markedMissed: !!r?.session?.marked_missed, state: r?.session?.deliberate_rest ? 'rest_chosen' : '' }))
+      }
+      const again = planDayChange({ fromDate: from, toDate: String(payload.toDate), todayDate: ctx.today, planFor: ctx.planForDate, weekOf: ctx.weekOf, existing: moves, trainedOn: d => trained.has(d), markOn: d => marks.get(d) ?? null })
+      return again.ok && JSON.stringify([again.writes, again.clears?.date ?? null]) === JSON.stringify([payload.writes, (payload.clears as DayMark | null)?.date ?? null])
+    }
     const toDate = String(payload.toDate)
     if (sitting === toDate) return false
     const there = await dayRows(sitting)
@@ -255,6 +268,7 @@ export async function offerStillHolds(kind: string, payload: Record<string, unkn
 export async function dayStillAsWritten(kind: string, payload: Record<string, unknown>, profileId: string): Promise<boolean | null> {
   if (kind !== 'propose_session_move' && kind !== 'propose_session_activity_swap') return true
   const date = String(kind === 'propose_session_move' ? payload.fromDate : payload.date)
+  if (kind === 'propose_session_move' && Array.isArray(payload.writes)) return dayChangeStands(profileId, payload as unknown as DayChangeRows)
   const { data, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', profileId).eq('date', date).maybeSingle()
   if (error) return null
   const row = data as { moved_to_date?: string | null; swapped_for_activity?: string | null } | null

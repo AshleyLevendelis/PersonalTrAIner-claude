@@ -17,6 +17,8 @@
 // legs"). Never on safety wording (voice-pass's mustNotRewrite), never to an empty reply.
 // ---------------------------------------------------------------------------
 
+import { asksForAChange } from './hand-back.ts'
+
 const FRIED_NERVOUS_SYSTEM =
   /\b(?:fry|fries|frying|fried|torch(?:es|ed|ing)?|drain(?:s|ed|ing)?|tank(?:s|ed|ing)?|nuk(?:e|es|ed|ing)|cook(?:s|ed|ing)?|wreck(?:s|ed|ing)?|smash(?:es|ed|ing)?)\s+(?:your|the|his|her|their)\s+(?:central\s+)?nervous system\b|\b(?:central\s+)?nervous system\s+(?:is|gets|'s|was|will be)\s+(?:\w+\s+)?(?:fried|cooked|shot|toast|wrecked|tanked|drained|smashed|fatigued|torched)\b|\bCNS\b\s*(?:is\s+|gets\s+)?(?:fried|fatigue|burnout|burn-out|drain|cooked|shot|toast|wrecked)/i
 const FLUSH_WASTE = /\bflush(?:es|ed|ing)?\s+(?:out\s+)?(?:the\s+|your\s+|all\s+(?:that|the)\s+)?(?:lactic acid|lactate|toxins?|waste(?: products?)?|metabolic waste|metabolites)\b|\b(?:lactic acid|lactate)\b[^.!?]{0,40}\bflush/i
@@ -70,13 +72,16 @@ const HE_ASKED_CHANGE = /\b(?:swap|switch|change|replace|rotate|different|instea
 
 /** The sentence suggesting a swap of one of his MAIN lifts when his message asked for no change to it, or null. */
 export function unaskedMainLiftSwap(text: string, mainLifts: readonly string[], userMessage: string, priorCoach = ''): string | null {
-  if (mainLifts.length === 0 || HE_ASKED_CHANGE.test(userMessage ?? '')) return null
+  if (mainLifts.length === 0 || HE_ASKED_CHANGE.test(userMessage ?? '') || asksForAChange(userMessage ?? '')) return null
   const names = mainLifts.map(n => n.toLowerCase().replace(/s$/, ''))
   // What the conversation is about: his message, and the coach's message he is answering ("What's the fix?" answers a
   // reach-out naming the lift).
   const about = `${userMessage ?? ''}\n${priorCoach ?? ''}`.toLowerCase()
   for (const s of sentencesOf(text)) {
     if (!SWAP_VERB.test(s)) continue
+    // A SESSION, A WORKOUT OR A DAY changed for another is not a lift changed for another (his report, 31 Dec 2026:
+    // "swap today's workout for a Push session" was answered with a paragraph about weights).
+    if (/\b(?:sessions?|workouts?|days?|(?:mon|tues|wednes|thurs|fri|satur|sun)day(?:'s)?)\b/i.test(s) && !names.some(n => s.toLowerCase().includes(n))) continue
     // The lift being changed is his main lift: named in the sentence, or the lift the conversation is about. A swap of
     // an accessory is not this check's business.
     const lower = s.toLowerCase()

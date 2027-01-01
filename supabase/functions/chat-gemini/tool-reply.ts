@@ -137,6 +137,11 @@ export interface ReplyCheck {
   nudge: (why: string) => string;
   /** Absent: the reply's own last resort stands (a check that adds no sentence of the app's). */
   floor?: string;
+  /**
+   * NOT ABOUT SAFETY OR A FALSE "DONE" (his report, 31 Dec 2026): the reply with only the offending sentences taken out,
+   * or "" when nothing is left. Such a check never puts the app's paragraph in place of the coach's answer.
+   */
+  strip?: (text: string) => string;
 }
 
 function firstCheckRefusal(text: string, checks: ReplyCheck[]): { why: string; check: ReplyCheck } | null {
@@ -263,6 +268,8 @@ export interface PlainReplyOptions {
   nudge?: string;
   /** Replaces PLAIN_TURN_NUDGE: what the retry is told when the turn had no words at all, and why. */
   silentNudge?: string;
+  /** Asked once more, with his question restated, before the last resort. */
+  askAgain?: string;
   /** Fact checks (the day as it is), each with its own retry wording and its own floor. Run after `forbid` and `refuse`. */
   checks?: ReplyCheck[];
   log?: (...args: unknown[]) => void;
@@ -282,12 +289,25 @@ export async function resolvePlainReply(opts: PlainReplyOptions): Promise<ToolRe
   const checks = opts.checks ?? [];
   // WHY A TEXT IS REFUSED, AND WHAT THE RETRY AND THE LAST RESORT SAY FOR THAT REASON. A plan claim and a
   // wrong description of the day are different untruths and need different words, or the retry repeats one.
-  const refusal = (t: string): { why: string; nudge: string; floor: string | undefined } | null => {
+  const refusal = (t: string): { why: string; nudge: string; floor: string | undefined; strip?: (t: string) => string } | null => {
     const why = guardReason(t, [], forbid) ?? (opts.refuse ? opts.refuse(t) : null);
     if (why) return { why, nudge: opts.nudge ?? PLAIN_CLAIM_NUDGE, floor: opts.refusedFloor };
     const checked = firstCheckRefusal(t, checks);
-    return checked ? { why: checked.why, nudge: checked.check.nudge(checked.why), floor: checked.check.floor } : null;
+    return checked ? { why: checked.why, nudge: checked.check.nudge(checked.why), floor: checked.check.floor, strip: checked.check.strip } : null;
   };
+  /** The draft with only its bad sentences gone, when that passes every check and still says something. */
+  const trimmed = (t: string): string | null => {
+    let out = t;
+    for (let i = 0; i < 3; i++) {
+      const r = refusal(out);
+      if (!r) return out;
+      const next = r.strip ? r.strip(out) : "";
+      if (!next || next === out) return null;
+      out = next;
+    }
+    return refusal(out) ? null : out;
+  };
+  const drafts: string[] = [];
 
   let refused = false;
   let refusedFloor: string | undefined = undefined;
@@ -300,7 +320,8 @@ export async function resolvePlainReply(opts: PlainReplyOptions): Promise<ToolRe
     const r = refusal(own);
     if (!r) return { reply: own, source: "first_leg", legs: 0 };
     refused = true;
-    refusedFloor = r.floor;
+    refusedFloor = r.strip ? undefined : r.floor;
+    if (r.strip) drafts.push(own);
     // A SILENT TURN AND A REFUSED ONE NEED DIFFERENT WORDS. Retrying a false
     // claim with "you produced no message at all" tells the model something
     // untrue about itself and invites the same sentence straight back.
@@ -330,12 +351,25 @@ export async function resolvePlainReply(opts: PlainReplyOptions): Promise<ToolRe
       // Twice is enough. The floor is server-authored and cannot claim
       // anything, which is the whole point of having one.
       refused = true;
-      refusedFloor = r.floor;
+      refusedFloor = r.strip ? undefined : r.floor;
+      if (r.strip) drafts.unshift(text);
       log("plain-reply: retry refused by guard", { why: r.why, text: text.slice(0, 160) });
       break;
     }
     log("plain-reply: retry said nothing either");
     break;
+  }
+  // A CHECK THAT IS NOT ABOUT SAFETY NEVER REPLACES THE ANSWER: the coach's better draft without the bad sentence, else
+  // his question asked once more, else the last resort.
+  if (!refusedFloor) {
+    for (const d of drafts) { const t = trimmed(d); if (t) return { reply: t, source: "round_trip", legs }; }
+    if (opts.askAgain) {
+      legs++;
+      const leg = await opts.callGemini([...opts.contents, { role: "user", parts: [{ text: opts.askAgain }] }], false);
+      const text = leg.ok ? sanitizeReply(textOf(leg.parts)) : "";
+      const t = text ? trimmed(text) : null;
+      if (t) return { reply: t, source: "round_trip", legs };
+    }
   }
   // A REFUSED TURN GETS A DIFFERENT LAST RESORT. "I'm not sure I followed
   // that one" is right for a model that said nothing and wrong for one that

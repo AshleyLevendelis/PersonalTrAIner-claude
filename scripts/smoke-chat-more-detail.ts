@@ -34,6 +34,8 @@ const DRAFT_DETAIL = "Here's the fuller version.\n1. Rest three minutes between 
 globalThis.fetch = async (input: any, init?: any) => {
   const url = typeof input === "string" ? input : input.url;
   if (url.includes("generativelanguage")) {
+    // The one-word health question beside the main call (health-check.ts): nothing about his health here.
+    if (String(init?.body).includes("HEALTH CHECK ON ONE MESSAGE.")) return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "no" }] }, finishReason: "STOP" }] }), { headers: { "Content-Type": "application/json" } });
     let body: any = {};
     try { body = JSON.parse(init.body); } catch { /* */ }
     const method = init?.method ?? "POST";

@@ -79,15 +79,20 @@ export function findReplyTarget(messages: Array<{ id?: string; role: string; con
 }
 
 /**
- * Which open offer a free-text yes or no may answer. With no reply, the newest open offer (as before). As a reply,
+ * Which open offer a free-text yes or no may answer. With no reply, the coach's latest message, when it is an open offer. As a reply,
  * only the offer it replies to, and only while that offer is still open: otherwise -1, and the words go to the coach.
  */
 export function offerAnsweredBy(
-  messages: Array<{ id?: string; role: string; content: string; pendingAction?: { status?: string } | null }>,
+  messages: Array<{ id?: string; role: string; content: string; pendingAction?: { status?: string } | null; receipt?: unknown }>,
   ref: ReplyRef | null,
 ): number {
   if (!ref) {
-    for (let i = messages.length - 1; i >= 0; i--) if (messages[i].pendingAction?.status === 'pending') return i
+    // ONLY THE COACH'S LATEST MESSAGE IS ANSWERED (31 Dec 2026: a "yes" to a pain question had applied an older card). A
+    // save note under it is not a message of its own.
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].pendingAction?.status === 'pending') return i
+      if (messages[i].role === 'assistant' && !messages[i].receipt) return -1
+    }
     return -1
   }
   const i = findReplyTarget(messages, ref)

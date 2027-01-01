@@ -207,14 +207,14 @@ console.log('\n5. The wiring — both guards, because they ship separately')
   check('...and a different floor, so it does not blame her for being unclear',
     /refused && refusedFloor \? refusedFloor : opts\.floor/.test(toolReply))
 
-  check('the edge function hands the plain path the detector', /refuse: detectPlanClaim/.test(edge))
+  check('the edge function hands the plain path the detector', /refuse: done \? undefined : detectPlanClaim/.test(edge))
   check('...and the offer floor to fall back to', /refusedFloor: claimFloor/.test(edge))
 
   // THE CLIENT COPY IS NOT BELT-AND-BRACES ALONE — it is the only guard running
   // between the frontend merge and the hand-run function deploy.
   const i = client.indexOf('if (!result.action) {')
   check('the client guards the fall-through branch', i > 0)
-  const region = client.slice(i, i + 400)
+  const region = client.slice(i, i + 900)
   check('...on a turn that called no tool', /detectPlanClaim/.test(region), region.slice(0, 120))
   check('...and substitutes the floor rather than the claim', /planClaimFloorText\(\)/.test(region))
   // A WRITE THAT REALLY HAPPENED KEEPS ITS PAST TENSE. log_weight and the two

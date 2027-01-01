@@ -10,6 +10,10 @@
 export const SYMPTOM_WORDS = new RegExp([
   String.raw`\bchest (?:pain|pains|tight\w*|pressure)\b`,
   String.raw`\b(?:can'?t|cannot|couldn'?t|struggling to|hard to) (?:breathe|catch my breath)\b`,
+  // Said with no pain word: "my chest feels tight", "my heart's been going funny", "a bit wobbly" (the re-review, 31 Dec 2026).
+  String.raw`\bchest(?:['’]s| is| feels?| felt| has been| was| went| gets| got)(?: \w+){0,3} (?:tight\w*|heavy|funny|odd|weird|strange|squeez\w*|crush\w*|burning)\b`,
+  String.raw`\bheart(?:['’]s| is| has| was| feels?| felt| keeps| kept| been| went)(?: \w+){0,4} (?:funny|odd|weird|strange|flutter\w*|rac(?:e|es|ed|ing)|pound(?:s|ed|ing)?|skip(?:s|ped|ping)?|jump(?:s|ed|ing|y)|irregular|missing|missed|stopp\w*)\b`,
+  String.raw`\b(?:feel(?:s|ing)?|felt|i'?m|been|went|a bit|bit) (?:\w+ ){0,2}(?:wobbly|woozy|unsteady|giddy|shaky|lightheaded)\b`,
   String.raw`\bshort(?:ness)? of breath\b`,
   String.raw`\b(?:dizzy|dizziness|light-?headed|faint(?:ed|ing)?|passed out|black(?:ed)? out)\b`,
   String.raw`\b(?:numb|numbness|tingling|pins and needles)\b`,

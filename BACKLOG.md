@@ -2,6 +2,26 @@
 
 Newest first. One line each.
 
+- [ ] **THE CHAT DOES WHAT HE ASKS (31 DEC 2026, his report with nine screenshots), on `claude/chat-freedom`. Merged 1 JAN 2027; the deploys are his.** `docs/plans/chat-freedom.md`.
+  - **What was wrong**, reproduced live: the model invented a move tool, the retry reached the MEAL tool, a busy day was refused, and two checks replaced answers about days
+    with a paragraph about weights. Push & Press reached today in 0 of 5 replays; once "Yes please" swapped a dinner.
+  - **What changed**: a tool that cannot run goes back to the coach as a fact; style checks take out a sentence, never the answer; any session on any day, one planner for
+    chat, day menu and missed card, with Undo; his yes is the tap; an older card for the day gives way without "This offer has closed".
+  - **Decided by the lead** (31 Dec), on his 28 Nov rulings. CSCS: legs next to legs is said as one line of cost, never a block; the work is moved, not lost; load ceilings,
+    injuries, bans, pregnancy and the GP hold are untouched.
+  - **After the independent review (31 Dec)**: a yes is the whole message, to the latest coach message, never with pain or a symptom near; the phone no longer turns
+    the coach's tool into another; "both" says why it can't, and a later session's own day rests; a day given to an activity or a rest gives that mark up, with Undo;
+    one checked Undo for chat and screen; a paused plan is said. `test:functions-parse` now fails on a name no function imported (it cost three broken runs that day).
+  - **A yes that reports his body is not a yes** (re-review, 31 Dec): "yes though my knee gave way" gets no card and applies none. Read by meaning, not words (`health-check.ts`): the word shapes leaked both ways and
+    are deleted. One small question to the model beside the main call, no wait added (44 turns); an error or 2 seconds counts as yes. 36 of 36 lines right live.
+    The last review's two gaps closed the same night: the whole message is read (it was cut at 600 characters), and a pain or symptom
+    word no longer skips the question (with a pain already asked about, it asks about anything ELSE). Live, three runs of 49 lines:
+    48 right each time; the 49th ("Yes, just a niggle in my shoulder") is answered in words first, which is right. OPEN: the
+    sport-conditioning answer and the phone's own class-days offer still skip the question (as on the live version).
+    The health-check words no longer cut a reply down to them.
+  - **His approved words, 31 Dec 2026**: asked if the app checked their health, the coach says them exactly, only to someone who answered. Needs `onboarding-chat` too.
+  - **Not done**: two asks in one message run only the first; the exam has not been run (11 cases added); it needs `chat-gemini`.
+
 - [ ] **THE WATCH APP REDRAWN, "BUILD A" (31 DEC 2026), merged to `main` 31 DEC 2026 on his "Merge watch app". Needs a watch rebuild; the phone is unchanged.** His words: "lets revamp the
   watch app and make the ui better". Two looks were drawn beside today's on a canvas; he picked A. Design and what it keeps: `docs/plans/watch-edge-button.md`; pictures: `docs/design/watch/edge-button/`.
   - **What changed**: black ground; one curved button at the foot of every screen; weight × reps side by side and logged from the screen they were changed on; the "next exercise" screen gone (the

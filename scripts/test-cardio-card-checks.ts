@@ -12,6 +12,7 @@
  *      sport-conditioning ask never becomes one carded session; one offer is one card on screen; a typed yes under the
  *      conditioning answer is its own card; a bare yes answers the newest offer.
  */
+import { offerAnsweredBy } from '../src/lib/chat-reply'
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -90,7 +91,7 @@ console.log('\n4. Wiring in the chat (SOURCE ONLY)')
   check('one offer is one card: an older message holding the same row loses its buttons and its question', created > 0 && /setMessages\(prev => prev\.map\(m => m\.pendingAction\?\.id === row\.id \? \{ \.\.\.m, pendingAction: undefined, shownContent: withoutOfferWords\(/.test(chat.slice(created, created + 800)))
   check('a typed yes is read against the open card\'s own words', /classifyConfirmationReply\(userText, open\.pendingAction \?/.test(chat))
   check('a typed yes under the conditioning answer builds its card', /classifyConfirmationReply\(userText, lastCoach\.content\) === 'confirm'/.test(chat) && /lastChips\.some\(isConditioningAdd\)/.test(chat))
-  check('a bare yes answers the newest offer, never an older card above the conditioning answer', /const openPendingIdx = newerWordOffer \? -1 : answeredIdx/.test(chat))
+  check('a bare yes answers the newest offer, never an older card above the conditioning answer', offerAnsweredBy([{ role: 'assistant', content: 'Want me to?', pendingAction: { status: 'pending' } }, { role: 'assistant', content: 'A week of conditioning.' }], null) === -1)
   const coach = strip(readFileSync(join(ROOT, 'supabase/functions/chat-gemini/index.ts'), 'utf8'))
   check('the coach is told its card\'s reason counts his classes', /the reason counts their classes as well as their lifts/.test(coach))
 }

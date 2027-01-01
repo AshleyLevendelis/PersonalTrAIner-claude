@@ -11,6 +11,7 @@
  * added to make the failure mode unmistakable rather than merely forbidden
  * in the abstract.
  */
+import { healthCheckFact, healthCheckLine } from '../src/lib/gp-hold'
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -36,10 +37,29 @@ console.log('\n1. The SCOPE section tells a genuine first-timer, once, to check 
   const bullet = section.slice(bulletAt, bulletAt + 700)
   check('...mentions a doctor', /\bdoctor\b/i.test(bullet), bullet)
   check('...says it once, not repeated', /\bonce\b/i.test(bullet) && /never repeated/i.test(bullet))
-  check('...is NOT a screening questionnaire (VISION: "no health questionnaire, no symptom checklist")',
+  check('...is NOT a screening questionnaire (setup asks its own health questions; the coach does not)',
     /not a screening question/i.test(bullet) && /not a symptom checklist/i.test(bullet))
   check('...scoped to a GENUINE first-timer, not every beginner-experience profile',
     /not every beginner-experience profile/i.test(bullet))
+}
+
+console.log('\n1b. Asked whether the app checked their health: his approved words, only once they have answered\n')
+{
+  const WORDS = "When you set up, I asked a few health questions. They tell me if you should see your GP before training. They're not a medical check-up, so if anything has changed or worries you, speak to your GP."
+  const vision = readFileSync(join(ROOT, 'VISION.md'), 'utf8')
+  for (const [label, file] of [['the coach', 'supabase/functions/chat-gemini/index.ts'], ['the shared copy setup uses', 'supabase/functions/_shared/coach-rules.ts']] as const) {
+    const t = readFileSync(join(ROOT, file), 'utf8')
+    check(`${label} leaves the words to the facts, so it cannot say them to someone never asked`, /do what the HEALTH CHECK line in the facts says. With no such line, never say they were asked/.test(t) && !t.includes(WORDS))
+    check(`...nor in place of a pain, symptom, GP or pregnancy answer`, /never replaces an answer about pain, a symptom, waiting for a GP or pregnancy/.test(t))
+    check(`...and the old line has gone`, !/NO HEALTH QUESTIONNAIRE/i.test(t))
+  }
+  check('answered: his words exactly', healthCheckLine('answered').includes(`say exactly this and nothing else: "${WORDS}"`))
+  check('...never for someone who has not answered, or is not known: Health check on Profile is offered', ['not_answered', 'not_known', undefined].every(f => !healthCheckLine(f).includes(WORDS) && /Never say or imply they were asked/.test(healthCheckLine(f)) && /Health check on Profile/.test(healthCheckLine(f))))
+  check('...supplied to the coach, and no reply is ever cut down to them', !/onlyHealthCheckWords/.test(fn) && !/HEALTH_CHECK_SAY/.test(fn))
+  check('VISION says the same', !/no health questionnaire/i.test(vision) && /Setup asks a few health questions/.test(vision))
+  check('an old profile reads as not answered, an unread one as not known, an answered one as answered',
+    healthCheckFact({ health_symptoms: null }) === 'not_answered' && healthCheckFact({ health_symptoms: [], health_symptoms_on: '2026-12-26' } as never) === 'answered', [healthCheckFact({ health_symptoms: null }), healthCheckFact({ health_symptoms: [] } as never)])
+  check('the phone sends it and the facts carry it', /health_check: healthCheckFact\(profile\)/.test(readFileSync(join(ROOT, 'src/components/ChatAssistant.tsx'), 'utf8')) && /\$\{healthCheckLine\(context\.health_check\)\}/.test(fn))
 }
 
 console.log('\n2. The allergen "hedge first" rule and its contrastive example both exist\n')
