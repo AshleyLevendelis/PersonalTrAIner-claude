@@ -4120,6 +4120,12 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${
       const dayFacts = { liftedToday: context.workout_logged_today === true, today: typeof context.current_local_date === "string" ? context.current_local_date : null, date: (args as Record<string, unknown> | undefined)?.date };
       return offerWordsProblem(name, message, { hedged: isHedged(message), gpHold: typeof context.gp_hold === "string" ? context.gp_hold : null, scope: (args as Record<string, unknown> | undefined)?.scope, cookedForMe: (args as Record<string, unknown> | undefined)?.cooked_for_me, ...dayFacts, priorCoach, recentUser, symptom: SYMPTOM_WORDS.test(typeof message === "string" ? message : ""), pregnant: context.pregnant === true });
     };
+    /** What the real tool cannot do without and the short coach left out ("I'm short on time today" is not zero minutes). */
+    const requiredMissing = (name: string, args: unknown): string | null => {
+      const d = (toolDeclarations as Array<{ name: string; parameters?: { required?: string[] } }>).find(t => t.name === name);
+      const miss = (d?.parameters?.required ?? []).find(k => k !== "origin_verbatim_quote" && k !== "reason" && (args as Record<string, unknown> | undefined)?.[k] === undefined);
+      return miss ? miss.replace(/_/g, " ") : null;
+    };
     // Still counted when the answer comes back in words: the tool and the rule, none of his (stage 2.4).
     let handedBack: { tool: string; rule: string } | null = null;
     // ONE MORE GO WITH THE TOOLS ON, TOLD WHAT WAS WRONG (his report, 31 Dec 2026; hand-back.ts): a tool that does not
@@ -4136,6 +4142,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${
         if (done) return { tool: call.name, args: call.args, why: "what they said yes to is already applied, so there is nothing left to change; say it is done.", rule: "already-done" };
         const family = wrongFamily(call.name, said, before);
         if (family) return { tool: call.name, args: call.args, why: `${family}.`, rule: "family" };
+        const missing = slim ? requiredMissing(call.name, call.args) : null;
+        if (missing) return { tool: call.name, args: call.args, why: `they have not said the ${missing}; ask for that alone, in one short question`, rule: "missing" };
         const words = wordsProblemOf(call.name, call.args);
         return words && words.rule !== "triaged" && words.rule !== "gp" ? { tool: call.name, args: call.args, why: `${words.why}.`, rule: words.rule } : null;
       };
@@ -4214,7 +4222,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${
           outcome: { name, args, response: { status: "not_offered", note: `${wordsProblem.why}; nothing was proposed or recorded` } },
           nudge: `(System: nothing was offered or changed, because ${wordsProblem.why}. Reply to what they actually said as their coach texting: two or three short lines that are useful to them now. Never say their plan, schedule or day changed. You may ask once, plainly, whether they want the lasting change. Plain text only on this attempt; tool calls are unavailable.)`,
           floor: wordsProblem.say,
-          preferFirstLegText: true,
+          // The short coach's line was written for the card that is not coming, so it is never the answer to a refusal (1 Jan 2027).
+          preferFirstLegText: !slim,
           checks: [...todayChecks, {
             test: (t: string) => detectPlanClaim(t) ? "it says the plan changed" : null,
             nudge: () => "(System: your reply said their plan or day changed, and nothing changed. Reply again without saying anything was changed.)",
@@ -4242,7 +4251,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${
           outcome: { name, args, response: { status: "not_offered", note: doseRoute === "triage" ? "they mentioned pain, so the pain is asked about before any weight changes; nothing was proposed or recorded" : "they gave no weight, sets or reps, so there is nothing to set yet; nothing was proposed or recorded" } },
           nudge,
           floor,
-          preferFirstLegText: true,
+          preferFirstLegText: !slim,
           checks: [...todayChecks, {
             test: (t: string) => detectPlanClaim(t) ? "it says the plan changed" : null,
             nudge: () => "(System: your reply said their plan or day changed, and nothing changed. Reply again without saying anything was changed.)",
@@ -6714,6 +6723,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${
     // describes a symptom, and its sentence replaces any refusal's last resort on that turn (pregnancyLastResort).
     const pregnancyEating = pregnancyEatingCheck(context.pregnant, guardMessage);
     // A dish they named that usually holds what they are allergic to (dish-allergens.ts): with the day's checks, on this plain reply only.
+    // Her eating question keeps its last resort: an empty one would lose the midwife (pregnancyLastResort).
+    const ownWordsOnly = pregnancyEating ? false : slim;
     if (slim) todayChecks.push(dishAllergenCheck(typeof message === "string" ? message : "", context.allergies, context.dietary_preferences));
     const plain = pregnancyLastResort(await resolvePlainReply({
       contents,
@@ -6728,7 +6739,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${
       // drop the set volume across your workouts": nothing on screen to tap). Sent back once to be said as an offer.
       checks: [...(pregnancyEating ? [pregnancyEating] : []), ...todayChecks, PLAN_PROMISE_CHECK, ...COACH_FACT_CHECKS],
       log: console.error,
-      ...(slim ? { refusedFloor: "" } : {}),
+      ...(ownWordsOnly ? { refusedFloor: "" } : {}),
     }), pregnancyEating, PLAIN_FLOOR);
     console.log(`plain-reply source=${plain.source} legs=${plain.legs}`);
 

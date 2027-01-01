@@ -4,6 +4,7 @@
 //     name and arguments BEFORE anything reads it, so the cards, Undo, the words checks and the health, pain and GP
 //     holds all see exactly the call they see now.
 type Param = { type: string; description?: string; enum?: unknown[]; items?: { properties?: Record<string, Param>; [k: string]: unknown }; [k: string]: unknown };
+import { isWorkingOut } from "./slim-coach.ts";
 export type Decl = { name: string; description: string; parameters: { type: string; properties: Record<string, Param>; required?: string[] } };
 type Args = Record<string, unknown>;
 
@@ -65,7 +66,7 @@ const SLOTS = ["breakfast", "lunch", "dinner", "snack"];
 
 /** What the merged tools look like to the model. */
 const MERGED: Decl[] = [
-  { name: "change_today", description: "Card: change today's planned session (or a later day this week, with day). shorter: they are short of time; minutes, or 0 for the shortest version that counts. lighter: tired, slept badly, sore muscles, stressed. other_exercises: same kind of session, main lift kept, the rest changed. other_style: cardio, functional, bodybuilding or hybrid instead. Not for a body part (propose_own_workout), another day's session (propose_session_move), or pain.",
+  { name: "change_today", description: "Card: change today's planned session (or a later day this week, with day). shorter: they are short of time; minutes, and ask how long they have if they did not say; 0 only when they want the shortest version that counts. lighter: tired, slept badly, sore muscles, stressed; today only, so for a later day say you will ease it on the day if they still need it. other_exercises: same kind of session, main lift kept, the rest changed. other_style: cardio, functional, bodybuilding or hybrid instead. Not for a body part (propose_own_workout), another day's session (propose_session_move), or pain.",
     parameters: { type: "object", properties: { how: s("Which change.", ["shorter", "lighter", "other_exercises", "other_style"]), minutes: n("shorter: the minutes they have."), style: s("other_style: which.", ["cardio", "functional", "bodybuilding", "hybrid"]), moves: { type: "array", items: { type: "string" }, description: "other_style: exercises they named, if any." } as Param, day: s("Weekday, only if not today."), origin_verbatim_quote: QUOTE }, required: ["how", "origin_verbatim_quote"] } },
   { name: "mark_day", description: "Card: record what happened to a day's session. rest: they are choosing to rest. missed: it did not happen. did_something_else: they did or will do an activity instead of it.",
     parameters: { type: "object", properties: { what: s("Which.", ["rest", "missed", "did_something_else"]), activity_name: s("did_something_else: what, in their words."), duration_minutes: n("Only if they said."), intensity_rpe: n("1-10, only if clear."), date: DATE, origin_verbatim_quote: QUOTE }, required: ["what", "origin_verbatim_quote"] } },
@@ -77,11 +78,11 @@ const MERGED: Decl[] = [
     parameters: { type: "object", properties: { setting: s("Which.", ["experience", "recovery", "conditioning", "activity_level", "step_target", "meals_per_day", "snacks", "cooking_time", "cuisines", "breakfast_style", "cardio_days", "water_target", "macro_split", "enjoys_add", "enjoys_remove"]), value: s("The new value."), origin_verbatim_quote: QUOTE }, required: ["setting", "value", "origin_verbatim_quote"] } },
   { name: "change_food_in_meal", description: "Card: change one food inside a planned meal: add (with its amount in food, e.g. 1 banana), remove, replace (with_food) or resize (amount is the new amount).",
     parameters: { type: "object", properties: { action: s("Which.", ["add", "remove", "replace", "resize"]), meal_slot: s("Which meal.", SLOTS), food: s("The food, as written in the meal; for add, the food with its amount."), with_food: s("replace: the new food."), amount: s("resize: the new amount, with its unit."), date: DATE, origin_verbatim_quote: QUOTE }, required: ["action", "meal_slot", "food", "origin_verbatim_quote"] } },
-  { name: "move_meal", description: "Card. slots: two meals of one day trade places. days: a meal trades places with one on another day. calories: make one meal smaller and another bigger.",
+  { name: "move_meal", description: "Card. slots: two of TODAY's meals trade places (not another day's). days: a meal trades places with one on another day. calories: make one meal smaller and another bigger.",
     parameters: { type: "object", properties: { how: s("Which.", ["slots", "days", "calories"]), from_slot: s("The meal it leaves.", SLOTS), to_slot: s("The other meal; omit for days when it is the same meal.", SLOTS), from_date: s("days: YYYY-MM-DD."), to_date: s("days: YYYY-MM-DD."), kcal: n("calories: how much, if they said."), date: DATE, origin_verbatim_quote: QUOTE }, required: ["how", "from_slot", "origin_verbatim_quote"] } },
   { name: "take_off_log", description: "Card: remove something already logged. session: a whole day's session. sets: one exercise's sets today. cardio: an activity. meal or water: today's.",
     parameters: { type: "object", properties: { what: s("Which.", ["session", "sets", "cardio", "meal", "water"]), item: s("The exercise, activity or food, in their words."), date: DATE, origin_verbatim_quote: QUOTE }, required: ["what", "origin_verbatim_quote"] } },
-  { name: "shopping_list", description: "Change the shopping list: add items, tick items off, remove items, or add all of one day's meals (day, with date). Reading the list needs no tool.",
+  { name: "shopping_list", description: "Change the shopping list: add items, tick ONE item off at a time, remove items, or add all of one day's meals (day, with date). Reading the list needs no tool.",
     parameters: { type: "object", properties: { action: s("Which.", ["add", "tick_off", "remove", "add_day"]), items: { type: "array", items: { type: "string" }, description: "The items, as they said them." } as Param, date: DATE, origin_verbatim_quote: QUOTE }, required: ["action", "origin_verbatim_quote"] } },
 ];
 
@@ -112,7 +113,7 @@ export function toTodaysCall(name: string, a: Args = {}): { name: string; args: 
       if (a.how === "lighter") return go("propose_readiness_lighter", {});
       if (a.how === "other_exercises") return go("propose_session_rebuild", { day: a.day, ...reason });
       if (a.how === "other_style") return go("propose_session_kind_today", { kind: a.style, day: a.day, moves: a.moves, ...reason });
-      return go("propose_session_shorten", { day: a.day, minutes: typeof a.minutes === "number" ? a.minutes : 0, ...reason });
+      return go("propose_session_shorten", { day: a.day, minutes: typeof a.minutes === "number" ? a.minutes : undefined, ...reason });
     }
     case "mark_day":
       if (a.what === "missed") return go("propose_missed_session", { date: a.date });
@@ -157,7 +158,7 @@ export function toTodaysCall(name: string, a: Args = {}): { name: string; args: 
       if (a.action === "add_day") return go("add_day_to_grocery_list", { date: a.date });
       if (a.action === "tick_off") return go("check_off_grocery_item", { item_phrase: items[0] });
       if (a.action === "remove") return go("remove_from_grocery_list", { item_phrases: items });
-      return go("add_to_grocery_list", { items });
+      return go("add_to_grocery_list", { items: items.map(i => typeof i === "string" ? { name: i } : i) });
     }
   }
   return { name, args: a };
@@ -171,7 +172,7 @@ export function asTodaysResponse<T>(data: T): T {
   for (const p of parts ?? []) {
     if (!p.functionCall) continue;
     const { your_line, ...args } = p.functionCall.args ?? {};
-    if (typeof your_line === "string" && your_line.trim()) said.push(your_line.trim());
+    if (typeof your_line === "string" && your_line.trim() && !isWorkingOut(your_line)) said.push(your_line.trim());
     Object.assign(p.functionCall, toTodaysCall(p.functionCall.name, args));
   }
   if (parts && said.length > 0 && !parts.some(p => p.text?.trim())) parts.unshift({ text: said[0] });

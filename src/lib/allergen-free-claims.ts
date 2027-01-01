@@ -62,7 +62,7 @@ function claimPatterns(ws: string[]): RegExp[] {
   ]
 }
 // "so chicken breast, white rice, and broccoli are all clear" (1 Jan 2027, to a nut allergy). A GP's "all-clear" is not one.
-const ALL_CLEAR = String.raw`\b(?:is|are|looks?|['’]re)\s+(?:all\s+|in\s+the\s+)clear\b`
+const ALL_CLEAR = String.raw`(?<!\b(?:you|they|he|she|we)\s)\b(?:is|are|looks?)\s+(?:all\s+|in\s+the\s+)clear\b`
 const FILTER_CLAIM = new RegExp(`${FILTER}|${ALL_CLEAR}`, 'i')
 
 /** Earlier in the same clause: an instruction to check, a label, a condition or a refusal; the claim is then not his. */

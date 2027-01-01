@@ -6,7 +6,8 @@
 import { readFileSync } from 'fs'
 import { SLIM_RULES } from '../supabase/functions/chat-gemini/slim-rules'
 import { asTodaysResponse, slimTools, toTodaysCall, withoutShortWords } from '../supabase/functions/chat-gemini/slim-tools'
-import { conditioningFact, lineBesideCard, withoutFixedWords, showsWorkingOut, withoutWorkingOut } from '../supabase/functions/chat-gemini/slim-coach'
+import { conditioningFact, lineBesideCard, withoutFixedWords, isWorkingOut, showsWorkingOut, withoutWorkingOut } from '../supabase/functions/chat-gemini/slim-coach'
+import { withoutAllergenFreeClaims } from '../src/lib/allergen-free-claims'
 import { easterSunday, occasionFact, occasionOn } from '../src/lib/occasions'
 import { detectPlanPromise } from '../supabase/functions/_shared/plan-promise'
 import { mentionsPain } from '../src/lib/offer-rules'
@@ -87,6 +88,16 @@ const main = async () => {
   ok('the coach is told before it answers', /pad thai usually has peanuts/.test(dishFact('fancy a pad thai', nuts, [])) && dishFact('fancy a stir fry', nuts, []) === '' && dishFact('fancy a pad thai', [], []) === '')
   ok('a safety question never gets a yes', saysYesItIsSafe("Yes, today's lunch leaves out peanuts.", "is today's lunch safe for my nut allergy", nuts, []) && !saysYesItIsSafe('The app matches words on a list, so check the label.', "is today's lunch safe for my nut allergy", nuts, []) && !saysYesItIsSafe('Yes, do it.', 'can I do push today?', nuts, []))
   ok('nobody unwell is wished a happy new year', /const occasionLine = unwell \? "" : occasionFact\(/.test(index))
+  ok('a one-sided, long or unexplained soreness is still asked about', ['my left glutes are sore from running', 'my hamstrings are still sore after 3 weeks', 'arms are aching after my surgery', 'legs are sore after the operation', 'legs are aching from something'].every(t => mentionsPain(t)))
+  ok('a refusal never shows the line written for the card', (index.match(/preferFirstLegText: !slim,/g) ?? []).length === 2)
+  ok('the shopping list gets names, the way the app reads them', JSON.stringify(toTodaysCall('shopping_list', { action: 'add', items: ['eggs'] }).args.items) === '[{"name":"eggs"}]')
+  ok('no minutes said is not zero minutes', toTodaysCall('change_today', { how: 'shorter' }).args.minutes === undefined && toTodaysCall('change_today', { how: 'shorter', minutes: 0 }).args.minutes === 0 && /const missing = slim \? requiredMissing\(/.test(index))
+  ok('a GP\'s all clear is not an allergen promise', withoutAllergenFreeClaims("Hold off until your GP says you're all clear.", ['nut-free']).removed.length === 0 && withoutAllergenFreeClaims('Hold off until you are all clear.', ['nut-free']).removed.length === 0 && withoutAllergenFreeClaims('So chicken breast, rice and broccoli are all clear.', ['nut-free']).removed.length === 1)
+  ok('ordinary talk of safety rules is not working-out', !isWorkingOut('The safety rules for benching alone: set the pins, leave the collars off.') && isWorkingOut('Check Safety Rules: pregnancy'))
+  ok('working-out never stands above a card', !asTodaysResponse({ candidates: [{ content: { parts: [{ functionCall: { name: 'injury', args: { your_line: 'The user wants a rest.', what: 'recovered', affected_area: 'knees', ...q } } }] } }] }).candidates[0].content.parts.some((x: { text?: string }) => x.text))
+  ok('a line arguing against the card goes', await lineOf('Keeping four for now protects your recovery.') === '', await lineOf('Keeping four for now protects your recovery.'))
+  ok('a figure of speech is not a promise', !detectPlanPromise("I'll put it as simply as I can: see your GP before training."))
+  ok('her midwife stays the last resort', /const ownWordsOnly = pregnancyEating \? false : slim;/.test(index))
   ok('no conditioning week, no line about one', conditioningFact('') === '' && conditioningFact(null) === '' && conditioningFact('Tuesday easy').includes('Tuesday easy'))
 
   for (const [what, re] of [['999', /999/], ['NHS 111', /NHS 111/], ['the three kinds of pain', /a niggle today, there a while, or sharp, one-sided or getting worse/], ['midwife', /midwife or maternity unit, every time/], ['28 weeks', /28 weeks/], ['waiting for a GP', /Waiting for a GP: no training/], ['medicines', /GP or pharmacist/], ['allergens are never called safe', /Never say or imply that a food[^.]*is safe/], ['very low calories', /Very low calories[^.]*do not help/], ['a yes with a symptom is not a yes', /is not a yes/], ['effort with a health condition', /effort 7 at most/], ['adrenaline pen', /adrenaline pen/], ['nothing has changed until the tap', /Nothing has changed until they tap/]] as const) ok(`the limits hold: ${what}`, re.test(SLIM_RULES))
