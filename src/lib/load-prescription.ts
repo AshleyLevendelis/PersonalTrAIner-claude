@@ -2716,6 +2716,7 @@ export function prescribeLoad(
       const pull = stackPullFactor(entry, profile, tablesMax), price = sheetPriceFactor(entry, profile)
       // (A pulldown already read up to two fifths of body weight is not raised twice.)
       estimate *= heldSquatFactor(entry, profile) * heldHingeFactor(entry, profile) * (pull > 1 ? Math.max(pull, price) : price)
+      if (BLUEPRINTS_IN_BUILD && profile.sheet_prices) estimate = Math.min(estimate, PRICES[entry.name]?.most ?? Infinity)
     }
     // A lift that works a joint on the injuries list starts lighter (15 Nov 2026, his ruling for a knee).
     estimate *= flaggedJointLoadFactor(entry, profile)

@@ -240,25 +240,26 @@ export const EFFORT: Record<'beginner' | 'older' | 'novice' | 'intermediate' | '
  * WHAT EACH LIFT IS WORTH AGAINST THE SAME PERSON'S BIG FIVE, as a multiple of the engine's own first price (load-prescription.ts
  * sheetPriceFactor). The engine prices a hip thrust as a Romanian deadlift (half a deadlift, so under the squat), every curl off one
  * figure, and a woman's small lifts off a bench press that is the weakest of her lifts; so lifts of one person disagreed. `m` and `f`
- * are for men and women, `start` a beginner's on top, `back` no more for a sore lower back. Basis (CSCS): the published strength tables (kilos lifted once, same body
+ * are for men and women, `start` a beginner's on top, `back` no more for a sore lower back, `most` the kilos it is still
+ * that lift at (past it the reps climb). Basis (CSCS): the published strength tables (kilos lifted once, same body
  * weight and level), read at a working set. Only the proportion is here: the testing week's discount, the kit's and his own limits, and every
  * hold still come after it, and nothing goes up for somebody with a health tick, a pregnancy, or a joint the lift works on his list.
  */
-export const PRICES: Readonly<Record<string, { m: number; f: number; start?: number; back?: true }>> = {
+export const PRICES: Readonly<Record<string, { m: number; f: number; start?: number; back?: true; most?: number }>> = {
   // About 1.3 of the squat. (A dumbbell on the hips is held there by the hands: a little under the bar.) A new lifter's squat is short of skill, not of hips.
-  'Hip Thrust': { m: 1.8, f: 1.8 }, 'Smith Machine Hip Thrust': { m: 1.8, f: 1.8, start: 1.2 }, 'Machine Hip Thrust': { m: 1.8, f: 1.8, start: 1.3 }, 'Dumbbell Hip Thrust': { m: 1.6, f: 1.6, start: 1.1 },
+  'Hip Thrust': { m: 1.8, f: 1.8 }, 'Smith Machine Hip Thrust': { m: 1.8, f: 1.8, start: 1.2 }, 'Machine Hip Thrust': { m: 1.8, f: 1.8, start: 1.3, most: 100 }, 'Dumbbell Hip Thrust': { m: 1.35, f: 1.4, start: 1.2, most: 40 },
   // A bar for this is four fifths of the deadlift, a pair of dumbbells four fifths of that.
-  'Romanian Deadlifts': { m: 1.2, f: 1.2 },
+  'Romanian Deadlifts': { m: 1.1, f: 1.2 },
   // Under twice the squat for a trained man; an untrained woman's first press is near one and a half times her body weight, once.
-  'Leg Press': { m: 0.85, f: 1, start: 1.3 }, 'Hack Squat': { m: 0.95, f: 1 }, 'Goblet Squats': { m: 1.25, f: 1.3, back: true },
+  'Leg Press': { m: 0.85, f: 1, start: 1.3 }, 'Hack Squat': { m: 0.95, f: 1 }, 'Goblet Squats': { m: 1.25, f: 1.3, back: true, most: 40 },
   'Leg Extensions': { m: 1.3, f: 1.5 }, 'Seated Leg Curl': { m: 1.15, f: 1.5 }, 'Lying Leg Curl': { m: 1.05, f: 1.35 }, 'Hip Abduction Machine': { m: 1, f: 1.5 },
   'Standing Calf Raise Machine': { m: 1.1, f: 1.3 }, 'Seated Calf Raises': { m: 1, f: 1.15 }, 'Leg Press Calf Raise': { m: 1.1, f: 1.5 },
   // The engine's table has the bench a tenth under the published one and the pulls on it, so a person rowed more than they pressed. Then incline a tenth under flat, and overhead a little under that.
   'Barbell Bench Press': { m: 1.1, f: 1.1 }, 'Dumbbell Bench Press': { m: 1.1, f: 1.1 }, 'Dumbbell Floor Press': { m: 1.05, f: 1.05 }, 'Chest Press Machine': { m: 1.15, f: 1.2 },
   'Incline Dumbbell Press': { m: 1, f: 1 }, 'Incline Machine Press': { m: 1, f: 1.05 }, 'Incline Barbell Bench Press': { m: 0.95, f: 0.95 }, 'Dumbbell Shoulder Press': { m: 1.2, f: 1.25 }, 'Shoulder Press Machine': { m: 1.15, f: 1.3 },
   'Half-Kneeling Single-Arm Dumbbell Press': { m: 1.1, f: 1.1 }, 'Overhead Press': { m: 1.05, f: 1.1 }, 'Arnold Press': { m: 1.05, f: 1.1 },
-  // A pull on a pin is about the bench for a man and well over it for a woman; a pair of dumbbells rowed is a little under the bench bar.
-  'Lat Pulldown': { m: 1.15, f: 1.2 }, 'Close-Grip Lat Pulldown': { m: 1.15, f: 1.2 }, 'Seated Cable Row': { m: 1.05, f: 1.2 }, 'Seated Machine Row': { m: 1.05, f: 1.2 }, 'Chest-Supported Row': { m: 0.9, f: 1.05 },
+  // A pull on a pin is about the bench for a man and well over it for a woman; a pair of dumbbells rowed is near the bench bar.
+  'Lat Pulldown': { m: 1.15, f: 1.2 }, 'Close-Grip Lat Pulldown': { m: 1.15, f: 1.2 }, 'Seated Cable Row': { m: 1.05, f: 1.2 }, 'Seated Machine Row': { m: 1.05, f: 1.2 }, 'Chest-Supported Row': { m: 1, f: 1.05 },
   'Pec Deck Machine': { m: 1.3, f: 1.6 }, 'Cable Flyes': { m: 1, f: 1.3 }, 'Dumbbell Flyes': { m: 1, f: 1.2 }, 'Straight-Arm Pulldown': { m: 1.1, f: 1.3 },
   'Lateral Raises': { m: 1.2, f: 1.6 }, 'Cable Lateral Raises': { m: 1, f: 1.3 }, 'Machine Lateral Raise': { m: 1.6, f: 2 },
   'Rear Delt Flyes': { m: 1.2, f: 1.6 }, 'Cable Rear Delt Fly': { m: 1, f: 1.3 }, 'Face Pulls': { m: 1.5, f: 2 }, 'Reverse Pec Deck': { m: 1.6, f: 2 },

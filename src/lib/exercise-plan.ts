@@ -11719,7 +11719,7 @@ function buildMesocycle(
           if (assistance && dbEntry) assistanceByLift.set(dbEntry.name, { block: blockIndex, startKg: helpStartKg, lastKg: assistance.assistance_kg })
           // A BLUEPRINT LIFT WITH NO WEIGHT OF HIS OWN (blueprint-load.ts): its weight and reps come from one rule, and none of the carrying below is asked.
           const sheetLoad = BLUEPRINTS_IN_BUILD && sheetWeights && row && dbEntry && !isPrimer && !isDeload && !isCalibrationWeek && isExternallyLoaded(dbEntry) && !hasKnownWorkingWeight(category, knownWorkingWeights)
-            ? sheetWeights.at(dbEntry, row, blockIndex, w, ex.reps, effortCeiling) : null
+            ? sheetWeights.at(dbEntry, row, blockIndex, w, ex.reps, effortCeiling, lateWeek) : null
           if (sheetLoad && dbEntry) {
             reps = isCarry ? `${parseInt(ex.reps, 10) + (w - 1) * FROZEN_CARRY_DISTANCE_STEP_M}m` : sheetLoad.reps
             load = prescribeLoad(dbEntry, profile, { targetRpeLabel: intensity, sets, phase, knownWorkingWeights, repRangeLabel: reps, forceStartingWeightKg: sheetLoad.kg, loadIsProgressing: !sheetLoad.small })

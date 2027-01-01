@@ -16,9 +16,12 @@ import { lowerTo } from './no-rise-on-rebuild'
 const SMALL_KG = 12
 const FROM_AGE = 75
 
+/** Every lift, and not only the small ones, goes up one step a block. */
+export const climbsSlowly = (profile: Pick<UserProfile, 'age' | 'health_conditions'>): boolean => Number(profile.age) >= FROM_AGE || hasHealthCondition(profile)
+
 /** In place: `weeks` is the plan as drawn, `stated` whether he gave a weight that prices this lift. */
 export function holdGuessedClimb(weeks: MesocycleWeek[], profile: Pick<UserProfile, 'age' | 'health_conditions'>, stated: (entry: ExerciseEntry) => boolean): void {
-  const every = Number(profile.age) >= FROM_AGE || hasHealthCondition(profile)
+  const every = climbsSlowly(profile)
   const names = new Set(weeks.flatMap(w => w.days.flatMap(d => d.exercises.filter(e => (e.suggested_load_kg ?? 0) > 0).map(e => e.name))))
   for (const name of names) {
     const entry = getExerciseEntry(name)
