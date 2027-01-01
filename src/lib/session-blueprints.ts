@@ -218,11 +218,13 @@ export const DELTS: ReadonlySet<SlotId> = new Set<SlotId>(['SIDE DELT', 'REAR DE
 export const UNLOADED_REPS: Record<'legs' | 'oneLeg' | 'upper', { plain: RepRow; harder: RepRow }> = {
   legs: { plain: ['12-15', '15-20', '15-20', '18-20'], harder: ['12-15', '15-20', '12-15', '15-20'] },
   oneLeg: { plain: ['8-10', '10-12', '12-15', '12-15'], harder: ['8-10', '10-12', '8-10', '10-12'] },
-  upper: { plain: ['8-12', '10-12', '12-15', '12-15'], harder: ['10-12', '12-15', '10-12', '12-15'] },
+  upper: { plain: ['8-10', '10-12', '12-15', '15-20'], harder: ['10-12', '12-15', '10-12', '12-15'] },
 }
 /** What the third block changes on a move with no weight to add, in the words the card shows where a weight would be. (A band: BAND_HARDER.) */
 export const HARDER: Readonly<Record<string, string>> = {
   'Low Box Step-Up': 'Higher step', 'Incline Push-Ups': 'Hands one step lower', 'Glute Bridge': 'Hold 2 s at the top', 'Split Squat (Bodyweight)': 'Front foot on a low step',
+  'Table Row': 'Feet further forward', 'Towel Row': 'Lean further back', 'Pike Push-Ups (Hands Raised)': 'Hands one step lower',
+  'Box Squat (Bodyweight)': 'A lower seat', 'Tempo Air Squat': 'Hold 2 s at the bottom', 'Bodyweight Good Morning': 'Hold 2 s at the bottom', 'Wall Sit': 'A deeper seat',
   'Reverse Lunge (Bodyweight)': 'Front foot on a low step', 'Knee Push-Ups': 'Chest to the floor', 'Sliding Leg Curl': 'Feet further out', 'Single-Leg Glute Bridge': 'Shoulders raised on a low step',
 }
 export const BAND_HARDER = 'Stronger band'
@@ -240,18 +242,19 @@ export const EFFORT: Record<'beginner' | 'older' | 'novice' | 'intermediate' | '
  * WHAT EACH LIFT IS WORTH AGAINST THE SAME PERSON'S BIG FIVE, as a multiple of the engine's own first price (load-prescription.ts
  * sheetPriceFactor). The engine prices a hip thrust as a Romanian deadlift (half a deadlift, so under the squat), every curl off one
  * figure, and a woman's small lifts off a bench press that is the weakest of her lifts; so lifts of one person disagreed. `m` and `f`
- * are for men and women, `start` a beginner's on top, `back` no more for a sore lower back, `most` the kilos it is still
+ * are for men and women, `start` a beginner's on top, `back` the most for a sore lower back (a
+ * hip thrust then stands at his squat, as the leg machines already do), `most` the kilos it is still
  * that lift at (past it the reps climb). Basis (CSCS): the published strength tables (kilos lifted once, same body
  * weight and level), read at a working set. Only the proportion is here: the testing week's discount, the kit's and his own limits, and every
  * hold still come after it, and nothing goes up for somebody with a health tick, a pregnancy, or a joint the lift works on his list.
  */
-export const PRICES: Readonly<Record<string, { m: number; f: number; start?: number; back?: true; most?: number }>> = {
+export const PRICES: Readonly<Record<string, { m: number; f: number; start?: number; back?: number; most?: number }>> = {
   // About 1.3 of the squat. (A dumbbell on the hips is held there by the hands: a little under the bar.) A new lifter's squat is short of skill, not of hips.
-  'Hip Thrust': { m: 1.8, f: 1.8 }, 'Smith Machine Hip Thrust': { m: 1.8, f: 1.8, start: 1.2 }, 'Machine Hip Thrust': { m: 1.8, f: 1.8, start: 1.3, most: 100 }, 'Dumbbell Hip Thrust': { m: 1.35, f: 1.4, start: 1.2, most: 40 },
+  'Hip Thrust': { m: 1.8, f: 1.8, back: 1.4 }, 'Smith Machine Hip Thrust': { m: 1.8, f: 1.8, start: 1.2, back: 1.4 }, 'Machine Hip Thrust': { m: 1.8, f: 1.8, start: 1.3, back: 1.4, most: 100 }, 'Dumbbell Hip Thrust': { m: 1.35, f: 1.4, start: 1.2, back: 1.1, most: 40 },
   // A bar for this is four fifths of the deadlift, a pair of dumbbells four fifths of that.
   'Romanian Deadlifts': { m: 1.1, f: 1.2 },
   // Under twice the squat for a trained man; an untrained woman's first press is near one and a half times her body weight, once.
-  'Leg Press': { m: 0.85, f: 1, start: 1.3 }, 'Hack Squat': { m: 0.95, f: 1 }, 'Goblet Squats': { m: 1.25, f: 1.3, back: true, most: 40 },
+  'Leg Press': { m: 0.85, f: 1, start: 1.3 }, 'Hack Squat': { m: 0.95, f: 1 }, 'Goblet Squats': { m: 1.25, f: 1.3, back: 1, most: 40 },
   'Leg Extensions': { m: 1.3, f: 1.5 }, 'Seated Leg Curl': { m: 1.15, f: 1.5 }, 'Lying Leg Curl': { m: 1.05, f: 1.35 }, 'Hip Abduction Machine': { m: 1, f: 1.5 },
   'Standing Calf Raise Machine': { m: 1.1, f: 1.3 }, 'Seated Calf Raises': { m: 1, f: 1.15 }, 'Leg Press Calf Raise': { m: 1.1, f: 1.5 },
   // The engine's table has the bench a tenth under the published one and the pulls on it, so a person rowed more than they pressed. Then incline a tenth under flat, and overhead a little under that.
@@ -271,13 +274,17 @@ export const PRICES: Readonly<Record<string, { m: number; f: number; start?: num
 }
 /**
  * HOW THE UNLOGGED WEIGHTS CLIMB (blueprint-load.ts): from the testing week's discount to a tenth over the estimate in the last loading week, quicker
- * at first, because the discount is caution and not weakness. `heldTop`: nobody whose estimate is a ceiling goes past it, and theirs climbs evenly.
+ * at first, because the discount is caution and not weakness. `held` and `joint`: for somebody the app
+ * may not push (a health tick, a pregnancy, an injury in their own words) a fifth over their first weight is the most the plan climbs unlogged, and a tenth on a
+ * lift that works a joint on the list; never past the estimate either way.
  */
-export const CLIMB = { top: 1.1, heldTop: 1, curve: 0.6 } as const
+export const CLIMB = { top: 1.1, held: 1.2, joint: 1.1, curve: 0.6 } as const
 /** Double progression: the ranges a small lift climbs through before it takes its next real weight. */
 export const REP_LADDER = ['10-12', '12-15'] as const
 /** ...and how far past its price the next real weight may stand when it does: a 2 kg step on a small dumbbell is always a long one. */
 export const LONG_STEP = 1.4
+/** ...and after two blocks at the top of its range at one weight. */
+export const LONGEST_STEP = 1.8
 /** A small lift well under its price may close more than one step at a new block, up to a quarter more. */
 export const LONG_CLIMB = 1.25
 /**

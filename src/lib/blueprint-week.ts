@@ -273,7 +273,7 @@ function repsOf(w: Who, row: { slot: SlotId; name: string }, tier: 1 | 2 | 3): s
       : w.goal === 'conditioning' ? (w.level === 'novice' ? { ...REPS.conditioning, t1: REPS.novice.t1 } : REPS.conditioning)
         : w.level === 'novice' ? REPS.novice : REPS.muscle
   const fixed = !!entry && (!carriesExternalLoad(entry) || isBand(entry))
-  if (fixed && (tier < 3 || SLOTS[row.slot].legs) && BODY_MOVES[row.name]?.lift !== 'pull') {
+  if (fixed && BODY_MOVES[row.name]?.lift !== 'pull') {
     const r = UNLOADED_REPS[SLOTS[row.slot].legs ? (EACH_SIDE.has(row.name) ? 'oneLeg' : 'legs') : 'upper'][isBand(entry) || HARDER[row.name] ? 'harder' : 'plain'][w.block - 1]
     return SLOTS[row.slot].legs ? r : withinReach(w, row.name, r)
   }
@@ -662,7 +662,7 @@ function weekOf(chosen: UserProfile, b: number, options: BlueprintOptions, gone:
   const outdoors = w.level === 'beginner' || w.older || !easyOn
   const said = (on: string) => `${minutesSaid} minutes${on}: ${outdoors ? CARDIO.outdoors : `easy on the ${easyOn}, or ${CARDIO.outdoors}`}, ${CARDIO.talk}. Logged like the lifting.`
   const aSession = (): BlueprintCardio => ({ ...easy(minutes, outdoors ? null : easyOn), text: '' })
-  const roomFor = (d: BlueprintDay) => !d.cardio && d.minutes.max - d.minutes.total >= CARDIO.walkAfter.least
+  const roomOn = (d: BlueprintDay) => (d.cardio ? 0 : Math.floor(d.minutes.max - Math.max(d.minutes.total, appMinutes(d.rows, d.warmup.items, 0)))), roomFor = (d: BlueprintDay) => roomOn(d) >= CARDIO.walkAfter.least
   const intervals = goalOwn.length && allowsHard && w.goal === 'conditioning' ? inRounds(CARDIO.roundMachines, CARDIO.intervals) : undefined
   if (intervals) cardio.push({ ...intervals, days: goalOwn, on: 'own day', text: `${intervals.minutes} minutes. ${intervals.text}.` }); else own.push(...goalOwn)
   if (own.length) cardio.push({ ...aSession(), days: own.sort((x, y) => dayIndex(x) - dayIndex(y)), on: 'own day', text: said('') })
@@ -681,7 +681,7 @@ function weekOf(chosen: UserProfile, b: number, options: BlueprintOptions, gone:
     let left = minutes * want
     for (const d of built.filter(roomFor).sort((x, y) => x.minutes.total - y.minutes.total)) {
       if (left <= 0) break
-      const walk = Math.min(CARDIO.walkAfter.most, d.minutes.max - d.minutes.total)
+      const walk = Math.min(CARDIO.walkAfter.most, roomOn(d))
       d.cardio = { ...easy(walk, null), text: `An easy walk to finish, ${CARDIO.talk}` }
       d.minutes = { ...d.minutes, cardio: walk, total: d.minutes.total + walk }; delete d.timeNote; left -= walk
     }

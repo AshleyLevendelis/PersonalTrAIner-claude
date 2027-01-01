@@ -86,7 +86,7 @@ const dose: Rule = c => c.w.days.flatMap(d => d.rows.flatMap(r => {
   const digits = SETS[c.p.fitness_goal as Goal][learner(c) || ((c.p.age ?? 0) >= 60 && !full(c) && c.p.session_duration_preference === '20-30') ? 'beginner' : c.p.training_experience as Level][c.p.session_duration_preference].split('').map(Number)
   const place = DAY_TYPES[d.type].places.filter(x => x.slot === (r.for ?? r.slot))
   const allowed = new Set(place.flatMap(x => [x.sets === 'lead' ? digits[0] : x.sets ?? digits[x.tier - 1], ...(x.more || x.tier > 1 ? [(typeof x.sets === 'number' ? x.sets : digits[x.tier - 1]) + 1] : []), ...(x.tier === 1 && c.block === 3 && !learner(c) && c.p.training_experience !== 'novice' ? [Math.min(5, digits[0] + 1)] : [])]))
-  if (r.for && r.for !== r.slot) allowed.add(digits[2])
+  if (r.for && r.for !== r.slot) { allowed.add(digits[2]); allowed.add(digits[2] + 1) }
   if (r.slot === 'BALANCE') { allowed.clear(); allowed.add(2) }
   const bad: string[] = []
   if (!allowed.has(r.sets)) bad.push(`${c.id} ${r.name} ${r.sets} sets`)

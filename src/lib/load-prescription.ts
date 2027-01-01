@@ -2374,7 +2374,8 @@ function sheetPriceFactor(entry: ExerciseEntry, profile: UserProfile): number {
   const row = BLUEPRINTS_IN_BUILD && profile.sheet_prices ? PRICES[entry.name] : undefined
   if (!row) return 1
   const times = row[profile.gender === 'female' ? 'f' : 'm'] * (knownLevelOf(profile) === 'beginner' ? row.start ?? 1 : 1)
-  return times > 1 && ((row.back && profile.injuries?.includes('lower_back')) || startsHeldBack(entry, profile) || flaggedJointLoadFactor(entry, profile) < 1) ? 1 : times
+  if (flaggedJointLoadFactor(entry, profile) < 1 || (times > 1 && startsHeldBack(entry, profile))) return 1
+  return row.back != null && profile.injuries?.includes('lower_back') ? Math.min(times, row.back) : times
 }
 /** A lift over more than one joint that carries a weight: what a health tick prices with reps to spare. */
 export function isLoadedCompoundEntry(entry: ExerciseEntry): boolean {
