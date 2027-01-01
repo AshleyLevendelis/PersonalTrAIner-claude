@@ -243,6 +243,9 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
   const lifter = lifterContextOf(profile)
   const ctxFor = cardCtxReader({ today, liveWeekPlan, mesocycle, planCreatedAt, profile })
   const lastLoadingBefore = lastLoadingBeforeReader({ profileId, today, liveWeekPlan, mesocycle, planCreatedAt, profile }, reads)
+  /** The same, asked once a lift however many new lifts are priced from it today. */
+  const loadingRead = new Map<string, ReturnType<typeof lastLoadingBefore>>()
+  const lastLoadingOnce = (ex: Exercise, before: string) => loadingRead.get(ex.name) ?? loadingRead.set(ex.name, lastLoadingBefore(ex, before)).get(ex.name)!
   const planLast = (ex: Exercise, id: string, before: string) =>
     planSessionSets(b => reads.lastSessionSets(profileId, id, b).catch(() => []), before, offPlanFor(ex.name), parseRepsLow(ex.reps), { prescribedSets: ex.sets, name: ex.name })
   // A LIFT'S FIRST SESSION IS A FIND-YOUR-WEIGHT SESSION (the lead, 4 Dec 2026, the simulator's F8: "says advanced, is
@@ -292,24 +295,20 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     // AND A BREAK ONLY EVER LOWERS IT (MUST 1): the lower of the first-session price and the break's eased number, so a
     // break can never open a never-logged lift heavier than no break would.
     const ceiling = easeWeightKg(printed, layoff, entry)
-    // PRICED FROM HOW HIS OWN LIFTS COMPARE WITH THE PLAN (Builder B4, 11 Dec 2026, the audit's L2, the lead's call): a new
-    // block's accessory started at the testing week's discount (median 0.72 of what he could do, measured). Where his other
-    // lifts show how he stands against their printed estimates, this one opens at its estimate times that median ratio:
-    // never above an estimate he has not met (a ratio under 1 lowers it), and over it by no more than one session's cap
-    // (perSessionCap: 10% a lower-body compound, 5% else). Still a find-your-weight session. With no evidence, as before.
+    // PRICED FROM HOW HIS OWN LIFTS COMPARE WITH THE PLAN (Builder B4, 11 Dec 2026, the audit's L2; what they are compared against: peer-price.ts,
+    // 1 Jan 2027). Still a find-your-weight session. With no evidence, as before.
     // ABOVE THE PRINTED NUMBER ONLY FOR SOMEONE WHO MAY CATCH UP (the lead's review H2, CSCS): never a beginner, a
     // flagged joint (lasting, a temporary ease-off, or "Other"), pregnancy, or a lifter not known (catchUpBarred). For
     // them his peers can only lower it, and F8 holds: no more than the testing week's price.
-    const ratio = await personRatio()
     const barred = catchUpBarred(ex.name, lifter ?? {})
-    const fromPeers = ratio != null && layoff.band === 'none'
-      ? roundToPlate(printed * Math.min(ratio, barred ? 1 : 1 + perSessionCap(ex.name)), loadingMode(entry)) : null
-    const peerKg = fromPeers != null && barred && price != null ? Math.min(fromPeers, price) : fromPeers
-    const kg = peerKg ?? (price == null ? ceiling : Math.min(price, ceiling))
+    const fromPeers = layoff.band !== 'none' ? null : await import('./peer-price').then(m => m.peerPriceKg({ ex, printedKg: printed, today, liveWeek, profile, workout: workout.exercises, mesocycle, lastLoadingBefore: lastLoadingOnce })).catch(() => null)
+    const safe = price == null ? ceiling : Math.min(price, ceiling), shared = fromPeers && (fromPeers.sameKind ? fromPeers.kg : Math.max(fromPeers.kg, safe))
+    const peerKg = shared != null && barred ? Math.min(shared, safe) : shared
+    const kg = peerKg ?? safe
     const shown = loadingMode(entry) === 'dumbbell' ? `${kg} kg a hand` : `${kg}kg`
     const back = layoff.band !== 'none' ? ', and back from your break' : ''
     // Said only when the number IS his peers' (a barred lifter held at the testing week's price is not).
-    const from = peerKg != null && peerKg === fromPeers ? ' (from how your other lifts compare with the plan)' : ''
+    const from = peerKg != null && peerKg === fromPeers?.kg ? ' (from how your other lifts compare with the plan)' : ''
     if (part && hold?.earlier && layoff.band === 'none') return { kg, held: true, note: `${part.NO_SETS_LINE} Start at ${shown}${from} and find your weight: go up if set 1 is easy.` }
     return { kg, note: `First time on this lift${back}: start at ${shown}${from} and find your weight. Go up if set 1 is easy; your best good set becomes your weight.` }
   }
@@ -338,22 +337,6 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     const kg = Math.max(getEquipmentFloorKg(entry), easeWeightKg(held, layoff, entry))
     return { kg, from: found.name, note: `First time on this lift: start at ${kg}kg, from your ${lifted}kg × ${best} ${found.name.toLowerCase()}, and find your weight. Go up if set 1 is easy; your best good set becomes your weight.` }
   }
-  // HIS RATIO TO THE PLAN (L2): for each of today's other loaded lifts, his last LOADING session's heaviest set over the
-  // number the plan printed for it then; the median, from at least two lifts. Read once, only when a first exposure asks.
-  let ratioPromise: Promise<number | null> | null = null
-  const personRatio = () => (ratioPromise ??= (async () => {
-    const ratios: number[] = []
-    for (const other of workout.exercises) {
-      const entry = getExerciseEntry(other.name)
-      if (!entry || !isExternallyLoaded(entry) || entry.mechanics_tier === 'primer' || other.suggested_load_kg == null) continue
-      const b = await lastLoadingBefore(other, today).catch(() => undefined)
-      if (!b || !(b.printedThenKg && b.printedThenKg > 0) || b.sets.length === 0) continue
-      ratios.push(Math.max(...b.sets.map(x => x.kg)) / b.printedThenKg)
-    }
-    if (ratios.length < 2) return null
-    const sorted = ratios.sort((a, c) => a - c)
-    return sorted[Math.floor((sorted.length - 1) / 2)]
-  })())
   const afterDeloadRecommendation = async (ex: Exercise): Promise<DoubleProgressionRecommendation | null> => {
     if (ex.suggested_load_kg == null) return null
     const id = ex.id ?? getExerciseId(ex.name)
@@ -404,7 +387,8 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         // keeps the printed number, which is the safe side.
         // WHAT THE RELATED LIFT'S DAY PRESCRIBED (the lead's review of 8893e70, item 1): its ticks are read as done as prescribed.
         const prescribedRepsOn = (name: string, date: string) => planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)?.days.flatMap(d => d.exercises).find(e => e.name === name)?.reps ?? null
-        const priced = await relatedCardWeight(reads, { profileId, ex, today, profile, layoff, currentWeek, prescribedRepsOn }, () => firstExposure(ex))
+        const deloadOn = (date: string) => { const w = planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)?.week; return !!mesocycle?.find(x => x.week_number === w)?.is_deload }
+        const priced = await relatedCardWeight(reads, { profileId, ex, today, profile, layoff, currentWeek, prescribedRepsOn, deloadOn }, () => firstExposure(ex))
         if (priced && 'fromName' in priced) return [ex.name, priced, 'related'] as const
         return [ex.name, priced, 'first'] as const
       })
@@ -537,12 +521,16 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         continue
       }
       if (printed == null) { nextLoads[name] = load.weightKg; nextNotes[name] = { note: load.note, didProgress: load.didProgress, ...(load.easyAsk ? { easyAsk: load.easyAsk } : {}) }; continue }
+      // THE TESTING WEEK, OR THIS BLOCK'S BUILD-UP, ALREADY WROTE ITS ANSWER INTO THE PLAN (calibration-anchor.ts): the plan's number is it.
+      // (A week missed after it is ten days or more without the lift, which repeats the weight: liftLayoff, above.)
+      const decided = thenSlot?.calibration_anchored_kg == null ? null : thenWeek?.isCalibrationWeek ? 'testing' as const
+        : thenSlot.calibration_ramp === 'block' && thenWeek?.block_number === currentWeek?.block_number ? 'build-up' as const : null
       const card = cardLoadFor(load, {
         printedKg: printed,
         printedThenKg: thenSlot?.suggested_load_kg ?? undefined,
         todayIsDeload: !!currentWeek?.is_deload,
         lastWasDeload: !!thenWeek?.is_deload && !kept,
-        testingWeekDecided: !!thenWeek?.isCalibrationWeek && thenSlot?.calibration_anchored_kg != null,
+        testingWeekDecided: decided === 'testing', buildUpDecided: decided === 'build-up',
         beforeDeload,
         todayRange,
         move: progressionShape(name, ctxFor(todayEx)),
@@ -705,10 +693,10 @@ function lastLoadingBeforeReader(ctx: LoadingReaderCtx, reads: CardWeightsReads)
 
 /** A loading session as the next block resumes from it (cardLoadFor's beforeDeload), one shape for the card and for the
  *  weeks-ahead forecast (reforecast.ts): the plan's sets, its range that day, and the range the card held it to. */
-export function beforeDeloadOf(rows: readonly ExerciseSetLog[], slot: Pick<Exercise, 'sets' | 'suggested_load_kg'> | undefined, range: [number, number], opening: [number, number] | null | undefined): NonNullable<PlanWeekContext['beforeDeload']> {
+export function beforeDeloadOf(rows: readonly ExerciseSetLog[], slot: Pick<Exercise, 'sets' | 'suggested_load_kg' | 'per_set_load'> | undefined, range: [number, number], opening: [number, number] | null | undefined): NonNullable<PlanWeekContext['beforeDeload']> {
   const sets = [...rows].sort((a, b) => a.set_number - b.set_number).slice(0, slot?.sets ?? rows.length)
-  return { sets: sets.map(r => ({ kg: Number(r.weight_kg), reps: Number(r.reps_completed) })), low: range[0], high: range[1], effort: sessionEffort([...rows]), printedThenKg: slot?.suggested_load_kg ?? undefined,
-    ...(slot?.sets != null ? { prescribedSets: slot.sets } : {}), ...(slot ? { held: lowerOf(range, opening ?? range) } : {}) }
+  return { sets: sets.map(r => ({ kg: Number(r.weight_kg), reps: Number(r.reps_completed), rpe: r.rpe })), low: range[0], high: range[1], effort: sessionEffort([...rows]), printedThenKg: slot?.suggested_load_kg ?? undefined,
+    ...(slot?.sets != null ? { prescribedSets: slot.sets } : {}), ramped: new Set(slot?.per_set_load?.map(s => s.load_kg)).size > 1, ...(slot ? { held: lowerOf(range, opening ?? range) } : {}) }
 }
 
 /**

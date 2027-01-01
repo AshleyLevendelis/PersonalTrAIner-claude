@@ -216,7 +216,14 @@ export function calibrationAnchorsFor(
     // ONE READER: the card's own find-your-weight start (findWeightStartKg: 10%, never less than one step), inside the same
     // one-session ceiling the card applies, and only from sets that reached the range's bottom.
     const allEasy = atLifted.length > 0 && atLifted.every(x => effortFromRpe(x.rpe) === 'easy' && (range == null || x.reps_completed >= range[0]))
-    const easyFloor = allEasy ? findWeightStartKg(lifted, ex.name) : 0
+    // ...AND SO DOES A SEARCH THAT RAN OUT OF SETS (1 Jan 2027, docs/plans/sim-lived.md fault 5): "How was set N?" is asked above the next set, so
+    // the last one is never rated. Easy at 8 kg, Easy at 10, then every rep of the range at 12 is no weight found: with every answer he gave an
+    // Easy, and the last set done to the top of the range (or past it), week 2 opens where the next set would have gone. Nothing new is asked.
+    // Only where week 2 asks no more reps than that set did: more weight and more reps at once is two rises on one guess.
+    const inOrder = [...mine].sort((x, y) => x.set_number - y.set_number), rated = inOrder.slice(0, -1), lastSet = inOrder[inOrder.length - 1]
+    const nextTop = repRange(nextSlot(exIndex)?.reps ?? ex.reps)?.[1] ?? Infinity
+    const ranOut = range != null && lastSet.reps_completed >= nextTop && rated.length >= 2 && rated.every(x => effortFromRpe(x.rpe) === 'easy' && x.reps_completed >= range[1]) && lastSet.rpe == null && Number(lastSet.weight_kg) === lifted && lastSet.reps_completed >= range[1]
+    const easyFloor = allEasy || ranOut ? findWeightStartKg(lifted, ex.name) : 0
     // ALL EASY: NO SEPARATE "FULL ESTIMATE" ROUTE (17 Dec 2026 step 4, REMOVED 18 Dec 2026 on the lead's review; CSCS, the
     // lead's). Job 1 set week 2 at the testing discount taken off the PRINTED weight, outside the one-session ceiling.
     // The review held it to what he LIFTED and never past one session's move (sessionRaiseCeilingKg). Built that way and

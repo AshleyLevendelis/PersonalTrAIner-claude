@@ -15,7 +15,7 @@
 // ---------------------------------------------------------------------------
 import type { ThemeName, AccentOverride } from './appearance-store'
 import { isLightTheme } from './appearance-store'
-import { PALETTE_PREVIEWS, PALETTE_INKS, PALETTE_DARK_IDS, PALETTE_LIGHT_IDS, LIGHT_ACCENT_STEPS } from './palette-themes'
+import { PALETTE_PREVIEWS, PALETTE_INKS, PALETTE_SHADES, PALETTE_DARK_IDS, PALETTE_LIGHT_IDS, LIGHT_ACCENT_STEPS } from './palette-themes'
 
 export interface ThemePreview {
   label: string
@@ -170,9 +170,6 @@ export const CONTRAST_FLOORS = {
  * against it by test-appearance.ts §3.
  */
 export interface ThemeInk {
-  textTertiary: string
-  numHero: string
-  roleAiText: string
   /** The ink printed ON --primary. Per theme since 6 Sep 2026. */
   primaryForeground: string
   /** --primary-text: the accent's WORDS colour (the accent itself on a dark canvas). */
@@ -180,10 +177,19 @@ export interface ThemeInk {
 }
 
 export const THEME_INKS: Record<ThemeName, ThemeInk> = {
-  nightshift: { textTertiary: '#C2BCE8', numHero: '#E4FCF4', roleAiText: '#DAD5FA', primaryForeground: '#08281F' },
-  ruby:       { textTertiary: '#D6C4DE', numHero: '#FFE8EE', roleAiText: '#E2D9FB', primaryForeground: '#2A0610' },
-  amethyst:   { textTertiary: '#C9BDF0', numHero: '#F1ECFF', roleAiText: '#E0D8FF', primaryForeground: '#1A0B45' },
-  sapphire:   { textTertiary: '#C0C8EA', numHero: '#E6F1FF', roleAiText: '#DAD5FA', primaryForeground: '#04213F' },
-  emerald:    { textTertiary: '#C0C9E2', numHero: '#E6FCEE', roleAiText: '#DAD5FA', primaryForeground: '#052A14' },
+  nightshift: { primaryForeground: '#08281F' },
+  ruby: { primaryForeground: '#2A0610' },
+  amethyst: { primaryForeground: '#1A0B45' },
+  sapphire: { primaryForeground: '#04213F' },
+  emerald: { primaryForeground: '#052A14' },
   ...PALETTE_INKS,
+}
+/** The rest of each theme's words, for the contrast gate (test:appearance): the app reads them from index.css, so they stay out of the build. */
+export const THEME_SHADES: Record<ThemeName, { textTertiary: string; numHero: string; roleAiText: string }> = {
+  nightshift: { textTertiary: '#C2BCE8', numHero: '#E4FCF4', roleAiText: '#DAD5FA' },
+  ruby: { textTertiary: '#D6C4DE', numHero: '#FFE8EE', roleAiText: '#E2D9FB' },
+  amethyst: { textTertiary: '#C9BDF0', numHero: '#F1ECFF', roleAiText: '#E0D8FF' },
+  sapphire: { textTertiary: '#C0C8EA', numHero: '#E6F1FF', roleAiText: '#DAD5FA' },
+  emerald: { textTertiary: '#C0C9E2', numHero: '#E6FCEE', roleAiText: '#DAD5FA' },
+  ...PALETTE_SHADES,
 }

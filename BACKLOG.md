@@ -2,6 +2,18 @@
 
 Newest first. One line each.
 
+- [ ] **SIX WEIGHT FAULTS, FOUND BY LIVING THE PLAN (1 JAN 2027, the owner: "Go ahead and fix the weight faults"), on `claude/weight-faults`. NOT merged; every plan.** `docs/plans/sim-lived.md` has the traces, the table and what it costs.
+  - **Too hard comes back**: the reader took the heaviest set that reached the range whatever he said of it (137.5 Hard, then down to 122.5: "Same 137.5kg"). What he came down to is his weight, and after a block's build-up the card is the number it wrote (127.5).
+  - **The weeks ahead fell behind him** (deadlift 157.5 printed back to 135): the advanced climb's undo took the build-up's answer with it; a built-up lift was never raised again that block; the same weight said in longer reps printed lighter, on one of his two days only.
+  - **A new lift opened far too heavy** (pulldown 72.5 for a man who pulls 47.5): a number that climbed for weeks unlifted, times a ratio that is always about 1. Both sides now read against the unlogged estimate (`peer-price.ts`), his lifts of the same kind first.
+  - **A related lift** was read off its deload (incline bar 20 kg, now 45). **The testing week** that ran out of sets on all Easy opens week 2 one step on, no new question. **Two rises on one climb**: only sets at the weight count, one step at most.
+  - Not faults: small lifts "frozen" five weeks (each within 7% of right, its named number not reached); a 14 kg hammer curl (the strength model's figure is the low one).
+  - Mine (CSCS). A weight he chose to leave is not proof of it (autoregulation, the 2-for-2 rule needs the sets at the load); like predicts like (specificity), so a pulldown before a press; one progression a session. Kept as ruled: small loads reps first, one session's move, no catch-up where barred, and from 60 nothing over the printed number on this evidence. No ruling changed.
+  - Sim, three draws: sessions short of the range 967 to 885; over 10% heavy 734 to 706, over 10% light 2,293 to 2,096; full session then a lighter printed week 317 to 8. Cost: 16 more heavy cards on today's plans, a ticker slightly lighter on new lifts.
+  - `test:weight-faults` (50 checks; 29 mutations, all caught, six only after a check was added and one guard that did nothing was deleted). `npm run sim:lived`. 13 browser drivers.
+  - Bundle room came from data nobody reads: 31 themes' spare colours, two unused goal sentences, a setup field's default and a slot flag's default. No budget raised. New words: "Set from your build-up last time — 127.5kg."
+  - **His to decide**: should the weeks ahead come DOWN when his first sessions on a lift show it is far lighter than printed (card 47.5, week view 72.5)? The 22 Dec rule says a lighter log lowers nothing.
+
 - [ ] **SESSION BLUEPRINTS, THE OTHER ROADS, AND A REPEATED BLOCK (1 JAN 2027), on `claude/blueprints`. NOT merged. Blueprint plans only, except the repeated block.**
   - **A safety fault in every plan, old ones too, fixed**: once a block had been repeated the plan is twenty weeks, and no rebuild wrote the last four, so squats stayed in them after a knee went on the injuries list, and each block after the repeat came back a block ahead. `freshIndexes` (`plan-adaptations.ts`).
   - "Update my plan" turns an old plan into a blueprint one: trained days, logs, bans, swaps, additions, earned weights and place kept; Undo exact; then up to date. Most exercises are new and the card says so (**its sentence is the owner's to approve**). A safety fix never brings the new plan with it. With the switch on, every saved plan is offered it.
