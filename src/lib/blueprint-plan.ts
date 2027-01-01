@@ -6,8 +6,8 @@ import type { TrainingPhase } from './periodization'
 import { getExerciseEntry } from './exercise-db'
 import { mapTier, OPTIONAL_CARDIO_FOCUS } from './exercise-plan'
 import { blueprintBlocks, type BlueprintCardio, type BlueprintDay, type BlueprintRow, type BlueprintWeek } from './blueprint-week'
-import { BLOCK_PHASES, LIGHT_WEEK, WEEK_IN_HAND } from './session-blueprints'
-import { resolveLoadFields, primerPrescription, type WarmupBlock, type WarmupItem } from './warmup'
+import { BLOCK_PHASES, LEAD_IN, LIGHT_WEEK, WEEK_IN_HAND } from './session-blueprints'
+import { resolveLoadFields, primerPrescription, type RampBlock, type WarmupBlock, type WarmupItem } from './warmup'
 import { getEquipmentFloorKg, loadingMode, prescribeLoad } from './load-prescription'
 import { healthCautionApplies } from './health-conditions'
 import { equipmentTierFor } from './kit-list'
@@ -109,8 +109,8 @@ export interface BlueprintPlan {
 }
 
 /** The plan for this person, or null where the sheet does not write their week (the old generator keeps it). */
-export function blueprintPlanFor(profile: UserProfile, exclusions: string[] = [], lateBlocks?: readonly boolean[], cardioDays: ReadonlySet<string> = new Set()): BlueprintPlan | null {
-  const weeks = blueprintBlocks(profile, { exclusions, lateBlocks })
+export function blueprintPlanFor(whose: UserProfile, exclusions: string[] = [], lateBlocks?: readonly boolean[], cardioDays: ReadonlySet<string> = new Set()): BlueprintPlan | null {
+  const profile: UserProfile = { ...whose, sheet_prices: true }, weeks = blueprintBlocks(profile, { exclusions, lateBlocks })
   if (!Array.isArray(weeks)) return null
   const level = knownLevelOf(profile) ?? 'beginner', older = (profile.age ?? 0) >= 60
   const kind = level === 'beginner' || (older && level === 'novice') ? 'learner' : profile.fitness_goal === 'conditioning' || profile.fitness_goal === 'functional' ? (level === 'novice' ? 'novice' : profile.fitness_goal) : level === 'novice' ? 'novice' : 'muscle'
@@ -137,7 +137,12 @@ const RAMP_SET_SECONDS = 75
 function withLeadIns(day: WorkoutDay, d: BlueprintDay, profile: UserProfile): WorkoutDay {
   const lead = d.rows.find(r => r.tier === 1)?.name, short = (day.warmup?.ramp_ups.length ?? 0) > 1 && /^(20-30|30-45)$/.test(profile.session_duration_preference)
   let extra = 0
-  const ramp_ups = (day.warmup?.ramp_ups ?? []).flatMap(block => {
+  // (Every day's first lift is built up to, whatever the engine's own rule says of it: a hip thrust, a pair of dumbbells, a pull-up with a belt on.)
+  const given = day.warmup?.ramp_ups ?? [], first = day.exercises.find(e => e.name === lead), belt = !!first?.suggested_added_load_kg
+  const built: RampBlock[] = first && !given.some(r => r.exercise === lead) && (belt || first.suggested_load_kg != null)
+    ? [{ exercise: first.name, abbreviated: false, sets: belt ? [{ set_number: 1, load_percent: 0, reps: 5, note: 'Your own weight, nothing added' }] : LEAD_IN.map((s, i) => ({ set_number: i + 1, ...s, note: `${s.load_percent}% of today's working weight` })) }, ...given] : given
+  const ramp_ups = built.flatMap(block => {
+    if (belt && block.exercise === lead) return [block]
     const ex = day.exercises.find(e => e.name === block.exercise), entry = getExerciseEntry(block.exercise), row = d.rows.find(r => r.name === block.exercise)
     const kg = ex?.suggested_load_kg
     if (!ex || !entry || !row || kg == null) return []

@@ -6,6 +6,8 @@ import { KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_RPE, percentOf1RM }
 import { isPregnant, healthConditionsKnown, strainHeld, hasHealthCondition, HELD_BACK_PRICE_RPE } from './health-conditions'
 import { injuriesKnown } from './injuries-known'
 import { RAMP_PRICE_BASIS } from './coach-voice'
+import { BLUEPRINTS_IN_BUILD } from './plan-source'
+import { LEAST_SMALL_KG, PRICES } from './session-blueprints'
 
 // ---------------------------------------------------------------------------
 // LOAD PRESCRIPTION
@@ -149,6 +151,8 @@ export interface KnownWorkingWeights {
 }
 
 export interface LoadPrescriptionOptions {
+  /** A blueprint plan's week: how much of the estimate it is at (blueprint-load.ts). The table is read at the level the testing week reads. */
+  share?: number
   /**
    * The RPE/effort label this exercise is actually prescribed at for this
    * specific week, e.g. 'RPE 5-6' or 'RPE 8-9'. Fed into percentOf1RM below
@@ -2365,6 +2369,13 @@ function stackPullFactor(entry: ExerciseEntry, profile: UserProfile, tableMaxKg:
   const max = (tableMaxKg ?? 0) * variantPriceFraction(entry)
   return max > 0 ? Math.max(1, Math.min(STACK_PULL_SHARE * Number(profile.weight_kg), STACK_PULL_LIMIT_KG) / max) : 1
 }
+/** The session sheet's own share of this lift (session-blueprints.ts PRICES), on a blueprint plan only. It never raises a lift for anyone startsHeldBack names, nor one already priced lighter for an injury. */
+function sheetPriceFactor(entry: ExerciseEntry, profile: UserProfile): number {
+  const row = BLUEPRINTS_IN_BUILD && profile.sheet_prices ? PRICES[entry.name] : undefined
+  if (!row) return 1
+  const times = row[profile.gender === 'female' ? 'f' : 'm'] * (knownLevelOf(profile) === 'beginner' ? row.start ?? 1 : 1)
+  return times > 1 && ((row.back && profile.injuries?.includes('lower_back')) || startsHeldBack(entry, profile) || flaggedJointLoadFactor(entry, profile) < 1) ? 1 : times
+}
 /** A lift over more than one joint that carries a weight: what a health tick prices with reps to spare. */
 export function isLoadedCompoundEntry(entry: ExerciseEntry): boolean {
   return /_compound$/.test(entry.mechanics_tier) && isExternallyLoaded(entry)
@@ -2506,11 +2517,11 @@ function easedJointFactor(entry: ExerciseEntry, injured: ReadonlySet<string>): n
  */
 const TRUNK_BODYWEIGHT_FRACTION: Record<TrainingExperience, number> = { beginner: 0.05, novice: 0.07, intermediate: 0.09, advanced: 0.11 }
 const TRUNK_STACK_MULTIPLIER = 3
-export function trunkStartKg(entry: ExerciseEntry, profile: UserProfile): number | null {
+export function trunkStartKg(entry: ExerciseEntry, profile: UserProfile, times = 1): number | null {
   if (entry.movement_pattern !== 'core' || !isExternallyLoaded(entry) || !(Number(profile.weight_kg) > 0)) return null
   const mode = loadingMode(entry)
   const female = profile.gender === 'female' ? 0.7 : 1
-  const held = Number(profile.weight_kg) * TRUNK_BODYWEIGHT_FRACTION[profile.training_experience || 'novice'] * female
+  const held = Number(profile.weight_kg) * TRUNK_BODYWEIGHT_FRACTION[profile.training_experience || 'novice'] * female * times
   const isBall = entry.equipment.includes('medicine ball')
   const raw = mode === 'barbell' ? LOADING_FLOOR_KG.barbell + held
     : mode === 'stack' && !isBall ? held * TRUNK_STACK_MULTIPLIER
@@ -2578,7 +2589,7 @@ export function prescribeLoad(
   const category = categorize(entry)
   // LOADED TRUNK WORK GETS A LIGHT STARTING WEIGHT (beta prep #4, 3 Dec 2026; CSCS, mine): see trunkStartKg.
   // A weight the caller has already worked out (the plan's own step, a logged weight) is kept, rounded, as for any lift.
-  const trunkStart = !category ? trunkStartKg(entry, profile) : null
+  const trunkStart = !category ? trunkStartKg(entry, profile, sheetPriceFactor(entry, profile) * (options.share ?? testingWeekFactor(profile)) / testingWeekFactor(profile)) : null
   const trunk = trunkStart != null && options.forceStartingWeightKg != null
     ? roundToPlate(options.forceStartingWeightKg, loadingMode(entry))
     : trunkStart
@@ -2679,7 +2690,7 @@ export function prescribeLoad(
       estimate = knownAnchor! * (targetPercent / baselinePercent) * knownWeightScale(category, knownFamily!)
     } else {
       // The testing week reads an unproven Advanced as Intermediate (pricedLevel, D1).
-      const tableProfile = options.isCalibrationWeek ? { ...profile, training_experience: pricedLevel(profile.training_experience) } : profile
+      const tableProfile = options.isCalibrationWeek || options.share != null ? { ...profile, training_experience: pricedLevel(profile.training_experience) } : profile
       const tableMax = resolveCompoundOneRepMaxKg(category, tableProfile)
       tablesMax = tableMax
       // A LEG MACHINE NEVER OPENS OVER WHAT THE SQUAT HE TOLD US STANDS FOR (26 Dec 2026): the table prices it, and a stated squat
@@ -2701,10 +2712,15 @@ export function prescribeLoad(
     }
     // A lighter variant takes its share of the price, here and nowhere else (see variantPriceFraction).
     estimate *= variantPriceFraction(entry)
-    if (!fromKnownWeight) estimate *= heldSquatFactor(entry, profile) * heldHingeFactor(entry, profile) * stackPullFactor(entry, profile, tablesMax)
+    if (!fromKnownWeight) {
+      const pull = stackPullFactor(entry, profile, tablesMax), price = sheetPriceFactor(entry, profile)
+      // (A pulldown already read up to two fifths of body weight is not raised twice.)
+      estimate *= heldSquatFactor(entry, profile) * heldHingeFactor(entry, profile) * (pull > 1 ? Math.max(pull, price) : price)
+    }
     // A lift that works a joint on the injuries list starts lighter (15 Nov 2026, his ruling for a knee).
     estimate *= flaggedJointLoadFactor(entry, profile)
 
+    estimate *= options.share ?? 1
     let undiscounted: number | null = null
     if (options.isCalibrationWeek && !fromKnownWeight) {
       undiscounted = estimate
@@ -2752,6 +2768,10 @@ export function prescribeLoad(
       return kg
     }
     estimate = inHand(estimate)
+    // (The sheet's small lifts: the step under a 3 kg dumbbell is the discount, so no testing week takes one to 2 where the estimate reaches it.)
+    if (BLUEPRINTS_IN_BUILD && profile.sheet_prices && undiscounted != null && perSideLoad && mode === 'dumbbell' && /isolation/.test(entry.mechanics_tier) && !(Number(profile.age) >= 60) && !startsHeldBack(entry, profile)) {
+      estimate = Math.max(estimate, Math.min(inHand(undiscounted), LEAST_SMALL_KG))
+    }
 
     // (In the hand or on the pin, so the same halving and pair share as the estimate; then the real step under it.)
     const small = undiscounted != null && undiscounted > 0 ? smallFirstWeightKg(entry, profile) : 0

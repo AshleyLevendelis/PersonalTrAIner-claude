@@ -16,15 +16,9 @@ import { lowerTo } from './no-rise-on-rebuild'
 const SMALL_KG = 12
 const FROM_AGE = 75
 
-const everyLift = (profile: Pick<UserProfile, 'age' | 'health_conditions'>) => Number(profile.age) >= FROM_AGE || hasHealthCondition(profile)
-/** The most a new block may print of a lift whose last block topped out at `lastKg`, or null where this rule does not ask. */
-export function guessedClimbMostKg(entry: ExerciseEntry, lastKg: number, profile: Pick<UserProfile, 'age' | 'health_conditions'>, stated: boolean): number | null {
-  return stated || !(everyLift(profile) || (/isolation/.test(entry.mechanics_tier) && lastKg <= SMALL_KG)) ? null : lastKg + smallestStepKg(entry)
-}
-
 /** In place: `weeks` is the plan as drawn, `stated` whether he gave a weight that prices this lift. */
 export function holdGuessedClimb(weeks: MesocycleWeek[], profile: Pick<UserProfile, 'age' | 'health_conditions'>, stated: (entry: ExerciseEntry) => boolean): void {
-  const every = everyLift(profile)
+  const every = Number(profile.age) >= FROM_AGE || hasHealthCondition(profile)
   const names = new Set(weeks.flatMap(w => w.days.flatMap(d => d.exercises.filter(e => (e.suggested_load_kg ?? 0) > 0).map(e => e.name))))
   for (const name of names) {
     const entry = getExerciseEntry(name)

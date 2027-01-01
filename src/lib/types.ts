@@ -185,6 +185,8 @@ export interface UserProfile {
   training_base_weeks?: number
   /** NOT A COLUMN: the plan block (0 = the first) an edit is for, and whether late pregnancy's exercise rules hold in it (edit-week.ts forWeek). Absent: the first block. */
   plan_week?: { block: number; late: boolean }
+  /** NOT A COLUMN: this is a blueprint plan being priced, so the sheet's own shares apply (session-blueprints.ts PRICES). */
+  sheet_prices?: true
   /** NOT A COLUMN: bodyweight moves he has logged for real (training-base.ts provenMovesOf). Absent is not known. */
   proven_moves?: readonly string[]
   /** How much he is happy to repeat meals (slice 4e): 'variety' (default) | 'some' | 'same'. Column `meal_variety`, migration 20261113140000, not run. */
