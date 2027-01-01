@@ -67,7 +67,8 @@ const act = {
   ban: async () => { if (!await menuN('Ban exercise', 4)) return false; const yes = `document.querySelector('[data-testid="ban-confirm-yes"]')`, done = `document.querySelector('[data-testid="ban-done"]')`; await until(`!!${yes}`); seen.banned = await ev(`(document.querySelector('[role=dialog]')?.innerText.match(/giving you (.*)\\?/) ?? [])[1]`); return await until(`!!${yes} && !${yes}.disabled`) && await ev(`(()=>{${yes}.click();return true})()`) && await until(`!!${done} && !${done}.disabled`, 30000) && ev(`(()=>{${done}.click();return true})()`) },
   undo: async () => { const there = `[...document.querySelectorAll('button')].find(b=>/^undo$/i.test(b.innerText.trim()))`; return await until(`!!${there}`) && ev(`(()=>{${there}.click();return true})()`) },
   down: () => ev(`window.__netDown=true`), up: async () => { await wait(2500); return ev(`(()=>{window.__netDown=false;window.dispatchEvent(new Event('online'));return true})()`) },
-  refuse: () => ev(`(()=>{let n=0;window.__failWrite=(t)=>t==='mesocycle_weeks'&&n++<1;return true})()`),
+  // (The checks' own saves first, so the one refused is his; and five seconds late, so the change after it is made meanwhile.)
+  refuse: async () => { for (let i = 0; i < 100 && !(await snap()).notes.every(Boolean); i++) await wait(200); await wait(4000); return ev(`(()=>{let n=0;window.__failCode='23514';window.__slowTables={mesocycle_weeks:5000};window.__failWrite=(t)=>t==='mesocycle_weeks'&&n++<1;return true})()`) },
 }
 const rows = snapDay => (snapDay ?? '').split(':')[1]?.split('|') ?? []
 const nameOf = x => x.replace(/x\d+$/, ''), moved = (now, was) => { const left = was.map(nameOf).filter(x => now.map(nameOf).includes(x)); return left.join() !== now.map(nameOf).join() }
@@ -78,16 +79,20 @@ const RUNS = [
   ['swap, then Undo', [['swap'], ['undo']], (now, was) => now.map(x => x.replace(/x\d+$/, '')).join() === was.map(x => x.replace(/x\d+$/, '')).join()],
   ['ban one, then take one out', [['ban'], ['remove', '^just today']], (now, was, seen) => now.length < was.length && !!seen.banned && !now.some(x => x.startsWith(seen.banned))],
   ['no signal: take one out, then it returns', [['down'], ['remove', 'whole block'], ['up']], (now, was) => now.length === was.length - 1],
-  ['the first save refused: take one out, then move one', [['refuse'], ['remove', '^just today'], ['move']], (now, was) => now.length === was.length - 1 && moved(now, was)],
+  ['move one and take one out while that is still being saved', [['move'], ['remove', '^just today']], (now, was) => now.length === was.length - 1 && moved(now, was)],
+  ['the same, and the first save is refused: the second takes both', [['refuse'], ['move'], ['remove', '^just today']], (now, was) => now.length === was.length - 1 && moved(now, was)],
+  ['a move that is refused goes back, everywhere', [['refuse'], ['move']], (now, was) => now.map(nameOf).join() === was.map(nameOf).join()],
+  ['while the start-up checks still write: move one, then take one out', [['move'], ['remove', '^just today']], (now, was) => now.length === was.length - 1 && moved(now, was), '&slow=700'],
 ]
-if (!ONE && process.env.ONLY !== '1') for (const [what, acts, holds] of RUNS) {
-  await open('&block-half&session-day&plan-days-ago=30', '#/tab/exercise', 0)
+if (!ONE && process.env.ONLY !== '1') for (const [what, acts, holds, slow = ''] of RUNS) {
+  if (process.env.RUN && !what.includes(process.env.RUN)) continue
+  await open(`${slow}&block-half&session-day&plan-days-ago=30`, '#/tab/exercise', 0)
   // 0 to 3 s on every answer about the plan, from the first change on (seeded: the same waits every run).
   await ev(`(()=>{let x=${what.length * 7919};window.__slowTables={get mesocycle_weeks(){x=(x*1103515245+12345)%2147483648;return x%3000}}})()`)
   await until(`${LAST} > 5`, 40000)
   const was = await snap(), did = []; seen = {}
   for (const [a, arg] of acts) { did.push(`${a}: ${await act[a](arg)}`); await until(`!document.querySelector('[role=dialog]')`, 9000) }
-  await wait(20000)
+  await wait(slow ? 30000 : 20000)
   const s = await snap(), now = rows(s.st[0]), drawn = s.drawn
   await shoot(`edit-at-startup-${RUNS.findIndex(r => r[0] === what) + 1}`)
   check(`${what}: every step was there to do`, did.every(x => !/false|null|undefined/.test(x)), did)

@@ -21,11 +21,21 @@ Checked on the final code: tsc; `test:audit`; 491 gates (every one that reads a 
 Named limits: Home's due-date card has no "start again" button (as on the live app; Exercise has it). One lift on one invented person (short of the reps every session) stands a plate under the ordinary return in week 13. Curls, raises and kickbacks stay at 2 kg a hand for a small novice woman. One block in twelve plans still loses its lighter hinge to a hip thrust.
 
 ## The second review (of 90e4f674): DONE. BACKLOG's top entry says what and why; this is where it lives.
-- **A NEW START-UP WRITER saves with `mesocycle-persistence.ts saveChangedWeeks(id, basis, result)`, never `saveMesocycle` or `saveMesocycleWeek`**, and shows its result with `mergeWeeks(basis, result, now)`. `plan-live.ts` knows the weeks the screen holds (App tells it on every draw) and every week handed to a save. Check 22f fails on a start-up check that saves whole weeks.
+- (Start-up writers: replaced by the queue, next section.)
 - **The return**: `back-sessions.ts trainedBacks` finds it, `todays-card-weights.ts backsInLog` keeps the answer for card, summary, forecast and coach, `eased-log.ts` reads it. `lightened_from.on` is the date he trained when that is not the plan day's own. Reads the last 1,000 sets once (`set-log-store.ts getTrainingRows`); where that read fails, the marks answer alone.
 - **`drawn_without`** rides on the first day of a freshly drawn base week only; `generateMesocycle` weighs it and no plan carries it.
 - **`guessed-climb.ts`** runs last in `buildMesocycle`, before the week's note. It never runs on an edit.
 - Limits: opened with no signal nothing is written, so that day's card shows the printed sets at the eased weight; the log still reads it right afterwards. Once a set is logged nothing is written either.
+
+## The third review (of 4110e9d4): DONE. BACKLOG's top entry says what and why; this is where it lives.
+- **EVERY WRITE TO THE PLAN GOES THROUGH `plan-live.ts`; `mesocycle-persistence.ts sendToStore` is the only code that touches the table.** `test:plan-queue` section 6 fails on another road.
+  - The APP'S OWN write: `writeForApp(id, given, async plan => ({ next, value }) or null)`. Work only from the `plan` it hands you. Mark, stamp or say something only when `landed`.
+  - HIS edit: `onLatestPlan(id, given, plan => ...)` round the whole edit, and its save says `from: plan`. The function may run up to three times, so whatever is not the plan (a preference, a profile field) must be safe to write twice or sit outside it. A row he pointed at: `rowNow`.
+  - A controller built from the plan (update, smart blocks, readiness): `onNewestPlan`. An Undo: `takeBack`.
+  - App draws `onPlanInHand` and nothing else; `drawPlan` in App is that plan. A plan nobody holds (a test, a harness page) is saved as given.
+- **The return**: `todays-card-weights.ts readsOffRows` answers a past day's card off the rows already read; `back-sessions.ts` hands each return the ones before it. `eased-log.ts fellShort`.
+- **Logged lifts and the climb rule**: `generateMesocycle`'s last argument, and `training-base.ts loggedMaxOf`.
+- Limits: no answer in 6 seconds counts as failed; two phones are not covered; a late log that closes the gap takes the return away.
 
 ## Not done
 - **1 on saved plans.** A plan already saved for someone with high blood pressure, a heart condition or diabetes keeps its heavier unlogged weights until "Update my plan". It fits SAFETY_FIX_VERSIONS (weights only, only lighter, never one lifted or chosen), as version 9's carry does (`plan-update.ts` carryRepriced, `repriced-lifts.ts`). DRAFT sentence, not
