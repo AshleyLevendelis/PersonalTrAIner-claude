@@ -229,7 +229,7 @@ export function savePlan(id: string, from: Plan, next: Plan, o: SaveOptions = {}
       }
       // WHAT THE PHONE KEEPS IS THE PLAN AS IT NOW IS: an edit of his on one of these weeks that has not landed stays there, without this one.
       const phone = new Set([...(owed.get(id) ?? []), ...send!.waiting(id)]), mine = laterFor(id, job).filter(j => j.o.keepOffline).flatMap(j => j.weeks), now = planInHand(id, from)
-      send!.drop(id, job.weeks.filter(n => !phone.has(n) && !mine.includes(n)))
+      send!.drop(id, job.weeks)
       send!.keep(id, weeksIn(now, job.weeks.filter(n => mine.includes(n))))
       send!.kept(id, weeksIn(now, job.weeks.filter(n => phone.has(n) && !mine.includes(n))))
       // No answer is not a no: it may have landed after all, so storage is told once what the plan is.

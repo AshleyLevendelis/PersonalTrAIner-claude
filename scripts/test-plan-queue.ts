@@ -171,7 +171,7 @@ void (async () => {
         check(`3a. ${how}: it says it did not save, and storage, phone and screen are all as before`, said === 'not saved' && print(storedPlan()) === print(PLAN) && !differ(), [said, differ()])
         open(); mode = () => how; const p2 = live.planInHand('p', []); kept = await saveScreen(p2, removeRow(p2, d, 3)).catch(() => 'not saved')
         const held = live.planInHand('p', []); mode = () => 'ok'
-        if (how === 'refuse') check('3b. refused on the Exercise screen: put back, nothing waiting', kept === 'not saved' && !store.hasKeptPlanWeeks() && !differ(), [kept, differ()])
+        if (how === 'refuse') check('3b. refused on the Exercise screen: put back, nothing waiting', kept === 'not saved' && store.keptPlanWeeks('p').size === 0 && !differ(), [kept, differ()])
         else { const pill = store.hasKeptPlanWeeks(); await store.sendKeptPlanWeeks('p'); check(`3b. ${how} on the Exercise screen: kept, said to be waiting, and sent later`, kept === 'kept' && pill && !store.hasKeptPlanWeeks() && names(held, W, d).length === names(PLAN, W, d).length - 1 && !differ(), [kept, pill, differ()]) }
       }
     })
@@ -347,9 +347,9 @@ void (async () => {
       // The signal goes with the app's own save on its way; he edits another day of that week.
       open(); delay = () => 30; mode = () => 'lost'
       const app = live.writeForApp('p', live.planInHand('p', []), { profile }, async (p: any[]) => ({ next: mark(p, W, 'app'), value: 1 })); await wait(5)
-      const p = live.planInHand('p', []), his = saveScreen(p, removeRow(p, d, 3)), said = await his, r = await app; await live.planSettled('p')
+      const p = live.planInHand('p', []), his = saveScreen(p, removeRow(p, d, 3)), r = await app, atOnce = store.keptPlanWeeks('p').get(W), said = await his; await live.planSettled('p')
       const phone = store.keptPlanWeeks('p').get(W), pill = store.hasKeptPlanWeeks(); mode = () => 'ok'; await store.sendKeptPlanWeeks('p'); await live.planSettled('p')
-      check('8e. no signal, and the app\'s save on the same week fails first: his edit is on the phone, without the app\'s, and is sent later', said === 'kept' && !r.landed && pill && names([phone], W, d).length === names(PLAN, W, d).length - 1 && phone.coach_note !== 'app' && names(storedPlan(), W, d).length === names(PLAN, W, d).length - 1 && !differ(), [said, r.landed, pill, !!phone, differ()])
+      check('8e. no signal, and the app\'s save on the same week fails first: his edit is on the phone, without the app\'s, and is sent later', said === 'kept' && !r.landed && pill && names([phone], W, d).length === names(PLAN, W, d).length - 1 && phone.coach_note !== 'app' && atOnce && atOnce.coach_note !== 'app' && names([atOnce], W, d).length === names([phone], W, d).length && names(storedPlan(), W, d).length === names(PLAN, W, d).length - 1 && !differ(), [said, r.landed, pill, !!phone, differ()])
       // One kept with no signal, then a coach's card on that week is refused: the kept one stays, alone.
       open(); mode = () => 'lost'; const a = live.planInHand('p', []); await saveScreen(a, removeRow(a, d, 3)); mode = () => 'refuse'
       const b = live.planInHand('p', []), two = await store.saveScopedEdit('p', mark(b, W, 'card'), W, 'today', { from: b }).then(() => 'saved', () => 'not saved'), c = live.planInHand('p', []), three = await saveScreen(c, mark(c, W, 'again')).catch(() => 'not saved')
@@ -359,6 +359,9 @@ void (async () => {
       open(); delay = () => 20; let n = 0; mode = () => (n++ < 2 ? 'ok' : 'refuse'); const at = (w: number, text: string) => { const x = live.planInHand('p', []); return store.saveScopedEdit('p', text === 'day' ? removeRow(x, d, 3) : mark(x, w, text), w, 'today', { from: x }).then(() => 'saved', () => 'not saved') }
       const all = await Promise.all([at(1, 'one'), at(W, 'two'), at(W, 'day')]); await live.planSettled('p'); mode = () => 'ok'
       check('8g. a second edit of the week that is refused is in storage nowhere', all.join() === 'saved,saved,not saved' && noteOf(W) === 'two' && names(storedPlan(), W, d).length === names(PLAN, W, d).length && !differ(), [all, differ()])
+      // Three of one field: the first lands as it was asked, whatever is waiting behind it.
+      open(); delay = () => 20; n = 0; mode = () => (n++ < 2 ? 'ok' : 'refuse'); const three8 = (await Promise.all([at(1, 'ahead'), at(W, 'one'), at(W, 'two'), at(W, 'three')])).slice(1); await live.planSettled('p'); mode = () => 'ok'
+      check('8m. three changes of one thing and the last two refused: the first is what is stored', three8.join() === 'saved,not saved,not saved' && noteOf(W) === 'one' && !differ(), [three8, noteOf(W)])
       // The same change asked for twice, and the first save of it refused.
       open(); delay = () => 20; n = 0; mode = () => (n++ === 0 ? 'refuse' : 'ok'); const same = () => live.writeForApp('p', live.planInHand('p', []), { profile }, async (x: any[]) => ({ next: mark(x, 2, 'same'), value: 1 }))
       const first = same(); await wait(8); const second = await same(), one = await first

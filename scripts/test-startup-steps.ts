@@ -45,7 +45,7 @@ async function main() {
 
   // A read that never answers (1 Jan 2027): what comes after the chain still gets its turn.
   const went: string[] = [], began = Date.now()
-  await noLongerThan(startupStep('hung', () => new Promise(() => {}), 0).then(() => went.push('chain')), 50).then(() => went.push('after'))
+  await Promise.race([noLongerThan(startupStep('hung', () => new Promise(() => {}), 0).then(() => went.push('chain')), 50).then(() => went.push('after')), new Promise(r => setTimeout(r, 1000))])
   console.error = () => {}
   await noLongerThan(Promise.reject(new Error('boom')), 50).then(() => went.push('threw'))
   console.error = err

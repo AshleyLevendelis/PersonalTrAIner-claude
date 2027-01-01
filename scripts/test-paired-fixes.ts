@@ -722,7 +722,7 @@ void (async () => {
     check('12f. pregnant, no logged weight is written in', preg.every((r: any) => r.kg <= est * 1.15), preg.slice(0, 4))
     const read = base.loggedMaxFrom([{ exercise_name: 'A', weight_kg: 100, reps_completed: 10 }, { exercise_name: 'A', weight_kg: 200, reps_completed: 10, is_warmup: true }, { exercise_name: 'A', weight_kg: 200, reps_completed: 10, drop_index: 1 }, { exercise_name: 'A', weight_kg: 300, reps_completed: 1 }])
     check('12g. his max is read from working sets only', Math.abs(read.A - 133.33) < 0.1, read)
-    check('12h. the rebuild reads it from the log, circuits left out', /loggedMaxKg: loggedMaxFrom\([^\n]*!isCircuitSet\(/.test(readFileSync(join(ROOT, 'src/lib/plan-edit-context.ts'), 'utf8')))
+    check('12h. the rebuild reads it from the log, circuits left out', ((c: string) => /const lifted = [^\n]*\.filter\(s => !isCircuitSet\(s, profileId\)\)/.test(c) && /loggedMaxKg: loggedMaxFrom\(lifted\.filter\(s => s\.completed_at >= from\)\)/.test(c))(readFileSync(join(ROOT, 'src/lib/plan-edit-context.ts'), 'utf8')))
   }
 
   // ------------------------------------------------------------- 21: the hamstring step never costs a block its hamstrings.
