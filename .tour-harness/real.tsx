@@ -75,6 +75,7 @@ import { AppearanceProvider } from '@/hooks/useAppearance'
 import { ActiveSessionProvider } from '@/hooks/useActiveSession'
 import { TimersProvider } from '@/hooks/useTimers'
 import { noteGpHold } from '@/lib/gp-hold-now'
+import { noteRunner } from '@/lib/timed-run'
 import { BottomDockHeightProvider } from '@/hooks/useBottomDockHeight'
 import { BottomDock } from '@/components/BottomDock'
 import { setDevClockOverride } from '@/lib/dev-clock'
@@ -87,6 +88,7 @@ import { prescribeLoad, isExternallyLoaded, takesPlateCalculator } from '@/lib/l
 import { buildRestartedPlan } from '@/lib/plan-restart'
 import { ANCHOR_ISO, anchorDate, anchorNowMs, daysAgo, iso as isoOf, nearestAnchorDate } from './anchor.mjs'
 import '@/index.css'
+import './fake-health'
 import './fake-strap'
 import { computeMealMacros } from '@/lib/food-db'
 import { buildRotation, assembleRotationDay, rotationIndexFor, pinsFromPicks } from '@/lib/meal-rotation'
@@ -2225,6 +2227,7 @@ function Harness() {
   }
 
   const noop = () => {}
+  noteRunner(profile) // as App does
   noteGpHold(profile) // as App does as it draws: nothing noted is not known, and not known is held
   return (
     <AppearanceProvider>

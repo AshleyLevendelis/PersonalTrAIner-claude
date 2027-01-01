@@ -18,6 +18,7 @@ import { getAppNow, getLocalDateString } from './dev-clock'
 import { isMalformedZeroWeight, getSetsForSession } from './set-log-store'
 import { readCardioLogs, type CardioLogView } from './cardio-log-store'
 import { cardioLine } from './cardio-lines'
+import { activityFiguresLine } from './activity-figures'
 import { heartLine } from './cardio-effort'
 import { dayNameOf } from './session-move'
 import { setVolumeKg, honestSessionMinutes } from './session-derive'
@@ -428,10 +429,11 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
   const cardioByDate = new Map<string, string[]>()
   const logsByDate = new Map<string, CardioLogView[]>()
   for (const log of (await readCardioLogs(userId, oldest ? { from: oldest } : {})).rows) {
-    // Its heart rate beside it when the phone found one (health-heart.ts, 24 Nov 2026).
+    // Its heart rate beside it when the phone found one (health-heart.ts, 24 Nov 2026), and its steps and calories, as on
+    // the day's own row (1 Jan 2027).
     const heart = heartLine(log.avg_heart_rate, log.max_heart_rate)
     logsByDate.set(log.date, [...(logsByDate.get(log.date) ?? []), log])
-    cardioByDate.set(log.date, [...(cardioByDate.get(log.date) ?? []), heart ? `${cardioLine(log)} · ${heart}` : cardioLine(log)])
+    cardioByDate.set(log.date, [...(cardioByDate.get(log.date) ?? []), [cardioLine(log), activityFiguresLine(log), heart].filter(Boolean).join(' · ')])
   }
 
   const allRows: SessionHistoryEntry[] = await Promise.all(

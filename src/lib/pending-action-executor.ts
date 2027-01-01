@@ -38,7 +38,7 @@ import { supabase } from './supabase'
 import { setSessionMove, writeDayChange, setDeliberateRest, setMarkedMissed, setSwappedForActivity } from './daily-tracking'
 import { saveCardioLog, deleteCardioLogsMatching } from './cardio-log-store'
 import { cardioReadback } from './cardio-effort'
-import { alsoDoingIsLoggable, type AlsoDoing, type DayMark, type DisplacedSession, type MoveWrite } from './session-move'
+import { alsoDoingIsLoggable, dayNameOf, type AlsoDoing, type DayMark, type DisplacedSession, type MoveWrite } from './session-move'
 import type { MealAdditionPayload } from './meal-addition'
 import { takeOffEaten, putBackEaten, logCorrected, undoEatenCorrection } from './eaten-correction'
 import type { MealMovePayload } from './meal-move'
@@ -2609,7 +2609,7 @@ export async function executeSessionMove(
     return { receipt: { landed: [], failed: [{ op: 'save', error: "Couldn't move that session — try again in a moment" }] } }
   }
   const landed = [
-    `${payload.fromDayName}${payload.sessionFocus ? `'s ${payload.sessionFocus}` : ''} moved to ${payload.toDayName}`
+    `${payload.sitsOn ? dayNameOf(payload.sitsOn) : payload.fromDayName}${payload.sessionFocus ? `'s ${payload.sessionFocus}` : ''} moved to ${payload.toDayName}`
     + (payload.requestedDayName
       ? (payload.requestedWhyNot === 'gone' ? ` (${payload.requestedDayName} had already gone)`
         : payload.requestedWhyNot === 'other_week' ? ` (${payload.requestedDayName} is in a different training week)`

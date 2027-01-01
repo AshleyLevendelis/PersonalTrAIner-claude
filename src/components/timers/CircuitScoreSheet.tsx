@@ -10,6 +10,7 @@ import {
   circuitFormatOf, sameWorkoutKey, scoreFromTimer, lastScoreFor, circuitScores, compareLine, scoreIsValid, scoreOnDay, scoreLine, circuitLength, runOf,
   stationEntriesFor, syncCircuitScores, countsInMoves, roundsScoreAt, STATION_UNIT_WORD, type CircuitScore, type StationEntry,
 } from '@/lib/circuit-score'
+import { RunSummary } from '@/components/exercise/CardioSetRow'
 import { saveCircuitScore } from '@/components/timers/circuit-score-save'
 import { deleteCircuitScore } from '@/lib/circuit-day'
 import { getSetsForDates } from '@/lib/set-log-store'
@@ -81,12 +82,14 @@ export function CircuitScoreSheet({ open, onOpenChange, profileId, config, summa
   }, [profileId, date, session.date])
 
   const valid = scoreIsValid(score)
+  // Its heart rate and calories, when the timer ran it (never for a score changed or written down by hand).
+  const run = summary && releaseTimer ? timers.timedRun : null
   const save = async () => {
     if (!valid || busy) return
     setBusy(true)
     // THE STATIONS ONLY WHEN HE OPENED THEM: a pre-filled number he never saw is the design's, not what he did.
     const saved = await saveCircuitScore({
-      profileId, date, name, config, score, entries: stationsOpen ? entries : [], effort, timerMinutes: summary?.durationMinutes ?? null, prescribedRpe, liveWeek,
+      profileId, date, name, config, score, entries: stationsOpen ? entries : [], effort, timerMinutes: summary?.durationMinutes ?? null, run, prescribedRpe, liveWeek,
       taken: date === session.date ? id => session.logs.filter(l => (l.exercise_id ?? getExerciseId(l.exercise_name)) === id).map(l => l.set_number)
         : pastTaken ? id => pastTaken.get(id) ?? [] : null,
       // NEVER THE GYM SESSION'S OWN SAVE: that opened a session nobody started, on every tab, with no way to finish it.
@@ -233,6 +236,7 @@ export function CircuitScoreSheet({ open, onOpenChange, profileId, config, summa
 
           {failed && <p role="alert" className="text-[0.8125rem] text-[color:var(--role-warn-text)]">{failed}</p>}
           <Button data-testid="score-save" disabled={!valid || busy} onClick={() => void save()} className="min-h-12">{existing ? W.saveChange : W.save}</Button>
+          <RunSummary run={run} activity={name} minutes={summary?.durationMinutes ?? 0} rounds />
           {existing && onRemoved && (removing ? (
             <div className="space-y-2" data-testid="score-remove-ask">
               <p className="text-[0.8125rem]">{W.removeAsk}</p>

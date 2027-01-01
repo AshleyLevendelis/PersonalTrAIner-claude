@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Swatch } from '@/components/exercise/ExerciseBar'
+import type { GatheredFigures } from '@/lib/activity-recording'
 import { heartRange, heartSeries, heartZones, mostlyZone, pacePerKm, rowSpans, ZONES, type HeartReading, type HeartZones, type PauseWindow, type ZoneScale } from '@/lib/heart-series'
 
 // ---------------------------------------------------------------------------
@@ -155,9 +156,37 @@ export function zonesFor(p: Pick<WorkoutFiguresProps, 'samples' | 'start' | 'end
   return heartZones(p.samples, p.start, p.end, p.zoneScale, p.pauses)
 }
 
+/**
+ * WHERE A RECORDING'S FIGURES CAME FROM, and what is still to come from a watch that syncs late (heart rate included since
+ * 27 Nov 2026, his Galaxy Watch walk). One set of lines for a walk and for a timed round (1 Jan 2027).
+ */
+export function FiguresNotes({ figures, onFoot }: { figures: GatheredFigures; onFoot: boolean }) {
+  const missing = figures.phoneRead ? [onFoot && figures.steps == null && 'steps', figures.avgHeartRate == null && 'heart rate', figures.kcal == null && 'calories'].filter(Boolean) as string[] : []
+  const missingWords = missing.length <= 1 ? missing.join('') : `${missing.slice(0, -1).join(', ')} or ${missing[missing.length - 1]}`
+  const line = 'text-[0.71875rem] text-muted-foreground'
+  return (
+    <>
+      {(figures.stepsFromWatch || figures.distanceFromWatch) && (
+        <p className={line} data-record-steps-watch>
+          {figures.stepsFromWatch && figures.distanceFromWatch ? 'Steps and distance from your watch.' : figures.stepsFromWatch ? 'Steps from your watch.' : 'Distance from your watch.'}
+        </p>
+      )}
+      {figures.stepsFromPhoneCounter && <p className={line} data-record-steps-counted>Steps counted by your phone while you moved.</p>}
+      {figures.kcalEstimated && (
+        <p className={line} data-record-estimate>Calories are an estimate from your heart rate, age and weight. A watch’s own figure replaces it if one arrives.</p>
+      )}
+      {missing.length > 0 && (
+        <p className={line} data-record-waiting>No {missingWords} on your phone for this yet. If your watch syncs later, they fill in on their own.</p>
+      )}
+    </>
+  )
+}
+
 export function WorkoutFigures(p: WorkoutFiguresProps) {
   const pace = p.showPace ? pacePerKm(p.minutes, p.km) : null
   const zones = zonesFor(p)
+  // A PAUSE IS IN NO FIGURE, SO NOT IN THE LINE EITHER: the graph said "140–190" over a highest of 140 (1 Jan 2027).
+  const ran = p.pauses?.length ? p.samples.filter(s => { const t = Date.parse(s.at); return !p.pauses!.some(x => t >= x.start && t < x.end) }) : p.samples
   const stats: { id: string; value: string; unit?: string; label: string; color: string }[] = [
     { id: 'time', value: String(p.minutes), unit: 'min', label: 'Time', color: 'var(--working-track-done)' },
   ]
@@ -176,7 +205,7 @@ export function WorkoutFigures(p: WorkoutFiguresProps) {
           <div key={s.id} className="border-b border-r border-[color:var(--hairline)] -mb-px -mr-px" style={{ gridColumn: `span ${spans[i]}` }}><Stat {...s} /></div>
         ))}
       </div>
-      <HeartChart samples={p.samples} start={p.start} end={p.end} avg={p.avgHeart} max={p.maxHeart} />
+      <HeartChart samples={ran} start={p.start} end={p.end} avg={p.avgHeart} max={p.maxHeart} />
       {zones && <Zones zones={zones} />}
     </div>
   )

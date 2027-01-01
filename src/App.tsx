@@ -5,6 +5,7 @@ import { INJURIES_NOT_READ } from '@/lib/injuries-known'
 import { HEALTH_NOT_READ } from '@/lib/health-conditions'
 import { onEasyWalks, planTakenPatch, waitsForGp, withHealthAnswers, clearancePatch, clearanceUndoPatch, gpHoldState, heldLong, GP_WORDS, SYMPTOMS_NOT_READ } from '@/lib/gp-hold'
 import { noteGpHold } from '@/lib/gp-hold-now'
+import { noteRunner } from '@/lib/timed-run'
 import { planUnderGpHold, trainingStillStored, setsLoggedToday, walksOnly } from '@/lib/gp-walks'
 import { restFromDueDate, restsFrom } from '@/lib/due-date-rest'
 import { useLoggedSince } from '@/hooks/useLoggedSince'
@@ -3702,6 +3703,7 @@ function App() {
   if (profile?.id) {
     const p = profile
     noteGpHold(p)
+    noteRunner(p)
     setGpClearHandler({ profileId: profile.id, clear: handleGpClear, undo: handleGpUndo, offer: () => { if (!waitsForGp(p)) setPlanInvalidation(gpOffer(p)) } })
   }
   /**
