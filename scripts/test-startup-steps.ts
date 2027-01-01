@@ -7,7 +7,7 @@
 // One exit, at the bottom.
 // ---------------------------------------------------------------------------
 import { readFileSync } from 'node:fs'
-import { startupStep } from '../src/lib/startup-step'
+import { noLongerThan, startupStep } from '../src/lib/startup-step'
 
 let failures = 0
 let ran = 0
@@ -43,10 +43,22 @@ async function main() {
   console.error = err
   check('the steps after a failing one still run', ran2.join(',') === 'first,second,third,fourth', ran2)
 
+  // A read that never answers (1 Jan 2027): what comes after the chain still gets its turn.
+  const went: string[] = [], began = Date.now()
+  await Promise.race([noLongerThan(startupStep('hung', () => new Promise(() => {}), 0).then(() => went.push('chain')), 50).then(() => went.push('after')), new Promise(r => setTimeout(r, 1000))])
+  console.error = () => {}
+  await noLongerThan(Promise.reject(new Error('boom')), 50).then(() => went.push('threw'))
+  console.error = err
+  check('a check that never answers, or a chain that throws, does not hold back what follows', went.join() === 'after,threw' && Date.now() - began < 2000, went)
+  const quick = Date.now(); await noLongerThan(Promise.resolve(1), 5000)
+  check('...and nothing waits when the chain is done', Date.now() - quick < 1000)
+
   console.log('\n3. App')
   const app = strip(readFileSync('src/App.tsx', 'utf8'))
   const chain = app.slice(app.indexOf("startupStep('adaptation sweep'"), app.indexOf('.catch(console.error)', app.indexOf("startupStep('adaptation sweep'")))
   check('the chain starts from the adaptation sweep, inside its own step', chain.length > 0 && /startupStep\('adaptation sweep', \(\) => adaptationSweep \?\? null, null\)/.test(chain))
+  check('the safety fix waits for the chain no longer than that, and the first session back no longer for the fix',
+    /void noLongerThan\(chain\)\.then\(\(\) => \{ if \(chainShown\(\)\) setStartupStage\(\{ id: restoredProfile\.id!, at: 'safety' \}\) \}\)/.test(app) && /void noLongerThan\(planUpdate\.applySafetyFix\(\)\)\.then\(/.test(app) && (app.match(/at: 'safety' \}\)/g) ?? []).length === 1)
   for (const name of ['checkForBlockReview', 'checkForConsistencyHold', 'reconcileToStatedCeilings', 'checkForLoadSuggestions', 'checkForWeightBasisOffer']) {
     const at = chain.indexOf(`${name}(`)
     const before = at < 0 ? '' : chain.slice(Math.max(0, at - 400), at)

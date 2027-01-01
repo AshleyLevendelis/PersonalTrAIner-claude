@@ -57,7 +57,7 @@ check('...and the line is stamped on the app\'s clock, in the chat and the saved
 check('the line says "can\'t check" while the week is unread', /unknown: !trainingWeek\.readOk/.test(chatCode))
 check('a reply to one message is the coach\'s, never the app\'s start/finish answer (nit 14)', /const appAsk = appAnsweredAsk\(userText, \{ isReply: !!reply \}\)/.test(chatCode) && /const session = opts\.isReply \? null : parseSessionRequest\(text\)/.test(readFileSync('src/lib/app-answered.ts', 'utf8')))
 check('the line reads Home\'s block, a walk day as a session, and a moved session', /blockedBy: todayStartBlockedBy\(todayCell\)/.test(chatCode) && /dayHasSession\(todayResolved\.day\)/.test(chatCode) && /movedTo: todayMovedTo\?\.dayName/.test(chatCode))
-check('Home reads the same block', /const blockedBy = todayStartBlockedBy\(todayCell\)/.test(strip(readFileSync('src/components/Dashboard.tsx', 'utf8'))))
+check('Home reads the same block', /const blockedBy = todayStartBlockedBy\((?:pausedCardOn\([^)]*\) \? \{ state: 'paused' \} : )?todayCell\)/.test(strip(readFileSync('src/components/Dashboard.tsx', 'utf8'))))
 {
   const b = chat.indexOf('data-testid="chat-session-button"')
   const handler = b > 0 ? chat.slice(b, chat.indexOf('</button>', b)) : ''

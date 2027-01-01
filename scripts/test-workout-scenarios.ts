@@ -462,7 +462,7 @@ async function main() {
   // SOURCE ONLY, and named so: the greeting is a placeholder the opener replaces within a second, so no driver can
   // read it reliably. What this holds is that it looks today up in the live week, never week 1's flat plan.
   check('ADD AND REMOVE APPLY THE SCOPE SHE TAPPED ("Rest of block" applied today only)',
-    /addPayload = \{[^}]*\.\.\.\(editedScope === 'permanent'/.test(chat) && /executeExerciseRemove\(profile, mesocycle, editPayload/.test(chat))
+    /addPayload = \{[^}]*\.\.\.\(editedScope === 'permanent'/.test(chat) && /executeExerciseRemove\(profile, plan, \{ \.\.\.editPayload as ExerciseRemovePayload/.test(chat))
 
   // ---------------------------------------------------------------------------------------------------------------
   // 9. A READ THAT FAILED IS NOT KNOWN, NEVER "MISSED" (22 Dec 2026).

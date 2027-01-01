@@ -606,9 +606,9 @@ console.log('\n6. The first-run starter chips only offer things that work')
   // ...and the component actually calls it, on the mesocycle it was handed.
   // RE-ANCHORED 2 Nov 2026: the shape is now read into a const and handed on with the plan's age (the first chat on a
   // plan already under way, whole-app test #14). What must hold: the shape comes from THIS prop, and that shape is
-  // what buildFirstRunIntro is given.
+  // what buildFirstRunIntro is given. (`shownPlan` since 28 Dec 2026: the plan as drawn, her due date's rest laid over it.)
   check('ChatAssistant derives the shape from its own mesocycle prop',
-    /const shape = planShapeFromMesocycle\(mesocycle\)/.test(ui)
+    /const shape = planShapeFromMesocycle\(shownPlan\)/.test(ui)
       && /buildFirstRunIntro\(greetName\(\), firstRunSessionBrief\(\), shape \? \{ \.\.\.shape,/.test(ui))
 
   // Why the restriction exists, asserted rather than assumed — and now the

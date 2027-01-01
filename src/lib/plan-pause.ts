@@ -28,6 +28,23 @@ export function pausedForDueDateOf(profileId: string | null | undefined): boolea
   return profileId ? pausedForDueDate.get(profileId) ?? false : false
 }
 
+const dueDateRest = new Map<string, string | null>()
+/** App mirrors the date her plan is drawn as rest from (due-date-rest.ts restsFrom), arrived or still ahead. */
+export function setDueDateRest(profileId: string, from: string | null): void { dueDateRest.set(profileId, from) }
+/** Is this date on or after her due date, whether or not it has come? Nothing is planned on it, so nothing can be put on it. */
+export function restsForDueDate(profileId: string | null | undefined, date: string): boolean {
+  const from = profileId ? dueDateRest.get(profileId) : null
+  return !!from && date >= from
+}
+
+/**
+ * IS TODAY'S CARD THE PAUSE (28 Dec 2026)? Asked BEFORE rest, recovery or "moved": from her due date the day itself is drawn as rest, and
+ * asked after them the card said "Recovery day" and her due date's words and its way back were gone. A day trained stays done.
+ */
+export function pausedCardOn(cell: { state?: string } | null | undefined, profileId: string | null | undefined, date: string): boolean {
+  return cell?.state === 'paused' || (cell?.state === 'moved' && isPausedOn(date, planPausedSince(profileId)))
+}
+
 /** The local date the pause began, or null when the plan is running. */
 export function planPausedSince(profileId: string | null | undefined): string | null {
   return profileId ? pausedSince.get(profileId) ?? null : null
@@ -82,6 +99,8 @@ export const PAUSE_WORDS = {
   dueDateCard: 'Your due date is here',
   dueDateLine: "Congratulations, or good luck if your baby's still on the way. Your training is paused. Start again once you've had your 6-8 week postnatal check with your GP.",
   dueDateResume: "I've had my check, start again",
+  // A change asked for on a day past her due date, today or still ahead.
+  dueDateRestDay: 'That day is on or after your due date, so it stays a rest day.',
   dueDateResumed: 'Welcome back. Your pregnancy settings are off now, and your first sessions back are eased in.',
 }
 

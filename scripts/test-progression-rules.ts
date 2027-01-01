@@ -258,7 +258,7 @@ console.log('\n[9] Every caller hands the engine who is lifting (S1): the summar
   const panel = strip('src/components/exercise/TodayPanel.tsx')
   const finish = panel.slice(panel.indexOf('const doneToday = new Set('), panel.indexOf('const doneToday = new Set(') + 1500)
   check('9a. the finish card\'s "next session" is the card\'s own reader (nextSessionLines), on the plan the testing week just rewrote, for lifts done today',
-    /const progressions = await nextSessionLines\(\{[^}]*mesocycle: planNow[^}]*doneToday \}\)/.test(finish) && /planCalibrationAnchors\(mesocycle, profile, liveWeek, workout\.day,/.test(finish)
+    /const progressions = await nextSessionLines\(\{[^}]*mesocycle: planNow[^}]*doneToday \}\)/.test(finish) && /planCalibrationAnchors\((?:shownPlan \?\? )?mesocycle, profile, liveWeek, workout\.day,/.test(finish)
     && !/getDoubleProgressionRecommendation\(|getAddedLoadProgression\(/.test(panel))
   const edit = strip('src/lib/mesocycle-edit.ts')
   check('9b. a swapped-in lift\'s price reads its log with who is lifting and the sets it prescribes (L8)',

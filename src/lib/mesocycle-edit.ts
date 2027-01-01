@@ -4,12 +4,13 @@ import type { MesocycleWeek, Exercise, UserProfile, WorkoutDay } from './types'
 import { cardioInsideHealth } from './hard-days'
 import type { DayGuard } from './plan-guard'
 import { getSmartReplacements, NEAREST_PATTERN_FALLBACK, type ExerciseEntry, getExerciseEntry, dayLiftPatterns } from './exercise-db'
-import { insideEstimate, getConstrainedPool, heldBackForPattern, heldBackNow, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS, withCompoundPlaced } from './exercise-plan'
-import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION, impliedMaxKg, weightForMaxKg, printedClimbCapKg, capToPlateKg, loadingMode, roundToPlate } from './load-prescription'
+import { insideEstimate, estimateHolds, getConstrainedPool, heldBackForPattern, heldBackNow, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS, withCompoundPlaced } from './exercise-plan'
+import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION, impliedMaxKg, weightForMaxKg, printedClimbCapKg, capToPlateKg, loadingMode, roundToPlate, isLoadedCompoundEntry } from './load-prescription'
 import { getGoalPolicy } from './goal-policies'
 import { resolveLoadFields, primerPrescription } from './warmup'
+import { lifterContextOf } from './lifter-context'
 import { healthRepFloor } from './health-training'
-import { healthCautionApplies, HEALTH_SET_RPE_CEILING } from './health-conditions'
+import { healthSetCeiling, HEALTH_SET_RPE_CEILING } from './health-conditions'
 import { PHASE_CONFIGS, getPhaseTempo, formatTempo, stepHoldSeconds, phaseOfLabel } from './periodization'
 // Dynamically imported inside recomputeLoad(), not statically here — importing
 // progression-engine.ts pulls in supabase.ts, which reads import.meta.env at
@@ -477,7 +478,7 @@ export async function recomputeLoad(
     // step a week up to the backstop, unless the lifter is one the app may not progress freely (printedCeilingHolds) or
     // it is a carry (its lever is distance). A lift new to the slot (no previous week) keeps the estimate as its ceiling.
     estimateCeiling: !(previousLoadingWeek?.step && entry.movement_pattern !== 'carry' && entry.prescription_type !== 'distance_load'
-      && !printedCeilingHolds(lifterContextOf(profile), entry, hasHealthCondition(profile))),
+      && !estimateHolds(profile, entry)),
     // ...and its step is generation's (25 Dec 2026): a lifter held at the estimate steps as everyone else does.
     ownHistory: !!previousLoadingWeek?.step && entry.movement_pattern !== 'carry' && entry.prescription_type !== 'distance_load',
   })
@@ -629,12 +630,13 @@ export async function priceAddedLift(
 }
 
 /** This effort label, no higher than a health tick allows ("RPE 8-9" is "RPE 7-8"); unchanged without one. */
-export function healthEffort<T extends string | undefined>(profile: UserProfile, intensity: T): T {
-  const m = /^RPE (\d+)(?:-(\d+))?$/.exec(intensity ?? '')
-  if (!m || !healthCautionApplies(profile)) return intensity
+export function healthEffort<T extends string | undefined>(profile: UserProfile, intensity: T, name: string): T {
+  const m = /^RPE (\d+)(?:-(\d+))?$/.exec(intensity ?? ''), entry = getExerciseEntry(name)
+  const most = healthSetCeiling(profile, !!entry && isLoadedCompoundEntry(entry))
+  if (!m || most == null) return intensity
   const top = Number(m[2] ?? m[1])
-  if (top <= HEALTH_SET_RPE_CEILING) return intensity
-  return (m[2] ? `RPE ${Math.min(Number(m[1]), HEALTH_SET_RPE_CEILING - 1)}-${HEALTH_SET_RPE_CEILING}` : `RPE ${HEALTH_SET_RPE_CEILING}`) as T
+  if (top <= most) return intensity
+  return (m[2] ? `RPE ${Math.min(Number(m[1]), most - 1)}-${most}` : `RPE ${most}`) as T
 }
 
 /**
@@ -655,7 +657,7 @@ export async function healthDoseOnWeek(given: MesocycleWeek, open: (dayName: str
 function overEstimate(e: Exercise, profile: UserProfile, week: Pick<MesocycleWeek, 'block_number' | 'phase_label'>): number | null {
   const entry = getExerciseEntry(e.name)
   if (!entry || entry.mechanics_tier === 'primer' || e.tier === 'tier_0_primer' || !e.suggested_load_kg || !/^\d+(\s*-\s*\d+)?$/.test(e.reps) || (e.prescription_type ?? 'reps') !== 'reps') return null
-  if (!printedCeilingHolds(lifterContextOf(profile), entry, hasHealthCondition(profile))) return null
+  if (!estimateHolds(profile, entry)) return null
   const top = prescribeLoad(entry, profile, { targetRpeLabel: e.intensity || '', isFirstBlock: week.block_number === 1, sets: e.sets, repRangeLabel: e.reps, phase: phaseOfLabel(week.phase_label) ?? undefined, knownWorkingWeights: knownWorkingWeightsFor(profile) }).starting_weight_kg
   return top != null && e.suggested_load_kg > top ? top : null
 }
@@ -690,8 +692,11 @@ async function doseOnWeek(week: MesocycleWeek, open: (dayName: string) => boolea
   // EFFORT keeps its seconds or metres and is eased by its label (the second review, 25 Dec 2026: a repeated block still held a
   // loaded carry and long planks at effort 8-9). A warm-up is never a working effort.
   const counted = (e: Exercise) => (e.prescription_type ?? 'reps') === 'reps' && /^\d+(\s*-\s*\d+)?$/.test(e.reps)
-  const over = (e: Exercise) => e.tier !== 'tier_0_primer' && healthEffort(profile, e.intensity) !== e.intensity
-  const under = (e: Exercise) => counted(e) && e.tier !== 'tier_0_primer' && (parseInt(e.reps) < floor || over(e))
+  const over = (e: Exercise) => e.tier !== 'tier_0_primer' && healthEffort(profile, e.intensity, e.name) !== e.intensity
+  // (RPE 7-8 on a loaded compound under the tighter ceiling, 28 Dec 2026, is said easier and keeps its weight here: a guess comes down to its
+  // estimate next, guessesInsideEstimate, and a weight she lifted or chose stays.)
+  const far = (e: Exercise) => over(e) && Number(/(\d+)(?!.*\d)/.exec(e.intensity ?? '')?.[1] ?? 0) > HEALTH_SET_RPE_CEILING
+  const under = (e: Exercise) => counted(e) && e.tier !== 'tier_0_primer' && (parseInt(e.reps) < floor || far(e))
   const wrong = (e: Exercise) => under(e) || over(e)
   const eased = (d: WorkoutDay) => cardioInsideHealth(d, profile)
   if (!week.days.some(d => open(d.day) && (d.exercises.some(wrong) || eased(d) !== d))) return week
@@ -701,13 +706,13 @@ async function doseOnWeek(week: MesocycleWeek, open: (dayName: string) => boolea
     if (!d.exercises.some(wrong)) return d
     const exercises = await Promise.all(d.exercises.map(async e => {
       const entry = under(e) ? getExerciseEntry(e.name) : undefined
-      if (!entry) return over(e) ? { ...e, intensity: healthEffort(profile, e.intensity) } : e
+      if (!entry) return over(e) ? { ...e, intensity: healthEffort(profile, e.intensity, e.name) } : e
       // THE SAME LIFT KEEPS ITS OWN WEIGHT, AT ITS NEW REPS: priced as a replacement, a bench the plan had taken to 35 kg came
       // back at the empty bar. What the plan printed, read as a max, at the new reps and effort, and never above what it was.
       // (A lift with a log is priced off the log, as every replacement is.)
-      const atReps = replacementProgramming({ ...e, intensity: healthEffort(profile, e.intensity) }, entry, profile, week, false).reps
+      const atReps = replacementProgramming({ ...e, intensity: healthEffort(profile, e.intensity, e.name) }, entry, profile, week, false).reps
       const max = e.suggested_load_kg ? impliedMaxKg(e.suggested_load_kg, e.reps, e.intensity) : null
-      const kg = max == null ? null : weightForMaxKg(max, atReps, healthEffort(profile, e.intensity))
+      const kg = max == null ? null : weightForMaxKg(max, atReps, healthEffort(profile, e.intensity, e.name))
       const keeps = kg == null ? undefined : { kg: Math.min(kg, e.suggested_load_kg!) / (week.is_deload ? DELOAD_LOAD_FRACTION : 1), step: false }
       const built = await buildReplacementSlot(e, entry, profile, week, false, planCalibrates, keeps, hold)
       return { ...built, substitution: e.substitution, ...(e.superset_label ? { superset_label: e.superset_label } : {}), ...(e.swapped_for ? { swapped_for: e.swapped_for } : {}), ...(e.added_by_person ? { added_by_person: true } : {}), ...(e.stands_in_for ? { stands_in_for: e.stands_in_for } : {}) }
@@ -739,7 +744,7 @@ export async function buildReplacementSlot(
   hold: LatePregnancyHold | null,
 ): Promise<Exercise> {
   // (A plan made before a health tick, or by an older engine, can hand a slot over at RPE 8-9: capped before it is priced.)
-  slot = { ...slot, intensity: healthEffort(profile, slot.intensity) }
+  slot = { ...slot, intensity: healthEffort(profile, slot.intensity, entry.name) }
   const programming = replacementProgramming(slot, entry, profile, week, isMainLiftReset)
   // FROM 28 WEEKS PREGNANT THE WEIGHTS HOLD, ON EVERY ROAD THAT WRITES A REPLACEMENT (the lead's reviews of batch 1; his
   // "yes fix all four", 21 Nov 2026): a swap, a ban, a temporary ease-off, a rebuild, a ceiling change and a session
@@ -753,7 +758,7 @@ export async function buildReplacementSlot(
   // Never one priced from his own log: he has lifted it, so its reps climb as anyone's do (27 Dec 2026).
   const was = week.is_deload || week.isCalibrationWeek || previousLoadingWeek?.step ? undefined : previousLoadingWeek
   if (was?.reps && !fresh.fromLog && fresh.starting_weight_kg != null && fresh.starting_weight_kg === roundToPlate(was.kg, loadingMode(entry))
-    && printedCeilingHolds(lifterContextOf(profile), entry, hasHealthCondition(profile))) {
+    && estimateHolds(profile, entry)) {
     const kept = insideEstimate(entry, profile, programming.reps, parseInt(was.reps), fresh.starting_weight_kg,
       { targetRpeLabel: slot.intensity || '', isFirstBlock: false, sets: programming.sets, phase: phaseOfLabel(week.phase_label) ?? undefined, knownWorkingWeights: knownWorkingWeightsFor(profile) })
     if (kept?.reps) programming.reps = kept.reps
@@ -951,8 +956,6 @@ export { clearOrphanedSupersetLabels } from './superset-labels'
 import { settleWeek, settleWeekTypes } from './settle-week'
 import { clearOrphanedSupersetLabels } from './superset-labels'
 import { equipmentTierFor } from './kit-list'
-import { lifterContextOf, printedCeilingHolds } from './lifter-context'
-import { hasHealthCondition } from './health-conditions'
 import { rebuildLoadForExercise, latePregnancyHold, weekIsLate, holdLatePregnancyWeeks, type LatePregnancyHold } from './late-pregnancy-hold'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { withWorkingLoadKg } from './progression-engine'
@@ -1165,7 +1168,7 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
             const kg = m == null ? null : weightForMaxKg(m, oldSlot.reps, oldSlot.intensity)
             const fresh = prescribeLoad(replacement, profile, { targetRpeLabel: oldSlot.intensity ?? '', repRangeLabel: oldSlot.reps, sets: oldSlot.sets, isFirstBlock: false, knownWorkingWeights: knownWorkingWeightsFor(profile) }).starting_weight_kg
             if (kg == null || fresh == null) return kg
-            const holds = printedCeilingHolds(lifterContextOf(profile), replacement, hasHealthCondition(profile))
+            const holds = estimateHolds(profile, replacement)
             const capped = capToPlateKg(kg, printedClimbCapKg(fresh, holds, profile), loadingMode(replacement))
             if (capped.bound) capHeld = holds ? 'estimate' : 'backstop'
             return capped.kg

@@ -98,7 +98,7 @@ async function simulate(label: string, profile: UserProfile, b: Behaviour, weeks
       const date = addDays(SIM_START, (w - 1) * 7 + k)
       setDevClockOverride(pid, date)
       if (!plan.find(x => x.week_number === w)!.days.find(d => d.day === DAYS[k])?.exercises.length) continue
-      await quiet(() => sweepCalibrationWeek({ profileId: pid, profile, rampBaseProfile: profile, current: () => plan, planCreatedAt: created, today: date, adopt: n => { plan = n } }))
+      plan = (await quiet(() => sweepCalibrationWeek({ profileId: pid, profile, rampBaseProfile: profile, current: () => plan, planCreatedAt: created, today: date }))).next
       const before = await quiet(() => applyReforecast({ profileId: pid, profile, current: () => plan, planCreatedAt: created, today: date, todayFinished: false, now: getAppNow(pid) }))
       if (before && 'next' in before) plan = before.next
       const wk = plan.find(x => x.week_number === w)!

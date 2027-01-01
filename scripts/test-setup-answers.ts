@@ -372,10 +372,11 @@ check('...and only when a ceiling actually moved',
 
 check('App re-prices rather than rebuilding', /handleCeilingsCorrected/.test(app)
   && /repriceForCorrectedProfile/.test(app))
-check('...from the live week onward', /repriceableWeekNumbers\(mesocycle, liveWeek\)/.test(app))
-check('...saving only the weeks that moved', /touched\.has\(w\.week_number\)/.test(app))
-check('...reverting the plan in memory when the save fails',
-  /setMesocycle\(previous\)[\s\S]{0,200}setWriteError/.test(app))
+check('...from the live week onward', /repriceForCorrectedProfile\(plan, profile, corrected, repriceableWeekNumbers\(plan, liveWeek\)\)/.test(app))
+check('...saving only the weeks that moved', /if \(changes\.length > 0\) await savePlan\(forId, plan, r\.mesocycle\)/.test(app))
+// (The queue puts a failed save's days back in hand and App draws those: test:plan-queue 3a.)
+check('...and a save that fails says so, over the plan as it was',
+  /failed to save — reverting[\s\S]{0,200}setWriteError\("Your weights couldn't be updated just now — the plan is unchanged\."\)/.test(app))
 check('...and telling her what moved', /describeReprice\(changes\)/.test(app))
 // HER RULING WAS APPLY, NOT ASK. A confirm dialog here would be the wrong
 // shape — and would contradict ceiling-reconcile, which already applies a

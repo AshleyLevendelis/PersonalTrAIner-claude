@@ -904,12 +904,12 @@ async function main() {
       check(`${name}: with the save refused, nothing is reported as landed`, bad.receipt.landed.length === 0 && bad.receipt.failed.length > 0 && bad.receipt.failed.every(f => f.op === 'save'), bad.receipt)
       check(`${name}: ...and the plan handed back is the plan handed in`, bad.mesocycle === plan)
     }
-    // A change of several weeks where SOME saved is still part done, and says so.
+    // A CHANGE OF SEVERAL WEEKS IS ONE REQUEST, so it lands whole or not at all (28 Dec 2026; it was a save a week, and "part done" was a thing).
     let n = 0
-    failWrites = t => t === 'mesocycle_weeks' && ++n > 1
+    failWrites = t => t === 'mesocycle_weeks' && ++n > 1 // any second request would fail
     let half: Awaited<ReturnType<typeof runs.volume>>
     try { half = await runs.volume() } finally { failWrites = null }
-    check('a volume change that saved one week of two still reports what landed', half.receipt.landed.length > 0 && half.receipt.failed.length === 1, half.receipt)
+    check('a volume change of two weeks is one request: both land, and both are reported', n === 1 && half.receipt.failed.length === 0 && ['Week 2', 'Week 3'].every(w => half.receipt.landed.some(l => l.startsWith(w))), [n, half.receipt])
 
     // THE CONFIRM: asks the rule, checks the saved plan is as it was, and opens the SAME offer again from the row's
     // own fields (never a rebuilt one), with the line that says why the tap did nothing.

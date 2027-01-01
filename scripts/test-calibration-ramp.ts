@@ -536,7 +536,7 @@ const appSrc = readFileSync('src/App.tsx', 'utf8')
 const finish = appSrc.slice(appSrc.indexOf('const handleCalibrationSessionFinished'), appSrc.indexOf('const handleCalibrationSessionFinished') + 1200)
 check('source: Finish anchors with the card\'s profile (poolProfile) and the card\'s own per-lift reading (M1, items 1-2)', /profile: poolProfile \?\? profile,/.test(finish) && /\n\s*day,\n/.test(finish))
 const panelSrc = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\/.*$/gm, '')
-check('source: the card hands Finish and the summary preview the SAME facts it drew the rows with (rampToday)', /onCalibrationSessionFinished\?\.\(\{ date: today, dayName: workout\.day, day: \{ liftEased: rampToday\.liftEased, adaptationsKnown \} \}\)/.test(panelSrc) && /planCalibrationAnchors\(mesocycle, profile, liveWeek, workout\.day, [^\n]*\{ liftEased: rampToday\.liftEased, adaptationsKnown \}\)/.test(panelSrc))
+check('source: the card hands Finish and the summary preview the SAME facts it drew the rows with (rampToday)', /onCalibrationSessionFinished\?\.\(\{ date: today, dayName: workout\.day, day: \{ liftEased: rampToday\.liftEased, adaptationsKnown \} \}\)/.test(panelSrc) && /planCalibrationAnchors\((?:shownPlan \?\? )?mesocycle, profile, liveWeek, workout\.day, [^\n]*\{ liftEased: rampToday\.liftEased, adaptationsKnown \}\)/.test(panelSrc))
 // (The block-start offer is retired, 17 Dec 2026: the re-forecast that replaced it leaves the same slots to the ramp.)
 const offerSrc = readFileSync('src/lib/reforecast.ts', 'utf8').replace(/\/\/.*$/gm, '')
 const loop = offerSrc.slice(offerSrc.indexOf("if (blockStart && blockStart.days.some"), offerSrc.indexOf('const plan = await planReforecast('))
@@ -615,7 +615,7 @@ const appNoComments = appRaw.replace(/\/\/.*$/gm, '')
 // (The block-start offer is retired, 17 Dec 2026: only the sweep's half remains.)
 check('B7 review M3: the sweep hands the block ramp the stored profile (rampBaseProfile: profile)',
   /rampBaseProfile: profile,/.test(appNoComments) && !/rampBaseProfile: poolProfile/.test(appNoComments)
-  && /rampFactsOn\(reads, params\.rampBaseProfile, d\.date, d\.ramps\)/.test(readFileSync('src/lib/calibration-anchor.ts', 'utf8')))
+  && /\{ profile: params\.rampBaseProfile, pool: profile \}, async \(plan, who\)[\s\S]{0,300}rampFactsOn\(reads, who\.profile, d\.date, d\.ramps\)/.test(readFileSync('src/lib/calibration-anchor.ts', 'utf8')))
 // ITEM 4: a table-ceiling clamp on the forced path records its hold.
 const db = getExerciseEntry('Dumbbell Bench Press')!
 const dbCeiling = getLoadingCeilingKg(db, categorize(db))
@@ -791,8 +791,8 @@ check('item 4: the restore applies its ease-offs only to the profile it restored
   check('source: every ease-off read begins a request (refresh, the restore only when it reads); the two WHOLE local lists reset',
     /const stillNewest = adaptationsOrder\.begin\(\)/.test(refresh) && /const restoreNewest = editContextReady \? adaptationsOrder\.begin\(\) : \(\) => false/.test(appA)
     && (appA.match(/adaptationsOrder\.reset\(\)\s*\n\s*setActiveAdaptations\(\[\]\)/g) ?? []).length === 2)
-  check('source: the restore\'s sweep writes the plan and its messages only onto the profile it swept (13 Dec)',
-    /const stillShown = shownProfileId\.current === restoredProfile\.id/.test(sweep) && /if \(stillShown\) setMesocycle\(/.test(sweep) && /if \(stillShown && result\.messages\.length > 0\) setAdaptationMessages\(/.test(sweep)
+  check('source: the restore\'s sweep says nothing over another profile\'s plan, and draws nothing itself: App draws the plan in hand of the profile shown (13 and 28 Dec)',
+    /const stillShown = shownProfileId\.current === restoredProfile\.id/.test(sweep) && !/setMesocycle\(/.test(sweep.slice(0, sweep.indexOf('return context'))) && /return onPlanInHand\(id, setMesocycle\)/.test(appA) && /if \(stillShown && result\.messages\.length > 0\) setAdaptationMessages\(/.test(sweep)
     && !/\n\s*setMesocycle\(/.test(sweep) && !/\n\s*if \(result\.messages\.length > 0\) setAdaptationMessages/.test(sweep))
 }
 
@@ -1096,7 +1096,7 @@ console.log('\n10. Builder B7 (the lead\'s items 8-10): a ramp logged by any roa
   check('...and with its day not known, eased, or its profile not read: nothing, up or down', same(sweptNot) && same(sweptEased) && same(sweptNoProfile))
   const calSrc8 = readFileSync('src/lib/calibration-anchor.ts', 'utf8').replace(/\/\/.*$/gm, '')
   check('source: the open-time sweep reaches the block ramp when there is no testing week to sweep, on each date\'s own facts',
-    /if \(!scope\) return sweepBlockRamp\(params\)/.test(calSrc8) && /facts: await rampFactsOn\(reads, params\.rampBaseProfile, d\.date, d\.ramps\)/.test(calSrc8))
+    /if \(!scope\) return sweepBlockRamp\(params\)/.test(calSrc8) && /facts: await rampFactsOn\(reads, who\.profile, d\.date, d\.ramps\)/.test(calSrc8))
 
   // ITEM 9: a rebuild carries the ramp's price, never above it.
   const rebuildFixture = async (factor: number, loadCarries: boolean, seedKey: string) => {

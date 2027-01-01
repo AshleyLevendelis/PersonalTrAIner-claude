@@ -57,7 +57,7 @@ console.log('\n5. The rest of what the coach is told about today (source-held)')
 // ---------------------------------------------------------------------------
 const eff = chat.slice(chat.indexOf('const chatMovesKey'), chat.indexOf('const chatMovesKey') + 900)
 check('the chat\'s copy of Home reads the moves Home reads', /moves: trainingWeek\.moves/.test(eff))
-check('...and re-reads when the plan or the moves change', /exercisePlan, mesocycle, planCreatedAt, chatMovesKey\]/.test(eff))
+check('...and re-reads when the plan or the moves change', /exercisePlan, shownPlan, planCreatedAt, chatMovesKey\]/.test(eff))
 const nt = strip(read('../src/lib/nutrition-targets.ts'))
 // THE DAY-BY-DAY TARGET IS GONE (his ruling 25 Nov 2026, "Take it out"): the targets read no weekday at all now, so
 // no clock, the machine's or the app's, can pick the wrong day's numbers.

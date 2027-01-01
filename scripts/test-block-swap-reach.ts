@@ -406,7 +406,13 @@ console.log('\n§5b. F2 (B5e): a find-your-weight price never becomes the 28-wee
   const before28 = (() => { const held = new Map<string, number>(), a = day(14), b = day(10, true), c = day(16)
     holdLatePregnancyWeek(a, false, false, held); holdLatePregnancyWeek(b, false, false, held); holdLatePregnancyWeek(c, false, true, held)
     return c[0].exercises[0].suggested_load_kg })()
-  check('5q3. ...while one printed BEFORE 28 weeks still sets nothing (held at 14)', before28 === 14, before28)
+  // MOVED 28 Dec 2026 (the lead's rule, from the paired mark: from 28 weeks a weight never rises at a block edge on any road): it held at 14, the
+  // number before the guess, so what she saw went from 10 to 14. A guess still sets nothing before 28 weeks (5q4).
+  check('5q3. ...and so does one printed BEFORE 28 weeks: the first late week never prints more than the last one she saw', before28 === 10, before28)
+  const early = (() => { const held = new Map<string, number>(), a = day(14), b = day(10, true), c = day(16)
+    for (const d of [a, b, c]) holdLatePregnancyWeek(d, false, false, held)
+    return c[0].exercises[0].suggested_load_kg })()
+  check('5q4. ...while before 28 weeks a guess holds nothing back', early === 16, early)
   // The swap road marks exactly that price: a never-logged lift, an ordinary week, a plan that tests.
   const entry = getExerciseEntry(LIFT)!
   const slot = { name: 'Machine Shoulder Press', sets: 3, reps: '8-10', rest: '90s', intensity: 'RPE 7', suggested_load_kg: 30 } as never

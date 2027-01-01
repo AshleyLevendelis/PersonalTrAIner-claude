@@ -15,6 +15,10 @@ export interface TrainingHistory {
   provenMoves: readonly string[]
   /** What his own sets stand behind on a lift whose price was corrected or that wears a belt (provenKgFrom). Absent is not read. */
   provenKg?: Readonly<Record<string, number>>
+  /** His best estimated max on each lift from the same six weeks' sets (loggedMaxFrom). Read by a rebuild with a health tick only. */
+  loggedMaxKg?: Readonly<Record<string, number>>
+  /** Every lift in the log that was read, whatever the reps or the day (loggedLiftsFrom). */
+  loggedLifts?: readonly string[]
   /** His log could not be read, and nothing had been read earlier in this visit: "nothing logged" is not known (26 Dec 2026). */
   unread?: true
 }
@@ -38,6 +42,26 @@ export function provenMovesOf(p: Asked): readonly string[] {
 /** The heaviest his own sets stand behind on this lift, or 0 with none on record. */
 export function provenKgOf(p: Asked, name: string): number {
   return (p?.id ? known.get(p.id)?.provenKg?.[name] : undefined) ?? 0
+}
+/** What his logged sets say he could lift once, or 0 with none on record. */
+export function loggedMaxOf(p: Asked, name: string): number {
+  return (p?.id ? known.get(p.id)?.loggedMaxKg?.[name] : undefined) ?? 0
+}
+/** Has he logged this lift at all? Not what he can lift on it: one heavy double or a set of twenty says that much, and so does one from last spring. */
+export const hasLogged = (p: Asked, name: string): boolean => !!p?.id && !!known.get(p.id)?.loggedLifts?.includes(name)
+/** The lifts with a weight on a working set. Never a warm-up or a drop set. */
+export const loggedLiftsFrom = (sets: Parameters<typeof loggedMaxFrom>[0]): string[] =>
+  [...new Set(sets.filter(s => !s.is_warmup && !((s.drop_index ?? 0) > 0) && Number(s.weight_kg ?? 0) > 0 && Number(s.reps_completed) > 0).map(s => s.exercise_name))]
+/** From working sets of three to twelve reps, read as taken to the limit (the low side). Never a warm-up, a drop set or a belt. */
+export function loggedMaxFrom(sets: readonly { exercise_name: string; weight_kg?: number | null; reps_completed: number; is_warmup?: boolean | null; drop_index?: number | null }[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const s of sets) {
+    const kg = Number(s.weight_kg ?? 0), reps = Number(s.reps_completed)
+    if (s.is_warmup || (s.drop_index ?? 0) > 0 || !(kg > 0) || !(reps >= 3 && reps <= 15)) continue
+    const max = kg * (1 + Math.min(12, reps) / 30)
+    if (max > (out[s.exercise_name] ?? 0)) out[s.exercise_name] = max
+  }
+  return out
 }
 /** That figure from his sets of three or more: a weight at what it is worth for eight, a belt as he wore it. Never a warm-up. */
 export function provenKgFrom(sets: readonly { exercise_name: string; weight_kg?: number | null; added_load_kg?: number | null; reps_completed: number; is_warmup?: boolean | null }[]): Record<string, number> {

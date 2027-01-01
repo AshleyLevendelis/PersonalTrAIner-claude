@@ -234,10 +234,12 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
       // default, so every other run is unchanged. It is how a half-saved swap
       // is proved put back, which no happy path can show.
       const failWrite = (window as unknown as { __failWrite?: (t: string, o: string, r: Row) => boolean }).__failWrite
+      // (`window.__failCode = '23514'` for a plain refusal; without it the failure reads as a lost connection.)
+      const failCode = (window as unknown as { __failCode?: string }).__failCode ?? '08006'
       // UPDATES TOO (27 Oct 2026): every day flag (rest, missed, moved, swapped) is an update of an existing row, so a
       // fake that could only fail inserts could never show an Undo that did not save.
       if (failWrite && (op === 'insert' || op === 'upsert' || op === 'delete' || op === 'update') && (op === 'delete' ? failWrite(name, op, {}) : op === 'update' ? failWrite(name, op, updateObj) : payload.some(r => failWrite(name, op, r)))) {
-        return { data: null, error: { code: '08006', message: 'simulated write failure' } }
+        return { data: null, error: { code: failCode, message: 'simulated write failure' } }
       }
       // A COLUMN THE DATABASE HAS NOT GOT YET (11 Nov 2026). Opt-in: a driver sets window.__missingColumns to the
       // names; a write naming one is refused the way PostgREST refuses it (missing-column.ts), so a screen's "not

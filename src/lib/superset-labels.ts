@@ -9,7 +9,8 @@ export function clearOrphanedSupersetLabels(exercises: Exercise[]): Exercise[] {
     letterCounts.set(letter, (letterCounts.get(letter) ?? 0) + 1)
   }
   return exercises.map(ex => {
-    if (!ex.superset_label) return ex
+    // (A rest that alternates with nobody is no rest: a pulldown said "swap straight over" with no partner on its day, 28 Dec 2026.)
+    if (!ex.superset_label) return ex.rest === 'alternate' ? { ...ex, rest: '60s' } : ex
     const letter = ex.superset_label[0]
     if ((letterCounts.get(letter) ?? 0) < 2) return { ...ex, superset_label: undefined, rest: ex.rest === 'alternate' ? '60s' : ex.rest }
     return ex

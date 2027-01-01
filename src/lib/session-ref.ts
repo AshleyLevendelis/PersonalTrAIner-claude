@@ -34,6 +34,7 @@
 // disagree about which day holds a session.
 // ---------------------------------------------------------------------------
 import type { WorkoutDay } from './types'
+import { PAUSE_WORDS } from './plan-pause'
 
 /** Just enough of useTrainingWeek's cell — structural, so the gate can use literals. */
 export interface SessionRefCell {
@@ -46,6 +47,8 @@ export interface SessionRefCell {
   swappedForActivity?: string | null
   markedMissed?: boolean
   deliberateRest?: boolean
+  /** On or after her due date with nothing trained on it (plan-pause.ts restsForDueDate): drawn as rest, and nothing is put on it. */
+  dueDateRest?: boolean
   /** The plan week this DATE is in (useTrainingWeek reads it per date). A ref is keyed by it, never by today's week. */
   planWeek?: number
 }
@@ -78,6 +81,7 @@ export interface SessionRef {
   movedFrom: { date: string; dayName: string } | null
   movedTo: { date: string; dayName: string } | null
   swappedFor: string | null
+  dueDateRest?: boolean
 }
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
@@ -113,6 +117,7 @@ export function sessionRefFromCell(cell: SessionRefCell, weekNumber: number): Se
     movedFrom,
     movedTo,
     swappedFor: cell.swappedForActivity ?? null,
+    ...(cell.dueDateRest ? { dueDateRest: true } : {}),
   }
 }
 
@@ -233,6 +238,8 @@ export type EditTarget =
  * day can take, and a rest day is exactly what a cardio session is put ON.
  */
 export function editTarget(ref: SessionRef): EditTarget {
+  // THE ONE EXCEPTION: a day drawn as rest from her due date. The stored plan still holds its session, so a change here would be one nobody could see.
+  if (ref.dueDateRest) return { ok: false, refusal: PAUSE_WORDS.dueDateRestDay }
   const ok = (sayDay: string, note?: string): EditTarget => ({ ok: true, planDayName: ref.planDayName, sayDay, weekNumber: ref.weekNumber, ...(note ? { note } : {}) })
   switch (ref.kind) {
     case 'moved_away':

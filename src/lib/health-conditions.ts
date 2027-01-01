@@ -198,6 +198,25 @@ export function lateInPregnancy(profile: { health_conditions?: readonly string[]
 
 /** No working set above this with a condition ticked: two or more reps left in the tank. */
 export const HEALTH_SET_RPE_CEILING = 8
+/**
+ * A STRAINED LIFT KEEPS THREE TO FOUR REPS LEFT (28 Dec 2026, the lead's CSCS rule, from the paired mark: a man who gave a 170 kg
+ * deadlift for ten was printed 165 kg for 10-12). High blood pressure, a heart condition or diabetes, or a list the app could
+ * not read: every loaded compound is priced as if four reps were left (HELD_BACK_PRICE_RPE) and says RPE 6-7 at most. BASIS:
+ * blood pressure climbs with nearness to failure, more reps included, and with the muscle worked; ACSM's resistance work for
+ * all three is light to moderate and stops well short of it. A small single-joint lift keeps the RPE 8 ceiling above.
+ */
+const STRAIN_CONDITIONS: readonly string[] = ['high_blood_pressure', 'heart_condition', 'diabetes']
+const STRAIN_COMPOUND_RPE_CEILING = 7
+export const HELD_BACK_PRICE_RPE = 6
+export function strainHeld(profile: { health_conditions?: readonly string[] | null } | null | undefined): boolean {
+  return !healthConditionsKnown(profile) || healthConditionsOf(profile).some(c => STRAIN_CONDITIONS.includes(c))
+}
+/** The set ceiling a health tick puts on one lift: `compound` is a lift of more than one joint that carries a weight. */
+export function healthSetCeiling(profile: { health_conditions?: readonly string[] | null } | null | undefined, compound: boolean): number | undefined {
+  if (!healthCautionApplies(profile)) return undefined
+  return compound && strainHeld(profile) ? STRAIN_COMPOUND_RPE_CEILING : HEALTH_SET_RPE_CEILING
+}
+
 /** No conditioning above this with a condition ticked: hard, never all-out. */
 export const HEALTH_CONDITIONING_RPE_CEILING = 7
 

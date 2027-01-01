@@ -25,7 +25,8 @@ import { getExerciseId, getExerciseEntry } from './exercise-db'
 import { isMainLiftSlot } from './mesocycle-edit'
 import { kgWords } from './load-prescription'
 import { writeBlockWeight } from './block-weight'
-import { saveMesocycleWeek } from './mesocycle-persistence'
+import { writeForApp } from './plan-live'
+import './mesocycle-persistence' // (what a plan write is sent through)
 
 /**
  * At least three real logged sessions (two comparisons) before a stall can
@@ -165,6 +166,14 @@ export async function checkForBlockReview(
   planCreatedAt: string,
   now: Date,
 ): Promise<BlockReviewResult> {
+  // Said only once it is saved, and worked out again if he changed the plan meanwhile (plan-live.ts).
+  const r = await writeForApp(profileId, mesocycle, { profile }, async (plan, who) => {
+    const found = await reviewBlock(profileId, plan, who.profile, planCreatedAt, now)
+    return found.mesocycle ? { next: found.mesocycle, value: found.messages } : null
+  })
+  return r.landed ? { mesocycle: r.plan, messages: r.value } : { messages: [] }
+}
+async function reviewBlock(profileId: string, mesocycle: MesocycleWeek[], profile: UserProfile, planCreatedAt: string, now: Date): Promise<BlockReviewResult> {
   if (mesocycle.length === 0) return { messages: [] }
 
   const totalWeeks = mesocycle.length
@@ -214,13 +223,6 @@ export async function checkForBlockReview(
   }
 
   if (!anyPatch) return { messages: [] }
-
-  // Persists here (like plan-adaptations-store.ts's own revertAdaptation),
-  // not left to the App.tsx caller — this keeps the App.tsx wiring a plain
-  // call-then-merge-into-state shape identical to the adaptation-expiry
-  // sweep it runs alongside.
-  const touchedWeeks = workingMesocycle.filter(w => w.block_number === currentWeek.block_number)
-  await Promise.all(touchedWeeks.map(w => saveMesocycleWeek(profileId, w)))
 
   return { mesocycle: workingMesocycle, messages }
 }

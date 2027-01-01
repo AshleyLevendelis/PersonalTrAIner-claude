@@ -25,6 +25,8 @@ export interface LightenedFrom {
   planned: WorkoutDay
   /** The day as "make it easier" left it: Undo puts the plan back only while the day is still this. */
   left: string
+  /** The date it was trained on, when that is not the plan day's own (a session moved or borrowed; come-back-plan.ts). */
+  on?: string
 }
 
 /** The exercises and their sets: what "make it easier" changes, and what a later edit would change too. */

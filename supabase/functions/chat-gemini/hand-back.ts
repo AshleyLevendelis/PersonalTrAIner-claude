@@ -59,7 +59,7 @@ export function offerHeAccepts(message: string, priorCoach: string | null): stri
 }
 
 export const yesFact = (offer: string): string =>
-  `HE IS SAYING YES to your last offer: "${offer}" That yes is the go-ahead: call the tool that does exactly that, now, with the days and names from this conversation. Never ask it again. If no tool can do it, say so plainly and offer what one can.`;
+  `THEY ARE SAYING YES to your last offer: "${offer}" That yes is the go-ahead: call the tool that does exactly that, now, with the days and names from this conversation. Never ask it again. If no tool can do it, say so plainly and offer what one can.`;
 
 /** A second yes to an offer already applied (31 Dec 2026, live: it was read as "swap them back"): nothing is left to do. */
 export const alreadyDoneFact = (message: string, priorCoach: string | null): string | null =>

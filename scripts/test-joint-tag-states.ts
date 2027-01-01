@@ -132,7 +132,8 @@ console.log('\n[5b] The lower back was reviewed: the two paths diverge by exactl
   // 34 -> 39 on 21 Nov 2026 (his "yes fix all four"): Hack Squat, Smith Machine Split Squat, Reverse Hyper Machine and the two
   // shoulder-loaded calf raises gained the axial tag (test:bad-back). Moved on purpose, so the number is the new one.
   // 39 -> 40 on 22 Nov 2026 (his "yes fix it"): Medicine Ball Slams, fast loaded spinal flexion (test:bad-back §4).
-  check(`what a bad back excludes did NOT move (${viaNew.length})`, viaNew.length === 40, { viaNew: viaNew.length })
+  // 40 -> 48 on 28 Dec 2026 (the paired mark, the lead's rule): the eight jumping and landing moves (exercise-db.ts contraindicatedJoints).
+  check(`what a bad back excludes did NOT move (${viaNew.length})`, viaNew.length === 48, { viaNew: viaNew.length })
   check('...and none of the rehab movements is among the exclusions',
     REHAB.every(n => !viaNew.some(e => e.name === n)),
     viaNew.filter(e => REHAB.includes(e.name)).map(e => e.name).join(', '))

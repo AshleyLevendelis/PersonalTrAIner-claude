@@ -274,7 +274,7 @@ check('6g2. S6: the chat splits the bests the same way (plan sets, own sets), wi
   && /\.\.\.bestsSplit\(today, activeSession\.logs, ownToday\)/.test(reader) && /\.\.\.bestsSplit\(lastDate, lastLogs, ownLast\)/.test(reader))
 check('6h. S7: NEXT is after the same date as TODAY (the turn\'s date), not the tab\'s; the sport lines from that date', /const next = nextSessionAfter\(\{ date: today, plan: liveWeekDays,/.test(reader) && /todayName: dayNameOf\(today\),/.test(reader) && /tomorrowName: dayNameOf\(addDays\(today, 1\)\),/.test(reader))
 const planWeek = strip(readFileSync(join(ROOT, 'src/lib/plan-week.ts'), 'utf8'))
-check('6i. S8: one live-week definition (the card\'s liveWeekPlanOf), and its warning once per week', /const liveWeekDays = liveWeekPlanOf\(mesocycle, openerWeek, exercisePlan\)\.days/.test(chat) && /if \(!warnedWeeks\.has\(key\)\) \{\s*warnedWeeks\.add\(key\)/.test(planWeek))
+check('6i. S8: one live-week definition (the card\'s liveWeekPlanOf), and its warning once per week', /const liveWeekDays = liveWeekPlanOf\(shownPlan, openerWeek, exercisePlan\)\.days/.test(chat) && /if \(!warnedWeeks\.has\(key\)\) \{\s*warnedWeeks\.add\(key\)/.test(planWeek))
 {
   const { liveWeekPlanOf } = await import('../src/lib/plan-week')
   const warn = console.warn; let warned = 0; console.warn = () => { warned++ }

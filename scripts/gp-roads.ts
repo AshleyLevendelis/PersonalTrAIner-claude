@@ -9,7 +9,7 @@ const TABLES = new Set(['workout_sessions', 'exercise_set_logs', 'mesocycle_week
 const WRITES = new Set(['insert', 'upsert', 'update'])
 /** The channels a session is started, opened, run or replaced through, by the name they are called by. */
 export const CHANNELS = new Set(['startSession', 'startSessionAt', 'startRound', 'resumeRound', 'startCountdown', 'startRecording', 'resumeRecording', 'saveOwnWorkout',
-  'saveTimerRecord', 'saveActiveSessionRecord', 'writeRecording', 'saveOwnPlan', 'setPlanOnDate', 'requestOwnWorkout', 'takeOwnWorkoutRequest', 'takeOwnWorkoutOpen', 'saveMesocycle', 'saveMesocycleWeek', 'saveWeekOrKeep', 'confirmSessionKindToday', 'setOpen'])
+  'saveTimerRecord', 'saveActiveSessionRecord', 'writeRecording', 'saveOwnPlan', 'setPlanOnDate', 'requestOwnWorkout', 'takeOwnWorkoutRequest', 'takeOwnWorkoutOpen', 'saveMesocycle', 'savePlan', 'saveWeeks', 'writeForApp', 'replacePlan', 'sendWeeks', 'sendToStore', 'saveMesocycleWeek', 'saveWeekOrKeep', 'confirmSessionKindToday', 'setOpen'])
 export interface Road { file: string; fn: string; via: string[]; body: string }
 
 const nameOf = (n: ts.Node): string | null => {

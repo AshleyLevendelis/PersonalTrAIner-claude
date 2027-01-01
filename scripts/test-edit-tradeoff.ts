@@ -620,7 +620,7 @@ console.log('\n12. A move that leaves the warm-up move behind the work says so, 
   // RE-ANCHORED 4 Dec 2026 (the ⋮ Undo): the put-back takes the change as \`target\`, from the line or the menu.
   check('...and "was taken back" names the move only, not the cost', /RECEIPTS_UNDONE\.detail\((record|target)\.text\)/.test(line) && !/RECEIPTS_UNDONE\.detail\([^)]*\.note/.test(line))
   const panel = stripComments(readFileSync(join(ROOT, 'src/components/exercise/TodayPanel.tsx'), 'utf8'))
-  check('the screen\'s move hands the sentence to the line', /const late = moved\.changed \? warmUpNowAfterWork\(dayIn\(mesocycle\), dayIn\(moved\.mesocycle\)\) : null/.test(panel) && /applySessionEdit\(moved, 'today', screenEditText\('reorder'[^\n]*, late(, [\w.]+)?\)/.test(panel))
+  check('the screen\'s move hands the sentence to the line', /const late = moved\.changed \? warmUpNowAfterWork\(dayIn\(mesocycle\), dayIn\(moved\.mesocycle\)\) : null/.test(panel) && /applySessionEdit\(move, 'today', screenEditText\('reorder'[^\n]*, late(, [\w.]+)?\)/.test(panel))
 }
 
 console.log(failures === 0 ? '\nAll edit trade-off checks passed.\n' : `\n${failures} check(s) FAILED.\n`)

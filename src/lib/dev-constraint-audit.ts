@@ -1,6 +1,6 @@
 import { generateExercisePlan, generateMesocycle, getConstrainedPool, getFlaggedJoints, setRandomSource, resetRandomSource, OPTIONAL_CARDIO_FOCUS } from './exercise-plan'
 import { seededRngFromKey } from './seeded-random'
-import { EXERCISE_DATABASE, meetsCapabilityRequirement, isContraindicatedFor, contraindicatedJoints } from './exercise-db'
+import { EXERCISE_DATABASE, getExerciseEntry, meetsCapabilityRequirement, isContraindicatedFor, contraindicatedJoints } from './exercise-db'
 import type {
   UserProfile, EquipmentAccess, TrainingStyle, SessionDuration, ActivityLevel,
   WorkoutDay, ConstraintTrace, PlanResult, TrainingExperience, RecoveryCapacity, FitnessGoal,
@@ -1388,7 +1388,13 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
           const byLevel: Record<string, number> = { beginner: 0.55, novice: 0.70, intermediate: 0.85, advanced: 0.85 }
           // An age not known is capped as from 60 too (the lead's ruling, 12 Dec 2026).
           const factor = profile.age == null || !(profile.age > 0) || profile.age >= 60 ? Math.min(byLevel[experience], 0.70) : byLevel[experience]
-          const ceiling = fullEstimate.starting_weight_kg * factor
+          // SMALL LOADS (28 Dec 2026, the lead's rule; smallFirstWeightKg): a compound for someone with nothing holding his estimate opens
+          // at the estimate itself up to 12 kg of hand weight in total (6 a hand) or 15 on a stack, half on one side. Written here as
+          // literals, like the factors above.
+          const smallEntry = getExerciseEntry(ex.name), heldBack = (profile.injuries ?? []).length > 0 || (profile.health_conditions ?? []).length > 0
+          const smallTop = !smallEntry || heldBack || !/_compound$/.test(smallEntry.mechanics_tier) || ['single_leg', 'carry'].includes(smallEntry.movement_pattern) ? 0
+            : (({ dumbbell: 12, single_implement: 12, stack: 15 } as Record<string, number>)[loadingMode(smallEntry)] ?? 0) / (isPerSideLoad(smallEntry) ? 2 : 1)
+          const ceiling = Math.max(fullEstimate.starting_weight_kg * factor, Math.min(fullEstimate.starting_weight_kg, smallTop))
           // Equipment rounding (plate/dumbbell/stack increments) is a
           // physical constraint, not a conservatism failure — a ceiling
           // of 7.2kg is unachievable when dumbbells step in 2kg increments.

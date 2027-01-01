@@ -289,8 +289,9 @@ console.log('\n8. The client can actually execute what the server proposes')
     // about this one (a mutation to week 1 here came back MISSED, 11 Oct 2026).
     /rebuildFromCurrentWeek\(updated, exclusions, mesocycle, payload\.fromWeek, context(?:, \{[^}]*\})?\)/.test(exec.slice(exec.indexOf('export async function executeScheduleChange'), exec.indexOf('export async function', exec.indexOf('export async function executeScheduleChange') + 10))))
   check('...and only saves from that week forward',
-    /week\.week_number < payload\.fromWeek/.test(exec))
-  check('undo is forward-only too', /week\.week_number < fromWeek/.test(exec))
+    /await saveRebuilt\(profile\.id, mesocycle, rebuild\.mesocycle, payload\.fromWeek, failed\)/.test(exec.slice(exec.indexOf('export async function executeScheduleChange'), exec.indexOf('export async function', exec.indexOf('export async function executeScheduleChange') + 10)))
+    && /rebuilt\.filter\(w => w\.week_number >= fromWeek\)/.test(exec.slice(exec.indexOf('async function saveRebuilt'))))
+  check('undo is forward-only too', /preImage\.filter\(\w+ => \w+\.week_number >= fromWeek\)/.test(exec.slice(exec.indexOf('export async function undoWeekRangeChange'), exec.indexOf('export async function undoWeekRangeChange') + 700)))
 
   // The schedule change writes training_days — the field the plan generator
   // actually reads. weekly_schedule is the column the old tool wrote and

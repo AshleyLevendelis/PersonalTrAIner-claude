@@ -123,20 +123,21 @@ console.log('\n2. The undo carries both halves, and applies them in the safe ord
 console.log('\n3. The plan is never absent from the database\n')
 {
   const persist = read('src/lib/mesocycle-persistence.ts')
-  const body = persist.slice(persist.indexOf('export async function saveMesocycle'))
+  // (28 Dec 2026: every save of the plan goes out through one sender, behind the queue in plan-live.ts.)
+  const body = persist.slice(persist.indexOf('async function sendToStore'), persist.indexOf('export async function saveMesocycle'))
   check('saveMesocycle upserts rather than deleting first',
-    /\.upsert\(rows, \{ onConflict: 'profile_id,week_number' \}\)/.test(body))
+    /\.upsert\(rows\.length === 1 \? rows\[0\] : rows, \{ onConflict: 'profile_id,week_number' \}\)/.test(body) && (persist.match(/\.upsert\(/g) ?? []).length === 1)
   const upsertAt = body.indexOf('.upsert(')
   const deleteAt = body.indexOf('.delete()')
   check('...and any delete comes AFTER the upsert, trimming what is left over',
     deleteAt > upsertAt && upsertAt >= 0, { upsertAt, deleteAt })
   check('...trimming only weeks past the new plan\'s length',
-    /\.gt\('week_number', highestWeek\)/.test(body))
+    /\.gt\('week_number', o\.dropAfter\)/.test(body) && /dropAfter: Math\.max\(\.\.\.plan\.map\(w => w\.week_number\)\)/.test(read('src/lib/plan-live.ts')))
   // The delete used to be what reset created_at for a fresh plan. An upsert
   // keeps the old row's value, which would leave a new trainee's plan dated
   // to the previous one and rewind them to week 1.
   check('...and created_at is written explicitly, not inherited from the old row',
-    /created_at: createdAt/.test(body))
+    /created_at: o\.createdAt/.test(body) && /replacePlan\(profileId, weeks, preserveCreatedAt \?\? new Date\(\)\.toISOString\(\)\)/.test(persist))
   check('...a failed trim does not lose the plan that did save',
     /Trimming stale mesocycle weeks failed \(plan itself saved\)/.test(persist))
 }
@@ -191,14 +192,15 @@ console.log('\n6. An adaptation that fails to revert is not left closed\n')
 {
   const store = read('src/lib/plan-adaptations-store.ts')
   const body = store.slice(store.indexOf('async function revertAdaptation'))
-  // Claiming first is what makes the race safe and must stay.
-  check('it still claims the row before writing (the concurrency guard)',
-    body.indexOf(".eq('status', 'active')") < body.indexOf('saveMesocycleWeek'))
-  check('...but reopens it if the restore throws', /status: 'active', ended_at: null/.test(body))
+  // THE PLAN FIRST, THEN THE MARK (28 Dec 2026): claimed first and reopened on a failure, an app closed between the two left it ended
+  // with its stand-ins in the plan for good. Driven with a save that fails and an edit meanwhile: test:plan-queue 7a-7c.
+  const landsAt = body.indexOf('writeForApp('), marksAt = body.indexOf('.update({ status, ended_at')
+  check('the row is marked ended only once the plan is back in storage', landsAt >= 0 && marksAt > landsAt && /if \(!r\.landed\) return null/.test(body.slice(landsAt, marksAt)), { landsAt, marksAt })
+  check('...and only by one caller (the concurrency guard)', body.slice(marksAt).includes(".eq('status', 'active')") && /ended && ended\.length > 0 \?/.test(body.slice(marksAt)))
   // Re-anchored 9 Oct 2026: a successful ending now returns the plan as it
   // stands after putting back only what the adaptation changed, not the stored
   // weeks. The property held here is unchanged: a FAILED restore returns null.
-  check('...and reports no reversion, so nothing announces one', /return null\s*\n\s*\}\s*\n\s*return outcome\.mesocycle/.test(body))
+  check('...and reports no reversion, so nothing announces one', /if \(!r\.landed\) return null/.test(body) && !/console\.log|messages/.test(body.slice(0, body.indexOf('async function endingOf'))))
 }
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed\n`); process.exit(1) }

@@ -67,7 +67,7 @@ console.log('\n2. Every ban on the Exercise tab goes through the question (M10)'
   check('the sheet is rendered in BOTH of the tab\'s views', count(tab, /\{banSheet\}/g) === 2)
   check('the sheet calls the write only from its confirm button', count(sheet, /onConfirm\(/g) === 1 && /onClick=\{confirm\}/.test(sheet) && /onClick=\{onClose\}[^>]*data-testid="ban-confirm-no"/.test(sheet))
   check('App\'s handler is the shared function, and hands its outcome back', /const handleBanExercise = async \(exerciseName: string\): Promise<BanOutcome> =>/.test(app) && /return banOnScreen\(\{/.test(app))
-  check('the Undo reverses BOTH writes: the preference AND the plan', /deleteFactPermanently\(factId\)/.test(ban) && /saveMesocycle\(profileId, mesocycle,/.test(ban))
+  check('the Undo reverses BOTH writes: the preference AND the plan', /deleteFactPermanently\(factId\)/.test(ban) && /saveMesocycle\(profileId, banLeft \? takeBack\(plan, before, banLeft\) : before,/.test(ban))
   check('...and where the plan was never rewritten, it does not pretend to restore one', /undo: undoWith\(false\)/.test(ban) && /undo: undoWith\(true\)/.test(ban) && /if \(!planWasRewritten\) return null/.test(ban))
   check('a failed preference write offers no Undo at all — never a dead button', /banned: false, undo: null \}/.test(ban))
   check('the receipt draws Undo only when there is one', /\{outcome\.undo && \(/.test(sheet))

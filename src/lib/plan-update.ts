@@ -568,7 +568,7 @@ export function makePlanUpdateController(live: PlanUpdateLive): PlanUpdateContro
         }
         const carried = { weeks, changed: weeks.flatMap(w => w.days.flatMap(d => touched.get(`${w.week_number}|${d.day}`) ?? [])) }
         if (carried.changed.length === 0) { rememberSafetyChecked(live.profile.id, v, live.planCreatedAt); return null }
-        await live.save(carried.weeks)
+        await live.save(carried.weeks, true)
         rememberSafetyChecked(live.profile.id, v, live.planCreatedAt)
         live.memory.trial = undefined
         // THE LINE NAMES THE FIX (his ruling 21 Dec 2026, "Name the fix"): each version's own sentence.
@@ -612,7 +612,7 @@ export function makePlanUpdateController(live: PlanUpdateLive): PlanUpdateContro
           const his = stampEngineVersion(live.mesocycle, { liveWeek: live.liveWeek, planCreatedAt: live.planCreatedAt, today: live.today })
           const r: PlanUpdateTrial = { kind: 'up_to_date', text: PLAN_UPDATE_WORDS.upToDate }
           live.memory.trial = { key, result: r }
-          try { await live.save(his); live.show(his) } catch (err) { console.error('Marking the plan current did not save (it is asked again tomorrow):', err) }
+          try { await live.save(his, true); live.show(his) } catch (err) { console.error('Marking the plan current did not save (it is asked again tomorrow):', err) }
           return r
         }
         const r: PlanUpdateTrial = {

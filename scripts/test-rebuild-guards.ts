@@ -66,7 +66,7 @@ async function main() {
     const roads = ['src/lib/kit-change.ts', 'src/lib/ceiling-reconcile.ts', 'src/lib/plan-adaptations.ts', 'src/lib/plan-invalidation.ts'].every(f => /rebuildAgainstProfile\(/.test(strip(readFileSync(f, 'utf8'))))
     check('...every rebuild road goes through it', roads)
     const rebuildFrom = between(app, 'const rebuildPlanFrom = async', 'const lastRebuilt')
-    check('Profile\'s rebuild (and the due-date one through it) refuses before rebuilding', /if \(context\.readFailed\) return REBUILD_READ_FAILED\s*const result = await rebuildFromCurrentWeek/.test(rebuildFrom))
+    check('Profile\'s rebuild (and the due-date one through it) refuses before rebuilding', /if \(context\.readFailed\) return REBUILD_READ_FAILED\s*return onLatestPlan\(p\.id, mesocycle, async plan => \{\s*const result = await rebuildFromCurrentWeek/.test(rebuildFrom))
   }
 
   console.log('\n2. R5: the due-date rebuild starts from today')
@@ -84,11 +84,11 @@ async function main() {
   console.log('\n3. U1: the latest wins, and the Undo checks')
   check('each request takes a number; a result that is not the latest is discarded unwritten', /const isCurrent = autoRebuildWrites\.current\.begin\(\)/.test(run) && /if \(failed === REBUILD_SUPERSEDED \|\| !isCurrent\(\)(?: \|\| !stillShown\(p\.id\))?\) return/.test(run))
   const rebuildFrom = between(app, 'const rebuildPlanFrom = async', 'const lastRebuilt')
-  check('...checked after the rebuild and before anything is set or saved', rebuildFrom.indexOf('if (run.isCurrent && !run.isCurrent()) return REBUILD_SUPERSEDED') > rebuildFrom.indexOf('const result = await rebuildFromCurrentWeek') && rebuildFrom.indexOf('if (run.isCurrent && !run.isCurrent()) return REBUILD_SUPERSEDED') < rebuildFrom.indexOf('setMesocycle(rebuilt)'))
+  check('...checked after the rebuild and before anything is set or saved', rebuildFrom.indexOf('if (run.isCurrent && !run.isCurrent()) return REBUILD_SUPERSEDED') > rebuildFrom.indexOf('const result = await rebuildFromCurrentWeek') && rebuildFrom.indexOf('if (run.isCurrent && !run.isCurrent()) return REBUILD_SUPERSEDED') < rebuildFrom.indexOf('await saveMesocycle(p.id!, rebuilt') && rebuildFrom.indexOf('await saveMesocycle(p.id!, rebuilt') < rebuildFrom.indexOf('drawPlan(p.id!, rebuilt)'))
   check('the superseded marker is never words he could see', REBUILD_SUPERSEDED.startsWith('\u0000'))
   const undo = between(app, 'const undoDueDateRebuild = async', 'const handlePlanInvalidated')
   check('the Undo reads what is trained first, and refuses on a failed read', /const context = await loadPlanEditContext\(/.test(undo) && /if \(context\.readFailed\) \{ setDueDateNotice\(\{ kind: 'late', text: DUE_DATE_REBUILD_WORDS\.undoCantCheck \}\); return \}/.test(undo))
-  check('...and refuses once a day the rebuild changed is trained', /if \(n\.changedDays\.some\(d => context\.isProtected\(d\.weekNumber, d\.dayName\)\)\) \{ setDueDateNotice\(\{ kind: 'late', text: DUE_DATE_REBUILD_WORDS\.undoTrained \}\); return \}/.test(undo) && undo.indexOf('undoTrained') < undo.indexOf('setMesocycle(weeks)'))
+  check('...and refuses once a day the rebuild changed is trained', /if \(n\.changedDays\.some\(d => context\.isProtected\(d\.weekNumber, d\.dayName\)\)\) \{ setDueDateNotice\(\{ kind: 'late', text: DUE_DATE_REBUILD_WORDS\.undoTrained \}\); return \}/.test(undo) && undo.indexOf('undoTrained') < undo.indexOf('await saveMesocycle(n.p.id, weeks'))
   check('...a mixed day goes through the edit tail', /settleWeek\(out, d\.day, n\.p\)/.test(undo))
   check('the changed days are recorded when the rebuild lands', /const changedDays = changedPlanDays\(previous, rebuilt, fromWeek\)/.test(run))
   {

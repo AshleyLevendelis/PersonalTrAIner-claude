@@ -17,6 +17,12 @@ const LEDGER_BACK_MS = 35 * 86_400_000
 
 const localDate = (iso: string, timezone: string) => localParts(Date.parse(iso), timezone).date
 
+/** The due date, once it has come, while Pregnant is ticked; else null. */
+const dueDatePause = (row: Record<string, unknown> | undefined, today: string): string | null => {
+  const due = typeof row?.due_date === 'string' ? row.due_date.slice(0, 10) : null
+  return due && today >= due && Array.isArray(row?.health_conditions) && row.health_conditions.includes('pregnancy') ? due : null
+}
+
 export function reachOutReads(rest: Rest, now: Date) {
   return {
     loadFactsRow: async (userId: string): Promise<MomentFactsRow | null> =>
@@ -30,7 +36,9 @@ export function reachOutReads(rest: Rest, now: Date) {
       return {
         switches: sw && typeof sw === 'object' ? sw as Record<string, unknown> : {},
         name: typeof name === 'string' && name.trim() ? name.trim() : null,
-        pausedSince: typeof row?.plan_paused_since === 'string' ? row.plan_paused_since : null,
+        // HER DUE DATE PAUSES THE PLAN TOO (his 22 Nov 2026 ruling; the app's dueDatePauseSince): the app went quiet on the day and this
+        // did not, so "are you ready for your session today?" could still reach her phone.
+        pausedSince: typeof row?.plan_paused_since === 'string' ? row.plan_paused_since : dueDatePause(row, localParts(now.getTime(), timezone).date),
         // Columns not there yet read as never asked, which is not held; a row that is not there is not known, which is.
         gpHeld: row ? onEasyWalks(gpFieldsFromRow(row)) : true,
         createdOn: typeof row?.created_at === 'string' ? localDate(row.created_at, timezone) : null,
