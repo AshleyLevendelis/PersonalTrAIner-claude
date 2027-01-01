@@ -265,7 +265,7 @@ public final class SyncCheck {
   check('W1. every event keeps the id it was first sent with, and carries the measured difference', /if \(!event\.has\("id"\)\) event\.put\("id", UUID\.randomUUID\(\)\.toString\(\)\);/.test(link)
     && /if \(best != null\) \{ event\.put\("skew", best\.offset\); event\.put\("skewErr", best\.rtt \/ 2\); \}/.test(link))
   const setDone = act.slice(act.indexOf('private void setDone('), act.indexOf('private void startRest('))
-  const warmDone = act.slice(act.indexOf('private void warmupDone('), act.indexOf('private Line repsTap('))
+  const warmDone = act.slice(act.indexOf('private void warmupDone('), act.indexOf('private void setDone('))
   const log = strip(read(`${W}SetLog.java`)), store = strip(read(`${W}TodayStore.java`))
   check('W2. a working set and a build-up row are sent as sets the watch keeps until saved (sendSet), never plain events; a set carries its rest\'s end on the phone\'s clock',
     /SetLog\.set\(this, s, x, kg, reps\)/.test(setDone) && !/PhoneLink\./.test(setDone) && /SetLog\.warmUp\(this, s, x, n\)/.test(warmDone) && !/PhoneLink\./.test(warmDone)

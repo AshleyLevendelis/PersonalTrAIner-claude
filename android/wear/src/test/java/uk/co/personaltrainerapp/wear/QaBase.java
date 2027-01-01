@@ -239,6 +239,7 @@ public abstract class QaBase {
     protected String scr() { try { java.lang.reflect.Field f = MainActivity.class.getDeclaredField("screen"); f.setAccessible(true); return String.valueOf(f.get(a)); } catch (Exception e) { throw new RuntimeException(e); } }
     static String wordsOf(View v) {
         if (v instanceof Line) return ((Line) v).words();
+        if (v instanceof EdgeButton) return ((EdgeButton) v).words();
         if (v instanceof TextView) return String.valueOf(((TextView) v).getText());
         if (v instanceof ViewGroup) { StringBuilder b = new StringBuilder(); for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) { String w = wordsOf(((ViewGroup) v).getChildAt(i)); if (!w.isEmpty()) b.append(b.length() > 0 ? " | " : "").append(w); } return b.toString(); }
         return v.getContentDescription() == null ? "" : "[" + v.getContentDescription() + "]";
@@ -265,6 +266,11 @@ public abstract class QaBase {
         if (!onGlass) { problems.add(scr() + ": \"" + text + "\" centre is off the glass at " + Math.round(x) + "," + Math.round(y)); v.performClick(); pump(); return false; }
         press(x, y, 60); return true;
     }
+    /** On from the rest, whatever its button says: the feel question is answered first where it is asked (its own screen since 31 Dec 2026). */
+    protected void skip() { felt(); tap(words().contains("Start lift") ? "Start lift" : "Skip rest"); }
+    protected void felt() { if (words().contains("Too easy")) tap("About right"); }
+    /** The list of lifts, from the rest: a finger on the clock. */
+    protected void openList() { moment(); layout(); float k = root().getWidth() / 480f; press(240 * k, 60 * k, 40); }
     /** Half a second: what a hand takes between two things it means. */
     protected void moment() { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500)); pump(); }
     protected void press(float x, float y, long holdMs) {
@@ -337,16 +343,40 @@ public abstract class QaBase {
             RectF x = new RectF((RectF) texts.get(i)[1]), y = (RectF) texts.get(j)[1];
             if (x.intersect(y) && x.height() > 2 && x.width() > 2) out.add("WORDS COLLIDE " + texts.get(i)[0] + " / " + texts.get(j)[0] + " by " + Math.round(x.height()) + "px");
         }
+        // NO WORDS UNDER A BUTTON THAT ARE NOT ITS OWN (31 Dec 2026): a long line ran under the side keys and nothing said so.
+        if (scroll(c) == null) for (Object[] g : targets) {
+            View b = (View) g[2]; if (b.getBackground() == null) continue;
+            Rect r = (Rect) g[1]; float rad = Math.min(r.width(), r.height()) / 2f;
+            for (Object[] x : texts) {
+                if (g[0].equals(x[0])) continue;
+                RectF t = (RectF) x[1]; float nx = Math.max(t.left, Math.min(t.right, r.exactCenterX())), ny = Math.max(t.top, Math.min(t.bottom, r.exactCenterY()));
+                float mx = Math.max(r.left + rad, Math.min(r.right - rad, nx)); nx = Math.max(t.left, Math.min(t.right, mx));
+                if (Math.hypot(nx - mx, ny - r.exactCenterY()) < rad - 1) out.add("WORDS UNDER A BUTTON " + x[0] + " / " + g[0]);
+            }
+        }
+        // THE CURVED BUTTON BY ITS OWN SHAPE, never its box: no other control and no word reaches into the band.
+        boolean edge = false; for (Object[] g : targets) edge |= g[2] instanceof EdgeButton;
+        if (edge) {
+            float k = w / 480f;
+            for (Object[] x : texts) { RectF b = (RectF) x[1]; for (float px = b.left; px <= b.right; px += 4) if (inBand(px / k, b.bottom / k)) { out.add("WORDS UNDER THE BUTTON " + x[0]); break; } }
+            for (Object[] g : targets) if (!(g[2] instanceof EdgeButton)) {
+                Rect r = (Rect) g[1]; float rad = Math.min(r.width(), r.height()) / 2f;
+                for (int d = 0; d < 360; d += 5) for (float cx : new float[] { r.left + rad, r.right - rad })
+                    if (inBand((cx + rad * (float) Math.cos(Math.toRadians(d))) / k, (r.exactCenterY() + rad * (float) Math.sin(Math.toRadians(d))) / k)) { out.add("OVERLAP " + g[0] + " / the edge button"); d = 360; break; }
+            }
+        }
         texts.clear();
         for (int i = 0; i < targets.size(); i++) {
             Rect r = (Rect) targets.get(i)[1]; String t = (String) targets.get(i)[0];
             if (r.width() / dp < 47.5 || r.height() / dp < 47.5) out.add("SMALL " + t + " " + Math.round(r.width() / dp) + "x" + Math.round(r.height() / dp) + "dp");
-            for (int j = i + 1; j < targets.size(); j++) if (Rect.intersects(r, (Rect) targets.get(j)[1])) out.add("OVERLAP " + t + " / " + targets.get(j)[0]);
+            if (targets.get(i)[2] instanceof EdgeButton) continue;
+            for (int j = i + 1; j < targets.size(); j++) if (!(targets.get(j)[2] instanceof EdgeButton) && Rect.intersects(r, (Rect) targets.get(j)[1])) out.add("OVERLAP " + t + " / " + targets.get(j)[0]);
         }
         for (String s : out) if (!s.startsWith("SMALL ") && !s.startsWith("SHRUNK ")) problems.add(sizeName + suffix + " " + name + ": " + s);
         try (FileWriter f = new FileWriter(new File(OUT, "audit.txt"), true)) { f.write(sizeName + suffix + " " + name + " [" + scr() + "] " + words() + "\n"); for (String s : out) f.write("    " + s + "\n"); }
         catch (Exception e) { throw new RuntimeException(e); }
     }
+    private static boolean inBand(float x, float y) { double r = Math.hypot(x - 240, y - 240), a = Math.toDegrees(Math.atan2(Math.abs(x - 240), y - 240)); return r > EdgeButton.INNER && r < EdgeButton.OUTER && a < EdgeButton.HALF; }
     /** The room each control really answers to, asked of the app's own touch rule a pixel at a time. */
     private void reach(View c, List<String> out) {
         try {
@@ -355,7 +385,6 @@ public abstract class QaBase {
             if (g.getVisibility() != View.VISIBLE || g.getChildCount() == 0 || g.getChildAt(0) instanceof RoundSetupView) return;
             float dp = app.getResources().getDisplayMetrics().density;
             List<View> all = new ArrayList<>(); clickable(g, all);
-            boolean asked = words().contains("Too easy");
             for (View v : all) {
                 int[] at = new int[2]; v.getLocationInWindow(at);
                 int x = at[0] + v.getWidth() / 2, y = at[1] + v.getHeight() / 2, up = y, down = y, left = x, right = x;
@@ -365,10 +394,8 @@ public abstract class QaBase {
                 while (up > 0 && g.targetAt(x, up - 1) == v) up--; while (down < g.getHeight() - 1 && g.targetAt(x, down + 1) == v) down++;
                 while (left > 0 && g.targetAt(left - 1, y) == v) left--; while (right < g.getWidth() - 1 && g.targetAt(right + 1, y) == v) right++;
                 float h = (down - up + 1) / dp, wd = (right - left + 1) / dp;
-                // WHERE TWO CANNOT BOTH HAVE 48: the three answers with -15s and +15s, so Skip rest keeps its own; and, before
-                // or after a workout and never in the middle of one, the links beside the main button.
-                boolean link = t.endsWith("›") || t.equals("Discard");
-                float need = scr().equals("REST") && asked && !t.equals("Skip rest") && !t.equals("Finish workout") && !t.equals("REST") ? 29.5f : link ? 32f : 47.5f;
+                // 48 dp for every control in a workout. Before or after one, never in the middle, a link beside the main button may have less.
+                float need = t.endsWith("›") || t.equals("Discard") ? 32f : 47.5f;
                 if (h < need || wd < need) out.add("TOO SMALL TO HIT \"" + t + "\" " + Math.round(wd) + "x" + Math.round(h) + "dp");
             }
         } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
@@ -401,6 +428,9 @@ public abstract class QaBase {
             box = new RectF(cx - Math.min(lw, room) / 2, cy - h, cx + Math.min(lw, room) / 2, cy + h);
         }
         if (box != null && !t.trim().isEmpty() && !banner(v)) texts.add(new Object[] { "\"" + t + "\"", box });
+        if (v instanceof EdgeButton) {
+            if (((EdgeButton) v).drawnSize() < 22) out.add("TOO SMALL TO READ \"" + t + "\" " + Math.round(((EdgeButton) v).drawnSize()));
+        }
         if (v.getBackground() != null && v.isClickable() && !scrolls) {
             // a pill: the furthest point of its rounded ends from the middle of the glass
             float rad = Math.min(v.getHeight(), v.getWidth()) / 2f, cx1 = at[0] + rad, cx2 = at[0] + v.getWidth() - rad, cy = at[1] + v.getHeight() / 2f, far = 0;
@@ -413,7 +443,7 @@ public abstract class QaBase {
         }
         if (v.isClickable()) {
             Rect b = new Rect(at[0], at[1], at[0] + v.getWidth(), at[1] + v.getHeight());
-            targets.add(new Object[] { "\"" + t + "\"", b });
+            targets.add(new Object[] { "\"" + t + "\"", b, v });
             if (!scrolls && (b.bottom > w || b.right > w || b.left < 0)) out.add("CONTROL OFF SCREEN \"" + t + "\" " + b);
         }
         if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) walk(((ViewGroup) v).getChildAt(i), w, out, targets, scrolls);

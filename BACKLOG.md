@@ -2,7 +2,7 @@
 
 Newest first. One line each.
 
-- [ ] **THE CHAT DOES WHAT HE ASKS (31 DEC 2026, his report with nine screenshots), on `claude/chat-freedom`. NOT merged, NOT deployed.** `docs/plans/chat-freedom.md`.
+- [ ] **THE CHAT DOES WHAT HE ASKS (31 DEC 2026, his report with nine screenshots), on `claude/chat-freedom`. Merged 1 JAN 2027; the deploys are his.** `docs/plans/chat-freedom.md`.
   - **What was wrong**, reproduced live: the model invented a move tool, the retry reached the MEAL tool, a busy day was refused, and two checks replaced answers about days
     with a paragraph about weights. Push & Press reached today in 0 of 5 replays; once "Yes please" swapped a dinner.
   - **What changed**: a tool that cannot run goes back to the coach as a fact; style checks take out a sentence, never the answer; any session on any day, one planner for
@@ -22,6 +22,21 @@ Newest first. One line each.
   - **His approved words, 31 Dec 2026**: asked if the app checked their health, the coach says them exactly, only to someone who answered. Needs `onboarding-chat` too.
   - **Not done**: two asks in one message run only the first; the exam has not been run (11 cases added); it needs `chat-gemini`.
 
+- [ ] **THE WATCH APP REDRAWN, "BUILD A" (31 DEC 2026), merged to `main` 31 DEC 2026 on his "Merge watch app". Needs a watch rebuild; the phone is unchanged.** His words: "lets revamp the
+  watch app and make the ui better". Two looks were drawn beside today's on a canvas; he picked A. Design and what it keeps: `docs/plans/watch-edge-button.md`; pictures: `docs/design/watch/edge-button/`.
+  - **What changed**: black ground; one curved button at the foot of every screen; weight × reps side by side and logged from the screen they were changed on; the "next exercise" screen gone (the
+    rest before a new lift names it, "Start lift"); "How did that feel?" on its own; the heart rate without a zone while lifting; five zones round the edge in cardio.
+  - **Decided by the session, not him**: the heart rate while lifting is one colour; "Next", "All", "Skip" as round side keys; a run's distance to two decimals; small words in sentence case
+    (the phone timer's coloured face keeps its capitals, matching the phone); two quick taps on an answer never skip the rest that comes back in its place.
+  - **CSCS read**: nothing prescribed changes. What could cost training is a wrong number saved, so: the set saved is the one on the glass, and a set the phone saved while he was changing it is
+    said and never logged twice.
+  - **Found on the way**: long lines ran under the side keys on two cardio screens and nothing measured it. The screen check now fails on words under a button and on anything inside the curved band.
+  - **Checks**: `test:watch-real` 255 (5 new here, 1 rewritten, 3 new drawings; the ten random workouts now log from the change screen too), `test:watch-app`, `test:watch-flow`, `verify:watch-joined`, `verify:watch-sets`,
+    `verify:watch-own`. 11 mutations, 11 caught (one needed a rewrite: it did not compile, which is no catch). NOT on a real watch: how the curve feels under a thumb, the bezel's speed and battery are his to say.
+  - **Full sweep at f5afda9**: 958 checks. Three need a live database (`test:meal-quality`, `test:schema-parity`, `verify:rls`); `test:coach-exam-fresh` is stale from earlier coach work, not this. `test:watch-real`
+    (1 of 255), `verify:chat-log-words` and `test:quality` (timed out) failed with four lanes sharing the machine and passed alone.
+  - **The automatic deploys are not switched on**: the nightly Android build stops for want of four GitHub secrets (`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `PROD_SUPABASE_ANON_KEY`),
+    and all 25 backend runs since 11 Dec failed (the last one, 28 Dec, for want of `SUPABASE_ACCESS_TOKEN`).
 - [ ] **SOMEBODY IN CHARGE OF WEEKLY VOLUME (27 DEC 2026, wave 2), on `claude/plans-weekly-volume`. NOT merged to `main`; it holds `claude/silent-weight-fix`.** Nothing added up a muscle's week. Design:
   `docs/plans/weekly-volume-owner.md`. Decisions the lead's (CSCS); no migration; `PLAN_ENGINE_VERSION` 10, an ordinary offer.
   - **What it does**: one count (first muscle one, others half), one band (floor 4, or 8 for muscle with four long days; ceiling 20, novice 16, beginner 14,

@@ -101,9 +101,9 @@ final class IntervalFlow {
 
     /** The kicker over the clock: "WORK", "REST", "DONE", or for a steady session its effort or "GO". */
     static String kicker(Phase p, String effort) {
-        if (p.done) return "DONE";
-        if (p.rounds <= 0) return effort == null || effort.isEmpty() ? "GO" : effort.toUpperCase(java.util.Locale.UK);
-        return p.work ? "WORK" : "REST";
+        if (p.done) return "Done";
+        if (p.rounds <= 0) return effort == null || effort.isEmpty() ? "Go" : effort.substring(0, 1).toUpperCase(java.util.Locale.UK) + effort.substring(1);
+        return p.work ? "Work" : "Rest";
     }
 
     /** The line under the clock: "Round 2 of 4", "Next: round 3 of 4", "20 min session", "Session done". */

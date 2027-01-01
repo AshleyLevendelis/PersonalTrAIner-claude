@@ -42,7 +42,7 @@ public class QaReviewTest extends QaBase {
         if (resting) with(o, "rest", o("endsAt", now() + Math.max(0, WorkoutService.LIVE.restEndsAt - SystemClock.elapsedRealtime()), "totalMs", 150_000, "name", "Barbell Back Squat"));
         return o;
     }
-    private void begin() throws Exception { sendToday(phone(0, false)); launch(); tap("Start workout"); tap("Start"); }
+    private void begin() throws Exception { sendToday(phone(0, false)); launch(); tap("Start workout"); }
     private JSONObject upper() { return today("Upper Push", arr(ex("bench", "Barbell Bench Press", 4, "8", "60 kg", 60.0, 2.5, 120, 0))); }
     private static void utc() { TimeZone.setDefault(TimeZone.getTimeZone("UTC")); }
     private static void dayOn() { TimeZone.setDefault(new SimpleTimeZone(TimeZone.getDefault().getRawOffset() + 1440 * 60_000, "QA3")); }
@@ -51,75 +51,75 @@ public class QaReviewTest extends QaBase {
 
     // ---------------------------------------------------------------- A. a note from the phone leaves his own moves alone
     @Test public void aNoteMidEditKeepsTheWeight() throws Exception {
-        begin(); tap("Log set"); sendToday(phone(1, true)); tap("Skip rest"); tap("Weight 102.5 kilograms. Tap to change"); step("Increase"); step("Increase"); sendToday(phone(1, false));
-        assertEquals("EDIT", scr()); tap("Done"); assertTrue(words(), words().contains("107.5")); tap("Log set"); JSONObject s = got("set").get(1);
+        begin(); tap("Log set"); sendToday(phone(1, true)); skip(); tap("Weight 102.5 kg. Tap to change"); step("Increase"); step("Increase"); sendToday(phone(1, false));
+        assertEquals("EDIT", scr()); back(); assertTrue(words(), words().contains("107.5")); tap("Log set"); JSONObject s = got("set").get(1);
         assertEquals(107.5, s.getDouble("kg"), 0.01); assertEquals(107.5, s.getJSONObject("saw").getDouble("kg"), 0.01); assertEquals(2, s.getInt("setNumber"));
     }
-    @Test public void aNoteKeepsTheReps() throws Exception { begin(); tap("8 reps. Tap to change"); step("Decrease"); step("Decrease"); tap("Done"); sendToday(phone(0, false)); assertTrue(words(), words().contains("× 6 reps")); }
+    @Test public void aNoteKeepsTheReps() throws Exception { begin(); tap("8 reps. Tap to change"); step("Decrease"); step("Decrease"); back(); sendToday(phone(0, false)); assertTrue(words(), words().contains("| 6 |")); }
     @Test public void aNoteKeepsTheLiftHePicked() throws Exception {
-        begin(); tap("Log set"); sendToday(phone(1, true)); tap("REST"); row("Seated Cable Row"); tap("Start"); sendToday(phone(1, false)); assertTrue(words(), words().contains("Seated Cable Row"));
+        begin(); tap("Log set"); sendToday(phone(1, true)); openList(); row("Seated Cable Row"); sendToday(phone(1, false)); assertTrue(words(), words().contains("Seated Cable Row"));
         tap("Log set"); assertEquals("row", got("set").get(1).getString("exerciseId"));
     }
-    @Test public void aNoteKeepsHimOnTheNextExercise() throws Exception { begin(); tap("Log set"); sendToday(phone(1, true)); tap("REST"); row("Next exercise"); sendToday(phone(1, false)); assertTrue(words(), words().contains("Row")); }
+    @Test public void aNoteKeepsHimOnTheNextExercise() throws Exception { begin(); tap("Log set"); sendToday(phone(1, true)); openList(); row("Next exercise"); sendToday(phone(1, false)); assertTrue(words(), words().contains("Row")); }
     @Test public void aNoteKeepsSkippedWarmUpsSkipped() throws Exception {
         JSONObject p = phone(0, false); p.getJSONArray("exercises").getJSONObject(0).put("warmups", arr(o("n", 1, "reps", 8, "kg", 40), o("n", 2, "reps", 5, "kg", 60))).put("warmupRest", 90);
-        sendToday(p); launch(); tap("Start workout"); tap("Start"); tap("Skip warm-ups"); sendToday(with(p, "started", now())); assertTrue(words(), words().contains("SET 1 OF 3"));
+        sendToday(p); launch(); tap("Start workout"); tap("Skip warm-ups"); sendToday(with(p, "started", now())); assertTrue(words(), words().contains("Set 1 of 3"));
     }
     @Test public void thePhoneChangingTheLiftWins() throws Exception {
-        begin(); tap("Weight 102.5 kilograms. Tap to change"); step("Increase"); tap("Done"); assertTrue(words(), words().contains("105 kg"));
-        JSONObject lighter = phone(0, false); lighter.getJSONArray("exercises").getJSONObject(0).put("kg", 90).put("load", "90 kg"); lighter.getJSONObject("now").put("kg", 90); sendToday(lighter); assertTrue("the phone made it lighter: " + words(), words().contains("90 kg"));
-        tap("Weight 90 kilograms. Tap to change"); step("Increase"); tap("Done"); JSONObject one = phone(1, false); one.getJSONArray("exercises").getJSONObject(0).put("kg", 90).put("load", "90 kg"); one.getJSONObject("now").put("kg", 90); sendToday(one);
-        assertTrue("a set of it logged on the phone: " + words(), words().contains("SET 2 OF 3") && words().contains("90 kg"));
+        begin(); tap("Weight 102.5 kg. Tap to change"); step("Increase"); back(); assertTrue(words(), words().contains("| 105 |"));
+        JSONObject lighter = phone(0, false); lighter.getJSONArray("exercises").getJSONObject(0).put("kg", 90).put("load", "90 kg"); lighter.getJSONObject("now").put("kg", 90); sendToday(lighter); assertTrue("the phone made it lighter: " + words(), words().contains("| 90 |"));
+        tap("Weight 90 kg. Tap to change"); step("Increase"); back(); JSONObject one = phone(1, false); one.getJSONArray("exercises").getJSONObject(0).put("kg", 90).put("load", "90 kg"); one.getJSONObject("now").put("kg", 90); sendToday(one);
+        assertTrue("a set of it logged on the phone: " + words(), words().contains("Set 2 of 3") && words().contains("| 90 |"));
     }
     @Test public void hisOwnSetArrivingIsNotThePhoneChangingTheLift() throws Exception {
-        begin(); phoneInReach = false; tap("Log set"); settle(); tap("Skip rest"); tap("Weight 102.5 kilograms. Tap to change"); step("Increase"); phoneInReach = true; PhoneLink.flush(app); settle();
-        JSONObject p = phone(1, false); p.getJSONObject("now").put("kg", 100); sendToday(p); assertEquals("EDIT", scr()); tap("Done"); assertTrue(words(), words().contains("105 kg") && words().contains("SET 2 OF 3"));
+        begin(); phoneInReach = false; tap("Log set"); settle(); skip(); tap("Weight 102.5 kg. Tap to change"); step("Increase"); phoneInReach = true; PhoneLink.flush(app); settle();
+        JSONObject p = phone(1, false); p.getJSONObject("now").put("kg", 100); sendToday(p); assertEquals("EDIT", scr()); back(); assertTrue(words(), words().contains("| 105 |") && words().contains("Set 2 of 3"));
     }
     @Test public void anotherSessionStartsAfresh() throws Exception { begin(); tap("Barbell Back Squat"); row("Seated Cable Row"); JSONObject other = phone(0, false); sendToday(with(other, "title", "Full Body")); assertTrue(words(), words().contains("Squat")); }
-    @Test public void tomorrowsNoteKeepsHisWeight() throws Exception { clockAt(23, 58); begin(); tap("Weight 102.5 kilograms. Tap to change"); step("Increase"); minutesOn(5); sendToday(phone(0, false)); tap("Done"); assertTrue(words(), words().contains("105 kg")); }
+    @Test public void tomorrowsNoteKeepsHisWeight() throws Exception { clockAt(23, 58); begin(); tap("Weight 102.5 kg. Tap to change"); step("Increase"); minutesOn(5); sendToday(phone(0, false)); back(); assertTrue(words(), words().contains("| 105 |")); }
     @Test public void aNoteUnderHisFingerLogsNothingUnseen() throws Exception {
         begin(); moment(); layout(); View v = find("Log set"); int[] p = new int[2]; v.getLocationInWindow(p); JSONObject n = phone(0, false); n.getJSONArray("exercises").getJSONObject(0).put("kg", 60).put("load", "60 kg"); n.getJSONObject("now").put("kg", 60); sendToday(n);
         press(p[0] + v.getWidth() / 2f, p[1] + v.getHeight() / 2f, 40); assertEquals("LOG", scr()); assertEquals(0, got("set").size()); tap("Log set"); assertEquals(60, got("set").get(0).getJSONObject("saw").getDouble("kg"), 0.01);
     }
 
     // ---------------------------------------------------------------- B. the watch's count is the phone's, plus the sets on their way
-    @Test public void aSetDeletedOnThePhoneIsGoneHere() throws Exception { begin(); tap("Log set"); sendToday(phone(1, true)); tap("Skip rest"); sendToday(phone(0, false)); assertTrue(words(), words().contains("SET 1 OF 3")); tap("Log set"); assertEquals(1, got("set").get(1).getInt("setNumber")); }
+    @Test public void aSetDeletedOnThePhoneIsGoneHere() throws Exception { begin(); tap("Log set"); sendToday(phone(1, true)); skip(); sendToday(phone(0, false)); assertTrue(words(), words().contains("Set 1 of 3")); tap("Log set"); assertEquals(1, got("set").get(1).getInt("setNumber")); }
     @Test public void aSetDeletedWhileAnotherIsOnItsWay() throws Exception {
-        begin(); tap("Log set"); tap("Skip rest"); JSONObject one = phone(0, false); phoneInReach = false; tap("Log set"); tap("Skip rest"); assertTrue(words(), words().contains("SET 3 OF 3"));
-        sendToday(one); assertTrue("the first deleted there, the second still coming: " + words(), words().contains("SET 2 OF 3"));
+        begin(); tap("Log set"); skip(); JSONObject one = phone(0, false); phoneInReach = false; tap("Log set"); skip(); assertTrue(words(), words().contains("Set 3 of 3"));
+        sendToday(one); assertTrue("the first deleted there, the second still coming: " + words(), words().contains("Set 2 of 3"));
     }
     @Test public void thePhonesOwnThirdSetIsNotTheWatchs() throws Exception {
-        begin(); phoneInReach = false; tap("Log set"); tap("Skip rest"); sendToday(phone(1, false)); assertTrue("one there, one waiting: " + words(), words().contains("SET 3 OF 3")); assertNotEquals("", PhoneLink.pendingLine(app, TodayStore.today()));
+        begin(); phoneInReach = false; tap("Log set"); skip(); sendToday(phone(1, false)); assertTrue("one there, one waiting: " + words(), words().contains("Set 3 of 3")); assertNotEquals("", PhoneLink.pendingLine(app, TodayStore.today()));
     }
     @Test public void anOlderPhonesCountStillAnswers() throws Exception {
-        begin(); tap("Log set"); tap("Skip rest"); JSONObject p = phone(1, false); p.remove("acks"); p.remove("acked"); sendToday(p); assertEquals("", PhoneLink.pendingLine(app, TodayStore.today())); assertTrue(words(), words().contains("SET 2 OF 3"));
-        p.getJSONArray("exercises").getJSONObject(0).put("done", 0); sendToday(p); assertTrue(words(), words().contains("SET 1 OF 3"));
+        begin(); tap("Log set"); skip(); JSONObject p = phone(1, false); p.remove("acks"); p.remove("acked"); sendToday(p); assertEquals("", PhoneLink.pendingLine(app, TodayStore.today())); assertTrue(words(), words().contains("Set 2 of 3"));
+        p.getJSONArray("exercises").getJSONObject(0).put("done", 0); sendToday(p); assertTrue(words(), words().contains("Set 1 of 3"));
     }
     @Test public void undoneThenLoggedAgainWithThePhoneAway() throws Exception { // 7
-        begin(); tap("Weight 102.5 kilograms. Tap to change"); step("Increase"); tap("Done"); tap("Log set"); tap("Skip rest"); sendToday(phone(1, false)); phoneInReach = false;
-        double shown = 102.5; assertTrue(words(), words().contains("102.5 kg")); tap("Log set"); tap("REST"); row("Undo set 2"); assertTrue(words(), words().contains("SET 2 OF 3")); assertTrue(words(), words().contains("102.5 kg")); tap("Log set"); tap("Skip rest"); assertTrue(words(), words().contains("SET 3 OF 3"));
+        begin(); tap("Weight 102.5 kg. Tap to change"); step("Increase"); back(); tap("Log set"); skip(); sendToday(phone(1, false)); phoneInReach = false;
+        double shown = 102.5; assertTrue(words(), words().contains("| 102.5 |")); tap("Log set"); openList(); row("Undo set 2"); assertTrue(words(), words().contains("Set 2 of 3")); assertTrue(words(), words().contains("| 102.5 |")); tap("Log set"); skip(); assertTrue(words(), words().contains("Set 3 of 3"));
         assertEquals("one waiting, not the one taken back", 1, waitingSets()); phoneInReach = true; PhoneLink.flush(app); List<JSONObject> s = got("set"); assertEquals(3, s.size()); assertEquals(s.get(1).getString("id"), got("set-undo").get(0).getString("undoes")); assertEquals(shown, s.get(2).getJSONObject("saw").getDouble("kg"), 0.01);
-        sendToday(phone(2, false)); assertTrue(words(), words().contains("SET 3 OF 3")); assertEquals("", PhoneLink.pendingLine(app, TodayStore.today()));
+        sendToday(phone(2, false)); assertTrue(words(), words().contains("Set 3 of 3")); assertEquals("", PhoneLink.pendingLine(app, TodayStore.today()));
     }
     private int waitingSets() { String l = PhoneLink.pendingLine(app, TodayStore.today()).replaceAll("\\D+(\\d+).*", "$1").replaceAll("^(\\d+).*", "$1"); return l.isEmpty() ? 0 : Integer.parseInt(l); }
     @Test public void setsLoggedPastMidnightStayCounted() throws Exception {
-        clockAt(23, 58); begin(); tap("Log set"); JSONObject before = phone(1, true); sendToday(before); minutesOn(5); JSONObject t = upper(); sendToday(t); tap("Skip rest"); tap("Log set"); tap("Skip rest"); assertTrue(words(), words().contains("SET 3 OF 3"));
-        List<String> ids = new ArrayList<>(); for (JSONObject j : got("set")) ids.add(j.getString("id")); sendToday(with(t, "acks", 1, "acked", new JSONArray(ids))); assertTrue("saved to its own day there, and still counted here: " + words(), words().contains("SET 3 OF 3"));
+        clockAt(23, 58); begin(); tap("Log set"); JSONObject before = phone(1, true); sendToday(before); minutesOn(5); JSONObject t = upper(); sendToday(t); skip(); tap("Log set"); skip(); assertTrue(words(), words().contains("Set 3 of 3"));
+        List<String> ids = new ArrayList<>(); for (JSONObject j : got("set")) ids.add(j.getString("id")); sendToday(with(t, "acks", 1, "acked", new JSONArray(ids))); assertTrue("saved to its own day there, and still counted here: " + words(), words().contains("Set 3 of 3"));
     }
 
     // ---------------------------------------------------------------- C. "on your phone" is said once it is
     @Test public void onYourPhoneOnlyOnceItIs() throws Exception {
-        begin(); tap("Log set"); tap("REST"); row("End workout"); tap("Save"); FakeHealth.ended(); settle(); pass(4_000); assertTrue(words(), words().contains("Saved on watch") && words().contains("1 set") && !words().contains("Your sets are on your phone")); shot("review-saved-on-watch");
+        begin(); tap("Log set"); openList(); row("End workout"); tap("Save"); FakeHealth.ended(); settle(); pass(4_000); assertTrue(words(), words().contains("Saved on watch") && words().contains("1 set") && !words().contains("Your sets are on your phone")); shot("review-saved-on-watch");
         sendToday(phone(1, false)); pass(2_000); assertTrue(words(), words().contains("Your sets are on your phone"));
     }
     @Test public void aRunIsOnThePhoneOnceItIsLogged() throws Exception {
-        run(); pass(60_000); endRun(); FakeHealth.ended(); pass(1_000); note("/pt/account", signedIn(TAG, OWNER, "").toString()); tap("Save"); if (scr().equals("EFFORT")) tap("Easy"); settle(); pass(4_000); assertTrue(words(), words().contains("Saved on watch") && words().contains("Open the app on your phone")); shot("review-run-on-watch");
+        run(); pass(60_000); endRun(); FakeHealth.ended(); pass(1_000); note("/pt/account", signedIn(TAG, OWNER, "").toString()); tap("Save"); if (scr().equals("EFFORT")) tap("Easy"); settle(); pass(4_000); assertTrue(words(), words().contains("Saved on watch") && words().replace(" | ", " ").contains("Open the app on your phone")); shot("review-run-on-watch");
         pass(1_000); note("/pt/account", signedIn(TAG, OWNER, got("cardio-end").get(0).getString("id")).toString()); pass(2_000); assertTrue(words(), words().contains("It's logged on your phone"));
     }
     private JSONObject signedIn(String tag, String owner, String logged) { return o("signedIn", true, "account", tag, "owner", owner, "acks", 1, "logged", arr(logged), "at", now()); }
 
     // ---------------------------------------------------------------- D. a workout left open
-    private void left(boolean otherApp) throws Exception { utc(); begin(); tap("Log set"); tap("Skip rest"); FakeHealth.active(120); pump(); if (otherApp) { FakeHealth.recording = false; FakeHealth.otherApp = true; FakeHealth.ended(); pump(); ac.pause().stop(); } }
+    private void left(boolean otherApp) throws Exception { utc(); begin(); tap("Log set"); skip(); FakeHealth.active(120); pump(); if (otherApp) { FakeHealth.recording = false; FakeHealth.otherApp = true; FakeHealth.ended(); pump(); ac.pause().stop(); } }
     private void nextDay() { SystemClock.setCurrentTimeMillis(now() + 24 * 3600_000L); dayOn(); }
     @Test public void aLiftAnotherAppCutOffLetsTheNextDayThrough() throws Exception {
         left(true); String day = TodayStore.today(); long acted = now(); nextDay(); sendToday(upper()); assertEquals("Upper Push", new TodayTile().words(app)[1]);
@@ -138,23 +138,23 @@ public class QaReviewTest extends QaBase {
     }
 
     // ---------------------------------------------------------------- 3. ended from the phone while the home shows it
-    @Test public void finishedOnThePhoneWhileOnHome() throws Exception { begin(); tap("Log set"); tap("Skip rest"); back(); assertTrue(words(), words().contains("IN PROGRESS")); sendToday(with(phone(1, false), "finished", true)); FakeHealth.ended(); pump(); assertFalse(words(), words().contains("IN PROGRESS")); assertTrue(words(), words().contains("Session done") && words().contains("Continue")); shot("review-finished-on-phone"); assertNull(workout); }
-    @Test public void finishedOnThePhoneMidSet() throws Exception { begin(); tap("Log set"); tap("Skip rest"); sendToday(with(phone(1, false), "finished", true)); FakeHealth.ended(); pump(); assertEquals("HOME", scr()); assertEquals(0, got("lift-end").size()); }
+    @Test public void finishedOnThePhoneWhileOnHome() throws Exception { begin(); tap("Log set"); skip(); back(); assertTrue(words(), words().contains("In progress")); sendToday(with(phone(1, false), "finished", true)); FakeHealth.ended(); pump(); assertFalse(words(), words().contains("In progress")); assertTrue(words(), words().contains("Session done") && words().contains("Continue")); shot("review-finished-on-phone"); assertNull(workout); }
+    @Test public void finishedOnThePhoneMidSet() throws Exception { begin(); tap("Log set"); skip(); sendToday(with(phone(1, false), "finished", true)); FakeHealth.ended(); pump(); assertEquals("HOME", scr()); assertEquals(0, got("lift-end").size()); }
     @Test public void signedOutWhileOnHome() throws Exception { begin(); back(); back(); note("/pt/account", "{\"signedOut\":true,\"at\":" + now() + "}"); FakeHealth.ended(); pump(); assertEquals("CARDIO_START", scr()); assertFalse(words(), words().contains("Continue")); }
 
     // ---------------------------------------------------------------- a finished session whose Save is never tapped
-    private void toSummary() throws Exception { begin(); tap("Log set"); tap("REST"); row("End workout"); assertEquals("SUMMARY", scr()); }
+    private void toSummary() throws Exception { begin(); tap("Log set"); openList(); row("End workout"); assertEquals("SUMMARY", scr()); }
     @Test public void saveNeverTapped() throws Exception {
         toSummary(); long ended = WorkoutService.LIVE.endedAt; pass(170_000); assertEquals(0, got("lift-end").size()); assertTrue(WorkoutService.LIVE.running); pass(15_000); FakeHealth.ended(); pump(); assertEquals(1, got("lift-end").size()); assertEquals(ended, got("lift-end").get(0).getLong("endedAt"));
         assertFalse("the sensor is let go", FakeHealth.recording); assertNull(workout); tap("Save"); assertTrue(words(), words().contains("Saved")); assertEquals("told once", 1, got("lift-end").size());
     }
     @Test public void saveNeverTappedWithTheWatchAsleep() throws Exception { toSummary(); ac.pause().stop(); ((android.os.Handler) field(workout, "main")).removeCallbacksAndMessages(null); SystemClock.setCurrentTimeMillis(now() + 200_000); FakeHealth.active(80); FakeHealth.ended(); pump(); assertEquals(1, got("lift-end").size()); assertFalse(FakeHealth.recording); }
-    @Test public void backToLiftingFromTheSummaryIsNotEnded() throws Exception { toSummary(); tap("WORKOUT DONE"); row("Seated Cable Row"); tap("Start"); pass(5 * 60_000); assertEquals("LOG", scr()); assertTrue(WorkoutService.LIVE.running); assertEquals(0, got("lift-end").size()); }
+    @Test public void backToLiftingFromTheSummaryIsNotEnded() throws Exception { toSummary(); tap("Workout done"); row("Seated Cable Row"); pass(5 * 60_000); assertEquals("LOG", scr()); assertTrue(WorkoutService.LIVE.running); assertEquals(0, got("lift-end").size()); }
 
     // ---------------------------------------------------------------- the third round: one more set after the automatic end
     /** Save left untapped until the session ends by itself, then back to the squat from its summary. */
     private void oneMore(int seconds) throws Exception {
-        pass(seconds * 1000L); FakeHealth.ended(); pump(); assertEquals("SUMMARY", scr()); assertFalse(WorkoutService.LIVE.running); tap("WORKOUT DONE"); row("Barbell Back Squat"); assertEquals("LOG", scr()); tap("Log set");
+        pass(seconds * 1000L); FakeHealth.ended(); pump(); assertEquals("SUMMARY", scr()); assertFalse(WorkoutService.LIVE.running); tap("Workout done"); row("Barbell Back Squat"); assertEquals("LOG", scr()); tap("Log set");
     }
     /** Off the "Saved" screen, whichever word its button has while the last message is still on its way (a busy machine is slow to send it). */
     private void saidSaved() throws Exception { settle(); pump(); if (find("Done") != null) tap("Done"); else tap("Back"); }
@@ -167,25 +167,25 @@ public class QaReviewTest extends QaBase {
     }
     @Test public void oneMoreSetPastMidnightIsItsOwnDays() throws Exception {
         clockAt(23, 57); String day = TodayStore.today(); toSummary(); minutesOn(10); assertNotEquals(day, TodayStore.today()); sendToday(upper()); oneMore(200);
-        assertEquals(day, last("set").getString("date")); assertEquals("sq", last("set").getString("exerciseId")); assertEquals(day, WorkoutService.LIVE.day); assertTrue(words(), words().contains("REST") && words().contains("Squat"));
-        tap("REST"); row("End workout"); tap("Save"); assertEquals(day, last("lift-end").getString("date")); assertNull("saved: today is today", TodayStore.sessionDay); saidSaved(); assertTrue(words(), words().contains("Upper"));
+        assertEquals(day, last("set").getString("date")); assertEquals("sq", last("set").getString("exerciseId")); assertEquals(day, WorkoutService.LIVE.day); assertTrue(words(), scr().equals("REST") && words().contains("Next, set"));
+        openList(); row("End workout"); tap("Save"); assertEquals(day, last("lift-end").getString("date")); assertNull("saved: today is today", TodayStore.sessionDay); saidSaved(); assertTrue(words(), words().contains("Upper"));
     }
     @Test public void oneMoreSetAfterAnHourAndAHalf() throws Exception {
-        begin(); tap("Log set"); tap("Skip rest"); idleHere(); FakeHealth.ended(); pump(); assertEquals("SUMMARY", scr()); tap("WORKOUT DONE"); row("Barbell Back Squat"); tap("Log set"); assertTrue(WorkoutService.LIVE.running); assertEquals("REST", scr()); assertEquals("nothing was said to the phone, so there is nothing to take back", 0, got("lift-end").size()); assertEquals(1, got("lift-start").size());
+        begin(); tap("Log set"); skip(); idleHere(); FakeHealth.ended(); pump(); assertEquals("SUMMARY", scr()); tap("Workout done"); row("Barbell Back Squat"); tap("Log set"); assertTrue(WorkoutService.LIVE.running); assertEquals("REST", scr()); assertEquals("nothing was said to the phone, so there is nothing to take back", 0, got("lift-end").size()); assertEquals(1, got("lift-start").size());
         FakeHealth.active(90); pump(); assertEquals("REST", scr());
     }
     @Test public void theSummaryAsleepAndWokenGoesOnToo() throws Exception {
         toSummary(); ac.pause().stop(); SystemClock.setCurrentTimeMillis(now() + 400_000); FakeHealth.active(80); FakeHealth.ended(); pump(); assertFalse(WorkoutService.LIVE.running); ac.restart().start().resume(); pump(); assertEquals("SUMMARY", scr());
-        tap("WORKOUT DONE"); row("Seated Cable Row"); tap("Start"); ac.pause().stop().restart().start().resume(); pump(); assertEquals("LOG", scr()); tap("Log set"); assertTrue(WorkoutService.LIVE.running); assertEquals("row", last("set").getString("exerciseId"));
+        tap("Workout done"); row("Seated Cable Row"); ac.pause().stop().restart().start().resume(); pump(); assertEquals("LOG", scr()); tap("Log set"); assertTrue(WorkoutService.LIVE.running); assertEquals("row", last("set").getString("exerciseId"));
     }
     @Test public void theEndBeforeDoesNotEndItAgain() throws Exception {
         toSummary(); oneMore(200); sendToday(with(phone(2, false), "finished", true)); assertTrue("the phone's answer to the first End", WorkoutService.LIVE.running); sendToday(phone(2, false)); assertTrue(WorkoutService.LIVE.running);
         sendToday(with(phone(2, false), "finished", true)); assertFalse("finished on the phone since", WorkoutService.LIVE.running);
     }
-    @Test public void itsLastReadingsLeaveHimWhereHeIs() throws Exception { toSummary(); pass(183_000); assertFalse(WorkoutService.LIVE.running); tap("WORKOUT DONE"); row("Barbell Back Squat"); assertEquals("LOG", scr()); FakeHealth.ended(); pump(); assertEquals("LOG", scr()); }
-    @Test public void notTakenBackToTheSummaryHeLeft() throws Exception { begin(); tap("Log set"); tap("Skip rest"); for (int i = 0; i < 95 && WorkoutService.LIVE.running; i++) { pass(60_000); FakeHealth.update(90, -1, -1, 200, ExerciseState.ACTIVE); pump(); } assertEquals("SUMMARY", scr()); tap("WORKOUT DONE"); row("Barbell Back Squat"); FakeHealth.ended(); pump(); assertEquals("LOG", scr()); ac.pause().stop().restart().start().resume(); pump(); assertEquals("LOG", scr()); }
+    @Test public void itsLastReadingsLeaveHimWhereHeIs() throws Exception { toSummary(); pass(183_000); assertFalse(WorkoutService.LIVE.running); tap("Workout done"); row("Barbell Back Squat"); assertEquals("LOG", scr()); FakeHealth.ended(); pump(); assertEquals("LOG", scr()); }
+    @Test public void notTakenBackToTheSummaryHeLeft() throws Exception { begin(); tap("Log set"); skip(); for (int i = 0; i < 95 && WorkoutService.LIVE.running; i++) { pass(60_000); FakeHealth.update(90, -1, -1, 200, ExerciseState.ACTIVE); pump(); } assertEquals("SUMMARY", scr()); tap("Workout done"); row("Barbell Back Squat"); FakeHealth.ended(); pump(); assertEquals("LOG", scr()); ac.pause().stop().restart().start().resume(); pump(); assertEquals("LOG", scr()); }
     @Test public void theTimeBetweenIsNoEffort() throws Exception {
-        begin(); tap("Log set"); for (int i = 0; i < 10; i++) { pass(1000); FakeHealth.active(150); } pump(); tap("REST"); row("End workout"); oneMore(200); for (int i = 0; i < 10; i++) { pass(1000); FakeHealth.active(150); } pump();
+        begin(); tap("Log set"); for (int i = 0; i < 10; i++) { pass(1000); FakeHealth.active(150); } pump(); openList(); row("End workout"); oneMore(200); for (int i = 0; i < 10; i++) { pass(1000); FakeHealth.active(150); } pump();
         long all = 0; for (int z = 1; z <= 5; z++) all += WorkoutService.LIVE.zones.msIn(z, now()); assertTrue("some: " + all, all > 10_000); assertTrue("never the wait between: " + all, all < 60_000);
     }
     @Test public void savedAfterItEndedItselfIsOver() throws Exception { clockAt(23, 57); toSummary(); minutesOn(10); sendToday(upper()); pass(200_000); FakeHealth.ended(); pump(); assertNotNull(TodayStore.sessionDay); tap("Save"); assertNull(TodayStore.sessionDay); saidSaved(); assertTrue(words(), words().contains("Upper")); }
@@ -193,11 +193,11 @@ public class QaReviewTest extends QaBase {
     @Test public void oneMoreSetAfterAKill() throws Exception {
         clockAt(23, 57); String day = TodayStore.today(); toSummary(); long began = WorkoutService.LIVE.startedAt; minutesOn(10); sendToday(upper()); pass(200_000); FakeHealth.ended(); pump(); assertEquals(1, got("lift-end").size());
         killed(); launch(); assertEquals("still on that day", day, TodayStore.day()); assertFalse(words(), words().contains("Upper"));
-        tap("Continue"); if (find("Start") != null) tap("Start"); assertEquals("LOG", scr()); if (!WorkoutService.LIVE.running) pump(); tap("Log set"); assertTrue(WorkoutService.LIVE.running); assertEquals("the same session", began, WorkoutService.LIVE.startedAt); assertEquals(day, last("set").getString("date"));
+        tap("Continue"); if (find("Start") != null) assertEquals("LOG", scr()); if (!WorkoutService.LIVE.running) pump(); tap("Log set"); assertTrue(WorkoutService.LIVE.running); assertEquals("the same session", began, WorkoutService.LIVE.startedAt); assertEquals(day, last("set").getString("date"));
         assertEquals("the phone hears that its End no longer stands", began, last("lift-start").getLong("startedAt")); assertTrue(last("lift-start").has("resumedAt")); assertEquals(2, got("lift-start").size());
     }
     @Test public void toldAfterMidnightItIsStillHisAfterAKill() throws Exception {
-        clockAt(23, 0); String day = TodayStore.today(); begin(); tap("Log set"); tap("Skip rest"); idleHere(); FakeHealth.ended(); pump(); minutesOn(60); assertNotEquals(day, TodayStore.today()); assertEquals("ended by itself, nothing told yet", 0, got("lift-end").size());
+        clockAt(23, 0); String day = TodayStore.today(); begin(); tap("Log set"); skip(); idleHere(); FakeHealth.ended(); pump(); minutesOn(60); assertNotEquals(day, TodayStore.today()); assertEquals("ended by itself, nothing told yet", 0, got("lift-end").size());
         ac.pause().stop().restart().start().resume(); pump(); assertEquals("told on the day after", 1, got("lift-end").size()); killed(); launch(); assertEquals(day, TodayStore.day()); assertTrue(WorkoutService.LIVE.byItself);
     }
     @Test public void afterItsThreeHoursAKilledOneIsOver() throws Exception { toSummary(); pass(200_000); FakeHealth.ended(); pump(); killed(); SystemClock.setCurrentTimeMillis(now() + 4 * 3600_000L); launch(); assertFalse(WorkoutService.LIVE.byItself); assertNull(TodayStore.sessionDay); }
@@ -208,20 +208,20 @@ public class QaReviewTest extends QaBase {
     }
     @Test public void backHomeAndOnWithIt() throws Exception { toSummary(); long began = WorkoutService.LIVE.startedAt; pass(200_000); FakeHealth.ended(); pump(); back(); if (!scr().equals("HOME")) back(); assertEquals("HOME", scr()); tap("Continue"); assertTrue(WorkoutService.LIVE.running); assertEquals(began, WorkoutService.LIVE.startedAt); }
     @Test public void theBeltHeSawGoesWithTheSet() throws Exception {
-        JSONObject t = today("Pull", arr(with(ex("pu", "Pull-Ups", 3, "6-8", "BW + 10 kg", null, 2.5, 120, 0), "added", 10), ex("di", "Dips", 3, "8", "BW", null, 2.5, 90, 0))); sendToday(t); launch(); tap("Start workout"); tap("Start"); tap("Log set");
-        assertEquals(10, last("set").getJSONObject("saw").getDouble("added"), 0.01); assertFalse(last("set").has("kg")); tap("REST"); row("Dips"); tap("Start"); tap("Log set"); assertFalse("an older phone says nothing of a belt", last("set").getJSONObject("saw").has("added"));
+        JSONObject t = today("Pull", arr(with(ex("pu", "Pull-Ups", 3, "6-8", "BW + 10 kg", null, 2.5, 120, 0), "added", 10), ex("di", "Dips", 3, "8", "BW", null, 2.5, 90, 0))); sendToday(t); launch(); tap("Start workout"); tap("Log set");
+        assertEquals(10, last("set").getJSONObject("saw").getDouble("added"), 0.01); assertFalse(last("set").has("kg")); openList(); row("Dips"); tap("Log set"); assertFalse("an older phone says nothing of a belt", last("set").getJSONObject("saw").has("added"));
     }
 
     // ---------------------------------------------------------------- 5, 6. one workout after another, one person after another
     private void idleHere() { for (int i = 0; i < 95; i++) { pass(60_000); FakeHealth.update(90, -1, -1, 200, ExerciseState.ACTIVE); pump(); } }
-    @Test public void aRunAfterALiftThatEndedItself() throws Exception { begin(); tap("Log set"); tap("Skip rest"); idleHere(); assertEquals("SUMMARY", scr()); back(); tap("Cardio ›"); tap("Start run"); pass(60_000); assertEquals("the phone is told the lift ended", 1, got("lift-end").size()); assertEquals("lift-end first", "lift-end", ends().get(0)); }
+    @Test public void aRunAfterALiftThatEndedItself() throws Exception { begin(); tap("Log set"); skip(); idleHere(); assertEquals("SUMMARY", scr()); back(); tap("Cardio"); tap("Start run"); pass(60_000); assertEquals("the phone is told the lift ended", 1, got("lift-end").size()); assertEquals("lift-end first", "lift-end", ends().get(0)); }
     private List<String> ends() throws Exception { settle(); List<String> l = new ArrayList<>(); synchronized (received) { for (String s : received) { String t = new JSONObject(s).optString("type"); if (t.equals("lift-end") || t.equals("cardio-start")) l.add(t); } } return l; }
     @Test public void selfEndedYesterdayIsToldQuietly() throws Exception {
-        utc(); begin(); String day = TodayStore.today(); tap("Log set"); tap("Skip rest"); ac.pause().stop(); idleHere(); assertTrue(WorkoutService.LIVE.liftUnsent); FakeHealth.ended(); pump(); dayOn(); sendToday(upper()); assertEquals("with the app closed", 1, got("lift-end").size());
+        utc(); begin(); String day = TodayStore.today(); tap("Log set"); skip(); ac.pause().stop(); idleHere(); assertTrue(WorkoutService.LIVE.liftUnsent); FakeHealth.ended(); pump(); dayOn(); sendToday(upper()); assertEquals("with the app closed", 1, got("lift-end").size());
         ac.restart().start().resume(); pump(); assertEquals(1, got("lift-end").size()); assertEquals(day, got("lift-end").get(0).getString("date")); assertTrue(words(), words().contains("Upper"));
     }
     @Test public void selfEndedYesterdayOpenedBeforeThePhoneSpeaks() throws Exception {
-        utc(); begin(); String day = TodayStore.today(); tap("Log set"); tap("Skip rest"); ac.pause().stop(); idleHere(); FakeHealth.ended(); pump(); dayOn();
+        utc(); begin(); String day = TodayStore.today(); tap("Log set"); skip(); ac.pause().stop(); idleHere(); FakeHealth.ended(); pump(); dayOn();
         ac.restart().start().resume(); pump(); assertNotEquals("yesterday's is not asked about", "SUMMARY", scr()); assertEquals(1, got("lift-end").size()); assertEquals(day, got("lift-end").get(0).getString("date"));
     }
     @Test public void anotherPersonMidRun() throws Exception {
@@ -236,18 +236,44 @@ public class QaReviewTest extends QaBase {
     // ---------------------------------------------------------------- 9. the rest, once answered
     @Test public void theSetLineIsBackOnceAnswered() throws Exception {
         JSONObject p = phone(2, false); p.getJSONArray("exercises").getJSONObject(0).put("askEffort", true); sendToday(p); launch(); tap("Continue"); tap("Log set"); assertTrue(words(), words().contains("How did that feel?") && !words().contains("Set 1 of 3")); tap("About right");
-        assertTrue(words(), words().contains("Set 1 of 3") && words().contains("47.5 kg") && !words().contains("How did that feel?")); shot("review-answered");
+        assertTrue(words(), words().contains("Next lift") && words().contains("47.5 kg × ") && !words().contains("How did that feel?")); shot("review-answered");
     }
 
     // ---------------------------------------------------------------- small ones: a second kill, the dial, a refused location
-    @Test public void anEndedLiftDoesNotComeBack() throws Exception { begin(); tap("Log set"); FakeHealth.active(120); settle(); JSONObject over = phone(1, false); over.remove("started"); killed(); int starts = workoutStarts; sendToday(with(over, "finished", true)); assertNull(workout); assertEquals("Android starts no service for a note unseen", starts, workoutStarts); killed(); launch(); assertFalse(words(), words().contains("IN PROGRESS")); assertFalse(FakeHealth.recording); }
+    @Test public void anEndedLiftDoesNotComeBack() throws Exception { begin(); tap("Log set"); FakeHealth.active(120); settle(); JSONObject over = phone(1, false); over.remove("started"); killed(); int starts = workoutStarts; sendToday(with(over, "finished", true)); assertNull(workout); assertEquals("Android starts no service for a note unseen", starts, workoutStarts); killed(); launch(); assertFalse(words(), words().contains("In progress")); assertFalse(FakeHealth.recording); }
     @Test public void caloriesAfterTwoKills() throws Exception {
         begin(); FakeHealth.update(120, -1, -1, 100, ExerciseState.ACTIVE); pump(); pass(11_000); FakeHealth.update(120, -1, -1, 100, ExerciseState.ACTIVE); killed(); FakeHealth.recording = false; launch(); FakeHealth.update(120, -1, -1, 20, ExerciseState.ACTIVE); pump(); pass(11_000); FakeHealth.update(120, -1, -1, 20, ExerciseState.ACTIVE);
         killed(); launch(); FakeHealth.update(120, -1, -1, 25, ExerciseState.ACTIVE); pump(); assertEquals(125, WorkoutService.LIVE.kcal, 1);
     }
+    // ---------------------------------------------------------------- his "Build A", 31 Dec 2026
+    private Object face(String f) throws Exception { java.lang.reflect.Field v = MainActivity.class.getDeclaredField("face"); v.setAccessible(true); java.lang.reflect.Field g = FaceView.class.getDeclaredField(f); g.setAccessible(true); return g.get(v.get(a)); }
+    /** THE NUMBERS ON THE GLASS ARE THE ONES SAVED, from the screen they were changed on, once, and the rest starts. */
+    @Test public void aNumberIsLoggedFromTheScreenItWasChangedOn() throws Exception {
+        begin(); tap("Weight 102.5 kg. Tap to change"); step("Increase"); tap("× 8 reps. Tap to change"); step("Decrease"); assertTrue(words(), words().contains("| 7 |") && words().contains("105 kg")); tap("Log set");
+        assertEquals("REST", scr()); assertEquals(1, got("set").size()); assertEquals(105, last("set").getDouble("kg"), 0); assertEquals(7, last("set").getInt("reps")); assertEquals("sq", last("set").getString("exerciseId"));
+    }
+    /** THE PHONE SAVED THAT SET WHILE HE WAS CHANGING IT: said, and on to the next one; never a second copy of it. */
+    @Test public void aSetSavedOnThePhoneWhileHeChangesItIsNotLoggedAgain() throws Exception {
+        begin(); tap("Weight 102.5 kg. Tap to change"); sendToday(phone(1, false)); assertEquals("LOG", scr()); assertTrue(words(), words().contains("Set 2 of 3") && words().contains("already saved on your phone")); assertEquals(0, got("set").size());
+    }
+    /** THE LIFT AFTER THIS ONE is named while he rests, and Start lift opens its set: no screen in between. */
+    @Test public void aNewLiftIsNamedInTheRest() throws Exception {
+        begin(); tap("Log set"); assertTrue(words(), words().contains("Next, set 2 of 3") && !words().contains("Next lift") && words().contains("Skip rest")); skip(); tap("Log set"); skip(); tap("Log set"); felt();
+        String next = TodayStore.read(app).exercises.get(1).name; assertTrue(words(), words().contains("Next lift") && words().contains(next) && words().contains("Start lift")); tap("Start lift"); assertEquals("LOG", scr()); assertTrue(words(), words().contains(next) && words().contains("Set 1 of 3") && words().contains("Lift 2 of"));
+    }
+    /** NO ZONE WHILE LIFTING, on the set or in the rest, however high it reads; a run names it. */
+    @Test public void theZoneIsNamedInCardioAndNeverWhileLifting() throws Exception {
+        begin(); FakeHealth.active(175); pump(); assertEquals(true, face("heartOn")); assertEquals(false, face("heartNamed")); assertEquals(WatchStyle.HEART, face("heartInk")); tap("Log set"); FakeHealth.active(100); pump(); assertEquals(true, face("heartOn")); assertEquals(false, face("heartNamed")); assertEquals(WatchStyle.HEART, face("heartInk"));
+        killed(); for (String f : new String[] { "pt_live", "pt_today" }) app.getSharedPreferences(f, 0).edit().clear().commit(); FakeHealth.reset(); run(); FakeHealth.active(150); pump(); assertEquals(true, face("heartNamed")); assertEquals("the zone's own colour", 0, face("heartInk"));
+    }
+    /** THE GROUND IS BLACK, and the round timer's own setup screen keeps the one he approved on 4 Dec. */
+    @Test public void theGroundIsBlackAndTheRoundSetupKeepsItsOwn() throws Exception {
+        assertEquals(android.graphics.Color.BLACK, WatchStyle.GROUND); begin(); assertEquals(0, face("fillColor")); back(); tap("Timers"); tap("Round timer"); assertEquals("SETUP", scr()); assertEquals(WatchStyle.BG, face("fillColor"));
+    }
+
     @Test public void theDialIsNeverLetFall() throws Exception {
-        begin(); tap("Weight 102.5 kilograms. Tap to change"); quick("Increase", 100); assertTrue(words(), words().contains("105")); for (int i = 0; i < 7; i++) quick("Increase", 60); assertTrue(words(), words().contains("122.5"));
-        quick("Done", 100); quick("Log set", 200); assertEquals("a tap that soon after Done is", "LOG", scr());
+        begin(); tap("Weight 102.5 kg. Tap to change"); quick("Increase", 100); assertTrue(words(), words().contains("105")); for (int i = 0; i < 7; i++) quick("Increase", 60); assertTrue(words(), words().contains("122.5"));
+        quick("Log set", 100); assertEquals("logged from the screen it was changed on", "REST", scr()); quick("Skip rest", 200); assertEquals("a tap that soon after is let fall", "REST", scr()); assertEquals(122.5, got("set").get(0).getDouble("kg"), 0);
     }
     @Test public void whereRefusedUnseenTheRunGoesOn() throws Exception {
         run(); pass(60_000); FakeHealth.update(150, 300, 400, 20, ExerciseState.ACTIVE); pass(11_000); FakeHealth.update(150, 310, 410, 21, ExerciseState.ACTIVE); killed(); refuseLocation = true; LocationShy.asked.clear();
@@ -268,8 +294,8 @@ public class QaReviewTest extends QaBase {
     @Test public void theAverageAfterAKill() throws Exception { run(); for (int i = 0; i < 20; i++) { pass(1000); FakeHealth.active(150); } pump(); WorkoutService.keep(app); killed(); launch(); for (int i = 0; i < 20; i++) { pass(1000); FakeHealth.active(130); } assertEquals(140, WorkoutService.LIVE.zones.averageBpm(), 2); }
     @Test public void aSavedLiftIsNotAskedAboutAgain() throws Exception { toSummary(); tap("Save"); FakeHealth.ended(); pump(); saidSaved(); ac.pause().stop().restart().start().resume(); pump(); assertEquals("HOME", scr()); killed(); launch(); assertEquals("HOME", scr()); assertEquals(1, got("lift-end").size()); }
     @Test public void locksAreLetGo() throws Exception { begin(); tap("Log set"); assertTrue(ShadowPowerManager.getLatestWakeLock().isHeld()); sendToday(with(phone(1, false), "finished", true)); FakeHealth.ended(); pump(); assertFalse(ShadowPowerManager.getLatestWakeLock().isHeld()); assertNull(workout); }
-    @Test public void aHoldsLockIsLetGoOnSignOut() throws Exception { sendToday(today("Core", arr(with(ex("pl", "Side Plank", 2, "40-55s", "BW", null, 2.5, 45, 0), "perSide", true)))); launch(); tap("Start workout"); tap("Start"); tap("Start 40s each side"); assertTrue(ShadowPowerManager.getLatestWakeLock().isHeld()); note("/pt/account", "{\"signedOut\":true,\"at\":" + now() + "}"); FakeHealth.ended(); pump(); assertFalse(ShadowPowerManager.getLatestWakeLock().isHeld()); assertNull(workout); }
-    @Test public void setsLoggedWithThePhoneAwaySurviveAKill() throws Exception { begin(); phoneInReach = false; tap("Log set"); settle(); tap("Skip rest"); tap("Log set"); killed(); phoneInReach = true; launch(); assertEquals(2, got("set").size()); assertEquals(2, TodayStore.done(app, TodayStore.read(app).exercises.get(0))); }
+    @Test public void aHoldsLockIsLetGoOnSignOut() throws Exception { sendToday(today("Core", arr(with(ex("pl", "Side Plank", 2, "40-55s", "BW", null, 2.5, 45, 0), "perSide", true)))); launch(); tap("Start workout"); tap("Start 40s each side"); assertTrue(ShadowPowerManager.getLatestWakeLock().isHeld()); note("/pt/account", "{\"signedOut\":true,\"at\":" + now() + "}"); FakeHealth.ended(); pump(); assertFalse(ShadowPowerManager.getLatestWakeLock().isHeld()); assertNull(workout); }
+    @Test public void setsLoggedWithThePhoneAwaySurviveAKill() throws Exception { begin(); phoneInReach = false; tap("Log set"); settle(); skip(); tap("Log set"); killed(); phoneInReach = true; launch(); assertEquals(2, got("set").size()); assertEquals(2, TodayStore.done(app, TodayStore.read(app).exercises.get(0))); }
 
     @Test public void thePhoneBackAsItLooksForIt() throws Exception { begin(); phoneInReach = false; afterLook = () -> { phoneInReach = true; PhoneLink.flush(app); }; tap("Log set"); settle(); assertEquals("not left for his next tap", 1, got("set").size()); }
     @Test public void thePhoneStillAwayIsNotLookedForForEver() throws Exception { begin(); phoneInReach = false; afterLook = () -> PhoneLink.flush(app); tap("Log set"); settle(); int once = looked; settle(); settle(); assertEquals(once, looked); assertEquals(0, got("set").size()); }
@@ -312,7 +338,7 @@ public class QaReviewTest extends QaBase {
         applied = 0; lastEx = null; seen = new HashSet<>(); acked = new ArrayList<>(); swaps = 0; received.clear(); phoneInReach = true;
         Map<String, List<String>> want = new HashMap<>(); // what he saw himself log, by lift
         if (ac != null) { killed(); for (String f : new String[] { "pt_live", "pt_today", "pt_outbox", "pt_sets_sent" }) app.getSharedPreferences(f, 0).edit().clear().commit(); FakeHealth.reset(); }
-        sendToday(phoneSays()); launch(); if (!scr().equals("NEXT") && !scr().equals("LOG")) tap("Start workout");
+        sendToday(phoneSays()); launch(); if (!scr().equals("LOG")) tap("Start workout");
         for (int k = 0; k < steps; k++) {
             String s = scr(), w = words(); int d = r.nextInt(100);
             if (d < 6) { log.append("KILL "); settle(); killed(); launch(); continue; }
@@ -329,14 +355,17 @@ public class QaReviewTest extends QaBase {
             if (d < 36) { back(); log.append("Back "); if (a.isFinishing()) { killed(); launch(); } continue; }
             switch (s) {
                 case "HOME": if (w.contains("Finish workout")) tap("Finish workout"); else if (w.contains("Continue")) tap("Continue"); else if (w.contains("Start workout")) tap("Start workout"); else return log + "END " + check(want); log.append("Home> "); break;
-                case "NEXT": tap("Start"); log.append("Start "); break;
                 case "LOG": {
-                    java.util.regex.Matcher q = java.util.regex.Pattern.compile("SET (\\d) OF 3 \\| (\\w+) \\| ([0-9.]+) kg \\| × (\\d+) reps").matcher(w); if (!q.find()) return log + "cannot read " + w;
-                    if (d > 85) { tap(r.nextBoolean() ? "Weight " + q.group(3) + " kilograms. Tap to change" : q.group(4) + " reps. Tap to change"); log.append("Edit "); break; }
-                    if (d > 80) { row(q.group(2)); log.append("List "); break; }
-                    tap("Log set"); want.computeIfAbsent(q.group(2), z -> new ArrayList<>()).add(q.group(3) + "x" + q.group(4)); log.append("LOG(" + q.group(2) + q.group(1) + " " + q.group(3) + "x" + q.group(4) + ") "); break; }
-                case "REST": if (d > 70) { tap("REST"); log.append("List "); } else if (d > 60) { pass(200_000); log.append("Wait "); } else if (w.contains("Finish workout")) { tap("Finish workout"); log.append("Fin "); } else { tap("Skip rest"); log.append("Skip "); } break;
-                case "EDIT": if (r.nextInt(3) > 0) { step("Increase"); log.append("+ "); } else { tap("Done"); log.append("Done "); } break;
+                    java.util.regex.Matcher q = java.util.regex.Pattern.compile("(\\w+) \\| Set (\\d) of 3 \\| ([0-9.]+) \\| × \\| (\\d+) \\|").matcher(w); if (!q.find()) return log + "cannot read " + w;
+                    if (d > 85) { tap(r.nextBoolean() ? "Weight " + q.group(3) + " kg. Tap to change" : q.group(4) + " reps. Tap to change"); log.append("Edit "); break; }
+                    if (d > 80) { row(q.group(1)); log.append("List "); break; }
+                    tap("Log set"); want.computeIfAbsent(q.group(1), z -> new ArrayList<>()).add(q.group(3) + "x" + q.group(4)); log.append("LOG(" + q.group(1) + q.group(2) + " " + q.group(3) + "x" + q.group(4) + ") "); break; }
+                case "REST": if (d > 70) { openList(); log.append("List "); } else if (d > 60) { pass(200_000); log.append("Wait "); } else if (w.contains("Finish workout")) { tap("Finish workout"); log.append("Fin "); } else { skip(); log.append("Skip "); } break;
+                case "EDIT": if (r.nextInt(3) == 0) {
+                        java.util.regex.Matcher e = java.util.regex.Pattern.compile("(\\w+) \\| (kg|reps), turn the bezel \\| ([0-9.]+) \\|.*?\\| (?:× (\\d+) reps?|([0-9.]+) kg) \\|").matcher(w); if (!e.find()) return log + "cannot read " + w;
+                        String kg = e.group(2).equals("kg") ? e.group(3) : e.group(5), reps = e.group(2).equals("kg") ? e.group(4) : e.group(3);
+                        tap("Log set"); want.computeIfAbsent(e.group(1), z -> new ArrayList<>()).add(kg + "x" + reps); log.append("EDIT-LOG(" + e.group(1) + " " + kg + "x" + reps + ") "); break; }
+                    if (r.nextInt(3) > 0) { step("Increase"); log.append("+ "); } else { back(); log.append("Back "); } break;
                 case "LIST": { int c = r.nextInt(4);
                     if (c == 0 && w.contains("Undo set")) { TodayStore.Exercise u = null; for (TodayStore.Exercise e : TodayStore.read(app).exercises) if (e.id.equals(WorkoutService.LIVE.restAfterId)) u = e; List<String> l = want.get(u.name);
                         TodayStore.Logged own = TodayStore.setBefore(app, u, TodayStore.done(app, u) + 1); String gone = own != null ? LiftFlow.kgText(own.kg) + "x" + own.reps : l.get(l.size() - 1); l.remove(l.lastIndexOf(gone)); row("Undo set"); log.append("UNDO(" + u.name + ") "); }

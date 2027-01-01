@@ -1,230 +1,188 @@
 package uk.co.personaltrainerapp.wear;
 
 import android.content.Context;
-import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.view.View;
 
 /**
- * THE ROUND FACE BEHIND EVERY SCREEN (28 Nov 2026, his approved design, claude.ai/artifact/QTRjZjnFMnMDmdvgwmykPb). Drawn
- * in the design's own units, a 480-unit circle, scaled to the screen (a 44mm Galaxy Watch 7 is 480 pixels across, so
- * one unit is one pixel there). It holds what lives on the edge:
+ * THE ROUND FACE BEHIND EVERY SCREEN (his "Build A", 31 Dec 2026: black, and a ring that leaves the foot of the glass to the
+ * curved button). Drawn in the design's own units, a 480-unit circle, scaled to the screen (a 44mm Galaxy Watch 7 is 480
+ * pixels across, so one unit is one pixel there):
  *
- *  SEGMENTS  one arc per set or exercise: done glowing mint, current glowing violet, upcoming dark violet. With the
- *            heart-rate pill showing, the arcs leave the top of the circle to it.
- *  PROGRESS  one glowing arc from twelve o'clock over a dark track: the rest draining in violet, cardio filling in mint.
- *  DIAL      tick marks every 5 degrees with a mint marker at the top (changing a weight or reps); the ticks turn with
- *            the bezel, the marker stays.
- *  PILL      the heart-rate badge wrapping the top of the screen: heart with a pulse line, "138 bpm", the zone's name,
- *            a deep zone-tinted fill, a thin bright border and a soft glow; the edge ring breaks round it. Hidden when
- *            there is no fresh reading.
- *  AMBIENT   black, nothing on the edge (the screens draw the time and the rest countdown in grey).
+ *  SEGMENTS  one arc per set, warm-up or lift: done mint, the current one white, upcoming dark violet.
+ *  PROGRESS  one arc over a dark track: the rest draining in violet, a planned cardio filling.
+ *  ZONES     cardio's five heart-rate zones round the edge, the one he is in lit and thicker.
+ *  DIAL      tick marks with a mint marker at the top (changing a number); the ticks turn with the bezel, the marker stays.
+ *  HEART     "♥ 128" where the screen puts it: small and alone while lifting, large with its zone's one word in cardio.
+ *            Hidden when there is no fresh reading.
+ *  AMBIENT   black, with one thin dim arc while a rest runs (the screens draw the words in grey).
  */
 public class FaceView extends View {
-    enum Mode { NONE, SEGMENTS, PROGRESS, DIAL }
+    enum Mode { NONE, SEGMENTS, PROGRESS, ZONES, DIAL }
+
+    /** The ring: where it starts (degrees from twelve o'clock), how far round it goes, and the room between two arcs. */
+    static final float FROM = -133f, SPAN = 266f, GAP = 8f, RADIUS = 227f, WIDTH = 10f;
 
     private Mode mode = Mode.NONE;
     /** One state a segment: 0 upcoming, 1 current, 2 done. */
     private int[] seg = new int[0];
-    private float radius = 226f;
-    private float fraction;
-    private int arcColor = WatchStyle.MINT, trackColor = WatchStyle.TRACK_DARK;
-    private boolean glow = true;
-    private int dialSteps;
-    private int pillBpm, pillZone;
-    private boolean pillOn, ambient, pillDimmed;
-    /** The whole face in one colour (the round timer's phase, W-B); 0 for the app's own background. */
+    private float fraction, ambientFraction;
+    private int arcColor = WatchStyle.MINT, zone, dialSteps;
+    private int bpm, heartZone, heartInk;
+    private float heartY = 51f, heartSize = 28f;
+    private boolean heartOn, heartNamed, ambient;
+    /** The whole face in one colour (the round timer's phase, W-B); 0 for the app's own ground. */
     private int fillColor;
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint blur = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF box = new RectF();
-    private final Path pill = new Path();
+    private final RectF box = new RectF(240 - RADIUS, 240 - RADIUS, 240 + RADIUS, 240 + RADIUS);
     private final Path heart;
-    private final Path pulse = new Path();
 
     public FaceView(Context c) {
         super(c);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
-        blur.setStyle(Paint.Style.STROKE);
-        blur.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeJoin(Paint.Join.ROUND);
         Path h;
         try { h = androidx.core.graphics.PathParser.createPathFromPathData(
-                "M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.5h2c.7-1.3 2.2-2.5 4.3-2.5 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"); }
+                "M12 20s-7-4.4-8.9-8.8C1.7 7.9 3.6 4.8 6.9 4.8c2.2 0 4 1.3 5.1 3 1.1-1.7 2.9-3 5.1-3 3.3 0 5.2 3.1 3.8 6.4C19 15.6 12 20 12 20z"); }
         catch (Exception e) { h = new Path(); h.addCircle(12, 12, 9, Path.Direction.CW); }
         heart = h;
-        // M4.5 12.5h3.2l1.6-2.6 2.2 5.2 1.6-3.8h6.4
-        pulse.moveTo(4.5f, 12.5f); pulse.rLineTo(3.2f, 0); pulse.rLineTo(1.6f, -2.6f); pulse.rLineTo(2.2f, 5.2f);
-        pulse.rLineTo(1.6f, -3.8f); pulse.rLineTo(6.4f, 0);
-        // The badge (his design, "wraps the top of the round screen"): its top edge follows the screen just inside the
-        // edge, the sides slope in with rounded corners, the bottom a flatter curve. The design's own path:
-        // M126 43.7 A227 227 0 0 1 354 43.7 C362 55.7 356 84 338 84 Q240 78 142 84 C124 84 118 55.7 126 43.7 Z
-        float half = (float) Math.toDegrees(Math.asin(114.0 / 227.0));
-        pill.moveTo(126f, 43.7f);
-        pill.arcTo(new RectF(240 - 227, 240 - 227, 240 + 227, 240 + 227), -90 - half, 2 * half);
-        pill.cubicTo(362f, 55.7f, 356f, 84f, 338f, 84f);
-        pill.quadTo(240f, 78f, 142f, 84f);
-        pill.cubicTo(124f, 84f, 118f, 55.7f, 126f, 43.7f);
-        pill.close();
     }
 
     // ---------------------------------------------------------------- what the screens set
 
-    void none() { mode = Mode.NONE; invalidate(); }
+    /** A fresh screen: no ring, and the heart rate back in its small place at the top. */
+    void none() { mode = Mode.NONE; heartAt(51f, 28f, false, 0); invalidate(); }
+
+    /** Only the ring goes; the heart rate stays where it is. */
+    void noRing() { if (mode != Mode.NONE) { mode = Mode.NONE; invalidate(); } }
 
     void fill(int color) { if (color != fillColor) { fillColor = color; invalidate(); } }
 
     static final int UPCOMING = 0, CURRENT = 1, DONE = 2;
 
     /** One arc per item, each UPCOMING, CURRENT or DONE (items can be done out of order: the bench was taken). */
-    void segments(int[] states, float r) {
-        mode = Mode.SEGMENTS; seg = states.length == 0 ? new int[] { UPCOMING } : states.clone(); radius = r; invalidate();
-    }
+    void segments(int[] states) { mode = Mode.SEGMENTS; seg = states.length == 0 ? new int[] { UPCOMING } : states.clone(); invalidate(); }
 
-    void progress(float f, int color, int track, float r, boolean withGlow) {
-        mode = Mode.PROGRESS; fraction = Math.max(0f, Math.min(1f, f)); arcColor = color; trackColor = track; radius = r; glow = withGlow;
-        invalidate();
-    }
+    void progress(float f, int color) { mode = Mode.PROGRESS; fraction = Math.max(0f, Math.min(1f, f)); arcColor = color; invalidate(); }
+
+    /** The five zones; `current` 0 lights none. */
+    void zones(int current) { mode = Mode.ZONES; zone = current; invalidate(); }
 
     void dial(int steps) { mode = Mode.DIAL; dialSteps = steps; invalidate(); }
 
-    void pill(boolean on, int bpm, int zone) {
-        if (on == pillOn && bpm == pillBpm && zone == pillZone) return;
-        pillOn = on; pillBpm = bpm; pillZone = zone; invalidate();
+    /** Where this screen puts the heart rate: its middle, its size, whether the zone is named, and an ink of its own (0: the zone's colour). */
+    void heartAt(float y, float size, boolean named, int ink) {
+        if (y == heartY && size == heartSize && named == heartNamed && ink == heartInk) return;
+        heartY = y; heartSize = size; heartNamed = named; heartInk = ink; invalidate();
     }
 
-    /** The paused screen's badge sits back. */
-    void pillDim(boolean dim) { if (dim != pillDimmed) { pillDimmed = dim; invalidate(); } }
+    void heart(boolean on, int beats, int zoneNow) {
+        if (on == heartOn && beats == bpm && zoneNow == heartZone) return;
+        heartOn = on; bpm = beats; heartZone = zoneNow; invalidate();
+    }
 
     void ambient(boolean on) { ambient = on; invalidate(); }
+
+    /** What is left of a rest, on the wrist-down screen; 0 draws nothing. */
+    void ambientLeft(float f) { ambientFraction = f; invalidate(); }
 
     // ---------------------------------------------------------------- drawing
 
     @Override
     protected void onDraw(Canvas canvas) {
         float s = Math.min(getWidth(), getHeight()) / 480f;
-        canvas.drawColor(ambient ? Color.BLACK : fillColor != 0 ? fillColor : WatchStyle.BG);
-        if (ambient) return;
+        canvas.drawColor(ambient ? Color.BLACK : fillColor != 0 ? fillColor : WatchStyle.GROUND);
         canvas.save();
         canvas.translate((getWidth() - 480 * s) / 2f, (getHeight() - 480 * s) / 2f);
         canvas.scale(s, s);
+        if (ambient) {
+            if (ambientFraction > 0f) arc(canvas, FROM, SPAN * ambientFraction, WatchStyle.AMBIENT_ARC, 4f);
+            canvas.restore();
+            return;
+        }
         switch (mode) {
             case SEGMENTS: drawSegments(canvas); break;
-            case PROGRESS: drawProgress(canvas); break;
+            case PROGRESS:
+                arc(canvas, FROM, SPAN, WatchStyle.SECONDARY, WIDTH);
+                if (fraction > 0f) arc(canvas, FROM, SPAN * fraction, arcColor, WIDTH);
+                break;
+            case ZONES: drawZones(canvas); break;
             case DIAL: drawDial(canvas); break;
             default: break;
         }
-        if (pillOn) {
-            if (pillDimmed) canvas.saveLayerAlpha(0, 0, 480, 480, 166);
-            drawPill(canvas);
-            if (pillDimmed) canvas.restore();
-        }
+        if (heartOn) drawHeart(canvas);
         canvas.restore();
     }
 
-    private void arc(Canvas c, float startFromTop, float sweep, int color, boolean lit) {
-        box.set(240 - radius, 240 - radius, 240 + radius, 240 + radius);
-        if (lit) {
-            blur.setStrokeWidth(14f);
-            blur.setColor((color & 0x00FFFFFF) | 0x99000000);
-            blur.setMaskFilter(new BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL));
-            c.drawArc(box, startFromTop - 90, sweep, false, blur);
-        }
-        p.setStrokeWidth(12f);
+    private void arc(Canvas c, float startFromTop, float sweep, int color, float width) {
+        p.setStrokeWidth(width);
         p.setColor(color);
         c.drawArc(box, startFromTop - 90, sweep, false, p);
     }
 
     private void drawSegments(Canvas c) {
-        // Free of the pill's 36 degrees at the top when it shows (the design's Log set ring), else all the way round.
-        float from = pillOn ? 18f : 0f, span = pillOn ? 324f : 360f;
-        float gap = pillOn ? 8f : 6f;
         int n = seg.length;
-        float each = (span - (pillOn ? gap * (n - 1) : gap * n)) / n;
-        for (int i = 0; i < n; i++) {
-            float start = pillOn ? from + i * (each + gap) : from + gap / 2f + i * (each + gap);
-            boolean done = seg[i] == DONE, current = seg[i] == CURRENT;
-            int color = done ? WatchStyle.MINT : current ? WatchStyle.VIOLET : (pillOn ? WatchStyle.SEG_UPCOMING : WatchStyle.BORDER);
-            arc(c, start, each, color, done || current);
-        }
+        float each = (SPAN - GAP * (n - 1)) / n;
+        for (int i = 0; i < n; i++) arc(c, FROM + i * (each + GAP), each, seg[i] == DONE ? WatchStyle.MINT : seg[i] == CURRENT ? WatchStyle.FG : WatchStyle.SECONDARY, WIDTH);
     }
 
-    private void drawProgress(Canvas c) {
-        box.set(240 - radius, 240 - radius, 240 + radius, 240 + radius);
-        p.setStrokeWidth(12f);
-        p.setColor(trackColor);
-        c.drawArc(box, 0, 360, false, p);
-        if (fraction <= 0f) return;
-        arc(c, 0f, 360f * fraction, arcColor, glow);
+    private void drawZones(Canvas c) {
+        float each = (SPAN - GAP * 4) / 5;
+        for (int z = 1; z <= 5; z++) if (z != zone) arc(c, FROM + (z - 1) * (each + GAP), each, WatchStyle.mix(WatchStyle.GROUND, WatchStyle.zoneColor(z), 0.32f), WIDTH);
+        if (zone < 1 || zone > 5) return;
+        box.inset(3, 3);
+        arc(c, FROM + (zone - 1) * (each + GAP), each, WatchStyle.zoneColor(zone), 18f);
+        box.inset(-3, -3);
     }
 
+    /** The ticks leave the foot to the button and the sides to − and +. */
     private void drawDial(Canvas c) {
         p.setColor(WatchStyle.BORDER);
         float rot = (dialSteps % 72) * 5f;
         for (int i = 0; i < 72; i++) {
+            float at = i * 5f + rot;
+            at = ((at + 180) % 360 + 360) % 360 - 180;
+            float side = Math.abs(at);
+            if (side > 131 || side > 63 && side < 102 || side < 3) continue;
             boolean major = i % 6 == 0;
-            double a = Math.toRadians(i * 5f + rot);
-            float in = major ? 208f : 214f, out = major ? 232f : 231.5f;
-            p.setStrokeWidth(major ? 4f : 3f);
-            float sx = (float) Math.sin(a), cy = (float) -Math.cos(a);
-            c.drawLine(240 + sx * in, 240 + cy * in, 240 + sx * out, 240 + cy * out, p);
+            double a = Math.toRadians(at);
+            float in = major ? 210f : 217f, sx = (float) Math.sin(a), cy = (float) -Math.cos(a);
+            p.setStrokeWidth(major ? 5f : 3f);
+            c.drawLine(240 + sx * in, 240 + cy * in, 240 + sx * 232f, 240 + cy * 232f, p);
         }
         p.setColor(WatchStyle.MINT);
-        p.setStrokeWidth(7f);
-        c.drawLine(240, 6, 240, 34, p);
+        p.setStrokeWidth(8f);
+        c.drawLine(240, 8, 240, 30, p);
     }
 
-    private void drawPill(Canvas c) {
-        int zc = WatchStyle.zoneColor(pillZone);
-        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        // The zone's soft glow, then a dark rim that breaks the edge ring, the deep fill, its tint and a thin border.
-        fill.setColor(WatchStyle.alpha(zc, 0.35f));
-        fill.setMaskFilter(new BlurMaskFilter(9f, BlurMaskFilter.Blur.NORMAL));
-        c.drawPath(pill, fill);
-        fill.setMaskFilter(null);
-        p.setShader(null);
-        p.setStrokeWidth(12f); p.setColor(WatchStyle.BG); p.setStrokeJoin(Paint.Join.ROUND);
-        c.drawPath(pill, p);
-        fill.setColor(Color.parseColor("#1E1840"));
-        c.drawPath(pill, fill);
-        fill.setShader(new LinearGradient(0, 13, 0, 84, WatchStyle.alpha(zc, 0.40f), WatchStyle.alpha(zc, 0.14f), Shader.TileMode.CLAMP));
-        fill.setColor(Color.WHITE);
-        c.drawPath(pill, fill);
-        fill.setShader(null);
-        p.setStrokeWidth(1.6f); p.setColor(WatchStyle.alpha(zc, 0.5f));
-        c.drawPath(pill, p);
-
-        // "♥ 138 bpm" centred, the heart with its pulse line, and the zone's name under it.
+    /** "♥ 128", and in cardio the zone's one word beside it, centred on the glass. */
+    private void drawHeart(Canvas c) {
+        int color = heartInk != 0 ? heartInk : WatchStyle.zoneColor(heartZone);
+        String beats = String.valueOf(bpm), name = heartNamed ? LiftFlow.zoneLine(heartZone) : "";
+        float icon = heartSize * (heartNamed ? 0.72f : 0.86f), gap = heartSize * 0.24f, word = Math.max(24f, heartSize * 0.58f);
         text.setTypeface(WatchStyle.bold(getContext()));
-        text.setTextSize(26f);
-        text.setColor(zc);
-        String bpm = pillBpm + " bpm";
-        float w = text.measureText(bpm), heartW = 24f, gap = 6f;
-        boolean named = pillZone > 0;
-        float baseline = named ? 46f : 58f;
-        float left = 240 - (heartW + gap + w) / 2f;
+        text.setColor(color);
+        text.setTextSize(word);
+        float nameW = name.isEmpty() ? 0 : gap + text.measureText(name);
+        text.setTextSize(heartSize);
+        float beatsW = text.measureText(beats), x = 240 - (icon + gap + beatsW + nameW) / 2f, baseline = heartY + heartSize * 0.35f;
         c.save();
-        c.translate(left, baseline - 21f);
-        fill.setColor(zc);
-        c.drawPath(heart, fill);
-        p.setStrokeWidth(1.7f); p.setColor(WatchStyle.mix(Color.BLACK, zc, 0.24f));
-        c.drawPath(pulse, p);
+        c.translate(x, heartY - icon / 2f);
+        c.scale(icon / 24f, icon / 24f);
+        p.setColor(color);
+        p.setStrokeWidth(2.6f);
+        c.drawPath(heart, p);
         c.restore();
-        c.drawText(bpm, left + heartW + gap, baseline, text);
-        if (named) {
-            text.setTypeface(WatchStyle.semibold(getContext()));
-            text.setTextSize(19f);
-            text.setColor(WatchStyle.alpha(zc, 0.9f));
-            String z = LiftFlow.zoneLine(pillZone);
-            c.drawText(z, 240 - text.measureText(z) / 2f, 72f, text);
-        }
+        c.drawText(beats, x + icon + gap, baseline, text);
+        if (name.isEmpty()) return;
+        text.setTextSize(word);
+        c.drawText(name, x + icon + gap + beatsW + gap, baseline, text);
     }
 }
