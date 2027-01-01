@@ -260,7 +260,7 @@ export const PRICES: Readonly<Record<string, { m: number; f: number; start?: num
   // A bar for this is four fifths of the deadlift, a pair of dumbbells four fifths of that.
   'Romanian Deadlifts': { m: 1.12, f: 1.3, start: 1.15 },
   // Under twice the squat for a trained man; an untrained woman's first press is near one and a half times her body weight, once.
-  'Leg Press': { m: 0.85, f: 1, start: 1.3, novice: 1.1 }, 'Hack Squat': { m: 0.95, f: 1 }, 'Goblet Squats': { m: 1.25, f: 1.3, back: 1, most: 40 }, 'Dumbbell Front Squat': { m: 1.3, f: 1.35 }, 'Step-Ups': { m: 1, f: 1, start: 0.7, novice: 0.7 },
+  'Leg Press': { m: 0.85, f: 1, start: 1.15, novice: 1.1 }, 'Hack Squat': { m: 0.95, f: 1 }, 'Goblet Squats': { m: 1.25, f: 1.3, back: 1, most: 40 }, 'Dumbbell Front Squat': { m: 1.3, f: 1.35 }, 'Step-Ups': { m: 1, f: 1, start: 0.7, novice: 0.7 },
   'Leg Extensions': { m: 1.3, f: 1.5 }, 'Seated Leg Curl': { m: 1.15, f: 1.5 }, 'Lying Leg Curl': { m: 1.05, f: 1.35 }, 'Hip Abduction Machine': { m: 1, f: 1.5 },
   'Standing Calf Raise Machine': { m: 1.1, f: 1.3 }, 'Seated Calf Raises': { m: 1, f: 1.15 }, 'Leg Press Calf Raise': { m: 1.1, f: 1.5 },
   // The engine's table has the bench a tenth under the published one and the pulls on it, so a person rowed more than they pressed. Then incline a tenth under flat, and overhead a little under that.
@@ -281,7 +281,7 @@ export const PRICES: Readonly<Record<string, { m: number; f: number; start?: num
 /**
  * A PIN OR A MACHINE ASKS NO SKILL, so somebody new to lifting is far nearer a trained person on one than under a bar, and the table's beginner row
  * is a bar's. On top of PRICES, for a two-handed lift on a pin. Basis (CSCS): an untrained woman of 20 to 30 presses about 1.4 times her body weight on a
- * leg press, once (the fitness-test norms; a man 1.9), and adds about a third in four months; the climb reaches this figure only in the last block. From 60 half of it.
+ * leg press, once (the fitness-test norms, on an upright machine; a man 1.9), a sloped sled moves about a fifth more, and she adds about a third in four months; the climb reaches this figure only in the last block. From 60 half of it.
  */
 export const ON_A_PIN = { beginner: { m: 1.2, f: 1.5 }, novice: { m: 1.05, f: 1.12 } } as const
 /**

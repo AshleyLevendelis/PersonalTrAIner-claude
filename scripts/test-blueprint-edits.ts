@@ -130,10 +130,11 @@ const CHANGES: [string, Partial<UserProfile>][] = [
   ['four days', { training_days: on(0, 1, 3, 5) }], ['two days', { training_days: on(1, 4) }], ['half an hour', { session_duration_preference: '30-45' }], ['an hour and more', { session_duration_preference: '60-90' }],
   ['fat loss', { fitness_goal: 'fat_loss' }], ['muscle', { fitness_goal: 'hypertrophy' }], ['bodybuilding', { training_style: 'bodybuilding' }], ['home', { equipment_access: 'home_gym' }], ['no kit', { equipment_access: 'bodyweight' }],
   ['sore knee', { injuries: ['knees'] }], ['sore back', { injuries: ['lower_back'] }], ['sore shoulder', { injuries: ['shoulders'] }], ['blood pressure', { health_conditions: ['high_blood_pressure'] }],
+  ['a due date', { health_conditions: ['pregnancy'], due_date: '2027-01-11' } as Partial<UserProfile>],
 ]
 const off: string[] = [], kept: string[] = [], risen: string[] = [], stopped: string[] = []
 for (const x of plans) for (const [name, patch] of CHANGES) {
-  if (!detectPlanInvalidation(x.p, patch)) continue
+  if (!detectPlanInvalidation(x.p, patch) || (patch.health_conditions?.includes('pregnancy') && (x.p.gender !== 'female' || x.p.age! > 45))) continue
   const r = await rebuild(x, patch), fresh = make(x.id, r.p)
   for (const w of r.now) {
     const was = x.weeks[w.week_number - 1], want = fresh.weeks[w.week_number - 1]
@@ -164,6 +165,7 @@ for (const x of plans) for (const wk of [2, 7]) for (const d of lifting(x.weeks[
     const s = shortenOrFloor(w, d.day, x.p, minutes), now = s.week.days.find(o => o.day === d.day)!, at = `${x.id} wk${wk} ${d.day.slice(0, 3)} ${full} to ${minutes}`
     if (!s.changed) { shorts.push(`${at} unchanged`); continue }
     const gone = d.exercises.filter(e => !now.exercises.some(o => o.name === e.name)), of = (e: Exercise) => d.exercises.find(q => q.name === e.name)!
+    if (!s.note && now.exercises.length < 3) shorts.push(`${at} leaves ${now.exercises.length} lifts`)
     if (lead && now.exercises.find(e => e.name === lead.name)?.sets !== lead.sets) shorts.push(`${at} the first lift lost sets`)
     if (now.exercises.some(e => e.sets > of(e).sets || e.suggested_load_kg !== of(e).suggested_load_kg || (e.rest !== of(e).rest && !s.note))) shorts.push(`${at} a rest or a weight moved`)
     if (!s.note && now.exercises.map(e => e.name).join() !== d.exercises.filter(e => now.exercises.some(o => o.name === e.name)).map(e => e.name).join()) shorts.push(`${at} out of order`)
@@ -206,7 +208,7 @@ for (const x of plans) for (const area of ['knees', 'lower_back', 'shoulders', '
 rules('an ache', aches)
 
 console.log('\n8. Every rule can fail')
-const spoil = (pick: (x: After) => boolean, f: (d: WorkoutDay, x: After, w: MesocycleWeek) => void) => { const x = structuredClone({ ...swaps.find(pick)!, touched: undefined }) as unknown as After; x.touched = swaps.find(pick)!.touched; const { w, d } = changed(x).find(c => !c.w.is_deload)!; f(d, x, w); return x }
+const spoil = (pick: (x: After) => boolean, f: (d: WorkoutDay, x: After, w: MesocycleWeek) => void) => { const x = structuredClone({ ...swaps.find(pick)!, touched: undefined }) as unknown as After; x.now = structuredClone(x.now); x.touched = swaps.find(pick)!.touched; const { w, d } = changed(x).find(c => !c.w.is_deload)!; f(d, x, w); return x }
 const any = () => true, newRow = (d: WorkoutDay, x: After, w: MesocycleWeek) => d.exercises.find(e => !x.was[w.week_number - 1].days.find(o => o.day === d.day)!.exercises.some(o => o.name === e.name))!
 const SPOIL: Record<string, () => After> = {
   'nothing else on the plan moves': () => { const x = spoil(any, () => {}); x.now[0].days.find(d => d.exercises.length)!.exercises[0].sets += 1; return x },

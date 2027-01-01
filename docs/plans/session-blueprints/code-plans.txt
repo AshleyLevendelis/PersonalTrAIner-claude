@@ -1673,7 +1673,7 @@ WEEK 3 (block 1, training week)
     warm-up: Box Squat (Bodyweight), 10 reps
     warm-up: Band Pull-Aparts, 15 reps
     warm-up: lead-in sets for Leg Press, 40% x 8, 65% x 4
-    1.  Leg Press                             3 x 10-12        62.5 kg                   rest 120s                RPE 7
+    1.  Leg Press                             3 x 10-12        55 kg                     rest 120s                RPE 7
     2.  Chest Press Machine                   3 x 11-12        17.5 kg                   rest 90s                 RPE 7
     3.  Chest-Supported Row                   3 x 11-12        6 kg per hand             rest 90s                 RPE 7
     4.  Seated Leg Curl                       2 x 11-12        17.5 kg                   rest 30s                 RPE 7       [superset A1]
@@ -1718,7 +1718,7 @@ WEEK 4 (block 1, lighter week)
     warm-up: Box Squat (Bodyweight), 10 reps
     warm-up: Band Pull-Aparts, 15 reps
     warm-up: lead-in sets for Leg Press, 40% x 8, 65% x 4
-    1.  Leg Press                             2 x 10-12        45 kg                     rest 120s                RPE 5-6
+    1.  Leg Press                             2 x 10-12        37.5 kg                   rest 120s                RPE 5-6
     2.  Chest Press Machine                   2 x 10-12        12.5 kg                   rest 90s                 RPE 5-6
     3.  Chest-Supported Row                   2 x 10-12        4 kg per hand             rest 90s                 RPE 5-6
     4.  Seated Leg Curl                       1 x 10-12        12.5 kg                   rest 30s                 RPE 5-6     [superset A1]
@@ -1763,7 +1763,7 @@ WEEK 7 (block 2, training week)
     warm-up: Box Squat (Bodyweight), 10 reps
     warm-up: Band Pull-Aparts, 15 reps
     warm-up: lead-in sets for Leg Press, 40% x 8, 65% x 4
-    1.  Leg Press                             3 x 10-12        77.5 kg                   rest 120s                RPE 7
+    1.  Leg Press                             3 x 10-12        70 kg                     rest 120s                RPE 7
     2.  Chest Press Machine                   3 x 11-12        20 kg                     rest 90s                 RPE 7
     3.  Chest-Supported Row                   3 x 14-15        6 kg per hand             rest 90s                 RPE 7
     4.  Seated Leg Curl                       2 x 11-12        20 kg                     rest 30s                 RPE 8       [superset A1]
@@ -1808,7 +1808,7 @@ WEEK 11 (block 3, training week)
     warm-up: Box Squat (Bodyweight), 10 reps
     warm-up: Band Pull-Aparts, 15 reps
     warm-up: lead-in sets for Leg Press, 40% x 8, 65% x 4
-    1.  Leg Press                             3 x 10-12        92.5 kg                   rest 120s                RPE 7-8
+    1.  Leg Press                             3 x 10-12        85 kg                     rest 120s                RPE 7-8
     2.  Chest Press Machine                   3 x 11-12        22.5 kg                   rest 90s                 RPE 7-8
     3.  Chest-Supported Row                   3 x 11-12        8 kg per hand             rest 90s                 RPE 7-8
     4.  Seated Leg Curl                       2 x 11-12        22.5 kg                   rest 30s                 RPE 8       [superset A1]
@@ -1853,7 +1853,7 @@ WEEK 15 (block 4, training week)
     warm-up: Box Squat (Bodyweight), 10 reps
     warm-up: Band Pull-Aparts, 15 reps
     warm-up: lead-in sets for Leg Press, 40% x 8, 65% x 4
-    1.  Leg Press                             3 x 10-12        107.5 kg                  rest 120s                RPE 7-8
+    1.  Leg Press                             3 x 10-12        95 kg                     rest 120s                RPE 7-8
     2.  Chest Press Machine                   3 x 11-12        25 kg                     rest 90s                 RPE 7-8
     3.  Chest-Supported Row                   3 x 14-15        8 kg per hand             rest 90s                 RPE 7-8
     4.  Seated Leg Curl                       2 x 11-12        25 kg                     rest 30s                 RPE 8       [superset A1]

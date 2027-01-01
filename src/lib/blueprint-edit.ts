@@ -32,12 +32,14 @@ function placeOf(e: Exercise, type?: string): SavedPlace | null {
 
 /** What may stand in this row, best first, for a day from the sheet; null for any other row. `profile` is the week's own (edit-week.ts). */
 export function sheetChoices(e: Exercise, day: Pick<WorkoutDay, 'day_type' | 'exercises'>, profile: UserProfile, exclusions: readonly string[]): ExerciseEntry[] | null {
+  if (!BLUEPRINTS_IN_BUILD) return null
   const place = onSheet(day) ? placeOf(e, day.day_type) : null
   if (!place) return null
   return namesForPlace({ ...profile, sheet_prices: true }, place, exclusions).filter(n => n !== e.name).flatMap(n => getExerciseEntry(n) ?? [])
 }
 /** The one an automatic road takes: not on the day, and not in the week where there is a choice. `undefined`: not a sheet row, ask the old road. `null`: nothing for the place, leave it out. */
 export function sheetPick(e: Exercise, day: Pick<WorkoutDay, 'day_type' | 'exercises'>, profile: UserProfile, exclusions: readonly string[], inWeek: ReadonlySet<string>, onDay: ReadonlySet<string> = new Set(day.exercises.map(x => x.name))): ExerciseEntry | null | undefined {
+  if (!BLUEPRINTS_IN_BUILD) return undefined
   const all = sheetChoices(e, day, profile, exclusions)?.filter(x => !onDay.has(x.name))
   return all ? all.find(x => !inWeek.has(x.name)) ?? all[0] ?? null : undefined
 }
@@ -50,6 +52,7 @@ export async function sheetRow(
   slot: Exercise, entry: ExerciseEntry, profile: UserProfile, week: Pick<MesocycleWeek, 'phase_label' | 'week_in_block' | 'is_deload' | 'isCalibrationWeek'> & { block_number?: number }, late: boolean,
   price: (reps: string) => Promise<LoadPrescription & { fromLog?: true }>,
 ): Promise<{ reps: string; rest: string; load: LoadPrescription } | null> {
+  if (!BLUEPRINTS_IN_BUILD) return null
   const place = placeOf(slot)
   if (!place || entry.mechanics_tier === 'primer' || entry.prescription_type === 'intervals' || entry.prescription_type === 'steady_state') return null
   const block = week.block_number ?? 1, w = Math.min(3, week.week_in_block ?? 1), p = { ...profile, sheet_prices: true as const, plan_week: { block: block - 1, late } }
@@ -77,7 +80,7 @@ export async function sheetRow(
 
 /** The day's own drills, less any the person can no longer do, and the build-up sets its lifts need now. */
 export function sheetWarmup(day: WorkoutDay, profile: UserProfile): WorkoutDay {
-  if (!day.warmup || !day.exercises.length) return day
+  if (!BLUEPRINTS_IN_BUILD || !day.warmup || !day.exercises.length) return day
   const flagged = getFlaggedJoints(profile.injuries ?? [])
   const can = (x: { name: string }) => { const e = getExerciseEntry(x.name); return !e || !isContraindicatedFor(e, flagged) }
   const lead = day.exercises.find(e => e.in_main_place || e.tier === 'tier_1_primary')?.name, had = day.warmup.ramp_ups, here = had.filter(r => day.exercises.some(e => e.name === r.exercise))
@@ -98,6 +101,7 @@ const LEAST_LIFTS = 3
  * lift under the first, down to two, then the day's other lifts while three are left. The first lift keeps every set, and no rest is cut.
  */
 export function shorterOnSheet(day: WorkoutDay, fits: (d: WorkoutDay) => boolean): WorkoutDay {
+  if (!BLUEPRINTS_IN_BUILD) return day
   const must = new Set(DAY_TYPES[day.day_type as DayTypeId]?.places.filter(x => x.must).map(x => x.slot))
   const lead = sheetLead(day)
   const stays = (e: Exercise) => e.name === lead?.name || !!e.added_by_person

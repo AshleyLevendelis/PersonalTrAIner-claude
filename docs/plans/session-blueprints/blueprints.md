@@ -424,7 +424,7 @@ Weights are an estimate nobody has lifted. The testing week's discount for the l
 | `Machine Hip Thrust` | 1.8 | 1.8 | 1.3 |  | 1.4 | 100 kg |
 | `Dumbbell Hip Thrust` | 1.35 | 1.4 | 1.2 |  | 1.1 | 30 kg |
 | `Romanian Deadlifts` | 1.12 | 1.3 | 1.15 |  |  |  |
-| `Leg Press` | 0.85 | 1 | 1.3 | 1.1 |  |  |
+| `Leg Press` | 0.85 | 1 | 1.15 | 1.1 |  |  |
 | `Hack Squat` | 0.95 | 1 |  |  |  |  |
 | `Goblet Squats` | 1.25 | 1.3 |  |  | 1 | 40 kg |
 | `Dumbbell Front Squat` | 1.3 | 1.35 |  |  |  |  |
@@ -505,7 +505,7 @@ Where this differs from the tables above, this wins.
 5. **Effort builds.** Three left for the lifts of more than one joint at the start for a beginner, two to three for a novice or an intermediate, two for the advanced; the third block is the hardest; the small lifts run one ahead. The first block of a cut is one easier. A novice from 50 builds as an older one does.
 6. **One lift a week peaks.** Muscle gain from intermediate: the week's first main lift does 5 x 5-7 in the third block, every other stays at 4 x 6-8. A cut has none. Three lifts at five heavy sets in one week outruns moderate recovery.
 7. **Accessories hold long enough to be seen to climb.** A novice's, and everyone's second-tier lifts, move on once, at the third block. Small lifts still change at each block from intermediate. This keeps the owner's "accessories change at a new block".
-8. **A machine asks no skill**, so a beginner (women 1.5, men 1.2) and a novice (1.12, 1.05) are priced nearer a trained person on a two-handed pin than under a bar, half of that from 60. Basis: an untrained woman of 20 to 30 leg-presses about 1.4 times her body weight once, a man 1.9 (fitness-test norms, from memory: no copy is in this repository). The testing-week discount and every hold still come after it; nothing rises for a health tick, a pregnancy or a joint on the list. Trunk work is not in it.
+8. **A machine asks no skill**, so a beginner (women 1.5, men 1.2) and a novice (1.12, 1.05) are priced nearer a trained person on a two-handed pin than under a bar, half of that from 60. Basis: an untrained woman of 20 to 30 leg-presses about 1.4 times her body weight once on an upright machine, a man 1.9 (fitness-test norms, from memory: no copy is in this repository), about a fifth more on a sloped sled, and adds about a third in four months. The testing-week discount and every hold still come after it; nothing rises for a health tick, a pregnancy or a joint on the list. Trunk work is not in it.
 9. **Two side-delt slots a week for muscle gain**, and for a cut on four days, three sets each. A beginner's muscle week gets loaded trunk work (a cable crunch).
 10. **Push, pull, legs, upper, lower**: the push day has two chest presses at two angles and five triceps sets; the week stands at about 108 sets and no day is filled past its hour. Hip abduction is out.
 11. **Lower B is led by a deadlift for every style from intermediate**; a bodybuilder's hip thrust comes second. Nobody asked for a glute-led day.

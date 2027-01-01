@@ -248,6 +248,12 @@ for (const [name, rule] of RULES) { const key = name.replace('must-have ', ''); 
 { const c = clone(pregnant[0]); day(c).rows[0].name = 'Box Jumps'; check('broken: a pregnancy move', pregnancyRule(c).length > 0) }
 { const c = clone(bannedCase!); day(c).rows[0].name = 'Barbell Squats'; check('broken: a banned move', bannedRule(c).length > 0) }
 
+// ------------------------------------------------------------------------------------------------- the prices themselves
+const priceOf = (over: Partial<UserProfile>, name: string) => prescribeLoad(getExerciseEntry(name)!, { ...person(over), sheet_prices: true }, { targetRpeLabel: 'RPE 8', repRangeLabel: '8-10', share: 1, quietTableCeiling: true }).starting_weight_kg!
+check('an incline bar is about four fifths of the flat bar', [60, 75, 90].flatMap(weight_kg => { const x = priceOf({ weight_kg }, 'Incline Barbell Bench Press') / priceOf({ weight_kg }, 'Barbell Bench Press'); return x >= 0.75 && x <= 0.86 ? [] : [`${weight_kg} kg ${x.toFixed(2)}`] }))
+const her = { gender: 'female', weight_kg: 64, height_cm: 168, training_experience: 'beginner' } as Partial<UserProfile>, sore = { ...her, injuries: ['knees'] }
+check('a pin asks no skill: a beginner woman\'s leg press is about 1.4 of her body weight for nine at the end of the climb, less from 60, and no rise with a sore knee', priceOf(her, 'Leg Press') >= 82 && priceOf(her, 'Leg Press') <= 97 && priceOf({ ...her, age: 62 }, 'Leg Press') < priceOf(her, 'Leg Press') * 0.85 && priceOf(sore, 'Leg Press') < priceOf(her, 'Leg Press') * 0.7)
+
 // ------------------------------------------------------------------------------------------------------ 7. whole plans
 process.env.PLAN_SOURCE = 'blueprint'
 const START = '2026-09-07T08:00:00.000Z' // a Monday
@@ -299,6 +305,7 @@ const poolAt = (x: Plan, w: MesocycleWeek) => {
   return new Set(getConstrainedPool({ ...x.p, plan_week: { block, late } } as UserProfile, x.bans, { skipStyle: true, block }).map(e => e.name))
 }
 const PLAN_RULES: Record<string, PlanRule> = {
+  'a belt goes up at every block': x => { const at = [3, 7, 11].map(n => Math.max(0, ...gym(x.weeks[n - 1]).flatMap(lifts).filter(e => e.slot === 'V-PULL').map(e => e.suggested_added_load_kg ?? 0))); return at[0] && at[1] && at[2] && !(at[0] < at[1] && at[1] < at[2]) ? [`${x.id} ${at}`] : [] },
   'muscle gain on three days or more trains the side delts twice a week': x => (x.p.fitness_goal !== 'hypertrophy' || !['gym', 'well'].some(k => x.id.includes(k)) && !people.some(p => p.display_name === x.id) || !!x.p.injuries?.length || x.p.recovery_capacity === 'low' || ['20-30', '30-45'].includes(x.p.session_duration_preference) || gym(x.weeks[2]).length < 3 || gym(x.weeks[2]).filter(d => d.exercises.some(e => e.slot === 'SIDE DELT')).length >= 2 || !gym(x.weeks[2]).some(d => d.exercises.some(e => e.slot === 'SIDE DELT')) ? [] : [x.id]),
   'one main lift a week at five sets at most, and only in the third block': x => (x.p.session_duration_preference === '90+' ? [] : loading(x)).flatMap(w => { const n = gym(w).flatMap(lifts).filter(e => e.sets > 4).length; return n > (w.block_number === 3 ? 1 : 0) ? [`${tag(x, w)} ${n} lifts at five`] : [] }),
   'the effort builds: a main lift is easier in the first block than in the third': x => {
@@ -453,12 +460,16 @@ if (process.env.TRACE) { const [id, day, name] = process.env.TRACE.split(';'); f
 console.log(`\n7. Whole plans: ${plans.length} people, ${plans.reduce((n, x) => n + x.weeks.length, 0)} weeks, ${at66.length} plans from 65`)
 check('every one of them came from the blueprints', plans.filter(x => !x.weeks[0].days.some(d => d.day_type)).map(x => x.id))
 for (const [name, rule] of Object.entries(PLAN_RULES)) check(name, plans.flatMap(rule))
+const climbs = plans.filter(freely).flatMap(x => [3, 7].flatMap(n => gym(x.weeks[n - 1]).flatMap(d => lifts(d).flatMap(e => { const later = x.weeks[n + 3].days.find(o => o.day === d.day)?.exercises.find(o => o.name === e.name); return (e.suggested_load_kg ?? 0) >= 8 && later?.suggested_load_kg ? [later.suggested_load_kg > e.suggested_load_kg!] : [] }))))
+const up = climbs.filter(Boolean).length / climbs.length
+check(`a lift held for a second block is heavier in it nine times in ten (${climbs.length} lifts, ${(up * 100).toFixed(1)}%)`, up >= 0.9)
 check('the same person, the same plan', people.every(p => JSON.stringify(makePlan('a', p).weeks.map(w => w.days)) === JSON.stringify(makePlan('b', p).weeks.map(w => w.days))))
 
 console.log('\n8. Every plan check can fail')
 const planOf = (id: string) => structuredClone(plans.find(x => x.id === id)!)
 const dayOf = (x: Plan, week: number, i = 0) => gym(x.weeks[week - 1])[i]
 const SPOIL: Record<string, () => Plan> = {
+  'a belt goes up at every block': () => { const x = planOf('Marek'); for (const e of gym(x.weeks[6]).flatMap(lifts)) if (e.suggested_added_load_kg) e.suggested_added_load_kg = 2.5; return x },
   'muscle gain on three days or more trains the side delts twice a week': () => { const x = planOf('Priya'), d = dayOf(x, 3); d.exercises = d.exercises.filter(e => e.slot !== 'SIDE DELT'); return x },
   'one main lift a week at five sets at most, and only in the third block': () => { const x = planOf('Tom'); dayOf(x, 11, 1).exercises.find(e => e.slot === 'SQUAT')!.sets = 5; return x },
   'the effort builds: a main lift is easier in the first block than in the third': () => { const x = planOf('Callum'); dayOf(x, 3).exercises[0].intensity = dayOf(x, 11).exercises[0].intensity; return x },

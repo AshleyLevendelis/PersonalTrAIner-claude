@@ -3536,7 +3536,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // A name the catalogue does not have is ANSWERED (runs 7-10, H33): the nearest names and the alternatives his
     // kit and injuries allow, each a tap, and a tap to change the kit. Never "try another name".
     if (!newEntry) {
-      return { ok: false, reason: swapNameFallback({ typed: newItem, oldExercise: oldEx.name, resolution: newResolved, profile: poolIn(on.weekNumber), exclusions: exerciseExclusions, dayPatterns: dayLiftPatterns(day.exercises.map(e => e.name)), day }).text }
+      return { ok: false, reason: swapNameFallback({ day, typed: newItem, oldExercise: oldEx.name, resolution: newResolved, profile: poolIn(on.weekNumber), exclusions: exerciseExclusions, dayPatterns: dayLiftPatterns(day.exercises.map(e => e.name)) }).text }
     }
     // A NEAR-COPY HE NAMES GOES IN, WITH A NOTE (his ruling 28 Nov 2026, "Yes, with a note"; it reverses 3 Nov's
     // "Searchable, log-only" for swapping): priced from the lift it is a version of, the card naming the plan's own

@@ -220,6 +220,7 @@ export function getReplacementCandidates(
     .map((c, i) => ({ c, i, u: isExternallyLoaded(c.exercise) ? 0 : 1 }))
     .sort((a, b) => a.u - b.u || a.i - b.i)
     .map(x => x.c)
+  if (!BLUEPRINTS_IN_BUILD) return bySoftPreference(weighted)
   const row = onDay?.exercises.find(e => e.name === exerciseName), places = row ? sheetChoices(row, onDay!, profile, exclusions) : null
   if (!places?.length) return bySoftPreference(weighted)
   // THE PLACE'S OWN LIST FIRST, as the sheet orders it (never one already on the day), then everything else as above. A stated like still leads.

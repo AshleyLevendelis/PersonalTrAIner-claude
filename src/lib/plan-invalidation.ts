@@ -22,6 +22,7 @@
 // ---------------------------------------------------------------------------
 
 import { sheetPlan } from './blueprint-edit'
+import { BLUEPRINTS_IN_BUILD } from './plan-source'
 import { getLocalDateString } from './dev-clock'
 import { GP_WORDS, heldLong, startsLower, waitsForGp, type GpFields } from './gp-hold'
 import { isStartingOut } from './starting-out'
@@ -619,8 +620,8 @@ export async function rebuildFromCurrentWeek(
     let rebuilt = fresh
     // A PLAN FROM THE SESSION SHEET, MADE AGAIN FROM IT (blueprint-edit.ts): the same person gets the same names, so his lifts are still there; his swaps, his
     // additions and his earned weights were put back day by day above. Nothing else is moved, filled or balanced: the day is the sheet's.
-    const sheet = sheetPlan(fresh.slice(-1))
-    if (sheet) {
+    const sheet = BLUEPRINTS_IN_BUILD && sheetPlan(fresh.slice(-1))
+    if (BLUEPRINTS_IN_BUILD && sheet) {
       const { carryRampPrices, profileForWeeks } = await import('./keep-his-lifts')
       const regenerated = (n: number, day: string) => { const at = (ws: MesocycleWeek[]) => ws.find(w => w.week_number === n)?.days.find(d => d.day === day); return !!at(fresh) && at(fresh) !== at(mesocycle) }
       rebuilt = carryRampPrices(mesocycle, fresh, { liveWeek: currentWeek, regenerated, profileFor: profileForWeeks(profile, context, fresh, context.calendar.planCreatedAt, context.calendar.today), loadCarries: opts.loadCarries === true })
