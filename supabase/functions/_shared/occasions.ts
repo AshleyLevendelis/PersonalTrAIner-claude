@@ -29,9 +29,13 @@ export interface Occasion {
   note: string
 }
 
-const plus = (d: string, n: number): string => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
-const weekday = (d: string): number => new Date(`${d}T12:00:00Z`).getUTCDay()
 const pad = (n: number): string => String(n).padStart(2, '0')
+/** A calendar date moved by whole days: a date in, a date out, never a clock time. */
+const plus = (d: string, n: number): string => {
+  const [y, m, day] = d.split('-').map(Number), x = new Date(Date.UTC(y, m - 1, day + n))
+  return `${x.getUTCFullYear()}-${pad(x.getUTCMonth() + 1)}-${pad(x.getUTCDate())}`
+}
+const weekday = (d: string): number => new Date(`${d}T12:00:00Z`).getUTCDay()
 
 /** Easter Sunday (the Gregorian rule, Meeus/Jones/Butcher). */
 export function easterSunday(y: number): string {
