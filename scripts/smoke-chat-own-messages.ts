@@ -11,6 +11,8 @@ let bodies: string[] = [];
 globalThis.fetch = async (input: any, init?: any) => {
   const url = typeof input === "string" ? input : input.url;
   if (url.includes("generativelanguage")) {
+    // The one-word health question beside the main call (health-check.ts): nothing about his health here.
+    if (String(init?.body).includes("HEALTH CHECK ON ONE MESSAGE.")) return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "no" }] }, finishReason: "STOP" }] }), { headers: { "Content-Type": "application/json" } });
     bodies.push(String(init?.body ?? ""));
     const next = script.shift() ?? { text: "All good, it's your call." };
     const parts = "call" in next ? [{ functionCall: next.call }] : [{ text: next.text }];

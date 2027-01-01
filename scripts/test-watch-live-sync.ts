@@ -247,7 +247,7 @@ public final class LiveCheck {
     && /if \(PhoneTimer\.reopenOn\(TodayStore\.readTimer\(this\), PhoneLink\.phoneNow\(this\)\)\) showTimer\(\); else showHome\(\);/.test(resume))
   check('W9. "unsaved" is set at a cardio End, cleared at a start, a save that was sent (one that was not keeps it, 23 Dec 2026) and a discard',
     /l\.running = false;[^;]*;\s*l\.unsaved = "cardio"\.equals\(l\.kind\);/.test(svc) && /l\.pausedAt = 0; l\.pausedMs = 0; l\.unsaved = false;/.test(svc)
-    && /if \(sent\) \{ l\.unsaved = false; WorkoutService\.forget\(this\); \}/.test(act) && /discard\.setOnClickListener\(v -> \{ WorkoutService\.LIVE\.unsaved = false; WorkoutService\.forget\(this\); showHome\(\); \}\);/.test(act))
+    && /if \(sent\) \{ l\.unsaved = false; WorkoutService\.forget\(this\); \}/.test(act) && /button\("Discard", [^;]*v -> \{ WorkoutService\.LIVE\.unsaved = false; WorkoutService\.forget\(this\); showHome\(\); \}\);/.test(act))
   check('W10. both Ends say what is still waiting on the watch, and say it again when the phone is heard or the outbox empties (review item 7)',
     (act.match(/showSaved\(/g) ?? []).length >= 3 && /LiftFlow\.savedWords\(savedSent, PhoneLink\.waiting\(this\), left, savedDetail\)/.test(act) && /cardioSent == null \? PhoneLink\.pendingLine\(this\) : PhoneLink\.cardioLogged\(this, cardioSent\)/.test(act) && /else if \(a\.screen == Screen\.SENT && a\.savedSent\)/.test(act) && !/LiftFlow\.savedWords\(sent, "It's logged/.test(act)
     && /else if \(sentAll\) MainActivity\.outboxDrained\(\);/.test(strip(read(`${W}PhoneLink.java`)))

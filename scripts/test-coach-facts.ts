@@ -130,7 +130,8 @@ async function main() {
   // closing bracket) holds kit and done-today, each with its own last resort; the voice edit's refuse list holds each
   // fact check too, so an edit cannot put one back (E15 added the later-week promise and the main-lift swap to both).
   const factList = (() => { const i = idx.indexOf('const COACH_FACT_CHECKS: ReplyCheck[] = ['); return i < 0 ? '' : idx.slice(i, idx.indexOf('\n    ];', i)) })()
-  check('the fact checks are kit and done-today, each with its own last resort', /kitHeLacks\(t, fitList, guardMessage, kitKnown\)/.test(factList) && /doneTodayMiss\(t, doneToday\)/.test(factList) && (factList.match(/floor/g) ?? []).length >= 4, factList.length)
+  // The main-lift check takes its sentence out instead of putting the app's paragraph in its place (31 Dec 2026).
+  check('the fact checks are kit and done-today, each with its own last resort', /kitHeLacks\(t, fitList, guardMessage, kitKnown\)/.test(factList) && /doneTodayMiss\(t, doneToday\)/.test(factList) && (factList.match(/floor/g) ?? []).length >= 3 && /strip: /.test(factList), factList.length)
   const refuse = (() => { const i = idx.indexOf('const voiced = await voicePass('); return i < 0 ? '' : idx.slice(i, idx.indexOf('\n      );', i)) })()
   check('the voice pass may not put any of them back', ['kitHeLacks(t, fitList, guardMessage, kitKnown)[0]?.sentence', 'weatherClaim(t, guardMessage)', 'doneTodayMiss(t, doneToday)', 'planPromiseReason(t, guardMessage)?.sentence', 'unaskedMainLiftSwap(t, mainLifts'].every(x => refuse.includes(x)), refuse.slice(0, 300))
   check('the record read is session_review, the list is exercises_that_fit', /readDoneToday\(context\.session_review\)/.test(idx) && /context\.profile\?\.exercises_that_fit/.test(idx))

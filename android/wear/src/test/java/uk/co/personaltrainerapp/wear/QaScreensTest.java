@@ -42,44 +42,43 @@ public class QaScreensTest extends QaBase {
         JSONArray l = new JSONArray(); JSONObject d = ex("p", "Push-Up", 1, "12", "BW", null, 2.5, 60, 1); l.put(d);
         l.put(with(ex("own:h:0", "Bulgarian Split Squat", 3, "10", "BW", null, 2.5, 45, 0), "part", "Hotel room workout"));
         l.put(with(ex("own:h:1", "Pike Push-Up", 3, "8", "BW", null, 2.5, 45, 0), "part", "Hotel room workout"));
-        sendToday(today("Hotel room workout", l)); launch(); shot("15-own-home"); tap("Continue"); shot("16-own-next"); tap("Start"); hr(110); shot("17-own-log");
+        sendToday(today("Hotel room workout", l)); launch(); shot("15-own-home"); tap("Continue"); hr(110); shot("17-own-log");
     }
     @Test public void lift() throws Exception {
         JSONArray l = legDay(); started(today("Lower Body & Core", l)); shot("20-next");
-        tap("Start"); hr(128); shot("21-log-102_5"); tap("Log set"); shot("22-rest-sending"); 
+        hr(128); shot("21-log-102_5"); tap("Log set"); shot("22-rest-sending"); 
         settle(); JSONArray k = legDay(); k.getJSONObject(0).put("done", 1); sendToday(today("Lower Body & Core", k)); shot("23-rest-phone-in-step"); hr(104); pass(15_000); hr(98); shot("24-rest-recovery");
         pass(65_000); shot("25-rest-waiting-line");
         tap("+15s"); tap("−15s");
-        tap("Skip rest"); hr(101); shot("26-log-set2-previous");
-        tap("102.5 kg"); shot("27-edit-kg"); bezel(1); bezel(1); shot("28-edit-kg-bezel"); tap("Increase"); tap("Done"); shot("29-log-changed");
-        tap("× 8 reps"); shot("30-edit-reps"); tap("Decrease"); tap("Done"); tap("Log set"); tap("Skip rest"); tap("Log set");
+        skip(); hr(101); shot("26-log-set2-previous");
+        tap("102.5 kg"); shot("27-edit-kg"); bezel(1); bezel(1); shot("28-edit-kg-bezel"); tap("Increase"); back(); shot("29-log-changed");
+        tap("8 reps. Tap to change"); shot("30-edit-reps"); tap("Decrease"); back(); tap("Log set"); skip(); tap("Log set");
         hr(140); shot("31-rest-effort-asked"); settle(); JSONArray k3 = legDay(); k3.getJSONObject(0).put("done", 3); sendToday(today("Lower Body & Core", k3)); shot("31b-rest-effort-phone-in-step"); tap("About right"); shot("32-rest-effort-answered");
-        tap("Skip rest"); shot("33-next-long-name"); tap("Start"); hr(96); shot("34-log-long-name");
+        skip(); hr(96); shot("34-log-long-name");
         tap("Neutral-Grip Seated Cable Row"); shot("35-list-top"); shot("36-list-mid", 330); shot("37-list-end", 5000);
     }
     private void on(int i) throws Exception { JSONArray l = legDay(); for (int k = 0; k < i; k++) l.getJSONObject(k).put("done", l.getJSONObject(k).getInt("sets")); JSONObject t = today("Lower Body & Core", l); sendToday(t); launch(); tap("Continue"); }
-    @Test public void perHand() throws Exception { on(2); shot("40-next-per-hand"); tap("Start"); hr(120); shot("41-log-per-hand"); tap("Log set"); shot("42-rest-per-hand"); tap("Skip rest"); }
-    @Test public void assisted() throws Exception { on(3); shot("43-next-assisted"); tap("Start"); hr(120); shot("44-log-assisted"); tap("40 kg"); shot("45-edit-assisted"); tap("Done"); tap("Log set"); shot("46-rest-assisted"); }
-    @Test public void band() throws Exception { on(4); shot("47-next-band"); tap("Start"); hr(120); shot("48-log-band"); tap("Log set"); shot("49-rest-band"); }
+    @Test public void perHand() throws Exception { on(2); hr(120); shot("41-log-per-hand"); tap("Log set"); shot("42-rest-per-hand"); skip(); }
+    @Test public void assisted() throws Exception { on(3); hr(120); shot("44-log-assisted"); tap("40 kg"); shot("45-edit-assisted"); back(); tap("Log set"); shot("46-rest-assisted"); }
+    @Test public void band() throws Exception { on(4); hr(120); shot("48-log-band"); tap("Log set"); shot("49-rest-band"); }
     @Test public void holdEachSide() throws Exception {
-        on(5); shot("50-next-hold"); tap("Start"); hr(120); shot("51-log-hold"); tap("Start 40s each side"); shot("52-hold-ready"); pass(7_000); shot("53-hold-on");
+        on(5); hr(120); shot("51-log-hold"); tap("Start 40s each side"); shot("52-hold-ready"); pass(7_000); shot("53-hold-on");
         pass(39_000); shot("54-hold-switch"); tap("Stop"); shot("55-hold-one-side"); tap("Log 40 s (one side)"); shot("56-hold-rest");
     }
     @Test public void bodyweightAndBelt() throws Exception {
         sendToday(today("Pull", arr(ex("a", "Pull-Ups", 3, "6-8", "BW + 7.5 kg", null, 2.5, 120, 0), ex("b", "Single-Arm Half-Kneeling Landmine Press", 3, "8-10", "22.5 kg (single side)", 22.5, 1.25, 90, 0),
                 with(ex("c", "Dumbbell Woodchop", 3, "12", "Choose by feel", null, 1, 60, 0), "weighable", true), ex("d", "Push-Up", 1, "1", "", null, 2.5, 0, 0), ex("e", "Front Plank", 3, "30s", "BW", null, 2.5, 30, 0), ex("f", "Barbell Hip Thrust", 3, "3-5", "247.5 kg", 247.5, 2.5, 180, 0))));
-        launch(); tap("Start workout"); shot("60-next-belt"); tap("Start"); hr(120); shot("61-log-belt"); tap("Log set"); shot("62-rest-belt"); tap("Skip rest");
-        pick("Single-Arm Half-Kneeling Landmine Press"); shot("63-next-longest-name"); tap("Start"); hr(121); shot("64-log-longest-name"); tap("Log set"); shot("65-rest-longest-name"); tap("Skip rest");
-        pick("Dumbbell Woodchop"); shot("66-next-by-feel"); tap("Start"); hr(121); shot("67-log-by-feel"); tap("— kg"); shot("68-edit-by-feel"); tap("Done"); tap("Log set"); shot("69-rest-by-feel"); tap("Skip rest");
-        pick("Push-Up"); shot("70-next-bodyweight"); tap("Start"); hr(121); shot("71-log-one-rep"); tap("Log set"); shot("72-after-no-rest");
-        pick("Front Plank"); tap("Start"); hr(121); shot("73-log-hold"); tap("30 s hold"); shot("74-edit-seconds"); tap("Done");
-        pick("Barbell Hip Thrust"); tap("Start"); hr(171); shot("75-log-247_5"); tap("Log set"); shot("76-rest-247_5");
+        launch(); tap("Start workout"); hr(120); shot("61-log-belt"); tap("Log set"); shot("62-rest-belt"); skip();
+        pick("Single-Arm Half-Kneeling Landmine Press"); hr(121); shot("64-log-longest-name"); tap("Log set"); shot("65-rest-longest-name"); skip();
+        pick("Dumbbell Woodchop"); hr(121); shot("67-log-by-feel"); tap("No weight set. Tap to set one"); shot("68-edit-by-feel"); back(); tap("Log set"); shot("69-rest-by-feel"); skip();
+        pick("Push-Up"); hr(121); shot("71-log-one-rep"); tap("Log set"); shot("72-after-no-rest");
+        pick("Front Plank"); hr(121); shot("73-log-hold"); tap("30 s hold. Tap to change"); shot("74-edit-seconds"); back();
+        pick("Barbell Hip Thrust"); hr(171); shot("75-log-247_5"); tap("Log set"); shot("76-rest-247_5");
     }
     /** To the list, and an exercise from it. */
     private void pick(String name) throws Exception {
-        TodayStore.Session s = TodayStore.read(a); String at = scr().equals("REST") ? "REST" : LiftFlow.next(s.exercises, st()).name;
-        if (scr().equals("NEXT")) { android.view.View v = find(LiftFlow.titleLines(LiftFlow.next(s.exercises, st()).name)[1]); int[] p = new int[2]; moment(); layout(); v.getLocationInWindow(p); press(p[0] + v.getWidth() / 2f, p[1] + v.getHeight() / 2f, 40); }
-        else tap(at);
+        // From a rest, a finger on the clock; from a set, on the lift's name, near the top of the glass.
+        moment(); layout(); float k = root().getWidth() / 480f; press(240 * k, (scr().equals("REST") ? 60 : 98) * k, 40);
         moment(); android.view.View t = tile(root(), name); layout(); scroll(root()).scrollTo(0, Math.max(0, t.getTop() - 150)); int[] p = new int[2]; t.getLocationInWindow(p); press(p[0] + t.getWidth() / 2f, p[1] + t.getHeight() / 2f, 40);
     }
     private static android.view.View tile(android.view.View v, String n) { if (v instanceof android.view.ViewGroup) { android.view.ViewGroup g = (android.view.ViewGroup) v; if (g.isClickable() && wordsOf(g).startsWith(n)) return g; for (int i = 0; i < g.getChildCount(); i++) { android.view.View r = tile(g.getChildAt(i), n); if (r != null) return r; } } return null; }
@@ -88,23 +87,23 @@ public class QaScreensTest extends QaBase {
     @Test public void warmups() throws Exception {
         JSONArray l = legDay();
         l.getJSONObject(0).put("warmups", arr(o("n", 1, "reps", 8, "kg", 40), o("n", 2, "reps", 5, "kg", 60), o("n", 3, "reps", 3, "kg", 82.5))).put("warmupRest", 90);
-        started(today("Lower Body & Core", l)); tap("Start"); hr(100); shot("80-warmup-1"); tap("Log warm-up"); shot("81-warmup-2-of-3"); tap("Log all 2"); shot("82-warmup-rest");
-        tap("Skip rest"); shot("83-after-warmups");
+        started(today("Lower Body & Core", l)); hr(100); shot("80-warmup-1"); tap("Log warm-up"); shot("81-warmup-2-of-3"); tap("Log all 2 warm-ups"); shot("82-warmup-rest");
+        skip(); shot("83-after-warmups");
     }
     @Test public void warmupByFeel() throws Exception {
         JSONArray l = legDay(); l.getJSONObject(1).put("warmups", arr(o("n", 1, "reps", 10))).put("warmupRest", 60); l.getJSONObject(0).put("done", 3);
-        sendToday(today("Lower Body & Core", l)); launch(); tap("Continue"); tap("Start"); hr(100); shot("84-warmup-by-feel"); tap("Log warm-up · rest 1:00"); toastShot("85-warmup-type-weight-on-phone");
+        sendToday(today("Lower Body & Core", l)); launch(); tap("Continue"); hr(100); shot("84-warmup-by-feel"); tap("Log warm-up"); toastShot("85-warmup-type-weight-on-phone");
     }
     @Test public void theEnd() throws Exception {
         JSONArray l = legDay(); for (int i = 0; i < 5; i++) l.getJSONObject(i).put("done", l.getJSONObject(i).getInt("sets"));
         JSONArray two = arr(l.get(0), with(ex("curl", "EZ-Bar Curl", 2, "10-12", "25 kg", 25.0, 2.5, 60, 1), "askEffort", true));
         sendToday(today("Lower Body & Core", two)); launch(); tap("Continue"); hr(120); shot("86-last-set"); tap("Log set"); shot("87-rest-last-set");
-        pass(5_000); tap("Finish workout"); shot("88-summary"); phoneInReach = false; tap("Save"); shot("89-saved-at-once"); pass(4_000); settle(); pass(1_000); shot("90-saved-after-3s-no-phone");
+        pass(5_000); shot("87b-rest-last-effort"); felt(); shot("87c-rest-last-answered"); tap("Finish workout"); shot("88-summary"); phoneInReach = false; tap("Save"); shot("89-saved-at-once"); pass(4_000); settle(); pass(1_000); shot("90-saved-after-3s-no-phone");
         phoneInReach = true; tap("Done"); shot("91-home-after-save"); tap("Summary"); shot("92-summary-again");
     }
     @Test public void longSession() throws Exception {
         JSONArray l = legDay(); sendToday(with(today("Lower Body & Core", l), "started", now() - 4 * 60_000)); launch(); shot("93-follows-phone");
-        WorkoutService.LIVE.startedAt = now() - 74 * 60_000; tap("Start"); tap("Barbell Back Squat"); shot("93b-list-end", 5000);
+        WorkoutService.LIVE.startedAt = now() - 74 * 60_000; tap("Barbell Back Squat"); shot("93b-list-end", 5000);
         android.widget.ScrollView v = scroll(root()); layout(); v.scrollTo(0, 5000); tap("End workout"); shot("94-summary-over-an-hour-nothing-logged"); org.junit.Assert.assertFalse("1:14:00 is not minutes: " + words(), words().contains(" min"));
     }
 
@@ -115,6 +114,11 @@ public class QaScreensTest extends QaBase {
         pass(20_000); shot("106-run-heart-stale"); pass(75 * 60_000); FakeHealth.update(171, 12934, 11840, 702, ExerciseState.ACTIVE); pump(); shot("107-run-over-an-hour");
         tap("Pause"); shot("108-paused"); holdOn("Hold to end", 600); shot("109-paused-let-go"); holdOn("Hold to end", 1700); shot("110-run-done-zone"); 
         settle(); phoneInReach = false; tap("Save"); pass(4_000); shot("111-saved-on-watch");
+    }
+    /** With the phone's scale, the ring is the five zones and the word is beside the beats; while lifting, never. */
+    @Test public void cardioZones() throws Exception {
+        sendToday(today("", new JSONArray())); launch(); cardio("run"); tap("Start run");
+        for (int[] z : new int[][] { { 100, 1 }, { 118, 2 }, { 138, 3 }, { 158, 4 }, { 178, 5 } }) { FakeHealth.update(z[0], 412 * z[1], 398 * z[1], 21, ExerciseState.ACTIVE); pass(1_000); shot("119-run-zone-" + z[1]); }
     }
     @Test public void cardioNoHeart() throws Exception {
         launch(); cardio("ride"); tap("Start ride"); pass(3_000); FakeHealth.update(-1, -1, -1, 12, ExerciseState.ACTIVE); pass(60_000); shot("112-ride-kcal"); tap("Pause"); holdOn("Hold to end", 1700); shot("113-ride-done-no-zone");
@@ -157,7 +161,7 @@ public class QaScreensTest extends QaBase {
         note("/pt/timer", timerNote("kind", "off", "said", o("text", "Tabata is already running on your phone.", "at", now())).toString()); toastShot("156-timer-off-said");
     }
     @Test public void timersList() throws Exception {
-        note("/pt/timer", timerNote("kind", "off").toString()); launch(); tap("Timers ›"); shot("160-timers-top"); shot("161-timers-mid", 420); shot("162-timers-end", 9000); scroll(root()).scrollTo(0, 0);
+        note("/pt/timer", timerNote("kind", "off").toString()); launch(); tap("Timers"); shot("160-timers-top"); shot("161-timers-mid", 420); shot("162-timers-end", 9000); scroll(root()).scrollTo(0, 0);
         tapTile("Round timer"); shot("163-setup"); 
         android.view.View v = ((android.view.ViewGroup) root()).getChildAt(0); float k = root().getWidth() / 480f; moment();
         press(131 * k, 126 * k, 40); shot("164-setup-rounds"); for (int i = 0; i < 60; i++) bezel(1); shot("165-setup-50-rounds"); press(240 * k, 126 * k, 40); for (int i = 0; i < 14; i++) press(377 * k, 210 * k, 20); shot("166-setup-work-max");
@@ -165,7 +169,7 @@ public class QaScreensTest extends QaBase {
     }
     private void tapTile(String n) { moment(); android.view.View t = tile(root(), n); layout(); int[] p = new int[2]; t.getLocationInWindow(p); press(p[0] + t.getWidth() / 2f, p[1] + t.getHeight() / 2f, 40); }
     @Test public void swapWhileEditing() throws Exception {
-        started(today("Lower Body & Core", legDay())); tap("Start"); tap("102.5 kg"); JSONArray l = legDay(); l.put(0, ex("sq2", "Hack Squat", 3, "8", "80 kg", 80.0, 5, 120, 0)); sendToday(today("Lower Body & Core", l)); toastShot("170-swapped-while-editing");
+        started(today("Lower Body & Core", legDay())); tap("102.5 kg"); JSONArray l = legDay(); l.put(0, ex("sq2", "Hack Squat", 3, "8", "80 kg", 80.0, 5, 120, 0)); sendToday(today("Lower Body & Core", l)); toastShot("170-swapped-while-editing");
     }
 
     @Test public void permissions() throws Exception {
@@ -177,7 +181,7 @@ public class QaScreensTest extends QaBase {
     }
 
     @Test public void ambient() throws Exception {
-        started(today("Lower Body & Core", legDay())); tap("Start"); hr(120); WearableActivityController.enter(); shot("190-ambient-lift"); WearableActivityController.exit();
+        started(today("Lower Body & Core", legDay())); hr(120); WearableActivityController.enter(); shot("190-ambient-lift"); WearableActivityController.exit();
         tap("Log set"); WearableActivityController.enter(); shot("191-ambient-rest"); pass(60_000); WearableActivityController.update(); shot("192-ambient-rest-later"); WearableActivityController.exit(); shot("193-back-from-ambient");
     }
     @Test public void ambientCardio() throws Exception {

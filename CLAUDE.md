@@ -1972,6 +1972,19 @@ that has not happened. "I want it to give real coaching and real value."
 `npm run sim:coach-messages`), `test:coach-people` (ten invented people, every message held against the log and the cards), `verify:coach-messages`, `verify:coach-answers`, `verify:chat-own-messages`. Needs migration
 20261222120000 and the `coach-reach-out` and `chat-gemini` deploys, in that order after the app, and an exam run.
 
+### His report of 31 Dec 2026, "it can only give pre prepared responses" (`docs/plans/chat-freedom.md`)
+- **The coach answers what is asked; the app's own sentence is the last resort.** A tool that cannot run (on the server or
+  the phone) goes back to the coach once as a fact, tools on (`hand-back.ts`, `tool_refused`); a check not about safety or a
+  false "done" only takes its sentence out (`ReplyCheck.strip`), never swaps in a paragraph. Exact as before: pain, symptoms,
+  a GP hold, pregnancy, allergens, "not done yet". **Any session goes on any day** (it REPLACES 8 Sep's next-free-day rule
+  where he names a day): a busy day swaps, the other session goes to the day it came from or the next free one
+  (`planDayChange`, the one planner for chat, day menu and missed card); "both" is a second workout beside it; hard stops
+  unchanged. His yes is the tap: a whole-message yes to the coach's LATEST message only, never with pain or a symptom
+  in the exchange; anything more than a bare yes is read BY MEANING beside the main call (`health-check.ts`, one small model question; no
+  answer counts as yes) before a training card comes back. Never a word list for this again. `live:health-check`. The tool the coach chose stands; nothing on the phone turns it into another. `test:chat-freedom`, `verify:chat-freedom`, `verify:missed-day` B1. Needs the `chat-gemini` deploy
+
+- **Asked whether the app checked or screened their health, the coach says exactly his approved words, 31 Dec 2026, "Yes, use that wording"** ("When you set up, I asked a few health questions. They tell me if you should see your GP before training. They're not a medical check-up, so if anything has changed or worries you, speak to your GP."), only once those questions are answered (`healthCheckFact`); else it offers Health check on Profile. Never in place of a pain, symptom, GP-hold or pregnancy answer. `test:coach-first-timer-note` §1b. Needs the `chat-gemini` and `onboarding-chat` deploys
+
 ### His ruling of 20 Dec 2026, sport classes
 - **Heavy on class days: his ruling 20 Dec 2026, "Heavy on class days"** (over keeping his 6 Sep "lighter sessions on class
   days" and over asking each user). It REVERSES the 6 Sep rule for a HARD sport (stated effort 0.7+, or combat more than
@@ -2485,6 +2498,13 @@ that has not happened. "I want it to give real coaching and real value."
   says "Saved on watch" while its End waits there. `test:watch-live-sync`. Needs a phone and watch rebuild
 
 ### His requests of 27 Nov 2026
+- **The watch's look is the curved button: his ruling 31 Dec 2026, "Build A"** (over a face filled with the state's colour, and
+  over the look it had; `docs/plans/watch-edge-button.md`): black, ONE main action on every screen as a curved band at the foot of
+  the glass (mint to do it, dark to leave a wait), weight × reps side by side, a number logged from the screen it was changed on.
+  It REPLACES the violet ground, the heart badge and its zone WHILE LIFTING (cardio keeps his zone names), the "beats since your
+  set" line, the "next exercise" screen (the rest before a new lift names it) and capitals for small words; "How did that feel?"
+  is a screen of its own with 48 dp answers. The round timer's setup (next line) is untouched. A new watch screen uses
+  `EdgeButton`. `test:watch-real` measures the band's own shape and any words under a button. Needs a watch rebuild
 - **The watch's round timer setup is his chosen design: his words 4 Dec 2026, "this is better"**
   (`docs/design/watch/round-timer-setup-2026-12-04.png`): three pills, the value large with − and +, the bezel arc, the
   preview bar, one summary line, a curved START that runs the phone's own round timer; it opens on the phone's last round;
@@ -2515,8 +2535,7 @@ that has not happened. "I want it to give real coaching and real value."
   reading, says when, and is offered to save; nothing records with nothing on screen. A session past midnight stays, dated
   the day it began (`TodayStore.sessionDay`), and its sets are saved to that day. A second tap
   within 0.4 s of the screen changing does nothing. **Every main button is whole at 44 mm, 40 mm and the largest text
-  setting, and answers to 48 dp mid-workout (`TouchLayout`)**; where two cannot both, the main action keeps it: with "How
-  did that feel?" up, the answers have about 35 dp and -15s / +15s about 31, and answered, the next set's line is back. `test:watch-real` RUNS AND DRAWS the real app
+  setting, and answers to 48 dp mid-workout (`TouchLayout`)**; "How did that feel?" is a screen of its own since 31 Dec 2026, its answers 48 dp too. `test:watch-real` RUNS AND DRAWS the real app
   (it says INCONCLUSIVE with no Android SDK): a change under `android/wear` runs it. Needs a watch rebuild only
 - **EVERY SET LOGGED ON THE WATCH ENDS UP SAVED ONCE, ON THE LIFT, THE DAY AND THE WEIGHT HE SAW (the lead's rulings, 23 Dec
   2026, from two testers of the first run)**: the watch's count is the phone's plus only its own sets still waiting (the

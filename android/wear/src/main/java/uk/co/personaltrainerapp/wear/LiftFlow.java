@@ -76,7 +76,7 @@ final class LiftFlow {
         return second > 0 ? new int[] { Math.min(target, second), 0 } : new int[] { 0, target };
     }
 
-    static final String ONE_SIDE_KICKER = "ONE SIDE ONLY";
+    static final String ONE_SIDE_KICKER = "One side only";
 
     /** The choice after Stop with one side held: "Log 40 s (one side)". */
     static String oneSideLabel(int seconds) { return "Log " + seconds + " s (one side)"; }
@@ -115,11 +115,11 @@ final class LiftFlow {
     /** The Log button on a hold: "Start 40s", "Start 40s each side". */
     static String holdStart(int target, boolean perSide) { return "Start " + target + "s" + (perSide ? " each side" : ""); }
 
-    /** Over the countdown: "GET READY", "HOLD", per side "SIDE 1 · HOLD" and "SWITCH SIDES". */
+    /** Over the countdown: "Get ready", "Hold", per side "Side 1, hold" and "Switch sides". */
     static String holdKicker(int[] h, boolean perSide) {
-        if (h[0] == HOLD_DONE) return "DONE";
-        if (h[0] == HOLD_READY) return perSide && h[1] > 1 ? "SWITCH SIDES" : "GET READY";
-        return perSide ? "SIDE " + h[1] + " · HOLD" : "HOLD";
+        if (h[0] == HOLD_DONE) return "Done";
+        if (h[0] == HOLD_READY) return perSide && h[1] > 1 ? "Switch sides" : "Get ready";
+        return perSide ? "Side " + h[1] + ", hold" : "Hold";
     }
 
     /** The exercise is still on the phone's day, by its id and name (a swap keeps neither). */
@@ -214,11 +214,11 @@ final class LiftFlow {
         return -1;
     }
 
-    /** Where row n sits among the rows ("WARM-UP 2 OF 3"): its place, 1 for the first. */
+    /** Where row n sits among the rows ("Warm-up 2 of 3"): its place, 1 for the first. */
     static int warmupPlace(TodayStore.Exercise x, int n) { return warmIndexOf(x, n) + 1; }
 
-    /** "WARM-UP 1 OF 3": its own count, never the working sets'. */
-    static String warmupOf(int n, int total) { return "WARM-UP " + n + " OF " + total; }
+    /** "Warm-up 1 of 3": its own count, never the working sets'. */
+    static String warmupOf(int n, int total) { return "Warm-up " + n + " of " + total; }
 
     /** The row's weight, or -1 when it has none (a bodyweight build-up). */
     static double warmupKg(TodayStore.Exercise x, int n) {
@@ -243,12 +243,6 @@ final class LiftFlow {
         return warmupsLeft(x, st) <= 1 ? Math.max(0, x.warmRest) * 1000L : 0;
     }
 
-    /** The one tap on the build-up row due. */
-    static String warmupLogLabel(TodayStore.Exercise x, State st) {
-        long rest = restAfterWarmupMs(x, st);
-        return rest > 0 ? "Log warm-up · rest " + duration(rest) : "Log warm-up";
-    }
-
     /**
      * ALL OF THE BUILD-UP IN ONE TAP, the phone's own words (his 2 Nov 2026 ruling, "One tap for all": "Log all N
      * warm-ups" logs every open row as written). Offered, as on the phone, only with two or more rows open; else "".
@@ -258,10 +252,9 @@ final class LiftFlow {
     /** Straight to Set 1, nothing logged: what the phone allows by ticking Set 1 with the build-up still open. */
     static final String SKIP_WARMUPS = "Skip warm-ups";
 
-    /** The line under a build-up row: what it builds toward. "Then set 1 of 3 · 95 kg". */
+    /** What a build-up row builds toward: "Then 95 kg", or "Then set 1 of 3" with no weight. */
     static String warmupThen(TodayStore.Exercise x, double workingKg) {
-        String base = "Then set 1 of " + x.sets;
-        return workingKg >= 0 ? base + " · " + kgText(workingKg) + " kg" : base;
+        return workingKg > 0 ? "Then " + kgText(workingKg) + " kg" : "Then set 1 of " + x.sets;
     }
 
     // ------------------------------------------------------------ the set as done (his ruling "Adjust reps and weight")
@@ -376,13 +369,12 @@ final class LiftFlow {
      * cardio's screen, because leaving there loses the log. It never ends or discards a workout: a running one keeps
      * running on Home.
      */
-    static String backTarget(String screen, boolean hasLifting, boolean resting, boolean liftHasSets) {
+    static String backTarget(String screen, boolean hasLifting, boolean resting) {
         switch (screen) {
             case "HOME": return "exit";
             case "CARDIO_START": return hasLifting ? "HOME" : "exit";
             case "EDIT": return "LOG";
             case "LIST": return resting ? "REST" : "LIFT";
-            case "LOG": return liftHasSets ? "HOME" : "NEXT";
             case "EFFORT": return "CARDIO_DONE";
             case "CARDIO_DONE": return "stay";
             case "TIMER": return hasLifting ? "LIFT" : "HOME";
@@ -484,7 +476,15 @@ final class LiftFlow {
         return x.load == null || x.load.isEmpty() ? base : base + " @ " + x.load;
     }
 
-    /** Beside a time taken: "min", or nothing once it reads in hours ("1:14:00 min" said minutes of an hour and touched the ring). */
+    /** A time taken, as a number and its word: {"52", "minutes"}, {"1", "minute"}, {"1:14", "hours"}; under a minute, seconds. */
+    static String[] timeTaken(long ms) {
+        long secs = Math.max(0, ms / 1000), m = Math.round(secs / 60.0);
+        if (secs < 60) return new String[] { String.valueOf(secs), secs == 1 ? "second" : "seconds" };
+        if (m < 60) return new String[] { String.valueOf(m), m == 1 ? "minute" : "minutes" };
+        return new String[] { String.format(Locale.UK, "%d:%02d", m / 60, m % 60), "hours" };
+    }
+
+    /** Beside a clock: "min", or nothing once it reads in hours ("1:14:00 min" said minutes of an hour). */
     static String minWord(long ms) { return ms >= 3_600_000L ? "" : "min"; }
 
     /** "1:05", "12:30", "1:02:03". */
@@ -547,15 +547,15 @@ final class LiftFlow {
     /** The workout's name on screen: the watch's own "Bike" is "Cycle"; anything else as it is. */
     static String activityName(String activity) { return "Bike".equals(activity) ? "Cycle" : activity == null ? "" : activity; }
 
-    /** "TODAY · FRIDAY". */
-    static String todayKicker(java.util.Calendar day) {
-        String[] names = { "SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY" };
-        return "TODAY · " + names[day.get(java.util.Calendar.DAY_OF_WEEK) - 1];
+    /** "Friday". */
+    static String dayName(java.util.Calendar day) {
+        String[] names = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+        return names[day.get(java.util.Calendar.DAY_OF_WEEK) - 1];
     }
 
     /**
      * The session's length, about (the phone sends none): each set about 40 seconds of work and its rest, rounded to the
-     * minute. "~42 min".
+     * minute.
      */
     static int estimateMinutes(List<TodayStore.Exercise> all) {
         long s = 0;
@@ -563,14 +563,15 @@ final class LiftFlow {
         return (int) Math.max(1, Math.round(s / 60.0));
     }
 
-    static String sessionLine(List<TodayStore.Exercise> all) {
-        return "~" + estimateMinutes(all) + " min · " + all.size() + (all.size() == 1 ? " exercise" : " exercises");
+    /** The session at a glance: {"6 lifts", "about 42 min"}. */
+    static String[] sessionLines(List<TodayStore.Exercise> all) {
+        return new String[] { all.size() + (all.size() == 1 ? " lift" : " lifts"), "about " + estimateMinutes(all) + " min" };
     }
 
-    /** "EXERCISE 1 OF 6": where this exercise sits in the plan's order. */
+    /** "Lift 1 of 6": where this exercise sits in the plan's order. */
     static String exerciseOf(List<TodayStore.Exercise> all, TodayStore.Exercise x) {
         // A WORKOUT OF HIS OWN BESIDE THE PLAN'S (WA1, 19 Dec 2026): its lifts are counted among themselves, under its
-        // name ("HOTEL WORKOUT · 1 OF 4"), so he can see which workout he is in.
+        // name ("Hotel workout, 1 of 4"), so he can see which workout he is in.
         String part = x.part == null ? "" : x.part.trim();
         int i = 0, n = 0;
         for (TodayStore.Exercise e : all) {
@@ -580,22 +581,12 @@ final class LiftFlow {
         }
         boolean mixed = false;
         for (TodayStore.Exercise e : all) if (!part.equals(e.part == null ? "" : e.part.trim())) mixed = true;
-        if (!part.isEmpty() && mixed) return part.toUpperCase(java.util.Locale.UK) + " · " + (i + 1) + " OF " + n;
-        return "EXERCISE " + (i + 1) + " OF " + n;
+        if (!part.isEmpty() && mixed) return part + ", " + (i + 1) + " of " + n;
+        return "Lift " + (i + 1) + " of " + n;
     }
 
-    /** "3 sets × 9 reps", "3 sets × 8-12 reps", a hold "2 sets × 40-55 s" ("each side" where the plan holds each side). */
-    static String setsLine(TodayStore.Exercise x) {
-        String reps = x.reps == null ? "" : x.reps.trim();
-        String count = timed(reps) ? holdRange(reps) + (x.perSide ? " each side" : "") : reps + (reps.equals("1") ? " rep" : " reps");
-        return x.sets + (x.sets == 1 ? " set × " : " sets × ") + count;
-    }
-
-    /** "SET 1 OF 3". */
-    static String setOf(int setNumber, int sets) { return "SET " + setNumber + " OF " + sets; }
-
-    /** "× 9 reps", "× 1 rep", "× 30s". */
-    static String repsLine(int value, String reps) { return "× " + repsText(value, reps); }
+    /** "Set 1 of 3". */
+    static String setOf(int setNumber, int sets) { return "Set " + setNumber + " of " + sets; }
 
     /** The grey line under the set: the set before it as done on the watch ("Set 1: 47.5 kg × 9"), or nothing. */
     static String previousLine(int setNumber, double kg, int reps, boolean weighted, String plannedReps) {
@@ -623,6 +614,16 @@ final class LiftFlow {
     static String upNextSet(TodayStore.Exercise x, State st) {
         if (onWarmup(x, st)) return "Warm-up " + warmupPlace(x, warmupNumber(x, st)) + " of " + x.warmReps.length;
         return "Set " + Math.min(x.sets, st.done(x) + 1) + " of " + x.sets;
+    }
+
+    /**
+     * The line over the load during a rest: "Next, set 2 of 3" on the lift he is on; a new one is announced here since its
+     * own screen went (his "Build A", 31 Dec 2026): "Next lift", or "Next lift, warm-up 1 of 3".
+     */
+    static String nextUp(TodayStore.Exercise x, State st, boolean newLift) {
+        String set = upNextSet(x, st);
+        if (newLift && !onWarmup(x, st) && st.done(x) == 0) return "Next lift";
+        return (newLift ? "Next lift, " : "Next, ") + set.substring(0, 1).toLowerCase(Locale.UK) + set.substring(1);
     }
 
     /**
@@ -657,15 +658,15 @@ final class LiftFlow {
     /** The parts that are there, joined: "0.4 km · 512 steps". */
     static String joined(String a, String b) { return a.isEmpty() ? b : b.isEmpty() ? a : a + " · " + b; }
 
-    /** "18 sets · 6 exercises". */
+    /** "18 sets, 6 lifts". */
     static String summaryLine(int sets, int exercises) {
-        return sets + (sets == 1 ? " set · " : " sets · ") + exercises + (exercises == 1 ? " exercise" : " exercises");
+        return sets + (sets == 1 ? " set, " : " sets, ") + exercises + (exercises == 1 ? " lift" : " lifts");
     }
 
     /** "4,860 kg lifted". */
     static String liftedLine(double kg) { return String.format(Locale.UK, "%,d kg lifted", Math.round(kg)); }
 
-    /** The heart-rate pill's second line, one short word that fits the curved pill (his ruling, 29 Nov 2026: "go with Base ·
+    /** The heart rate's word in cardio, one short word (his ruling, 29 Nov 2026: "go with Base ·
      *  Tempo · Threshold · Peak", over "Warm-Up, Fat Burn, Aerobic" the same day; zone 1 Recovery, from the same list). */
     static String zoneName(int zone) {
         switch (zone) {
@@ -701,17 +702,6 @@ final class LiftFlow {
 
     /** Asked once every working set of a lift the phone would ask about is done. */
     static boolean asksEffort(boolean ask, int done, int sets) { return ask && sets > 0 && done >= sets; }
-
-    /**
-     * HEART RATE RECOVERY IN THE REST (W-C 7, the lead's list): how far the heart rate has come down since the set
-     * ended, "−22 bpm", shown and never judged (no "good" or "slow"). Only with a reading at the set's end and a fresh
-     * one now, and from 10 s into the rest (before that it is still the set). A rise shows as one ("+4 bpm").
-     */
-    static String recovery(int startBpm, int nowBpm, long sinceMs) {
-        if (startBpm <= 0 || nowBpm <= 0 || sinceMs < 10_000) return "";
-        int d = nowBpm - startBpm;
-        return (d < 0 ? "\u2212" + (-d) : d > 0 ? "+" + d : "\u00b10") + " bpm since your set";
-    }
 
     /** Under the three answers: said when the watch's own answer is not yet the one the phone holds (the lead's M5). */
     static String effortStatus(String sent, String phoneHolds) {

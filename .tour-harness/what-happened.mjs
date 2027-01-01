@@ -143,6 +143,7 @@ check('7d. ...after which the card is a session again: no line, "Start session"'
 
 // --- move ------------------------------------------------------------------
 check('8a. "Move it to another day" lists real destinations', (await openSheet()) === 'open' && await clickSel('[data-verb="move"]') && (await wait(400), (await ev(`document.querySelectorAll('[data-move-to]').length`)) >= 1))
+check('8a2. ...and the days that have a session, as a swap that says where it goes (31 Dec 2026)', /: swap with .+ moves to /.test((await ev(`[...document.querySelectorAll('[data-swap-with]')].map(b => b.innerText.replace(/\\s+/g, ' ')).join(' | ')`)) || ''), await ev(`[...document.querySelectorAll('[data-swap-with]')].map(b => b.innerText).join(' | ')`))
 const dest = await ev(`document.querySelector('[data-move-to]')?.getAttribute('data-move-to')`)
 check('8b. ...tapping one moves it', await clickSel('[data-move-to]') && await untilClosed() && /moved to another day/.test(await untilCell(TODAY_NAME, /moved/) || ''), { dest, cell: await cell(TODAY_NAME) })
 check('8c. ...and the moved-day card offers to do it today instead', await ev(`[...document.querySelectorAll('button')].some(b => /Do it today instead/.test(b.textContent))`))

@@ -165,9 +165,9 @@ check('...so the sheet itself still writes no plan edit — both hand back to th
 check('a refusal from either is shown in its own words, not flattened to "couldn\'t save that"',
   /refusal = await fn\(\)/.test(sheet) && /if \(refusal\) \{ setError\(refusal\); return \}/.test(sheet))
 check('today points at the grid rather than a shortcut', /Tick the sets below/.test(sheet) && !/is_completed: true/.test(sheet))
-const cands = sheet.slice(sheet.indexOf('const moveCandidates'), sheet.indexOf('const nextFree'))
+const cands = sheet.slice(sheet.indexOf('const dayOptions'), sheet.indexOf('const nextFree'))
 check('move destinations come from the coach\'s own resolver, one candidate per requested day',
-  /resolveMoveTarget\(\{ fromDate: date, requestedDate: d\.date/.test(cands) && /r\.ok && r\.asWanted/.test(cands))
+  /planDayChange\(\{ fromDate: date, toDate: d\.date/.test(cands) && /=> c\.ok\)/.test(cands))
 check('after a miss, the offer to move uses the resolver\'s next free day', /resolveMoveTarget\(\{ fromDate: date, todayDate: today, plan, weekOf, existing: moves \}\)/.test(sheet) && /missed_recorded/.test(sheet))
 // RE-ANCHORED 24 Sep 2026: the effort is no longer an invented 6 — it is the
 // Easy / Steady / Hard answer, asked whenever there are minutes to log, as the

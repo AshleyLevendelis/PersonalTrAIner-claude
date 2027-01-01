@@ -14,6 +14,8 @@ globalThis.fetch = async (input: any, init?: any) => {
   const url = typeof input === "string" ? input : input.url;
   const json = (v: unknown, status = 200) => new Response(status === 201 ? null : JSON.stringify(v), { status, headers: { "Content-Type": "application/json" } });
   if (url.includes("generativelanguage")) {
+    // The one-word health question beside the main call (health-check.ts): nothing about his health here.
+    if (String(init?.body).includes("HEALTH CHECK ON ONE MESSAGE.")) return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "no" }] }, finishReason: "STOP" }] }), { headers: { "Content-Type": "application/json" } });
     const next = script.shift() ?? { text: "Good work." };
     const parts = "call" in next ? [{ functionCall: next.call }] : [{ text: next.text }];
     return json({ candidates: [{ content: { role: "model", parts }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1, totalTokenCount: 2 } });

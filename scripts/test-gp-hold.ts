@@ -362,6 +362,8 @@ async function main() {
     'lib/daily-tracking.ts#markSessionCompleted': RECORD,
     'lib/daily-tracking.ts#setDeliberateRest': RESOLVED,
     'lib/daily-tracking.ts#setSessionMove': RESOLVED,
+    // The mark on a day a session is moved onto; planDayChange refuses a day held for a GP before it is ever reached.
+    'lib/daily-tracking.ts#setDayMark': RESOLVED,
     'lib/daily-tracking.ts#setMarkedMissed': RESOLVED,
     'lib/daily-tracking.ts#setSwappedForActivity': RESOLVED,
     'lib/health-heart.ts#syncHeartFromHealth': RECORD,

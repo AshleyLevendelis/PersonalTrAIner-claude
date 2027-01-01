@@ -79,7 +79,7 @@ check('the coach is given the same numbers', (l => /sessions 45-60 minutes/.test
 console.log('\n4. Wiring (source): one refusal path')
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
-check('the chat\'s refusal path answers through refusalTurn, with the coach\'s answer', /if \(!built\) \{\s*return \{ text: refusalTurn\(\{ kind: result\.proposal\.kind, args: result\.proposal\.rawArgs, said: userSaid, answer: answerFirstText\(result\), refusal: refusal \?\? UNKNOWN_PROPOSAL_REFUSAL, profile \}\), outcome: 'refused' \}/.test(chat))
+check('the chat\'s refusal path answers through refusalTurn, with the coach\'s answer', /if \(!built\) \{[\s\S]{0,1400}?return \{ text: refusalTurn\(\{ kind: result\.proposal\.kind, args: result\.proposal\.rawArgs, said: userSaid, answer: answerFirstText\(result\), refusal: refusal \?\? UNKNOWN_PROPOSAL_REFUSAL, profile \}\), outcome: 'refused' \}/.test(chat))
 check('...and the app-asks-first path too', /if \(asksFirst && asksFirst\.why !== 'race_date'\) return \{ text: refusalTurn\(\{[^}]*answer: answerFirstText\(result\), refusal: asksFirst\.text, profile \}\), outcome: 'refused' \}/.test(chat))
 check('the coach is sent the recommendations', /recommendations_line: recommendationsContextLine\(profile\)/.test(chat))
 const coach = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')

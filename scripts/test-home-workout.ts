@@ -61,7 +61,7 @@ function main() {
   const fn = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
   const atRoute = fn.search(/\n\s*const noGym = routeNoGym\(parts, message,/)
   const atAssign = fn.indexOf('parts = noGym.parts')
-  const atCheck = fn.indexOf('offerWordsProblem(name, message')
+  const atCheck = fn.indexOf('const wordsProblem = wordsProblemOf(name, args)')
   const atCall = fn.indexOf('const functionCallPart = parts.find')
   check('the coach\'s server routes before it picks the call and before its checkpoint, and uses the routed parts', atRoute > 0 && atAssign > atRoute && atAssign < atCall && atCall < atCheck, { atRoute, atAssign, atCall, atCheck })
   const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))

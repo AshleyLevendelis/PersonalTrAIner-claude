@@ -88,7 +88,9 @@ check('the app\'s fallback says the plan is left as it is and how to make it las
 console.log('\n5. Wired in front of every tool, on both sides')
 const srv = strip(server)
 // Anchored on the call itself, not its whole argument list (29 Nov 2026: it gained the coach's last turn).
-const check1 = srv.indexOf('const wordsProblem = offerWordsProblem(name, message, { hedged: isHedged(message),')
+// The call sits in one helper (wordsProblemOf, 31 Dec 2026) that the coach's second go and the dispatcher both ask.
+const helper = srv.indexOf('return offerWordsProblem(name, message, { hedged: isHedged(message),')
+const check1 = helper > 0 ? srv.indexOf('const wordsProblem = wordsProblemOf(name, args);') : -1
 const firstBranch = srv.indexOf('if (name === "propose_meal_swap")')
 check('the coach\'s server checks before the first tool branch', check1 > 0 && firstBranch > 0 && check1 < firstBranch)
 const block = check1 > 0 ? srv.slice(check1, firstBranch) : ''
@@ -98,7 +100,7 @@ const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
 const c1 = chat.indexOf("const wordsProblem = offerWordsProblem(result.proposal.kind, userSaid, { hedged: isHedged(userSaid ?? ''),")
 const c2 = chat.indexOf("} else if (result.proposal.kind === 'propose_meal_swap' && result.proposal.rawArgs) {")
 check('the app checks before it builds any card, and says its sentence', c1 > 0 && c2 > 0 && c1 < c2 && /if \(wordsProblem\) \{\s*refusal = wordsProblem\.say/.test(chat.slice(c1, c2)))
-check('...and both sides hand the check the coach\'s last turn and his last few (a yes, and kit named a turn back, are read against them)', /recentUser = exchangeUserTurns\([\s\S]{0,400}\[said \(on\|earlier\)\/[\s\S]{0,120}message\)/.test(srv.slice(check1 - 1200, check1 + 300)) && /offerWordsProblem\(name, message, \{[^}]*priorCoach, recentUser(?:, symptom: SYMPTOM_WORDS\.test\([^}]*?\)(?:, pregnant: context\.pregnant === true)?)? \}\)/.test(srv.slice(check1 - 1200, check1 + 600)) && /priorCoach: \[\.\.\.messages\]\.reverse\(\)\.find\(m => m\.role === 'assistant'[^)]*\)[^,]*, recentUser: exchangeUserTurns\([\s\S]{0,300}30 \* 60_000[\s\S]{0,40}userSaid\)/.test(chat))
+check('...and both sides hand the check the coach\'s last turn and his last few (a yes, and kit named a turn back, are read against them)', /recentUserTurns = exchangeUserTurns\([\s\S]{0,400}\[said \(on\|earlier\)\/[\s\S]{0,120}message\)/.test(srv.slice(helper - 1500, helper + 300)) && /offerWordsProblem\(name, message, \{[^}]*priorCoach, recentUser(?:, symptom: SYMPTOM_WORDS\.test\([^}]*?\)(?:, pregnant: context\.pregnant === true)?)? \}\)/.test(srv.slice(helper - 200, helper + 600)) && /priorCoach: \[\.\.\.messages\]\.reverse\(\)\.find\(m => m\.role === 'assistant'[^)]*\)[^,]*, recentUser: exchangeUserTurns\([\s\S]{0,300}30 \* 60_000[\s\S]{0,40}userSaid\)/.test(chat))
 for (const f of ['offer-rules', 'definite-mention']) {
   const copy = readFileSync(`supabase/functions/_shared/${f}.ts`, 'utf8')
   check(`the server reads the same ${f} (synced copy)`, copy.includes(readFileSync(`src/lib/${f}.ts`, 'utf8')))
@@ -280,7 +282,7 @@ console.log('\nNo rest day on a day already trained (AI testers, 4 Dec 2026)')
   const chatSrc = readFileSync('src/components/ChatAssistant.tsx', 'utf8')
   check('the app\'s backstop passes the same facts (working sets today, today, the card\'s date)', /offerWordsProblem\(result\.proposal\.kind, userSaid, \{[^}]*liftedToday: trainedTodayFacts\(getLocalDateString\(getAppNow\(profile\.id\)\)\)\.workoutLoggedToday, today: getLocalDateString\(getAppNow\(profile\.id\)\), date: result\.proposal\.rawArgs\?\.date/.test(chatSrc))
   const fnSrc = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
-  check('...and so does the coach\'s server', /const dayFacts = \{ liftedToday: context\.workout_logged_today === true, today: typeof context\.current_local_date === "string" \? context\.current_local_date : null, date: \(args as Record<string, unknown> \| undefined\)\?\.date \};\s*const wordsProblem = offerWordsProblem\(name, message, \{[^}]*\.\.\.dayFacts,/.test(fnSrc))
+  check('...and so does the coach\'s server', /const dayFacts = \{ liftedToday: context\.workout_logged_today === true, today: typeof context\.current_local_date === "string" \? context\.current_local_date : null, date: \(args as Record<string, unknown> \| undefined\)\?\.date \};\s*return offerWordsProblem\(name, message, \{[^}]*\.\.\.dayFacts,/.test(fnSrc))
 }
 
 console.log('\nNo training card on an untriaged pain report, whatever the tool (AI testers, 5 Dec 2026)')

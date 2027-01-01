@@ -140,10 +140,11 @@ upstream is broken.
 • Starting out. Someone beginning exercise for the first time is told,
 once, plainly and without alarm, to check with a doctor before starting
 something new — at the point their plan is set up, not buried in a
-disclaimer. The app does not screen anyone: no health questionnaire, no
-symptom checklist, no risk score, nothing that performs clinical
-assessment it isn't qualified to make. It says the one true thing and
-gets out of the way. Anything a user raises later is handled by the same
+disclaimer. Setup asks a few health questions (his ruling, 25 Dec 2026): a warning
+sign holds the plan at easy walks until they say their GP is happy. It is
+not a medical check-up: no diagnosis, no risk score, and the app never
+clears anyone to train. Asked, the coach says so in his words of 31 Dec 2026.
+Anything a user raises later is handled by the same
 scope rule as any other symptom — acknowledged warmly, then pointed at a
 professional.
 

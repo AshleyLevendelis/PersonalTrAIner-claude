@@ -10,15 +10,19 @@ import android.graphics.drawable.RippleDrawable;
 /**
  * THE APP'S LOOK ON THE WATCH: the phone's Nightshift theme, as his approved watch design sets it out (28 Nov 2026,
  * claude.ai/artifact/QTRjZjnFMnMDmdvgwmykPb). Space Grotesk for every word and number (no monospace); mint for the one
- * main action and the key figure; violet for the current set and the rest; the weight's "kg" in light blue. One place,
+ * main action and the key figure; violet for the rest and a build-up; white for the numbers and where he is. One place,
  * so every screen draws from the same values.
  */
 final class WatchStyle {
     private WatchStyle() {}
 
+    /** What every screen stands on (his "Build A", 31 Dec 2026): black, so the numbers carry and the screen sips the battery. */
+    static final int GROUND = Color.BLACK;
+    /** Wrist down: thin and grey-violet on black, nothing bright held in one place. */
+    static final int AMBIENT = Color.parseColor("#A9A4C4"), AMBIENT_BIG = Color.parseColor("#C9C6DA"), AMBIENT_ARC = Color.parseColor("#5A5480");
+    /** The app's own violet ground: the round timer's setup keeps it, exactly as he approved it (4 Dec 2026). */
     static final int BG = Color.parseColor("#1A1636");
     static final int CARD = Color.parseColor("#241E4E");
-    static final int CARD_2 = Color.parseColor("#221C4A");
     static final int SECONDARY = Color.parseColor("#2E2662");
     static final int BORDER = Color.parseColor("#453C8E");
     static final int FG = Color.parseColor("#F5F3FF");
@@ -26,15 +30,11 @@ final class WatchStyle {
     static final int LABEL = Color.parseColor("#B3ADDB");
     static final int TERTIARY = Color.parseColor("#C2BCE8");
     static final int NUM = Color.parseColor("#E4FCF4");
-    static final int ON_OUTLINE = Color.parseColor("#E7E3FF");
     static final int MINT = Color.parseColor("#5BE9C2");
-    static final int MINT_2 = Color.parseColor("#3ED3AA");
-    static final int MINT_LIT = Color.parseColor("#6FF0CB");
     static final int ON_MINT = Color.parseColor("#08281F");
+    /** The heart rate while lifting: one colour, whatever the zone. */
+    static final int HEART = Color.parseColor("#FF7A6B");
     static final int VIOLET = Color.parseColor("#9C8DFF");
-    static final int KG = Color.parseColor("#7CC8F0");
-    static final int SEG_UPCOMING = Color.parseColor("#3E3584");
-    static final int TRACK_DARK = SECONDARY;
     /** The phone's round timer phases (RoundField.tsx FIELD): get ready, rest (amber), done (red); work is MINT. */
     static final int PHASE_READY = Color.parseColor("#C7D2DD");
     static final int WARN = Color.parseColor("#FFB454");
@@ -98,19 +98,14 @@ final class WatchStyle {
         try { return c.getResources().getFont(id); } catch (Exception e) { return fallback; }
     }
 
-    /** The main action: the mint gradient pill (135 degrees), a ripple across it. `lit` is the brighter Log set mint. */
-    static RippleDrawable mintPill(float radius, boolean lit) {
-        GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] { lit ? MINT_LIT : MINT, MINT_2 });
-        fill.setCornerRadius(radius);
-        return new RippleDrawable(ColorStateList.valueOf(Color.argb(60, 255, 255, 255)), fill, null);
-    }
-
     /** A secondary action: the card fill with the border's outline. */
-    static RippleDrawable outlinePill(float radius, float stroke, int fillColor) {
+    static RippleDrawable outlinePill(float radius, float stroke, int fillColor) { return outlinePill(radius, stroke, fillColor, BORDER); }
+
+    static RippleDrawable outlinePill(float radius, float stroke, int fillColor, int border) {
         GradientDrawable fill = new GradientDrawable();
         fill.setCornerRadius(radius);
         fill.setColor(fillColor);
-        fill.setStroke(Math.max(1, Math.round(stroke)), BORDER);
+        fill.setStroke(Math.max(1, Math.round(stroke)), border);
         GradientDrawable mask = new GradientDrawable();
         mask.setCornerRadius(radius);
         mask.setColor(Color.WHITE);

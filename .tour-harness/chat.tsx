@@ -125,7 +125,10 @@ const MOVED_AWAY = new URLSearchParams(location.search).get('movedaway') === '1'
 if (new URLSearchParams(location.search).get('paused') === '1') setPlanPausedSince(PROFILE_ID, (() => { const d = anchorDate(); d.setDate(d.getDate() - 3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })())
 const DAY_STATE = new URLSearchParams(location.search).get('day')
 const ATE = new URLSearchParams(location.search).get('ate') === '1'
-const availableIdx = new Set(MOVED_IN
+// ?freedom=1: HIS WEEK OF 31 DEC 2026 (verify:chat-freedom). Monday's Push & Press missed, today's session
+// Squat & Carry, Thursday and Friday train, the weekend rests. INPUT only: the training days, the goal and the style.
+const FREEDOM = new URLSearchParams(location.search).get('freedom') === '1'
+const availableIdx = new Set(FREEDOM ? [1, 3, 4, 5] : MOVED_IN
   ? [(todayIdx + 6) % 7, (todayIdx + 2) % 7, (todayIdx + 4) % 7, (todayIdx + 5) % 7]
   : DAY_STATE === 'rest'
   ? [(todayIdx + 1) % 7, (todayIdx + 2) % 7, (todayIdx + 4) % 7, (todayIdx + 5) % 7]
@@ -163,6 +166,7 @@ const profile: UserProfile = {
   created_at: new Date(anchorNowMs() - Number(new URLSearchParams(location.search).get('started') ?? 9) * 86400000).toISOString(),
   // ?pregnant=1 (28 Nov 2026, the swap card's hard stop): INPUT only; what it rules out is the app's to decide.
   ...(new URLSearchParams(location.search).get('pregnant') === '1' ? { gender: 'female' as const, health_conditions: ['pregnancy'] } : {}),
+  ...(FREEDOM ? { fitness_goal: 'functional' as const, training_style: 'functional' as const } : {}),
 } as UserProfile
 // ?bday=today / ?bday=tomorrow (9 Nov 2026, the birthday wish): a date of birth 30 years before the harness's today, or
 // the day after it. INPUT only: whether today is the birthday is the app's to decide.
@@ -817,7 +821,7 @@ const db: Db = {
   // Somebody with a conversation behind them has been asked when they train (his 22 Dec 2026 brief), so a driver about
   // something else does not meet that question first. verify:coach-messages sets its own switches.
   fitness_profiles: [{ ...profile, id: PROFILE_ID, notification_switches: { training_time_asked_at: new Date(anchorNowMs() - 30 * 86400000).toISOString() } }],
-  daily_metrics: [], exercise_set_logs: [...dayStateSeed.sets, ...finishedSets, ...earlierSets], workout_sessions: [...(earlierSets.length > 0 ? [{ id: 'ws-earlier', profile_id: PROFILE_ID, date: earlierSets[0].date, is_completed: true, felt: null }] : []), ...(TRAINED_BEFORE ? [{ id: 'ws-lastweek', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 6 * 86400000)), is_completed: true, felt: null }] : []), ...finishedSession, ...movedInSession, ...movedAwaySession, ...dayStateSeed.sessions], cardio_logs: new URLSearchParams(location.search).get('oldwalk') === '1' ? [{ id: 'c-oldwalk', user_id: PROFILE_ID, date: isoOf(anchorDate()), activity_name: 'Walk', duration_minutes: 5, intensity_rpe: 3, notes: null, completed_at: new Date(anchorNowMs() - 3 * 3600000).toISOString() }] : [],
+  daily_metrics: [], exercise_set_logs: [...dayStateSeed.sets, ...finishedSets, ...earlierSets], workout_sessions: [...(earlierSets.length > 0 ? [{ id: 'ws-earlier', profile_id: PROFILE_ID, date: earlierSets[0].date, is_completed: true, felt: null }] : []), ...(TRAINED_BEFORE ? [{ id: 'ws-lastweek', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 6 * 86400000)), is_completed: true, felt: null }] : []), ...finishedSession, ...movedInSession, ...movedAwaySession, ...dayStateSeed.sessions, ...(new URLSearchParams(location.search).get('mark') === 'swim' ? [{ id: 'ws-swim', profile_id: PROFILE_ID, date: isoOf(anchorDate()), split_type: 'swapped', swapped_for_activity: 'Swim', is_completed: false }] : [])], cardio_logs: new URLSearchParams(location.search).get('oldwalk') === '1' ? [{ id: 'c-oldwalk', user_id: PROFILE_ID, date: isoOf(anchorDate()), activity_name: 'Walk', duration_minutes: 5, intensity_rpe: 3, notes: null, completed_at: new Date(anchorNowMs() - 3 * 3600000).toISOString() }] : [],
   daily_steps: [], meal_events: [...dayStateSeed.meals, ...mealYesterday], meal_plan_picks: [], meal_plan_slots: topUpSeed.slots,
   favorite_meals: [], grocery_items: topUpSeed.list, load_suggestions: [], pending_actions: [],
   plan_adaptations: KNEE_EASE ? [kneeEaseRow(PROFILE_ID)] : [], user_facts: [], user_context_facts: [], user_goals: [],
@@ -865,7 +869,7 @@ const KIT = new URLSearchParams(location.search).get('kit') === '1'
 // the chat writes is held here as App holds it, so the driver can read what today
 // became; and the app's OWN trial is exposed, so the driver can compare the card
 // with what the day menu would build (parity by construction, read off both).
-const KINDTODAY = new URLSearchParams(location.search).get('kindtoday') === '1'
+const KINDTODAY = FREEDOM || new URLSearchParams(location.search).get('kindtoday') === '1'
 // ITEM 1's four coach routes (28 Nov 2026): the real controllers and App-shaped saves, recorded on window so the driver
 // can read what Apply and Undo actually wrote. INPUT only: the cards are the planners' own.
 const ROUTES = new URLSearchParams(location.search).get('routes') === '1'
@@ -900,7 +904,7 @@ const rescheduledMeso = mesocycle.map(w => w.week_number < 2 ? w : {
 } : null
 
 function Harness() {
-  const [, setTick] = useState(0)
+  const [tick, setTick] = useState(0)
   const [chatAttention, setChatAttention] = useState(false)
   const readKitFacts = () => ((db.user_facts ?? []) as unknown as UserFactRow[]).filter(f => f.status === 'active')
   const [kitFacts, setKitFacts] = useState<UserFactRow[]>(readKitFacts)
@@ -1032,6 +1036,8 @@ function Harness() {
               // A plan whose weeks are all behind them (?started=120): App's restart, recorded for coach-answers.mjs.
               onRestartPlan={PLAN_OVER ? async () => { const w = window as unknown as { __restarted?: number }; w.__restarted = (w.__restarted ?? 0) + 1; return null } : undefined}
               onLogsUpdated={() => setTick(t => t + 1)}
+              // As App does (bumpCoachData): the chat re-reads its week after a write of its own.
+              dataVersion={FREEDOM ? tick : undefined}
               onWeightLogged={noop}
               onMesocycleUpdated={KINDTODAY ? setKindMeso : m => { (window as unknown as { __savedPlan?: unknown }).__savedPlan = m }}
               onProfileChanged={ROUTES ? (p: Partial<UserProfile>) => setRoutePatch(x => ({ ...x, ...p })) : noop}
