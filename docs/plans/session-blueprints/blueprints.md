@@ -57,7 +57,7 @@ First name that the person can do wins. "Home gym" is dumbbells, bench and bands
 | SINGLE-LEG | `Bulgarian Split Squats`, `Walking Lunges`, `Step-Ups` | `Bulgarian Split Squats`, `Dumbbell Reverse Lunge` | `Dumbbell Reverse Lunge`, `Walking Lunges` | `Reverse Lunge (Bodyweight)`, `Split Squat (Bodyweight)` |
 | QUAD-2 | `Leg Press`, `Hack Squat` | `Goblet Squats`, `Dumbbell Front Squat` | `Goblet Squats`, `Dumbbell Front Squat` | none |
 | QUAD-ISO | `Leg Extensions` | `Reverse Nordic Curl` | `Reverse Nordic Curl` | `Reverse Nordic Curl` |
-| CURL | `Seated Leg Curl`, `Lying Leg Curl` | `Seated Band Leg Curl`, `Dumbbell Leg Curl`, `Sliding Leg Curl` | `Dumbbell Leg Curl`, `Sliding Leg Curl` | `Sliding Leg Curl`, `Prone Hamstring Curl (Bodyweight)` |
+| CURL * | `Seated Leg Curl`, `Lying Leg Curl` | `Seated Band Leg Curl`, `Dumbbell Leg Curl`, `Sliding Leg Curl` | `Seated Band Leg Curl`, `Dumbbell Leg Curl`, `Sliding Leg Curl` | `Sliding Leg Curl`, `Prone Hamstring Curl (Bodyweight)` |
 | H-PRESS | `Dumbbell Bench Press`, `Chest Press Machine` | `Dumbbell Bench Press`, `Push-Ups` | `Dumbbell Floor Press`, `Push-Ups` | `Push-Ups`, `Deficit Push-Ups` |
 | INCLINE | `Incline Dumbbell Press`, `Incline Machine Press`, `Incline Barbell Bench Press` | `Incline Dumbbell Press`, `Decline Push-Ups` | `Decline Push-Ups`, `Push-Ups` | `Decline Push-Ups`, `Wide Push-Ups` |
 | V-PRESS | `Dumbbell Shoulder Press`, `Shoulder Press Machine`, `Landmine Press`, `Overhead Press` | `Dumbbell Shoulder Press`, `Half-Kneeling Single-Arm Dumbbell Press` | `Dumbbell Shoulder Press`, `Arnold Press` | `Pike Push-Ups` |
@@ -65,43 +65,46 @@ First name that the person can do wins. "Home gym" is dumbbells, bench and bands
 | ROW | `Chest-Supported Row`, `Seated Cable Row`, `Seated Machine Row` | `Dumbbell Rows`, `Chest-Supported Row` | `Bent-Over Dumbbell Row`, `Single-Arm Kettlebell Row` | `Table Row`, `Towel Row` |
 | V-PULL | `Lat Pulldown`, `Close-Grip Lat Pulldown` | `Band Lat Pulldown`, `Kneeling Band Lat Pulldown` | `Band Lat Pulldown`, `Kneeling Band Lat Pulldown` | `Pull-Ups`, `Chin-Ups`, `Pull-Up Negatives` |
 | LAT-ISO | `Straight-Arm Pulldown`, `Single-Arm Cable Row` | `Dumbbell Pullover` | none | none |
-| CHEST-ISO | `Cable Flyes`, `Pec Deck Machine` | `Dumbbell Flyes`, `Dumbbell Squeeze Press` | none | none |
-| SIDE DELT | `Lateral Raises`, `Cable Lateral Raises`, `Machine Lateral Raise` | `Lateral Raises`, `Band Lateral Raise` | `Lateral Raises`, `Band Lateral Raise` | none |
-| REAR DELT | `Reverse Pec Deck`, `Face Pulls`, `Cable Rear Delt Fly` | `Rear Delt Flyes`, `Band Face Pulls` | `Rear Delt Flyes`, `Band Pull-Aparts` | `Prone Y-T Raises` |
-| BICEPS | `Incline Dumbbell Curls`, `Cable Curls`, `Preacher Curl (EZ bar)`, `Hammer Curls` | `Dumbbell Curls`, `Hammer Curls`, `Band Curl` | `Dumbbell Curls`, `Hammer Curls` | `Backpack Curl` |
-| TRICEPS | `Rope Tricep Pushdown`, `Overhead Tricep Extension`, `Skull Crushers` | `Lying Dumbbell Tricep Extension`, `Overhead Tricep Extension`, `Band Tricep Pushdown` | `Overhead Tricep Extension`, `Band Tricep Pushdown` | `Chair Dips`, `Close-Grip Push-Ups` |
+| CHEST-ISO * | `Cable Flyes`, `Pec Deck Machine` | `Dumbbell Flyes` | none | none |
+| SIDE DELT * | `Lateral Raises`, `Cable Lateral Raises`, `Machine Lateral Raise` | `Lateral Raises`, `Band Lateral Raise` | `Lateral Raises`, `Band Lateral Raise` | none |
+| REAR DELT * | `Reverse Pec Deck`, `Face Pulls`, `Cable Rear Delt Fly` | `Rear Delt Flyes`, `Band Face Pulls` | `Rear Delt Flyes`, `Band Pull-Aparts` | `Prone Y-T Raises` |
+| BICEPS * | `Incline Dumbbell Curls`, `Cable Curls`, `Preacher Curl (EZ bar)`, `Hammer Curls` | `Dumbbell Curls`, `Hammer Curls`, `Band Curl` | `Dumbbell Curls`, `Hammer Curls` | `Backpack Curl` |
+| TRICEPS * | `Rope Tricep Pushdown`, `Overhead Tricep Extension`, `Skull Crushers` | `Lying Dumbbell Tricep Extension`, `Overhead Tricep Extension`, `Band Tricep Pushdown` | `Overhead Tricep Extension`, `Band Tricep Pushdown` | `Chair Dips`, `Close-Grip Push-Ups` |
 | CALF | `Standing Calf Raise Machine`, `Seated Calf Raises` | `Single-Leg Dumbbell Calf Raise`, `Calf Raises (Bodyweight)` | `Single-Leg Dumbbell Calf Raise`, `Calf Raises (Bodyweight)` | `Single-Leg Calf Raise (Bodyweight)`, `Calf Raises (Bodyweight)` |
 | HIP-SIDE | `Hip Abduction Machine` | none | none | none |
 | TRUNK | `Cable Crunch`, `Hanging Leg Raises`, `Reverse Crunch` | `Dead Bug`, `Side Plank`, `Reverse Crunch` | `Dead Bug`, `Side Plank`, `Reverse Crunch` | `Dead Bug`, `Side Plank`, `Reverse Crunch` |
 | ANTI-ROTATION | `Pallof Press`, `Cable Woodchops` | `Pallof Press`, `Dumbbell Woodchop` | `Pallof Press`, `Dumbbell Woodchop` | `Side Plank`, `Bird Dog` |
 | ROTATION | `Landmine Rotation`, `Cable Woodchops` | `Dumbbell Woodchop` | `Dumbbell Woodchop` | none |
 | POWER | `Medicine Ball Slams` | `Medicine Ball Slams` | `Medicine Ball Slams` | `Medicine Ball Slams` |
+| JUMP | `Box Jumps`, `Broad Jumps` | `Broad Jumps` | `Broad Jumps` | `Broad Jumps` |
 | CARRY | `Suitcase Carry` | `Suitcase Carry` | `Suitcase Carry` | `Loaded Backpack Walk` |
 | BALANCE | `Single-Leg Balance Hold` | `Single-Leg Balance Hold` | `Single-Leg Balance Hold` | `Single-Leg Balance Hold` |
 
-| Slot | When it leads the day | Supported order | In a pair | When nothing on the list is allowed | Then |
-|---|---|---|---|---|---|
-| SQUAT | home: `Barbell Squats`, `Goblet Squats` | `Leg Press`, `Goblet Squats`, `Box Squat (Bodyweight)` |  | `Goblet Squats`, `Spanish Squat`, `Box Squat (Bodyweight)`, `Wall Sit` |  |
-| SIT-TO-STAND |  |  |  | `Box Squat (Bodyweight)`, `Low Box Step-Up` |  |
-| HINGE | gym: `Trap Bar Deadlift`, `Deadlifts`; home: `Trap Bar Deadlift`, `Deadlifts` |  |  |  | THRUST and CURL |
-| THRUST | home: `Hip Thrust`, `Dumbbell Hip Thrust` | `Machine Hip Thrust`, `Smith Machine Hip Thrust`, `Dumbbell Hip Thrust`, `Glute Bridge` |  | `Glute Bridge`, `Multi-Hip Machine` |  |
-| SINGLE-LEG |  | `Step-Ups`, `Low Box Step-Up`, `Split Squat (Bodyweight)` |  | `Low Box Step-Up`, `Split Squat (Bodyweight)` |  |
-| QUAD-2 |  |  |  |  | SINGLE-LEG |
-| CURL |  |  |  | `Seated Band Leg Curl`, `Sliding Leg Curl` |  |
-| H-PRESS | gym: `Barbell Bench Press`; home: `Barbell Bench Press`, `Dumbbell Bench Press` | `Chest Press Machine`, `Dumbbell Bench Press`, `Dumbbell Floor Press`, `Incline Push-Ups` |  | `Neutral-Grip Dumbbell Press`, `Dumbbell Floor Press`, `Incline Push-Ups`, `Push-Ups (Fists)`, `Incline Push-Ups (Fists)`, `Incline Dumbbell Press`, `Knee Push-Ups`, `Wall Push-Ups`, `Cushion Chest Squeeze` |  |
-| INCLINE |  | `Incline Dumbbell Press`, `Incline Machine Press`, `Incline Push-Ups` |  | `Push-Ups`, `Knee Push-Ups`, `Incline Push-Ups`, `Neutral-Grip Dumbbell Press`, `Dumbbell Floor Press`, `Incline Push-Ups (Fists)`, `Chest Press Machine` |  |
-| V-PRESS |  | `Shoulder Press Machine`, `Dumbbell Shoulder Press` |  | `Pike Push-Ups (Hands Raised)`, `Landmine Press`, `Band Shoulder Press` |  |
-| ONE-ARM PRESS |  |  |  | `Pike Push-Ups`, `Pike Push-Ups (Hands Raised)` |  |
-| ROW | gym: `T-Bar Rows` | `Chest-Supported Row`, `Dumbbell Rows`, `Seated Machine Row` | `Seated Cable Row`, `Chest-Supported Row`, `Dumbbell Rows` | `Dumbbell Rows`, `Single-Arm Cable Row`, `Table Row`, `Towel Row` |  |
-| V-PULL | gym: `Pull-Ups`; home: `Pull-Ups`; dumbbell: `Pull-Ups` |  |  | `Pull-Ups (Assisted)`, `Kneeling Band Lat Pulldown`, `Dumbbell Pullover` | ROW |
-| CHEST-ISO |  |  |  | `Wide Push-Ups`, `Knee Push-Ups`, `Incline Push-Ups` |  |
-| REAR DELT |  |  |  | `Rear Delt Flyes`, `Band Pull-Aparts` |  |
-| BICEPS |  |  |  | `Cable Curls`, `Band Curl` |  |
-| TRICEPS |  |  |  | `Rope Tricep Pushdown`, `Band Tricep Pushdown` |  |
-| CALF |  | `Leg Press Calf Raise`, `Seated Calf Raises` |  | `Calf Raises (Bodyweight)` |  |
-| TRUNK |  | `Dead Bug`, `Side Plank` |  | `Dead Bug`, `Side Plank`, `Bird Dog` |  |
-| ANTI-ROTATION |  |  |  | `Side Plank`, `Bird Dog` |  |
-| CARRY |  |  |  |  | ANTI-ROTATION |
+\* In a gym these do the same job equally well: which comes first is the person's own, and never changes.
+
+| Slot | When it leads the day | Supported order | A novice from 50 | In a pair | When nothing on the list is allowed | Then |
+|---|---|---|---|---|---|---|
+| SQUAT | home: `Barbell Squats`, `Goblet Squats` | `Leg Press`, `Goblet Squats`, `Box Squat (Bodyweight)` |  |  | `Goblet Squats`, `Spanish Squat`, `Box Squat (Bodyweight)`, `Wall Sit` |  |
+| SIT-TO-STAND |  |  |  |  | `Box Squat (Bodyweight)`, `Low Box Step-Up` |  |
+| HINGE | gym: `Trap Bar Deadlift`, `Deadlifts`; home: `Trap Bar Deadlift`, `Deadlifts` |  |  |  |  | THRUST and CURL |
+| THRUST | home: `Hip Thrust`, `Dumbbell Hip Thrust` | `Machine Hip Thrust`, `Smith Machine Hip Thrust`, `Dumbbell Hip Thrust`, `Glute Bridge` |  |  | `Glute Bridge`, `Multi-Hip Machine` |  |
+| SINGLE-LEG |  | `Step-Ups`, `Low Box Step-Up`, `Split Squat (Bodyweight)` | `Step-Ups`, `Split Squat (Bodyweight)`, `Dumbbell Reverse Lunge` |  | `Low Box Step-Up`, `Split Squat (Bodyweight)` |  |
+| QUAD-2 |  |  |  |  |  | SINGLE-LEG |
+| CURL |  |  |  |  | `Seated Band Leg Curl`, `Sliding Leg Curl` |  |
+| H-PRESS | gym: `Barbell Bench Press`; home: `Barbell Bench Press`, `Dumbbell Bench Press` | `Chest Press Machine`, `Dumbbell Bench Press`, `Dumbbell Floor Press`, `Incline Push-Ups` |  |  | `Neutral-Grip Dumbbell Press`, `Dumbbell Floor Press`, `Incline Push-Ups`, `Push-Ups (Fists)`, `Incline Push-Ups (Fists)`, `Incline Dumbbell Press`, `Knee Push-Ups`, `Wall Push-Ups`, `Cushion Chest Squeeze` |  |
+| INCLINE |  | `Incline Dumbbell Press`, `Incline Machine Press`, `Incline Push-Ups` |  |  | `Push-Ups`, `Knee Push-Ups`, `Incline Push-Ups`, `Neutral-Grip Dumbbell Press`, `Dumbbell Floor Press`, `Incline Push-Ups (Fists)`, `Chest Press Machine` |  |
+| V-PRESS |  | `Shoulder Press Machine`, `Dumbbell Shoulder Press` |  |  | `Pike Push-Ups (Hands Raised)`, `Landmine Press`, `Band Shoulder Press` |  |
+| ONE-ARM PRESS |  |  |  |  | `Pike Push-Ups`, `Pike Push-Ups (Hands Raised)` |  |
+| ROW | gym: `T-Bar Rows` | `Chest-Supported Row`, `Dumbbell Rows`, `Seated Machine Row` |  | `Seated Cable Row`, `Chest-Supported Row`, `Dumbbell Rows` | `Dumbbell Rows`, `Single-Arm Cable Row`, `Table Row`, `Towel Row` |  |
+| V-PULL | gym: `Pull-Ups`; home: `Pull-Ups`; dumbbell: `Pull-Ups` |  |  |  | `Pull-Ups (Assisted)`, `Kneeling Band Lat Pulldown`, `Dumbbell Pullover` | ROW |
+| CHEST-ISO |  | `Pec Deck Machine` |  |  | `Wide Push-Ups`, `Knee Push-Ups`, `Incline Push-Ups` |  |
+| REAR DELT |  |  |  |  | `Rear Delt Flyes`, `Band Pull-Aparts` |  |
+| BICEPS |  |  |  |  | `Cable Curls`, `Band Curl` |  |
+| TRICEPS |  |  |  |  | `Rope Tricep Pushdown`, `Band Tricep Pushdown` |  |
+| CALF |  | `Leg Press Calf Raise`, `Seated Calf Raises` |  |  | `Calf Raises (Bodyweight)` |  |
+| TRUNK |  | `Dead Bug`, `Side Plank` |  |  | `Dead Bug`, `Side Plank`, `Bird Dog` |  |
+| ANTI-ROTATION |  |  |  |  | `Side Plank`, `Bird Dog` |  |
+| CARRY |  |  |  |  |  | ANTI-ROTATION |
 
 `Nordic Hamstring Curl` and `Pistol Squat Progression` are advanced only and sit on no list. `Cable Pull-Through` loads the lower back by the app's own tags and sits on no list either.
 
@@ -145,7 +148,7 @@ Tier 1 = slot 1 of a day (the main lift). Tier 2 = the other compound slots. Tie
 | conditioning | intermediate | 3/3/2 | 3/3/2 | 4/3/3 | 4/3/3 | 4/4/3 |
 | conditioning | advanced | 3/3/2 | 3/3/2 | 4/3/3 | 4/3/3 | 4/4/3 |
 
-A place in (b) can carry its own count, or "+1": *muscle* = muscle gain from novice, 45 minutes up; *recovery* = advanced, or intermediate at high recovery, 60 minutes up; *long* = anyone past beginner at 60 minutes up. Never past four.
+A place in (b) can carry its own count, or "+1": *muscle* = muscle gain from novice, 45 minutes up; *recovery* = advanced, or intermediate at high recovery, 60 minutes up. Never past four, and the two halves of a pair always have the same sets.
 
 **Exact reps.** "Learner" is a beginner or a novice from 60. A hip thrust leads at tier 2's reps. Body weight or a band cannot get heavier, so its reps are 12-20 (both legs), 8-12 (one leg) or 8-15 (upper body). *From the data.*
 
@@ -173,7 +176,7 @@ A place in (b) can carry its own count, or "+1": *muscle* = muscle gain from nov
 | conditioning | delts | 12-15 | 12-15 | 10-15 | 10-15 |
 
 Level moves it:
-- **Beginner:** every slot 2-3 x 10-12 at 3 left, rest 60-90 s (120 s on the lead lift with 45 minutes or more), nothing under 8 reps, at most 18 working sets and 5-7 slots a session, no POWER slot.
+- **Beginner:** every slot 2-3 x 10-12 at 3 left, rest 60-90 s (120 s on the lead lift with 45 minutes or more), nothing under 8 reps, at most 18 working sets and 5-7 slots a session, no POWER or JUMP slot. For muscle gain the small lifts take two sets each, so chest, arms and calves all fit under the 18; that cap, not the clock, is what ends a beginner's day.
 - **Novice:** tier 1 at 8-10; 3 sets on compounds, 2-3 on isolation; 2 left on everything, isolation included (a novice's "1 left" is not reliable).
 - **Intermediate:** as the table.
 - **Advanced:** tier 1 takes four sets from 45 minutes and five at 90; tier 3 to 1, last set 0.
@@ -203,36 +206,36 @@ Slots marked **E** are essential: the day is not that day without them, and they
 
 Listed in the order trained and kept: cuts come from the bottom, essentials (**E**) last. Unpaired trunk work, then a carry, then balance always finish the day. Of two tier 1 places the first that applies leads. "Learner" is the beginner's day, "older" a beginner or novice from 60, "build" muscle gain and fat loss from novice, "perform" functional and conditioning goals from novice. *From the data.*
 
-- **A learner** (Full Body A): SQUAT **E**, H-PRESS **E**, ROW **E**, CURL **E** (pair B), SIDE DELT (pair B), TRUNK
-- **B learner** (Full Body B): HINGE **E**, QUAD-2 **E** [hypertrophy; not 20-30], SINGLE-LEG **E** [fat_loss/functional/conditioning; not 20-30], V-PULL **E**, V-PRESS **E**, REAR DELT (pair B), TRUNK (pair B)
-- **C learner** (Full Body C): THRUST **E**, INCLINE **E**, ROW **E**, SQUAT x 2, CURL **E**, CARRY x 2 [fat_loss/functional/conditioning], BICEPS x 2 [hypertrophy]
+- **A learner** (Full Body A): SQUAT **E**, H-PRESS **E**, ROW **E**, CURL **E** (pair B) [fat_loss/functional/conditioning], SIDE DELT (pair B) [fat_loss/functional/conditioning], TRUNK [fat_loss/functional/conditioning], CURL **E** (pair B) x 2 [hypertrophy], CHEST-ISO (pair B) x 2 [hypertrophy], TRICEPS (pair C) x 2 [hypertrophy], CALF (pair C) x 2 [hypertrophy]
+- **B learner** (Full Body B): HINGE **E**, QUAD-2 **E** [hypertrophy; not 20-30], SINGLE-LEG **E** [fat_loss/functional/conditioning; not 20-30], V-PULL **E**, V-PRESS **E**, REAR DELT (pair B) x 2, TRUNK (pair B) x 2, CALF x 2 [hypertrophy]
+- **C learner** (Full Body C): THRUST **E** [a bench or body weight only], SQUAT **E** from `Dumbbell Front Squat` [dumbbells only], INCLINE **E**, ROW **E**, SQUAT x 2 at 4 left [fat_loss/functional/conditioning; a bench or body weight only], THRUST x 2 [dumbbells only], CURL **E** [fat_loss/functional/conditioning], CARRY x 2 [fat_loss/functional/conditioning], CURL **E** (pair B) x 2 [hypertrophy], SIDE DELT (pair B) x 2 [hypertrophy], BICEPS (pair C) x 2 [hypertrophy], TRICEPS (pair C) x 2 [hypertrophy]
 - **A older** (Full Body A): SQUAT **E**, H-PRESS **E**, ROW **E**, CURL **E** [not 20-30], REAR DELT (pair B) x 2, BALANCE **E** (pair B), CALF x 2
 - **B older** (Full Body B): HINGE **E**, SINGLE-LEG **E** [45-60, 60-90, 90+], SINGLE-LEG [30-45], V-PULL **E**, V-PRESS **E**, CARRY **E** x 2, BALANCE **E**
 - **C older** (Full Body C): SIT-TO-STAND **E**, THRUST **E**, INCLINE **E**, ROW **E**, CURL x 2, ANTI-ROTATION (pair B) x 2, BALANCE **E** (pair B)
-- **A build** (Full Body A): SQUAT **E**, H-PRESS **E** (pair A) +1 muscle, ROW **E** (pair A), CURL **E**, SIDE DELT (pair B), TRICEPS (pair B), TRUNK, CHEST-ISO [60-90, 90+], CALF [60-90, 90+]
-- **B build** (Full Body B): HINGE **E**, QUAD-2 **E** [not 20-30], V-PULL **E** (pair A) +1 long, V-PRESS **E** (pair A), CHEST-ISO x 2 [two-day week], REAR DELT (pair B), BICEPS (pair B) [hypertrophy], CALF (pair C), TRUNK (pair C) x 2 [three days or more]
-- **C build** (Full Body C): THRUST **E**, CURL **E** (pair B), QUAD-ISO (pair B), INCLINE **E** (pair A) +1 muscle, ROW **E** (pair A) +1 long, BICEPS (pair C) x 2 [hypertrophy], TRICEPS (pair C) x 2 [hypertrophy], SIDE DELT [fat_loss], CALF x 2
+- **A build** (Full Body A): SQUAT **E**, H-PRESS **E** (pair A) +1 muscle, ROW **E** (pair A) +1 muscle, CURL **E**, SIDE DELT (pair B), TRICEPS (pair B), TRUNK x 2, CHEST-ISO [60-90, 90+], CALF [60-90, 90+]
+- **B build** (Full Body B): HINGE **E** from `Romanian Deadlifts`, QUAD-2 **E** [hypertrophy; not 20-30], SINGLE-LEG **E** [fat_loss; not 20-30], V-PULL **E** (pair A), V-PRESS **E** (pair A), CHEST-ISO x 2 [two-day week], REAR DELT (pair B), BICEPS (pair B) [hypertrophy], CARRY x 2 [fat_loss; hybrid/functional/combat style], CALF (pair C) x 2, TRUNK (pair C) x 2 [three days or more]
+- **C build** (Full Body C): THRUST **E** [a bench or body weight only], SQUAT **E** from `Dumbbell Front Squat` [dumbbells only], CURL **E** (pair B), QUAD-ISO (pair B), INCLINE **E** (pair A), ROW **E** (pair A), BICEPS (pair C) x 2 [hypertrophy], TRICEPS (pair C) x 2 [hypertrophy], SIDE DELT [fat_loss], CALF x 2
 - **A perform** (Full Body A): SQUAT **E**, H-PRESS **E** (pair A), ROW **E** (pair A), CURL **E**, ANTI-ROTATION x 2, REAR DELT, CALF
 - **B perform** (Full Body B): HINGE **E**, SINGLE-LEG **E** [not 20-30], V-PULL **E** (pair A), V-PRESS **E** (pair A) [not 20-30], ONE-ARM PRESS **E** (pair A) [20-30], REAR DELT, CALF [60-90, 90+], CARRY **E** x 2
-- **C perform** (Full Body C): SINGLE-LEG **E** [intermediate/advanced], THRUST **E** [novice], CURL **E**, INCLINE **E** (pair A), ROW **E** (pair A), SIDE DELT, ANTI-ROTATION x 2, CALF [60-90, 90+], CARRY **E** x 2 [not 20-30]
-- **Upper A** (Upper A (Chest and Back)): H-PRESS **E**, ROW **E** x as the lead, CHEST-ISO **E** [not 20-30], V-PULL **E** x 2, SIDE DELT, BICEPS (pair B), TRICEPS (pair B), REAR DELT [90+]
-- **Upper B** (Upper B (Back and Upper Chest)): V-PULL **E**, INCLINE **E** x as the lead, ROW **E**, V-PRESS [no Push day], CHEST-ISO [with a Push day], REAR DELT (pair B), SIDE DELT (pair B), BICEPS (pair C), TRICEPS (pair C)
-- **Lower A** (Lower A (Squat-led)): SQUAT **E**, HINGE **E**, QUAD-2, CURL **E** +1 recovery, CALF +1 recovery, TRUNK [no Push day]
-- **Lower B** (Lower B (Hip-led)): HINGE **E** [intermediate/advanced; hybrid], THRUST **E**, SINGLE-LEG **E**, CURL **E** +1 recovery, QUAD-ISO, CALF +1 recovery, TRUNK, HIP-SIDE [60-90, 90+; when THRUST leads], CARRY x 2 [hybrid]
+- **C perform** (Full Body C): SINGLE-LEG **E** [intermediate/advanced], THRUST **E** [novice; a bench or body weight only], SQUAT **E** from `Dumbbell Front Squat` [novice; dumbbells only], CURL **E**, INCLINE **E** (pair A), ROW **E** (pair A), SIDE DELT, ANTI-ROTATION x 2, CALF [60-90, 90+], CARRY **E** x 2 [not 20-30]
+- **Upper A** (Upper A (Chest and Back)): H-PRESS **E**, ROW **E** x as the lead, CHEST-ISO **E** +1 recovery [not 20-30], V-PULL **E** [hypertrophy; 45-60, 60-90, 90+], V-PULL **E** x 2 [hypertrophy; not 45-60, 60-90, 90+], V-PULL **E** x 2 [fat_loss], SIDE DELT +1 recovery, BICEPS (pair B), TRICEPS (pair B), REAR DELT [bodybuilding style; 60-90, 90+], REAR DELT [hybrid/functional/combat style; 90+]
+- **Upper B** (Upper B (Back and Upper Chest)): V-PULL **E**, INCLINE **E** x as the lead, ROW **E**, V-PRESS from `Landmine Press` [hypertrophy; hybrid/functional/combat style; no Push day], V-PRESS [hypertrophy; bodybuilding style; no Push day], V-PRESS [fat_loss; 60-90, 90+; no Push day], CHEST-ISO [with a Push day], REAR DELT (pair B), SIDE DELT (pair B), BICEPS (pair C), TRICEPS (pair C), CHEST-ISO [90+; no Push day]
+- **Lower A** (Lower A (Squat-led)): JUMP x 3 [intermediate/advanced; hybrid/functional/combat style; 45-60, 60-90, 90+], SQUAT **E**, HINGE **E**, SINGLE-LEG from `Walking Lunges` [fat_loss; hybrid/functional/combat style], QUAD-2 [fat_loss; bodybuilding style], QUAD-2 [hypertrophy; hybrid/functional/combat style], QUAD-2 from `Hack Squat` [hypertrophy; bodybuilding style], CURL **E** +1 recovery, QUAD-ISO [hypertrophy; bodybuilding style; 60-90, 90+], CALF +1 recovery, TRUNK [no Push day]
+- **Lower B** (Lower B (Hip-led)): HINGE **E** [intermediate/advanced; hybrid/functional/combat style], HINGE **E** [dumbbells only], THRUST **E**, SINGLE-LEG **E**, CURL **E** +1 recovery, QUAD-ISO, CALF +1 recovery, CARRY x 2 [hybrid/functional/combat style], TRUNK, HIP-SIDE [60-90, 90+; when THRUST leads]
 - **Upper A perform** (Upper A (Chest and Back)): H-PRESS **E**, ROW **E**, ANTI-ROTATION **E** x 2, V-PRESS, V-PULL x 2 [45-60, 60-90, 90+], REAR DELT (pair B), SIDE DELT (pair B)
-- **Upper B perform** (Upper B (Back and Upper Chest)): V-PULL **E**, INCLINE **E**, ROW **E**, ONE-ARM PRESS, CHEST-ISO [45-60, 60-90, 90+], REAR DELT (pair B), TRUNK (pair B) x 2
-- **Lower A perform** (Lower A (Squat-led)): SQUAT **E**, HINGE **E**, QUAD-2, CURL **E**, CALF, TRUNK x 2 [60-90, 90+]
-- **Lower B perform** (Lower B (Hip-led)): HINGE **E** [intermediate/advanced], THRUST **E** [novice], SINGLE-LEG **E**, THRUST [intermediate/advanced; 60-90, 90+], CURL **E**, QUAD-ISO, CALF, HIP-SIDE [60-90, 90+], CARRY **E** x 2 [not 20-30]
+- **Upper B perform** (Upper B (Back and Upper Chest)): V-PULL **E**, INCLINE **E**, ROW **E**, ONE-ARM PRESS, CHEST-ISO [45-60, 60-90, 90+], REAR DELT (pair B), TRUNK (pair B)
+- **Lower A perform** (Lower A (Squat-led)): SQUAT **E**, HINGE **E** from `Romanian Deadlifts`, QUAD-2, CURL **E**, CALF, TRUNK x 2 [60-90, 90+]
+- **Lower B perform** (Lower B (Hip-led)): HINGE **E** [intermediate/advanced], HINGE **E** [dumbbells only], THRUST **E**, SINGLE-LEG **E**, THRUST [intermediate/advanced; 60-90, 90+], CURL **E**, QUAD-ISO, CALF, HIP-SIDE [60-90, 90+], CARRY **E** x 2 [not 20-30]
 - **Push** (Push (Chest, Shoulders, Triceps)): H-PRESS **E**, V-PRESS **E** +1 recovery, CHEST-ISO **E** +1 recovery, SIDE DELT **E** +1 recovery, TRICEPS, TRICEPS
 - **Push 2** (Push (Upper Chest-led)): INCLINE **E**, H-PRESS **E**, CHEST-ISO **E**, SIDE DELT **E**, TRICEPS, TRICEPS
 - **Pull** (Pull (Back, Rear Delts, Biceps)): ROW **E**, V-PULL **E** +1 recovery, LAT-ISO, REAR DELT **E** +1 recovery, BICEPS **E**, BICEPS, TRUNK
 - **Pull 2** (Pull (Pull-Up-led)): V-PULL **E**, ROW **E**, LAT-ISO, REAR DELT **E**, BICEPS **E**, BICEPS
-- **Hard Gym** (Heavy Legs, Row, Carry and Rounds (the hard gym day)): SQUAT **E**, HINGE **E**, SINGLE-LEG x 2, CURL **E**, ROW, CARRY x 3
-- **Upper and Power** (Upper Strength and Rotational Power (no loaded legs)): POWER x 3 [intermediate/advanced], ROTATION x 3, H-PRESS **E**, V-PULL **E** x as the lead, V-PRESS, REAR DELT
-- **Easy Day** (Easy Day (Row, Light Press, Easy Aerobic)): ROW **E** x as the lead, INCLINE **E**, REAR DELT (pair B), TRUNK (pair B) x 2
-- **A2 learner** (Full Body A): SQUAT **E**, H-PRESS **E**, V-PULL **E**, CURL **E** (pair B), SIDE DELT (pair B), TRUNK
+- **Hard Gym** (Heavy Legs, Row, Carry and Rounds (the hard gym day)): SQUAT **E**, HINGE **E** from `Romanian Deadlifts`, SINGLE-LEG x 2, CURL **E**, ROW, CARRY x 3
+- **Upper and Power** (Upper Strength and Rotational Power (no loaded legs)): POWER x 3 [intermediate/advanced], ROTATION x 3, H-PRESS **E**, V-PULL **E** x as the lead from `Pull-Ups`, V-PRESS from `Landmine Press`, REAR DELT
+- **Easy Day** (Easy Day (Row, Light Press, Easy Aerobic)): ROW **E** x as the lead at 3 left, INCLINE **E** at 3 left, REAR DELT (pair B), TRUNK (pair B) at 3 left
+- **A2 learner** (Full Body A): SQUAT **E**, H-PRESS **E**, V-PULL **E**, CURL **E** (pair B) [fat_loss/functional/conditioning], SIDE DELT (pair B) [fat_loss/functional/conditioning], TRUNK [fat_loss/functional/conditioning], CURL **E** (pair B) x 2 [hypertrophy], SIDE DELT (pair B) x 2 [hypertrophy], TRICEPS (pair C) x 2 [hypertrophy], CALF (pair C) x 2 [hypertrophy]
 - **A2 older** (Full Body A): SQUAT **E**, H-PRESS **E**, V-PULL **E**, CURL **E** [not 20-30], REAR DELT (pair B) x 2, BALANCE **E** (pair B), CALF x 2
-- **A2 build** (Full Body A): SQUAT **E**, H-PRESS **E** (pair A) +1 muscle, V-PULL **E** (pair A), CURL **E**, SIDE DELT (pair B), TRICEPS (pair B), TRUNK, CHEST-ISO [60-90, 90+], CALF [60-90, 90+]
+- **A2 build** (Full Body A): SQUAT **E**, H-PRESS **E** (pair A) +1 muscle, V-PULL **E** (pair A) +1 muscle, CURL **E**, SIDE DELT (pair B), TRICEPS (pair B), TRUNK x 2, CHEST-ISO [60-90, 90+], CALF [60-90, 90+]
 - **A2 perform** (Full Body A): SQUAT **E**, H-PRESS **E** (pair A), V-PULL **E** (pair A), CURL **E**, ANTI-ROTATION x 2, REAR DELT, CALF
 
 **The three sport-week days (combat or any hard sport; placement in rule 9 of (f))**
@@ -251,7 +254,7 @@ Listed in the order trained and kept: cuts come from the bottom, essentials (**E
 2. ANTI-ROTATION as rotational power (`Landmine Rotation`) for a striker
 3. H-PRESS **E**, tier 1 at low reps
 4. V-PULL **E**
-5. V-PRESS (`Landmine Press` for strikers)
+5. V-PRESS (`Landmine Press` first)
 6. REAR DELT
 7. 10 easy minutes
 
@@ -306,12 +309,16 @@ Must-haves, every week, every goal:
 | Tier 3 | 12-15 | 10-15 | 10-12 | 10-12, last set to 0-1 left (advanced only) |
 | Effort | 2 left (beginner 3) | 2 left | 1-2 left on tier 2 and 3 | as block 3 |
 
-- **Week 1** of the plan finds the weights. **Week 4 of every block** keeps the exercises and the weight, with two thirds of the sets at 3-4 left.
+- **Week 1** of the plan finds the weights. **Week 4 of every block** keeps the exercises at about two thirds of the sets (two at least; one on a small lift). The weight comes down by the app's own rule, about 30%.
 - **Main lifts stay for the whole plan.** Intermediate and advanced may take a close variation in blocks 2 and 4 (`Front Squat` for `Barbell Squats`, `Chin-Ups` for `Pull-Ups`, `Sumo Deadlift` or `Trap Bar Deadlift` for `Deadlifts`).
 - **Accessories change at a new block**, each for the next name on **its own slot's** list. A slot is never replaced by a different slot: the curl stays a curl, the hinge stays a hinge, the row stays a row.
-- *(Not in the code yet: block 3's extra set, the lighter week 4 and the close variations. They belong to step 2, where the app's own weeks are written.)*
+- **A place one block has no room for is left out of all four**, so a day keeps its shape for the whole plan. A later block's names may run two minutes longer; that never costs a place.
+- **Block 3's extra set** goes to the day's lead lift, from intermediate, where the day has the time; never past five.
 - **Volume** grows by about one set per muscle per block for intermediate and up (added to tier 2, not as a new exercise); beginners and novices hold sets and add load and reps.
-- **Progress inside a block:** add reps to the top of the range at the same weight, then weight. Under-60 s isolation work may add a set instead.
+- **Progress inside a block:** the bottom of the range comes up week by week at the same weight.
+- **Progress at a new block, with nothing logged yet:** one real step of weight. Where no step fits under the app's own cap, a small or second lift goes up a rep range instead (to 15, or 20 on one joint), and a main lift keeps the range it had: never fewer reps at the same weight.
+- **A lift new to the plan** opens at the same share of its own estimate as its kind is at already, so a new row never stands far over the press beside it.
+- **Body weight:** never more reps than the person's own estimated strength allows; under the least worth doing, the next name is used.
 
 ---
 
@@ -352,7 +359,8 @@ A warm-up never holds a drill for a joint the day does not train, a loaded lift,
    - The gym adds **at most one** hard interval piece a week, on the Hard Gym Day, shaped to the sport's rounds, on a machine that spares what the sport batters (bike for a striker).
    - Weekly leg volume is cut by about a third against a non-sport peer, by dropping QUAD-2 and CALF first. A striker gets rotational power and rear delts every week.
 10. **Kit is real.** A home plan never names a T-bar, landmine, cable or machine move; a bar move needs the bar and rack ticks. If the list for a slot is empty for that kit, the slot is skipped and said, not filled with something from another slot.
-11. **Beginners:** no Nordic curls, barbell hinges from the floor, pull-up negatives, jumps or swings. One new pattern per slot, repeated for 16 weeks.
+11. **Jumps** are for intermediate and advanced, first in the squat-led day, 45 minutes or more, three sets of four: never a beginner, from 65, pregnant, with a health tick or a sore joint (the app's own stops).
+12. **Beginners:** no Nordic curls, barbell hinges from the floor, pull-up negatives, jumps or swings. One new pattern per slot, repeated for 16 weeks.
 
 ---
 
@@ -387,3 +395,8 @@ What it should stop doing: scoring candidates, rotating accessories by seed, fil
 11. **A strong enough test for pull-ups and push-ups**, from the app's own estimate: under it, the pulldown or the raised push-up is used.
 12. **The power move is slams only**: the day sits beside a hard sport night, where jumps and swings are out.
 13. **Trunk work lives on leg days and the pull day**, never on both lower days and the pull day at once.
+14. **Style shows.** Hybrid, functional and combat styles get the jump, the carry, the work on one leg and, for muscle gain at 60 minutes, a short strong conditioning piece after the last leg day. Bodybuilding gets a second press angle, leg extensions beside the squat, rear delts on both upper days and no carry. Fat loss gets its conditioning inside the week.
+15. **Equal names are shared out by person**, never by chance: two people on the same day may start on a different curl or fly, and each keeps theirs.
+16. **Dumbbells and no bench: a front squat leads the third day.** No hip thrust in the catalogue can be loaded without a bench, and a floor bridge to 20 is no main lift for a heavy person. The bridge stays as small work.
+17. **A beginner's walks sit on training days, at another time**, and so do a low-recovery person's: the owner's ruling of 14 November gives neither any cardio on a rest day. Everybody else's rest-day cardio is optional.
+18. **The cardio a full day cannot hold is a session of its own** at another time that day, never squeezed in over the hour.
