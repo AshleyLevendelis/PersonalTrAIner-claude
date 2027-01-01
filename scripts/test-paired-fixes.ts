@@ -623,7 +623,7 @@ void (async () => {
       const on = wrote?.days.find((d: any) => d.day === 'Monday')
       check('10q. what an open writes is the session he trains that day, moved or borrowed, and it remembers the date', on?.lightened_from?.on === dateOf(10, 'Tuesday') && write.backSince(m5.map((w: any) => (w.week_number === 10 ? wrote : w)), dateOf(10, 'Friday'), dateOf(10, 'Wednesday'), (w: number, d: string) => dateOf(w, d)) === dateOf(10, 'Tuesday'), on?.lightened_from?.on)
       const app = readFileSync(join(ROOT, 'src/App.tsx'), 'utf8'), trained = readFileSync(join(ROOT, 'src/lib/session-trained.ts'), 'utf8')
-      check('10r. App asks which session that is, and writes nothing where the moves were not read', /const trains = createdAt \? await sessionTrainedOn\(id, sweepToday, createdAt/.test(app) && /if \(!trains\) return/.test(app) && /if \(failed \|\|/.test(trained))
+      check('10r. App asks which session that is, and writes nothing where the moves were not read', /const trains = await sessionTrainedOn\(id, sweepToday, createdAt, plan\.length\)\s*if \(!trains\) return null/.test(app) && /if \(failed \|\|/.test(trained))
       const voice = await import(join(ROOT, 'src/lib/coach-voice.ts'))
       check('10s. the first day back never says the full session is back next week', /two weeks after it have a few sets fewer/i.test(voice.FIRST_BACK_LINE) && /e\.eased_back === true\) \? FIRST_BACK_LINE :/.test(readFileSync(join(ROOT, 'src/components/exercise/TodayPanel.tsx'), 'utf8')))
     }
