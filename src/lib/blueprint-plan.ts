@@ -118,7 +118,7 @@ export function blueprintPlanFor(whose: UserProfile, exclusions: string[] = [], 
     warmup: (i, day, who) => {
       const d = weeks[i].days.find(x => x.day === day.day)
       if (!d || !day.warmup || day.exercises.length === 0) return day
-      const made = withLeadIns({ ...day, warmup: { ...day.warmup, ...drillsOf(d) } }, d, who)
+      const made = withLeadIns({ ...day, warmup: { ...day.warmup, ...drillsOf(d) } }, d.rows, who)
       // (The app's clock counts reps a little faster than the sheet's: a day it finds short says so, in a loading week.)
       const short = !made.block_size_note && !made.exercises.some(e => /deload/.test(e.intensity ?? '')) && estimateRequiredDaySeconds(made) < getSessionMinimumSeconds(who.session_duration_preference)
       return short ? { ...made, block_size_note: 'Shorter than the time asked for: the work is done, and nothing is put in to fill the rest.' } : made
@@ -127,8 +127,8 @@ export function blueprintPlanFor(whose: UserProfile, exclusions: string[] = [], 
 }
 
 /** A build-up set is at least the bar (or the lightest pair); under that it is the empty bar, once. (The engine gives small work and carries none.) */
-function withLeadIns(day: WorkoutDay, d: BlueprintDay, profile: UserProfile): WorkoutDay {
-  const lead = d.rows.find(r => r.tier === 1)?.name, short = (day.warmup?.ramp_ups.length ?? 0) > 1 && /^(20-30|30-45)$/.test(profile.session_duration_preference)
+export function withLeadIns(day: WorkoutDay, rows: readonly Pick<BlueprintRow, 'name' | 'tier'>[], profile: UserProfile): WorkoutDay {
+  const lead = rows.find(r => r.tier === 1)?.name, short = (day.warmup?.ramp_ups.length ?? 0) > 1 && /^(20-30|30-45)$/.test(profile.session_duration_preference)
   let extra = 0
   // (Every day's first lift is built up to, whatever the engine's own rule says of it: a hip thrust, a pair of dumbbells, a pull-up with a belt on.)
   const given = day.warmup?.ramp_ups ?? [], first = day.exercises.find(e => e.name === lead), belt = !!first?.suggested_added_load_kg
@@ -136,7 +136,7 @@ function withLeadIns(day: WorkoutDay, d: BlueprintDay, profile: UserProfile): Wo
     ? [{ exercise: first.name, abbreviated: false, sets: belt ? [{ set_number: 1, load_percent: 0, reps: 5, note: 'Your own weight, nothing added' }] : LEAD_IN.map((s, i) => ({ set_number: i + 1, ...s, note: `${s.load_percent}% of today's working weight` })) }, ...given] : given
   const ramp_ups = built.flatMap(block => {
     if (belt && block.exercise === lead) return [block]
-    const ex = day.exercises.find(e => e.name === block.exercise), entry = getExerciseEntry(block.exercise), row = d.rows.find(r => r.name === block.exercise)
+    const ex = day.exercises.find(e => e.name === block.exercise), entry = getExerciseEntry(block.exercise), row = rows.find(r => r.name === block.exercise)
     const kg = ex?.suggested_load_kg
     if (!ex || !entry || !row || kg == null) return []
     const isLead = block.exercise === lead

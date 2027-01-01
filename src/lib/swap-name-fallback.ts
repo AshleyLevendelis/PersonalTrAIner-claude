@@ -9,7 +9,7 @@
 // docs/plans/runs-7-10-batch-1-safety.md.
 // ---------------------------------------------------------------------------
 import type { ExerciseResolution } from './set-parse'
-import type { EquipmentAccess, UserProfile } from './types'
+import type { EquipmentAccess, UserProfile, WorkoutDay } from './types'
 import { searchExerciseCatalogByWords, getExerciseEntry } from './exercise-db'
 import { getReplacementCandidates } from './mesocycle-edit'
 import { isEquipmentAllowed } from './exercise-plan'
@@ -77,9 +77,10 @@ export function swapNameFallback(input: {
   exclusions: string[]
   /** The day's lifts' patterns (dayLiftPatterns), as the screen's swap list is given them. */
   dayPatterns?: string[]
+  day?: WorkoutDay
 }): SwapNameFallback {
   const { typed, oldExercise, resolution, profile, exclusions, dayPatterns } = input
-  const allowed = getReplacementCandidates(oldExercise, profile, exclusions, undefined, dayPatterns).map(c => c.exercise.name)
+  const allowed = getReplacementCandidates(oldExercise, profile, exclusions, undefined, dayPatterns, input.day).map(c => c.exercise.name)
   const allowedSet = new Set(allowed.map(n => n.toLowerCase()))
 
   // Lookalike names: the resolver's own candidates, then the words search with the implement words dropped.

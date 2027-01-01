@@ -15,7 +15,7 @@ import { ensureNearCopies } from '@/lib/near-copies-loader'
 import { getExerciseCompatibilityWarnings } from '@/lib/exercise-plan'
 import { getReplacementCandidates, type SwapScope } from '@/lib/mesocycle-edit'
 import { OUTSIDE_YOUR_STYLE } from '@/lib/coach-voice'
-import type { UserProfile } from '@/lib/types'
+import type { UserProfile, WorkoutDay } from '@/lib/types'
 
 // ---------------------------------------------------------------------------
 // Shared swap confirm dialog for the today view and the peek (LAYOUT-
@@ -58,6 +58,7 @@ export function SwapDialog({
   impactFor,
   startsAt,
   dayPatterns,
+  day,
   onReason,
   onDislike,
   blockEndsOn,
@@ -90,6 +91,8 @@ export function SwapDialog({
   startsAt?: (candidate: ExerciseEntry) => Promise<string | null>
   /** The patterns of the day's own lifts (dayLiftPatterns): a warm-up is swapped for one that suits the day. */
   dayPatterns?: string[]
+  /** The day the swap is on: on one from the session sheet, the place's own list comes first. */
+  day?: WorkoutDay
   /**
    * WHY FIRST. The four answers a swap can have route to four different
    * things, and two of them are not swaps at all — "it hurts" is the injury
@@ -134,7 +137,7 @@ export function SwapDialog({
   }
 
   const replacements = target && profile
-    ? getReplacementCandidates(target.exerciseName, profile, exclusions, softExercisePreferences, dayPatterns)
+    ? getReplacementCandidates(target.exerciseName, profile, exclusions, softExercisePreferences, dayPatterns, day)
     : []
   // ONE LIST, MARKED PER ROW — Ashley's ruling, 18 Sep 2026, settling the
   // collision between her 10 Sep rule (a loaded lift is never offered an

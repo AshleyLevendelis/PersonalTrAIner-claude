@@ -1,0 +1,82 @@
+// A CHANGE TO A DAY THAT CAME FROM THE SESSION BLUEPRINTS (docs/plans/session-blueprints/build-plan.md, step 4). Every edit road asks one
+// question, onSheet(day), and where the answer is yes it stays on the sheet: the place's next name, the place's dose, the sheet's price.
+// Nothing here fills, trims, balances or reorders a day. A day from the old generator never reaches this file.
+import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
+import { BLUEPRINTS_IN_BUILD } from './plan-source'
+import { getExerciseEntry, isContraindicatedFor, type ExerciseEntry } from './exercise-db'
+import { estimateHolds, getFlaggedJoints, knownWorkingWeightsFor } from './exercise-plan'
+import { namesForPlace, RAMP_SET_SECONDS, rowForPlace, unitsOf, unloadedWords, type SavedPlace } from './blueprint-week'
+import { raiseReps, withLeadIns } from './blueprint-plan'
+import { sheetLoads } from './blueprint-load'
+import { SLOTS, type SlotId } from './session-blueprints'
+import { categorize, DELOAD_LOAD_FRACTION, isExternallyLoaded, prescribeLoad, type LoadPrescription } from './load-prescription'
+import { healthSetCeiling, LATE_PREGNANCY_SET_RPE_CEILING } from './health-conditions'
+import { isLoadedCompoundEntry } from './load-prescription'
+import { rebuildWarmup } from './warmup'
+import { phaseOfLabel } from './periodization'
+
+/** A day the sheet wrote, that still holds one of its places. */
+export const onSheet = (d: Pick<WorkoutDay, 'day_type' | 'exercises'> | null | undefined): boolean => BLUEPRINTS_IN_BUILD && !!d?.day_type && d.exercises.some(e => e.slot)
+/** A plan the sheet wrote. */
+export const sheetPlan = (weeks: readonly Pick<MesocycleWeek, 'days'>[]): boolean => BLUEPRINTS_IN_BUILD && weeks.some(w => w.days.some(onSheet))
+/** The person as a road prices them: on a plan from the sheet, by the sheet's prices. Never saved. */
+export const pricedFor = (profile: UserProfile, weeks: readonly Pick<MesocycleWeek, 'days'>[]): UserProfile => (sheetPlan(weeks) && !profile.sheet_prices ? { ...profile, sheet_prices: true } : profile)
+
+function placeOf(e: Exercise, type?: string): SavedPlace | null {
+  if (!e.slot || !(e.slot in SLOTS)) return null
+  const tier = e.in_main_place || e.tier === 'tier_1_primary' ? 1 : e.tier === 'tier_3_isolation' ? 3 : 2
+  return { slot: e.slot as SlotId, tier, sets: e.sets, ...(e.superset_label ? { pair: e.superset_label } : {}), ...(type ? { type } : {}) }
+}
+
+/** What may stand in this row, best first, for a day from the sheet; null for any other row. `profile` is the week's own (edit-week.ts). */
+export function sheetChoices(e: Exercise, day: Pick<WorkoutDay, 'day_type' | 'exercises'>, profile: UserProfile, exclusions: readonly string[]): ExerciseEntry[] | null {
+  const place = onSheet(day) ? placeOf(e, day.day_type) : null
+  if (!place) return null
+  return namesForPlace({ ...profile, sheet_prices: true }, place, exclusions).filter(n => n !== e.name).flatMap(n => getExerciseEntry(n) ?? [])
+}
+/** The one an automatic road takes: not on the day, and not in the week where there is a choice. `undefined`: not a sheet row, ask the old road. `null`: nothing for the place, leave it out. */
+export function sheetPick(e: Exercise, day: Pick<WorkoutDay, 'day_type' | 'exercises'>, profile: UserProfile, exclusions: readonly string[], inWeek: ReadonlySet<string>, onDay: ReadonlySet<string> = new Set(day.exercises.map(x => x.name))): ExerciseEntry | null | undefined {
+  const all = sheetChoices(e, day, profile, exclusions)?.filter(x => !onDay.has(x.name))
+  return all ? all.find(x => !inWeek.has(x.name)) ?? all[0] ?? null : undefined
+}
+
+/**
+ * The row an exercise makes in a place of the sheet, in one week: the place keeps its slot, its pair, its sets and the week's effort; the reps and the
+ * weight are the sheet's for the new lift. A weight he has logged, a testing week, and a lift he gave us a number for are priced by `price`, the road's own.
+ */
+export async function sheetRow(
+  slot: Exercise, entry: ExerciseEntry, profile: UserProfile, week: Pick<MesocycleWeek, 'phase_label' | 'week_in_block' | 'is_deload' | 'isCalibrationWeek'> & { block_number?: number }, late: boolean,
+  price: (reps: string) => Promise<LoadPrescription & { fromLog?: true }>,
+): Promise<{ reps: string; rest: string; load: LoadPrescription } | null> {
+  const place = placeOf(slot)
+  if (!place || entry.mechanics_tier === 'primer' || entry.prescription_type === 'intervals' || entry.prescription_type === 'steady_state') return null
+  const block = week.block_number ?? 1, w = Math.min(3, week.week_in_block ?? 1), p = { ...profile, sheet_prices: true as const, plan_week: { block: block - 1, late } }
+  const row = rowForPlace(p, block, place, entry.name), written = unitsOf(row), counted = (entry.prescription_type ?? 'reps') === 'reps'
+  const rest = slot.superset_label ? slot.rest : `${row.rest}s`
+  const basis = { sets: slot.sets, targetRpeLabel: slot.intensity ?? '', phase: phaseOfLabel(week.phase_label) ?? undefined, knownWorkingWeights: knownWorkingWeightsFor(p) }
+  if (!isExternallyLoaded(entry)) return { reps: counted ? raiseReps(written, week.is_deload ? 0 : w - 1) : written, rest, load: { ...prescribeLoad(entry, p, basis), display: unloadedWords(entry, block) } }
+  const his = await price(written)
+  const known = basis.knownWorkingWeights && Object.keys(basis.knownWorkingWeights).length > 0
+  if (his.fromLog || week.isCalibrationWeek || known) return { reps: written, rest, load: week.is_deload && his.starting_weight_kg != null ? prescribeLoad(entry, p, { ...basis, repRangeLabel: written, forceStartingWeightKg: his.starting_weight_kg * DELOAD_LOAD_FRACTION }) : his }
+  const ceiling = Math.min(late ? LATE_PREGNANCY_SET_RPE_CEILING : 10, healthSetCeiling(profile, isLoadedCompoundEntry(entry)) ?? 10)
+  const at = sheetLoads(p, e => estimateHolds(p, e)).at(entry, row, block - 1, week.is_deload ? 3 : w, written, ceiling)
+  if (!at) return { reps: written, rest, load: his }
+  const reps = week.is_deload ? written : at.reps
+  return { reps, rest, load: prescribeLoad(entry, p, { ...basis, repRangeLabel: reps, forceStartingWeightKg: week.is_deload ? at.kg * DELOAD_LOAD_FRACTION : at.kg, loadIsProgressing: !at.small }) }
+}
+
+/** The day's own drills, less any the person can no longer do, and the build-up sets its lifts need now. */
+export function sheetWarmup(day: WorkoutDay, profile: UserProfile): WorkoutDay {
+  if (!day.warmup || !day.exercises.length) return day
+  const flagged = getFlaggedJoints(profile.injuries ?? [])
+  const can = (x: { name: string }) => { const e = getExerciseEntry(x.name); return !e || !isContraindicatedFor(e, flagged) }
+  const lead = day.exercises.find(e => e.in_main_place || e.tier === 'tier_1_primary')?.name, had = day.warmup.ramp_ups, here = had.filter(r => day.exercises.some(e => e.name === r.exercise))
+  const general = day.warmup.general.filter(can), mobility = day.warmup.mobility.filter(can)
+  if (here.length === had.length && general.length === day.warmup.general.length && mobility.length === day.warmup.mobility.length) return day
+  const built = rebuildWarmup(day, profile, { balance: false })
+  const made = withLeadIns({ ...day, exercises: built.exercises, warmup: { ...(built.warmup ?? day.warmup), general, mobility } }, day.exercises.map(e => ({ name: e.name, tier: e.name === lead ? 1 : 2 })), profile)
+  // (A lift that is still here keeps the build-up it had; a new one gets its own in place of the one that left.)
+  const fresh = made.warmup!.ramp_ups.filter(r => !here.some(h => h.exercise === r.exercise)).slice(0, had.length - here.length), ramp_ups = [...here, ...fresh].sort((x, y) => day.exercises.findIndex(e => e.name === x.exercise) - day.exercises.findIndex(e => e.name === y.exercise))
+  const of = new Map(ramp_ups.map(r => [r.exercise, r]))
+  return { ...made, exercises: day.exercises.map(e => ({ ...e, ramp_up: of.get(e.name) })), warmup: { ...made.warmup!, ramp_ups, total_seconds: made.warmup!.total_seconds + (ramp_ups.reduce((n, r) => n + r.sets.length, 0) - made.warmup!.ramp_ups.reduce((n, r) => n + r.sets.length, 0)) * RAMP_SET_SECONDS } }
+}

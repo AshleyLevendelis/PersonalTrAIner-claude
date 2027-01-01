@@ -184,12 +184,8 @@ export function ExerciseTab({
     return () => window.removeEventListener(DESIGNER_SWAP_NOTICE_EVENT, on)
   }, [profileId])
   // The day the swap is on, read off the plan: its lifts' patterns decide which warm-ups suit it (dayLiftPatterns).
-  const swapDayPatterns = useMemo(() => {
-    if (!swapTarget || !mesocycle) return undefined
-    const week = mesocycle.find(w => w.week_number === (swapTarget.weekNumber ?? liveWeek))
-    const day = week?.days.find(d => d.day === swapTarget.dayName)
-    return day ? dayLiftPatterns(day.exercises.map(e => e.name)) : undefined
-  }, [swapTarget, mesocycle, liveWeek])
+  const swapDay = useMemo(() => swapTarget ? mesocycle?.find(w => w.week_number === (swapTarget.weekNumber ?? liveWeek))?.days.find(d => d.day === swapTarget.dayName) : undefined, [swapTarget, mesocycle, liveWeek])
+  const swapDayPatterns = useMemo(() => (swapDay ? dayLiftPatterns(swapDay.exercises.map(e => e.name)) : undefined), [swapDay])
   // The swap list reads the week the swap is in: the versions he does by now, and what her weeks rule out (edit-week.ts).
   const swapProfile = useMemo(() => profile && forWeek(profile, mesocycle?.find(w => w.week_number === (swapTarget?.weekNumber ?? liveWeek)), planCreatedAt),
     [profile, mesocycle, swapTarget, liveWeek, planCreatedAt])
@@ -474,6 +470,7 @@ export function ExerciseTab({
           impactFor={swapImpact}
           startsAt={swapStartsAt}
           dayPatterns={swapDayPatterns}
+          day={swapDay}
             onReason={handleSwapReason}
           onDislike={requestBan}
           blockEndsOn={swapBlockEndsOn}
@@ -582,6 +579,7 @@ export function ExerciseTab({
         impactFor={swapImpact}
         startsAt={swapStartsAt}
         dayPatterns={swapDayPatterns}
+          day={swapDay}
             onReason={handleSwapReason}
         onDislike={requestBan}
         blockEndsOn={swapBlockEndsOn}

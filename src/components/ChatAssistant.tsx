@@ -2635,7 +2635,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // THE SWAP LIST FOR TODAY'S EXERCISES rides inside the summary (frontend-only reach, like the header): the
       // coach picks from the Exercise tab's own list instead of from memory (coach exam, 7 Nov 2026).
       exercise_summary: exerciseSummary && todayRow && !todayMovedTo
-        ? [exerciseSummary, swapOptionsBlock(todayRow.exercises.map(e => e.name), { profile: poolIn(activeSession.liveWeek), exclusions: exerciseExclusions, soft: compileSoftExercisePreferences(memoryFacts), dayPatterns: dayLiftPatterns(todayRow.exercises.map(e => e.name)) })].filter(Boolean).join('\n\n')
+        ? [exerciseSummary, swapOptionsBlock(todayRow.exercises.map(e => e.name), { profile: poolIn(activeSession.liveWeek), exclusions: exerciseExclusions, soft: compileSoftExercisePreferences(memoryFacts), dayPatterns: dayLiftPatterns(todayRow.exercises.map(e => e.name)), day: todayRow })].filter(Boolean).join('\n\n')
         : exerciseSummary,
       steps_summary: stepsSummary,
       water_summary: waterSummary,
@@ -3530,13 +3530,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // lacks, an injury, her avoid list) or an unloaded one for a loaded lift becomes the list's first. Her own
     // named choice is never touched.
     const pick = coachEntry
-      ? coachSwapPick({ picked: coachEntry.name, outgoing: oldEx.name, userSaid, profile: poolIn(on.weekNumber), exclusions: exerciseExclusions, soft: compileSoftExercisePreferences(memoryFacts), dayPatterns: dayLiftPatterns(day.exercises.map(e => e.name)) })
+      ? coachSwapPick({ picked: coachEntry.name, outgoing: oldEx.name, userSaid, profile: poolIn(on.weekNumber), exclusions: exerciseExclusions, soft: compileSoftExercisePreferences(memoryFacts), dayPatterns: dayLiftPatterns(day.exercises.map(e => e.name)), day })
       : null
     const newEntry = pick ? getExerciseEntry(pick.name) : undefined
     // A name the catalogue does not have is ANSWERED (runs 7-10, H33): the nearest names and the alternatives his
     // kit and injuries allow, each a tap, and a tap to change the kit. Never "try another name".
     if (!newEntry) {
-      return { ok: false, reason: swapNameFallback({ typed: newItem, oldExercise: oldEx.name, resolution: newResolved, profile: poolIn(on.weekNumber), exclusions: exerciseExclusions, dayPatterns: dayLiftPatterns(day.exercises.map(e => e.name)) }).text }
+      return { ok: false, reason: swapNameFallback({ typed: newItem, oldExercise: oldEx.name, resolution: newResolved, profile: poolIn(on.weekNumber), exclusions: exerciseExclusions, dayPatterns: dayLiftPatterns(day.exercises.map(e => e.name)), day }).text }
     }
     // A NEAR-COPY HE NAMES GOES IN, WITH A NOTE (his ruling 28 Nov 2026, "Yes, with a note"; it reverses 3 Nov's
     // "Searchable, log-only" for swapping): priced from the lift it is a version of, the card naming the plan's own

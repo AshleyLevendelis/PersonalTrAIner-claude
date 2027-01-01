@@ -10,6 +10,7 @@ import {
   type BalanceSettlement,
 } from './exercise-plan'
 import { rebuildWarmup } from './warmup'
+import { onSheet, sheetWarmup } from './blueprint-edit'
 import { typesPoolFor } from './exercise-plan'
 import { settleFormatsAndJumps } from './workout-types'
 
@@ -110,7 +111,8 @@ export function settleWeek(
   const days = week.days.map(d => ({
     ...d,
     exercises: (d.day === dayName
-      ? enforceSetHierarchy(clearOrphanedSupersetLabels(d.exercises))
+      // (A day from the session sheet keeps the sets the sheet gave it: onSheet.)
+      ? onSheet(d) ? clearOrphanedSupersetLabels(d.exercises) : enforceSetHierarchy(clearOrphanedSupersetLabels(d.exercises))
       : d.exercises
     ).map(e => ({ ...e })),
   }))
@@ -118,12 +120,15 @@ export function settleWeek(
   // Both of these take the whole week and mutate in place — the week's other
   // days are part of what they check (one weight per prescription is a WEEK
   // rule, and load coherence's fourth clamp spans the week too).
-  settleWeekLoads(days)
+  // (The sheet prices every lift of a person by one rule, so a week from it has nothing for these to put right.)
+  const sheet = days.some(onSheet)
+  if (!sheet) settleWeekLoads(days)
 
   const shaped: MesocycleWeek = {
     ...week,
     days: days.map(d => {
       if (d.day !== dayName) return d
+      if (onSheet(d)) return sheetWarmup(d, profile)
       const rebuilt = rebuildWarmup(d, profile)
       const before = opts.warmupFitAgainst?.days.find(x => x.day === dayName)
       return before ? keepRebuiltWarmupWithinMax(before, rebuilt, getSessionMaximumSeconds(profile.session_duration_preference || '45-60'), profile.injuries ?? []) : rebuilt
@@ -151,7 +156,7 @@ export function settleWeek(
   // NOTHING (fails safe: a trained day or the session he is in is never rewritten). What it eases is returned in
   // `balance.eased` and said on the card by describeEditImpact, before the tap (his 13 Sep "stated, never silent").
   if (opts.weekBalance === false) return { week: settled, balance: { changes: [], skipped: null, eased: [] } }
-  const balance = settleWeekBalance(settled, profile)
+  const balance: BalanceSettlement = sheet ? { changes: [], skipped: null } : settleWeekBalance(settled, profile)
   const open = opts.mayChange ?? (() => false)
   const budgeted = withinHardDayBudget(settled.days, profile.concurrent_activities, !!settled.is_deload, open)
   if (budgeted.every((d, i) => d === settled.days[i])) return { week: settled, balance: { ...balance, eased: [] } }

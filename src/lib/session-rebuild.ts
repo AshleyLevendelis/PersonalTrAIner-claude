@@ -1,3 +1,4 @@
+import { pricedFor, sheetPick } from './blueprint-edit'
 import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold'
 import { isExternallyLoaded } from './load-prescription'
 import { getExerciseEntry, dayLiftPatterns, NEAREST_PATTERN_FALLBACK, type ExerciseEntry } from './exercise-db'
@@ -111,7 +112,7 @@ function sameJob(from: ExerciseEntry | undefined, to: ExerciseEntry): boolean {
  * with scope 'today'. Nothing here reaches the rest of the block.
  */
 export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Promise<SessionRebuildResult> {
-  const { mesocycle, profile, weekNumber, dayName, exclusions, planCreatedAt } = params
+  const { mesocycle, weekNumber, dayName, exclusions, planCreatedAt } = params, profile = pricedFor(params.profile, mesocycle)
   const hold = latePregnancyHold(profile, mesocycle, planCreatedAt)
   const week = mesocycle.find(w => w.week_number === weekNumber)
   const day = week?.days.find(d => d.day === dayName)
@@ -146,7 +147,9 @@ export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Pr
     // that stays true is not looking at it.
     if (isKeptMain(slot)) { next.push(slot); continue }
 
-    const candidates = getReplacementCandidates(slot.name, inWeek, exclusions, undefined, dayLiftPatterns(day.exercises.map(e => e.name)))
+    // (A place on a day from the session sheet takes its own next name; one with no other name is kept, as any row with no other is.)
+    const place = sheetPick(slot, day, inWeek, exclusions, taken, taken)
+    const candidates = place ? [{ exercise: place, note: '', offStyle: false }] : place === null ? [] : getReplacementCandidates(slot.name, inWeek, exclusions, undefined, dayLiftPatterns(day.exercises.map(e => e.name)))
     // A LOADED LIFT IS NOT REBUILT INTO AN UNLOADED ONE (his 10 Sep ruling; QA, 14 Nov 2026: Leg Extensions became a band
     // knee drill on a full-gym plan, because the one loaded option was already in the week and the list fell through).
     // The swap sheet only OFFERS the unloaded ones; a rebuild picks, so it keeps the lift instead (mine, CSCS: the same
@@ -156,7 +159,7 @@ export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Pr
     // THE SAME KIND OF WORK, OR THE LIFT STAYS (25 Dec 2026, the lead's CSCS decision): a different session is other
     // exercises for the same job. Taking the first name on the list had given a 130 kg beginner a glute bridge for his only
     // row, on every day he asked.
-    const pick = sameMovementFirst(slot.name, candidates, inWeek).find(c => !taken.has(c.exercise.name) && (!mustBeLoaded || isExternallyLoaded(c.exercise)) && sameJob(outgoing, c.exercise)
+    const pick = place ? candidates[0] : sameMovementFirst(slot.name, candidates, inWeek).find(c => !taken.has(c.exercise.name) && (!mustBeLoaded || isExternallyLoaded(c.exercise)) && sameJob(outgoing, c.exercise)
       // (Nor a version he cannot do yet, which the list offers last, for someone choosing: the lift he has is the better one.)
       && !heldBackNow(c.exercise, inWeek))
     if (!pick) {

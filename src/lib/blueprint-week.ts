@@ -565,6 +565,39 @@ export function blueprintWeek(chosen: UserProfile, block = 1, options: Blueprint
   const plan = blueprintBlocks(chosen, options)
   return Array.isArray(plan) ? plan[Math.min(4, Math.max(1, Math.round(block))) - 1] : plan
 }
+/** The person as the sheet reads them in one block. */
+function whoOf(chosen: UserProfile, b: number, bans: string[], late: boolean, pools: Map<string, Map<string, ExerciseEntry>> = new Map()): Who {
+  const profile = withRestDay(chosen, bans), level: Level = knownLevelOf(profile) ?? 'beginner'
+  const older = (profile.age ?? 0) >= 60 && (level === 'beginner' || level === 'novice')
+  const window: SessionDuration = WINDOWS[profile.session_duration_preference] ? profile.session_duration_preference : '45-60'
+  const poolFor = (q: UserProfile, block: number) => { const key = `${block}|${late}`; const was = pools.get(key); if (was) return was; const made = poolOf(q, block, bans, late); pools.set(key, made); return made }
+  const p: UserProfile = { ...profile, sheet_prices: true, plan_week: { block: b - 1, late } }
+  return {
+    profile: p, block: b, level, goal: (profile.fitness_goal ?? 'hypertrophy') as Goal, window, kit: KIT[equipmentTierFor(profile) ?? 'full_gym'] ?? 'gym',
+    learner: level === 'beginner' || older, older, supported: level === 'beginner' || older || (profile.injuries ?? []).includes('lower_back'),
+    lowRecovery: effectiveRecoveryCapacity(profile) === 'low', bans, pool: poolFor(p, b - 1), firstPool: poolFor(p, 0),
+    steady: level === 'novice' && (profile.age ?? 0) >= 50, own: [...`${profile.id ?? ''}|${profile.gender ?? ''}|${profile.height_cm ?? ''}`].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7),
+  }
+}
+
+// --------------------------------------------------------------------------------------- one place, for a change to a saved plan
+
+/** A place of a saved plan: its slot, its tier and the sets it has. */
+export interface SavedPlace { slot: SlotId; tier: 1 | 2 | 3; sets: number; pair?: string; /** The day's sheet, where the caller knows it. */ type?: string }
+/** What a place may hold, best first: its own list for this person in this block, then its second choices, then what stands in for it. Every name is one the engine's own filter allows. */
+export function namesForPlace(chosen: UserProfile, place: SavedPlace, bans: readonly string[] = []): string[] {
+  const w = whoOf(chosen, (chosen.plan_week?.block ?? 0) + 1, withStandingExclusions([...bans]), chosen.plan_week?.late ?? isPregnant(chosen))
+  const written = DAY_TYPES[place.type as DayTypeId]?.places.find(x => x.slot === place.slot && x.tier === place.tier) ?? { slot: place.slot, tier: place.tier }
+  const list = (slot: SlotId) => [...orderedNames(w, slot, slot === place.slot ? written : { slot, tier: place.tier }, !!place.pair && !w.learner), ...(SLOTS[slot].orElse ?? [])]
+  return [...new Set([place.slot, ...(SLOTS[place.slot].standIn ?? []).slice(0, 1)].flatMap(list))].filter(n => w.pool.has(n))
+}
+/** The dose a name takes in a place: the reps, rest and effort the sheet writes for it, at the sets the place has. */
+export function rowForPlace(chosen: UserProfile, block: number, place: SavedPlace, name: string): BlueprintRow {
+  const late = chosen.plan_week?.late ?? false, w = whoOf(chosen, block, [], late), written = DAY_TYPES[place.type as DayTypeId]?.places.find(x => x.slot === place.slot && x.tier === place.tier)
+  if (place.sets === 5 && place.tier === 1) w.peak = name
+  return { ...rowsOf(w, [{ place: { ...written, slot: place.slot, tier: place.tier, pair: undefined, sets: place.sets }, key: '', slot: place.slot, name }], late)[0], sets: place.sets }
+}
+
 function weekOf(chosen: UserProfile, b: number, options: BlueprintOptions, gone: Map<string, Map<PlaceKey, LeftOutWhy>>, more: Map<string, Map<PlaceKey, number>>, pools: Map<string, Map<string, ExerciseEntry>>): BlueprintWeek | NotCovered {
   const bans = withStandingExclusions([...(options.exclusions ?? [])])
   const picked = (chosen.training_days ?? []).filter(d => d.available).length
@@ -573,20 +606,9 @@ function weekOf(chosen: UserProfile, b: number, options: BlueprintOptions, gone:
   if (enjoyedTrainingOf(chosen).length) return notCovered('Circuits, classes and jump training are not written in the blueprints yet.')
   if (picked < 2 || picked > 6) return notCovered(`A week of ${picked} days is not written in the blueprints yet.`)
 
-  const profile = withRestDay(chosen, bans)
-  const late = options.lateBlocks?.[b - 1] ?? profile.plan_week?.late ?? (isPregnant(profile) && (!options.date || lateExerciseSwapsApply(profile, options.date)))
-  const lateEffort = !!options.date && lateInPregnancy(profile, options.date)
-  const level: Level = knownLevelOf(profile) ?? 'beginner'
-  const older = (profile.age ?? 0) >= 60 && (level === 'beginner' || level === 'novice')
-  const window: SessionDuration = WINDOWS[profile.session_duration_preference] ? profile.session_duration_preference : '45-60'
-  const poolFor = (q: UserProfile, block: number) => { const key = `${block}|${late}`; const was = pools.get(key); if (was) return was; const made = poolOf(q, block, bans, late); pools.set(key, made); return made }
-  const p: UserProfile = { ...profile, sheet_prices: true, plan_week: { block: b - 1, late } }
-  const w: Who = {
-    profile: p, block: b, level, goal: (profile.fitness_goal ?? 'hypertrophy') as Goal, window, kit: KIT[equipmentTierFor(profile) ?? 'full_gym'] ?? 'gym',
-    learner: level === 'beginner' || older, older, supported: level === 'beginner' || older || (profile.injuries ?? []).includes('lower_back'),
-    lowRecovery: effectiveRecoveryCapacity(profile) === 'low', bans, pool: poolFor(p, b - 1), firstPool: poolFor(p, 0),
-    steady: level === 'novice' && (profile.age ?? 0) >= 50, own: [...`${profile.id ?? ''}|${profile.gender ?? ''}|${profile.height_cm ?? ''}`].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7),
-  }
+  const late = options.lateBlocks?.[b - 1] ?? chosen.plan_week?.late ?? (isPregnant(chosen) && (!options.date || lateExerciseSwapsApply(chosen, options.date)))
+  const lateEffort = !!options.date && lateInPregnancy(chosen, options.date)
+  const w = whoOf(chosen, b, bans, late, pools), { level, window } = w, profile = withRestDay(chosen, bans)
 
   // The days: the engine's own answer to which of them lift.
   const available = profile.training_days.filter(d => d.available).map(d => d.day).sort((x, y) => dayIndex(x) - dayIndex(y))

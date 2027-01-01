@@ -9,6 +9,7 @@
 // 14-day change rewrote four days already trained and missed its last three.
 // ---------------------------------------------------------------------------
 
+import { sheetPick } from './blueprint-edit'
 import { gpHoldState, waitsForGp } from './gp-hold'
 import { isHeldWeek, walksOnly } from './gp-walks'
 import { withinHardDayBudget } from './hard-days'
@@ -29,6 +30,7 @@ import {
   clearOrphanedSupersetLabels,
   isMainLiftSlot,
   getReplacementCandidates,
+  type AutomaticPick,
 } from './mesocycle-edit'
 import { forWeek } from './edit-week'
 import { settleWeek, settleWeekTypes, settlePlanTypes } from './settle-week'
@@ -260,7 +262,9 @@ async function substituteSlots(
         // out of a day whose own work is not legs is replaced by that day's own kind of work, never by another leg
         // move: the knee ease-off had put a Spanish squat and a heavy swing on a shoulders day (live test, 19 Oct). A
         // leg day still gets a knee-friendly leg move through the ordinary pick below.
-        const pick = (isLegPattern(entry.movement_pattern) && !isLegDay(day.focus)
+        // (A place on a day from the session sheet: its own next name, or nothing.)
+        const place = sheetPick(slot, day, inWeek, exclusions, new Set([...usedThisWeek, ...week.days.flatMap(d => d.exercises.map(e => e.name))]), onDay)
+        const pick: AutomaticPick | null = place !== undefined ? (place && { exercise: place, kind: 'same', note: '' }) : (isLegPattern(entry.movement_pattern) && !isLegDay(day.focus)
           ? pickDaysOwnWork(day.focus, entry, inWeek, exclusions, onDay, usedThisWeek)
           : pickAutomaticReplacement(slot.name, inWeek, exclusions, onDay, usedThisWeek, dayLiftPatterns(day.exercises.map(e => e.name))))
         // (A trunk move that only gives way, never one the joint rules out, stays where nothing replaces it.)

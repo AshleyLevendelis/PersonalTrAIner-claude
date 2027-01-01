@@ -16,7 +16,7 @@
 import { getReplacementCandidates } from './mesocycle-edit'
 import { getExerciseEntry } from './exercise-db'
 import { isExternallyLoaded } from './load-prescription'
-import type { UserProfile } from './types'
+import type { UserProfile, WorkoutDay } from './types'
 
 /** How many options per exercise the coach is sent: the first is the pick, the rest are for "not that one". */
 export const SWAP_OPTIONS_SENT = 3
@@ -27,11 +27,13 @@ export interface SwapListInput {
   soft?: { liked: string[]; disliked: string[] }
   /** The day's lifts' patterns (dayLiftPatterns): a warm-up is swapped for one that suits the day, as the screen does. */
   dayPatterns?: string[]
+  /** The day itself: on one from the session sheet, the place's own list comes first. */
+  day?: WorkoutDay
 }
 
 /** The swap list for one exercise, best first, as the Exercise tab's swap sheet orders it. */
-export function swapListFor(exerciseName: string, { profile, exclusions, soft, dayPatterns }: SwapListInput): string[] {
-  return getReplacementCandidates(exerciseName, profile, exclusions, soft, dayPatterns)
+export function swapListFor(exerciseName: string, { profile, exclusions, soft, dayPatterns, day }: SwapListInput): string[] {
+  return getReplacementCandidates(exerciseName, profile, exclusions, soft, dayPatterns, day)
     .map(c => c.exercise.name)
     .filter(n => n.toLowerCase() !== exerciseName.toLowerCase())
 }

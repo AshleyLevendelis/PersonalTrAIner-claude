@@ -11,6 +11,8 @@ import { resolveLoadFields, primerPrescription } from './warmup'
 import { lifterContextOf } from './lifter-context'
 import { healthRepFloor } from './health-training'
 import { healthSetCeiling, HEALTH_SET_RPE_CEILING } from './health-conditions'
+import { BLUEPRINTS_IN_BUILD } from './plan-source'
+import { pricedFor, sheetChoices, sheetPick, sheetRow } from './blueprint-edit'
 import { PHASE_CONFIGS, getPhaseTempo, formatTempo, stepHoldSeconds, phaseOfLabel } from './periodization'
 // Dynamically imported inside recomputeLoad(), not statically here — importing
 // progression-engine.ts pulls in supabase.ts, which reads import.meta.env at
@@ -65,6 +67,8 @@ export function getReplacementCandidates(
   soft?: { liked: string[]; disliked: string[] },
   /** The day's lifts' patterns (dayLiftPatterns), when the caller knows the day: a warm-up is swapped for one that suits it. */
   dayPatterns?: string[],
+  /** The day the exercise is on, when the caller has it: on a day from the session sheet its place's own list comes first. */
+  onDay?: Pick<WorkoutDay, 'day_type' | 'exercises'>,
 ): ReplacementCandidate[] {
   // TWO POOLS, AND THE STRICT ONE IS WHAT "MATCHES YOUR STYLE" MEANS.
   //
@@ -216,7 +220,11 @@ export function getReplacementCandidates(
     .map((c, i) => ({ c, i, u: isExternallyLoaded(c.exercise) ? 0 : 1 }))
     .sort((a, b) => a.u - b.u || a.i - b.i)
     .map(x => x.c)
-  return bySoftPreference(weighted)
+  const row = onDay?.exercises.find(e => e.name === exerciseName), places = row ? sheetChoices(row, onDay!, profile, exclusions) : null
+  if (!places?.length) return bySoftPreference(weighted)
+  // THE PLACE'S OWN LIST FIRST, as the sheet orders it (never one already on the day), then everything else as above. A stated like still leads.
+  const there = new Set(onDay!.exercises.map(e => e.name)), first = places.filter(e => !there.has(e.name)), named = new Set(first.map(e => e.name))
+  return bySoftPreference([...first.map(e => weighted.find(c => c.exercise.name === e.name) ?? { exercise: e, note: '', offStyle: false }), ...weighted.filter(c => !named.has(c.exercise.name))])
 }
 
 /**
@@ -736,7 +744,7 @@ export async function buildReplacementSlot(
    * generation's unverified ramp does, or holds it while the reps climb, rather than restarting at the calibration
    * price; and a deload is 70% of it. Undefined for a one-off edit, which prices as before.
    */
-  previousLoadingWeek: { kg: number; step: boolean; reps?: string; capHeld?: 'backstop' | 'estimate' } | undefined,
+  previousLoadingWeek: { kg: number; step: boolean; reps?: string; capHeld?: 'backstop' | 'estimate'; /** A weight of his own carried in, never to be re-priced. */ his?: true } | undefined,
   /**
    * THE LATE-PREGNANCY HOLD'S CONTEXT for this plan (latePregnancyHold; null when she is not pregnant). Required, so no
    * road can leave it out: the week's date is read from the plan start, the one answer (the lead's R1).
@@ -752,6 +760,11 @@ export async function buildReplacementSlot(
   // week never rises above the loading week before it, and a deload stays 70% of it, is the pass every road ends with
   // (holdLatePregnancyWeeks), not this slot's: one week alone cannot see the weeks around it.
   const late = !week.is_deload && weekIsLate(profile, hold, week.week_number)
+  // A PLACE ON A DAY FROM THE SESSION SHEET: the sheet's reps and weight for the new lift (blueprint-edit.ts). Only where nothing of his is carried in.
+  if (BLUEPRINTS_IN_BUILD && slot.slot && !previousLoadingWeek?.his) {
+    const row = await sheetRow(slot, entry, profile, week, late || (!!profile.plan_week?.late), reps => recomputeLoad(entry, profile, slot.intensity || '', slot.sets, reps, false, week.isCalibrationWeek === true, planCalibrates, undefined, late ? hold : null, phaseOfLabel(week.phase_label) ?? undefined))
+    if (row) return applyReplacement(slot, entry, row.load, profile, { sets: slot.sets, reps: row.reps, rest: row.rest, tempo: null })
+  }
   const priceAt = (reps: string, previous = previousLoadingWeek) => recomputeLoad(entry, profile, slot.intensity || '', programming.sets, reps, isMainLiftReset, week.isCalibrationWeek === true, planCalibrates, week.is_deload ? undefined : previous, late ? hold : null, phaseOfLabel(week.phase_label) ?? undefined)
   let fresh = await priceAt(programming.reps)
   // A WEIGHT HELD WHILE THE REPS CLIMB STAYS INSIDE THE ESTIMATE for a lifter held at it, as generation's does (insideEstimate).
@@ -913,6 +926,8 @@ export function applyReplacement(
     // 'unaffordable_step') are decisions about a lift across a block and are
     // never true of one that has just arrived.
     ...(isPrimer || !load.hold ? {} : { load_hold: load.hold }),
+    // (A place on a day from the session sheet stays that place, and its pair.)
+    ...(slot.slot ? { slot: slot.slot, ...(slot.superset_label ? { superset_label: slot.superset_label } : {}), ...((slot.in_main_place || slot.tier === 'tier_1_primary') && mapTier(entry.mechanics_tier) !== 'tier_1_primary' ? { in_main_place: true as const } : {}) } : {}),
   }
 
   // TEMPO BELONGS TO THE LIFT THAT CAN USE IT. It is the block's lever for a
@@ -993,7 +1008,7 @@ export interface SwapExerciseParams {
  * edit.
  */
 export async function swapExerciseInMesocycle(params: SwapExerciseParams): Promise<MesocycleWeek[]> {
-  const { mesocycle, profile, currentWeekNumber, dayName, exIndex, newExercise, scope, planCreatedAt } = params
+  const { mesocycle, currentWeekNumber, dayName, exIndex, newExercise, scope, planCreatedAt } = params, profile = pricedFor(params.profile, mesocycle)
   const hold = latePregnancyHold(profile, mesocycle, planCreatedAt)
   // A NEAR-COPY GOES IN WHEN HE PICKS IT (his ruling 28 Nov 2026, "Yes, with a note", reversing 3 Nov's "Searchable,
   // log-only" for swaps): priced from its parent, whose fields it carries. The coach's swap still refuses one in its own
@@ -1112,7 +1127,7 @@ export interface BanExerciseParams {
  * than keeping the banned exercise around.
  */
 export async function banExerciseFromMesocycle(params: BanExerciseParams): Promise<MesocycleWeek[]> {
-  const { mesocycle, profile, bannedName, exclusions, isProtected, planCreatedAt } = params
+  const { mesocycle, bannedName, exclusions, isProtected, planCreatedAt } = params, profile = pricedFor(params.profile, mesocycle)
   const lowerBanned = bannedName.toLowerCase()
   const hold = latePregnancyHold(profile, mesocycle, planCreatedAt)
 
@@ -1151,11 +1166,12 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
       const sideStays = week.days.some(d => d.exercises.some(e => e.name.toLowerCase() !== bannedName.toLowerCase() && sideOf(e.name) === sideOf(bannedName)))
       const candidates = sideStays ? ordered.filter(c => !heldBackNow(c.exercise, inWeek)) : ordered
 
-      if (candidates.length === 0) {
+      const place = sheetPick(oldSlot, day, inWeek, exclusions, new Set(week.days.flatMap(d => d.exercises.map(e => e.name))))
+      if (place === null || (place === undefined && candidates.length === 0)) {
         return { ...day, exercises: clearOrphanedSupersetLabels(day.exercises.filter((_, i) => i !== idx)) }
       }
 
-      const replacement = candidates[0].exercise
+      const replacement = place ?? candidates[0].exercise
       const was = lastWeek.get(replacement.name)
       const sameBlock = was != null && was.block === (week.block_number ?? 1)
       // Into a new block the weight carries through its max, under generation's own cap (printedClimbCapKg: the estimate
