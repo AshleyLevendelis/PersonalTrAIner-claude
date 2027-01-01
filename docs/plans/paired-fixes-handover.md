@@ -35,6 +35,7 @@ Named limits: Home's due-date card has no "start again" button (as on the live a
   - App draws `onPlanInHand` and nothing else; `drawPlan` in App is that plan. A plan nobody holds (a test, a harness page) is saved as given.
 - **The return**: `todays-card-weights.ts readsOffRows` answers a past day's card off the rows already read; `back-sessions.ts` hands each return the ones before it. `eased-log.ts fellShort`.
 - **Logged lifts and the climb rule**: `generateMesocycle`'s last argument, and `training-base.ts loggedMaxOf`.
+- **Drivers to run on the merged code** (all passed on 28 Dec, before main was merged in): edit-at-startup, due-date-rebuild, due-date-rest, app-boot, layoff, moved-session, gym-offline, session-edit, reforecast-line, plan-update, calibration-ramp, lift-effort, watch-sets, exercise-add, smart-blocks, pregnancy-audit, shorten-today, edit-undo, ban-running-session, remove-added-session, readiness, kit-ticks, workout-scenarios, workout-scenarios-chat; and, for main's day changes beside the queue, session-move, what-happened, chat-freedom. `edit-at-startup` takes `ONLY=2` and `RUN=<words of one run>`.
 - Limits: no answer in 6 seconds counts as failed; two phones are not covered; a late log that closes the gap takes the return away.
 
 ## Not done
