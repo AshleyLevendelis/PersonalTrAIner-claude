@@ -365,6 +365,8 @@ void (async () => {
       // It landed but the answer was lost, and so was the first try at putting storage right.
       open(); n = 0; delay = () => 5; mode = () => (['landed-lost', 'lost', 'refuse'] as Mode[])[n++] ?? 'ok'; const lost8 = await at(W, 'landed, no answer'); await live.planSettled('p'); mode = () => 'ok'
       check('8n. a save that landed with its answer lost: storage is put right, also when the first two tries at it fail', lost8 === 'not saved' && noteOf(W) === asStored(PLAN)[W - 1].coach_note && !differ(), [lost8, noteOf(W)])
+      open(); n = 0; delay = () => 20; mode = () => (['ok', 'landed-lost', 'refuse'] as Mode[])[n++] ?? 'ok'; const took8 = (await Promise.all([at(1, 'ahead'), at(W, 'no answer'), at(W, 'takes it on')])).slice(1); await live.planSettled('p'); mode = () => 'ok'
+      check('8o. ...also when the edit that took it on is refused', took8.join() === 'not saved,not saved' && noteOf(W) === asStored(PLAN)[W - 1].coach_note && !differ(), [took8, noteOf(W)])
       // The same change asked for twice, and the first save of it refused.
       open(); delay = () => 20; n = 0; mode = () => (n++ === 0 ? 'refuse' : 'ok'); const same = () => live.writeForApp('p', live.planInHand('p', []), { profile }, async (x: any[]) => ({ next: mark(x, 2, 'same'), value: 1 }))
       const first = same(); await wait(8); const second = await same(), one = await first

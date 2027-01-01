@@ -176,7 +176,7 @@ export interface SaveOptions {
   keepOffline?: boolean
   createdAt?: string
 }
-type Landing = Job & { changes: Change[]; o: SaveOptions; inHand: boolean; settled: Promise<'saved' | 'kept' | 'failed'>; done: (r: 'saved' | 'kept') => void; fail: (e: unknown) => void }
+type Landing = Job & { changes: Change[]; o: SaveOptions; inHand: boolean; /** It took on a save that had no answer. */ owesAnswer?: boolean; settled: Promise<'saved' | 'kept' | 'failed'>; done: (r: 'saved' | 'kept') => void; fail: (e: unknown) => void }
 /** Bases a write was refused for: whoever worked it out does it again (onLatestPlan). */
 const refused = new WeakSet<object>()
 
@@ -216,7 +216,7 @@ export function savePlan(id: string, from: Plan, next: Plan, o: SaveOptions = {}
       // HE HAS CHANGED ONE OF THESE DAYS AGAIN SINCE: the save that is waiting takes this one with it, and says how both went.
       const over = held() ? laterFor(id, job).find(j => j.who === 'his' && j.changes.some(c => job.changes.some(x => x.week === c.week && (x.key === c.key || x.key === WHOLE || c.key === WHOLE)))) : undefined
       if (over) {
-        over.weeks = [...new Set([...over.weeks, ...job.weeks])]
+        over.weeks = [...new Set([...over.weeks, ...job.weeks])]; over.owesAnswer ||= unsure || job.owesAnswer
         const { done: was, fail: wasFail } = over
         over.done = r => { was(r); job.done(r) }; over.fail = e => { wasFail(e); job.fail(e) }
         over.changes = [...job.changes.filter(c => !over.changes.some(x => x.week === c.week && x.key === c.key)), ...over.changes.map(c => { const mine = job.changes.find(x => x.week === c.week && x.key === c.key); return mine ? { ...c, was: mine.was } : c })]
@@ -233,7 +233,7 @@ export function savePlan(id: string, from: Plan, next: Plan, o: SaveOptions = {}
       send!.keep(id, weeksIn(now, job.weeks.filter(n => mine.includes(n))))
       send!.kept(id, weeksIn(now, job.weeks.filter(n => phone.has(n) && !mine.includes(n))))
       // No answer is not a no: it may have landed after all, so storage is told what the plan is.
-      if (unsure && held()) sendAgain(id, job.weeks, born)
+      if ((unsure || job.owesAnswer) && held()) sendAgain(id, job.weeks, born)
       job.fail(error)
     }
   } }
