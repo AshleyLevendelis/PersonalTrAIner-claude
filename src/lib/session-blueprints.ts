@@ -305,7 +305,8 @@ export interface DayType {
   places: readonly Place[]
 }
 
-const FULL_AND_MORE: Record<Exclude<DayTypeId, `A2 ${string}`>, DayType> = {
+// (A function marked pure, so the build drops the whole sheet while the switch is off.)
+const FULL_AND_MORE: Record<Exclude<DayTypeId, `A2 ${string}`>, DayType> = /* @__PURE__ */ (() => ({
   // --- full body, a beginner: the same few patterns, 18 sets at most. For muscle gain the small lifts take two sets, so chest, arms and calves fit under the 18
   'A learner': { title: 'Full Body A', named: true, warmup: 'squat', legsLead: true, places: [
     p('SQUAT', 1, E), p('H-PRESS', 2, E), p('ROW', 2, { ...E, same: true }),
@@ -385,12 +386,14 @@ const FULL_AND_MORE: Record<Exclude<DayTypeId, `A2 ${string}`>, DayType> = {
     p('ROW', 2, { ...E, sets: 'lead', easy: '3' }), p('INCLINE', 2, { ...E, easy: '3' }), p('REAR DELT', 3, { pair: 'B' }), p('TRUNK', 3, { pair: 'B', easy: '3' })] },
   'Easy Aerobic': { title: 'Easy Aerobic', warmup: 'squat', places: [] },
   'Goal Cardio': { title: 'Conditioning', warmup: 'squat', places: [] },
-}
+} as Record<Exclude<DayTypeId, `A2 ${string}`>, DayType>))()
 
 /** The fourth full-body day: day A with its row as a pulldown, so the week pulls both ways equally, and a side delt for its second fly. */
 const secondA = (d: DayType): DayType => ({ ...d, places: d.places.map(x => (x.slot === 'ROW' ? { ...x, slot: 'V-PULL' as const, same: undefined } : x.slot === 'CHEST-ISO' && x.pair ? { ...x, slot: 'SIDE DELT' as const } : x)) })
-export const DAY_TYPES: Record<DayTypeId, DayType> = { ...FULL_AND_MORE,
-  'A2 learner': secondA(FULL_AND_MORE['A learner']), 'A2 older': secondA(FULL_AND_MORE['A older']), 'A2 build': secondA(FULL_AND_MORE['A build']), 'A2 perform': secondA(FULL_AND_MORE['A perform']) }
+export const DAY_TYPES: Record<DayTypeId, DayType> = /* @__PURE__ */ allDays()
+function allDays(): Record<DayTypeId, DayType> {
+  return { ...FULL_AND_MORE, 'A2 learner': secondA(FULL_AND_MORE['A learner']), 'A2 older': secondA(FULL_AND_MORE['A older']), 'A2 build': secondA(FULL_AND_MORE['A build']), 'A2 perform': secondA(FULL_AND_MORE['A perform']) }
+}
 
 // --------------------------------------------------------------------------------------------------------------- splits
 

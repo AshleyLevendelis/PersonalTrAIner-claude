@@ -11370,7 +11370,7 @@ function buildMesocycle(
           // included; accessories move on at the next block instead. It replaced a weekly accessory rotation (week 3
           // for most goals, every week for functional) that nothing of his had asked for.
           const weeklyName = ex.name
-          const row = sheet?.row(blockIndex, day.day, ex.name)
+          const row = sheet ? sheet.row(blockIndex, day.day, ex.name) ?? null : null
           const dbEntry = getExerciseEntry(weeklyName)
           const isPrimer = dbEntry?.mechanics_tier === 'primer'
           const category = dbEntry ? categorize(dbEntry) : null
@@ -11479,7 +11479,7 @@ function buildMesocycle(
           // deload formula, which is what the old proxy did.
           const deloadNeedsRepCut = deloadLoadLeverDead && deloadSets >= loadingWeekSets
 
-          const sets = row ? (isDeload ? lightSets(row) : row.sets)
+          const sets = BLUEPRINTS_IN_BUILD && row ? (isDeload ? lightSets(row) : row.sets)
             : dbEntry?.prescription_type === 'steady_state'
             ? 1
             : isDeload
@@ -11647,7 +11647,7 @@ function buildMesocycle(
           }
           let reps: string
           let restForWeek: string
-          if (row && (!dbEntry || (dbEntry.prescription_type ?? 'reps') === 'reps' || isPrimer || isCarry)) {
+          if (BLUEPRINTS_IN_BUILD && row && (!dbEntry || (dbEntry.prescription_type ?? 'reps') === 'reps' || isPrimer || isCarry)) {
             // The written range. Where the weight cannot move, its bottom comes up week by week and its top stays (raiseReps).
             reps = (dbEntry && !isPrimer && ladderReps(profile, dbEntry.name, blockIndex, w, isDeload)) || (isPrimer || isCarry || !dbEntry ? ex.reps : raiseReps(sheetRange(dbEntry, blockIndex, ex.reps, effortLabel(row, 1), row.tier), isDeload || !rampReps ? 0 : w - 1))
             restForWeek = ex.rest
@@ -11758,7 +11758,7 @@ function buildMesocycle(
           // 1 was dated today and a woman 20 weeks pregnant had RPE 7-8 in weeks 13-15 of the plan, 32-35 weeks along.
           // weekCounter is the week of the plan, counted from today, as the date it will actually be trained.
           const lateWeek = planWeekIsLate(profile, planStart, weekCounter)
-          const intensity = isPrimer ? ex.intensity : row && !isDeload ? effortLabel(row, w, Math.min(lateWeek ? LATE_PREGNANCY_SET_RPE_CEILING : 10, healthSetCeiling(profile, !!dbEntry && isLoadedCompoundEntry(dbEntry)) ?? 10)) : resolveTargetRpe(phase, experience, w, isDeload, lateWeek ? LATE_PREGNANCY_SET_RPE_CEILING : healthSetCeiling(profile, !!dbEntry && isLoadedCompoundEntry(dbEntry)))
+          const intensity = isPrimer ? ex.intensity : BLUEPRINTS_IN_BUILD && row && !isDeload ? effortLabel(row, w, Math.min(lateWeek ? LATE_PREGNANCY_SET_RPE_CEILING : 10, healthSetCeiling(profile, !!dbEntry && isLoadedCompoundEntry(dbEntry)) ?? 10)) : resolveTargetRpe(phase, experience, w, isDeload, lateWeek ? LATE_PREGNANCY_SET_RPE_CEILING : healthSetCeiling(profile, !!dbEntry && isLoadedCompoundEntry(dbEntry)))
 
           let load = null as ReturnType<typeof prescribeLoad> | null
           // Independent of the load branch below — an assistance exercise
@@ -12050,7 +12050,7 @@ function buildMesocycle(
               const alreadyDecided = frozenBumpDecidedThisWeek.get(dbEntry.name)
               const streak = frozenLoadStreakByLift.get(dbEntry.name) ?? 0
               let bump = alreadyDecided ?? Math.min(streak + 1, MAX_FROZEN_LOAD_REP_BUMP)
-              const more = (n: number) => (row ? raiseReps(reps, n) : shiftReps(reps, n, repFloor))
+              const more = (n: number) => (BLUEPRINTS_IN_BUILD && row ? raiseReps(reps, n) : shiftReps(reps, n, repFloor))
               let bumpedReps = more(bump)
 
               // ESCALATE WITHIN THE WEEK. shiftReps clamps to the rep floor, so
