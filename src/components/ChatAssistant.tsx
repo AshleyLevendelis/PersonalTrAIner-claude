@@ -6177,7 +6177,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         lead: `${alsoDoing ? `${alsoDoingLeadClause(alsoDoing).trim()} ` : ''}${ask(dayChangeAsk(change, activeSession.date))}`,
         rows: [
           // The day it LEFT, for a plain move: the day that would otherwise read as missed.
-          ...(displaced ? [] : [{ field: change.homeDayName, before: change.focus, after: `Moved to ${change.toDayName}` }]),
+          ...(displaced ? [] : [{ field: dayNameOf(change.sitsOn), before: change.focus, after: `Moved to ${change.toDayName}` }]),
           { field: change.toDayName, before: displaced?.focus ?? (day(change.toDate)?.focus || 'Rest day'), after: change.focus },
           ...(displaced?.date ? [{ field: displaced.dayName!, before: displaced.changedPlaces ? change.focus : (day(displaced.date)?.focus || 'Rest day'), after: displaced.focus }] : []),
           ...(alsoDoing ? [alsoDoingRow(alsoDoing)] : []),
@@ -6188,7 +6188,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           ...(cost ? [{ severity: 'warn' as const, text: cost }] : []),
           ...(displaced && !displaced.date ? [{ severity: 'warn' as const, text: `There's no free day left this week for ${displaced.focus}, so it sits out until next week.` }] : []),
           ...(alsoDoing ? [{ severity: 'info' as const, text: alsoDoingImplication(alsoDoing) }] : []),
-          { severity: 'info' as const, text: `${change.homeDayName} won't count as a missed session. This week only: your plan itself is unchanged.` },
+          { severity: 'info' as const, text: `${displaced?.date === change.sitsOn ? '' : `${dayNameOf(change.sitsOn)} won't count as a missed session. `}This week only: your plan itself is unchanged.` },
         ],
         ...(displaced ? { alternatives: [{ label: `Do both ${onDay}`, note: 'More work in one go, so less recovery.', prompt: `Do both ${onDay}: ${change.focus} as well as ${displaced.focus}` }], alternativesLead: 'Or instead' } : {}),
         reversible: true,

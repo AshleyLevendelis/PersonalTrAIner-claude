@@ -2363,6 +2363,7 @@ export function TodayPanel({
                 dayLabel={peekDay}
                 movedFromDayName={peekCell?.movedFrom?.dayName ?? null}
                 sessionLength={sessionEstimate.length}
+                lighterWeek={peekCell?.planWeek != null && !!mesocycle?.find(w => w.week_number === peekCell.planWeek)?.is_deload}
                 onExit={() => setPeekDate(null)}
                 onSwap={(exIndex, name) => peekEditRef && editTarget(peekEditRef).ok && onOpenSwap(peekEditRef.planDayName, exIndex, name, peekEditRef.sayDay, peekEditRef.weekNumber)}
                 // THE FULL MENU ON A PAST OR FUTURE DAY (advise, then allow, fix 10): take out, move and add, aimed at that

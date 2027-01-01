@@ -523,11 +523,13 @@ export const clearedMarkLine = (m: DayMark | null, dayName: string): string | nu
   : m.swappedFor ? `${dayName} was down as ${m.swappedFor}: anything you logged stays, and this session is due there too.`
   : m.rest ? `${dayName} was down as a rest day, and won't be any more.` : `${dayName} was marked missed, and won't be any more.`
 
-/** What the change does, in one plain ask: "put Monday's Push & Press on today and Squat & Carry on Saturday". */
+/** What the change does, in one plain ask: "put Monday's Push & Press on today and Squat & Carry on Saturday". THE SESSION IS
+ *  NAMED BY THE DAY IT IS ON NOW (1 Jan 2027, his "Move Sundays push session to today" answered with "Monday's Push &
+ *  Press"): it had already been moved once, and another Push & Press sat on the Monday to come. */
 export function dayChangeAsk(c: Extract<DayChange, { ok: true }>, todayDate: string): string {
   const on = (d: string) => d === todayDate ? 'today' : dayNameOf(d)
   const there = c.displaced ? c.displaced.date ? `, and move ${c.displaced.focus} to ${on(c.displaced.date)}` : ` in place of ${c.displaced.focus}` : ''
-  return c.toDate === todayDate ? `do ${c.homeDayName}'s ${c.focus} today${there}` : `put ${c.homeDate === todayDate ? "today's" : `${c.homeDayName}'s`} ${c.focus} on ${on(c.toDate)}${there}`
+  return c.toDate === todayDate ? `do ${dayNameOf(c.sitsOn)}'s ${c.focus} today${there}` : `put ${c.sitsOn === todayDate ? "today's" : `${dayNameOf(c.sitsOn)}'s`} ${c.focus} on ${on(c.toDate)}${there}`
 }
 
 /** Heavy lower-body days sitting next to each other after the change, said as one line; a cost, never a block. */

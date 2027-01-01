@@ -39,6 +39,9 @@ if (his.ok) {
   const back = after(his.writes.map(w => ({ fromDate: w.fromDate, toDate: w.was })))
   check('...and undone, every day is as it was', holds(MON, back) === 'Push & Press' && holds(WED, back) === 'Squat & Carry' && holds(SAT, back) === null)
 }
+// 1 Jan 2027, his "Move Sundays push session to today": Monday's push, already moved to Saturday once, is SATURDAY's push.
+const moved = change(SAT, WED, [{ fromDate: MON, toDate: SAT }])
+check('a session already moved once is named by the day it is on, and both days trade', moved.ok && dayChangeAsk(moved, WED) === "do Saturday's Push & Press today, and move Squat & Carry to Saturday", moved.ok && dayChangeAsk(moved, WED))
 const swap = change(FRI, WED)
 check('two days still to come change places', swap.ok && swap.displaced?.date === FRI && swap.displaced.changedPlaces, swap)
 if (swap.ok) { const m = after(swap.writes); check('...and both are drawn', holds(WED, m) === 'Hinge & Legs' && holds(FRI, m) === 'Squat & Carry')

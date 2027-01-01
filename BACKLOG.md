@@ -2,6 +2,10 @@
 
 Newest first. One line each.
 
+- [x] **A SESSION MOVED ONCE ALREADY IS NAMED BY THE DAY IT IS ON (1 JAN 2027, his "Move Sundays push session to today" answered with "Monday's Push & Press").** It was the right session: Monday 28 Dec's,
+  sitting on Sunday; with another Push & Press on the coming Monday the card could not be read. The ask, the row and the receipt now say Sunday's, and "won't count as a missed session" shows only when
+  the day it leaves is left empty. And a day in a deload opened from the strip says "lighter week" by its length: Monday's bench read 70 kg after Sunday's 100 with nothing saying why.
+  `test:chat-freedom`, `verify:chat-freedom` 5d2-5d3.
 - [x] **THE ROUND TIMER'S BAR IS THE ROUND'S COLOUR (1 JAN 2027, his screenshot: mint while it read "Rest").** His words: "the round timer at the bottom of the screen should reflect the
   colour of the round". The bar above the tab bar is filled from the full-screen round's own colours (`FIELD`): get ready, work, rest, in every theme. The stopwatch, lap and countdown bars
   are unchanged. `verify:timer-chip` 5a-5d (real round, its record moved on in time; colour read off the tokens, words at 4.5:1 or better); 2 breaks, 2 caught. Phone rebuild for the app.

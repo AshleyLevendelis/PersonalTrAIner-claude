@@ -75,6 +75,7 @@ export function PeekPanel({
   dayLabel,
   movedFromDayName,
   sessionLength,
+  lighterWeek,
   rampFacts,
   typesFacts,
 }: {
@@ -109,6 +110,8 @@ export function PeekPanel({
    * its own — the L17 rule: the length shown is the day that is OPEN.
    */
   sessionLength?: string
+  /** A deload day says so (1 Jan 2027): Monday's bench read 70 kg the day after Sunday's 100, with nothing saying why. */
+  lighterWeek?: boolean
 }) {
   const drawnCount = (typesFacts ? withTypesStoodDown(workout, typesFacts.profile, typesFacts.ctx) ?? workout : workout).exercises.length
   return (
@@ -143,7 +146,7 @@ export function PeekPanel({
           </span>
           <p className="mt-1.5 text-[1.875rem] font-bold leading-[1.05] tracking-[-.03em]">{workout.focus}</p>
           <p className="mt-1.5 text-[0.75rem] text-muted-foreground" data-testid="hero-meta">
-            {drawnCount} exercise{drawnCount === 1 ? '' : 's'}{sessionLength ? ` · ${sessionLength}` : ''}
+            {drawnCount} exercise{drawnCount === 1 ? '' : 's'}{sessionLength ? ` · ${sessionLength}` : ''}{lighterWeek ? ' · lighter week' : ''}
           </p>
         </div>
         <Button variant="ghost" size="icon" className="size-7 shrink-0" onClick={onExit} aria-label="Close">
