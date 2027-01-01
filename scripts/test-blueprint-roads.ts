@@ -31,6 +31,8 @@ import { planKitChange } from '../src/lib/kit-change'
 import { repriceForCorrectedProfile } from '../src/lib/reprice-plan'
 import { rebuildFromCurrentWeek, rebuildKeepFor } from '../src/lib/plan-invalidation'
 import { forWeek } from '../src/lib/edit-week'
+import { placeSavedCompounds } from '../src/lib/compound-repair'
+import { repricePrimerSlots } from '../src/lib/primer-repair'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from '../src/lib/types'
 
 let ran = 0, failed = 0
@@ -220,6 +222,11 @@ async function main() {
   }
   check('a repeated block is that block again, and a rebuild after it reaches every week and keeps each in its block', again)
   check('a missed week, done again in its place', plans.flatMap(x => { const r = repeatWeek(x.weeks, 7, () => true, () => false); return r && r.length === 16 && lifting(r[6]).every(d => names(d) === names(dayIn(x.weeks, 6, d.day)) && onSheet(d)) ? [] : [x.id] }))
+
+  console.log('\n9. Opening the app, and what each week says')
+  check('opening a saved plan moves nothing on it', plans.flatMap(x => placeSavedCompounds(x.weeks).changed.length || repricePrimerSlots(x.weeks, x.p).changed.length ? [x.id] : []))
+  check('(and a day that is not the sheet\'s is still put in order)', plans.some(x => placeSavedCompounds(x.weeks.map(w => ({ ...w, days: w.days.map(d => ({ ...d, day_type: undefined })) }))).changed.length > 0) ? [] : ['nothing moved'])
+  check('no week is described as harder than its own sets', plans.flatMap(x => x.weeks.filter(w => !w.coach_note || /close to failure/i.test(w.coach_note)).map(w => `${x.id} wk${w.week_number}`)))
 
   console.log(`\n${ran} checks ran, ${ran - failed} passed, ${failed} failed`)
   process.exit(failed ? 1 : 0)

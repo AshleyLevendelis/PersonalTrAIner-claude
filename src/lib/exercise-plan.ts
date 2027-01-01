@@ -13105,7 +13105,7 @@ function buildMesocycle(
                   ? `${phaseNote} ${goalNote}`
                   : phaseNote,
             buildProgressionNote(w, isDeload, isCalibrationWeek, policy, loadless, days.some(d => d.exercises.some(e => e.calibration_ramp === 'first'))),
-          ].filter(Boolean).join(' '), days.flatMap(d => d.exercises.filter(e => e.tier !== 'tier_0_primer').map(e => e.intensity)))
+          ].filter(Boolean).join(' '), BLUEPRINTS_IN_BUILD && sheet ? ['RPE 7'] /* (No lift on the sheet is asked close to failure, only a last small set.) */ : days.flatMap(d => d.exercises.filter(e => e.tier !== 'tier_0_primer').map(e => e.intensity)))
         })(), runNote].filter(Boolean).join(' '),
         label: isDeload
           ? `Week ${weekCounter} — ${phaseConfig.label}: Deload`

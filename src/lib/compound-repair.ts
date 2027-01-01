@@ -1,3 +1,4 @@
+import { onSheet } from './blueprint-edit'
 import type { MesocycleWeek } from './types'
 import { getExerciseEntry } from './exercise-db'
 import { isPlacedWithCompounds, isWeekSupportLeg, withCompoundPlaced } from './exercise-plan'
@@ -37,7 +38,8 @@ export function placeSavedCompounds(
       if (skipWeek != null && week.week_number === skipWeek) return day
       // HIS ORDER STANDS (the lead's sweep of 3 Dec 2026): a day he re-ordered himself carries his order, so a compound
       // he chose to put after the isolation work stays there on every later open.
-      if (day.order_set_by_person) return day
+      // (Nor is a day from the session sheet touched: its order is written, a leg curl after a hip thrust included.)
+      if (day.order_set_by_person || onSheet(day)) return day
       let list = day.exercises
       // One lift at a time, from the top, until nothing sits late: at most one pass per exercise.
       for (let guard = 0; guard < day.exercises.length; guard++) {

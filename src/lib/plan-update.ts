@@ -66,7 +66,7 @@ export const PLAN_UPDATE_WORDS = {
   details: 'Details',
   hideDetails: 'Hide details',
   sameLifts: 'Your main lifts and your other exercises stay as your plan has them, block by block, wherever the new sessions have room for them.',
-  newSessions: 'Each session ahead is written as a whole, so most exercises are new. Exercises you swapped in or added come with you, and anything you said never again to stays out.',
+  newSessions: BLUEPRINTS_IN_BUILD ? 'Each session ahead is written as a whole, so most exercises are new. Exercises you swapped in or added come with you, and anything you said never again to stays out.' : '',
   upToDate: 'Your plan is already up to date.',
   paused: "Your plan is paused, so there's nothing to update until it's running again.",
   testingWeek: 'This is your testing week, finding your weights. The update is offered once it is done.',

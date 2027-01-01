@@ -240,7 +240,8 @@ export interface ExerciseEntry {
    */
   parent?: string
   substitution_group: string
-  unilateral: boolean
+  /** One side at a time. Left out where it is not. */
+  unilateral?: boolean
   avg_duration_seconds: number
   /**
    * Primer-tier only. What training pattern(s) this primer suits — read only
@@ -357,7 +358,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'wrist'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 40,
   },
   {
@@ -388,7 +388,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'wrist'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -406,7 +405,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   // ---------------------------------------------------------------------
@@ -446,7 +444,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['wrist'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -465,7 +462,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: [],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -484,7 +480,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: [],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -524,7 +519,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: [],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'row',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -544,7 +538,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: [],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'row',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -562,7 +555,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -580,7 +572,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -599,7 +590,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'fly_isolation',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -618,7 +608,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'fly_isolation',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   // Swap-depth fix: Cable Flyes and Pec Deck Machine were each other's ONLY
@@ -641,7 +630,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'fly_isolation',
-    unilateral: false,
     avg_duration_seconds: 32,
   },
   {
@@ -659,7 +647,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'wrist'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -677,7 +664,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'wrist'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -696,7 +682,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     capability_requirement: { minExperience: 'novice', regression: 'Push-Ups' },
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 32,
   },
   {
@@ -737,7 +722,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     added_load_scale: 1.4,
     accepts_added_load: true,
     substitution_group: 'dip',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
 
@@ -770,7 +754,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -794,7 +777,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'chest_fly',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
 
@@ -820,7 +802,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['lower_back_axial'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'row',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -838,7 +819,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'row',
-    unilateral: false,
     avg_duration_seconds: 30,
     // Retired — identical to Seated Cable Row on every scoring-relevant
     // field (pattern, angle_vector, equipment, muscles); redundant with it
@@ -862,7 +842,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'row',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -905,7 +884,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['lower_back_axial'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'row',
-    unilateral: false,
     avg_duration_seconds: 32,
   },
   {
@@ -929,7 +907,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['lower_back_axial'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'row',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -953,7 +930,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['lower_back_axial'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'row',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -972,7 +948,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'row',
-    unilateral: false,
     avg_duration_seconds: 32,
   },
   {
@@ -991,7 +966,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'row',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -1040,7 +1014,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'row',
-    unilateral: false,
     avg_duration_seconds: 32,
   },
   {
@@ -1061,7 +1034,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     indicated_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'rear_delt',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -1080,7 +1052,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'rear_delt',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -1101,7 +1072,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     indicated_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'rear_delt',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
 
@@ -1131,7 +1101,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'row',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   // MACHINE FLOOR, 23 Sep 2026 — Ashley's "more machines to select from" ask.
@@ -1160,7 +1129,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'row',
-    unilateral: false,
     avg_duration_seconds: 32,
   },
 
@@ -1181,7 +1149,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'vertical_pull',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   // ATTACHMENT FLOOR, 23 Sep 2026 — same "build cable attachments" ask, and
@@ -1234,7 +1201,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'vertical_pull',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -1256,7 +1222,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     capability_requirement: { minExperience: 'intermediate', regression: 'Pull-Ups (Assisted)' },
     accepts_added_load: true,
     substitution_group: 'vertical_pull',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   // Swap-depth fix (measured): at bodyweight-only equipment, Pull-Ups had
@@ -1285,7 +1250,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     capability_requirement: { minExperience: 'intermediate', regression: 'Pull-Ups (Assisted)' },
     accepts_added_load: true,
     substitution_group: 'vertical_pull',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -1304,7 +1268,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'vertical_pull',
-    unilateral: false,
     avg_duration_seconds: 30,
     assistance: { unit: 'kg' },
   },
@@ -1324,7 +1287,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'row',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -1343,7 +1305,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'lat_isolation',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -1367,7 +1328,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'lat_isolation',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
 
@@ -1388,7 +1348,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['lower_back_axial', 'shoulder', 'wrist', 'neck'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'overhead_press',
-    unilateral: false,
     avg_duration_seconds: 38,
   },
   {
@@ -1407,7 +1366,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'overhead_press',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -1435,7 +1393,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'wrist'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'overhead_press',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -1476,7 +1433,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'overhead_press',
-    unilateral: false,
     avg_duration_seconds: 32,
   },
   {
@@ -1495,7 +1451,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'lateral_delt',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -1541,7 +1496,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['neck'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'shrug',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -1560,7 +1514,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['neck'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'shrug',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -1581,7 +1534,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['neck'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'shrug',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
 
@@ -1615,7 +1567,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'overhead_press',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
 
@@ -1673,7 +1624,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'front_delt',
-    unilateral: false,
     avg_duration_seconds: 26,
   },
   {
@@ -1697,7 +1647,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['functional', 'hybrid'],
     substitution_group: 'lateral_delt',
-    unilateral: false,
     avg_duration_seconds: 26,
   },
   {
@@ -1721,7 +1670,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'lateral_delt',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -1745,7 +1693,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'neck'],
     style_tags: ['functional', 'hybrid'],
     substitution_group: 'shrug',
-    unilateral: false,
     avg_duration_seconds: 24,
   },
   {
@@ -1769,7 +1716,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'neck'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'shrug',
-    unilateral: false,
     avg_duration_seconds: 26,
   },
 
@@ -1796,7 +1742,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['lower_back_axial', 'knee', 'wrist'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'hip_hinge',
-    unilateral: false,
     avg_duration_seconds: 45,
   },
   {
@@ -1820,7 +1765,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['lower_back_axial', 'knee'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'hip_hinge',
-    unilateral: false,
     avg_duration_seconds: 40,
   },
   {
@@ -1846,7 +1790,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['lower_back_axial', 'wrist'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'hip_hinge',
-    unilateral: false,
     avg_duration_seconds: 38,
   },
   {
@@ -1874,7 +1817,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['hip', 'lower_back_axial'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'hip_hinge',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -1897,7 +1839,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     price_fraction: 0.52,
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'hip_hinge',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   // MACHINE FLOOR, 23 Sep 2026 — Ashley's "more machines to select from" ask.
@@ -1921,7 +1862,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['lower_back_axial'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'hip_hinge',
-    unilateral: false,
     avg_duration_seconds: 32,
   },
   // MACHINE FLOOR, 23 Sep 2026 — same ask. The reverse hyperextension: hips
@@ -1953,7 +1893,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['lower_back_axial'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'hip_hinge',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -1973,7 +1912,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['lower_back_axial'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'hip_hinge',
-    unilateral: false,
     avg_duration_seconds: 25,
   },
   {
@@ -1992,7 +1930,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'hip_hinge',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -2040,7 +1977,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'hip_hinge',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   // Sliding Leg Curl / Lying Leg Curl: same knee-tag split as the shoulder
@@ -2069,7 +2005,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     indicated_joints: ['knee'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'leg_curl',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   // Swap-depth fix (measured after the first pass, not assumed): Seated
@@ -2144,7 +2079,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     indicated_joints: ['knee'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'leg_curl',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -2164,7 +2098,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     style_tags: ['functional', 'combat', 'hybrid'],
     capability_requirement: { minExperience: 'advanced', regression: 'Sliding Leg Curl' },
     substitution_group: 'leg_curl',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   // Swap-depth fix: Lying Leg Curl (machine) had zero swap options at all --
@@ -2221,7 +2154,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: [],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'leg_curl',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -2252,7 +2184,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['knee'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'leg_curl',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
 
@@ -2287,7 +2218,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: [],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'hip_thrust',
-    unilateral: false,
     avg_duration_seconds: 32,
   },
   // The dumbbell pack (3 Nov 2026): see the note above Bent-Over Dumbbell Row.
@@ -2309,7 +2239,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: [],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'hip_thrust',
-    unilateral: false,
     avg_duration_seconds: 32,
   },
   {
@@ -2331,7 +2260,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: [],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'hip_thrust',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -2382,7 +2310,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['hip'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'hip_abduction',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -2404,7 +2331,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['hip'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'hip_adduction',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   // MACHINE FLOOR, 23 Sep 2026 — Ashley's "more machines to select from" ask.
@@ -2455,7 +2381,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['lower_back_axial', 'knee', 'wrist'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'squat',
-    unilateral: false,
     avg_duration_seconds: 42,
   },
   {
@@ -2481,7 +2406,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['lower_back_axial', 'knee', 'wrist'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'squat',
-    unilateral: false,
     avg_duration_seconds: 40,
   },
   {
@@ -2504,7 +2428,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: [],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'squat',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -2525,7 +2448,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['knee'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'squat',
-    unilateral: false,
     avg_duration_seconds: 32,
   },
   {
@@ -2553,7 +2475,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     price_fraction: 0.5,
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'squat',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -2578,7 +2499,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     price_fraction: 0.5,
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'squat',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -2597,7 +2517,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['knee'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'quad_isolation',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   // Swap-depth fix: Leg Extensions had zero swap options. Sissy Squat is
@@ -2624,7 +2543,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     capability_requirement: { minExperience: 'advanced', regression: 'Leg Extensions' },
     substitution_group: 'quad_isolation',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   // ---------------------------------------------------------------------
@@ -2663,7 +2581,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     indicated_joints: ['knee'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'knee_isometric',
-    unilateral: false,
     avg_duration_seconds: 40,
   },
   {
@@ -2685,7 +2602,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     indicated_joints: ['knee'],
     style_tags: ['functional', 'hybrid'],
     substitution_group: 'knee_isometric',
-    unilateral: false,
     avg_duration_seconds: 40,
   },
   {
@@ -2862,7 +2778,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['knee'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'squat',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   // Swap-depth fix (measured): at bodyweight-only equipment, Air Squat had
@@ -2887,7 +2802,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['knee'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'squat',
-    unilateral: false,
     avg_duration_seconds: 32,
   },
   {
@@ -3026,7 +2940,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['wrist'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'carry',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -3087,7 +3000,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['wrist'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'carry',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -3107,7 +3019,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'carry',
-    unilateral: false,
     avg_duration_seconds: 40,
   },
   {
@@ -3126,7 +3037,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'carry',
-    unilateral: false,
     avg_duration_seconds: 45,
   },
 
@@ -3148,7 +3058,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'calf',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   // MACHINE FLOOR, 23 Sep 2026. Ashley, from the gym floor: "we need more
@@ -3179,7 +3088,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'calf',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -3199,7 +3107,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'calf',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   // Swap-depth fix: Calf Raises (machine) and Seated Calf Raises were each
@@ -3244,7 +3151,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'calf',
-    unilateral: false,
     avg_duration_seconds: 26,
   },
   // Swap-depth fix (measured): at bodyweight-only equipment, Calf Raises
@@ -3290,7 +3196,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['wrist'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'bicep_curl',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -3310,7 +3215,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'bicep_curl',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -3330,7 +3234,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'bicep_curl',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   // Swap-depth fix, and closes the minimalist-tier isolation_bicep content
@@ -3353,7 +3256,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'bicep_curl',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -3372,7 +3274,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'bicep_curl',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   // ATTACHMENT FLOOR, 23 Sep 2026 — same "build cable attachments" ask.
@@ -3397,7 +3298,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'bicep_curl',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -3469,7 +3369,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['elbow'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'bicep_curl',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -3491,7 +3390,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['elbow'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'bicep_curl',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
 
@@ -3515,7 +3413,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     added_load_scale: 1.2,
     accepts_added_load: true,
     substitution_group: 'dip',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -3542,7 +3439,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'dip',
-    unilateral: false,
     avg_duration_seconds: 32,
     assistance: { unit: 'kg' },
   },
@@ -3562,7 +3458,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'tricep_extension',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   // ATTACHMENT FLOOR, 23 Sep 2026 — Ashley's follow-up to the machine batch:
@@ -3591,7 +3486,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'tricep_extension',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -3610,7 +3504,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'tricep_extension',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   // Swap-depth fix, and closes the minimalist-tier isolation_tricep content
@@ -3633,7 +3526,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'tricep_extension',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   // Swap-depth fix (measured): at home_gym/minimalist equipment, Band
@@ -3706,7 +3598,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['elbow', 'shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'tricep_extension',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -3728,7 +3619,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'tricep_extension',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -3750,7 +3640,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['wrist', 'shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'tricep_extension',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
 
@@ -3772,7 +3661,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['knee'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'cardio_running',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   // Cycling Intervals genuinely loads the knee (loads_joints says so
@@ -3801,7 +3689,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: [],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'cardio_cycling',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -3821,7 +3708,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['knee', 'wrist', 'lower_back_axial'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'cardio_jump_rope',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -3840,7 +3726,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['knee', 'wrist', 'shoulder', 'lower_back_axial'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'conditioning',
-    unilateral: false,
     avg_duration_seconds: 20,
   },
   {
@@ -3859,7 +3744,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'cardio_rowing',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -3884,7 +3768,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['functional', 'hybrid'],
     substitution_group: 'cardio_elliptical',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -3903,7 +3786,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'cardio_battle_ropes',
-    unilateral: false,
     avg_duration_seconds: 25,
   },
   {
@@ -3923,7 +3805,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['wrist'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'core_dynamic',
-    unilateral: false,
     avg_duration_seconds: 20,
   },
 
@@ -3944,7 +3825,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'core_stability',
-    unilateral: false,
     avg_duration_seconds: 60,
   },
   {
@@ -3983,7 +3863,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     indicated_joints: ['lower_back_axial'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'core_stability',
-    unilateral: false,
     avg_duration_seconds: 45,
   },
   {
@@ -4010,7 +3889,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'core_stability',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -4030,7 +3908,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     capability_requirement: { minExperience: 'intermediate', regression: 'Dead Bug' },
     substitution_group: 'core_dynamic',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -4050,7 +3927,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     style_tags: ['functional', 'combat', 'hybrid'],
     capability_requirement: { minExperience: 'intermediate', regression: 'Plank' },
     substitution_group: 'core_stability',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -4069,7 +3945,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'core_rotational',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   // Swap-depth fix: Cable Woodchops had zero swap options. Russian Twist is
@@ -4094,7 +3969,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['lower_back_axial'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'core_rotational',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   // MACHINE FLOOR, 23 Sep 2026 — Ashley's "more machines to select from" ask.
@@ -4122,7 +3996,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['lower_back_axial'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'core_rotational',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   // -------------------------------------------------------------------------
@@ -4266,7 +4139,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     indicated_joints: ['wrist'],
     style_tags: ['functional', 'hybrid', 'bodybuilding'],
     substitution_group: 'conditioning',
-    unilateral: false,
     avg_duration_seconds: 25,
   },
   {
@@ -4330,7 +4202,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     indicated_joints: ['wrist', 'elbow'],
     style_tags: ['functional', 'hybrid', 'bodybuilding'],
     substitution_group: 'conditioning',
-    unilateral: false,
     avg_duration_seconds: 25,
   },
   {
@@ -4563,7 +4434,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     style_tags: ['functional', 'combat', 'hybrid'],
     capability_requirement: { minExperience: 'intermediate', regression: 'Bodyweight Squat Marches' },
     substitution_group: 'explosive_lower',
-    unilateral: false,
     avg_duration_seconds: 18,
     // Explosive knee-dominant power — suits squat/leg days.
     primer_pattern_affinity: ['knee_dominant'],
@@ -4590,7 +4460,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     // being ballistic itself.
     style_tags: ['functional', 'combat', 'hybrid', 'bodybuilding'],
     substitution_group: 'low_impact_activation',
-    unilateral: false,
     avg_duration_seconds: 15,
     // Knee-dominant, and its own note calls out raising heart rate —
     // suits squat/leg days and doubles as a low-impact conditioning primer.
@@ -4616,7 +4485,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     // bodybuilding warm-up (unlike the ballistic primers below, which aren't).
     style_tags: ['functional', 'hybrid', 'bodybuilding'],
     substitution_group: 'conditioning',
-    unilateral: false,
     avg_duration_seconds: 18,
     // Its own note says posterior-shoulder/scapular prep — genuinely helps
     // both pressing days (shoulder stability under load) and pulling days
@@ -4642,7 +4510,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     style_tags: ['functional', 'combat', 'hybrid'],
     capability_requirement: { minExperience: 'novice', regression: 'Bodyweight Squat Marches' },
     substitution_group: 'explosive_upper',
-    unilateral: false,
     avg_duration_seconds: 18,
     // Hip-hinge loaded descent into a pulling-motion ascent — suits
     // hinge/pull days, not press days (no push component to the movement).
@@ -4666,7 +4533,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     style_tags: ['functional', 'combat', 'hybrid'],
     capability_requirement: { minExperience: 'intermediate', regression: 'Bodyweight Squat Marches' },
     substitution_group: 'explosive_lower',
-    unilateral: false,
     avg_duration_seconds: 15,
     // Its own note says it "primes hip extensors for hinge work" — also a
     // real knee-dominant/squat power movement, so it fits both.
@@ -4692,7 +4558,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['lower_back_axial'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'swing',
-    unilateral: false,
     avg_duration_seconds: 20,
     // Ballistic hip hinge; its own note explicitly says it elevates heart
     // rate too, so it also fits a conditioning-flavored day.
@@ -4715,7 +4580,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     style_tags: ['functional', 'combat', 'hybrid'],
     capability_requirement: { minExperience: 'intermediate', regression: 'Band Pull-Aparts' },
     substitution_group: 'explosive_upper',
-    unilateral: false,
     avg_duration_seconds: 18,
     // Its own note says "pressing days" explicitly — horizontal push, and
     // general enough as CNS activation to also serve overhead-pressing days.
@@ -4746,7 +4610,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     indicated_joints: ['shoulder'],
     style_tags: ['functional', 'combat', 'hybrid', 'bodybuilding'],
     substitution_group: 'scapular_control',
-    unilateral: false,
     avg_duration_seconds: 15,
     primer_pattern_affinity: ['horizontal_push', 'vertical_push'],
   },
@@ -4768,7 +4631,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     indicated_joints: ['shoulder'],
     style_tags: ['functional', 'hybrid', 'bodybuilding'],
     substitution_group: 'scapular_control',
-    unilateral: false,
     avg_duration_seconds: 15,
     primer_pattern_affinity: ['horizontal_push', 'vertical_push'],
   },
@@ -4793,7 +4655,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     indicated_joints: ['shoulder'],
     style_tags: ['functional', 'hybrid', 'bodybuilding'],
     substitution_group: 'scapular_control',
-    unilateral: false,
     avg_duration_seconds: 18,
     primer_pattern_affinity: ['horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull'],
   },
@@ -4815,7 +4676,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     indicated_joints: ['shoulder'],
     style_tags: ['functional', 'combat', 'hybrid', 'bodybuilding'],
     substitution_group: 'general_warmup',
-    unilateral: false,
     avg_duration_seconds: 15,
     // Deliberately the broadest of the six — general joint warm-up, not a
     // specific strength pattern, so it's eligible everywhere upper-body work
@@ -4842,7 +4702,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     indicated_joints: ['shoulder'],
     style_tags: ['functional', 'hybrid', 'bodybuilding'],
     substitution_group: 'scapular_control',
-    unilateral: false,
     avg_duration_seconds: 18,
     primer_pattern_affinity: ['horizontal_push', 'vertical_push'],
   },
@@ -4868,7 +4727,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     indicated_joints: ['shoulder'],
     style_tags: ['functional', 'hybrid', 'bodybuilding'],
     substitution_group: 'scapular_control',
-    unilateral: false,
     avg_duration_seconds: 18,
     primer_pattern_affinity: ['horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull'],
   },
@@ -4922,7 +4780,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['functional', 'hybrid', 'bodybuilding'],
     substitution_group: 'low_impact_activation',
-    unilateral: false,
     avg_duration_seconds: 20,
     // Raises heart rate with zero impact — the conditioning-primer role
     // Kettlebell Swings/Bodyweight Squat Marches play elsewhere, without
@@ -4967,7 +4824,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'elbow'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'vertical_pull',
-    unilateral: false,
     avg_duration_seconds: 34,
   },
   {
@@ -5008,7 +4864,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'elbow'],
     style_tags: ['functional', 'hybrid'],
     substitution_group: 'vertical_pull',
-    unilateral: false,
     avg_duration_seconds: 40,
   },
   {
@@ -5027,7 +4882,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['functional', 'hybrid'],
     substitution_group: 'scapular_control',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
 
@@ -5049,7 +4903,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['knee', 'ankle', 'lower_back_axial'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'conditioning',
-    unilateral: false,
     avg_duration_seconds: 40,
   },
   {
@@ -5068,7 +4921,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['knee', 'ankle', 'shoulder', 'lower_back_axial'],
     style_tags: ['functional', 'hybrid'],
     substitution_group: 'conditioning',
-    unilateral: false,
     avg_duration_seconds: 40,
   },
   {
@@ -5087,7 +4939,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['combat', 'functional', 'hybrid'],
     substitution_group: 'conditioning',
-    unilateral: false,
     avg_duration_seconds: 60,
   },
   {
@@ -5106,7 +4957,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'wrist', 'knee'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'conditioning',
-    unilateral: false,
     avg_duration_seconds: 45,
   },
   {
@@ -5185,7 +5035,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['hip'],
     style_tags: ['functional', 'hybrid'],
     substitution_group: 'hip_hinge',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
 
@@ -5210,7 +5059,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     // disappears for them. Wall Sit is the honest easier quad hold.
     capability_requirement: { minExperience: 'intermediate', regression: 'Wall Sit' },
     substitution_group: 'quad_isolation',
-    unilateral: false,
     avg_duration_seconds: 36,
   },
   {
@@ -5229,7 +5077,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['knee'],
     style_tags: ['functional', 'bodybuilding'],
     substitution_group: 'knee_isometric',
-    unilateral: false,
     avg_duration_seconds: 45,
   },
   {
@@ -5266,7 +5113,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['ankle'],
     style_tags: ['bodybuilding'],
     substitution_group: 'calf',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
 
@@ -5288,7 +5134,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'elbow', 'wrist'],
     style_tags: ['functional', 'bodybuilding', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   // DOABLE ON DAY ONE (25 Dec 2026, plans-to-nine wave 1, item 2; first-block.ts decides who gets them and when). The wall
@@ -5311,7 +5156,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'elbow', 'wrist'],
     style_tags: ['functional', 'bodybuilding', 'combat', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -5331,7 +5175,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['shoulder', 'elbow'],
     style_tags: ['functional', 'bodybuilding', 'combat', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -5351,7 +5194,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['shoulder', 'elbow'],
     style_tags: ['functional', 'bodybuilding', 'combat', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -5371,7 +5213,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['shoulder', 'elbow'],
     style_tags: ['functional', 'bodybuilding', 'combat', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   // THE LAST PUSH LEFT (25 Dec 2026, wave 1): with a sore shoulder and no kit every press is out, and the week held no chest
@@ -5395,7 +5236,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: [],
     style_tags: ['functional', 'bodybuilding', 'combat', 'hybrid'],
     substitution_group: 'chest_isometric',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -5414,7 +5254,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'elbow', 'wrist'],
     style_tags: ['bodybuilding', 'functional'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 32,
   },
   // THE OVERHEAD PUSH A NEW TRAINEE CAN DO (25 Dec 2026, plans-to-nine wave 1; first-block.ts RAISED_PIKE). The full pike push-up
@@ -5436,7 +5275,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'elbow', 'wrist'],
     style_tags: ['functional', 'bodybuilding', 'combat', 'hybrid'],
     substitution_group: 'overhead_press',
-    unilateral: false,
     avg_duration_seconds: 34,
   },
   {
@@ -5455,7 +5293,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'elbow', 'wrist'],
     style_tags: ['functional', 'bodybuilding', 'hybrid'],
     substitution_group: 'overhead_press',
-    unilateral: false,
     avg_duration_seconds: 34,
   },
   {
@@ -5474,7 +5311,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['elbow', 'shoulder'],
     style_tags: ['bodybuilding', 'functional'],
     substitution_group: 'tricep_extension',
-    unilateral: false,
     avg_duration_seconds: 32,
   },
 
@@ -5495,7 +5331,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['knee', 'hip'],
     style_tags: ['functional', 'bodybuilding', 'hybrid'],
     substitution_group: 'squat',
-    unilateral: false,
     avg_duration_seconds: 45,
   },
   {
@@ -5539,7 +5374,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'functional'],
     substitution_group: 'lateral_delt',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -5558,7 +5392,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'neck'],
     style_tags: ['bodybuilding'],
     substitution_group: 'shrug',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -5577,7 +5410,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['elbow'],
     style_tags: ['bodybuilding'],
     substitution_group: 'bicep_curl',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -5596,7 +5428,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder', 'elbow'],
     style_tags: ['functional', 'bodybuilding', 'hybrid'],
     substitution_group: 'overhead_press',
-    unilateral: false,
     avg_duration_seconds: 34,
   },
   {
@@ -5615,7 +5446,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding'],
     substitution_group: 'front_delt',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
 
@@ -5642,7 +5472,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['elbow', 'shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'dip',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -5662,7 +5491,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['elbow'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'tricep_extension',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -5720,7 +5548,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'row',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -5739,7 +5566,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'vertical_pull',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -5801,7 +5627,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['ankle'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'calf',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -5905,7 +5730,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['lower_back_axial'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'core_dynamic',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -5953,7 +5777,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['lower_back_axial', 'knee', 'hip', 'wrist'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'hip_hinge',
-    unilateral: false,
     avg_duration_seconds: 45,
   },
   {
@@ -5973,7 +5796,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: [],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'hip_thrust',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -5994,7 +5816,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     capability_requirement: { minExperience: 'intermediate', regression: 'Overhead Press' },
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'overhead_press',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -6035,7 +5856,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['lower_back_axial'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'core_rotational',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -6114,7 +5934,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: [],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'core_rotational',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
 
@@ -6143,7 +5962,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     price_fraction: 0.8,
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'squat',
-    unilateral: false,
     avg_duration_seconds: 45,
   },
   {
@@ -6163,7 +5981,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     price_fraction: 0.8,
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 38,
   },
   {
@@ -6183,7 +6000,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     price_fraction: 0.85,
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 38,
   },
   {
@@ -6203,7 +6019,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     price_fraction: 0.6,
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -6246,7 +6061,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     price_fraction: 0.4,
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'squat',
-    unilateral: false,
     avg_duration_seconds: 40,
   },
   {
@@ -6294,7 +6108,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['lower_back_axial', 'wrist'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'hip_hinge',
-    unilateral: false,
     avg_duration_seconds: 38,
   },
   {
@@ -6314,7 +6127,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['lower_back_axial'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'row',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   {
@@ -6333,7 +6145,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['neck'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'shrug',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -6353,7 +6164,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: [],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'hip_thrust',
-    unilateral: false,
     avg_duration_seconds: 32,
   },
   {
@@ -6375,7 +6185,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: [],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'calf',
-    unilateral: false,
     avg_duration_seconds: 28,
   },
   {
@@ -6394,7 +6203,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'lat_isolation',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -6414,7 +6222,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['lower_back_axial'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'core_dynamic',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -6433,7 +6240,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'hybrid'],
     substitution_group: 'front_delt',
-    unilateral: false,
     avg_duration_seconds: 26,
   },
   // -------------------------------------------------------------------------
@@ -6463,7 +6269,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     price_fraction: PRICE_FRACTION_KB_DEADLIFT,
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'hip_hinge',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   // A kettlebell owner with no dumbbells had no press. One arm, as the half-kneeling dumbbell press, so priced per hand
@@ -6572,7 +6377,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     capability_requirement: { minExperience: 'novice', regression: 'Push-Ups' },
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   // Feet raised: more of the body's weight on the hands, the progression after the push-up for someone with no kit.
@@ -6593,7 +6397,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     capability_requirement: { minExperience: 'novice', regression: 'Push-Ups' },
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],
     substitution_group: 'bench_press',
-    unilateral: false,
     avg_duration_seconds: 32,
   },
   // Core, no kit. The hollow hold works the front of the trunk harder than a plank; done badly it arches the lower
@@ -6615,7 +6418,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['lower_back_axial'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'core_stability',
-    unilateral: false,
     avg_duration_seconds: 40,
   },
   // Anti-rotation with no band or cable (the Pallof press needs one). The plank position loads the wrists and
@@ -6637,7 +6439,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['shoulder', 'wrist'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'core_stability',
-    unilateral: false,
     avg_duration_seconds: 35,
   },
   // A side plank with the top leg on a bench: the inner thigh holds the body up. Long lever on the knee and the groin,
@@ -6683,7 +6484,6 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     contraindicated_joints: ['lower_back_axial'],
     style_tags: ['bodybuilding', 'functional', 'hybrid'],
     substitution_group: 'core_dynamic',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
 
@@ -7259,7 +7059,6 @@ export const DESIGNER_STATIONS: readonly ExerciseEntry[] = [
     loads_joints: ['knee', 'shoulder'],
     style_tags: ['functional', 'combat', 'hybrid'],
     substitution_group: 'cardio_air_bike',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
   {
@@ -7279,7 +7078,6 @@ export const DESIGNER_STATIONS: readonly ExerciseEntry[] = [
     loads_joints: ['knee', 'ankle'],
     style_tags: ['functional', 'hybrid'],
     substitution_group: 'cardio_running',
-    unilateral: false,
     avg_duration_seconds: 30,
   },
 ]

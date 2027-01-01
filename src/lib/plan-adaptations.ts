@@ -1066,14 +1066,14 @@ async function carryHerChoices(
     for (const e of day.exercises) {
       if (e.swapped_for) swaps.set(lower(e.swapped_for), e.name)
       // (A weight the plan climbed to on its own was never earned.)
-      if (e.suggested_load_kg != null && !e.climb_from && (!plan.newMake || fromHim(e))) {
+      if (e.suggested_load_kg != null && !e.climb_from && (!(BLUEPRINTS_IN_BUILD && plan.newMake) || fromHim(e))) {
         const was = earned.get(lower(e.name))
         if (!was || e.suggested_load_kg > was.kg) earned.set(lower(e.name), { kg: e.suggested_load_kg, reps: e.reps, row: e })
       }
     }
   }
   // (...and a lift of his this week did not hold: what it stood at the last time the plan had it.)
-  if (plan.newMake) for (const w of plan.weeks) if (w.week_number < original.week_number && !w.is_deload) for (const e of w.days.flatMap(d => d.exercises)) {
+  if (BLUEPRINTS_IN_BUILD && plan.newMake) for (const w of plan.weeks) if (w.week_number < original.week_number && !w.is_deload) for (const e of w.days.flatMap(d => d.exercises)) {
     const was = earned.get(lower(e.name))
     if (e.suggested_load_kg != null && fromHim(e) && !original.days.some(d => d.exercises.some(x => lower(x.name) === lower(e.name))) && !(was && was.kg > e.suggested_load_kg)) earned.set(lower(e.name), { kg: e.suggested_load_kg, reps: e.reps, row: e })
   }
@@ -1083,9 +1083,9 @@ async function carryHerChoices(
   let week = next
   const touched = new Set<string>()
   const placedOn = new Map<string, string>()
-  for (const day of original.days) for (const e of day.exercises) if (e.swapped_for) placedOn.set(lower(e.name), day.day)
+  if (BLUEPRINTS_IN_BUILD) for (const day of original.days) for (const e of day.exercises) if (e.swapped_for) placedOn.set(lower(e.name), day.day)
   const fits = (slot: Exercise, day: WorkoutDay, current: WorkoutDay): string | undefined => {
-    if (!slot.slot || slot.swapped_for) return undefined
+    if (!BLUEPRINTS_IN_BUILD || !slot.slot || slot.swapped_for) return undefined
     return [...swaps].filter(([from, to]) => !week.days.some(d => d.exercises.some(e => lower(e.name) === from || lower(e.name) === lower(to))))
       .map(([, to]) => to).find(to => {
         const his = getExerciseEntry(to), here = getExerciseEntry(slot.name)
@@ -1101,7 +1101,7 @@ async function carryHerChoices(
       const current = week.days.find(d => d.day === day.day)!
       const slot = current.exercises[exIndex]
       // (A new make has its own names: a lift he chose goes where it fits, the day he had it first.)
-      const herChoice = swaps.get(lower(slot.name)) ?? (plan.newMake ? fits(slot, day, current) : undefined)
+      const herChoice = swaps.get(lower(slot.name)) ?? (BLUEPRINTS_IN_BUILD && plan.newMake ? fits(slot, day, current) : undefined)
       if (herChoice && !banned.has(lower(herChoice)) && !current.exercises.some(e => lower(e.name) === lower(herChoice))) {
         const choice = getExerciseEntry(herChoice)
         if (choice && !choice.retired && mayReturn({ swapped_for: slot.name }, herChoice)) {
