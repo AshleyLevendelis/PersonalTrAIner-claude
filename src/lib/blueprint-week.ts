@@ -6,10 +6,10 @@
 // WHAT THE PERSON CAN DO IS THE ENGINE'S ANSWER, NEVER A COPY: kit, injuries, pregnancy, health, age, level, block and bans
 // all come from getConstrainedPool. Style is skipped (a preference, and 29 of the listed names lack a style tag).
 //
-// NOT CALLED BY THE APP: step 1 of build-plan.md. scripts/print-blueprint-week.ts and test:session-blueprints use it.
+// blueprint-plan.ts turns these weeks into the app's own days, behind the switch in plan-source.ts.
 import type { SessionDuration, UserProfile, WorkoutSplit } from './types'
 import { DESIGNER_STATIONS, getExerciseEntry, isContraindicatedFor, type ExerciseEntry } from './exercise-db'
-import { carriesExternalLoad, daysDroppedForRecovery, getConstrainedPool, getFlaggedJoints, isEquipmentAllowed, sessionSetCap, withRestDay } from './exercise-plan'
+import { carriesExternalLoad, daysDroppedForRecovery, getConstrainedPool, getFlaggedJoints, isEquipmentAllowed, knownWorkingWeightsFor, sessionSetCap, withRestDay } from './exercise-plan'
 import { liftingDaysFor, runningGoalOf } from './running'
 import { isStartingOut } from './starting-out'
 import { enjoyedTrainingOf } from './enjoyed-training'
@@ -21,11 +21,12 @@ import { withStandingExclusions } from './standing-exclusions'
 import { knownLevelOf } from './training-level'
 import { stepsTargetFor } from './steps-target'
 import { equipmentTierFor, kitOf } from './kit-list'
-import { BODY_LIFT_OF_BAR, estimatedMaxOfBodyweight } from './load-prescription'
+import { BODY_LIFT_OF_BAR, categorize, estimatedMaxOfBodyweight, isExternallyLoaded, isolationTargetBelowFloor, loadingMode, prescribeLoad } from './load-prescription'
 import { provenMovesOf } from './training-base'
+import { mainLiftForBlock } from './main-lift-variation'
 import {
   BODY_MOVES, CARDIO, CHOSEN_SPLITS, CLOCK, DAY_TYPES, DELTS, EACH_SIDE, EFFORT, HOLD, MOST_PLACES_FIGHTER, MOST_PLACES_LEARNER, MUST_BE_TICKED, REP_FLOOR_FROM_60,
-  REPS, REST, SETS, SLOTS, SPLITS, UNLOADED_REPS, VERSION_OF_GOAL, WARMUP_EXTRAS, WARMUPS, WINDOWS,
+  REPS, REST, SETS, SLOTS, SPLITS, THIRD_BLOCK_SET, UNLOADED_REPS, VERSION_OF_GOAL, WARMUP_EXTRAS, WARMUPS, WINDOWS,
   type DayTypeId, type Goal, type Kit, type Level, type Place, type SlotId, type SplitDay,
 } from './session-blueprints'
 
@@ -49,7 +50,13 @@ export interface BlueprintRow {
   effort: string
   /** "A1", "A2"... */
   pair?: string
+  /** The main lift this one stands in for this block (main-lift-variation.ts). */
+  base?: string
+  /** What the same place would hold if this could not be done today. */
+  next?: string
 }
+/** Cardio as a session the app can start and log. */
+export interface BlueprintCardio { activity: string; minutes: number; effort: number; rounds?: { rounds: number; work: number; rest: number }; text: string }
 export interface BlueprintDay {
   day: string
   type: DayTypeId
@@ -57,7 +64,7 @@ export interface BlueprintDay {
   warmup: { minutes: number; items: string[]; buildUps: number }
   rows: BlueprintRow[]
   /** Cardio written inside this session. */
-  cardio?: { minutes: number; text: string }
+  cardio?: BlueprintCardio
   minutes: { warmup: number; buildUps: number; work: number; rests: number; setup: number; cardio: number; total: number; min: number; max: number }
   /** Said when the day is shorter or longer than the time asked for. */
   timeNote?: string
@@ -66,8 +73,8 @@ export interface BlueprintWeek {
   covered: true
   block: number
   days: BlueprintDay[]
-  /** Cardio on days of its own, and the steps: every week says it. */
-  cardio: { days: string[]; text: string }[]
+  /** Cardio outside the gym hour, and the steps: every week says it. On a rest day it is always optional (the owner's rule). */
+  cardio: (Partial<BlueprintCardio> & { days: string[]; on: 'rest day' | 'training day' | 'own day'; text: string })[]
   steps: number
   leftOut: LeftOut[]
   /** Working sets a week by muscle, a half counted as 0.5. */
@@ -82,6 +89,8 @@ export interface BlueprintOptions {
   exclusions?: readonly string[]
   /** The week's date, for a due date. Absent while pregnant: the later stage is assumed (the safe side). */
   date?: string
+  /** Whether each block reaches 28 weeks, when the caller knows the plan's dates. */
+  lateBlocks?: readonly boolean[]
 }
 
 const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -101,6 +110,10 @@ interface Who {
   older: boolean
   supported: boolean
   lowRecovery: boolean
+  /** A novice from 50. */
+  steady: boolean
+  /** This person's own fixed choice between equal names. */
+  own: number
   bans: string[]
   pool: Map<string, ExerciseEntry>
   /** Block 1's pool, so a main lift is picked once for the plan. */
@@ -116,16 +129,30 @@ function poolOf(profile: UserProfile, block: number, bans: string[], late: boole
   const flagged = getFlaggedJoints(profile.injuries ?? [])
   const machines = DESIGNER_STATIONS.filter(e => isEquipmentAllowed(e, profile) && !isContraindicatedFor(e, flagged) && !bans.includes(e.name))
   return new Map([...getConstrainedPool({ ...profile, plan_week: { block, late } }, bans, { skipStyle: true, block }), ...machines]
-    .filter(e => !(guess && unsaid(e)) && canDo(profile, e.name)).map(e => [e.name, e]))
+    .filter(e => !(guess && unsaid(e)) && canDo(profile, e.name) && !barIsAllOfIt(e, profile)).map(e => [e.name, e]))
 }
 
-/** Is the person strong enough for this body-weight move, by the engine's own estimate? One he has logged is his. */
-function canDo(profile: UserProfile, name: string): boolean {
+/** The reps of a body-weight move with two left that the person's own strength allows, by the engine's estimate; null where it is not asked. */
+export function bodyReps(profile: UserProfile, name: string): number | null {
   const ask = BODY_MOVES[name]
-  if (!ask || provenMovesOf(profile).includes(name)) return true
+  if (!ask) return null
   const has = ask.lift === 'push' ? estimatedMaxOfBodyweight('bench', profile)
     : estimatedMaxOfBodyweight('row', profile) * BODY_LIFT_OF_BAR[profile.gender === 'female' ? 'female' : 'male']
-  return has >= ask.needs
+  return ask.reps + Math.floor((has - ask.needs) / ask.perRep + 1e-9)
+}
+/** An empty bar that is already all somebody could lift is no version of the lift for them: the dumbbell, cable or machine is next on the list. */
+function barIsAllOfIt(e: ExerciseEntry, profile: UserProfile): boolean {
+  const mode = isExternallyLoaded(e) ? loadingMode(e) : null
+  if ((mode !== 'barbell' && mode !== 'ez_bar') || provenMovesOf(profile).includes(e.name)) return false
+  return isolationTargetBelowFloor(e, profile) || (categorize(e) != null && prescribeLoad(e, profile, { targetRpeLabel: 'RPE 8', repRangeLabel: '8-10', quietTableCeiling: true, knownWorkingWeights: knownWorkingWeightsFor(profile) }).hold === 'floor')
+}
+/** One he has logged is his. */
+const canDo = (profile: UserProfile, name: string): boolean => provenMovesOf(profile).includes(name) || (bodyReps(profile, name) ?? Infinity) >= (BODY_MOVES[name]?.reps ?? 0)
+/** A range brought down to the reps they have: never asked for more than their own strength says. */
+function withinReach(w: Who, name: string, range: string): string {
+  const most = provenMovesOf(w.profile).includes(name) ? null : bodyReps(w.profile, name)
+  const [lo, hi] = range.split('-').map(Number)
+  return most == null || hi <= most ? range : `${Math.min(lo, Math.max(most - 2, 4))}-${most}`
 }
 
 // ------------------------------------------------------------------------------------------------------ picking a name
@@ -134,13 +161,13 @@ function canDo(profile: UserProfile, name: string): boolean {
 function orderedNames(w: Who, slot: SlotId, place: Place, paired: boolean): string[] {
   const s = SLOTS[slot]
   const list = [
-    ...(w.supported && s.supported ? s.supported : []),
+    ...(w.supported && s.supported ? s.supported : w.steady && s.steady ? s.steady : []),
     ...(place.tier === 1 && !w.supported ? s.lead?.[w.kit] ?? [] : []),
     ...(paired && !w.supported ? s.paired ?? [] : []),
     ...s.names[w.kit],
   ]
   // 'start' brings a name to the front even where the kit's own list leads with another.
-  return [...new Set(place.start && !w.supported ? [place.start, ...list] : list)]
+  return [...new Set(place.start && (!w.supported || place.only?.kits) ? [place.start, ...list] : list)]
 }
 
 interface Week {
@@ -149,6 +176,8 @@ interface Week {
   leads: Map<SlotId, string>
   /** The lead lift of each day, chosen before any day is filled: no accessory takes a later day's main lift. */
   mains: Map<string, string>
+  /** ...and the plan's own lead where this block takes a close variation of it. */
+  bases: Map<string, string>
 }
 
 function pick(w: Who, week: Week, day: Set<string>, slot: SlotId, place: Place, paired: boolean): { name: string } | { why: LeftOutWhy } {
@@ -163,12 +192,12 @@ function pick(w: Who, week: Week, day: Set<string>, slot: SlotId, place: Place, 
       // A main lift is chosen once, from what block 1 allows, and stays for the plan.
       const first = list.filter(n => w.firstPool.has(n) && w.pool.has(n))
       if (first.length) can = [...first, ...can]
-    } else if (i === 0 && !w.learner && w.block > 1) {
+    } else if (i === 0 && !w.learner) {
       // Accessories move on one name a block, inside their own slot's list. A learner keeps them: practice is the point.
-      const k = (w.block - 1) % can.length
+      const k = (w.block - 1 + (SLOTS[slot].equals && w.kit === 'gym' && !place.start ? w.own : 0)) % can.length
       can = [...can.slice(k), ...can.slice(0, k)]
     }
-    const keep = place.same || w.learner
+    const keep = place.same || (w.learner && !place.vary)
     // A learner's practice set of the week's squat is the same squat, never a new one.
     if (place.same && week.leads.has(slot) && can.includes(week.leads.get(slot)!) && free(week.leads.get(slot)!)) return { name: week.leads.get(slot)! }
     const name = (keep ? undefined : can.find(n => free(n) && !week.used.has(n))) ?? can.find(n => free(n) && theirs(n))
@@ -214,12 +243,13 @@ function setsOf(w: Who, place: Place): number {
   if (base >= 4) return base
   const plus = place.more === 'muscle' ? w.goal === 'hypertrophy' && w.level !== 'beginner' && min >= 45
     : place.more === 'recovery' ? min >= 60 && !w.lowRecovery && (w.level === 'advanced' || (w.level === 'intermediate' && effectiveRecoveryCapacity(w.profile) === 'high')) : false
-  return base + (plus || (place.more === 'long' && min >= 60 && w.level !== 'beginner' && !w.lowRecovery) ? 1 : 0)
+  return base + (plus ? 1 : 0)
 }
 
 function repsOf(w: Who, row: { slot: SlotId; name: string }, tier: 1 | 2 | 3): string {
   const entry = getExerciseEntry(row.name)
   if (row.slot === 'POWER') return '5'
+  if (row.slot === 'JUMP') return '4'
   if (row.slot === 'ROTATION') return '6'
   if (TIMED(entry)) return `${row.slot === 'BALANCE' ? HOLD.balance : row.slot === 'CARRY' && entry?.movement_pattern === 'carry' ? (w.older ? HOLD.carryOlder : HOLD.carry) : row.slot === 'TRUNK' || row.slot === 'ANTI-ROTATION' ? HOLD.trunk : HOLD.wall} s`
   const family = w.learner ? REPS.learner
@@ -227,18 +257,18 @@ function repsOf(w: Who, row: { slot: SlotId; name: string }, tier: 1 | 2 | 3): s
       : w.goal === 'conditioning' ? (w.level === 'novice' ? { ...REPS.conditioning, t1: REPS.novice.t1 } : REPS.conditioning)
         : w.level === 'novice' ? REPS.novice : REPS.muscle
   const fixed = !!entry && (!carriesExternalLoad(entry) || entry.equipment.every(e => e === 'resistance band'))
-  if (fixed && tier < 3 && BODY_MOVES[row.name]?.lift !== 'pull') return SLOTS[row.slot].legs ? (EACH_SIDE.has(row.name) ? UNLOADED_REPS.oneLeg : UNLOADED_REPS.legs) : UNLOADED_REPS.upper
+  if (fixed && (tier < 3 || SLOTS[row.slot].legs) && BODY_MOVES[row.name]?.lift !== 'pull') return SLOTS[row.slot].legs ? (EACH_SIDE.has(row.name) ? UNLOADED_REPS.oneLeg : UNLOADED_REPS.legs) : withinReach(w, row.name, UNLOADED_REPS.upper)
   const range = (DELTS.has(row.slot) ? family.delts : tier === 1 && !SLOTS[row.slot].leadReps ? family.t1 : tier < 3 ? family.t2 : family.t3)[w.block - 1]
   const floor = Math.max(healthRepFloor(w.profile), (w.profile.age ?? 0) >= 60 ? REP_FLOOR_FROM_60 : 0)
   const [lo, hi] = range.split('-').map(Number)
-  return lo < floor ? `${floor}-${Math.max(hi, floor + 2)}` : range
+  return withinReach(w, row.name, lo < floor ? `${floor}-${Math.max(hi, floor + 2)}` : range)
 }
 
 /** Reps left: the written number, or more where a health tick or late pregnancy caps the effort (the engine's own ceiling). */
 function effortOf(w: Who, row: { slot: SlotId; name: string }, tier: 1 | 2 | 3, place: Place, late: boolean): string {
   const entry = getExerciseEntry(row.name)
   if (row.slot === 'BALANCE') return 'steady, not a struggle'
-  if (row.slot === 'POWER') return 'stop while every rep is fast'
+  if (row.slot === 'POWER' || row.slot === 'JUMP') return 'stop while every rep is fast'
   if (row.slot === 'ROTATION') return '2, every rep fast'
   if (TIMED(entry)) return 'stop with 10 s in hand'
   const key = w.level === 'beginner' ? 'beginner' : w.learner ? 'older' : w.level !== 'novice' && (w.goal === 'functional' || w.goal === 'conditioning') ? 'performance' : w.level
@@ -252,7 +282,7 @@ function restOf(w: Who, row: { slot: SlotId }, tier: 1 | 2 | 3, half: 1 | 2 | 0)
   if (half) return tier === 2 ? (min < 30 ? REST.bigPairShort : REST.bigPair)[half - 1] : (min >= 60 ? REST.smallPairLong : REST.smallPair)[half - 1]
   if (row.slot === 'BALANCE') return REST.balance
   if (row.slot === 'CARRY') return REST.carry
-  if (row.slot === 'POWER' || row.slot === 'ROTATION') return REST.power
+  if (row.slot === 'POWER' || row.slot === 'JUMP' || row.slot === 'ROTATION') return REST.power
   const t = w.learner ? (min < 30 || (w.level === 'beginner' && min < 45) ? REST.learnerShort : REST.learner) : min < 45 ? REST.short : min < 60 ? REST.standard : REST.long
   if (tier === 1) return t.t1
   if (tier === 2 && row.slot === 'HINGE' && min >= 60 && !w.learner) return REST.hinge
@@ -262,7 +292,7 @@ function restOf(w: Who, row: { slot: SlotId }, tier: 1 | 2 | 3, half: 1 | 2 | 0)
 
 // -------------------------------------------------------------------------------------------------------- one day
 
-interface Draft { place: Place; slot: SlotId; name: string }
+interface Draft { place: Place; slot: SlotId; name: string; /** One more set than written (the third block). */ extra?: number; base?: string; next?: string }
 
 const big = (r: { slot: SlotId; tier: number }) => r.tier === 1 || (r.tier === 2 && !!SLOTS[r.slot].legs)
 const topRep = (reps: string) => Number(reps.replace(' s', '').split('-').pop())
@@ -288,8 +318,8 @@ function rowsOf(w: Who, drafts: readonly Draft[], late: boolean): BlueprintRow[]
     const tier = d.place.tier
     return {
       slot: d.slot, ...(d.slot !== d.place.slot ? { for: d.place.slot } : {}), name: d.name, tier, essential: !!d.place.must,
-      sets: setsOf(w, d.place), reps: repsOf(w, d, tier), eachSide: EACH_SIDE.has(d.name), rest: restOf(w, d, tier, half as 0 | 1 | 2),
-      effort: effortOf(w, d, tier, d.place, late), ...(pair ? { pair: `${letters.get(pair)}${half}` } : {}),
+      sets: setsOf(w, d.place) + (d.extra ?? 0), reps: repsOf(w, d, tier), eachSide: EACH_SIDE.has(d.name), rest: restOf(w, d, tier, half as 0 | 1 | 2),
+      effort: effortOf(w, d, tier, d.place, late), ...(pair ? { pair: `${letters.get(pair)}${half}` } : {}), ...(d.base ? { base: d.base } : {}), ...(d.next ? { next: d.next } : {}),
     }
   })
 }
@@ -308,7 +338,7 @@ function applies(w: Who, place: Place, ctx: Ctx, lead: SlotId | undefined): bool
   const o = place.only
   if (!o) return true
   return (!o.goals || o.goals.includes(w.goal)) && (!o.levels || o.levels.includes(w.level)) && (!o.windows || o.windows.includes(w.window))
-    && (!o.notWindows || !o.notWindows.includes(w.window)) && (!o.style || (w.profile.training_style ?? 'hybrid') === o.style) && (o.push === undefined || o.push === ctx.withPush) && (!o.days || (o.days === 'two') === ctx.twoDays) && (!o.lead || o.lead === lead)
+    && (!o.notWindows || !o.notWindows.includes(w.window)) && (!o.styles || o.styles.includes(w.profile.training_style ?? 'hybrid')) && (!o.kits || o.kits.includes(w.kit)) && (o.push === undefined || o.push === ctx.withPush) && (!o.days || (o.days === 'two') === ctx.twoDays) && (!o.lead || o.lead === lead)
 }
 
 /** The places of a day type that this person's day has, in order. */
@@ -318,27 +348,31 @@ function placesOf(w: Who, type: DayTypeId, ctx: Ctx, out: (slot: SlotId, why: Le
     if (!applies(w, raw, ctx, places.find(x => x.tier === 1)?.slot)) continue
     if (raw.tier === 1 && places.some(x => x.tier === 1)) continue
     // A HARD SPORT TRAINS THE LEGS TOO: about a third of the gym's leg sets go, the second quad work and the calves.
-    if (ctx.sport && !raw.must && (raw.slot === 'QUAD-2' || raw.slot === 'QUAD-ISO' || raw.slot === 'CALF')) { out(raw.slot, 'sport'); continue }
+    if (ctx.sport && !raw.must && (raw.slot === 'QUAD-2' || raw.slot === 'QUAD-ISO' || raw.slot === 'CALF' || raw.slot === 'JUMP')) { out(raw.slot, 'sport'); continue }
     places.push(raw)
   }
   if ((w.profile.age ?? 0) >= 60 && places.length && !places.some(x => x.slot === 'BALANCE')) places.push({ slot: 'BALANCE', tier: 3, must: true })
   return places
 }
 
-function buildDay(w: Who, week: Week, day: string, type: DayTypeId, ctx: Ctx & { late: boolean; fighter: boolean; cardio?: { minutes: number; least?: number; text: string } }, leftOut: LeftOut[]): BlueprintDay {
+function buildDay(w: Who, week: Week, day: string, type: DayTypeId, ctx: Ctx & { late: boolean; fighter: boolean; cardio?: BlueprintCardio & { least?: number } }, leftOut: LeftOut[], gone: Map<Place, LeftOutWhy>): BlueprintDay {
   const spec = DAY_TYPES[type]
   const out = (slot: SlotId, why: LeftOutWhy) => leftOut.push({ day, slot, why, words: WHY_WORDS[why] })
-  const places = placesOf(w, type, ctx, out)
+  // A place one block had no room for is not in the day in any block: the day keeps its shape for the whole plan.
+  const places = placesOf(w, type, ctx, out).filter(x => { const why = gone.get(x); if (why) out(x.slot, why); return !why })
 
   // 1. A name for every place, in the order trained.
   const today = new Set<string>()
   let drafts: Draft[] = []
-  const take = (place: Place, slot: SlotId, name: string) => { today.add(name); drafts.push({ place, slot, name }) }
+  const take = (place: Place, slot: SlotId, name: string, base?: string) => {
+    const next = [...orderedNames(w, slot, place, !!place.pair && !w.learner), ...(SLOTS[slot].orElse ?? [])].find(n => n !== name && w.pool.has(n) && !today.has(n))
+    today.add(name); drafts.push({ place, slot, name, ...(base && base !== name ? { base } : {}), ...(next ? { next } : {}) })
+  }
   for (const place of places) {
     const paired = !!place.pair && !w.learner
     const main = place.tier === 1 ? week.mains.get(day) : undefined
     const got = main ? { name: main } : pick(w, week, today, place.slot, place, paired)
-    if ('name' in got) { take(place, place.slot, got.name); continue }
+    if ('name' in got) { take(place, place.slot, got.name, main ? week.bases.get(day) : undefined); continue }
     let stood = false
     for (const [i, slot] of (SLOTS[place.slot].standIn ?? []).entries()) {
       // Once on a day: a lower day that already has its curl does not get a second one.
@@ -356,7 +390,7 @@ function buildDay(w: Who, week: Week, day: string, type: DayTypeId, ctx: Ctx & {
   // 2. Fit it: the most places for the window, the set cap, then the clock. The lowest non-essential place goes, whole.
   const win = WINDOWS[w.window]
   const drop = (why: LeftOutWhy): boolean => {
-    for (let i = drafts.length - 1; i >= 0; i--) if (!drafts[i].place.must) { out(drafts[i].slot, why); today.delete(drafts[i].name); drafts = drafts.filter((_, k) => k !== i); return true }
+    for (let i = drafts.length - 1; i >= 0; i--) if (!drafts[i].place.must) { out(drafts[i].slot, why); if (DAY_TYPES[type].places.includes(drafts[i].place)) gone.set(drafts[i].place, why); today.delete(drafts[i].name); drafts = drafts.filter((_, k) => k !== i); return true }
     return false
   }
   const most = () => {
@@ -371,12 +405,20 @@ function buildDay(w: Who, week: Week, day: string, type: DayTypeId, ctx: Ctx & {
   while (cap != null && working() > cap && drop('sets'));
 
   const warm = Math.max(win.warmup + (spec.legsLead && win.min >= 60 ? 1 : 0), w.older && win.min >= 30 ? CLOCK.olderWarmup : 0)
-  let cardio = ctx.cardio ? { minutes: ctx.cardio.minutes, text: ctx.cardio.text } : undefined
+  let cardio: BlueprintCardio | undefined = ctx.cardio ? (({ least: _l, ...c }) => c)(ctx.cardio) : undefined
   const time = () => clock(w, rowsOf(w, drafts, ctx.late), warm, buildUpsOf(w, drafts), cardio?.minutes ?? 0)
+  // (A later block's names may be a minute or two slower, one side at a time: that never costs a place.)
+  const room = win.aim + (w.block > 1 ? 2 : 0)
   for (;;) {
-    if (time().total <= win.aim) break
+    if (time().total <= room) break
     if (cardio && ctx.cardio?.least && cardio.minutes > ctx.cardio.least) { cardio = { ...cardio, minutes: cardio.minutes - 1 }; continue }
     if (!drop('time')) break
+  }
+  // The third block's extra set, only where the day has the time for it.
+  const lead = drafts.find(d => d.place.tier === 1)
+  if (lead && w.block === 3 && !w.learner && (w.level === 'intermediate' || w.level === 'advanced') && !w.lowRecovery && setsOf(w, lead.place) < 5) {
+    lead.extra = THIRD_BLOCK_SET
+    if (time().total > room || (cap != null && working() > cap)) delete lead.extra
   }
   // Unpaired trunk work, then a carry, then balance finish the day, so nothing that needs a fresh trunk or grip comes after them.
   const mate = (d: Draft) => (d.place.pair ? drafts.find(o => o !== d && o.place.pair === d.place.pair) : undefined)
@@ -394,7 +436,7 @@ function buildDay(w: Who, week: Week, day: string, type: DayTypeId, ctx: Ctx & {
       : w.level === 'beginner' ? 'Shorter on purpose: a beginner has had enough by here, and more sets would not add anything.'
         : leftOut.some(l => l.day === day && l.why !== 'time') ? 'Shorter than the time asked for: some of the day has no exercise for this kit or these injuries, and nothing is put in to fill it.'
           : 'Shorter than the time asked for: the work is done, and nothing is put in to fill the rest.'
-  const lifts = rows.filter(r => r.tier < 3).map(r => SLOTS[r.slot].word)
+  const lifts = rows.filter(r => r.tier < 3).map(r => SLOTS[r.slot].words?.[r.base ?? r.name] ?? SLOTS[r.slot].word)
   return { day, type, title: spec.named ? `${spec.title} (${[...new Set(lifts)].slice(0, 3).join(', ')})` : spec.title, warmup: warmupOf(w, spec, rows, warm, buildUpsOf(w, drafts)), rows, ...(cardio ? { cardio } : {}), minutes, ...(timeNote ? { timeNote } : {}) }
 }
 
@@ -441,9 +483,23 @@ function typeOf(w: Who, day: SplitDay): DayTypeId {
 }
 
 /**
- * THE WEEK, for a loading week of this block (1 to 4). Same person, same block: the same week, every time.
+ * THE PLAN: a loading week of each of the four blocks. Same person, same plan, every time. A place that one block has no room for is
+ * left out of all four, so a day keeps its shape and only the names, the reps and the weights move.
  */
+export function blueprintBlocks(chosen: UserProfile, options: BlueprintOptions = {}): BlueprintWeek[] | NotCovered {
+  const gone = new Map<string, Map<Place, LeftOutWhy>>(), pools = new Map<string, Map<string, ExerciseEntry>>()
+  for (;;) {
+    const size = () => [...gone.values()].reduce((n, m) => n + m.size, 0), before = size(), weeks: BlueprintWeek[] = []
+    for (const block of [1, 2, 3, 4]) { const w = weekOf(chosen, block, options, gone, pools); if (!w.covered) return w; weeks.push(w) }
+    if (size() === before) return weeks
+  }
+}
+/** One block's loading week (1 to 4). */
 export function blueprintWeek(chosen: UserProfile, block = 1, options: BlueprintOptions = {}): BlueprintWeek | NotCovered {
+  const plan = blueprintBlocks(chosen, options)
+  return Array.isArray(plan) ? plan[Math.min(4, Math.max(1, Math.round(block))) - 1] : plan
+}
+function weekOf(chosen: UserProfile, b: number, options: BlueprintOptions, gone: Map<string, Map<Place, LeftOutWhy>>, pools: Map<string, Map<string, ExerciseEntry>>): BlueprintWeek | NotCovered {
   const bans = withStandingExclusions([...(options.exclusions ?? [])])
   const picked = (chosen.training_days ?? []).filter(d => d.available).length
   if (runningGoalOf(chosen)) return notCovered('A running plan is not written in the blueprints yet.')
@@ -452,17 +508,18 @@ export function blueprintWeek(chosen: UserProfile, block = 1, options: Blueprint
   if (picked < 2 || picked > 6) return notCovered(`A week of ${picked} days is not written in the blueprints yet.`)
 
   const profile = withRestDay(chosen, bans)
-  const late = profile.plan_week?.late ?? (isPregnant(profile) && (!options.date || lateExerciseSwapsApply(profile, options.date)))
+  const late = options.lateBlocks?.[b - 1] ?? profile.plan_week?.late ?? (isPregnant(profile) && (!options.date || lateExerciseSwapsApply(profile, options.date)))
   const lateEffort = !!options.date && lateInPregnancy(profile, options.date)
   const level: Level = knownLevelOf(profile) ?? 'beginner'
   const older = (profile.age ?? 0) >= 60 && (level === 'beginner' || level === 'novice')
   const window: SessionDuration = WINDOWS[profile.session_duration_preference] ? profile.session_duration_preference : '45-60'
-  const b = Math.min(4, Math.max(1, Math.round(block)))
+  const poolFor = (q: UserProfile, block: number) => { const key = `${block}|${late}`; const was = pools.get(key); if (was) return was; const made = poolOf(q, block, bans, late); pools.set(key, made); return made }
   const p: UserProfile = { ...profile, plan_week: { block: b - 1, late } }
   const w: Who = {
     profile: p, block: b, level, goal: (profile.fitness_goal ?? 'hypertrophy') as Goal, window, kit: KIT[equipmentTierFor(profile) ?? 'full_gym'] ?? 'gym',
     learner: level === 'beginner' || older, older, supported: level === 'beginner' || older || (profile.injuries ?? []).includes('lower_back'),
-    lowRecovery: effectiveRecoveryCapacity(profile) === 'low', bans, pool: poolOf(p, b - 1, bans, late), firstPool: poolOf(p, 0, bans, late),
+    lowRecovery: effectiveRecoveryCapacity(profile) === 'low', bans, pool: poolFor(p, b - 1), firstPool: poolFor(p, 0),
+    steady: level === 'novice' && (profile.age ?? 0) >= 50, own: [...`${profile.id ?? ''}|${profile.gender ?? ''}|${profile.height_cm ?? ''}`].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7),
   }
 
   // The days: the engine's own answer to which of them lift.
@@ -476,64 +533,93 @@ export function blueprintWeek(chosen: UserProfile, block = 1, options: Blueprint
   const sport = hardSportDays(profile.concurrent_activities)
   const fighter = sport.size > 0 && (w.goal === 'conditioning' || profile.training_style === 'combat')
   const pref = profile.workout_split_preference ?? 'ai_recommendation'
-  const said = pref === 'ai_recommendation' ? null : CHOSEN_SPLITS[pref as WorkoutSplit]?.[days.length]
-  if (pref !== 'ai_recommendation' && !said) return notCovered(`The split on the profile (${pref.replace('_', ' ')}) is not written in the blueprints for ${days.length} days.`)
+  const chose = pref === 'ai_recommendation' ? null : CHOSEN_SPLITS[pref as WorkoutSplit]?.[days.length]
+  if (pref !== 'ai_recommendation' && !chose) return notCovered(`The split on the profile (${pref.replace('_', ' ')}) is not written in the blueprints for ${days.length} days.`)
   const n = days.length as 2 | 3 | 4 | 5 | 6
   const family = w.learner ? 'learner' : w.goal === 'hypertrophy' && (level === 'intermediate' || level === 'advanced') ? 'muscle' : 'everyone'
-  const split = said ?? SPLITS[family][n]
-  let types: DayTypeId[] = fighter && !said ? sportDays(days, sport) : split.map(d => typeOf(w, d))
+  const split = chose ?? SPLITS[family][n]
+  let types: DayTypeId[] = fighter && !chose ? sportDays(days, sport) : split.map(d => typeOf(w, d))
   // Hard days hard: with a hard sport outside the sport week, the leg days go on or after the class days (the engine's own placing).
   if (!fighter && sport.size > 0) types = placeLegDaysForHardSport(days, types, profile.concurrent_activities, t => /^Lower/.test(t))
 
-  // Cardio: what goes inside a session, then what has a day of its own.
-  const loves = profile.conditioning_preference === 'love', hates = profile.conditioning_preference === 'avoid'
+  const lastLegs = types.reduce((n, t, i) => (DAY_TYPES[t].legsLead ? i : n), -1), firstUpper = types.findIndex(t => t.startsWith('Upper A'))
+
+  // CARDIO. What goes inside a session, then what has an hour of its own.
+  const loves = profile.conditioning_preference === 'love', hates = profile.conditioning_preference === 'avoid', min = WINDOWS[window].min
   const machine = (names: readonly string[]) => names.find(x => w.pool.has(x))
-  const easyOn = machine(CARDIO.easyMachines)
-  const allowsHard = !healthCautionApplies(profile) && !(w.learner) && !w.lowRecovery
-  const hybridPiece = w.goal === 'hypertrophy' && (profile.training_style ?? 'hybrid') === 'hybrid' && !w.learner && level !== 'novice' && !hates && allowsHard && WINDOWS[window].min >= 60 && sport.size === 0
-  const insideFor = (type: DayTypeId): { minutes: number; least?: number; text: string } | undefined => {
-    if (type === 'Hard Gym') { const on = machine(CARDIO.roundMachines); const r = CARDIO.rounds[b - 1]; return allowsHard && on && WINDOWS[window].min >= 45 ? { minutes: r.rounds * 4 + 1, text: `${r.rounds} ${CARDIO.roundsText} (effort ${r.effort} out of 10), on the ${on}` } : undefined }
-    if (type === 'Upper and Power') return WINDOWS[window].min >= 45 ? { minutes: CARDIO.afterPower, text: `${easyOn ? `Easy on the ${easyOn}` : 'An easy walk'}, ${CARDIO.talk}` } : undefined
-    if (type === 'Easy Day') return { minutes: Math.min(CARDIO.easyDay, Math.round(WINDOWS[window].min / 2)), text: `${easyOn ? `Easy on the ${easyOn}` : 'An easy walk outdoors'}, ${CARDIO.talk}` }
-    if (type === 'Lower B' && hybridPiece) { const on = machine(['Rowing Machine', ...CARDIO.roundMachines]); return on ? { minutes: CARDIO.hybrid.minutes, text: `${CARDIO.hybrid.text}, on the ${on}` } : undefined }
-    if (w.older && w.goal !== 'hypertrophy' && WINDOWS[window].min >= 45) return { minutes: CARDIO.older[0], least: CARDIO.older[1], text: `Walking${w.pool.has('Treadmill (Steady)') ? ' on the Treadmill (Steady)' : ''}, ${CARDIO.talk}` }
+  const easyOn = machine(CARDIO.easyMachines), athletic = (profile.training_style ?? 'hybrid') !== 'bodybuilding'
+  const allowsHard = !healthCautionApplies(profile) && !w.learner && !w.lowRecovery
+  const secs = (n: number) => (n % 60 === 0 ? `${n / 60} minute${n > 60 ? 's' : ''}` : `${n} s`)
+  const easy = (minutes: number, on: string | null = easyOn ?? null): BlueprintCardio => ({ activity: on ? `Easy ${on}` : 'Easy walk', minutes, effort: 4, text: `${on ? `Easy on the ${on}` : 'An easy walk'}, ${CARDIO.talk}` })
+  const inRounds = (names: readonly string[], x: { rounds: number; work: number; rest: number; effort: number; easyEnds: number }, rounds = x.rounds, ends = x.easyEnds): BlueprintCardio | undefined => {
+    const on = machine(names)
+    return on ? { activity: `${on} rounds`, minutes: Math.ceil((rounds * (x.work + x.rest)) / 60) + 2 * ends, effort: x.effort, rounds: { rounds, work: x.work, rest: x.rest },
+      text: `On the ${on}: ${secs(ends * 60)} easy, ${rounds} rounds of ${secs(x.work)} ${x.effort >= 8 ? 'hard' : CARDIO.piece.text} (effort ${x.effort} out of 10) with ${secs(x.rest)} easy between, then ${secs(ends * 60)} easy` } : undefined
+  }
+  /** The plan's one harder piece when no sport gives it: after the last leg day, so the hard days stay hard and the easy ones easy. */
+  const wantsPiece = allowsHard && !hates && !fighter && sport.size === 0 && !types.includes('Goal Cardio')
+    && (w.goal === 'conditioning' || w.goal === 'fat_loss' || (w.goal === 'hypertrophy' && athletic && level !== 'novice' && min >= 60))
+  const piece = !wantsPiece ? undefined : w.goal === 'conditioning' ? inRounds(CARDIO.roundMachines, CARDIO.intervals, undefined, min >= 60 ? CARDIO.intervals.easyEnds : 2)
+    : inRounds(['Rowing Machine', ...CARDIO.roundMachines], CARDIO.piece, min >= 60 ? undefined : CARDIO.piece.short, min >= 60 ? undefined : 1)
+  const insideFor = (type: DayTypeId, i: number): (BlueprintCardio & { least?: number }) | undefined => {
+    if (type === 'Hard Gym') return allowsHard && min >= 45 ? inRounds(CARDIO.roundMachines, { ...CARDIO.round, ...CARDIO.rounds[b - 1] }) : undefined
+    if (type === 'Upper and Power') return min >= 45 ? easy(CARDIO.afterPower) : undefined
+    if (type === 'Easy Day') return easy(Math.min(CARDIO.easyDay, Math.round(min / 2)))
+    if (i === lastLegs && piece && min >= 45) return piece
+    if (i === firstUpper && piece && loves && w.goal === 'fat_loss' && min >= 45) { const on = machine(CARDIO.roundMachines), x = CARDIO.brisk; return on ? { activity: `Brisk ${on}`, minutes: x.minutes, least: x.least, effort: x.effort, text: `On the ${on}, ${x.text} (effort ${x.effort} out of 10)` } : undefined }
+    if (w.older && w.goal !== 'hypertrophy' && min >= 45) return { activity: 'Easy walk', minutes: CARDIO.older[0], least: CARDIO.older[1], effort: 4, text: `Walking${w.pool.has('Treadmill (Steady)') ? ' on the Treadmill (Steady)' : ''}, ${CARDIO.talk}` }
     return undefined
   }
 
-  const leftOut: LeftOut[] = [], week: Week = { used: new Map(), leads: new Map(), mains: new Map() }
+  const leftOut: LeftOut[] = [], week: Week = { used: new Map(), leads: new Map(), mains: new Map(), bases: new Map() }
   const ctx: Ctx = { withPush: types.includes('Push'), sport: sport.size > 0 && !fighter, twoDays: types.filter(t => DAY_TYPES[t].places.length > 0).length === 2 }
-  days.forEach((day, i) => {
-    const lead = placesOf(w, types[i], ctx).find(x => x.tier === 1)
-    const got = lead ? pick(w, week, new Set(), lead.slot, lead, false) : null
-    if (lead && got && 'name' in got) { week.mains.set(day, got.name); week.used.set(got.name, lead.slot); if (!week.leads.has(lead.slot)) week.leads.set(lead.slot, got.name) }
+  const bases = days.map((_, i) => {
+    const lead = placesOf(w, types[i], ctx).find(x => x.tier === 1), got = lead ? pick(w, week, new Set(), lead.slot, lead, false) : null
+    if (!lead || !got || !('name' in got)) return null
+    week.used.set(got.name, lead.slot); if (!week.leads.has(lead.slot)) week.leads.set(lead.slot, got.name)
+    return { name: got.name, slot: lead.slot }
+  })
+  bases.forEach((x, i) => {
+    if (!x) return
+    // A close variation by level and block, the app's own rule; never one that leads another day.
+    const now = w.learner ? x.name : mainLiftForBlock(x.name, level, b - 1, n => w.pool.has(n) && !week.used.has(n))
+    week.mains.set(days[i], now); week.bases.set(days[i], x.name); week.used.set(now, x.slot)
   })
   const built: BlueprintDay[] = []
   const cardio: BlueprintWeek['cardio'] = []
-  const easyOwn: string[] = [], goalOwn: string[] = []
+  const own: string[] = [...ownCardio], goalOwn: string[] = []
   days.forEach((day, i) => {
-    if (types[i] === 'Easy Aerobic') { easyOwn.push(day); return }
+    if (types[i] === 'Easy Aerobic') { own.push(day); return }
     if (types[i] === 'Goal Cardio') { goalOwn.push(day); return }
-    built.push(buildDay(w, week, day, types[i], { ...ctx, late, fighter, cardio: insideFor(types[i]) }, leftOut))
+    if (!gone.has(day)) gone.set(day, new Map())
+    built.push(buildDay(w, week, day, types[i], { ...ctx, late: lateEffort || late, fighter, cardio: insideFor(types[i], i) }, leftOut, gone.get(day)!))
   })
-  easyOwn.push(...ownCardio)
 
-  // Days off for the easy sessions: spread round the week, never a hard sport night, the day before a leg day last.
-  const off = WEEK.filter(d => !available.includes(d) && !sport.has(dayIndex(d)))
-  const want = (w.goal === 'hypertrophy' && hates) || fighter ? 0 : CARDIO.easy[w.goal].days
-  const beforeLegs = (d: string) => built.some(x => x.day === upcoming(d, 1) && DAY_TYPES[x.type].legsLead)
-  const gap = (x: string, y: string) => { const g = Math.abs(dayIndex(x) - dayIndex(y)); return Math.min(g, 7 - g) }
-  const named = [...easyOwn]
-  const nextOff = () => off.filter(d => !named.includes(d)).sort((x, y) => Math.min(2, ...named.map(n => gap(y, n))) - Math.min(2, ...named.map(n => gap(x, n))) || Number(beforeLegs(x)) - Number(beforeLegs(y)) || dayIndex(x) - dayIndex(y))[0]
-  while (named.length < want && nextOff()) named.push(nextOff())
-  let intervalDay = goalOwn[0]
-  const wantsIntervals = allowsHard && !hates && !fighter && sport.size === 0 && (w.goal === 'conditioning' || (w.goal === 'fat_loss' && loves && level !== 'novice'))
-  if (!intervalDay && wantsIntervals) intervalDay = (w.goal === 'conditioning' ? nextOff() : undefined) ?? (named.pop() as string)
-  const minutesSaid = (w.older ? CARDIO.olderWalk : CARDIO.easy[w.goal].minutes)[b - 1]
-  const where = w.level === 'beginner' || w.older || !easyOn ? CARDIO.outdoors : `easy on the ${easyOn}, or ${CARDIO.outdoors}`
-  if (intervalDay && wantsIntervals) { const on = machine(CARDIO.roundMachines); cardio.push({ days: [intervalDay], text: `${CARDIO.intervals.minutes} minutes${on ? ` on the ${on}` : ''}: ${CARDIO.intervals.text}.` }) }
-  else if (goalOwn.length) named.push(...goalOwn)
-  if (named.length) cardio.push({ days: [...new Set(named)].sort((x, y) => dayIndex(x) - dayIndex(y)), text: `${minutesSaid} minutes: ${where}, ${CARDIO.talk}. Logged like the lifting.` })
-  if (fighter) cardio.push({ days: [...off], text: 'Rest, or a 20-30 minute easy walk. The classes and the hard gym day are the week\'s hard work.' })
+  // THE EASY SESSIONS. A day they chose to train is a session; a day off is only ever optional, and a beginner under 60 or anybody low on
+  // recovery gets none there (the owner's ruling of 14 November): theirs is a walk at another time on a training day.
+  const minutesSaid = (w.older ? CARDIO.olderWalk : CARDIO.easy[w.goal].minutes)[b - 1], minutes = Number(minutesSaid.split('-').pop())
+  const outdoors = w.level === 'beginner' || w.older || !easyOn
+  const said = (on: string) => `${minutesSaid} minutes${on}: ${outdoors ? CARDIO.outdoors : `easy on the ${easyOn}, or ${CARDIO.outdoors}`}, ${CARDIO.talk}. Logged like the lifting.`
+  const aSession = (): BlueprintCardio => ({ ...easy(minutes, outdoors ? null : easyOn), text: '' })
+  const intervals = goalOwn.length && allowsHard && w.goal === 'conditioning' ? inRounds(CARDIO.roundMachines, CARDIO.intervals) : undefined
+  if (intervals) cardio.push({ ...intervals, days: goalOwn, on: 'own day', text: `${intervals.minutes} minutes. ${intervals.text}.` }); else own.push(...goalOwn)
+  if (own.length) cardio.push({ ...aSession(), days: own.sort((x, y) => dayIndex(x) - dayIndex(y)), on: 'own day', text: said('') })
+  const want = ((w.goal === 'hypertrophy' && hates) || fighter ? 0 : CARDIO.easy[w.goal].days) - own.length
+  if (fighter) cardio.push({ days: WEEK.filter(d => !available.includes(d) && !sport.has(dayIndex(d))), on: 'rest day', text: 'Rest, or a 20-30 minute easy walk. The classes and the hard gym day are the week\'s hard work.' })
+  else if (want > 0 && (w.lowRecovery || (w.level === 'beginner' && !w.older))) {
+    const free = built.filter(d => !d.cardio).sort((x, y) => x.minutes.total - y.minutes.total).slice(0, w.lowRecovery ? 1 : want).map(d => d.day).sort((x, y) => dayIndex(x) - dayIndex(y))
+    if (free.length) cardio.push({ ...aSession(), days: free, on: 'training day', text: said(', at another time of the day') })
+  } else if (want > 0) {
+    // Spread round the week, never a hard sport night, the day before a leg day last.
+    const off = WEEK.filter(d => !available.includes(d) && !sport.has(dayIndex(d)))
+    const beforeLegs = (d: string) => built.some(x => x.day === upcoming(d, 1) && DAY_TYPES[x.type].legsLead)
+    const apart = (x: string, y: string) => { const g = Math.abs(dayIndex(x) - dayIndex(y)); return Math.min(g, 7 - g) }
+    const named: string[] = []
+    const nextOff = () => off.filter(d => !named.includes(d)).sort((x, y) => Math.min(2, ...[...own, ...named].map(n => apart(y, n))) - Math.min(2, ...[...own, ...named].map(n => apart(x, n))) || Number(beforeLegs(x)) - Number(beforeLegs(y)) || dayIndex(x) - dayIndex(y))[0]
+    while (named.length < want && nextOff()) named.push(nextOff())
+    if (named.length) cardio.push({ ...aSession(), days: named.sort((x, y) => dayIndex(x) - dayIndex(y)), on: 'rest day', text: `Optional. ${said('')}` })
+  }
+  if (piece && min < 45 && lastLegs >= 0) cardio.push({ ...piece, days: [days[lastLegs]], on: 'training day', text: `${piece.minutes} minutes, at another time of the day. ${piece.text}.` })
 
   const sets: Record<string, number> = {}
   for (const r of built.flatMap(d => d.rows)) {

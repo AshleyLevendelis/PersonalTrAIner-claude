@@ -6,6 +6,8 @@ import { assetManifest } from './vite-asset-manifest'
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), assetManifest()],
+  // Which generator makes a new plan (src/lib/plan-source.ts). Written in here so the other one is not shipped.
+  define: { __PLAN_SOURCE__: JSON.stringify(process.env.PLAN_SOURCE === 'blueprint' ? 'blueprint' : 'scored') },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

@@ -4,6 +4,8 @@ import type {
   FatigueCost, MesocycleMovementPattern, EquipmentAccess, TrainingStyle,
   ConstraintTrace, ConstraintTraceEntry, PlanResult, TrainingExperience,
 } from './types'
+import { BLUEPRINTS_IN_BUILD, planSource } from './plan-source'
+import { blueprintPlanFor, effortLabel, lightSets, raiseReps, type BlueprintPlan } from './blueprint-plan'
 import { truthfulCoachNote, mainLiftWeekChange, LOAD_UP_FIRST, LOAD_UP_AGAIN } from './week-progress-truth'
 import { mainLiftForBlock, variationNote, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
 import { easyFirstBlockDay, withinHardDayBudget, withIntervalsKept, shortDaysInsideTime, placeLegDaysForHardSport } from './hard-days'
@@ -7832,6 +7834,12 @@ export function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, ex
 const hamstringWork = { on: true, put: false }
 /** The base week. Where the hamstring step put work in, the week drawn without it goes along (`drawn_without`), for generateMesocycle to weigh. */
 export function generateExercisePlan(chosenProfile: UserProfile, exclusions: string[] = []): PlanResult {
+  // ENTRY POINT A (docs/plans/session-blueprints/build-plan.md): the week the session blueprints write, where the switch is on and they cover this person.
+  if (BLUEPRINTS_IN_BUILD && planSource() === 'blueprint' && !buildingRecoveryReference) {
+    const sheet = blueprintPlanFor(withRestDay(chosenProfile, exclusions), exclusions)
+    const none = () => []
+    if (sheet) return { plan: sheet.block(0), requiredNames: [], constraint_trace: { equipment_filtered: none(), injury_filtered: none(), style_filtered: none(), skill_filtered: none(), time_cap_adjusted: none(), exclusion_filtered: none(), structure_adjusted: none(), pool_size_after_each_stage: { equipment: 0, injury: 0, style: 0, skill: 0, final: 0 } } }
+  }
   if (!hamstringWork.on || buildingRecoveryReference) return buildExercisePlan(chosenProfile, exclusions)
   const dice = randomSource, thrown: number[] = []
   let next = 0
@@ -9414,6 +9422,12 @@ export function settleWeeksVolume(
   return settled
 }
 
+/** A blueprint block is only ever eased for how often he trains now: nothing is filled, balanced or taken off it. */
+function settleSheetBlock(weeks: MesocycleWeek[], profile: UserProfile, before: readonly MesocycleWeek[]): null {
+  if (easesIn(profile)) { easeIntoTraining(weeks, profile, before); for (const w of weeks) reconcilePerSetLoads(w.days) }
+  if (isLowerBlock(profile, weeks)) easeFirstBlock(weeks)
+  return null
+}
 const isLowerBlock = (profile: UserProfile, weeks: readonly MesocycleWeek[]): boolean => startsLower(profile) && (weeks[0]?.block_number ?? 1) === 1
 /** ...and its hard cardio waits for the next block (hard-days.ts easyFirstBlockDay). In place. */
 function easeFirstBlock(weeks: MesocycleWeek[], mayWrite?: (w: MesocycleWeek, d: WorkoutDay) => boolean): void {
@@ -10589,7 +10603,14 @@ function buildMesocycle(
   // (getPhaseSequence); the goal policy trims further on top — e.g.
   // conditioning never sees a strength or power block regardless of how
   // experienced the trainee is.
-  const sequence = phaseSequenceFor(profile)
+  // ENTRY POINT B: a base week whose days say which blueprint they are keeps to it for every block. The blueprint gives the exercises,
+  // sets, reps, rest, effort, drills and cardio; the weights, ramps, holds and hard stops below are this function's own. The passes that
+  // pick, trim, fill or rebalance are skipped for it (`!sheet`): the sheet is already in proportion.
+  const sheet: BlueprintPlan | null = BLUEPRINTS_IN_BUILD && baseWeek.some(d => d.day_type)
+    ? blueprintPlanFor(profile, exclusions, isPregnant(profile) ? [0, 1, 2, 3].map(b => blockTakesLateSwaps(profile, planStart, (profile.training_days ?? []).filter(d => d.available).map(d => ({ weekNumber: b * 4 + 4, dayName: d.day })))) : undefined,
+      new Set((isStartingOut(profile) ? null : cardioSplitFor(profile))?.cardioDays.map(c => c.day)))
+    : null
+  const sequence = sheet ? sheet.phases : phaseSequenceFor(profile)
   const weeks: MesocycleWeek[] = []
   let weekCounter = 0
   let pathwayEligible: ((name: string) => boolean) | undefined
@@ -10669,7 +10690,8 @@ function buildMesocycle(
       if (own != null && to <= own) return to
     }
     if ((knownLevelOf(profile) ?? 'beginner') !== 'beginner') return null
-    const mode = loadingMode(entry), rule = STANDS_IN[entry.movement_pattern], bar = findEntry(rule?.bar ?? '')
+    // (In a blueprint plan the row beside that press steps with it, so nobody presses more than they row.)
+    const mode = loadingMode(entry), rule = STANDS_IN[entry.movement_pattern] ?? (sheet && entry.movement_pattern === 'horizontal_pull' ? { ...STANDS_IN.horizontal_push!, bar: 'Barbell Rows' } : undefined), bar = findEntry(rule?.bar ?? '')
     if (!rule || !bar || blockIndex < rule.from || !(mode === 'dumbbell' || mode === 'single_implement' || (mode === 'stack' && rule.from === 2)) || !isMain) return null
     // (Asked of the first block, so the hand weight keeps the step it took once the bar has opened beside it.)
     if (!barTooHeavyFor(bar, profile, 0)) return null
@@ -10693,11 +10715,61 @@ function buildMesocycle(
     const kg = carriedIntoBlockKg(entry, blockIndex, repsLabel, rpeLabel)
     return kg == null ? null : Math.max(kg, standInFloorKg(entry!.name, entry!, repsLabel) ?? 0)
   }
+  /**
+   * A LIFT THAT JOINS A BLUEPRINT PLAN IN A LATER BLOCK (build-plan.md 4, "related lifts disagree"). The lifts that stayed are carried from
+   * their own light testing-week start; one arriving from the table came in at the full estimate, so a new row stood far over the press beside
+   * it. It takes the same share of its own estimate as the lifts of its kind already trained have of theirs: never over the estimate.
+   */
+  const newcomerKg = (entry: ExerciseEntry, blockIndex: number, repsLabel: string, rpeLabel: string | undefined): number | null => {
+    if (bestMaxByLift.has(entry.name) || !isExternallyLoaded(entry) || entry.mechanics_tier === 'primer' || hasKnownWorkingWeight(categorize(entry), knownWorkingWeights)) return null
+    const priced = (e: ExerciseEntry) => prescribeLoad(e, profile, { targetRpeLabel: rpeLabel, repRangeLabel: repsLabel, quietTableCeiling: true }).starting_weight_kg
+    const own = priced(entry)
+    if (own == null) return null
+    const kindOf = (e: ExerciseEntry) => coherenceGroup(e) ?? broadPattern(e.movement_pattern) ?? e.movement_pattern
+    const shares = (sameKind: boolean) => [...bestMaxByLift].flatMap(([name, rec]) => {
+      const e = findEntry(name), table = e && rec.block <= blockIndex && (!sameKind || kindOf(e) === kindOf(entry)) ? priced(e) : null
+      const has = weightForMaxKg(rec.maxKg, repsLabel, rpeLabel)
+      return table && has ? [has / table] : []
+    }).sort((a, b) => a - b)
+    const list = shares(true).length ? shares(true) : shares(false)
+    return list.length ? own * Math.min(1, list[Math.floor((list.length - 1) / 2)]) : null
+  }
+  /**
+   * THE REPS COME DOWN ONLY WHEN THE WEIGHT GOES UP (a blueprint plan). A later block's lower range is for a heavier weight; where the lift's
+   * next real step is out of reach, the same dumbbells for fewer reps would be less work, so a main lift keeps the range it had and smaller
+   * work goes up to the next one (to 15, or 20 for a single joint): with no log yet, more reps is the only progress left. Never for
+   * somebody held at the estimate: theirs keeps its range.
+   */
+  const HIGHER_RANGES = ['8-10', '10-12', '12-15', '15-20']
+  const rangeByLift = new Map<string, { block: number; reps: string; before?: string }>()
+  const sheetRange = (entry: ExerciseEntry, blockIndex: number, written: string, label: string, tier: number): string => {
+    const top = (x: string) => Number(x.split('-').pop()), was = rangeByLift.get(entry.name), prev = was?.block === blockIndex ? was.before : was?.reps
+    if (was?.block === blockIndex) return was.reps
+    const last = bestMaxByLift.get(entry.name)?.lastKg
+    let reps = written
+    // (A fixed number is a power set: its reps never climb.)
+    if (prev && last != null && written.includes('-') && top(written) <= top(prev)) {
+      const startsAt = (range: string): number => {
+        const fresh = prescribeLoad(entry, profile, { targetRpeLabel: label, repRangeLabel: range, quietTableCeiling: true, knownWorkingWeights }).starting_weight_kg
+        const next = carriedIntoBlockKg(entry, blockIndex, range, label) ?? fresh
+        return next == null ? Infinity : roundToPlate(Math.min(next, (fresh == null ? next : printedClimbCapKg(fresh, printedCeilingHolds(entry), profile)) ?? next), loadingMode(entry))
+      }
+      if (startsAt(written) <= last) {
+        const low = (x: string) => Number(x.split('-')[0])
+        const higher = tier === 1 || printedCeilingHolds(entry) ? undefined
+          : HIGHER_RANGES.find(x => low(x) > low(prev) && top(x) > top(prev) && top(x) <= (tier === 3 ? LOADED_REP_CEILING : 15) && startsAt(x) >= last)
+        reps = higher ?? prev
+      }
+    }
+    rangeByLift.set(entry.name, { block: blockIndex, reps, ...(prev ? { before: prev } : {}) })
+    return reps
+  }
   const carriedIntoBlockKg = (entry: ExerciseEntry | undefined, blockIndex: number, repsLabel: string, rpeLabel: string | undefined): number | null => {
     if (!entry || entry.mechanics_tier === 'primer' || !isExternallyLoaded(entry)) return null
     const rec = bestMaxByLift.get(entry.name)
     if (!rec) return null
-    const partnerTrained = (MAIN_LIFT_VARIATIONS[entry.name] ?? []).some(v => (bestMaxByLift.get(v)?.block ?? 0) > rec.block)
+    // (In a blueprint plan the lift's slot is trained every block, whichever of its names is on the card.)
+    const partnerTrained = !!sheet || (MAIN_LIFT_VARIATIONS[entry.name] ?? []).some(v => (bestMaxByLift.get(v)?.block ?? 0) > rec.block)
     // THE BLOCK'S AVERAGE LOADING WEEK, NOT ITS BEST: inside a block the weight climbs a step a week while the effort
     // climbs with it, so the best week is the top of a ramp, not a new baseline. Carrying the best compounded every block's
     // ramp into the next (measured: an intermediate's printed bench +34% as a max in 16 weeks). Never below the basis the
@@ -10721,13 +10793,17 @@ function buildMesocycle(
     // AND A REAL STEP A BLOCK (28 Dec 2026, the paired mark): 6 kg a hand and a 5 kg pin have the same trouble. A small lift's block's gain is
     // under half a step and rounds back, so a new block starts at the estimate, or one real step over the last one where that is more:
     // never past what any unlogged lift may print (printedClimbCapKg).
-    if (carried == null || printedCeilingHolds(entry) || carried > SMALL_LOAD_KG || smallestStepKg(entry) / carried <= smallLoadStepShare(entry)) return carried
+    // (In a blueprint plan at any weight: its block climbed by reps because one step was too big, and the new block is where the step is taken.)
+    if (carried == null || printedCeilingHolds(entry) || (!sheet && (carried > SMALL_LOAD_KG || smallestStepKg(entry) / carried <= smallLoadStepShare(entry)))) return carried
     const mode = loadingMode(entry), last = bestMaxByLift.get(entry.name)?.lastKg ?? 0
     const fresh = prescribeLoad(entry, profile, { targetRpeLabel: rpeLabel, repRangeLabel: repsLabel, quietTableCeiling: true }).starting_weight_kg
     if (fresh == null) return carried
-    const stepUp = last + smallestStepKg(entry), stepFits = stepUp <= roundDownToPlate(printedClimbCapKg(fresh, false, profile), mode)
+    // (More reps than last block is the step already: the same weight, where it is still inside the cap.)
+    const top = (x?: string) => Number(x?.split('-').pop() ?? NaN), moreReps = !!sheet && top(repsLabel) > top(rangeByLift.get(entry.name)?.before ?? rangeByLift.get(entry.name)?.reps)
+    const stepUp = last + (moreReps ? 0 : smallestStepKg(entry)), stepFits = stepUp <= roundDownToPlate(printedClimbCapKg(fresh, false, profile), mode)
     // (The estimate in two steps at most: from a 10 kg bell to a 16 is no block's gain.)
-    return Math.max(carried, Math.min(fresh, stepUp + smallestStepKg(entry)), stepFits ? stepUp : 0)
+    // (Above the small weights, one step and no more.)
+    return Math.max(carried, moreReps || carried > SMALL_LOAD_KG ? 0 : Math.min(fresh, stepUp + smallestStepKg(entry)), stepFits ? stepUp : 0)
   }
 
   // Whether this trainee may skip the calibration week.
@@ -10870,8 +10946,10 @@ function buildMesocycle(
     const e = findEntry(name), mode = e && isExternallyLoaded(e) ? loadingMode(e) : null
     return !!e && (mode === 'barbell' || mode === 'ez_bar') && prescribeLoad(e, profile, { targetRpeLabel: 'RPE 8', repRangeLabel: '8-10', quietTableCeiling: true }).hold === 'floor'
   }
-  sequence.forEach((phase, blockIndex) => {
+  sequence.forEach((named, blockIndex) => {
     const blockStartIndex = weeks.length
+    // (Blueprint sets are straight sets in every block: only the block's name and the belt rule read its phase.)
+    const phase = sheet ? 'hypertrophy' : named
     // Pulling the press-heavy rule below put on a day, by day name: kept in every loading week of the block (see the
     // block's "same exercises" pass at its end).
     const pullAddedOn = new Map<string, string>()
@@ -10885,7 +10963,7 @@ function buildMesocycle(
     // in three other places. Each block starts from a fresh estimate and
     // builds its own floor from there.
     lastWeekDisplayedKgByLift.clear()
-    let phaseConfig = getPhaseConfig(phase)
+    let phaseConfig = getPhaseConfig(named)
     // A metabolic/metcon block at full volume is the right call for someone
     // who genuinely loves conditioning work. For 'tolerate' (and more so
     // 'avoid'), a whole block at that intensity is exactly what a review
@@ -10912,7 +10990,7 @@ function buildMesocycle(
     const standsFor = new Map<string, string>()
     const blockPool = versions.pool
     const weekSoFar = new Set<string>()
-    const rotatedBlockDays = baseWeek.map((day, dayIdx) => {
+    const rotatedBlockDays = sheet ? sheet.block(blockIndex) : baseWeek.map((day, dayIdx) => {
       // Per-day dedup: a block rotation is computed independently per
       // exercise, with no visibility into what its day-mates just resolved
       // to. Without this set, a rotation that falls back past a
@@ -11102,7 +11180,7 @@ function buildMesocycle(
       const chest = lateKept.flatMap(d => d.exercises.filter(e => { const x = findEntry(e.name); return !!x && x.mechanics_tier !== 'primer' && (x.movement_pattern === 'horizontal_push' || (x.movement_pattern as string) === 'isolation_chest') }).map(e => e.name))
       if (new Set(chest).size <= 2) for (const n of chest) blockRequired.add(n)
     }
-    const blockDays = sizeBlockToRestBudget(lateKept, phaseConfig.rest_adjust_seconds, totalBudgetSeconds, blockRequired, policy, trimLog)
+    const blockDays = sheet ? rotatedBlockDays : sizeBlockToRestBudget(lateKept, phaseConfig.rest_adjust_seconds, totalBudgetSeconds, blockRequired, policy, trimLog)
 
     // Double progression's within-block memory: each exercise's week-1
     // ("baseline") load, keyed by [dayIndex][exerciseIndex] — weeks 2-3 are
@@ -11168,7 +11246,7 @@ function buildMesocycle(
     // block from week 1's structure and applied flatly across weeks 1-3 (not
     // deload — a shorter recovery week is intentional) so "sets stay flat
     // within a block" still holds.
-    const blockExtraSets: number[][] = computeDurationTopUp(blockDays, rotationTiers, profile, policy, recoverySetMultiplier, phaseConfig)
+    const blockExtraSets: number[][] = sheet ? [] : computeDurationTopUp(blockDays, rotationTiers, profile, policy, recoverySetMultiplier, phaseConfig)
 
     for (let w = 1; w <= 4; w++) {
       weekCounter++
@@ -11286,6 +11364,7 @@ function buildMesocycle(
           // included; accessories move on at the next block instead. It replaced a weekly accessory rotation (week 3
           // for most goals, every week for functional) that nothing of his had asked for.
           const weeklyName = ex.name
+          const row = sheet?.row(blockIndex, day.day, ex.name)
           const dbEntry = getExerciseEntry(weeklyName)
           const isPrimer = dbEntry?.mechanics_tier === 'primer'
           const category = dbEntry ? categorize(dbEntry) : null
@@ -11356,7 +11435,7 @@ function buildMesocycle(
           // a fixed per-slot amount, so this holds sets flat across weeks 1-3
           // despite being duration-driven.
           const loadingWeekSets = clampToVolumeRole(
-            Math.max(loadingSetFloor(roleEntry, profile), Math.round(goalAdjustedBaseSets * phaseConfig.sets_multiplier)) + blockExtraSets[dayIdx][exIdx],
+            Math.max(loadingSetFloor(roleEntry, profile), Math.round(goalAdjustedBaseSets * phaseConfig.sets_multiplier)) + (blockExtraSets[dayIdx]?.[exIdx] ?? 0),
             volumeRole,
             (profile.session_duration_preference || '45-60') === '90+',
           )
@@ -11394,7 +11473,8 @@ function buildMesocycle(
           // deload formula, which is what the old proxy did.
           const deloadNeedsRepCut = deloadLoadLeverDead && deloadSets >= loadingWeekSets
 
-          const sets = dbEntry?.prescription_type === 'steady_state'
+          const sets = row ? (isDeload ? lightSets(row) : row.sets)
+            : dbEntry?.prescription_type === 'steady_state'
             ? 1
             : isDeload
               ? deloadSets
@@ -11561,7 +11641,11 @@ function buildMesocycle(
           }
           let reps: string
           let restForWeek: string
-          if (dbEntry?.prescription_type === 'intervals') {
+          if (row && (!dbEntry || (dbEntry.prescription_type ?? 'reps') === 'reps' || isPrimer || isCarry)) {
+            // The written range. Where the weight cannot move, its bottom comes up week by week and its top stays (raiseReps).
+            reps = (dbEntry && !isPrimer && ladderReps(profile, dbEntry.name, blockIndex, w, isDeload)) || (isPrimer || isCarry || !dbEntry ? ex.reps : raiseReps(sheetRange(dbEntry, blockIndex, ex.reps, effortLabel(row, 3), row.tier), isDeload || !rampReps ? 0 : w - 1))
+            restForWeek = ex.rest
+          } else if (dbEntry?.prescription_type === 'intervals') {
             const workBase = parseIntervalSeconds(baseReps)
             const restBase = parseIntervalSeconds(ex.rest)
             reps = workBase != null ? `${stepIntervalSeconds(workBase, w, isDeload)}s` : shiftReps(phaseReps, rampSteps, repFloor)
@@ -11579,7 +11663,7 @@ function buildMesocycle(
             // (Week 1 of stepHoldSeconds IS the base, so a primer asks for it.)
             reps = stepHoldSeconds(baseReps, isPrimer ? 1 : w, isDeload)
               ?? shiftReps(phaseReps, rampSteps, repFloor)
-            restForWeek = adjustRest(ex.rest, restShift)
+            restForWeek = row ? ex.rest : adjustRest(ex.rest, restShift)
           } else {
             // MOVEMENT PREP IS NOT PERIODISED: a warm-up drill keeps its base reps in every block and week
             // (movementPrepReps), as a warm-up hold above keeps its base seconds.
@@ -11606,7 +11690,7 @@ function buildMesocycle(
           // carry roughly half the sets, so the added rest has slack to come
           // out of — measured, not assumed (see the session-length delta).
           {
-            const floor = mainLiftRestFloor(
+            const floor = row ? 0 : mainLiftRestFloor(
               dbEntry,
               isDeload ? undefined : policy,
               // Compared by identity against the day's base row, which is
@@ -11650,7 +11734,7 @@ function buildMesocycle(
           {
             const unbudgeted = unbudgetedRestSeconds(dbEntry, profile.training_style || 'hybrid', restShift)
             const keepsAlternating = restForWeek === 'alternate'
-            if (!keepsAlternating && unbudgeted != null && dbEntry && dbEntry.mechanics_tier !== 'tier1_compound' && ex !== promotedAnchor) {
+            if (!row && !keepsAlternating && unbudgeted != null && dbEntry && dbEntry.mechanics_tier !== 'tier1_compound' && ex !== promotedAnchor) {
               const floor = restFloorFor(mapTier(dbEntry.mechanics_tier), unbudgeted)
               const current = parseRestSeconds(restForWeek)
               if (floor > 0 && current > 0 && current < floor) {
@@ -11668,7 +11752,7 @@ function buildMesocycle(
           // 1 was dated today and a woman 20 weeks pregnant had RPE 7-8 in weeks 13-15 of the plan, 32-35 weeks along.
           // weekCounter is the week of the plan, counted from today, as the date it will actually be trained.
           const lateWeek = planWeekIsLate(profile, planStart, weekCounter)
-          const intensity = isPrimer ? ex.intensity : resolveTargetRpe(phase, experience, w, isDeload, lateWeek ? LATE_PREGNANCY_SET_RPE_CEILING : healthSetCeiling(profile, !!dbEntry && isLoadedCompoundEntry(dbEntry)))
+          const intensity = isPrimer ? ex.intensity : row && !isDeload ? effortLabel(row, w, Math.min(lateWeek ? LATE_PREGNANCY_SET_RPE_CEILING : 10, healthSetCeiling(profile, !!dbEntry && isLoadedCompoundEntry(dbEntry)) ?? 10)) : resolveTargetRpe(phase, experience, w, isDeload, lateWeek ? LATE_PREGNANCY_SET_RPE_CEILING : healthSetCeiling(profile, !!dbEntry && isLoadedCompoundEntry(dbEntry)))
 
           let load = null as ReturnType<typeof prescribeLoad> | null
           // Independent of the load branch below — an assistance exercise
@@ -11716,6 +11800,8 @@ function buildMesocycle(
               ? blockCarryKg(dbEntry, blockIndex, reps, intensity)
               : null
             if (carriedKg != null) forceStartingWeightKg = carriedKg
+            // A LIFT NEW TO A BLUEPRINT PLAN AGREES WITH THE ONES IT JOINS (newcomerKg).
+            else if (sheet && w === 1 && blockIndex > 0 && !isDeload && !isCarry) forceStartingWeightKg = newcomerKg(dbEntry, blockIndex, reps, intensity) ?? undefined
             // Still no verified working weight for this exercise: every
             // loading week after calibration steps from the last loading
             // week's ACTUAL resolved load (not just within block 1 — see
@@ -11727,7 +11813,7 @@ function buildMesocycle(
             // progression lever is reps, not this.
             const unverifiedForCategory = !hasKnownWorkingWeight(category, knownWorkingWeights)
             if (carriedKg == null && rampLoad && unverifiedForCategory && !isDeload && !isCalibrationWeek) {
-              const previousInSlot = lastUnverifiedLoadingWeekKg[dayIdx][exIdx]
+              const previousInSlot = sheet ? null : lastUnverifiedLoadingWeekKg[dayIdx][exIdx]
               const previousForThisLift = dbEntry ? lastUnverifiedLoadingWeekKgByLift.get(dbEntry.name) : undefined
               // ITS OWN NUMBER FIRST, as the declaration of
               // lastUnverifiedLoadingWeekKgByLift says ("a lift with its own
@@ -11945,7 +12031,7 @@ function buildMesocycle(
             // progression is reps first, so it buys reps up to the frozen-load cap (MAX_FROZEN_LOAD_REP_BUMP: three above the
             // phase's range) and holds from there. A compound held at its cap still repeats the week (no inflated carry).
             const repsFirstWhenHeld = dbEntry.mechanics_tier === 'tier3_isolation'
-            const canBuyReps = !isCarry && !isDeload && !isCalibrationWeek && (!heldAtEstimate || repsFirstWhenHeld)
+            const canBuyReps = !(row && rampReps) && !isCarry && !isDeload && !isCalibrationWeek && (!heldAtEstimate || repsFirstWhenHeld)
               && dbEntry.prescription_type !== 'intervals'
               && dbEntry.prescription_type !== 'steady_state'
 
@@ -11958,7 +12044,8 @@ function buildMesocycle(
               const alreadyDecided = frozenBumpDecidedThisWeek.get(dbEntry.name)
               const streak = frozenLoadStreakByLift.get(dbEntry.name) ?? 0
               let bump = alreadyDecided ?? Math.min(streak + 1, MAX_FROZEN_LOAD_REP_BUMP)
-              let bumpedReps = shiftReps(reps, bump, repFloor)
+              const more = (n: number) => (row ? raiseReps(reps, n) : shiftReps(reps, n, repFloor))
+              let bumpedReps = more(bump)
 
               // ESCALATE WITHIN THE WEEK. shiftReps clamps to the rep floor, so
               // in a negative-shift phase a small bump can land on exactly the
@@ -11976,7 +12063,7 @@ function buildMesocycle(
               if (alreadyDecided == null) {
                 while (bumpedReps === reps && bump < MAX_FROZEN_LOAD_REP_BUMP) {
                   bump++
-                  bumpedReps = shiftReps(reps, bump, repFloor)
+                  bumpedReps = more(bump)
                 }
               }
               const rangeCanMove = bumpedReps !== reps
@@ -12257,7 +12344,7 @@ function buildMesocycle(
         // (ceiling) accessory both pass their own clamp yet still invert the
         // hierarchy. This closes that gap. Skipped on deload weeks, where
         // the main lift itself is deliberately at its lowest point.
-        return { ...day, exercises: isDeload ? exercises : enforceSetHierarchy(exercises) }
+        return { ...day, exercises: isDeload || sheet ? exercises : enforceSetHierarchy(exercises) }
       })
 
       // One weight per lift BEFORE the ceilings, deliberately (see its doc comment), and again after them until the
@@ -12268,7 +12355,7 @@ function buildMesocycle(
       // week's coach note. Splitting the decision would let a week be told
       // "no weight to add" while its lifts were prescribed as if there were.
       const loadlessWeek = isLoadlessWeek(days)
-      applyTempoPrescription(days, phaseConfig.phase, isDeload, experience)
+      if (!sheet) applyTempoPrescription(days, phaseConfig.phase, isDeload, experience)
 
       // Roll this week's natural loads forward as next week's comparison
       // basis. Deload weeks are deliberately NOT recorded: a deload is
@@ -12495,7 +12582,7 @@ function buildMesocycle(
         }
       }
 
-      progressConditioningWeek(days, w, isDeload)
+      if (!sheet) progressConditioningWeek(days, w, isDeload)
 
       // THE PROMOTED FLOOR, RE-ASSERTED ON THE FINAL DAY.
       //
@@ -12514,7 +12601,7 @@ function buildMesocycle(
       //
       // Still a floor, never a ceiling — Math.max, so an anchor already
       // resting longer keeps its rest.
-      for (const day of days) {
+      for (const day of sheet ? [] : days) {
         const anchor = dayAnchorExercise(day.exercises)
         if (!anchor) continue
         const i = day.exercises.indexOf(anchor)
@@ -12545,14 +12632,14 @@ function buildMesocycle(
       // A LIGHTER WEEK NEVER HOLDS MORE THAN THE CAP (22 Nov 2026, the persona audit's S9): the deload is built from the
       // block's own exercises, before the loading weeks' cap had trimmed one away, so a pregnant beginner's deload Monday
       // held 20 working sets where her loading Mondays held 18, and a bad back's 24. The same cap, in deload weeks too.
-      if (isDeload) {
+      if (isDeload && !sheet) {
         const cap = sessionSetCap(profile, experience)
         if (cap != null) for (let i = 0; i < days.length; i++) if (days[i].exercises.length > 0) days[i] = capBeginnerSets(days[i], blockRequired, cap, true)
       }
       // Deload weeks are SUPPOSED to run short (half volume, by design) — a
       // filler there would fight the whole point of the recovery week, so
       // this only applies to loading weeks.
-      if (!isDeload) {
+      if (!isDeload && !sheet) {
         // Must run BEFORE the filler — a day trimmed back under budget here
         // has nothing left for the filler to react to; a day still over
         // after this (rest already at floor) has nothing under-budget for
@@ -12835,7 +12922,7 @@ function buildMesocycle(
       // two-day 20-30 week's second day held a squat, a carry, a press and a plank, no pull, so the week pushed twice what it
       // pulled. The week's own row (with its weight, as prescribed elsewhere this week) joins that day for two sets, before
       // the last time check, which may take it back only if the day cannot hold it.
-      if (!isDeload) {
+      if (!isDeload && !sheet) {
         const isPush = (n: string) => ['horizontal_push', 'vertical_push'].includes(findEntry(n)?.movement_pattern ?? '')
         const isPull = (n: string) => ['horizontal_pull', 'vertical_pull'].includes(findEntry(n)?.movement_pattern ?? '')
         const working = (e: Exercise) => findEntry(e.name)?.mechanics_tier !== 'primer'
@@ -12867,14 +12954,14 @@ function buildMesocycle(
       // about half of pregnant and older trainees' plans ran past the time they had asked for, up to ten minutes. The
       // time they need now comes out of the day's accessory work like any other minute (his 18 Sep ruling: protect the
       // rest, do less), never out of the main lift.
-      for (let i = 0; i < days.length; i++) days[i] = withBalanceWork(days[i], profile)
+      if (!sheet) for (let i = 0; i < days.length; i++) days[i] = withBalanceWork(days[i], profile)
       // Pelvic floor exercises on every training day while pregnant.
       if (isPregnant(profile)) for (let i = 0; i < days.length; i++) {
         const d = days[i]
         if (!d.warmup || d.exercises.length === 0 || d.warmup.mobility.some(m => m.name === PELVIC_FLOOR_WARMUP_ITEM.name)) continue
         days[i] = { ...d, warmup: { ...d.warmup, mobility: [...d.warmup.mobility, { ...PELVIC_FLOOR_WARMUP_ITEM }], total_seconds: d.warmup.total_seconds + PELVIC_FLOOR_WARMUP_ITEM.duration_seconds } }
       }
-      {
+      if (!sheet) {
         const sessionMaxSeconds = getSessionMaximumSeconds(profile.session_duration_preference || '45-60')
         const flagged = getFlaggedJoints(profile.injuries ?? [])
         const trunkOn = (d: WorkoutDay) => d.exercises.filter(e => { const x = findEntry(e.name); return x?.movement_pattern === 'core' && x.mechanics_tier !== 'primer' }).length
@@ -12891,14 +12978,14 @@ function buildMesocycle(
       // build-up is now priced at 75 s a set, and the backstop above may not take a main lift under its floor of three, so
       // a 20-30 day at every other floor ran seconds past 30 (the persona audit's #323, week 11). The same rule the 20-30
       // trim already applies (trimShortSessionSets), run once more on the day as it now stands.
-      if (profile.session_duration_preference === '20-30') trimShortSessionSets(days, getSessionMaximumSeconds('20-30'), trimLog, getFlaggedJoints(profile.injuries ?? []))
+      if (profile.session_duration_preference === '20-30' && !sheet) trimShortSessionSets(days, getSessionMaximumSeconds('20-30'), trimLog, getFlaggedJoints(profile.injuries ?? []))
 
       // PUSHING NEVER RUNS AWAY FROM PULLING (22 Nov 2026, the persona audit's C18; CSCS, mine): on a two-day 20-30 week
       // both presses and the one row sit at their two-set floor (push 4, pull 2), so no set can move and the balance pass
       // gives up. A coach drops the spare press rather than let pushing run to twice the pulling: while the week pushes
       // more than 1.5x what it pulls, a day holding two or more presses gives up its later non-main press. Less work,
       // never more time; never the main lift, never required work, never below three training exercises.
-      if (!isDeload) {
+      if (!isDeload && !sheet) {
         const isPush = (n: string) => ['horizontal_push', 'vertical_push'].includes(findEntry(n)?.movement_pattern ?? '')
         const isPull = (n: string) => ['horizontal_pull', 'vertical_pull'].includes(findEntry(n)?.movement_pattern ?? '')
         const sum = (f: (n: string) => boolean) => days.reduce((n, d) => n + d.exercises.filter(e => f(e.name) && findEntry(e.name)?.mechanics_tier !== 'primer').reduce((a, e) => a + (e.sets ?? 0), 0), 0)
@@ -12952,7 +13039,7 @@ function buildMesocycle(
         // before it, and from 28 weeks the reference only ever comes down.
         const setsBuilt = weekSets(days, findEntry)
         holdLatePregnancyWeek(days, isDeload, weekLate, pregnancyHoldKgByLift, findEntry, isCalibrationWeek, undefined, helpHolds(profile, planWeekStartDate(planStart, weekCounter)))
-        if (!isDeload && weekSets(days, findEntry) < setsBuilt) fillShortDays(days, profile)
+        if (!isDeload && !sheet && weekSets(days, findEntry) < setsBuilt) fillShortDays(days, profile)
       }
       // THE RUNS, last of all, so no lifting pass sizes, trims or balances them (running.ts owns their minutes).
       if (runningGoalOf(profile) && !isStartingOut(profile)) {
@@ -12983,6 +13070,8 @@ function buildMesocycle(
         // price, so no lift ever ships at the estimate without the ramp that tests it.
         days.splice(0, days.length, ...days.map(d => shipCalibrationRamp(d, rampKind, short, rampLevelFor, rampPricedByDay.get(d.day) ?? new Set<string>(), getSessionMaximumSeconds(profile.session_duration_preference), profile)))
       }
+      // (A blueprint day's own drills, and its build-up sets never under the bar, on the week as it ships.)
+      if (sheet) days.splice(0, days.length, ...days.map(d => sheet.warmup(blockIndex, d, profile)))
       const runNote = runningWeekNote(days)
       weeks.push({
         week_number: weekCounter,
@@ -13065,7 +13154,7 @@ function buildMesocycle(
     // block"): the last time check drops a whole exercise from a day over its maximum, and the rep ramp makes week 3 the
     // longest, so it could drop in week 3 what weeks 1 and 2 kept. An exercise the check took from a day in ANY week of
     // this block comes out of that day in every week of it (the earlier weeks only get shorter).
-    {
+    if (!sheet) {
       const blockWeeks = weeks.slice(blockStartIndex)
       const loadingWeeks = blockWeeks.filter(w => !w.is_deload)
       const dayNames = new Set(loadingWeeks.flatMap(w => w.days.filter(d => d.exercises.length > 0).map(d => d.day)))
@@ -13113,7 +13202,7 @@ function buildMesocycle(
     // leaving "B1" with no B2 (test:short-session, 6 sessions). The label goes, as settle-week.ts clearOrphanedSupersetLabels
     // does after an edit; an alternating rest becomes a rest of its own. Before the muscles' week is settled: its rests are
     // the ones that must fit, and its trim may only cut.
-    for (const w of weeks.slice(blockStartIndex)) for (let i = 0; i < w.days.length; i++) {
+    if (!sheet) for (const w of weeks.slice(blockStartIndex)) for (let i = 0; i < w.days.length; i++) {
       const counts = new Map<string, number>()
       for (const ex of w.days[i].exercises) if (ex.superset_label) counts.set(ex.superset_label[0], (counts.get(ex.superset_label[0]) ?? 0) + 1)
       if (![...counts.values()].some(n => n < 2) && !w.days[i].exercises.some(ex => !ex.superset_label && ex.rest === 'alternate')) continue
@@ -13126,12 +13215,12 @@ function buildMesocycle(
     if (!isStartingOut(profile)) {
       const mine = weeks.slice(blockStartIndex), sets = () => mine.filter(w => !w.is_deload).map(w => weekSets(w.days, findEntry))
       const before = sets()
-      const owned = settleWeeksVolume(mine, profile, exclusions, { required: blockRequired, before: weeks.slice(0, blockStartIndex), neverAdd: isPregnant(profile) && mine.some(w => planWeekIsLate(profile, planStart, w.week_number)) })
+      const owned = sheet ? settleSheetBlock(mine, profile, weeks.slice(0, blockStartIndex)) : settleWeeksVolume(mine, profile, exclusions, { required: blockRequired, before: weeks.slice(0, blockStartIndex), neverAdd: isPregnant(profile) && mine.some(w => planWeekIsLate(profile, planStart, w.week_number)) })
       for (const m of owned?.moves ?? []) { const off = /^dropped (.+) \((\w+)\)$/.exec(m); if (off) trimLog?.push({ exercise: off[1], stage: 'structure', reason: `each muscle's week took it off ${off[2]}, block ${blockIndex + 1}` }) }
       if (isPregnant(profile)) {
         // (Against the block before it, whose weeks stand as they are.)
         const late = holdLateWeekSets(weeks, profile, planStart)
-        tidySettledDays(mine, new Set([...late.values()].flatMap(d => [...d])), profile)
+        if (sheet) for (const w of mine) reconcilePerSetLoads(w.days); else tidySettledDays(mine, new Set([...late.values()].flatMap(d => [...d])), profile)
         recountWeekSetsHeld(pregnancyHoldKgByLift, before, sets())
       }
     }

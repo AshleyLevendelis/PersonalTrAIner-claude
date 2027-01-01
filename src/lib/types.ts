@@ -371,6 +371,8 @@ export type MesocycleMovementPattern = 'push' | 'pull' | 'hinge' | 'squat' | 'ca
 export type StandInReason = 'pregnancy' | 'injury' | 'kit' | 'ban' | 'health'
 
 export interface Exercise {
+  /** The place on the day's blueprint this exercise fills (session-blueprints.ts). Absent on a plan from the old generator. */
+  slot?: string
   /**
    * He asked for this many sets ("more" or "less" for a day): the owner of the week's volume leaves them as they are (block-volume.ts)
    * in the plan's own weeks. A rebuild writes the row afresh and the mark goes with it: a rebuild carries which lifts are
@@ -746,6 +748,8 @@ export interface PlannedActivity {
 }
 
 export interface WorkoutDay {
+  /** The blueprint day this is (session-blueprints.ts DAY_TYPES): a day that has one is never rebalanced by the old passes. */
+  day_type?: string
   /** On the first day of the week a plan is drawn from, never on a saved one: that week without its extra hamstring work (exercise-plan.ts generateMesocycle). */
   drawn_without?: WorkoutDay[]
   /** Only drawn as rest from her due date on (due-date-rest.ts); the stored plan still holds the session. No save takes it (mesocycle-shape.ts). */
