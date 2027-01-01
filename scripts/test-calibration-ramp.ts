@@ -615,7 +615,7 @@ const appNoComments = appRaw.replace(/\/\/.*$/gm, '')
 // (The block-start offer is retired, 17 Dec 2026: only the sweep's half remains.)
 check('B7 review M3: the sweep hands the block ramp the stored profile (rampBaseProfile: profile)',
   /rampBaseProfile: profile,/.test(appNoComments) && !/rampBaseProfile: poolProfile/.test(appNoComments)
-  && /rampFactsOn\(reads, params\.rampBaseProfile, d\.date, d\.ramps\)/.test(readFileSync('src/lib/calibration-anchor.ts', 'utf8')))
+  && /\{ profile: params\.rampBaseProfile, pool: profile \}, async \(plan, who\)[\s\S]{0,300}rampFactsOn\(reads, who\.profile, d\.date, d\.ramps\)/.test(readFileSync('src/lib/calibration-anchor.ts', 'utf8')))
 // ITEM 4: a table-ceiling clamp on the forced path records its hold.
 const db = getExerciseEntry('Dumbbell Bench Press')!
 const dbCeiling = getLoadingCeilingKg(db, categorize(db))
@@ -1096,7 +1096,7 @@ console.log('\n10. Builder B7 (the lead\'s items 8-10): a ramp logged by any roa
   check('...and with its day not known, eased, or its profile not read: nothing, up or down', same(sweptNot) && same(sweptEased) && same(sweptNoProfile))
   const calSrc8 = readFileSync('src/lib/calibration-anchor.ts', 'utf8').replace(/\/\/.*$/gm, '')
   check('source: the open-time sweep reaches the block ramp when there is no testing week to sweep, on each date\'s own facts',
-    /if \(!scope\) return sweepBlockRamp\(params\)/.test(calSrc8) && /facts: await rampFactsOn\(reads, params\.rampBaseProfile, d\.date, d\.ramps\)/.test(calSrc8))
+    /if \(!scope\) return sweepBlockRamp\(params\)/.test(calSrc8) && /facts: await rampFactsOn\(reads, who\.profile, d\.date, d\.ramps\)/.test(calSrc8))
 
   // ITEM 9: a rebuild carries the ramp's price, never above it.
   const rebuildFixture = async (factor: number, loadCarries: boolean, seedKey: string) => {

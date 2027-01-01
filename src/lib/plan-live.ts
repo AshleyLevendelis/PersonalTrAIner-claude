@@ -116,7 +116,7 @@ export function holdPerson(id: string, who: Person): void {
   const print = canonical(who), was = people.get(id)
   people.set(id, { who, print, no: was ? was.no + (was.print === print ? 0 : 1) : 1 })
 }
-export const personNow = (id: string, asked: Asked): Person => people.get(id)?.who ?? { pool: asked.profile, exclusions: [], ...asked }
+const personNow = (id: string, asked: Asked): Person => people.get(id)?.who ?? { pool: asked.profile, exclusions: [], ...asked }
 /** What ends a write of the app's rather than having it worked out again. */
 const halts = (id: string, profile: UserProfile) => `${gpHoldState(profile) === 'held'}|${send?.redFlag?.(id) ?? ''}`
 /** Everything but the plan that an app write rests on, as a print. */
@@ -232,13 +232,21 @@ export function savePlan(id: string, from: Plan, next: Plan, o: SaveOptions = {}
       send!.drop(id, job.weeks)
       send!.keep(id, weeksIn(now, job.weeks.filter(n => mine.includes(n))))
       send!.kept(id, weeksIn(now, job.weeks.filter(n => phone.has(n) && !mine.includes(n))))
-      // No answer is not a no: it may have landed after all, so storage is told once what the plan is.
-      if (unsure && held()) { const again: Job = { who: 'app', weeks: job.weeks, run: () => send!.weeks(id, weeksIn(asOf(id, again), job.weeks), { waitMs: SAVE_WAIT_MS }).catch(() => {}) }; enqueue(id, again) }
+      // No answer is not a no: it may have landed after all, so storage is told what the plan is.
+      if (unsure && held()) sendAgain(id, job.weeks, born)
       job.fail(error)
     }
   } }
   enqueue(id, job)
   return landing
+}
+/** What is in hand for these weeks, sent again at the queue's end until it lands, three times at most; his next tap goes ahead of each. */
+function sendAgain(id: string, weeks: number[], born: number | undefined, n = 1): void {
+  const job: Job = { who: 'app', weeks, run: async () => {
+    if (hands.get(id)?.made !== born) return
+    try { await send!.weeks(id, weeksIn(asOf(id, job), weeks), { waitMs: SAVE_WAIT_MS }) } catch { if (n < TRIES) sendAgain(id, weeks, born, n + 1) }
+  } }
+  enqueue(id, job)
 }
 /** A write with nothing of its own to change rests on what is in hand, some of it still on its way: it has landed when that has. */
 async function asTheyLand(id: string, from: Plan): Promise<'saved' | 'kept'> {

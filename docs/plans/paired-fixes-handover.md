@@ -45,7 +45,7 @@ Named limits: Home's due-date card has no "start again" button (as on the live a
 - **Waits**: `SAVE_WAIT_MS` plus `sendingMs(rows)`; `inTime` is round both requests. `startup-step.ts noLongerThan` bounds the start-up chain.
 - **Logged at all**: `training-base.ts hasLogged`, from `loggedLifts`. `loggedMaxOf` stays for the health-tick price only.
 - **Drivers to run on this commit** (none was run: the ports were taken): all in the third review's list above, and for the screens touched since, exercise-add, session-edit, edit-undo, remove-added-session, exercise-week, tradeoff, hurts, adaptation-line, chat-freedom.
-- Limits: a day MOVED while an app write is being worked out is seen only by the two that read their context again (weights over a stated limit, an ease-off ending). If the second edit of a week is refused while the first was saved with no answer, storage is put right by one more try and no further.
+- Limits: a day MOVED while an app write is being worked out is seen only by the two that read their context again (weights over a stated limit, an ease-off ending). A save whose answer was lost is put right by three more tries (`sendAgain`), then not until that week is next saved.
 
 ## Not done
 - **1 on saved plans.** A plan already saved for someone with high blood pressure, a heart condition or diabetes keeps its heavier unlogged weights until "Update my plan". It fits SAFETY_FIX_VERSIONS (weights only, only lighter, never one lifted or chosen), as version 9's carry does (`plan-update.ts` carryRepriced, `repriced-lifts.ts`). DRAFT sentence, not
