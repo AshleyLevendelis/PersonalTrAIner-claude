@@ -74,7 +74,7 @@ export const APP_DECISIONS: AppDecision[] = [
     rule: 'Moving an exercise so the warm-up drill ends up after a working lift is allowed, and the app says so.',
     why: 'A warm-up drill is there to prepare the first lift; after it, it is just two more easy sets. The order is still yours to choose.' },
   { area: 'Warm-up', anchor: { file: 'src/lib/pathway.ts', token: 'needsBalanceWork' }, also: ['balance', 'older', 'age'],
-    rule: 'From 65, and for beginners from 60, the warm-up includes a single-leg balance hold: 2 x 20-30 seconds each leg, a hand near support.',
+    rule: 'From 65, and from 60 for a beginner or where the plan has it, the warm-up includes a single-leg balance hold: 2 x 20-30 seconds each leg, a hand near support.',
     why: 'Balance training is part of every older-adult activity guideline and starts earlier for someone new to exercise.' },
   { area: 'Rest', anchor: { file: 'src/lib/exercise-plan.ts', token: 'mainLiftRestFloor' }, also: ['rest', 'short rest', 'seconds', 'between sets'],
     rule: 'The day\'s main lift never rests less than 60 seconds between sets, and a weighted main lift gets at least the goal\'s longer floor for heavy lifts; when a session is short of time, accessory sets go before rest does.',
