@@ -417,73 +417,103 @@ Weights are an estimate nobody has lifted. The testing week's discount for the l
 7. **A pull-up with a belt is not rotated into a pulldown** on the fighter's strength day; the belt goes up at block 3 and stays up.
 8. **No fifth set for a fighter**: two classes and the hard gym day are enough.
 
-| Lift | Men | Women | A beginner on top | Sore lower back, at most | Stops at |
-|---|---|---|---|---|---|
-| `Hip Thrust` | 1.8 | 1.8 |  | 1.4 |  |
-| `Smith Machine Hip Thrust` | 1.8 | 1.8 | 1.2 | 1.4 |  |
-| `Machine Hip Thrust` | 1.8 | 1.8 | 1.3 | 1.4 | 100 kg |
-| `Dumbbell Hip Thrust` | 1.35 | 1.4 | 1.2 | 1.1 | 40 kg |
-| `Romanian Deadlifts` | 1.1 | 1.2 |  |  |  |
-| `Leg Press` | 0.85 | 1 | 1.3 |  |  |
-| `Hack Squat` | 0.95 | 1 |  |  |  |
-| `Goblet Squats` | 1.25 | 1.3 |  | 1 | 40 kg |
-| `Leg Extensions` | 1.3 | 1.5 |  |  |  |
-| `Seated Leg Curl` | 1.15 | 1.5 |  |  |  |
-| `Lying Leg Curl` | 1.05 | 1.35 |  |  |  |
-| `Hip Abduction Machine` | 1 | 1.5 |  |  |  |
-| `Standing Calf Raise Machine` | 1.1 | 1.3 |  |  |  |
-| `Seated Calf Raises` | 1 | 1.15 |  |  |  |
-| `Leg Press Calf Raise` | 1.1 | 1.5 |  |  |  |
-| `Barbell Bench Press` | 1.1 | 1.1 |  |  |  |
-| `Dumbbell Bench Press` | 1.1 | 1.1 |  |  |  |
-| `Dumbbell Floor Press` | 1.05 | 1.05 |  |  |  |
-| `Chest Press Machine` | 1.15 | 1.2 |  |  |  |
-| `Incline Dumbbell Press` | 1 | 1 |  |  |  |
-| `Incline Machine Press` | 1 | 1.05 |  |  |  |
-| `Incline Barbell Bench Press` | 0.95 | 0.95 |  |  |  |
-| `Dumbbell Shoulder Press` | 1.2 | 1.25 |  |  |  |
-| `Shoulder Press Machine` | 1.15 | 1.3 |  |  |  |
-| `Half-Kneeling Single-Arm Dumbbell Press` | 1.1 | 1.1 |  |  |  |
-| `Overhead Press` | 1.05 | 1.1 |  |  |  |
-| `Arnold Press` | 1.05 | 1.1 |  |  |  |
-| `Lat Pulldown` | 1.15 | 1.2 |  |  |  |
-| `Close-Grip Lat Pulldown` | 1.15 | 1.2 |  |  |  |
-| `Seated Cable Row` | 1.05 | 1.2 |  |  |  |
-| `Seated Machine Row` | 1.05 | 1.2 |  |  |  |
-| `Chest-Supported Row` | 1 | 1.05 |  |  |  |
-| `Pec Deck Machine` | 1.3 | 1.6 |  |  |  |
-| `Cable Flyes` | 1 | 1.3 |  |  |  |
-| `Dumbbell Flyes` | 1 | 1.2 |  |  |  |
-| `Straight-Arm Pulldown` | 1.1 | 1.3 |  |  |  |
-| `Lateral Raises` | 1.2 | 1.6 |  |  |  |
-| `Cable Lateral Raises` | 1 | 1.3 |  |  |  |
-| `Machine Lateral Raise` | 1.6 | 2 |  |  |  |
-| `Rear Delt Flyes` | 1.2 | 1.6 |  |  |  |
-| `Cable Rear Delt Fly` | 1 | 1.3 |  |  |  |
-| `Face Pulls` | 1.5 | 2 |  |  |  |
-| `Reverse Pec Deck` | 1.6 | 2 |  |  |  |
-| `Hammer Curls` | 1.5 | 1.8 |  |  |  |
-| `Dumbbell Curls` | 1.4 | 1.7 |  |  |  |
-| `Incline Dumbbell Curls` | 1.2 | 1.5 |  |  |  |
-| `Cable Curls` | 1.15 | 1.5 |  |  |  |
-| `Preacher Curl (EZ bar)` | 1.05 | 1.25 |  |  |  |
-| `Cable Crunch` | 1.5 | 1.7 |  |  |  |
-| `Dumbbell Woodchop` | 1.5 | 2 |  |  |  |
-| `Cable Woodchops` | 1.2 | 1.4 |  |  |  |
-| `Rope Tricep Pushdown` | 1 | 1.35 |  |  |  |
-| `Overhead Tricep Extension` | 1 | 1.25 |  |  |  |
-| `Lying Dumbbell Tricep Extension` | 1.1 | 1.4 |  |  |  |
-| `Skull Crushers` | 1 | 1.25 |  |  |  |
+| Lift | Men | Women | A beginner on top | A novice on top | Sore lower back, at most | Stops at |
+|---|---|---|---|---|---|---|
+| `Hip Thrust` | 1.8 | 1.8 |  |  | 1.4 |  |
+| `Smith Machine Hip Thrust` | 1.8 | 1.8 | 1.2 |  | 1.4 |  |
+| `Machine Hip Thrust` | 1.8 | 1.8 | 1.3 |  | 1.4 | 100 kg |
+| `Dumbbell Hip Thrust` | 1.35 | 1.4 | 1.2 |  | 1.1 | 30 kg |
+| `Romanian Deadlifts` | 1.12 | 1.3 | 1.15 |  |  |  |
+| `Leg Press` | 0.85 | 1 | 1.3 | 1.1 |  |  |
+| `Hack Squat` | 0.95 | 1 |  |  |  |  |
+| `Goblet Squats` | 1.25 | 1.3 |  |  | 1 | 40 kg |
+| `Dumbbell Front Squat` | 1.3 | 1.35 |  |  |  |  |
+| `Step-Ups` | 1 | 1 | 0.7 | 0.7 |  |  |
+| `Leg Extensions` | 1.3 | 1.5 |  |  |  |  |
+| `Seated Leg Curl` | 1.15 | 1.5 |  |  |  |  |
+| `Lying Leg Curl` | 1.05 | 1.35 |  |  |  |  |
+| `Hip Abduction Machine` | 1 | 1.5 |  |  |  |  |
+| `Standing Calf Raise Machine` | 1.1 | 1.3 |  |  |  |  |
+| `Seated Calf Raises` | 1 | 1.15 |  |  |  |  |
+| `Leg Press Calf Raise` | 1.1 | 1.5 |  |  |  |  |
+| `Barbell Bench Press` | 1.1 | 1.1 |  |  |  |  |
+| `Dumbbell Bench Press` | 1.1 | 1.1 |  |  |  |  |
+| `Dumbbell Floor Press` | 1.05 | 1.05 |  |  |  |  |
+| `Chest Press Machine` | 1.15 | 1.2 |  |  |  |  |
+| `Incline Dumbbell Press` | 1 | 1 |  |  |  |  |
+| `Incline Machine Press` | 1 | 1.05 |  |  |  |  |
+| `Incline Barbell Bench Press` | 1.1 | 1.1 |  |  |  |  |
+| `Dumbbell Shoulder Press` | 1.2 | 1.25 |  |  |  |  |
+| `Shoulder Press Machine` | 1.15 | 1.3 |  |  |  |  |
+| `Half-Kneeling Single-Arm Dumbbell Press` | 1.1 | 1.1 |  |  |  |  |
+| `Overhead Press` | 1.05 | 1.1 |  |  |  |  |
+| `Arnold Press` | 1.05 | 1.1 |  |  |  |  |
+| `Lat Pulldown` | 1.15 | 1.2 |  |  |  |  |
+| `Close-Grip Lat Pulldown` | 1.15 | 1.2 |  |  |  |  |
+| `Seated Cable Row` | 1.05 | 1.2 |  |  |  |  |
+| `Seated Machine Row` | 1.05 | 1.2 |  |  |  |  |
+| `Chest-Supported Row` | 1 | 1.05 |  |  |  |  |
+| `Pec Deck Machine` | 1.3 | 1.6 |  |  |  |  |
+| `Cable Flyes` | 1 | 1.3 |  |  |  |  |
+| `Dumbbell Flyes` | 1 | 1.2 |  |  |  |  |
+| `Straight-Arm Pulldown` | 1.1 | 1.3 |  |  |  |  |
+| `Lateral Raises` | 1.05 | 1.05 |  |  |  |  |
+| `Cable Lateral Raises` | 0.9 | 0.9 |  |  |  |  |
+| `Machine Lateral Raise` | 1.4 | 1.6 |  |  |  |  |
+| `Rear Delt Flyes` | 1.05 | 1.05 |  |  |  |  |
+| `Cable Rear Delt Fly` | 0.95 | 1 |  |  |  |  |
+| `Face Pulls` | 1.5 | 2 |  |  |  |  |
+| `Reverse Pec Deck` | 1.6 | 2 |  |  |  |  |
+| `Hammer Curls` | 1.5 | 1.8 |  |  |  |  |
+| `Dumbbell Curls` | 1.4 | 1.7 |  |  |  |  |
+| `Incline Dumbbell Curls` | 1.2 | 1.5 |  |  |  |  |
+| `Cable Curls` | 1.15 | 1.5 |  |  |  |  |
+| `Preacher Curl (EZ bar)` | 1.05 | 1.25 |  |  |  |  |
+| `Cable Crunch` | 1.5 | 1.7 |  |  |  |  |
+| `Dumbbell Woodchop` | 1.5 | 2 |  |  |  |  |
+| `Cable Woodchops` | 1.2 | 1.4 |  |  |  |  |
+| `Rope Tricep Pushdown` | 1 | 1.35 |  |  |  |  |
+| `Overhead Tricep Extension` | 1 | 1.25 |  |  |  |  |
+| `Lying Dumbbell Tricep Extension` | 1.1 | 1.4 |  |  |  |  |
+| `Skull Crushers` | 1 | 1.25 |  |  |  |  |
 
 | First lift | The other | Stands at | Why |
 |---|---|---|---|
 | `Barbell Squats` | `Hip Thrust`, `Smith Machine Hip Thrust`, `Machine Hip Thrust` | 1.1 to 1.7 | the hips move more in a thrust than a squat, never less |
 | `Barbell Squats` | `Romanian Deadlifts` | 0.65 to 1.1 | a pair of dumbbells, held by the grip |
 | `Barbell Squats` | `Leg Press` | 1.5 to 2.5 | seated, a short range, nothing to balance |
-| `Barbell Squats` | `Front Squat` | 0.7 to 0.95 | the upper back gives out first: never above the back squat |
+| `Barbell Squats` | `Front Squat` | 0.75 to 0.88 | the upper back gives out first: never above the back squat |
 | `Barbell Bench Press` | `Dumbbell Bench Press`, `Incline Dumbbell Press`, `Chest Press Machine` | 0.7 to 1.15 | each arm steadies its own; a machine steadies itself |
 | `Barbell Bench Press` or `Chest Press Machine` | `Chest-Supported Row`, `Seated Cable Row`, `Seated Machine Row` | 0.75 to 1.35 | press and row are near equal, a woman rows a little more |
 | `Incline Dumbbell Press` | `Dumbbell Shoulder Press` | 0.65 to 1 | overhead sits just under incline |
-| `Dumbbell Shoulder Press` | `Lateral Raises` | 0.3 to 0.75 | one joint on a long arm |
+| `Barbell Bench Press` | `Incline Barbell Bench Press` | 0.72 to 0.88 | four fifths of the flat press |
+| `Dumbbell Shoulder Press` | `Lateral Raises`, `Rear Delt Flyes` | 0.25 to 0.52 | one joint on a long arm: a third to a half of the press |
+| `Goblet Squats` | `Dumbbell Front Squat` | 0.95 to 1.4 | two at the shoulders are never lighter than one at the chest |
 | `Preacher Curl (EZ bar)` or `Cable Curls` | `Hammer Curls`, `Incline Dumbbell Curls`, `Dumbbell Curls` | 0.7 to 1.45 | the pair together is near the bar |
 | `Rope Tricep Pushdown` or `Skull Crushers` | `Preacher Curl (EZ bar)`, `Cable Curls` | 0.65 to 1.25 | front and back of the arm are close |
+
+---
+
+## (j) What changed after the blind mark of 1 January (8.0 of 10; CSCS)
+
+Where this differs from the tables above, this wins.
+
+1. **A raise or a rear-delt fly is a third to a half of the press, per hand.** One joint on a long arm: the published tables put a lateral raise at 0.3 to 0.5 of the dumbbell shoulder press. The rule that lifted a 2 kg testing-week dumbbell to 3 (which the app rounds to 4) is gone. At 2 kg the reps climb 12-15, 15-18, 18-20, never past 20.
+2. **An incline bar is four fifths of the flat bar** at equal reps. A front squat stays at 0.75 to 0.88 of the back squat of the same week. Two dumbbells at the shoulders are never lighter than one at the chest.
+3. **The weight goes up before the reps do.** One range a slot all plan, and the next real weight as soon as it is within a fifth of its price; the reps climb a range only where it is further off. One real step a block for a small lift, a tenth a week at most for the others (a jump of a quarter is a new injury risk and reads as a mistake).
+4. **A pull-up belt climbs 2.5 kg a block**, for anybody the plan may push, as the bars do.
+5. **Effort builds.** Three left for the lifts of more than one joint at the start for a beginner, two to three for a novice or an intermediate, two for the advanced; the third block is the hardest; the small lifts run one ahead. The first block of a cut is one easier. A novice from 50 builds as an older one does.
+6. **One lift a week peaks.** Muscle gain from intermediate: the week's first main lift does 5 x 5-7 in the third block, every other stays at 4 x 6-8. A cut has none. Three lifts at five heavy sets in one week outruns moderate recovery.
+7. **Accessories hold long enough to be seen to climb.** A novice's, and everyone's second-tier lifts, move on once, at the third block. Small lifts still change at each block from intermediate. This keeps the owner's "accessories change at a new block".
+8. **A machine asks no skill**, so a beginner (women 1.5, men 1.2) and a novice (1.12, 1.05) are priced nearer a trained person on a two-handed pin than under a bar, half of that from 60. Basis: an untrained woman of 20 to 30 leg-presses about 1.4 times her body weight once, a man 1.9 (fitness-test norms, from memory: no copy is in this repository). The testing-week discount and every hold still come after it; nothing rises for a health tick, a pregnancy or a joint on the list. Trunk work is not in it.
+9. **Two side-delt slots a week for muscle gain**, and for a cut on four days, three sets each. A beginner's muscle week gets loaded trunk work (a cable crunch).
+10. **Push, pull, legs, upper, lower**: the push day has two chest presses at two angles and five triceps sets; the week stands at about 108 sets and no day is filled past its hour. Hip abduction is out.
+11. **Lower B is led by a deadlift for every style from intermediate**; a bodybuilder's hip thrust comes second. Nobody asked for a glute-led day.
+12. **A landmine press is never the week's overhead press**, a loaded calf raise never becomes a bodyweight one, and jumps are for cutting, functional and conditioning goals, two sets.
+13. **A sore lower back is taught the hinge with nothing in the hands** (`Bodyweight Hip Hinge to Wall`), which the exclusion list allows, in place of the day's leg curl. The kettlebell deadlift is excluded and stays out.
+14. **A pulldown that is only a band**: the day after the hinge pulls a dumbbell row, and the band goes beside the light press. Rear delts once a week.
+15. **From 50, functional**: one balance hold a week, one walk set on a training day, and an unloaded split squat is called practice (four left).
+16. **Rounds after a deadlift are on the bike**, never the rower. Easy cardio for somebody who loves it goes on a day off (optional, the owner's rule), so a squat day keeps to its hour.
+17. **The fighter** gets trunk work that resists a twist in place of a second rear-delt slot, three squat sets from the third block, and landmine rotation as the fast lift: a woodchop was being priced as strength work.
+
+**Marked faults not taken.** Front squat "too heavy" for one man: it was compared with a back squat four weeks older; against the same week it is 80%. The knee curl in a 20-30 minute week stays: it is the week's only one. 45-second pairs at that length stay: each half still rests over a minute while the other is done, and the effort is now lower. A 61-year-old's leg press with a sore back stays near 70 kg: depth, not weight, is what his back limits. A second programmed walk on a rest day, and how fast the advanced climb, are the owner's.

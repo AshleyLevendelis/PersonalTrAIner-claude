@@ -12222,8 +12222,9 @@ function buildMesocycle(
           const addedLoad = dbEntry && !isPrimer
             ? prescribeAddedLoad(dbEntry, row ? { ...profile, training_experience: pricedLevel(profile.training_experience) } : profile, {
                 repRangeLabel: reps,
-                // (A blueprint's belt goes up at the third block and stays up, where its plan has a heavy block at all.)
-                phase: row && blockIndex >= 2 && sequence.includes('strength') ? 'strength' : phaseConfig.phase,
+                phase: row ? sequence[0] : phaseConfig.phase,
+                // (A blueprint's belt goes up one pair of small plates a block, as its bars do, for anyone the plan may push.)
+                ...(row && blockIndex > 0 && !printedCeilingHolds(dbEntry) ? { heavierKg: 2.5 * blockIndex } : {}),
                 isDeload,
                 isCalibrationWeek,
               })

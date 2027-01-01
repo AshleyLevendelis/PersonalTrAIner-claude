@@ -7,7 +7,7 @@ import { isPregnant, healthConditionsKnown, strainHeld, hasHealthCondition, HELD
 import { injuriesKnown } from './injuries-known'
 import { RAMP_PRICE_BASIS } from './coach-voice'
 import { BLUEPRINTS_IN_BUILD } from './plan-source'
-import { LEAST_SMALL_KG, PRICES } from './session-blueprints'
+import { ON_A_PIN, PRICES } from './session-blueprints'
 
 // ---------------------------------------------------------------------------
 // LOAD PRESCRIPTION
@@ -2373,7 +2373,9 @@ function stackPullFactor(entry: ExerciseEntry, profile: UserProfile, tableMaxKg:
 function sheetPriceFactor(entry: ExerciseEntry, profile: UserProfile): number {
   const row = BLUEPRINTS_IN_BUILD && profile.sheet_prices ? PRICES[entry.name] : undefined
   if (!row) return 1
-  const times = row[profile.gender === 'female' ? 'f' : 'm'] * (knownLevelOf(profile) === 'beginner' ? row.start ?? 1 : 1)
+  const level = knownLevelOf(profile), sex = profile.gender === 'female' ? 'f' : 'm'
+  const pin = (level === 'beginner' || level === 'novice') && categorize(entry) && loadingMode(entry) === 'stack' && !isPerSideLoad(entry) ? ON_A_PIN[level][sex] - 1 : 0
+  const times = row[sex] * (level === 'beginner' ? row.start ?? 1 : level === 'novice' ? row.novice ?? 1 : 1) * (1 + (Number(profile.age) >= 60 ? pin / 2 : pin))
   if (flaggedJointLoadFactor(entry, profile) < 1 || (times > 1 && startsHeldBack(entry, profile))) return 1
   return row.back != null && profile.injuries?.includes('lower_back') ? Math.min(times, row.back) : times
 }
@@ -2717,7 +2719,6 @@ export function prescribeLoad(
       const pull = stackPullFactor(entry, profile, tablesMax), price = sheetPriceFactor(entry, profile)
       // (A pulldown already read up to two fifths of body weight is not raised twice.)
       estimate *= heldSquatFactor(entry, profile) * heldHingeFactor(entry, profile) * (pull > 1 ? Math.max(pull, price) : price)
-      if (BLUEPRINTS_IN_BUILD && profile.sheet_prices) estimate = Math.min(estimate, PRICES[entry.name]?.most ?? Infinity)
     }
     // A lift that works a joint on the injuries list starts lighter (15 Nov 2026, his ruling for a knee).
     estimate *= flaggedJointLoadFactor(entry, profile)
@@ -2747,6 +2748,8 @@ export function prescribeLoad(
       estimate = Math.max(estimate * testingWeekFactor(profile), Math.min(estimate, testingWeekLeastKg(entry, profile)))
     }
 
+    if (BLUEPRINTS_IN_BUILD && profile.sheet_prices && !fromKnownWeight) estimate = Math.min(estimate, PRICES[entry.name]?.most ?? Infinity)
+
     // A per-side prescription is half the standard's total — two-implement
     // dumbbell lifts (plural 'dumbbells') AND single-implement unilateral
     // carries (one kettlebell, one side working). A single dumbbell or
@@ -2770,11 +2773,6 @@ export function prescribeLoad(
       return kg
     }
     estimate = inHand(estimate)
-    // (The sheet's small lifts: the step under a 3 kg dumbbell is the discount, so no testing week takes one to 2 where the estimate reaches it.)
-    if (BLUEPRINTS_IN_BUILD && profile.sheet_prices && undiscounted != null && perSideLoad && mode === 'dumbbell' && /isolation/.test(entry.mechanics_tier) && !(Number(profile.age) >= 60) && !startsHeldBack(entry, profile)) {
-      estimate = Math.max(estimate, Math.min(inHand(undiscounted), LEAST_SMALL_KG))
-    }
-
     // (In the hand or on the pin, so the same halving and pair share as the estimate; then the real step under it.)
     const small = undiscounted != null && undiscounted > 0 ? smallFirstWeightKg(entry, profile) : 0
     if (small > 0) {
@@ -3360,6 +3358,8 @@ export function prescribeAddedLoad(
     phase: string
     isDeload: boolean
     isCalibrationWeek?: boolean
+    /** A blueprint plan's climb on the belt, over its first block's weight. */
+    heavierKg?: number
   },
 ): AddedLoadPrescription | null {
   const allowance = addedLoadAllowance(entry, profile, options)
@@ -3384,8 +3384,9 @@ export function prescribeAddedLoad(
 
   // Plate-rounded — a number nobody can actually load is worse than no
   // number. Below one plate pair, prescribe plain bodyweight instead.
-  const rounded = Math.round(kg / 2.5) * 2.5
-  if (rounded < 2.5) return null
+  const first = Math.round(kg / 2.5) * 2.5
+  if (first < 2.5) return null
+  const rounded = options.heavierKg ? Math.max(first, Math.min(first + options.heavierKg, Math.floor(allowance.maxKg / 2.5) * 2.5)) : first
 
   return {
     added_kg: rounded,

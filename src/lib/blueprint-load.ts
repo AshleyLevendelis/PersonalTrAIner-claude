@@ -13,7 +13,7 @@ import type { BlueprintRow } from './blueprint-week'
 import { effortLabel, raiseReps } from './blueprint-plan'
 import { categorize, effectiveLoadingCeilingKg, loadingMode, prescribeLoad, printedWeeklyStepKg, roundDownToPlate, smallestStepKg, smallLoadStepShare, testingWeekFactor, unverifiedRampStepKg } from './load-prescription'
 import { climbsSlowly } from './guessed-climb'
-import { CLIMB, LONG_CLIMB, LONG_STEP, LONGEST_STEP, PRICES, REP_LADDER } from './session-blueprints'
+import { CLIMB, DELTS, NEXT_STEP, PRICES, REP_LADDER, WEEKLY_MOST } from './session-blueprints'
 
 interface Standing { block: number; kg: number; /** The block's range. */ reps: string; small: boolean; /** Blocks it has stood at this weight and range. */ still: number }
 export interface SheetLoad { kg: number; reps: string; small: boolean }
@@ -46,17 +46,21 @@ export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => bo
       if (before?.block === block && small) { kg = before.kg; reps = before.reps }
       else if (small) {
         kg = goal
-        if (before && kg > before.kg) kg = Math.min(kg, Math.max(before.kg + step * (slow ? 1 : Math.max(1, block - before.block)), slow ? 0 : roundDownToPlate(before.kg * LONG_CLIMB, loadingMode(entry))))
+        // ONE REAL STEP A BLOCK (two for a lift last done two blocks ago), never a jump to the price.
+        if (before && kg > before.kg) kg = Math.min(kg, before.kg + step * (slow ? 1 : Math.max(1, block - before.block)))
         else if (before) {
-          // (A carry has its distance; a lift held at the estimate keeps its range and waits for his log.)
-          const more = carry || held || !written.includes('-') ? undefined : REP_LADDER.find(x => top(x) > top(before.reps) && top(x) > top(written) - 1), next = before.kg + step
-          const fits = !held && next <= (priced(end, carry ? written : REP_LADDER[0], before.still ? LONGEST_STEP : LONG_STEP) ?? 0)
-          if (fits && (!more || carry)) { kg = next; reps = carry ? written : written === before.reps && top(written) > 12 ? '10-12' : written }
+          // THE WEIGHT GOES UP BEFORE THE REPS DO: the next real weight is taken where it is near its price, at the same reps. Only where it is too far
+          // (a 2 kg step on a small dumbbell) do the reps climb a range at a time first. (A carry has its distance; a lift held at the estimate waits for his log.)
+          const next = before.kg + step, far = before.still ? NEXT_STEP.last : NEXT_STEP.later
+          const near = (range: string, over: number) => !held && next <= (priced(end, range, carry ? over : over * (1 - step / 2 / next)) ?? 0) + 1e-9
+          const more = block === 0 || carry || held || !written.includes('-') ? undefined : REP_LADDER.find(x => top(x) > top(before.reps) && top(x) > top(written) - 1 && (top(x) <= 15 || DELTS.has(row.slot)))
+          if (near(written, carry ? far : NEXT_STEP.soon)) kg = next
+          else if (block > 0 && !more && near(REP_LADDER[0], far)) { kg = next; reps = top(written) > 12 ? REP_LADDER[0] : written }
           else { kg = before.kg; reps = more ?? (top(before.reps) > top(written) ? before.reps : written) }
         }
       } else {
         kg = priced(week, written)!
-        if (before) kg = Math.max(before.kg, Math.min(kg, before.kg + Math.max(unverifiedRampStepKg(entry), printedWeeklyStepKg(entry, categorize(entry), before.kg)) * Math.max(1, block - before.block)))
+        if (before) kg = Math.max(before.kg, Math.min(kg, roundDownToPlate(before.kg + Math.min(Math.max(unverifiedRampStepKg(entry), printedWeeklyStepKg(entry, categorize(entry), before.kg)), Math.max(step, before.kg * WEEKLY_MOST)) * Math.max(1, block - before.block), loadingMode(entry))))
       }
       kg = Math.min(kg, effectiveLoadingCeilingKg(entry, categorize(entry), profile), PRICES[entry.name]?.most ?? Infinity)
       // (Held where it stands, by its implement or by the plan: then at least the reps it had.)

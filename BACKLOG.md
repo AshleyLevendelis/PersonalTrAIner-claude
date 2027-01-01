@@ -2,6 +2,12 @@
 
 Newest first. One line each.
 
+- [ ] **SESSION BLUEPRINTS, STEP 3b: THE FAULTS OF THE 8.0 MARK (1 JAN 2027), on `claude/blueprints`. NOT merged; still off by default.**
+  - Marked 8.0 blind against 4.6 for today's engine; target 9. Every fault of the new letter was read and fixed in the sheet or refused with its reason: `blueprints.md` (j), CSCS.
+  - **Weights**: raises and flyes at a third to a half of the press; an incline bar at four fifths of the flat; beginners' and novices' machine weights up (`ON_A_PIN`; a 64 kg beginner's leg press in week 3 42.5 to 62.5 kg, a 65-year-old woman's 32.5 to 40); the weight goes up before the reps; no lift more than a tenth a week; pull-up belts climb.
+  - **Shape**: effort builds block by block; one lift a week at five sets; accessories hold two blocks; side delts twice a week; a deadlift leads Lower B; rounds after it are on the bike; the five-day week is down from 124 sets to 110.
+  - `test:session-blueprints` 135 checks, each plan rule with its own spoil. Off: 164 plans byte-identical.
+
 - [ ] **SESSION BLUEPRINTS, STEP 3: THE WEIGHTS, THE CLIMB, THE TIME (1 JAN 2027), on `claude/blueprints`. NOT merged; still off by default.**
   - The step 2 plans marked 7.5 blind (today's engine 4.5). Exercise choice passed; weights, session length, small lifts that never moved and cardio did not. Traced, then fixed in the sheet (`blueprints.md` (i), CSCS, basis the published strength tables).
   - **Prices**: a hip thrust was priced as a Romanian deadlift (half a deadlift), every curl off one figure, a woman's small lifts off her bench, and the bench a tenth under the pulls. One table (`PRICES`), one list of how lifts stand to each other (`RELATED`) that every plan is checked against.
