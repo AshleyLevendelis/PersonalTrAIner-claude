@@ -280,6 +280,23 @@ export const REP_LADDER = ['10-12', '12-15'] as const
 export const LONG_STEP = 1.4
 /** A small lift well under its price may close more than one step at a new block, up to a quarter more. */
 export const LONG_CLIMB = 1.25
+/**
+ * ONE PERSON, ONE STRENGTH: what the second lift stands at against the first in any one week, both read as a one-rep lift and both hands counted
+ * (test:session-blueprints holds every plan to it, a real weight step either way). PRICES is what makes it true; this is how it is checked. Basis: the
+ * same published tables, widened by what people really differ by.
+ */
+export const RELATED: readonly { of: readonly string[]; lift: readonly string[]; low: number; high: number; why: string }[] = [
+  { of: ['Barbell Squats'], lift: ['Hip Thrust', 'Smith Machine Hip Thrust', 'Machine Hip Thrust'], low: 1.1, high: 1.7, why: 'the hips move more in a thrust than a squat, never less' },
+  { of: ['Barbell Squats'], lift: ['Romanian Deadlifts'], low: 0.65, high: 1.1, why: 'a pair of dumbbells, held by the grip' },
+  { of: ['Barbell Squats'], lift: ['Leg Press'], low: 1.5, high: 2.5, why: 'seated, a short range, nothing to balance' },
+  { of: ['Barbell Squats'], lift: ['Front Squat'], low: 0.7, high: 0.95, why: 'the upper back gives out first: never above the back squat' },
+  { of: ['Barbell Bench Press'], lift: ['Dumbbell Bench Press', 'Incline Dumbbell Press', 'Chest Press Machine'], low: 0.7, high: 1.15, why: 'each arm steadies its own; a machine steadies itself' },
+  { of: ['Barbell Bench Press', 'Chest Press Machine'], lift: ['Chest-Supported Row', 'Seated Cable Row', 'Seated Machine Row'], low: 0.75, high: 1.35, why: 'press and row are near equal, a woman rows a little more' },
+  { of: ['Incline Dumbbell Press'], lift: ['Dumbbell Shoulder Press'], low: 0.65, high: 1, why: 'overhead sits just under incline' },
+  { of: ['Dumbbell Shoulder Press'], lift: ['Lateral Raises'], low: 0.3, high: 0.75, why: 'one joint on a long arm' },
+  { of: ['Preacher Curl (EZ bar)', 'Cable Curls'], lift: ['Hammer Curls', 'Incline Dumbbell Curls', 'Dumbbell Curls'], low: 0.7, high: 1.45, why: 'the pair together is near the bar' },
+  { of: ['Rope Tricep Pushdown', 'Skull Crushers'], lift: ['Preacher Curl (EZ bar)', 'Cable Curls'], low: 0.65, high: 1.25, why: 'front and back of the arm are close' },
+]
 /** The least a hand weight is worth holding for a small lift, where the person's own estimate reaches it: the step under it is a 2 kg toy. */
 export const LEAST_SMALL_KG = 3
 

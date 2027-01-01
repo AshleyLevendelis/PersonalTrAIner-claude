@@ -7,7 +7,8 @@
 // all come from getConstrainedPool. Style is skipped (a preference, and 29 of the listed names lack a style tag).
 //
 // blueprint-plan.ts turns these weeks into the app's own days, behind the switch in plan-source.ts.
-import type { SessionDuration, UserProfile, WorkoutSplit } from './types'
+import type { Exercise, SessionDuration, UserProfile, WorkoutDay, WorkoutSplit } from './types'
+import { estimateRequiredDaySeconds } from './session-duration'
 import { DESIGNER_STATIONS, getExerciseEntry, isContraindicatedFor, type ExerciseEntry } from './exercise-db'
 import { carriesExternalLoad, daysDroppedForRecovery, getConstrainedPool, getFlaggedJoints, isEquipmentAllowed, knownWorkingWeightsFor, sessionSetCap, withRestDay } from './exercise-plan'
 import { liftingDaysFor, runningGoalOf } from './running'
@@ -311,6 +312,9 @@ function restOf(w: Who, row: { slot: SlotId; name: string }, tier: 1 | 2 | 3, ha
 
 // -------------------------------------------------------------------------------------------------------- one day
 
+/** Trunk work, carries, balance and fast work are at their dose: more of them is no better. Nor a row or a pulldown: the week's pulling is already in step with its pressing. */
+const NO_MORE_SETS: ReadonlySet<SlotId> = new Set<SlotId>(['ROW', 'V-PULL', 'TRUNK', 'ANTI-ROTATION', 'ROTATION', 'CARRY', 'BALANCE', 'POWER', 'JUMP'])
+
 /** A place on a day, or what stands in for it: how a place left out of one block is left out of all. */
 type PlaceKey = string
 interface Draft { place: Place; key: PlaceKey; slot: SlotId; name: string; /** One more set than written (the third block). */ extra?: number; base?: string; next?: string }
@@ -345,6 +349,21 @@ function rowsOf(w: Who, drafts: readonly Draft[], late: boolean): BlueprintRow[]
   })
 }
 
+/** A hold is in seconds, a carry in metres (30 s is about 30 m), everything else in reps: the units the app logs each in. */
+export function unitsOf(r: BlueprintRow): string {
+  const s = /^(\d+) s$/.exec(r.reps)
+  return !s ? r.reps : getExerciseEntry(r.name)?.prescription_type === 'distance_load' ? `${s[1]}m` : `${s[1]}s`
+}
+
+/** The same day on the app's clock, the one the card shows, with the least build-up it will have. */
+function appMinutes(rows: readonly BlueprintRow[], warmup: readonly string[], cardio: number): number {
+  const exercises = rows.map(r => ({ name: r.name, sets: r.sets, reps: unitsOf(r), rest: `${r.rest}s`, ...(r.pair ? { superset_label: r.pair } : {}) })) as Exercise[]
+  const total_seconds = warmup.reduce((n, t) => n + (Number(/^(\d+) min/.exec(t)?.[1] ?? 0) * 60 || 40), 0) + RAMP_SET_SECONDS
+  return estimateRequiredDaySeconds({ day: '', focus: '', exercises, warmup: { general: [], mobility: [], ramp_ups: [], total_seconds, coach_note: '' } } as WorkoutDay) / 60 + cardio
+}
+/** What the app counts for a build-up set with its rest. */
+export const RAMP_SET_SECONDS = 75
+
 /** The sheet's own clock. */
 function clock(w: Who, rows: readonly BlueprintRow[], warmup: number, buildUps: number, cardio: number): BlueprintDay['minutes'] {
   const sec = (f: (r: BlueprintRow) => number) => rows.reduce((n, r) => n + f(r), 0) / 60
@@ -376,7 +395,7 @@ function placesOf(w: Who, type: DayTypeId, ctx: Ctx, out: (slot: SlotId, why: Le
   return places
 }
 
-function buildDay(w: Who, week: Week, day: string, type: DayTypeId, ctx: Ctx & { late: boolean; fighter: boolean; cardio?: BlueprintCardio & { least?: number } }, leftOut: LeftOut[], gone: Map<PlaceKey, LeftOutWhy>): BlueprintDay {
+function buildDay(w: Who, week: Week, day: string, type: DayTypeId, ctx: Ctx & { late: boolean; fighter: boolean; cardio?: BlueprintCardio & { least?: number } }, leftOut: LeftOut[], gone: Map<PlaceKey, LeftOutWhy>, more: Map<PlaceKey, number>): BlueprintDay {
   const spec = DAY_TYPES[type], keyOf = (x: Place): PlaceKey => String(spec.places.indexOf(x))
   const out = (slot: SlotId, why: LeftOutWhy) => leftOut.push({ day, slot, why, words: WHY_WORDS[why] })
   // A place one block had no room for is not in the day in any block: the day keeps its shape for the whole plan.
@@ -438,11 +457,25 @@ function buildDay(w: Who, week: Week, day: string, type: DayTypeId, ctx: Ctx & {
     // (The lifts a day cannot do without, and its cardio, do not always fit one hour: the cardio is then a session of its own.)
     if (!drop('time')) { if (cardio && ctx.cardio?.rounds) { cardio = undefined; continue } break }
   }
+  // (The sets a day short of its time was given, below: the same in every block, and in none where one block has no room for them.)
+  for (const d of drafts) if (more.get(d.key)) d.extra = 1
+  const overCap = () => cap != null && working() > cap
+  for (const d of [...drafts].reverse()) if (d.extra && (time().total > room || overCap())) for (const o of drafts) if (o === d || (d.place.pair && o.place.pair === d.place.pair)) { delete o.extra; more.set(o.key, 0) }
   // The third block's extra set, only where the day has the time for it.
   const lead = drafts.find(d => d.place.tier === 1)
   if (lead && w.block === 3 && !w.learner && !ctx.fighter && (w.level === 'intermediate' || w.level === 'advanced') && !w.lowRecovery && setsOf(w, lead.place) < 5) {
     lead.extra = THIRD_BLOCK_SET
     if (time().total > win.aim || (cap != null && working() > cap)) delete lead.extra
+  }
+  // A DAY SHORT OF THE TIME ASKED FOR, on the clock he sees, gets one more set on its lifts: small ones from the top, then the rest, each once and never past
+  // four, a pair together. Work from the sheet and never filler, so not for a beginner (the set cap), low recovery, or a window of 90 minutes, where the day is done before the clock is.
+  const short = () => appMinutes(rowsOf(w, drafts, ctx.late), warmupOf(w, spec, rowsOf(w, drafts, ctx.late), warm, 1).items, cardio?.minutes ?? 0) < win.min + 0.5
+  if (!w.learner && !w.lowRecovery && win.min <= 60 && !ctx.fighter) for (const tier of [3, 2] as const) for (const d of drafts) {
+    if (d.place.tier !== tier || d.extra || d === lead || more.has(d.key) || NO_MORE_SETS.has(d.slot) || setsOf(w, d.place) >= 4 || !short()) continue
+    const both = drafts.filter(o => o === d || (d.place.pair && o.place.pair === d.place.pair))
+    if (both.some(o => NO_MORE_SETS.has(o.slot))) continue
+    for (const o of both) { o.extra = 1; more.set(o.key, 1) }
+    if (time().total > room || overCap()) for (const o of both) { delete o.extra; more.set(o.key, 0) }
   }
   // Unpaired trunk work, then a carry, then balance finish the day, so nothing that needs a fresh trunk or grip comes after them.
   const mate = (d: Draft) => (d.place.pair ? drafts.find(o => o !== d && o.place.pair === d.place.pair) : undefined)
@@ -511,10 +544,10 @@ function typeOf(w: Who, day: SplitDay): DayTypeId {
  * left out of all four, so a day keeps its shape and only the names, the reps and the weights move.
  */
 export function blueprintBlocks(chosen: UserProfile, options: BlueprintOptions = {}): BlueprintWeek[] | NotCovered {
-  const gone = new Map<string, Map<PlaceKey, LeftOutWhy>>(), pools = new Map<string, Map<string, ExerciseEntry>>()
+  const gone = new Map<string, Map<PlaceKey, LeftOutWhy>>(), more = new Map<string, Map<PlaceKey, number>>(), pools = new Map<string, Map<string, ExerciseEntry>>()
   for (;;) {
-    const size = () => [...gone.values()].reduce((n, m) => n + m.size, 0), before = size(), weeks: BlueprintWeek[] = []
-    for (const block of [1, 2, 3, 4]) { const w = weekOf(chosen, block, options, gone, pools); if (!w.covered) return w; weeks.push(w) }
+    const size = () => [...gone.values()].reduce((n, m) => n + m.size, 0) + [...more.values()].reduce((n, m) => n + [...m.values()].reduce((a, v) => a + (v ? 1 : 1000), 0), 0), before = size(), weeks: BlueprintWeek[] = []
+    for (const block of [1, 2, 3, 4]) { const w = weekOf(chosen, block, options, gone, more, pools); if (!w.covered) return w; weeks.push(w) }
     if (size() === before) return weeks
   }
 }
@@ -523,7 +556,7 @@ export function blueprintWeek(chosen: UserProfile, block = 1, options: Blueprint
   const plan = blueprintBlocks(chosen, options)
   return Array.isArray(plan) ? plan[Math.min(4, Math.max(1, Math.round(block))) - 1] : plan
 }
-function weekOf(chosen: UserProfile, b: number, options: BlueprintOptions, gone: Map<string, Map<PlaceKey, LeftOutWhy>>, pools: Map<string, Map<string, ExerciseEntry>>): BlueprintWeek | NotCovered {
+function weekOf(chosen: UserProfile, b: number, options: BlueprintOptions, gone: Map<string, Map<PlaceKey, LeftOutWhy>>, more: Map<string, Map<PlaceKey, number>>, pools: Map<string, Map<string, ExerciseEntry>>): BlueprintWeek | NotCovered {
   const bans = withStandingExclusions([...(options.exclusions ?? [])])
   const picked = (chosen.training_days ?? []).filter(d => d.available).length
   if (runningGoalOf(chosen)) return notCovered('A running plan is not written in the blueprints yet.')
@@ -619,8 +652,8 @@ function weekOf(chosen: UserProfile, b: number, options: BlueprintOptions, gone:
   days.forEach((day, i) => {
     if (types[i] === 'Easy Aerobic') { own.push(day); return }
     if (types[i] === 'Goal Cardio') { goalOwn.push(day); return }
-    if (!gone.has(day)) gone.set(day, new Map())
-    built.push(buildDay(w, week, day, types[i], { ...ctx, late: lateEffort || late, fighter, cardio: insideFor(types[i], i) }, leftOut, gone.get(day)!))
+    if (!gone.has(day)) { gone.set(day, new Map()); more.set(day, new Map()) }
+    built.push(buildDay(w, week, day, types[i], { ...ctx, late: lateEffort || late, fighter, cardio: insideFor(types[i], i) }, leftOut, gone.get(day)!, more.get(day)!))
   })
 
   // THE EASY SESSIONS. A day they chose to train is a session; a day off is only ever optional, and a beginner under 60 or anybody low on
@@ -644,14 +677,16 @@ function weekOf(chosen: UserProfile, b: number, options: BlueprintOptions, gone:
     const off = WEEK.filter(d => !available.includes(d) && !sport.has(dayIndex(d)))
     cardio.push({ days: off, on: 'rest day', text: 'Rest, or an easy half hour. The classes and the hard gym day are the week\'s hard work.' })
     if (off.length && !w.lowRecovery && w.level !== 'beginner') cardio.push({ ...aSession(), days: off.slice(-1), on: 'rest day', text: `Optional. ${said('')}` })
-  } else if (want > 0 && w.level === 'beginner' && !w.older && !w.lowRecovery && w.goal === 'hypertrophy' && built.some(roomFor)) {
-    let left = minutes
+  } else if (want > 0 && w.level === 'beginner' && !w.older && !w.lowRecovery && min >= 45 && built.some(roomFor)) {
+    let left = minutes * want
     for (const d of built.filter(roomFor).sort((x, y) => x.minutes.total - y.minutes.total)) {
       if (left <= 0) break
       const walk = Math.min(CARDIO.walkAfter.most, d.minutes.max - d.minutes.total)
       d.cardio = { ...easy(walk, null), text: `An easy walk to finish, ${CARDIO.talk}` }
       d.minutes = { ...d.minutes, cardio: walk, total: d.minutes.total + walk }; delete d.timeNote; left -= walk
     }
+    const rest = built.filter(d => !d.cardio).map(d => d.day)
+    if (left >= 15 && rest.length) cardio.push({ ...aSession(), days: rest.slice(0, 1), on: 'training day', text: said(ownTime) })
   }
   else if (want > 0 && (w.lowRecovery || (w.level === 'beginner' && !w.older))) {
     const free = built.filter(d => !d.cardio).sort((x, y) => x.minutes.total - y.minutes.total).slice(0, w.lowRecovery ? 1 : want).map(d => d.day).sort((x, y) => dayIndex(x) - dayIndex(y))

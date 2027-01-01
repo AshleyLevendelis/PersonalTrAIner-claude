@@ -5,7 +5,7 @@ import type { Exercise, UserProfile, WorkoutDay } from './types'
 import type { TrainingPhase } from './periodization'
 import { getExerciseEntry } from './exercise-db'
 import { mapTier, OPTIONAL_CARDIO_FOCUS } from './exercise-plan'
-import { blueprintBlocks, type BlueprintCardio, type BlueprintDay, type BlueprintRow, type BlueprintWeek } from './blueprint-week'
+import { blueprintBlocks, RAMP_SET_SECONDS, unitsOf, type BlueprintCardio, type BlueprintDay, type BlueprintRow, type BlueprintWeek } from './blueprint-week'
 import { BLOCK_PHASES, LEAD_IN, LIGHT_WEEK, WEEK_IN_HAND } from './session-blueprints'
 import { resolveLoadFields, primerPrescription, type RampBlock, type WarmupBlock, type WarmupItem } from './warmup'
 import { getEquipmentFloorKg, loadingMode, prescribeLoad } from './load-prescription'
@@ -17,12 +17,6 @@ import { dayIndex } from './hard-days'
 import { estimateRequiredDaySeconds, getSessionMinimumSeconds } from './session-duration'
 
 const isPrimer = (r: { name: string }) => getExerciseEntry(r.name)?.mechanics_tier === 'primer'
-
-/** A hold is in seconds, a carry in metres (30 s is about 30 m), everything else in reps: the units the app logs each in. */
-function unitsOf(r: BlueprintRow): string {
-  const s = /^(\d+) s$/.exec(r.reps)
-  return !s ? r.reps : getExerciseEntry(r.name)?.prescription_type === 'distance_load' ? `${s[1]}m` : `${s[1]}s`
-}
 
 /** "2-3" left is RPE 7-8. Weeks 1 and 2 of a block sit a little under the written effort, and a ceiling (health, late pregnancy) holds. */
 export function effortLabel(r: BlueprintRow, weekInBlock: number, ceiling = 10): string {
@@ -133,7 +127,6 @@ export function blueprintPlanFor(whose: UserProfile, exclusions: string[] = [], 
 }
 
 /** A build-up set is at least the bar (or the lightest pair); under that it is the empty bar, once. (The engine gives small work and carries none.) */
-const RAMP_SET_SECONDS = 75
 function withLeadIns(day: WorkoutDay, d: BlueprintDay, profile: UserProfile): WorkoutDay {
   const lead = d.rows.find(r => r.tier === 1)?.name, short = (day.warmup?.ramp_ups.length ?? 0) > 1 && /^(20-30|30-45)$/.test(profile.session_duration_preference)
   let extra = 0
