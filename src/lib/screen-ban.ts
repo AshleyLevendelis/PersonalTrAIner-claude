@@ -178,7 +178,7 @@ export async function banOnScreen(input: {
     if (!planWasRewritten) return null
     try {
       // (What the ban wrote, put back; anything changed since stays.)
-      await onLatestPlan(profileId, mesocycle, plan => saveMesocycle(profileId, banLeft ? takeBack(plan, before, banLeft) : before, planCreatedAt ?? profile.created_at, plan))
+      await onLatestPlan(profileId, banLeft ?? mesocycle, plan => saveMesocycle(profileId, banLeft ? takeBack(plan, before, banLeft) : before, planCreatedAt ?? profile.created_at, plan))
       show(before)
       return null
     } catch (err) {

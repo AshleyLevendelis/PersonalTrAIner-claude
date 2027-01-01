@@ -433,6 +433,20 @@ void (async () => {
     })
   }
 
+  if (section(10)) {
+    say('\n10. The plan in hand is not what storage holds (walks drawn over his lifting while he waits for a GP)')
+    await quiet(async () => {
+      open(); const read = asStored(PLAN), walks = read.map((w: any) => (w.week_number > 2 ? { ...w, coach_note: 'walks' } : w))
+      live.forgetPlan('p'); live.holdPlan('p', walks, false, read)
+      const p = live.planInHand('p', []), noted = () => storedPlan().filter((w: any) => w.coach_note === 'walks').length
+      mode = () => 'refuse'; const said = await store.saveMesocycle('p', p, AT, p).then(() => 'saved', () => 'refused'), before = noted()
+      mode = () => 'ok'; await store.saveMesocycle('p', live.planInHand('p', []), AT, live.planInHand('p', []))
+      check('10a. the save that changes nothing in hand still sends what storage does not have, and a refusal leaves it owed', said === 'refused' && before === 0 && noted() === walks.length - 2 && !differ(), [said, before, noted()])
+      saves = []; await store.saveMesocycle('p', live.planInHand('p', []), AT, live.planInHand('p', []))
+      check('10b. ...once: after it has landed there is nothing to send', saves.length === 0, saves)
+    })
+  }
+
   if (section(6)) {
     say('\n6. No other road to the plan (source)')
     const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/[^\n]*/g, '$1')
@@ -453,7 +467,7 @@ void (async () => {
     const NEW = [/App\.tsx: saveMesocycle\(data\.id, mesocycleData/, /App\.tsx: saveMesocycle\(profile\.id, weeks, bornAt/, /pending-action-executor\.ts: saveMesocycleWeek\(profileId, now \? \{ \.\.\.now, days: week\.days \} : week\)/, /pending-action-executor\.ts: saveWeeks\(profileId, preImage\.filter/]
     none('6c. every edit says which plan it was worked out from', bare.filter(b => !NEW.some(r => r.test(b))))
     const app = all.find(([f]) => f === 'src/App.tsx')![1]
-    check('6d. App draws the plan in hand, and says which it is when it reads one', /return onPlanInHand\(id, setMesocycle\)/.test(app) && /holdPlan\(savedProfile\.id, restoredMesocycle\)/.test(app) && !/setMesocycle\(prev/.test(app))
+    check('6d. App draws the plan in hand, and says which it is when it reads one', /return onPlanInHand\(id, setMesocycle\)/.test(app) && /holdPlan\(savedProfile\.id, restoredMesocycle, false, weeksAsStored\)/.test(app) && !/setMesocycle\(prev/.test(app))
     // What a write of the app's works from is the person it is handed: never the profile, pool or bans its caller happened to hold.
     const own: string[] = []; let found = 0
     for (const [f, s] of all) if (f !== 'src/lib/plan-live.ts') for (const m of s.matchAll(/writeForApp\(/g)) {

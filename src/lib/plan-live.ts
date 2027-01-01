@@ -91,8 +91,12 @@ export function onPlanInHand(id: string, listener: (plan: Plan) => void): () => 
   if (h) listener(h.plan)
   return () => { all.delete(listener) }
 }
-/** A plan read or made: it is the one in hand from now on. `isNew`: it takes another's place, so whatever the app was working out for the old one goes. */
-export function holdPlan(id: string, plan: Plan, isNew = false): void {
+/** Weeks in hand that storage does not have as they are (walks drawn over a stored lifting week while he waits for a GP): the next save takes them. */
+const unstored = new Map<string, Set<number>>()
+/** A plan read or made: it is the one in hand from now on. `isNew`: it takes another's place, so whatever the app was working out for the old one goes.
+ *  `asRead`: the weeks as storage holds them, where the plan is not those. */
+export function holdPlan(id: string, plan: Plan, isNew = false, asRead: readonly MesocycleWeek[] = plan): void {
+  unstored.set(id, new Set(plan.filter(w => !same(weekOf(asRead, w.week_number), w)).map(w => w.week_number)))
   // THE FIRST PLAN OF A VISIT MAY BE OLDER THAN HIS LAST EDIT (the phone's own copy is written a moment after it): what he changed with no signal
   // goes on top, so the screen shows it and nothing is ever sent without it.
   const kept = isNew || hands.has(id) ? [] : send?.onPhone(id) ?? []
@@ -100,7 +104,7 @@ export function holdPlan(id: string, plan: Plan, isNew = false): void {
   hands.set(id, { plan, made: isNew || !hands.has(id) ? ++made : hands.get(id)!.made })
   tell(id)
 }
-export const forgetPlan = (id: string): void => { hands.delete(id); owed.delete(id) }
+export const forgetPlan = (id: string): void => { hands.delete(id); owed.delete(id); unstored.delete(id) }
 const withWeeks = (plan: Plan, weeks: readonly MesocycleWeek[]): Plan => plan.map(w => weekOf(weeks, w.week_number) ?? w)
 /** A read of the stored plan that began at `readFrom`, with what changed here since: what is waiting to be saved, or landed after it began. */
 export function withNewer(id: string, read: Plan, readFrom: number): Plan {
@@ -192,8 +196,8 @@ const refused = new WeakSet<object>()
  * app's. Throws PlanMoved when a day it changes is not as it was in `from` (nothing touched), and the store's own error when it did not save (put back).
  */
 export function savePlan(id: string, from: Plan, next: Plan, o: SaveOptions = {}): Promise<'saved' | 'kept'> {
-  const changes = changesOf(from, next), weeks = [...new Set(changes.map(c => c.week))]
-  if (changes.length === 0) return asTheyLand(id, from)
+  const changes = changesOf(from, next), weeks = [...new Set([...changes.map(c => c.week), ...(unstored.get(id) ?? [])])]
+  if (weeks.length === 0) return asTheyLand(id, from)
   const his = o.who !== 'app', wasHeld = hands.has(id), held = () => wasHeld && hands.has(id)
   const put = (): boolean => {
     const plan = planInHand(id, from)
@@ -273,6 +277,7 @@ const owe = (id: string, n: number) => owed.set(id, (owed.get(id) ?? new Set()).
 function landedOn(id: string, job: Job, weeks: readonly number[]): void {
   const gone = weeks.filter(n => !laterFor(id, job).some(j => j.o.keepOffline && j.weeks.includes(n)))
   for (const n of gone) owed.get(id)?.delete(n)
+  for (const n of weeks) unstored.get(id)?.delete(n)
   send!.drop(id, gone)
 }
 const weeksIn = (plan: Plan, weeks: readonly number[]) => plan.filter(w => weeks.includes(w.week_number))
@@ -298,7 +303,7 @@ export function replacePlan(id: string, plan: Plan, createdAt: string): Promise<
   return new Promise((done, fail) => enqueue(id, { who: 'his', weeks: plan.map(w => w.week_number), run: async () => {
     try {
       await send!.weeks(id, plan, { createdAt, dropAfter: Math.max(...plan.map(w => w.week_number)), waitMs: 5 * SAVE_WAIT_MS })
-      send!.drop(id, plan.map(w => w.week_number)); owed.delete(id)
+      send!.drop(id, plan.map(w => w.week_number)); owed.delete(id); unstored.delete(id)
       touch(id, plan.map(w => w.week_number))
       if (hands.has(id)) holdPlan(id, plan, true)
       done()

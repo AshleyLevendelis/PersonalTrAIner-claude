@@ -1738,6 +1738,8 @@ function App() {
 
     // WAITING FOR A GP: the checks further down (heavier weights, block starts) read walks too, never the lifting plan a
     // rebuild has not replaced yet.
+    // (What is stored, for the plan in hand: an old profile with no stored weeks has none.)
+    const weeksAsStored = fullMesocycle ? restoredMesocycle : []
     if (onEasyWalks(restoredProfile)) {
       const today = getLocalDateString(getAppNow(ownedId))
       // The save that made it walks never landed: owed again (saveHeldPlanAgain).
@@ -1827,7 +1829,7 @@ function App() {
     if (!freshMesoMissing) {
       setExercisePlan(cur => (stillAsKept(cur, boot?.exercisePlan) ? restoredExercises : cur))
       // THE SERVER'S PLAN IS THE ONE IN HAND, with whatever he changed on the kept copy meanwhile already in it (restoreMesocycle, plan-live.ts).
-      if (savedProfile.id && restoredMesocycle.length > 0 && shownProfileId.current === savedProfile.id) holdPlan(savedProfile.id, restoredMesocycle)
+      if (savedProfile.id && restoredMesocycle.length > 0 && shownProfileId.current === savedProfile.id) holdPlan(savedProfile.id, restoredMesocycle, false, weeksAsStored)
       setMesocycle(cur => (stillAsKept(cur, boot?.mesocycle) ? restoredMesocycle : cur))
       // The server's plan is in: only now may anything automatic write to it (the testing-week sweep below). Before
       // this the screen may be showing the copy kept on the phone, and a week saved from that copy could go over a
