@@ -31,12 +31,12 @@ void (async () => {
   type Mode = 'ok' | 'refuse' | 'lost' | 'landed-lost'
   let rows = new Map<number, any>(), delay: () => number = () => 1, mode: (t: string) => Mode = () => 'ok', inFlight = 0, most = 0, row: any = { status: 'none' }, saves: number[][] = []
   const from = (table: string) => {
-    let op = 'select', body: any = null, gt: number | null = null
+    let op = 'select', body: any = null, gt: number | null = null, st: string | null = null
     const run = async () => {
       if (table === 'mesocycle_weeks' && op === 'upsert') { inFlight++; most = Math.max(most, inFlight) }
       const how = table === 'mesocycle_weeks' && op === 'upsert' ? mode(table) : 'ok', all = [body].flat(), sent = structuredClone(all)
       await wait(delay())
-      if (table === 'plan_adaptations') { if (op === 'update') { if (row.status !== 'active') return { data: [], error: null }; row = { ...row, ...body }; return { data: [{ id: row.id }], error: null } } return { data: row.status === 'active' ? [structuredClone(row)] : [], error: null } }
+      if (table === 'plan_adaptations') { if (op === 'update') { if (st != null && row.status !== st) return { data: [], error: null }; row = { ...row, ...body }; return { data: [{ id: row.id }], error: null } } return { data: st == null || row.status === st ? [structuredClone(row)] : [], error: null } }
       if (table !== 'mesocycle_weeks') return { data: op === 'insert' ? { id: `r${Math.random()}`, ...body } : [], error: null }
       if (op === 'upsert') {
         inFlight--
@@ -49,7 +49,7 @@ void (async () => {
       if (op === 'delete') { for (const n of [...rows.keys()]) if (gt != null && n > gt) rows.delete(n); return { data: null, error: null } }
       return { data: [...rows.values()].sort((a, b) => a.week_number - b.week_number).map(r => structuredClone(r)), error: null }
     }
-    const q: any = new Proxy({}, { get: (_t, k: string) => (k === 'then' ? (ok: any, no: any) => run().then(ok, no) : k === 'abortSignal' ? undefined : (...a: any[]) => { if (['insert', 'upsert', 'update', 'delete'].includes(k)) { op = k; body = a[0] } if (k === 'gt') gt = a[1]; return q }) })
+    const q: any = new Proxy({}, { get: (_t, k: string) => (k === 'then' ? (ok: any, no: any) => run().then(ok, no) : k === 'abortSignal' ? undefined : (...a: any[]) => { if (['insert', 'upsert', 'update', 'delete'].includes(k)) { op = k; body = a[0] } if (k === 'gt') gt = a[1]; if (k === 'eq' && a[0] === 'status') st = a[1]; return q }) })
     return q
   }
   sb.setSupabaseClient({ from, auth: { getSession: async () => ({ data: { session: null } }) } })
@@ -260,6 +260,11 @@ void (async () => {
       open(); await ended(null); const back = print(storedPlan()); row = { ...row, status: 'active', ended_at: null }; saves = []
       const mineNow = live.planInHand('p', []), twice = await st.checkAndRevertExpiredAdaptations('p', { mesocycle: mineNow, isProtected: () => false, profile, exclusions: [], planCreatedAt: AT, readFailed: false, adaptations: [row] })
       check('7g. closed before it was marked ended: the next open marks it, says it once, and changes nothing', row.status === 'expired' && twice.messages.length === 1 && saves.length === 0 && print(storedPlan()) === back, [row.status, twice.messages, saves])
+
+      // Two tabs (or one start-up run twice) end it at the same moment.
+      open(); rows = new Map(asStored(eased.mesocycle).map(w => [w.week_number, { ...structuredClone(store.toRow('p', w)), created_at: AT }])); live.holdPlan('p', asStored(eased.mesocycle), true); row = { ...row, status: 'active', ended_at: null }; delay = () => 20
+      const both = await Promise.all([0, 1].map(() => st.checkAndRevertExpiredAdaptations('p', { mesocycle: live.planInHand('p', []), isProtected: () => false, profile, exclusions: [], planCreatedAt: AT, readFailed: false, adaptations: [{ ...row }] })))
+      check('7h. ended twice at the same moment: one of them says so', both.flatMap((x: any) => x.messages).length === 1 && row.status === 'expired' && !differ(), both.map((x: any) => x.messages))
 
       // "Update my plan", changed under him as it is worked out.
       const old = asStored(PLAN).map(w => ({ ...w, days: w.days.map((d: any) => ({ ...d, engine_version: 1 })) })), shorter = { ...profile, session_duration_preference: '60-90' }
