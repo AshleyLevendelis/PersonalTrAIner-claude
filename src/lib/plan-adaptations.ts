@@ -897,7 +897,7 @@ export async function rebuildAgainstProfile(
   // (planWeekStartDate), as every edit does: the from-28-weeks swaps per block, the weight hold and the lower effort are
   // each judged on the week's real date.
   // (What his log already set in this plan. The rest of what he has logged is read with the context: training-base.ts.)
-  const fromHisLog = new Set(mesocycle.flatMap(w => w.days.flatMap(d => d.exercises.filter(e => e.load_source === 'log_forecast' || e.load_from_log || e.weight_set_by_user).map(e => e.name))))
+  const fromHisLog = new Set(mesocycle.flatMap(w => w.days.flatMap(d => d.exercises.filter(e => e.load_source === 'log_forecast' || e.load_from_log || e.weight_set_by_user || e.climb_stopped).map(e => e.name))))
   const generate = (againstProfile: UserProfile): MesocycleWeek[] => {
     const against: UserProfile = { ...againstProfile, running_start_week: runningStart }
     // Both generate* calls are synchronous, so the seeded window never spans an
@@ -1024,7 +1024,8 @@ async function carryHerChoices(
   for (const day of original.days) {
     for (const e of day.exercises) {
       if (e.swapped_for) swaps.set(lower(e.swapped_for), e.name)
-      if (e.suggested_load_kg != null) {
+      // (A weight the plan climbed to on its own was never earned.)
+      if (e.suggested_load_kg != null && !e.climb_from) {
         const was = earned.get(lower(e.name))
         if (!was || e.suggested_load_kg > was.kg) earned.set(lower(e.name), { kg: e.suggested_load_kg, reps: e.reps, row: e })
       }

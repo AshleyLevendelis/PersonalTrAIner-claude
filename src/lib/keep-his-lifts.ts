@@ -14,6 +14,8 @@
 //
 // Moved here from plan-update.ts (11 Dec 2026), which was its first user, so every rebuild shares one pass.
 // ---------------------------------------------------------------------------
+import { BLUEPRINTS_IN_BUILD } from './plan-source'
+import { sheetPlan } from './blueprint-edit'
 import { noRiseOnRebuild } from './no-rise-on-rebuild'
 import { blockTakesLateSwaps, capWeekSets, latePregnancyHold, holdLatePregnancyWeeks, weekSets } from './late-pregnancy-hold'
 import type { Exercise, MesocycleWeek, StandInReason, UserProfile, WorkoutDay } from './types'
@@ -661,10 +663,17 @@ export async function bringBackStandIns(
  * handed). One call for every road, so the rule cannot differ between them.
  */
 export async function keepAfterRebuild(plan: MesocycleWeek[], fresh: MesocycleWeek[], opts: KeepOptions): Promise<MesocycleWeek[]> {
+  const onTheSheet = BLUEPRINTS_IN_BUILD && sheetPlan(fresh.slice(-1))
   const regenerated = (weekNumber: number, dayName: string) => {
     const was = plan.find(w => w.week_number === weekNumber)?.days.find(d => d.day === dayName)
     const now = fresh.find(w => w.week_number === weekNumber)?.days.find(d => d.day === dayName)
     return !!now && now !== was
+  }
+  // A PLAN FROM THE SESSION SHEET, MADE AGAIN FROM IT (blueprint-edit.ts): the same person gets the same names, so his lifts are still there; his swaps, his
+  // additions and his earned weights were put back day by day by the rebuild itself. Nothing else is moved, filled or balanced: the day is the sheet's.
+  if (BLUEPRINTS_IN_BUILD && onTheSheet) {
+    const priced = carryRampPrices(plan, fresh, { liveWeek: opts.liveWeek, regenerated, profileFor: opts.profileFor, loadCarries: opts.loadCarries })
+    return opts.mayRaise ? [...priced] : noRiseOnRebuild(plan, priced, { liveWeek: opts.liveWeek, acrossReps: true })
   }
   return (await keepHisLifts(plan, fresh, regenerated, opts)).weeks
 }

@@ -1477,13 +1477,13 @@ WEEK 7 (block 2, training week)
     warm-up: Scapular Push-Ups, 10 reps
     warm-up: lead-in sets for Barbell Bench Press, 40% x 8, 65% x 4
     warm-up: lead-in sets for Lat Pulldown, 65% x 4
-    1.  Barbell Bench Press                   4 x 6-8          75 kg                     rest 150s                RPE 8-9
-    2.  Chest-Supported Row                   4 x 9-10         32 kg per hand            rest 90s                 RPE 8-9
-    3.  Cable Flyes                           2 x 11-12        32.5 kg                   rest 60s                 RPE 9
-    4.  Lat Pulldown                          2 x 8-10         75 kg                     rest 90s                 RPE 8-9
-    5.  Machine Lateral Raise                 3 x 14-15        22.5 kg                   rest 45s                 RPE 9
-    6.  Preacher Curl (EZ bar)                2 x 11-12        25 kg                     rest 30s                 RPE 9       [superset A1]
-    7.  Skull Crushers                        2 x 11-12        27.5 kg                   rest 40s                 RPE 9       [superset A2]
+    1.  Barbell Bench Press                   4 x 7-8          90 kg                     rest 150s                RPE 8-9
+    2.  Chest-Supported Row                   4 x 9-10         34 kg per hand            rest 90s                 RPE 8-9
+    3.  Cable Flyes                           2 x 10-12        40 kg                     rest 60s                 RPE 9
+    4.  Lat Pulldown                          2 x 8-10         82.5 kg                   rest 90s                 RPE 8-9
+    5.  Machine Lateral Raise                 3 x 14-15        25 kg                     rest 45s                 RPE 9
+    6.  Preacher Curl (EZ bar)                2 x 11-12        30 kg                     rest 30s                 RPE 9       [superset A1]
+    7.  Skull Crushers                        2 x 11-12        32.5 kg                   rest 40s                 RPE 9       [superset A2]
   WEDNESDAY - Lower A (Squat-led) - 53 min
     warm-up: Assault Bike, 3 min, easy
     warm-up: Leg Swings, 10 each side
@@ -1491,11 +1491,11 @@ WEEK 7 (block 2, training week)
     warm-up: Bodyweight Good Morning, 10 reps
     warm-up: lead-in sets for Front Squat, 40% x 8, 65% x 4
     1.  Broad Jumps                           2 x 4            light                     rest 60s                 fast: stop while every rep is fast [warm-up move]
-    2.  Front Squat                           4 x 6-8          82.5 kg                   rest 150s                RPE 8-9
-    3.  Romanian Deadlifts                    3 x 9-10         40 kg per hand            rest 120s                RPE 8-9
-    4.  Walking Lunges                        3 x 9-10         20 kg per hand            rest 120s                RPE 8-9
-    5.  Seated Leg Curl                       2 x 10-12        60 kg                     rest 75s                 RPE 9
-    6.  Seated Calf Raises                    2 x 10-12        85 kg                     rest 60s                 RPE 9
+    2.  Front Squat                           4 x 7-8          92.5 kg                   rest 150s                RPE 8-9
+    3.  Romanian Deadlifts                    3 x 9-10         44 kg per hand            rest 120s                RPE 8-9
+    4.  Walking Lunges                        3 x 9-10         22 kg per hand            rest 120s                RPE 8-9
+    5.  Seated Leg Curl                       2 x 10-12        65 kg                     rest 75s                 RPE 9
+    6.  Seated Calf Raises                    2 x 10-12        95 kg                     rest 60s                 RPE 9
     7.  Hanging Leg Raises                    2 x 11-12        bodyweight                rest 60s                 RPE 9
   THURSDAY - Rest day · optional cardio - 0 min (+ 35 min optional)
     optional: Easy Elliptical | 35 min | conversational pace: you can talk in full sentences | effort RPE 4
@@ -1507,25 +1507,25 @@ WEEK 7 (block 2, training week)
     warm-up: lead-in sets for Chin-Ups, empty bar x 5
     warm-up: lead-in sets for Seated Cable Row, 65% x 4
     1.  Chin-Ups                              4 x 7-8          bodyweight +7.5 kg        rest 150s                RPE 8-9
-    2.  Incline Dumbbell Press                4 x 9-10         28 kg per hand            rest 90s                 RPE 8-9
-    3.  Seated Cable Row                      3 x 8-10         70 kg                     rest 90s                 RPE 8-9
-    4.  Dumbbell Shoulder Press               2 x 9-10         22 kg per hand            rest 90s                 RPE 8-9
+    2.  Incline Dumbbell Press                4 x 9-10         34 kg per hand            rest 90s                 RPE 8-9
+    3.  Seated Cable Row                      3 x 8-10         75 kg                     rest 90s                 RPE 8-9
+    4.  Dumbbell Shoulder Press               2 x 9-10         24 kg per hand            rest 90s                 RPE 8-9
     5.  Cable Rear Delt Fly                   3 x 14-15        7.5 kg single side        rest 30s                 RPE 9       [superset A1]
-    6.  Lateral Raises                        3 x 14-15        8 kg per hand             rest 40s                 RPE 9       [superset A2]
-    7.  Hammer Curls                          2 x 11-12        14 kg per hand            rest 60s                 RPE 9
+    6.  Lateral Raises                        3 x 14-15        10 kg per hand            rest 40s                 RPE 9       [superset A2]
+    7.  Hammer Curls                          2 x 11-12        18 kg per hand            rest 60s                 RPE 9
   SATURDAY - Lower B (Hip-led) - 49 min (+ 16 min cardio on its own)
     warm-up: Assault Bike, 3 min, easy
     warm-up: Bodyweight Good Morning, 10 reps
     warm-up: Glute Bridge, 10 reps
     warm-up: Leg Swings, 10 each side
     warm-up: lead-in sets for Deadlifts, 40% x 8, 65% x 4
-    1.  Deadlifts                             4 x 6-8          137.5 kg                  rest 150s                RPE 8-9
-    2.  Bulgarian Split Squats                3 x 9-10         20 kg per hand            rest 120s                RPE 8-9
-    3.  Lying Leg Curl                        2 x 10-12        55 kg                     rest 75s                 RPE 9
-    4.  Leg Extensions                        2 x 10-12        67.5 kg                   rest 60s                 RPE 9
-    5.  Standing Calf Raise Machine           2 x 10-12        92.5 kg                   rest 60s                 RPE 9
+    1.  Deadlifts                             4 x 6-8          150 kg                    rest 150s                RPE 8-9
+    2.  Bulgarian Split Squats                3 x 9-10         22 kg per hand            rest 120s                RPE 8-9
+    3.  Lying Leg Curl                        2 x 11-12        57.5 kg                   rest 75s                 RPE 9
+    4.  Leg Extensions                        2 x 11-12        75 kg                     rest 60s                 RPE 9
+    5.  Standing Calf Raise Machine           2 x 10-12        105 kg                    rest 60s                 RPE 9
     6.  Reverse Crunch                        2 x 11-12        bodyweight                rest 60s                 RPE 9
-    7.  Suitcase Carry                        2 x 40m          30 kg single side         rest 30s                 RPE 7
+    7.  Suitcase Carry                        2 x 40m          32 kg single side         rest 30s                 RPE 7
     cardio (on its own): Assault Bike rounds | 16 min | 10 rounds of 30s strong / 30s easy | effort RPE 7
   SUNDAY - Rest day · optional cardio - 0 min (+ 35 min optional)
     optional: Easy Elliptical | 35 min | conversational pace: you can talk in full sentences | effort RPE 4
@@ -1541,25 +1541,25 @@ WEEK 11 (block 3, training week)
     warm-up: lead-in sets for Barbell Bench Press, 40% x 8, 65% x 4
     warm-up: lead-in sets for Seated Cable Row, 65% x 4
     warm-up: lead-in sets for Close-Grip Lat Pulldown, 65% x 4
-    1.  Barbell Bench Press                   4 x 7-8          80 kg                     rest 150s                RPE 9
-    2.  Seated Cable Row                      4 x 9-10         72.5 kg                   rest 90s                 RPE 9
-    3.  Pec Deck Machine                      2 x 10-12        45 kg                     rest 60s                 RPE 9
-    4.  Close-Grip Lat Pulldown               2 x 8-10         80 kg                     rest 90s                 RPE 9
-    5.  Lateral Raises                        3 x 14-15        10 kg per hand            rest 45s                 RPE 9
-    6.  Hammer Curls                          2 x 11-12        16 kg per hand            rest 30s                 RPE 9       [superset A1]
-    7.  Rope Tricep Pushdown                  2 x 11-12        30 kg                     rest 40s                 RPE 9       [superset A2]
-  WEDNESDAY - Lower A (Squat-led) - 53 min
+    1.  Barbell Bench Press                   4 x 6-8          102.5 kg                  rest 150s                RPE 9
+    2.  Seated Cable Row                      4 x 9-10         80 kg                     rest 90s                 RPE 9
+    3.  Pec Deck Machine                      2 x 11-12        55 kg                     rest 60s                 RPE 9
+    4.  Close-Grip Lat Pulldown               2 x 9-10         87.5 kg                   rest 90s                 RPE 9
+    5.  Lateral Raises                        3 x 17-18        10 kg per hand            rest 45s                 RPE 9
+    6.  Hammer Curls                          2 x 11-12        20 kg per hand            rest 30s                 RPE 9       [superset A1]
+    7.  Rope Tricep Pushdown                  2 x 10-12        37.5 kg                   rest 40s                 RPE 9       [superset A2]
+  WEDNESDAY - Lower A (Squat-led) - 54 min
     warm-up: Assault Bike, 3 min, easy
     warm-up: Leg Swings, 10 each side
     warm-up: Air Squat, 10 reps
     warm-up: Bodyweight Good Morning, 10 reps
     warm-up: lead-in sets for Barbell Squats, 40% x 8, 65% x 4
     1.  Box Jumps                             2 x 4            light                     rest 60s                 fast: stop while every rep is fast [warm-up move]
-    2.  Barbell Squats                        4 x 6-8          110 kg                    rest 150s                RPE 9
-    3.  Romanian Deadlifts                    3 x 8-10         44 kg per hand            rest 120s                RPE 9
-    4.  Bulgarian Split Squats                3 x 9-10         22 kg per hand            rest 120s                RPE 9
-    5.  Lying Leg Curl                        2 x 10-12        57.5 kg                   rest 75s                 RPE 9
-    6.  Standing Calf Raise Machine           2 x 10-12        97.5 kg                   rest 60s                 RPE 9
+    2.  Barbell Squats                        4 x 7-8          127.5 kg                  rest 150s                RPE 9
+    3.  Romanian Deadlifts                    3 x 9-10         46 kg per hand            rest 120s                RPE 9
+    4.  Bulgarian Split Squats                3 x 9-10         24 kg per hand            rest 120s                RPE 9
+    5.  Lying Leg Curl                        2 x 11-12        62.5 kg                   rest 75s                 RPE 9
+    6.  Standing Calf Raise Machine           2 x 11-12        112.5 kg                  rest 60s                 RPE 9
     7.  Reverse Crunch                        2 x 14-15        bodyweight                rest 60s                 RPE 9
   THURSDAY - Rest day · optional cardio - 0 min (+ 40 min optional)
     optional: Easy Elliptical | 40 min | conversational pace: you can talk in full sentences | effort RPE 4
@@ -1572,29 +1572,29 @@ WEEK 11 (block 3, training week)
     warm-up: lead-in sets for Incline Machine Press, 65% x 4
     warm-up: lead-in sets for Seated Machine Row, 65% x 4
     1.  Pull-Ups                              4 x 7-8          bodyweight +10 kg         rest 150s                RPE 9
-    2.  Incline Machine Press                 4 x 8-10         70 kg                     rest 90s                 RPE 9
-    3.  Seated Machine Row                    3 x 9-10         72.5 kg                   rest 90s                 RPE 9
-    4.  Shoulder Press Machine                2 x 8-10         52.5 kg                   rest 90s                 RPE 9
-    5.  Reverse Pec Deck                      3 x 14-15        25 kg                     rest 30s                 RPE 9       [superset A1]
+    2.  Incline Machine Press                 4 x 8-10         90 kg                     rest 90s                 RPE 9
+    3.  Seated Machine Row                    3 x 9-10         80 kg                     rest 90s                 RPE 9
+    4.  Shoulder Press Machine                2 x 8-10         62.5 kg                   rest 90s                 RPE 9
+    5.  Reverse Pec Deck                      3 x 13-15        32.5 kg                   rest 30s                 RPE 9       [superset A1]
     6.  Cable Lateral Raises                  3 x 17-18        7.5 kg single side        rest 40s                 RPE 9       [superset A2]
-    7.  Incline Dumbbell Curls                2 x 11-12        12 kg per hand            rest 60s                 RPE 9
+    7.  Incline Dumbbell Curls                2 x 11-12        16 kg per hand            rest 60s                 RPE 9
   SATURDAY - Lower B (Hip-led) - 49 min (+ 16 min cardio on its own)
     warm-up: Assault Bike, 3 min, easy
     warm-up: Bodyweight Good Morning, 10 reps
     warm-up: Glute Bridge, 10 reps
     warm-up: Leg Swings, 10 each side
     warm-up: lead-in sets for Trap Bar Deadlift, 40% x 8, 65% x 4
-    1.  Trap Bar Deadlift                     4 x 6-8          140 kg                    rest 150s                RPE 9
-    2.  Walking Lunges                        3 x 9-10         22 kg per hand            rest 120s                RPE 9
-    3.  Seated Leg Curl                       2 x 10-12        62.5 kg                   rest 75s                 RPE 9
-    4.  Leg Extensions                        2 x 11-12        70 kg                     rest 60s                 RPE 9
-    5.  Seated Calf Raises                    2 x 10-12        87.5 kg                   rest 60s                 RPE 9
+    1.  Trap Bar Deadlift                     4 x 6-8          162.5 kg                  rest 150s                RPE 9
+    2.  Walking Lunges                        3 x 9-10         24 kg per hand            rest 120s                RPE 9
+    3.  Seated Leg Curl                       2 x 10-12        70 kg                     rest 75s                 RPE 9
+    4.  Leg Extensions                        2 x 10-12        82.5 kg                   rest 60s                 RPE 9
+    5.  Seated Calf Raises                    2 x 10-12        102.5 kg                  rest 60s                 RPE 9
     6.  Cable Crunch                          2 x 10-12        52.5 kg                   rest 60s                 RPE 9
-    7.  Suitcase Carry                        2 x 40m          32 kg single side         rest 30s                 RPE 7
+    7.  Suitcase Carry                        2 x 40m          34 kg single side         rest 30s                 RPE 7
     cardio (on its own): Assault Bike rounds | 16 min | 10 rounds of 30s strong / 30s easy | effort RPE 7
   SUNDAY - Rest day · optional cardio - 0 min (+ 40 min optional)
     optional: Easy Elliptical | 40 min | conversational pace: you can talk in full sentences | effort RPE 4
-  WEEK 11 TOTALS: 6 days | 228 min | 73 working sets | cardio 16 min (+ 80 optional)
+  WEEK 11 TOTALS: 6 days | 229 min | 73 working sets | cardio 16 min (+ 80 optional)
   sets by muscle: rear shoulders 3, chest 10, shoulders 8, back 13, triceps 2, biceps 4, quads 12, hamstrings 11, glutes 0, inner thigh 0, calves 4, core 6, forearms 0
 
 WEEK 15 (block 4, training week)
@@ -1606,13 +1606,13 @@ WEEK 15 (block 4, training week)
     warm-up: lead-in sets for Barbell Bench Press, 40% x 8, 65% x 4
     warm-up: lead-in sets for Seated Cable Row, 65% x 4
     warm-up: lead-in sets for Close-Grip Lat Pulldown, 65% x 4
-    1.  Barbell Bench Press                   4 x 6-8          82.5 kg                   rest 150s                RPE 8-9
-    2.  Seated Cable Row                      4 x 8-10         75 kg                     rest 90s                 RPE 8-9
-    3.  Cable Flyes                           2 x 11-12        35 kg                     rest 60s                 RPE 9
-    4.  Close-Grip Lat Pulldown               2 x 8-10         82.5 kg                   rest 90s                 RPE 8-9
+    1.  Barbell Bench Press                   4 x 7-8          105 kg                    rest 150s                RPE 8-9
+    2.  Seated Cable Row                      4 x 8-10         82.5 kg                   rest 90s                 RPE 8-9
+    3.  Cable Flyes                           2 x 10-12        47.5 kg                   rest 60s                 RPE 9
+    4.  Close-Grip Lat Pulldown               2 x 8-10         90 kg                     rest 90s                 RPE 8-9
     5.  Cable Lateral Raises                  3 x 19-20        7.5 kg single side        rest 45s                 RPE 9
-    6.  Incline Dumbbell Curls                2 x 11-12        14 kg per hand            rest 30s                 RPE 9       [superset A1]
-    7.  Overhead Tricep Extension             2 x 11-12        20 kg                     rest 40s                 RPE 9       [superset A2]
+    6.  Incline Dumbbell Curls                2 x 14-15        16 kg per hand            rest 30s                 RPE 9       [superset A1]
+    7.  Overhead Tricep Extension             2 x 11-12        24 kg                     rest 40s                 RPE 9       [superset A2]
   WEDNESDAY - Lower A (Squat-led) - 53 min
     warm-up: Assault Bike, 3 min, easy
     warm-up: Leg Swings, 10 each side
@@ -1620,11 +1620,11 @@ WEEK 15 (block 4, training week)
     warm-up: Bodyweight Good Morning, 10 reps
     warm-up: lead-in sets for Front Squat, 40% x 8, 65% x 4
     1.  Broad Jumps                           2 x 4            light                     rest 60s                 fast: stop while every rep is fast [warm-up move]
-    2.  Front Squat                           4 x 6-8          90 kg                     rest 150s                RPE 8-9
-    3.  Romanian Deadlifts                    3 x 9-10         44 kg per hand            rest 120s                RPE 8-9
-    4.  Bulgarian Split Squats                3 x 9-10         24 kg per hand            rest 120s                RPE 8-9
-    5.  Seated Leg Curl                       2 x 10-12        65 kg                     rest 75s                 RPE 9
-    6.  Seated Calf Raises                    2 x 10-12        92.5 kg                   rest 60s                 RPE 9
+    2.  Front Squat                           4 x 6-8          105 kg                    rest 150s                RPE 8-9
+    3.  Romanian Deadlifts                    3 x 9-10         48 kg per hand            rest 120s                RPE 8-9
+    4.  Bulgarian Split Squats                3 x 11-12        24 kg per hand            rest 120s                RPE 8-9
+    5.  Seated Leg Curl                       2 x 10-12        72.5 kg                   rest 75s                 RPE 9
+    6.  Seated Calf Raises                    2 x 10-12        107.5 kg                  rest 60s                 RPE 9
     7.  Cable Crunch                          2 x 10-12        55 kg                     rest 60s                 RPE 9
   THURSDAY - Rest day · optional cardio - 0 min (+ 40 min optional)
     optional: Easy Elliptical | 40 min | conversational pace: you can talk in full sentences | effort RPE 4
@@ -1637,25 +1637,25 @@ WEEK 15 (block 4, training week)
     warm-up: lead-in sets for Incline Machine Press, 65% x 4
     warm-up: lead-in sets for Seated Machine Row, 65% x 4
     1.  Chin-Ups                              4 x 7-8          bodyweight +12.5 kg       rest 150s                RPE 8-9
-    2.  Incline Machine Press                 4 x 8-10         72.5 kg                   rest 90s                 RPE 8-9
-    3.  Seated Machine Row                    3 x 8-10         75 kg                     rest 90s                 RPE 8-9
-    4.  Shoulder Press Machine                2 x 9-10         52.5 kg                   rest 90s                 RPE 8-9
-    5.  Face Pulls                            3 x 14-15        25 kg                     rest 30s                 RPE 9       [superset A1]
-    6.  Machine Lateral Raise                 3 x 14-15        25 kg                     rest 40s                 RPE 9       [superset A2]
-    7.  Cable Curls                           2 x 11-12        30 kg                     rest 60s                 RPE 9
+    2.  Incline Machine Press                 4 x 9-10         92.5 kg                   rest 90s                 RPE 8-9
+    3.  Seated Machine Row                    3 x 8-10         82.5 kg                   rest 90s                 RPE 8-9
+    4.  Shoulder Press Machine                2 x 9-10         62.5 kg                   rest 90s                 RPE 8-9
+    5.  Face Pulls                            3 x 13-15        32.5 kg                   rest 30s                 RPE 9       [superset A1]
+    6.  Machine Lateral Raise                 3 x 14-15        30 kg                     rest 40s                 RPE 9       [superset A2]
+    7.  Cable Curls                           2 x 10-12        40 kg                     rest 60s                 RPE 9
   SATURDAY - Lower B (Hip-led) - 50 min (+ 16 min cardio on its own)
     warm-up: Assault Bike, 3 min, easy
     warm-up: Bodyweight Good Morning, 10 reps
     warm-up: Glute Bridge, 10 reps
     warm-up: Leg Swings, 10 each side
     warm-up: lead-in sets for Deadlifts, 40% x 8, 65% x 4
-    1.  Deadlifts                             4 x 6-8          152.5 kg                  rest 150s                RPE 8-9
-    2.  Walking Lunges                        3 x 9-10         24 kg per hand            rest 120s                RPE 8-9
-    3.  Lying Leg Curl                        2 x 10-12        60 kg                     rest 75s                 RPE 9
-    4.  Leg Extensions                        2 x 10-12        75 kg                     rest 60s                 RPE 9
-    5.  Standing Calf Raise Machine           2 x 10-12        102.5 kg                  rest 60s                 RPE 9
+    1.  Deadlifts                             4 x 6-8          165 kg                    rest 150s                RPE 8-9
+    2.  Walking Lunges                        3 x 11-12        24 kg per hand            rest 120s                RPE 8-9
+    3.  Lying Leg Curl                        2 x 11-12        65 kg                     rest 75s                 RPE 9
+    4.  Leg Extensions                        2 x 10-12        85 kg                     rest 60s                 RPE 9
+    5.  Standing Calf Raise Machine           2 x 11-12        117.5 kg                  rest 60s                 RPE 9
     6.  Hanging Leg Raises                    2 x 17-20        bodyweight                rest 60s                 RPE 9
-    7.  Suitcase Carry                        2 x 40m          34 kg single side         rest 30s                 RPE 7
+    7.  Suitcase Carry                        2 x 40m          36 kg single side         rest 30s                 RPE 7
     cardio (on its own): Assault Bike rounds | 16 min | 10 rounds of 30s strong / 30s easy | effort RPE 7
   SUNDAY - Rest day · optional cardio - 0 min (+ 40 min optional)
     optional: Easy Elliptical | 40 min | conversational pace: you can talk in full sentences | effort RPE 4
@@ -2556,13 +2556,13 @@ WEEK 7 (block 2, training week)
     warm-up: Band Dislocates, 10 reps
     warm-up: Scapular Push-Ups, 10 reps
     warm-up: lead-in sets for Barbell Bench Press, 40% x 8, 65% x 4
-    1.  Barbell Bench Press                   4 x 6-8          70 kg                     rest 180s                RPE 8-9
-    2.  Incline Machine Press                 3 x 9-10         60 kg                     rest 120s                RPE 8-9
-    3.  Dumbbell Shoulder Press               3 x 9-10         20 kg per hand            rest 120s                RPE 8-9
-    4.  Pec Deck Machine                      4 x 10-12        40 kg                     rest 60s                 RPE 9
+    1.  Barbell Bench Press                   4 x 7-8          85 kg                     rest 180s                RPE 8-9
+    2.  Incline Machine Press                 3 x 9-10         72.5 kg                   rest 120s                RPE 8-9
+    3.  Dumbbell Shoulder Press               3 x 9-10         22 kg per hand            rest 120s                RPE 8-9
+    4.  Pec Deck Machine                      4 x 11-12        47.5 kg                   rest 60s                 RPE 9
     5.  Cable Lateral Raises                  3 x 14-15        7.5 kg single side        rest 60s                 RPE 9
-    6.  Overhead Tricep Extension             3 x 11-12        18 kg                     rest 60s                 RPE 9
-    7.  Skull Crushers                        2 x 11-12        25 kg                     rest 60s                 RPE 9
+    6.  Overhead Tricep Extension             3 x 11-12        20 kg                     rest 60s                 RPE 9
+    7.  Skull Crushers                        2 x 11-12        30 kg                     rest 60s                 RPE 9
   TUESDAY - Pull (Back, Rear Delts, Biceps) - 64 min
     warm-up: Rowing Machine, 3 min, easy
     warm-up: Band Dislocates, 10 reps
@@ -2570,12 +2570,12 @@ WEEK 7 (block 2, training week)
     warm-up: Band Pull-Aparts, 15 reps
     warm-up: lead-in sets for T-Bar Rows, 40% x 8, 65% x 4
     warm-up: lead-in sets for Lat Pulldown, 65% x 4
-    1.  T-Bar Rows                            4 x 6-8          65 kg                     rest 180s                RPE 8-9
-    2.  Lat Pulldown                          4 x 8-10         70 kg                     rest 120s                RPE 8-9
-    3.  Single-Arm Cable Row                  3 x 11-12        30 kg single side         rest 60s                 RPE 9
-    4.  Face Pulls                            4 x 14-15        22.5 kg                   rest 60s                 RPE 9
-    5.  Cable Curls                           3 x 11-12        25 kg                     rest 60s                 RPE 9
-    6.  Preacher Curl (EZ bar)                2 x 11-12        25 kg                     rest 60s                 RPE 9
+    1.  T-Bar Rows                            4 x 7-8          70 kg                     rest 180s                RPE 8-9
+    2.  Lat Pulldown                          4 x 9-10         75 kg                     rest 120s                RPE 8-9
+    3.  Single-Arm Cable Row                  3 x 10-12        32.5 kg single side       rest 60s                 RPE 9
+    4.  Face Pulls                            4 x 14-15        25 kg                     rest 60s                 RPE 9
+    5.  Cable Curls                           3 x 11-12        30 kg                     rest 60s                 RPE 9
+    6.  Preacher Curl (EZ bar)                2 x 11-12        27.5 kg                   rest 60s                 RPE 9
     7.  Hanging Leg Raises                    3 x 11-12        bodyweight                rest 60s                 RPE 9
   WEDNESDAY - Lower A (Squat-led) - 63 min
     warm-up: Assault Bike, 3 min, easy
@@ -2583,12 +2583,12 @@ WEEK 7 (block 2, training week)
     warm-up: Air Squat, 10 reps
     warm-up: Bodyweight Good Morning, 10 reps
     warm-up: lead-in sets for Front Squat, 40% x 8, 65% x 4
-    1.  Front Squat                           4 x 6-8          77.5 kg                   rest 180s                RPE 8-9
-    2.  Romanian Deadlifts                    3 x 8-10         38 kg per hand            rest 150s                RPE 8-9
-    3.  Hack Squat                            4 x 8-10         95 kg                     rest 120s                RPE 8-9
-    4.  Lying Leg Curl                        4 x 11-12        50 kg                     rest 75s                 RPE 9
-    5.  Leg Extensions                        3 x 10-12        62.5 kg                   rest 60s                 RPE 9
-    6.  Seated Calf Raises                    3 x 10-12        77.5 kg                   rest 60s                 RPE 9
+    1.  Front Squat                           4 x 6-8          87.5 kg                   rest 180s                RPE 8-9
+    2.  Romanian Deadlifts                    3 x 9-10         40 kg per hand            rest 150s                RPE 8-9
+    3.  Hack Squat                            4 x 8-10         107.5 kg                  rest 120s                RPE 8-9
+    4.  Lying Leg Curl                        4 x 11-12        55 kg                     rest 75s                 RPE 9
+    5.  Leg Extensions                        3 x 11-12        70 kg                     rest 60s                 RPE 9
+    6.  Seated Calf Raises                    3 x 11-12        87.5 kg                   rest 60s                 RPE 9
   FRIDAY - Upper B (Back and Upper Chest) - 61 min
     warm-up: Rowing Machine, 3 min, easy
     warm-up: Band Dislocates, 10 reps
@@ -2596,24 +2596,24 @@ WEEK 7 (block 2, training week)
     warm-up: Band Pull-Aparts, 15 reps
     warm-up: lead-in sets for Chin-Ups, empty bar x 5
     1.  Chin-Ups                              4 x 7-8          bodyweight +7.5 kg        rest 180s                RPE 8-9
-    2.  Incline Dumbbell Press                4 x 9-10         26 kg per hand            rest 120s                RPE 8-9
-    3.  Chest-Supported Row                   3 x 9-10         30 kg per hand            rest 120s                RPE 8-9
+    2.  Incline Dumbbell Press                4 x 9-10         30 kg per hand            rest 120s                RPE 8-9
+    3.  Chest-Supported Row                   3 x 9-10         32 kg per hand            rest 120s                RPE 8-9
     4.  Cable Rear Delt Fly                   3 x 14-15        7.5 kg single side        rest 60s                 RPE 9
-    5.  Machine Lateral Raise                 3 x 14-15        20 kg                     rest 60s                 RPE 9
-    6.  Rope Tricep Pushdown                  2 x 11-12        25 kg                     rest 60s                 RPE 9
-    7.  Hammer Curls                          2 x 11-12        14 kg per hand            rest 60s                 RPE 9
+    5.  Machine Lateral Raise                 3 x 14-15        25 kg                     rest 60s                 RPE 9
+    6.  Rope Tricep Pushdown                  2 x 11-12        30 kg                     rest 60s                 RPE 9
+    7.  Hammer Curls                          2 x 11-12        16 kg per hand            rest 60s                 RPE 9
   SATURDAY - Lower B (Hip-led) - 63 min
     warm-up: Assault Bike, 3 min, easy
     warm-up: Bodyweight Good Morning, 10 reps
     warm-up: Glute Bridge, 10 reps
     warm-up: Leg Swings, 10 each side
     warm-up: lead-in sets for Deadlifts, 40% x 8, 65% x 4
-    1.  Deadlifts                             4 x 6-8          127.5 kg                  rest 180s                RPE 8-9
-    2.  Hip Thrust                            3 x 8-10         120 kg                    rest 120s                RPE 8-9
-    3.  Bulgarian Split Squats                3 x 9-10         18 kg per hand            rest 120s                RPE 8-9
-    4.  Seated Leg Curl                       3 x 11-12        55 kg                     rest 75s                 RPE 9
-    5.  Leg Extensions                        3 x 10-12        62.5 kg                   rest 60s                 RPE 9
-    6.  Standing Calf Raise Machine           3 x 10-12        87.5 kg                   rest 60s                 RPE 9
+    1.  Deadlifts                             4 x 6-8          140 kg                    rest 180s                RPE 8-9
+    2.  Hip Thrust                            3 x 9-10         130 kg                    rest 120s                RPE 8-9
+    3.  Bulgarian Split Squats                3 x 9-10         20 kg per hand            rest 120s                RPE 8-9
+    4.  Seated Leg Curl                       3 x 11-12        60 kg                     rest 75s                 RPE 9
+    5.  Leg Extensions                        3 x 11-12        70 kg                     rest 60s                 RPE 9
+    6.  Standing Calf Raise Machine           3 x 10-12        97.5 kg                   rest 60s                 RPE 9
     7.  Reverse Crunch                        3 x 11-12        bodyweight                rest 60s                 RPE 9
   WEEK 7 TOTALS: 5 days | 314 min | 109 working sets | cardio 0 min (+ 0 optional)
   sets by muscle: rear shoulders 7, chest 15, shoulders 9, back 18, triceps 7, biceps 7, quads 17, hamstrings 14, glutes 3, inner thigh 0, calves 6, core 6, forearms 0
@@ -2625,13 +2625,13 @@ WEEK 11 (block 3, training week)
     warm-up: Band Dislocates, 10 reps
     warm-up: Scapular Push-Ups, 10 reps
     warm-up: lead-in sets for Barbell Bench Press, 40% x 6, 60% x 4, 80% x 2
-    1.  Barbell Bench Press                   5 x 5-7          77.5 kg                   rest 180s                RPE 9
-    2.  Incline Dumbbell Press                3 x 8-10         28 kg per hand            rest 120s                RPE 9
-    3.  Shoulder Press Machine                3 x 9-10         47.5 kg                   rest 120s                RPE 9
-    4.  Cable Flyes                           4 x 11-12        32.5 kg                   rest 60s                 RPE 9
-    5.  Machine Lateral Raise                 3 x 14-15        22.5 kg                   rest 60s                 RPE 9
-    6.  Skull Crushers                        3 x 11-12        27.5 kg                   rest 60s                 RPE 9
-    7.  Rope Tricep Pushdown                  2 x 11-12        27.5 kg                   rest 60s                 RPE 9
+    1.  Barbell Bench Press                   5 x 5-7          100 kg                    rest 180s                RPE 9
+    2.  Incline Dumbbell Press                3 x 8-10         36 kg per hand            rest 120s                RPE 9
+    3.  Shoulder Press Machine                3 x 9-10         57.5 kg                   rest 120s                RPE 9
+    4.  Cable Flyes                           4 x 11-12        40 kg                     rest 60s                 RPE 9
+    5.  Machine Lateral Raise                 3 x 14-15        27.5 kg                   rest 60s                 RPE 9
+    6.  Skull Crushers                        3 x 11-12        32.5 kg                   rest 60s                 RPE 9
+    7.  Rope Tricep Pushdown                  2 x 11-12        32.5 kg                   rest 60s                 RPE 9
   TUESDAY - Pull (Back, Rear Delts, Biceps) - 65 min
     warm-up: Rowing Machine, 3 min, easy
     warm-up: Band Dislocates, 10 reps
@@ -2639,12 +2639,12 @@ WEEK 11 (block 3, training week)
     warm-up: Band Pull-Aparts, 15 reps
     warm-up: lead-in sets for T-Bar Rows, 40% x 8, 65% x 4
     warm-up: lead-in sets for Close-Grip Lat Pulldown, 65% x 4
-    1.  T-Bar Rows                            4 x 7-8          67.5 kg                   rest 180s                RPE 9
-    2.  Close-Grip Lat Pulldown               4 x 8-10         75 kg                     rest 120s                RPE 9
-    3.  Straight-Arm Pulldown                 3 x 11-12        25 kg                     rest 60s                 RPE 9
+    1.  T-Bar Rows                            4 x 7-8          75 kg                     rest 180s                RPE 9
+    2.  Close-Grip Lat Pulldown               4 x 8-10         82.5 kg                   rest 120s                RPE 9
+    3.  Straight-Arm Pulldown                 3 x 11-12        27.5 kg                   rest 60s                 RPE 9
     4.  Cable Rear Delt Fly                   4 x 17-18        7.5 kg single side        rest 60s                 RPE 9
-    5.  Preacher Curl (EZ bar)                3 x 11-12        27.5 kg                   rest 60s                 RPE 9
-    6.  Hammer Curls                          2 x 11-12        16 kg per hand            rest 60s                 RPE 9
+    5.  Preacher Curl (EZ bar)                3 x 11-12        30 kg                     rest 60s                 RPE 9
+    6.  Hammer Curls                          2 x 11-12        18 kg per hand            rest 60s                 RPE 9
     7.  Reverse Crunch                        3 x 14-15        bodyweight                rest 60s                 RPE 9
   WEDNESDAY - Lower A (Squat-led) - 63 min
     warm-up: Assault Bike, 3 min, easy
@@ -2652,12 +2652,12 @@ WEEK 11 (block 3, training week)
     warm-up: Air Squat, 10 reps
     warm-up: Bodyweight Good Morning, 10 reps
     warm-up: lead-in sets for Barbell Squats, 40% x 8, 65% x 4
-    1.  Barbell Squats                        4 x 6-8          102.5 kg                  rest 180s                RPE 9
-    2.  Romanian Deadlifts                    3 x 8-10         40 kg per hand            rest 150s                RPE 9
-    3.  Leg Press                             4 x 8-10         182.5 kg                  rest 120s                RPE 9
-    4.  Seated Leg Curl                       4 x 11-12        57.5 kg                   rest 75s                 RPE 9
-    5.  Leg Extensions                        3 x 11-12        65 kg                     rest 60s                 RPE 9
-    6.  Standing Calf Raise Machine           3 x 10-12        90 kg                     rest 60s                 RPE 9
+    1.  Barbell Squats                        4 x 6-8          120 kg                    rest 180s                RPE 9
+    2.  Romanian Deadlifts                    3 x 8-10         44 kg per hand            rest 150s                RPE 9
+    3.  Leg Press                             4 x 8-10         212.5 kg                  rest 120s                RPE 9
+    4.  Seated Leg Curl                       4 x 10-12        65 kg                     rest 75s                 RPE 9
+    5.  Leg Extensions                        3 x 11-12        75 kg                     rest 60s                 RPE 9
+    6.  Standing Calf Raise Machine           3 x 10-12        105 kg                    rest 60s                 RPE 9
   FRIDAY - Upper B (Back and Upper Chest) - 64 min
     warm-up: Rowing Machine, 3 min, easy
     warm-up: Band Dislocates, 10 reps
@@ -2667,11 +2667,11 @@ WEEK 11 (block 3, training week)
     warm-up: lead-in sets for Incline Machine Press, 65% x 4
     warm-up: lead-in sets for Seated Cable Row, 65% x 4
     1.  Pull-Ups                              4 x 7-8          bodyweight +10 kg         rest 180s                RPE 9
-    2.  Incline Machine Press                 4 x 8-10         65 kg                     rest 120s                RPE 9
-    3.  Seated Cable Row                      3 x 9-10         67.5 kg                   rest 120s                RPE 9
-    4.  Reverse Pec Deck                      3 x 14-15        25 kg                     rest 60s                 RPE 9
-    5.  Lateral Raises                        3 x 17-18        8 kg per hand             rest 60s                 RPE 9
-    6.  Overhead Tricep Extension             2 x 11-12        20 kg                     rest 60s                 RPE 9
+    2.  Incline Machine Press                 4 x 8-10         82.5 kg                   rest 120s                RPE 9
+    3.  Seated Cable Row                      3 x 9-10         75 kg                     rest 120s                RPE 9
+    4.  Reverse Pec Deck                      3 x 14-15        30 kg                     rest 60s                 RPE 9
+    5.  Lateral Raises                        3 x 14-15        10 kg per hand            rest 60s                 RPE 9
+    6.  Overhead Tricep Extension             2 x 11-12        22 kg                     rest 60s                 RPE 9
     7.  Incline Dumbbell Curls                2 x 11-12        12 kg per hand            rest 60s                 RPE 9
   SATURDAY - Lower B (Hip-led) - 63 min
     warm-up: Assault Bike, 3 min, easy
@@ -2679,12 +2679,12 @@ WEEK 11 (block 3, training week)
     warm-up: Glute Bridge, 10 reps
     warm-up: Leg Swings, 10 each side
     warm-up: lead-in sets for Trap Bar Deadlift, 40% x 8, 65% x 4
-    1.  Trap Bar Deadlift                     4 x 6-8          135 kg                    rest 180s                RPE 9
-    2.  Hip Thrust                            3 x 8-10         127.5 kg                  rest 120s                RPE 9
-    3.  Walking Lunges                        3 x 9-10         20 kg per hand            rest 120s                RPE 9
-    4.  Lying Leg Curl                        3 x 11-12        52.5 kg                   rest 75s                 RPE 9
-    5.  Leg Extensions                        3 x 11-12        65 kg                     rest 60s                 RPE 9
-    6.  Seated Calf Raises                    3 x 10-12        82.5 kg                   rest 60s                 RPE 9
+    1.  Trap Bar Deadlift                     4 x 6-8          152.5 kg                  rest 180s                RPE 9
+    2.  Hip Thrust                            3 x 8-10         142.5 kg                  rest 120s                RPE 9
+    3.  Walking Lunges                        3 x 9-10         22 kg per hand            rest 120s                RPE 9
+    4.  Lying Leg Curl                        3 x 11-12        57.5 kg                   rest 75s                 RPE 9
+    5.  Leg Extensions                        3 x 11-12        75 kg                     rest 60s                 RPE 9
+    6.  Seated Calf Raises                    3 x 11-12        95 kg                     rest 60s                 RPE 9
     7.  Cable Crunch                          3 x 11-12        47.5 kg                   rest 60s                 RPE 9
   WEEK 11 TOTALS: 5 days | 322 min | 110 working sets | cardio 0 min (+ 0 optional)
   sets by muscle: rear shoulders 7, chest 16, shoulders 9, back 18, triceps 7, biceps 7, quads 17, hamstrings 14, glutes 3, inner thigh 0, calves 6, core 6, forearms 0
@@ -2696,26 +2696,26 @@ WEEK 15 (block 4, training week)
     warm-up: Band Dislocates, 10 reps
     warm-up: Scapular Push-Ups, 10 reps
     warm-up: lead-in sets for Barbell Bench Press, 40% x 8, 65% x 4
-    1.  Barbell Bench Press                   4 x 7-8          77.5 kg                   rest 180s                RPE 8-9
-    2.  Incline Dumbbell Press                3 x 9-10         28 kg per hand            rest 120s                RPE 8-9
-    3.  Shoulder Press Machine                3 x 8-10         50 kg                     rest 120s                RPE 8-9
-    4.  Pec Deck Machine                      4 x 11-12        42.5 kg                   rest 60s                 RPE 9
-    5.  Lateral Raises                        3 x 19-20        8 kg per hand             rest 60s                 RPE 9
-    6.  Rope Tricep Pushdown                  3 x 11-12        30 kg                     rest 60s                 RPE 9
-    7.  Overhead Tricep Extension             2 x 14-15        20 kg                     rest 60s                 RPE 9
-  TUESDAY - Pull (Back, Rear Delts, Biceps) - 64 min
+    1.  Barbell Bench Press                   4 x 7-8          100 kg                    rest 180s                RPE 8-9
+    2.  Incline Dumbbell Press                3 x 9-10         36 kg per hand            rest 120s                RPE 8-9
+    3.  Shoulder Press Machine                3 x 9-10         60 kg                     rest 120s                RPE 8-9
+    4.  Pec Deck Machine                      4 x 11-12        55 kg                     rest 60s                 RPE 9
+    5.  Lateral Raises                        3 x 17-18        10 kg per hand            rest 60s                 RPE 9
+    6.  Rope Tricep Pushdown                  3 x 11-12        35 kg                     rest 60s                 RPE 9
+    7.  Overhead Tricep Extension             2 x 14-15        22 kg                     rest 60s                 RPE 9
+  TUESDAY - Pull (Back, Rear Delts, Biceps) - 65 min
     warm-up: Rowing Machine, 3 min, easy
     warm-up: Band Dislocates, 10 reps
     warm-up: Wall Slides, 10 reps
     warm-up: Band Pull-Aparts, 15 reps
     warm-up: lead-in sets for T-Bar Rows, 40% x 8, 65% x 4
     warm-up: lead-in sets for Close-Grip Lat Pulldown, 65% x 4
-    1.  T-Bar Rows                            4 x 6-8          70 kg                     rest 180s                RPE 8-9
-    2.  Close-Grip Lat Pulldown               4 x 8-10         77.5 kg                   rest 120s                RPE 8-9
-    3.  Single-Arm Cable Row                  3 x 11-12        32.5 kg single side       rest 60s                 RPE 9
-    4.  Reverse Pec Deck                      4 x 14-15        27.5 kg                   rest 60s                 RPE 9
-    5.  Hammer Curls                          3 x 14-15        16 kg per hand            rest 60s                 RPE 9
-    6.  Incline Dumbbell Curls                2 x 11-12        14 kg per hand            rest 60s                 RPE 9
+    1.  T-Bar Rows                            4 x 7-8          77.5 kg                   rest 180s                RPE 8-9
+    2.  Close-Grip Lat Pulldown               4 x 9-10         82.5 kg                   rest 120s                RPE 8-9
+    3.  Single-Arm Cable Row                  3 x 10-12        35 kg single side         rest 60s                 RPE 9
+    4.  Reverse Pec Deck                      4 x 13-15        32.5 kg                   rest 60s                 RPE 9
+    5.  Hammer Curls                          3 x 14-15        18 kg per hand            rest 60s                 RPE 9
+    6.  Incline Dumbbell Curls                2 x 14-15        14 kg per hand            rest 60s                 RPE 9
     7.  Cable Crunch                          3 x 11-12        50 kg                     rest 60s                 RPE 9
   WEDNESDAY - Lower A (Squat-led) - 63 min
     warm-up: Assault Bike, 3 min, easy
@@ -2723,12 +2723,12 @@ WEEK 15 (block 4, training week)
     warm-up: Air Squat, 10 reps
     warm-up: Bodyweight Good Morning, 10 reps
     warm-up: lead-in sets for Front Squat, 40% x 8, 65% x 4
-    1.  Front Squat                           4 x 6-8          85 kg                     rest 180s                RPE 8-9
-    2.  Romanian Deadlifts                    3 x 8-10         42 kg per hand            rest 150s                RPE 8-9
-    3.  Leg Press                             4 x 8-10         187.5 kg                  rest 120s                RPE 8-9
-    4.  Lying Leg Curl                        4 x 11-12        55 kg                     rest 75s                 RPE 9
-    5.  Leg Extensions                        3 x 11-12        67.5 kg                   rest 60s                 RPE 9
-    6.  Seated Calf Raises                    3 x 10-12        85 kg                     rest 60s                 RPE 9
+    1.  Front Squat                           4 x 6-8          97.5 kg                   rest 180s                RPE 8-9
+    2.  Romanian Deadlifts                    3 x 9-10         44 kg per hand            rest 150s                RPE 8-9
+    3.  Leg Press                             4 x 8-10         217.5 kg                  rest 120s                RPE 8-9
+    4.  Lying Leg Curl                        4 x 11-12        60 kg                     rest 75s                 RPE 9
+    5.  Leg Extensions                        3 x 11-12        77.5 kg                   rest 60s                 RPE 9
+    6.  Seated Calf Raises                    3 x 10-12        100 kg                    rest 60s                 RPE 9
   FRIDAY - Upper B (Back and Upper Chest) - 64 min
     warm-up: Rowing Machine, 3 min, easy
     warm-up: Band Dislocates, 10 reps
@@ -2738,26 +2738,26 @@ WEEK 15 (block 4, training week)
     warm-up: lead-in sets for Incline Machine Press, 65% x 4
     warm-up: lead-in sets for Seated Cable Row, 65% x 4
     1.  Chin-Ups                              4 x 7-8          bodyweight +12.5 kg       rest 180s                RPE 8-9
-    2.  Incline Machine Press                 4 x 8-10         67.5 kg                   rest 120s                RPE 8-9
-    3.  Seated Cable Row                      3 x 8-10         70 kg                     rest 120s                RPE 8-9
-    4.  Face Pulls                            3 x 14-15        25 kg                     rest 60s                 RPE 9
+    2.  Incline Machine Press                 4 x 9-10         85 kg                     rest 120s                RPE 8-9
+    3.  Seated Cable Row                      3 x 9-10         77.5 kg                   rest 120s                RPE 8-9
+    4.  Face Pulls                            3 x 14-15        30 kg                     rest 60s                 RPE 9
     5.  Cable Lateral Raises                  3 x 17-18        7.5 kg single side        rest 60s                 RPE 9
-    6.  Skull Crushers                        2 x 11-12        30 kg                     rest 60s                 RPE 9
-    7.  Cable Curls                           2 x 11-12        27.5 kg                   rest 60s                 RPE 9
+    6.  Skull Crushers                        2 x 11-12        35 kg                     rest 60s                 RPE 9
+    7.  Cable Curls                           2 x 11-12        35 kg                     rest 60s                 RPE 9
   SATURDAY - Lower B (Hip-led) - 64 min
     warm-up: Assault Bike, 3 min, easy
     warm-up: Bodyweight Good Morning, 10 reps
     warm-up: Glute Bridge, 10 reps
     warm-up: Leg Swings, 10 each side
     warm-up: lead-in sets for Deadlifts, 40% x 8, 65% x 4
-    1.  Deadlifts                             4 x 6-8          140 kg                    rest 180s                RPE 8-9
-    2.  Hip Thrust                            3 x 8-10         132.5 kg                  rest 120s                RPE 8-9
-    3.  Walking Lunges                        3 x 9-10         22 kg per hand            rest 120s                RPE 8-9
-    4.  Seated Leg Curl                       3 x 11-12        60 kg                     rest 75s                 RPE 9
-    5.  Leg Extensions                        3 x 11-12        67.5 kg                   rest 60s                 RPE 9
-    6.  Standing Calf Raise Machine           3 x 10-12        95 kg                     rest 60s                 RPE 9
+    1.  Deadlifts                             4 x 6-8          155 kg                    rest 180s                RPE 8-9
+    2.  Hip Thrust                            3 x 8-10         145 kg                    rest 120s                RPE 8-9
+    3.  Walking Lunges                        3 x 11-12        22 kg per hand            rest 120s                RPE 8-9
+    4.  Seated Leg Curl                       3 x 10-12        67.5 kg                   rest 75s                 RPE 9
+    5.  Leg Extensions                        3 x 11-12        77.5 kg                   rest 60s                 RPE 9
+    6.  Standing Calf Raise Machine           3 x 10-12        110 kg                    rest 60s                 RPE 9
     7.  Hanging Leg Raises                    3 x 17-20        bodyweight                rest 60s                 RPE 9
-  WEEK 15 TOTALS: 5 days | 319 min | 109 working sets | cardio 0 min (+ 0 optional)
+  WEEK 15 TOTALS: 5 days | 320 min | 109 working sets | cardio 0 min (+ 0 optional)
   sets by muscle: rear shoulders 7, chest 15, shoulders 9, back 18, triceps 7, biceps 7, quads 17, hamstrings 14, glutes 3, inner thigh 0, calves 6, core 6, forearms 0
 
 ====================================================================================================

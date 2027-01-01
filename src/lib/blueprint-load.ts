@@ -11,16 +11,23 @@ import { getFlaggedJoints } from './exercise-plan'
 import type { ExerciseEntry } from './exercise-db'
 import type { BlueprintRow } from './blueprint-week'
 import { effortLabel, raiseReps } from './blueprint-plan'
-import { categorize, effectiveLoadingCeilingKg, loadingMode, prescribeLoad, printedWeeklyStepKg, roundDownToPlate, smallestStepKg, smallLoadStepShare, testingWeekFactor, unverifiedRampStepKg } from './load-prescription'
+import { knownLevelOf } from './training-level'
+import { categorize, effectiveLoadingCeilingKg, loadingMode, prescribeLoad, printedWeeklyStepKg, roundDownToPlate, smallestStepKg, smallLoadStepShare, startsHeldBack, testingWeekFactor, unverifiedRampStepKg } from './load-prescription'
 import { climbsSlowly } from './guessed-climb'
-import { CLIMB, DELTS, NEXT_STEP, PRICES, REP_LADDER, WEEKLY_MOST } from './session-blueprints'
+import { CLIMB, ADVANCED_GAP, DELTS, NEXT_STEP, PRICES, REP_LADDER, WEEKLY_MOST } from './session-blueprints'
 
 interface Standing { block: number; kg: number; /** The block's range. */ reps: string; small: boolean; /** Blocks it has stood at this weight and range. */ still: number }
-export interface SheetLoad { kg: number; reps: string; small: boolean }
+export interface SheetLoad { kg: number; reps: string; small: boolean; /** The weight and reps without the advanced climb, where that is what raised them. */ from?: { kg: number; reps: string } }
+
+/** Who the advanced climb is for: the level known, under 60, and nothing that holds the plan back for this lift (a health tick, a pregnancy, a sore joint, anything not read). */
+export const climbsToOwnPrice = (e: ExerciseEntry, profile: UserProfile, holds: boolean): boolean =>
+  knownLevelOf(profile) === 'advanced' && Number(profile.age) < 60 && !holds && !startsHeldBack(e, profile)
+/** How much of the gap is closed in a block (0 = the first): a half, three quarters, seven eighths. */
+export const gapClosed = (block: number): number => 1 - ADVANCED_GAP ** block
 
 const top = (x: string) => Number(x.split('-').pop())
 
-export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => boolean) {
+export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => boolean, logged: (name: string) => boolean = () => false) {
   const was = new Map<string, Standing>(), made = new Map<string, SheetLoad>()
   // (From 75, or with a health tick, every lift goes up one real step a block: guessed-climb.ts's rule, kept here so its pass finds nothing to take off.)
   const first = testingWeekFactor(profile), slow = climbsSlowly(profile)
@@ -28,7 +35,38 @@ export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => bo
   const topFor = (e: ExerciseEntry) => (!holds(e) ? CLIMB.top : Math.min(1, first * ((e.loads_joints ?? []).some(j => flagged.has(j)) ? CLIMB.joint : CLIMB.held)))
   const shareAt = (week: number, last: number) => first + (last - first) * (week / 11) ** (last === CLIMB.top ? CLIMB.curve : 1)
   const key = (e: ExerciseEntry, row: BlueprintRow) => `${e.name}|${row.tier}`
-  return {
+  /**
+   * HALF THE GAP AT EACH NEW BLOCK. The gap is from what block 1 came to (its last week's share) to his own row's price, both read at this block's reps and effort, so a
+   * lift that arrives late stands where it would have. Rounded down, never under the ordinary forecast (null then), never over his own price.
+   */
+  const towardOwn = (entry: ExerciseEntry, row: BlueprintRow, block: number, w: number, reps: string, ceiling: number): number | null => {
+    const at = (share: number, ownLevel: boolean) => prescribeLoad(entry, profile, { targetRpeLabel: effortLabel(row, w, ceiling), repRangeLabel: reps, quietTableCeiling: true, share, ownLevel }).starting_weight_kg
+    const own = at(1, true), was = at(shareAt(2, CLIMB.top), false)
+    if (own == null || was == null || own <= was) return null
+    return Math.min(own, roundDownToPlate(was + (own - was) * gapClosed(block), loadingMode(entry)), effectiveLoadingCeilingKg(entry, categorize(entry), profile), PRICES[entry.name]?.most ?? Infinity)
+  }
+  const stood = new Map<string, { block: number; kg: number; range: string }>()
+  const climbed = (entry: ExerciseEntry, row: BlueprintRow, block: number, w: number, written: string, ceiling: number, plain: SheetLoad | null): SheetLoad | null => {
+    if (!plain || block === 0 || logged(entry.name) || !climbsToOwnPrice(entry, profile, holds(entry))) return plain
+    const end = towardOwn(entry, row, block, 3, written, ceiling)
+    if (end == null) return plain
+    const carry = entry.prescription_type === 'distance_load', small = carry || smallestStepKg(entry) / end > smallLoadStepShare(entry)
+    const given = small ? end : towardOwn(entry, row, block, w, written, ceiling)!
+    const id = key(entry, row), before = stood.get(id)
+    if (given <= plain.kg && !(before && before.kg >= plain.kg)) return plain
+    const same = w > 1 && !small && towardOwn(entry, row, block, w - 1, written, ceiling) === given
+    // (Never under its own last block, and a small lift that stands where it did climbs its reps, as the ordinary forecast does, while his own price allows it.)
+    let range = written
+    if (before?.block === block) range = before.range
+    else if (small && !carry && before && given <= before.kg) {
+      const next = REP_LADDER.find(x => top(x) > top(before.range) && (top(x) <= 15 || DELTS.has(row.slot)))
+      range = next && (prescribeLoad(entry, profile, { targetRpeLabel: effortLabel(row, 3, ceiling), repRangeLabel: next, quietTableCeiling: true, share: 1, ownLevel: true }).starting_weight_kg ?? 0) >= before.kg ? next : before.range
+    }
+    const kg = before && before.block !== block ? Math.max(given, small ? before.kg : 0) : small && before ? before.kg : given
+    stood.set(id, { block, kg, range })
+    return { kg, small, reps: carry ? plain.reps : raiseReps(range, small ? w - 1 : same ? 1 : 0), from: { kg: plain.kg, reps: plain.reps } }
+  }
+  const sheet = {
     /** What the testing week printed (the engine's own price); the block's own weight is chosen in week 2, one step on at most. */
     note(entry: ExerciseEntry, row: BlueprintRow, kg: number | null | undefined, reps: string): void {
       if (kg != null) was.set(key(entry, row), { block: -1, kg, reps, small: smallestStepKg(entry) / kg > smallLoadStepShare(entry), still: 0 })
@@ -73,4 +111,5 @@ export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => bo
       return out
     },
   }
+  return { note: sheet.note, at: (...[entry, row, block, w, written, ceiling]: Parameters<typeof sheet.at>) => climbed(entry, row, block, w, written, ceiling, sheet.at(entry, row, block, w, written, ceiling)) }
 }

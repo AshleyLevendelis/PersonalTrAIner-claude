@@ -7,7 +7,7 @@ import type {
 import { BLUEPRINTS_IN_BUILD, planSource } from './plan-source'
 import { blueprintPlanFor, effortLabel, lightSets, raiseReps, type BlueprintPlan } from './blueprint-plan'
 import { sheetLoads } from './blueprint-load'
-import { onSheet, sheetLead, shorterOnSheet } from './blueprint-edit'
+import { onSheet, sheetLead, sheetPlan, shorterOnSheet } from './blueprint-edit'
 import { unloadedWords } from './blueprint-week'
 import { truthfulCoachNote, mainLiftWeekChange, LOAD_UP_FIRST, LOAD_UP_AGAIN } from './week-progress-truth'
 import { mainLiftForBlock, variationNote, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
@@ -9608,7 +9608,8 @@ export function settleRebuiltVolume(
   weeks: MesocycleWeek[], profile: UserProfile, exclusions: string[],
   opts: { fromWeek: number; /** The weeks as generation settled them, before his lifts went back on: a week that still trains every muscle the same is left alone. */ fresh?: readonly MesocycleWeek[]; planCreatedAt?: string; mayWrite: (weekNumber: number, dayName: string) => boolean; profileFor?: (weekNumber: number) => UserProfile },
 ): MesocycleWeek[] {
-  if (isStartingOut(profile)) return weeks
+  // (A week from the session sheet has its volume from the sheet.)
+  if (isStartingOut(profile) || (BLUEPRINTS_IN_BUILD && sheetPlan(weeks.slice(-1)))) return weeks
   const writes = (w: MesocycleWeek, d: WorkoutDay) => !d.lightened_today && opts.mayWrite(w.week_number, d.day)
   const out = [...weeks]
   for (const block of new Set(weeks.filter(w => w.week_number >= opts.fromWeek).map(w => w.block_number))) {
@@ -10662,7 +10663,7 @@ function buildMesocycle(
   const healthConditionHolds = hasHealthCondition(profile) || !healthConditionsKnown(profile)
   // (And a lift priced from a weight he gave us: holdsAtStated.)
   const printedCeilingHolds = (entry: ExerciseEntry): boolean => printedCeilingHoldsFor(rampLifter, entry, healthConditionHolds) || holdsAtStated(entry, knownWorkingWeights)
-  const sheetWeights = BLUEPRINTS_IN_BUILD && sheet ? sheetLoads(profile, printedCeilingHolds) : null
+  const sheetWeights = BLUEPRINTS_IN_BUILD && sheet ? sheetLoads(profile, printedCeilingHolds, name => hasLogged(profile, name) || !!logged?.(name)) : null
   /**
    * THE NEW BLOCK'S FIRST LOADING WEEK FROM THE LAST BLOCK (17 Dec 2026; steps 1, 5 and 7 of the plan). The lift's best max
    * so far (bestMaxByLift), plus a block's expected gain at his level (BLOCK_GAIN_BY_LEVEL) for each block since it was
@@ -12261,6 +12262,7 @@ function buildMesocycle(
             // Diagnostics for the frozen-week measurement — set fresh every
             // week (never carried through the ...ex spread from last week).
             load_hold: load ? naturalHold : ex.load_hold,
+            ...(BLUEPRINTS_IN_BUILD && sheetLoad?.from ? { climb_from: sheetLoad.from } : {}),
             rep_bump: repBump,
             distance_bump: distanceBump,
             // THE FALLBACK USED TO BE A BARE `ex.suggested_assistance_kg`, and

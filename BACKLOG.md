@@ -2,6 +2,14 @@
 
 Newest first. One line each.
 
+- [ ] **OWNER, 1 JAN 2027: "Hold until the exercise has been ticked off" (over climbing by date). NOT STARTED.** For every plan: today's weight never rises because a date passed, only once that lift has been done. One reader for the card, the build-up, the coach, the watch and Home; the printed forecast stays.
+- [ ] **SESSION BLUEPRINTS, THE ADVANCED CLIMB (1 JAN 2027), on `claude/blueprints`. Blueprint plans only, off by default.** The owner: **"Close half the gap each block"**, over keeping it cautious. An advanced lifter with nothing logged closes a half, three quarters, seven eighths of the gap to his own price at blocks 2, 3, 4; block 1 is untouched.
+  - Not for 60 and over, a health tick, a pregnancy, a sore joint's lifts, anything not read, or a lift given at setup. His log ends it for that lift (`climb_from`, `reforecast.ts`). `blueprints.md` (k).
+- [ ] **SESSION BLUEPRINTS, STEP 4: CHANGING A PLAN (1 JAN 2027), on `claude/blueprints`. NOT merged; off by default.**
+  - Swap, never again, take off, put in, move, shorter / lighter / different today, an ache, and every rebuild (days, length, goal, kit, style, injury, due date) keep a day from the sheet on the sheet (`blueprint-edit.ts`). `test:blueprint-edits` runs them over 19 people.
+  - Old plans: 15 kinds of change on 12 people print identically before and after.
+  - NOT proven by a rule of its own: the card after a break, the block-start offer, the readiness card, and a session of another kind (all run, none checked against the sheet).
+
 - [ ] **SESSION BLUEPRINTS, STEP 3b: THE FAULTS OF THE 8.0 MARK (1 JAN 2027), on `claude/blueprints`. NOT merged; still off by default.**
   - Marked 8.0 blind against 4.6 for today's engine; target 9. Every fault of the new letter was read and fixed in the sheet or refused with its reason: `blueprints.md` (j), CSCS.
   - **Weights**: raises and flyes at a third to a half of the press; an incline bar at four fifths of the flat; beginners' and novices' machine weights up (`ON_A_PIN`; a 64 kg beginner's leg press in week 3 42.5 to 62.5 kg, a 65-year-old woman's 32.5 to 40); the weight goes up before the reps; no lift more than a tenth a week; pull-up belts climb.

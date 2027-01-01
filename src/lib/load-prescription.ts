@@ -151,6 +151,8 @@ export interface KnownWorkingWeights {
 }
 
 export interface LoadPrescriptionOptions {
+  /** With `share`: the table read at his own level, not the one the testing week reads (an advanced lifter's own price). */
+  ownLevel?: boolean
   /** A blueprint plan's week: how much of the estimate it is at (blueprint-load.ts). The table is read at the level the testing week reads. */
   share?: number
   /**
@@ -2329,7 +2331,7 @@ function smallFirstWeightKg(entry: ExerciseEntry, profile: UserProfile): number 
   return SMALL_FIRST_WEIGHT_KG[loadingMode(entry)] ?? 0
 }
 /** Someone whose first weight keeps the whole discount: a health tick, pregnancy, a joint of his this lift loads, an injury in his own words, or anything about him not read. */
-function startsHeldBack(entry: ExerciseEntry, profile: UserProfile): boolean {
+export function startsHeldBack(entry: ExerciseEntry, profile: UserProfile): boolean {
   if (!healthConditionsKnown(profile) || hasHealthCondition(profile) || isPregnant(profile) || !injuriesKnown(profile) || knownLevelOf(profile) == null) return true
   if (!(Number(profile.age) > 0) || !(Number(profile.weight_kg) > 0) || !profile.gender) return true
   const codes = profile.injuries ?? [], joints = new Set<string>(codes.flatMap(c => INJURED_JOINTS[c] ?? []))
@@ -2693,7 +2695,7 @@ export function prescribeLoad(
       estimate = knownAnchor! * (targetPercent / baselinePercent) * knownWeightScale(category, knownFamily!)
     } else {
       // The testing week reads an unproven Advanced as Intermediate (pricedLevel, D1).
-      const tableProfile = options.isCalibrationWeek || options.share != null ? { ...profile, training_experience: pricedLevel(profile.training_experience) } : profile
+      const tableProfile = options.isCalibrationWeek || (options.share != null && !options.ownLevel) ? { ...profile, training_experience: pricedLevel(profile.training_experience) } : profile
       const tableMax = resolveCompoundOneRepMaxKg(category, tableProfile)
       tablesMax = tableMax
       // A LEG MACHINE NEVER OPENS OVER WHAT THE SQUAT HE TOLD US STANDS FOR (26 Dec 2026): the table prices it, and a stated squat
@@ -2716,7 +2718,7 @@ export function prescribeLoad(
     // A lighter variant takes its share of the price, here and nowhere else (see variantPriceFraction).
     estimate *= variantPriceFraction(entry)
     if (!fromKnownWeight) {
-      const pull = stackPullFactor(entry, profile, tablesMax), price = sheetPriceFactor(entry, profile)
+      const pull = stackPullFactor(entry, profile, tablesMax), price = sheetPriceFactor(entry, profile) * (BLUEPRINTS_IN_BUILD && options.ownLevel ? PRICES[entry.name]?.advanced ?? 1 : 1)
       // (A pulldown already read up to two fifths of body weight is not raised twice.)
       estimate *= heldSquatFactor(entry, profile) * heldHingeFactor(entry, profile) * (pull > 1 ? Math.max(pull, price) : price)
     }

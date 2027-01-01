@@ -27,6 +27,8 @@
 // Pure (history handed in): the app's sweep reads the log, saves and says one line with an Undo (App, ReforecastLine).
 // ---------------------------------------------------------------------------
 
+import { BLUEPRINTS_IN_BUILD } from './plan-source'
+import { rebuildLoadForExercise } from './late-pregnancy-hold'
 import type { MesocycleWeek, UserProfile, ExerciseSetLog, Exercise } from './types'
 import type { ExerciseHistorySession } from './exercise-history'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
@@ -245,6 +247,24 @@ export async function planReforecast(params: {
         if (back) from_(name, base.session)
         return back
       })
+    }
+    // HIS LOG WINS (the owner's climb to an advanced lifter's own price is only for a lift with nothing logged): the day he logs it, the weeks ahead go back to
+    // the ordinary forecast, and everything below then raises or holds them from what he lifted.
+    if (BLUEPRINTS_IN_BUILD && all.some(s => s.sets.length > 0)) {
+      const base = new Map<string, number>()
+      for (const w of ahead) for (const d of w.days) for (const was of d.exercises) {
+        if (was.name !== name || was.weight_set_by_user || was.suggested_load_kg == null) continue
+        const last = base.get(d.day), kg = was.climb_from?.kg ?? (w.is_deload && last ? last * DELOAD_LOAD_FRACTION : null)
+        if (was.climb_from) base.set(d.day, was.climb_from.kg)
+        if (kg == null) { base.delete(d.day); continue }
+        const moved = rewriteOn(w.week_number, name, (_n, day) => day === d.day, e => {
+          const { climb_from: from, ...row } = e
+          const back: Exercise = { ...row, ...(from ? { reps: from.reps, climb_stopped: true as const } : {}) }
+          if (kg < e.suggested_load_kg! && e.load_source !== 'log_forecast') rebuildLoadForExercise(back, entry, kg)
+          return back
+        })
+        if (moved) from_(name, all[0].sessionId)
+      }
     }
     const read = loadingSessions(all, mesocycle, planCreatedAt, through)
     if (read.length === 0 || awayFromIt(all.filter(x => x.date <= through), today)) continue

@@ -3,7 +3,7 @@
 // else on the plan moved, and every hard stop holds. Each rule is then broken on purpose and must fail.
 process.env.PLAN_SOURCE = 'blueprint'
 import { readFileSync } from 'fs'
-import { generateExercisePlan, generateMesocycle, getFlaggedJoints, resetRandomSource, sessionSetCap, setRandomSource } from '../src/lib/exercise-plan'
+import { generateExercisePlan, generateMesocycle, getFlaggedJoints, resetRandomSource, sessionSetCap, setRandomSource, settleRebuiltVolume } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { getExerciseEntry, isContraindicatedFor } from '../src/lib/exercise-db'
 import { settleWeek } from '../src/lib/settle-week'
@@ -22,6 +22,8 @@ import { planLighterToday } from '../src/lib/lighter-today'
 import { substituteForInjury } from '../src/lib/plan-adaptations'
 import { planDaysInWindow } from '../src/lib/plan-guard'
 import { DAY_TYPES, type DayTypeId } from '../src/lib/session-blueprints'
+import { planReforecast } from '../src/lib/reforecast'
+import type { ExerciseHistorySession } from '../src/lib/exercise-history'
 import { pregnancyExclusion } from '../src/lib/pregnancy-rules'
 import type { SlotId } from '../src/lib/session-blueprints'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from '../src/lib/types'
@@ -207,7 +209,28 @@ for (const x of plans) for (const area of ['knees', 'lower_back', 'shoulders', '
 }
 rules('an ache', aches)
 
-console.log('\n8. Every rule can fail')
+console.log('\n8. His log wins over the climb to an advanced lifter\'s own price')
+{
+  const x = { ...make('Callum', { ...people.find(([id]) => id === 'Callum')![1], id: 'callum' }), id: 'Callum' }
+  const rowsOf = (weeks: MesocycleWeek[], name: string, from = 5) => weeks.filter(w => w.week_number >= from && !w.is_deload).flatMap(w => w.days.flatMap(d => d.exercises)).filter(e => e.name === name)
+  const date = '2026-09-21', bench = rowsOf(x.weeks, 'Barbell Bench Press', 3)[0]
+  const sets = Array.from({ length: bench.sets }, (_, i) => ({ setNumber: i + 1, weightKg: bench.suggested_load_kg!, repsCompleted: 8, rpe: null, isBodyweight: false, addedLoadKg: null, dropIndex: 0 }))
+  const session = { sessionId: 's1', date, sets, topSetWeightKg: bench.suggested_load_kg!, topSetE1RM: 80, topSetReps: 8, topSetAddedLoadKg: null } as unknown as ExerciseHistorySession
+  const r = await planReforecast({ mesocycle: x.weeks, profile: x.p, planCreatedAt: START, liveWeek: 3, today: date, throughDate: date, historyFor: name => (name === 'Barbell Bench Press' ? [session] : []) })
+  const was = rowsOf(x.weeks, 'Barbell Bench Press'), now = rowsOf(r.next, 'Barbell Bench Press')
+  check('the plan had the bench climbing', was.some(e => e.climb_from) && was.every(e => e.suggested_load_kg! > bench.suggested_load_kg!))
+  check('once he has logged it, no week ahead holds the climb: each is the ordinary forecast or what his sets support', now.length === was.length && now.every((e, i) => !e.climb_from && e.suggested_load_kg! < was[i].suggested_load_kg! && e.suggested_load_kg! <= bench.suggested_load_kg! * 1.25))
+  check('a lift he has not logged still climbs', same(rowsOf(r.next, 'Barbell Squats'), rowsOf(x.weeks, 'Barbell Squats')) && rowsOf(r.next, 'Barbell Squats').some(e => e.climb_from))
+  const again = await rebuild({ ...x, weeks: r.next }, {})
+  check('a rebuild after that does not bring the climb back', rowsOf(again.now, 'Barbell Bench Press', 6).every(e => !e.climb_from))
+  // (The plan's own mark is enough, with no raise from the log and no log read.)
+  const marked = structuredClone(x.weeks)
+  for (const e of rowsOf(marked, 'Barbell Bench Press')) { delete e.climb_from; e.climb_stopped = true }
+  check('nor does a rebuild that could not read his log', rowsOf((await rebuild({ ...x, weeks: marked }, {})).now, 'Barbell Bench Press', 6).every(e => !e.climb_from))
+  check('the pass that evens out a rebuilt week\'s sets leaves the sheet\'s weeks alone', plans.every(q => settleRebuiltVolume(q.weeks, q.p, [], { fromWeek: 1, mayWrite: () => true }) === q.weeks))
+}
+
+console.log('\n9. Every rule can fail')
 const spoil = (pick: (x: After) => boolean, f: (d: WorkoutDay, x: After, w: MesocycleWeek) => void) => { const x = structuredClone({ ...swaps.find(pick)!, touched: undefined }) as unknown as After; x.now = structuredClone(x.now); x.touched = swaps.find(pick)!.touched; const { w, d } = changed(x).find(c => !c.w.is_deload)!; f(d, x, w); return x }
 const any = () => true, newRow = (d: WorkoutDay, x: After, w: MesocycleWeek) => d.exercises.find(e => !x.was[w.week_number - 1].days.find(o => o.day === d.day)!.exercises.some(o => o.name === e.name))!
 const SPOIL: Record<string, () => After> = {

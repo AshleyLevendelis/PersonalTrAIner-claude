@@ -764,7 +764,7 @@ export async function buildReplacementSlot(
   // A PLACE ON A DAY FROM THE SESSION SHEET: the sheet's reps and weight for the new lift (blueprint-edit.ts). Only where nothing of his is carried in.
   if (BLUEPRINTS_IN_BUILD && slot.slot && !previousLoadingWeek?.his) {
     const row = await sheetRow(slot, entry, profile, week, late || (!!profile.plan_week?.late), reps => recomputeLoad(entry, profile, slot.intensity || '', slot.sets, reps, false, week.isCalibrationWeek === true, planCalibrates, undefined, late ? hold : null, phaseOfLabel(week.phase_label) ?? undefined))
-    if (row) return applyReplacement(slot, entry, row.load, profile, { sets: slot.sets, reps: row.reps, rest: row.rest, tempo: null })
+    if (row) return { ...applyReplacement(slot, entry, row.load, profile, { sets: slot.sets, reps: row.reps, rest: row.rest, tempo: null }), ...(row.climb_from ? { climb_from: row.climb_from } : {}) }
   }
   const priceAt = (reps: string, previous = previousLoadingWeek) => recomputeLoad(entry, profile, slot.intensity || '', programming.sets, reps, isMainLiftReset, week.isCalibrationWeek === true, planCalibrates, week.is_deload ? undefined : previous, late ? hold : null, phaseOfLabel(week.phase_label) ?? undefined)
   let fresh = await priceAt(programming.reps)

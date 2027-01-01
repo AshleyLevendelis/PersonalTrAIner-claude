@@ -25,3 +25,5 @@ slot (`slot`). `code-plans.txt` is weeks 3, 4, 7, 11 and 15 of the twelve people
 was the marking's own people file, which gave them "60-75", a length the app does not have, so they were planned at 45-60; on 60-90 they were already at 61 to 72. `code-plans.txt` is regenerated and waits for a new blind mark. Not touched: how fast an advanced lifter climbs from intermediate weights (the owner's).
 
 **Step 3b (1 Jan 2027), still off.** `code-plans.txt` of step 3 marked 8.0 blind against 4.6. What the markers said, fixed or refused with the reason: `blueprints.md` (j). `code-plans.txt` is regenerated and waits for a new blind mark.
+
+**Step 4, changing a plan, and the advanced climb (1 Jan 2027), still off.** `src/lib/blueprint-edit.ts` and `test:blueprint-edits`; `blueprints.md` (k) and (l). NOT started: the owner's second ruling of the day, "Hold until the exercise has been ticked off" (the card's weight never rises because a date passed), which is for all plans.

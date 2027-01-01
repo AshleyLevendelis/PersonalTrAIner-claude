@@ -469,6 +469,10 @@ export interface Exercise {
    * GUESSES in line with each other; they never pull a lifted weight down to match another lift's guess.
    */
   load_from_log?: boolean
+  /** An advanced lifter's forecast toward his own price (blueprint-load.ts): the plan's ordinary weight and reps, put back the day he logs the lift. */
+  climb_from?: { kg: number; reps: string }
+  /** He has logged it since, so the forecast never climbs on its own again. */
+  climb_stopped?: true
   /**
    * HE SET THIS WEEK'S WEIGHT HIMSELF ("Change weight", advise then allow, item 12, 28 Nov 2026). Today's card shows it
    * rather than the log's progression for this session, and the week's settle passes (one weight per prescription, the

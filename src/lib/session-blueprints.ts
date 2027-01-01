@@ -248,13 +248,13 @@ export const EASIER_START: Readonly<Record<string, string>> = { '3': '3', '2-3':
  * WHAT EACH LIFT IS WORTH AGAINST THE SAME PERSON'S BIG FIVE, as a multiple of the engine's own first price (load-prescription.ts
  * sheetPriceFactor). The engine prices a hip thrust as a Romanian deadlift (half a deadlift, so under the squat), every curl off one
  * figure, and a woman's small lifts off a bench press that is the weakest of her lifts; so lifts of one person disagreed. `m` and `f`
- * are for men and women, `start` a beginner's on top, `back` the most for a sore lower back (a
+ * are for men and women, `start` a beginner's on top, `advanced` one on his own row (the table's bench outruns its row there, and nobody presses heavier dumbbells than they row), `back` the most for a sore lower back (a
  * hip thrust then stands at his squat, as the leg machines already do), `most` the kilos it is still
  * that lift at (past it the reps climb). Basis (CSCS): the published strength tables (kilos lifted once, same body
  * weight and level), read at a working set. Only the proportion is here: the testing week's discount, the kit's and his own limits, and every
  * hold still come after it, and nothing goes up for somebody with a health tick, a pregnancy, or a joint the lift works on his list.
  */
-export const PRICES: Readonly<Record<string, { m: number; f: number; start?: number; novice?: number; back?: number; most?: number }>> = {
+export const PRICES: Readonly<Record<string, { m: number; f: number; start?: number; novice?: number; advanced?: number; back?: number; most?: number }>> = {
   // About 1.3 of the squat. (A dumbbell on the hips is held there by the hands: a little under the bar.) A new lifter's squat is short of skill, not of hips.
   'Hip Thrust': { m: 1.8, f: 1.8, back: 1.4 }, 'Smith Machine Hip Thrust': { m: 1.8, f: 1.8, start: 1.2, back: 1.4 }, 'Machine Hip Thrust': { m: 1.8, f: 1.8, start: 1.3, back: 1.4, most: 100 }, 'Dumbbell Hip Thrust': { m: 1.35, f: 1.4, start: 1.2, back: 1.1, most: 30 },
   // A bar for this is four fifths of the deadlift, a pair of dumbbells four fifths of that.
@@ -264,7 +264,7 @@ export const PRICES: Readonly<Record<string, { m: number; f: number; start?: num
   'Leg Extensions': { m: 1.3, f: 1.5 }, 'Seated Leg Curl': { m: 1.15, f: 1.5 }, 'Lying Leg Curl': { m: 1.05, f: 1.35 }, 'Hip Abduction Machine': { m: 1, f: 1.5 },
   'Standing Calf Raise Machine': { m: 1.1, f: 1.3 }, 'Seated Calf Raises': { m: 1, f: 1.15 }, 'Leg Press Calf Raise': { m: 1.1, f: 1.5 },
   // The engine's table has the bench a tenth under the published one and the pulls on it, so a person rowed more than they pressed. Then incline a tenth under flat, and overhead a little under that.
-  'Barbell Bench Press': { m: 1.1, f: 1.1 }, 'Dumbbell Bench Press': { m: 1.1, f: 1.1 }, 'Dumbbell Floor Press': { m: 1.05, f: 1.05 }, 'Chest Press Machine': { m: 1.15, f: 1.2 },
+  'Barbell Bench Press': { m: 1.1, f: 1.1 }, 'Dumbbell Bench Press': { m: 1.1, f: 1.1, advanced: 0.88 }, 'Dumbbell Floor Press': { m: 1.05, f: 1.05, advanced: 0.88 }, 'Chest Press Machine': { m: 1.15, f: 1.2 },
   'Incline Dumbbell Press': { m: 1, f: 1 }, 'Incline Machine Press': { m: 1, f: 1.05 }, 'Incline Barbell Bench Press': { m: 1.1, f: 1.1 }, 'Dumbbell Shoulder Press': { m: 1.2, f: 1.25 }, 'Shoulder Press Machine': { m: 1.15, f: 1.3 },
   'Half-Kneeling Single-Arm Dumbbell Press': { m: 1.1, f: 1.1 }, 'Overhead Press': { m: 1.05, f: 1.1 }, 'Arnold Press': { m: 1.05, f: 1.1 },
   // A pull on a pin is about the bench for a man and well over it for a woman; a pair of dumbbells rowed is near the bench bar.
@@ -291,6 +291,8 @@ export const ON_A_PIN = { beginner: { m: 1.2, f: 1.5 }, novice: { m: 1.05, f: 1.
  * lift that works a joint on the list; never past the estimate either way.
  */
 export const CLIMB = { top: 1.1, held: 1.2, joint: 1.1, curve: 0.6 } as const
+/** The owner, 1 Jan 2027, "Close half the gap each block": an advanced lifter with nothing logged closes this much of what is left to his own price at each new block. */
+export const ADVANCED_GAP = 0.5
 /** Double progression: the ranges a small lift climbs through while its next real weight is too far. The last two are for raises and flyes only. */
 export const REP_LADDER = ['10-12', '12-15', '15-18', '18-20'] as const
 /** No lift goes up by more than a tenth in a week, where its real step allows less. */

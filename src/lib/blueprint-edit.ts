@@ -14,6 +14,7 @@ import { healthSetCeiling, LATE_PREGNANCY_SET_RPE_CEILING } from './health-condi
 import { isLoadedCompoundEntry } from './load-prescription'
 import { rebuildWarmup } from './warmup'
 import { phaseOfLabel } from './periodization'
+import { hasLogged } from './training-base'
 
 /** A day the sheet wrote, that still holds one of its places. */
 export const onSheet = (d: Pick<WorkoutDay, 'day_type' | 'exercises'> | null | undefined): boolean => BLUEPRINTS_IN_BUILD && !!d?.day_type && d.exercises.some(e => e.slot)
@@ -51,7 +52,7 @@ export function sheetPick(e: Exercise, day: Pick<WorkoutDay, 'day_type' | 'exerc
 export async function sheetRow(
   slot: Exercise, entry: ExerciseEntry, profile: UserProfile, week: Pick<MesocycleWeek, 'phase_label' | 'week_in_block' | 'is_deload' | 'isCalibrationWeek'> & { block_number?: number }, late: boolean,
   price: (reps: string) => Promise<LoadPrescription & { fromLog?: true }>,
-): Promise<{ reps: string; rest: string; load: LoadPrescription } | null> {
+): Promise<{ reps: string; rest: string; load: LoadPrescription; climb_from?: Exercise['climb_from'] } | null> {
   if (!BLUEPRINTS_IN_BUILD) return null
   const place = placeOf(slot)
   if (!place || entry.mechanics_tier === 'primer' || entry.prescription_type === 'intervals' || entry.prescription_type === 'steady_state') return null
@@ -66,7 +67,7 @@ export async function sheetRow(
   const ceiling = Math.min(late ? LATE_PREGNANCY_SET_RPE_CEILING : 10, healthSetCeiling(profile, isLoadedCompoundEntry(entry)) ?? 10)
   // THE WEIGHT THE PLAN WOULD HAVE REACHED HAD THE LIFT BEEN IN IT FROM THE START, walked from the testing week by the plan's own steps, so it agrees with
   // the same lift on another day and never jumps to its price.
-  const loads = sheetLoads(p, e => estimateHolds(p, e)), last = week.is_deload ? 3 : w
+  const loads = sheetLoads(p, e => estimateHolds(p, e), name => hasLogged(p, name) || !!slot.climb_stopped), last = week.is_deload ? 3 : w
   let at: ReturnType<typeof loads.at> = null
   for (let n = 1; n <= block; n++) {
     const r = n === block ? row : rowForPlace(p, n, place, entry.name), range = unitsOf(r)
@@ -75,7 +76,7 @@ export async function sheetRow(
   }
   if (!at) return { reps: written, rest, load: his }
   const reps = week.is_deload ? written : at.reps
-  return { reps, rest, load: prescribeLoad(entry, p, { ...basis, repRangeLabel: reps, forceStartingWeightKg: week.is_deload ? at.kg * DELOAD_LOAD_FRACTION : at.kg, loadIsProgressing: !at.small }) }
+  return { ...(at.from && !week.is_deload ? { climb_from: at.from } : {}), reps, rest, load: prescribeLoad(entry, p, { ...basis, repRangeLabel: reps, forceStartingWeightKg: week.is_deload ? at.kg * DELOAD_LOAD_FRACTION : at.kg, loadIsProgressing: !at.small }) }
 }
 
 /** The day's own drills, less any the person can no longer do, and the build-up sets its lifts need now. */

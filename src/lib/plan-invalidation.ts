@@ -21,8 +21,6 @@
 // remember doing, which is the same rule the coach's injury rebuild follows.
 // ---------------------------------------------------------------------------
 
-import { sheetPlan } from './blueprint-edit'
-import { BLUEPRINTS_IN_BUILD } from './plan-source'
 import { getLocalDateString } from './dev-clock'
 import { GP_WORDS, heldLong, startsLower, waitsForGp, type GpFields } from './gp-hold'
 import { isStartingOut } from './starting-out'
@@ -618,18 +616,8 @@ export async function rebuildFromCurrentWeek(
   try {
     const fresh = await rebuildAgainstProfile(profile, exclusions, mesocycle, forward, { ...context, ...(opts.fromDate ? { fromDate: opts.fromDate } : {}), loadCarries: opts.loadCarries === true }, opts.seedKey, opts.pickFreshWeek)
     let rebuilt = fresh
-    // A PLAN FROM THE SESSION SHEET, MADE AGAIN FROM IT (blueprint-edit.ts): the same person gets the same names, so his lifts are still there; his swaps, his
-    // additions and his earned weights were put back day by day above. Nothing else is moved, filled or balanced: the day is the sheet's.
-    const sheet = BLUEPRINTS_IN_BUILD && sheetPlan(fresh.slice(-1))
-    if (BLUEPRINTS_IN_BUILD && sheet) {
-      const { carryRampPrices, profileForWeeks } = await import('./keep-his-lifts')
-      const regenerated = (n: number, day: string) => { const at = (ws: MesocycleWeek[]) => ws.find(w => w.week_number === n)?.days.find(d => d.day === day); return !!at(fresh) && at(fresh) !== at(mesocycle) }
-      rebuilt = carryRampPrices(mesocycle, fresh, { liveWeek: currentWeek, regenerated, profileFor: profileForWeeks(profile, context, fresh, context.calendar.planCreatedAt, context.calendar.today), loadCarries: opts.loadCarries === true })
-      if (!opts.mayRaise) {
-        const { noRiseOnRebuild } = await import('./no-rise-on-rebuild')
-        rebuilt = noRiseOnRebuild(mesocycle, rebuilt, { liveWeek: currentWeek, acrossReps: true })
-      }
-    } else if (opts.keep !== false) {
+    // (A plan from the session sheet is made again from it: keepAfterRebuild knows one.)
+    if (opts.keep !== false) {
       const { keepAfterRebuild, profileForWeeks } = await import('./keep-his-lifts')
       const profileFor = profileForWeeks(profile, context, fresh, context.calendar.planCreatedAt, context.calendar.today)
       rebuilt = await keepAfterRebuild(mesocycle, fresh, { liveWeek: currentWeek, exclusions, profileFor, before: opts.before, planCreatedAt: context.calendar.planCreatedAt, loadCarries: opts.loadCarries === true, mayRaise: opts.mayRaise })
@@ -651,7 +639,7 @@ export async function rebuildFromCurrentWeek(
       const forwardSet = new Set(forward)
       rebuilt = settlePlanTypes(rebuilt, constraintProfile(profile, context.constraints), exclusions, context.isProtected, n => forwardSet.has(n))
     }
-    if (!sheet) {
+    {
       const { settleRebuiltVolume } = await import('./exercise-plan')
       const { constraintProfile } = await import('./effective-constraints')
       rebuilt = settleRebuiltVolume(rebuilt, constraintProfile(profile, context.constraints), exclusions, { fromWeek: currentWeek, fresh, planCreatedAt: context.calendar.planCreatedAt,

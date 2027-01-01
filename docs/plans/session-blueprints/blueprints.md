@@ -517,3 +517,21 @@ Where this differs from the tables above, this wins.
 17. **The fighter** gets trunk work that resists a twist in place of a second rear-delt slot, three squat sets from the third block, and landmine rotation as the fast lift: a woodchop was being priced as strength work.
 
 **Marked faults not taken.** Front squat "too heavy" for one man: it was compared with a back squat four weeks older; against the same week it is 80%. The knee curl in a 20-30 minute week stays: it is the week's only one. 45-second pairs at that length stay: each half still rests over a minute while the other is done, and the effort is now lower. A 61-year-old's leg press with a sore back stays near 70 kg: depth, not weight, is what his back limits. A second programmed walk on a rest day, and how fast the advanced climb, are the owner's.
+
+---
+
+## (k) An advanced lifter's climb (the owner, 1 Jan 2027: "Close half the gap each block", over keeping it cautious)
+
+1. **Who**: the advanced level, under 60, with nothing that holds the plan back for that lift: no health tick, no pregnancy, no sore joint it works, and level, age, injuries and health all read. A lift he gave a number for at setup keeps its own rule.
+2. **What**: block 1 is untouched (an intermediate's start, the testing week's discount). Each new block then moves half of what is left from block 1's loading weight to what his own advanced row prices at that block's reps and effort: a half, three quarters, seven eighths. Rounded down to a real step, never over his own price, never down. A lift that arrives late stands where it would have.
+3. **Cost, said plainly**: the first step is the largest. A bench of 65 or 70 kg in week 3 is 85 to 90 in week 7. The effort words are the brake, and his log is the fix.
+4. **His log wins**: the plan keeps the ordinary weight beside the climbed one, and puts it back in the weeks ahead the day he logs the lift. It never climbs on its own again.
+5. **Dumbbell presses stop at 0.88 of the table's advanced row**: that table's bench outruns its row, and nobody presses heavier dumbbells than they row. The pull-up belt keeps its 2.5 kg a block.
+
+## (l) A plan changed after it was made (step 4; CSCS)
+
+1. **A day from the sheet stays one.** A swap, a ban or an ache takes the place's own next name at the sheet's reps and weight, and keeps the place's sets, effort and pair. No old pass fills, trims, balances or reorders it.
+2. **The weight of a lift brought in** is what the plan would have reached had it been there from the start, so it agrees with the same lift on another day.
+3. **A shorter day** gives up the places it can do without, lowest first, a pair together; then a set off each lift under the first, down to two; then its other lifts while three are left. The first lift keeps every set and no rest is cut.
+4. **A rebuild is the sheet again** for the new answer. His swaps, additions and logged weights go back on. Nothing changed gives the identical plan.
+5. **An old plan stays on the old generator** in every one of these, whatever the switch says.

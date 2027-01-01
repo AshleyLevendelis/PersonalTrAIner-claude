@@ -7,10 +7,11 @@ import { EXERCISE_DATABASE, getExerciseEntry, isContraindicatedFor } from '../sr
 import { generateExercisePlan, generateMesocycle, getConstrainedPool, getFlaggedJoints, resetRandomSource, sessionSetCap, setRandomSource } from '../src/lib/exercise-plan'
 import { estimateRequiredDaySeconds } from '../src/lib/session-duration'
 import { getEquipmentFloorKg, impliedMaxKg, prescribeLoad, isPerSideLoad, loadingMode, smallestStepKg } from '../src/lib/load-prescription'
-import { lateInPregnancy, healthConditionsOf, isPregnant } from '../src/lib/health-conditions'
+import { HEALTH_NOT_READ, lateInPregnancy, healthConditionsOf, isPregnant } from '../src/lib/health-conditions'
 import { scorePlan } from '../src/lib/quality-score'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { blueprintWeek, bodyReps, type BlueprintDay, type BlueprintRow, type BlueprintWeek } from '../src/lib/blueprint-week'
+import { climbsToOwnPrice } from '../src/lib/blueprint-load'
 import { MAIN_LIFT_VARIATIONS } from '../src/lib/main-lift-variation'
 import { DAY_TYPES, DELTS, EFFORT, PRICES, RELATED, REPS, SETS, SLOTS, SPLITS, UNLOADED_REPS, WARMUPS, WINDOWS, type Goal, type Level, type SlotId } from '../src/lib/session-blueprints'
 import { pregnancyExclusion, PREGNANCY_LATE_EXCLUDED } from '../src/lib/pregnancy-rules'
@@ -253,6 +254,43 @@ const priceOf = (over: Partial<UserProfile>, name: string) => prescribeLoad(getE
 check('an incline bar is about four fifths of the flat bar', [60, 75, 90].flatMap(weight_kg => { const x = priceOf({ weight_kg }, 'Incline Barbell Bench Press') / priceOf({ weight_kg }, 'Barbell Bench Press'); return x >= 0.75 && x <= 0.86 ? [] : [`${weight_kg} kg ${x.toFixed(2)}`] }))
 const her = { gender: 'female', weight_kg: 64, height_cm: 168, training_experience: 'beginner' } as Partial<UserProfile>, sore = { ...her, injuries: ['knees'] }
 check('a pin asks no skill: a beginner woman\'s leg press is about 1.4 of her body weight for nine at the end of the climb, less from 60, and no rise with a sore knee', priceOf(her, 'Leg Press') >= 82 && priceOf(her, 'Leg Press') <= 97 && priceOf({ ...her, age: 62 }, 'Leg Press') < priceOf(her, 'Leg Press') * 0.85 && priceOf(sore, 'Leg Press') < priceOf(her, 'Leg Press') * 0.7)
+
+// -------------------------------------------------------------------------- an advanced lifter closes half the gap to his own price at each block
+// The plan as it is against the same person's plan with the climb off (every lift read as logged), and his own row's price.
+const strong = (over: Partial<UserProfile> = {}) => person({ training_experience: 'advanced', weight_kg: 84, session_duration_preference: '60-90', training_days: on(4), ...over })
+const woman = { gender: 'female', weight_kg: 66, height_cm: 168 } as Partial<UserProfile>
+process.env.PLAN_SOURCE = 'blueprint'
+const planFor = (p: UserProfile, logged?: (n: string) => boolean) => { setRandomSource(seededRngFromKey('gap')); const w = generateMesocycle(p, structuredClone(generateExercisePlan(p).plan), [], undefined, '2026-09-07T08:00:00.000Z', logged); resetRandomSource(); return w }
+const ownPrice = (p: UserProfile, e: Exercise) => prescribeLoad(getExerciseEntry(e.name)!, { ...p, sheet_prices: true }, { targetRpeLabel: e.intensity, repRangeLabel: e.reps, share: 1, ownLevel: true, quietTableCeiling: true }).starting_weight_kg!
+const rowsAt = (w: MesocycleWeek) => w.days.flatMap(d => d.exercises.map(e => ({ at: `wk${w.week_number} ${d.day.slice(0, 3)} ${e.name} ${e.reps} ${e.suggested_load_kg}`, e })))
+const gapFaults = (p: UserProfile, full = planFor(p)): string[] => {
+  const plain = planFor(p, () => true)
+  return full.flatMap((w, i) => rowsAt(w).flatMap(({ at, e }, k) => {
+    const was = rowsAt(plain[i])[k]?.e, kg = e.suggested_load_kg
+    if (!was || !kg) return []
+    if ((w.block_number ?? 1) === 1) return JSON.stringify(e) === JSON.stringify(was) ? [] : [`${at} block 1 moved`]
+    if (w.is_deload && kg <= 2) return []
+    if (w.is_deload) return Math.abs(kg - 0.7 * (full[i - 1].days.flatMap(d => d.exercises).filter(o => o.name === e.name).map(o => o.suggested_load_kg!)[0] ?? kg / 0.7)) > 0.3 * kg ? [`${at} lighter week`] : []
+    return [...(kg < was.suggested_load_kg! ? [`${at} under the ordinary ${was.suggested_load_kg}`] : []), ...(e.climb_from && kg > ownPrice(p, { ...e, intensity: 'RPE 10' }) ? [`${at} over his own price`] : []), ...(e.climb_from && /^(6-8|7-8|8-10|9-10)$/.test(e.reps) && kg > ownPrice(p, e) + smallestStepKg(getExerciseEntry(e.name)!) * 1.01 ? [`${at} over ${ownPrice(p, e)}`] : [])]
+  }))
+}
+const share = (p: UserProfile, name: string, n: number, full = planFor(p)) => { const e = rowsAt(full[n - 1]).find(r => r.e.name === name)!.e, from = priceShare(p, e), own = ownPrice(p, e); return (e.suggested_load_kg! - from) / (own - from) }
+const priceShare = (p: UserProfile, e: Exercise) => prescribeLoad(getExerciseEntry(e.name)!, { ...p, sheet_prices: true }, { targetRpeLabel: e.intensity, repRangeLabel: e.reps, share: 0.85 + 0.25 * (2 / 11) ** 0.6, quietTableCeiling: true }).starting_weight_kg!
+for (const [who, p] of [['man', strong()], ['woman', strong(woman)]] as const) {
+  const full = planFor(p), closed = [7, 11, 15].map(n => share(p, 'Barbell Bench Press', n, full))
+  check(`an advanced ${who}'s bench closes about a half, three quarters and seven eighths of the gap (${closed.map(x => x.toFixed(2)).join(', ')})`, closed.every((x, i) => x <= [0.5, 0.75, 0.875][i] + 0.06 && x >= [0.5, 0.75, 0.875][i] - 0.15))
+  check(`...and for every lift of the ${who}'s: block 1 untouched, never under the ordinary forecast, never over their own price, lighter weeks at their fraction`, gapFaults(p, full))
+}
+const climbsAt = (p: UserProfile, logged?: (n: string) => boolean) => planFor(p, logged).flatMap(rowsAt).filter(r => r.e.climb_from).map(r => r.at)
+const HELD: [string, Partial<UserProfile>][] = [['from 60', { age: 60 }], ['an age not known', { age: undefined }], ['pregnant', { ...woman, health_conditions: ['pregnancy'], due_date: '2027-05-01' } as Partial<UserProfile>], ['a health tick', { health_conditions: ['high_blood_pressure'] }], ['a health list not read', { [HEALTH_NOT_READ]: true } as Partial<UserProfile>], ['injuries not read', { injuries: undefined }], ['an injury in his own words', { injuries: ['other'] }], ['intermediate', { training_experience: 'intermediate' }], ['a level not known', { training_experience: undefined }]]
+for (const [name, over] of HELD) check(`no climb: ${name}`, climbsAt(strong(over)))
+const soreJoints = getFlaggedJoints(['knees'])
+check('no climb on a lift that works a sore joint, and the rest of him still climbs', (() => { const at = planFor(strong({ injuries: ['knees'] })).flatMap(rowsAt).filter(r => r.e.climb_from); return at.length > 0 && at.every(r => !(getExerciseEntry(r.e.name)!.loads_joints ?? []).some(j => soreJoints.has(j))) })())
+check('a lift he gave at setup stays on its own rule', climbsAt(strong({ skip_calibration_week: true, known_squat_kg: 100, known_bench_kg: 80, known_deadlift_kg: 120 } as Partial<UserProfile>)).filter(x => / (Barbell Bench Press|Barbell Squats|Front Squat|Trap Bar Deadlift|Deadlifts) /.test(x.replace('Romanian Deadlifts', 'RDL'))))
+check('a health tick, an unread list and a pregnancy each stop the climb by themselves, whatever else holds the lift', (() => { const bench = getExerciseEntry('Barbell Bench Press')!; return climbsToOwnPrice(bench, strong(), false) && !climbsToOwnPrice(bench, strong({ health_conditions: ['high_blood_pressure'] } as Partial<UserProfile>), false) && !climbsToOwnPrice(bench, strong({ gender: 'female', health_conditions: ['pregnancy'] } as Partial<UserProfile>), false) })())
+check('a logged lift does not climb, and the others do', (() => { const at = climbsAt(strong(), n => n === 'Barbell Bench Press'); return at.length > 0 && !at.some(x => /Barbell Bench Press/.test(x)) })())
+check('broken: over his own price', gapFaults(strong(), (() => { const w = structuredClone(planFor(strong())); w.slice(4).flatMap(rowsAt).filter(r => r.e.climb_from).forEach(r => { r.e.suggested_load_kg! *= 1.3 }); return w })()).length > 0)
+delete process.env.PLAN_SOURCE
 
 // ------------------------------------------------------------------------------------------------------ 7. whole plans
 process.env.PLAN_SOURCE = 'blueprint'
