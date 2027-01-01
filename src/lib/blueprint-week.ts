@@ -617,7 +617,7 @@ function weekOf(chosen: UserProfile, b: number, options: BlueprintOptions, gone:
   const wantsPiece = allowsHard && !hates && !fighter && sport.size === 0 && !types.includes('Goal Cardio')
     && (w.goal === 'conditioning' || w.goal === 'fat_loss' || (w.goal === 'hypertrophy' && athletic && level !== 'novice' && min >= 60))
   const loved = !!wantsPiece && loves && w.goal !== 'hypertrophy'
-  const piece = !wantsPiece ? undefined : loved && w.goal === 'fat_loss' ? inRounds(['Rowing Machine', ...CARDIO.roundMachines], CARDIO.loved) : w.goal === 'conditioning' ? inRounds(CARDIO.roundMachines, CARDIO.intervals, undefined, min >= 60 ? CARDIO.intervals.easyEnds : 2)
+  const piece = !wantsPiece ? undefined : loved && w.goal === 'fat_loss' ? inRounds(['Rowing Machine', ...CARDIO.roundMachines], CARDIO.loved) : w.goal === 'conditioning' ? inRounds(CARDIO.roundMachines, CARDIO.intervals, undefined, loved || min >= 60 ? CARDIO.intervals.easyEnds : 2)
     : inRounds(['Rowing Machine', ...CARDIO.roundMachines], CARDIO.piece, min >= 60 ? undefined : CARDIO.piece.short, min >= 60 ? undefined : 1)
   const insideFor = (type: DayTypeId, i: number): (BlueprintCardio & { least?: number }) | undefined => {
     if (type === 'Hard Gym') return allowsHard && min >= 45 ? inRounds(CARDIO.roundMachines, { ...CARDIO.round, ...CARDIO.rounds[b - 1] }) : undefined
