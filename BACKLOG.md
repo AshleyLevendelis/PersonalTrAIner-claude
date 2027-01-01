@@ -14,10 +14,11 @@ Newest first. One line each.
   - **Found by a screenshot, every check green**: the graph still drew the pause ("140–190 bpm" over a highest of 140). Fixed in the shared summary, so a paused watch workout's graph too.
   - **CSCS**: nothing prescribed changes; calories burned never move the food target. Website unchanged. No migration, no function deploy. Needs a phone app rebuild.
   - Gates: `test:timed-run`, `verify:round-figures`, 33 breaks: 31 caught (one only after a check was added), 2 showed guards that did nothing, deleted. Budgets +1 / +5 / +9 kB, measured the same day. NOT PROVEN: a real watch or strap during rounds on his phone.
-- [x] **A SESSION MOVED ONCE ALREADY IS NAMED BY THE DAY IT IS ON (1 JAN 2027, his "Move Sundays push session to today" answered with "Monday's Push & Press").** It was the right session: Monday 28 Dec's,
+- [x] **A SESSION MOVED ONCE ALREADY IS NAMED BY THE DAY IT IS ON (1 JAN 2027, his "Move Sundays push session to today" answered with "Monday's Push & Press").** It was the right session: the plan's Monday one,
   sitting on Sunday; with another Push & Press on the coming Monday the card could not be read. The ask, the row and the receipt now say Sunday's, and "won't count as a missed session" shows only when
-  the day it leaves is left empty. And a day in a deload opened from the strip says "lighter week" by its length: Monday's bench read 70 kg after Sunday's 100 with nothing saying why.
-  `test:chat-freedom`, `verify:chat-freedom` 5d2-5d3.
+  the day it leaves is left empty. And a day in a deload opened from the strip says "lighter week" by its length: a lift there read much lighter than the day before, with nothing saying why.
+  `test:chat-freedom`, `verify:chat-freedom` 5d2-5d3. `verify:moved-session` 9-9c expected the first day it was written for;
+  re-anchored on the day he sees it on (found by the full sweep).
 - [x] **THE ROUND TIMER'S BAR IS THE ROUND'S COLOUR (1 JAN 2027, his screenshot: mint while it read "Rest").** His words: "the round timer at the bottom of the screen should reflect the
   colour of the round". The bar above the tab bar is filled from the full-screen round's own colours (`FIELD`): get ready, work, rest, in every theme. The stopwatch, lap and countdown bars
   are unchanged. `verify:timer-chip` 5a-5d (real round, its record moved on in time; colour read off the tokens, words at 4.5:1 or better); 2 breaks, 2 caught. Phone rebuild for the app.
