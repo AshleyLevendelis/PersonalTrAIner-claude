@@ -88,6 +88,8 @@ export function detectPlanPromise(text: string): string | null {
   for (const s of sentences(text ?? '')) {
     if (s.endsWith('?')) continue
     if (OFFERED.test(s)) continue
+    // "I'll mark today as an easy active recovery walk instead of the heavy leg session" (1 Jan 2027): the day is the thing.
+    if (/\b(?:i'll|i will|we'll|let me|i'm going to)\s+(?:just\s+|go ahead and\s+)*(?:mark|set|make|log|put|count|turn)\s+(?:today|tomorrow|tonight|it)\s+(?:down\s+)?(?:as|into)\b/i.test(s)) return s
     const will = WILL_DO.exec(s)
     if (!will) continue
     // THE OBJECT IS NEXT TO THE VERB ("your sessions" in a later clause is not what the verb acts on), and only a

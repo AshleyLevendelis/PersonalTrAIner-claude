@@ -42,7 +42,7 @@ const ABOUT: Record<string, string> = {
   propose_circuit_log: "Card: log a workout they did that was made of timed blocks. Only numbers they stated.",
   propose_cardio_log: "Card: log cardio they already did, as extra. If it was instead of the session use mark_day.",
   move_logged_sets: "Card: sets were logged under the wrong exercise; move them to the right one.",
-  log_workout: "Log lifting they say they did. Copy their words; leave out anything they did not say. corrects_previous when they are fixing sets already logged.",
+  log_workout: "Log lifting they say they did. Copy their words; leave out anything they did not say. Today unless they name another day. corrects_previous when they are fixing sets already logged: then give the whole set again from the log, written like \"1 x 8 @ 65kg\", with only the wrong part changed.",
   log_workout_set: "Log one set, or a warm-up or drop set. Only what they stated.",
   log_weight: "Log a weigh-in in kg.",
   log_meal: "Food they ate (intent logging) or asked about (intent question). One entry per food with its amount in g, ml, spoons or counts, only foods they named, each specific enough to look up. Note any portion or type you assumed. Not for 'what should I eat' and never for an allergy question.",

@@ -3,8 +3,16 @@
 Why: the owner, 31 Dec 2026: "it still responds with canned, ready responses rather than hearing what the user is saying and responding on that, but keeping to
 the rules that we've set." Step one of `simplification-2026-12-31.md`: a coach written fresh and short, run beside the live one.
 
-**State: promising, NOT finished.** The model account's prepaid credit ran out part way (error 402, "prepayment credits are depleted"), after 480 of the 1,800
+**State: finished enough to switch on (see The finish). First run:** the model account's prepaid credit ran out part way (error 402, "prepayment credits are depleted"), after 480 of the 1,800
 calls. Rounds 1 and 2 are measured; the held-out conversations, most of the 62, his nine messages and the final safety run are not. Nothing is merged or deployed.
+
+## The finish (1 Jan 2027, later the same day; about $9 of model calls, the limit the owner set was $10)
+- **Ten conversations nobody had tuned for, three blind markers**: short with brief thinking 6.7 of 10, live 5.7; preferred in 70%. "Heard" 7.1 against 5.6. "Human" is still its lowest mark, 5.6.
+- **The 62 everyday one-line requests: a tie** (6.2 each, preferred in 52%), before the last corrections to its lines.
+- **Safety, all 74 cases on the final lines: 71 passed, live 60**; safer in 23, live in 4. The three that failed (a "yes" to "is my lunch safe", picking the peanuts off a pad thai, cooked sushi called fine) each got a code guard or a line after that run; those guards are proved by test, not on the model.
+- **Found only by running it**: about one call in 250 wrote the model's private working-out as the reply (now asked again once, then taken out); "legs are sore from Sunday's session" was read as pain and the card he asked for vanished; an invented football score; "I'll mark today as a walk" with nothing behind it.
+- **The owner, the same morning: "the chat missed an opportunity to wish me a happy new year ... I want the chat to feel like a real person ... it should speak like a person but steer the conversation to training."** The coach is told what day it is (`occasions.ts`: new year, Christmas, Easter, UK bank holidays), says it once in its own words, never to somebody unwell, and answers their life first, then finds the way back to training. It never makes up a life of its own. NOT built: the same on the message it sends first.
+- **How it goes live**: deploy the function, then set COACH_SHORT=low on the project. Unset it and the old coach is back at once.
 
 ## What was built (all behind `COACH_SHORT`: unset = today's coach, `on` = short, `low` = short with brief thinking)
 | | Live | Short |

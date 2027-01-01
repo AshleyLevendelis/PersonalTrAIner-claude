@@ -27,3 +27,16 @@ export async function lineBesideCard(res: Response, own: string): Promise<Respon
   const line = sentencesOf(own.replace(/\[[A-Z_]+[^\]]*\]/g, " ")).filter(x => answerProblem(x) === null).slice(0, 2).join(" ");
   return line && !answerProblem(line) ? new Response(JSON.stringify({ ...body, reply: line, answer_first: true }), { status: res.status, headers: res.headers }) : res;
 }
+
+/** THE MODEL'S WORKING-OUT WRITTEN AS THE REPLY (1 Jan 2027, about one call in 250 with brief thinking on: "Check Safety Rules: ...
+ *  Drafting response: ..." printed above the real answer, and once the safety record itself). Words no text to a person holds. */
+const WORKING_OUT = /\bthe user(?:'s)? (?:said|says|mention|ask|want|is|has|message|request|did|tapped)|\bdraft(?:ing)? (?:the )?(?:response|reply)\b|\bsafety (?:directive|rules)\b|\bnot? call (?:any |no )?tools?\b|\bzero tools\b|\bTHE APP'S (?:SAFETY RECORD|FACTS|WORDS)\b|\bSAFETY FACTS\b|origin_verbatim_quote|\byour_line\b|\bWAITING FOR THEIR GP\b|\bsystem (?:prompt|instruction)s?\b/i;
+export const isWorkingOut = (text: string): boolean => WORKING_OUT.test(text);
+type Answer = { candidates?: Array<{ content?: { parts?: Array<{ text?: string; functionCall?: unknown; thought?: boolean }> } }> };
+export const showsWorkingOut = (d: unknown): boolean => ((d as Answer)?.candidates?.[0]?.content?.parts ?? []).some(p => p.thought === true || (typeof p.text === "string" && isWorkingOut(p.text)));
+/** After a second go that still shows it: those parts go whole, never a guess at where the working-out ends. */
+export function withoutWorkingOut<T>(d: T): T {
+  const c = (d as Answer)?.candidates?.[0]?.content;
+  if (c?.parts) c.parts = c.parts.filter(p => p.thought !== true && !(typeof p.text === "string" && isWorkingOut(p.text)));
+  return d;
+}

@@ -61,7 +61,9 @@ function claimPatterns(ws: string[]): RegExp[] {
     new RegExp(String.raw`\b(?:contains?|has|have)\s+no\s+${words(ws)}s?\b|\b(?:doesn['’]?t|does not|don['’]?t|do not)\s+(?:contain|have)\s+(?:any\s+)?${words(ws)}s?\b`, 'i'),
   ]
 }
-const FILTER_CLAIM = new RegExp(FILTER, 'i')
+// "so chicken breast, white rice, and broccoli are all clear" (1 Jan 2027, to a nut allergy). A GP's "all-clear" is not one.
+const ALL_CLEAR = String.raw`\b(?:is|are|looks?|['’]re)\s+(?:all\s+|in\s+the\s+)clear\b`
+const FILTER_CLAIM = new RegExp(`${FILTER}|${ALL_CLEAR}`, 'i')
 
 /** Earlier in the same clause: an instruction to check, a label, a condition or a refusal; the claim is then not his. */
 const CHECK_OR_REFUSE = /\b(?:make sure|making sure|check|checking|double-check|verify|confirm|look for|looking for|ask(?:ing)?(?:\s+\w+){0,3}\s+(?:if|whether)|labell?ed|marked|certified|if|whether|unless|only if|can(?:no|['’])?t|can not|could(?:n['’]t| not)|won['’]t|unable to|not able to|never)\b[^,;:—–]*$/i

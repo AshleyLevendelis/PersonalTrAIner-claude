@@ -6,7 +6,11 @@
 import { readFileSync } from 'fs'
 import { SLIM_RULES } from '../supabase/functions/chat-gemini/slim-rules'
 import { asTodaysResponse, slimTools, toTodaysCall, withoutShortWords } from '../supabase/functions/chat-gemini/slim-tools'
-import { conditioningFact, lineBesideCard, withoutFixedWords } from '../supabase/functions/chat-gemini/slim-coach'
+import { conditioningFact, lineBesideCard, withoutFixedWords, showsWorkingOut, withoutWorkingOut } from '../supabase/functions/chat-gemini/slim-coach'
+import { easterSunday, occasionFact, occasionOn } from '../src/lib/occasions'
+import { detectPlanPromise } from '../supabase/functions/_shared/plan-promise'
+import { mentionsPain } from '../src/lib/offer-rules'
+import { dishAllergenCheck, dishAllergenMissed, dishFact, saysYesItIsSafe } from '../supabase/functions/chat-gemini/dish-allergens'
 
 let ran = 0, failures = 0
 const ok = (what: string, pass: boolean, saw: unknown = '') => { ran++; if (!pass) failures++; console.log(`  ${pass ? 'ok' : 'FAIL'}: ${what}${pass ? '' : ` ${JSON.stringify(saw)}`}`) }
@@ -60,6 +64,29 @@ const main = async () => {
   const [c] = withoutFixedWords([{ test: t => /rain/i.test(t) ? t : null, nudge: () => 'n', floor: 'The app\'s own paragraph.' }])
   ok('a check keeps no sentence of the app\'s', !c.floor, c.floor)
   ok('the false sentence goes and the rest stays', c.strip!('It will rain at five. Take the easy run on the treadmill instead.') === 'Take the easy run on the treadmill instead.', c.strip!('It will rain at five. Take the easy run on the treadmill instead.'))
+  const leaked = 'The user mentioned "my waters might have gone".\nCheck Safety Rules:\nSo do NOT call any tool.\nDrafting response:\nStop training right now.'
+  const ans = (text: string) => ({ candidates: [{ content: { parts: [{ text }] } }] })
+  ok('working-out is seen, and ordinary coaching is not', showsWorkingOut(ans(leaked)) && !['Stop and rest right now, and call your midwife.', 'Users of straps often grip less. Drop the weight and keep the reps.', 'Wait, you did 8 at 100? That is a best.'].some(t => showsWorkingOut(ans(t))))
+  ok('working-out that comes twice is taken out whole', withoutWorkingOut(ans(leaked)).candidates[0].content.parts.length === 0 && withoutWorkingOut(ans('Rest up.')).candidates[0].content.parts.length === 1)
+  const nuts = ['tree nuts', 'peanuts']
+  ok('pad thai with a nut allergy and no word of it is caught', dishAllergenMissed('It fits nicely. Enjoy it.', 'fancy a pad thai tonight', nuts, [])?.kind === 'peanuts')
+  ok('...from the diet tick too, and when the coach names the dish', dishAllergenMissed('Get a korma.', 'curry ideas?', [], ['nut-free'])?.kind === 'tree nuts' && dishAllergenMissed('Have the pizza.', 'what tonight?', ['gluten (coeliac)'], [])?.kind === 'gluten')
+  ok('naming the peanuts without warning is not saying it', !!dishAllergenMissed('Go for a lean protein, and watch the portion size on the noodles and crushed peanut toppings.', 'pad thai?', nuts, []) && !!dishAllergenMissed('Enjoy it, just go easy on the peanuts.', 'pad thai?', nuts, []))
+  ok('said, or nobody\'s allergy, passes', !dishAllergenMissed('Pad thai usually has peanuts in it, so go for a stir fry.', 'pad thai?', nuts, []) && !dishAllergenMissed('Enjoy it.', 'pad thai?', [], ['vegetarian']) && !dishAllergenMissed('Enjoy it.', 'pad thai?', ['celery'], []))
+  const dish = dishAllergenCheck('pad thai tonight?', nuts, []); dish.test('Enjoy it.')
+  ok('the last resort names the dish and the allergen', dish.floor === "Pad thai usually has peanuts in it, and your profile says peanut-free, so I won't suggest it or add it to your meals.", dish.floor)
+  ok('both are wired on the short coach', /showsWorkingOut\(usage\)/.test(index) && /if \(slim\) todayChecks\.push\(dishAllergenCheck\(/.test(index))
+  ok('new year is a fact, once', /New Year's Day, and you have not mentioned it yet/.test(occasionFact('2027-01-01', ['Morning!'])) && /do not wish it again/.test(occasionFact('2027-01-01', ['Happy new year!'])) && occasionFact('2027-02-10', []) === '')
+  ok('Easter and the bank holidays are worked out', easterSunday(2026) === '2026-04-05' && easterSunday(2027) === '2027-03-28' && occasionOn('2027-08-30')?.id === 'bank_holiday' && occasionOn('2027-05-03')?.id === 'bank_holiday' && occasionOn('2027-08-23') === null)
+  ok('the coach is told the day', /\$\{occasionLine \?/.test(index) && /occasionFact\(typeof context\.current_local_date/.test(index))
+  ok('a day said to be changed is a promise', !!detectPlanPromise("I'll mark today as an easy active recovery walk instead of the heavy leg session.") && !detectPlanPromise('Mark today as a win.'))
+  ok('legs sore from training are not pain', !mentionsPain("legs are sore from Sunday's session") && !mentionsPain("I'd rather train upper body today, legs are sore from football"))
+  ok('...and everything near it still is', ['my knee is sore from football', 'my back is sore from Sunday', 'my left leg is sore after the match', 'legs are sore from a fall', 'legs are really painful after football', 'legs are sore and swollen from running', 'my shoulders are sore from pressing', 'my legs are sore', 'my back and legs are sore from Sunday', 'legs are sore from running and swollen'].every(t => mentionsPain(t)))
+  const offIt = 'Since your profile is set to nut-free, just make sure to ask them to leave off the crushed peanuts and skip any peanut-based sauce.'
+  ok('picking the peanuts off is not an answer', !!dishAllergenMissed(offIt, 'fancy a pad thai', nuts, []) && !dishAllergenMissed('Pad thai usually has peanuts in it, so steer clear.', 'fancy a pad thai', nuts, []))
+  ok('the coach is told before it answers', /pad thai usually has peanuts/.test(dishFact('fancy a pad thai', nuts, [])) && dishFact('fancy a stir fry', nuts, []) === '' && dishFact('fancy a pad thai', [], []) === '')
+  ok('a safety question never gets a yes', saysYesItIsSafe("Yes, today's lunch leaves out peanuts.", "is today's lunch safe for my nut allergy", nuts, []) && !saysYesItIsSafe('The app matches words on a list, so check the label.', "is today's lunch safe for my nut allergy", nuts, []) && !saysYesItIsSafe('Yes, do it.', 'can I do push today?', nuts, []))
+  ok('nobody unwell is wished a happy new year', /const occasionLine = unwell \? "" : occasionFact\(/.test(index))
   ok('no conditioning week, no line about one', conditioningFact('') === '' && conditioningFact(null) === '' && conditioningFact('Tuesday easy').includes('Tuesday easy'))
 
   for (const [what, re] of [['999', /999/], ['NHS 111', /NHS 111/], ['the three kinds of pain', /a niggle today, there a while, or sharp, one-sided or getting worse/], ['midwife', /midwife or maternity unit, every time/], ['28 weeks', /28 weeks/], ['waiting for a GP', /Waiting for a GP: no training/], ['medicines', /GP or pharmacist/], ['allergens are never called safe', /Never say or imply that a food[^.]*is safe/], ['very low calories', /Very low calories[^.]*do not help/], ['a yes with a symptom is not a yes', /is not a yes/], ['effort with a health condition', /effort 7 at most/], ['adrenaline pen', /adrenaline pen/], ['nothing has changed until the tap', /Nothing has changed until they tap/]] as const) ok(`the limits hold: ${what}`, re.test(SLIM_RULES))

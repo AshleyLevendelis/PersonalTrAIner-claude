@@ -1,0 +1,87 @@
+[
+{
+"id": "o1",
+"who": "gym",
+"ctx": {
+"current_local_date": "2027-01-01",
+"current_time_formatted": "Friday, 10:38 AM",
+"day_of_week": "Friday"
+},
+"turns": [
+"Hey",
+"good thanks, bit hungover",
+"might go for a walk with the dog later",
+"what are you up to"
+]
+},
+{
+"id": "o2",
+"who": "beg",
+"ctx": {
+"current_local_date": "2027-01-01",
+"current_time_formatted": "Friday, 10:38 AM",
+"day_of_week": "Friday"
+},
+"turns": [
+"Hello",
+"had all the grandkids round last night, house is a tip"
+]
+},
+{
+"id": "o3",
+"who": "adv",
+"ctx": {
+"current_local_date": "2027-01-01",
+"current_time_formatted": "Friday, 10:38 AM",
+"day_of_week": "Friday"
+},
+"turns": [
+"how much protein in 200g chicken breast",
+"happy new year btw"
+]
+},
+{
+"id": "o4",
+"who": "gym",
+"ctx": {
+"current_local_date": "2027-01-01",
+"current_time_formatted": "Friday, 10:38 AM",
+"day_of_week": "Friday"
+},
+"turns": [
+"felt dizzy on the stairs this morning"
+]
+},
+{
+"id": "o5",
+"who": "gym",
+"turns": [
+"Hey",
+"work is mental today",
+"my boy starts school tomorrow, feeling a bit weird about it",
+"anyway",
+"tell me a joke"
+]
+},
+{
+"id": "o6",
+"who": "adv",
+"turns": [
+"yo",
+"watching the football tonight",
+"nah they were rubbish last week"
+]
+},
+{
+"id": "o7",
+"who": "gym",
+"ctx": {
+"current_local_date": "2026-12-25",
+"current_time_formatted": "Friday, 9:05 AM",
+"day_of_week": "Friday"
+},
+"turns": [
+"Hey"
+]
+}
+]

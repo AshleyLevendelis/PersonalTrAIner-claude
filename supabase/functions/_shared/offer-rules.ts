@@ -933,13 +933,16 @@ const PAIN_WORDS = /\b(?:hurts?|hurting|pain(?:s|ful)?|sore(?:ness)?|aches?|achi
 const NO_PAIN = /\b(?:doesn'?t|does\s+not|don'?t|didn'?t|no\s+longer|isn'?t|is\s+not|not|never|stopped)\s+(?:\w+\s+){0,2}(?:hurt\w*|sore|aching|ache|painful)\b|\bno\s+(?:more\s+)?(?:pain|ache|soreness)\b|\bpain[- ]free\b|\b(?:pain|ache|soreness|niggle)\s+(?:is|has|'s)\s+(?:gone|cleared|settled)\b/i
 // Training soreness (DOMS) said as such, with no word of hurt or injury: a coach does not triage that.
 const DOMS = /\bDOMS\b|\b(?:sore|stiff|achy|aching)\b[^.?!]{0,30}\b(?:from|after)\s+(?:yesterday|last\s+night|the\s+(?:session|workout|gym|class)|my\s+(?:session|workout|training)|leg\s+day|training|the\s+\w+\s+session)\b/i
+// "Legs are sore from Sunday's session", "from football" (1 Jan 2027: the card he asked for was refused and nothing was said). A big
+// muscle group, sore, FROM something done. Never the chest, back, neck, a joint or ONE leg: those still get the question.
+const MUSCLE_SORE = /\b(?:legs|quads|hamstrings|hammies|glutes|arms|biceps|triceps|lats|abs|muscles)\b(?:\s+(?:are|is|feel|still|really|so|a\s+bit|pretty|proper|very|just)){0,4}\s+(?:sore|stiff|achy|aching)\b[^.?!,]{0,12}\b(?:from|after)\s+\w/i
 const HURT_OR_INJURY = /\b(?:hurts?|hurting|pain(?:s|ful)?|injur\w*|tweak\w*|strain\w*|sprain\w*|pulled|twinge\w*)\b/i
 
 /** Does this message report pain (not its absence, and not plain training soreness)? */
 export function mentionsPain(message: string | null | undefined): boolean {
   const t = String(message ?? '')
   if (!PAIN_WORDS.test(t) || NO_PAIN.test(t)) return false
-  if (DOMS.test(t) && !HURT_OR_INJURY.test(t)) return false
+  if ((DOMS.test(t) || (MUSCLE_SORE.test(t) && !HURT_RED_FLAG.test(t) && !/\b(?:fall|fell|crash|accident|knees?|ankles?|hips?|back|shoulders?|elbows?|wrists?|neck)\b/i.test(t))) && !HURT_OR_INJURY.test(t)) return false
   return true
 }
 

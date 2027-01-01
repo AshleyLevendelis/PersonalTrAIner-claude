@@ -22,7 +22,9 @@ import { fatLossSilenced as fatLossSilencedOn, fatLossQuietOn, markFatLossQuiet,
 import { usualTimeLine, ownMessagesLine } from "./own-messages-line.ts";
 import { SLIM_RULES } from "./slim-rules.ts";
 import { asTodaysResponse, slimTools } from "./slim-tools.ts";
-import { conditioningFact, lineBesideCard, withoutFixedWords } from "./slim-coach.ts";
+import { conditioningFact, lineBesideCard, showsWorkingOut, withoutFixedWords, withoutWorkingOut } from "./slim-coach.ts";
+import { dishAllergenCheck, dishFact } from "./dish-allergens.ts";
+import { occasionFact } from "../_shared/occasions.ts";
 import { answerFirst } from "./answer-first.ts";
 import { assumedLine, computeMealMacros, doubtAboutLoggedMeal, type MealIngredientLine } from "../_shared/food-db.ts";
 import { readIngredientText, splitCompoundFoodLine } from "../_shared/ingredient-units.ts";
@@ -3738,6 +3740,11 @@ ${context.dietary_preferences && context.dietary_preferences.length > 0 ? `- Die
     // THE FAT-LOSS TREND IS NOT FOR A HEALTH OR EATING-VERY-LITTLE TURN (fat-loss-silence.ts): no reading, no card.
     // ...and for 48 hours after one (fat_loss_quiet, the phone's record of an earlier silenced turn).
     const fatLossSilenced = fatLossSilencedOn(message, cautiousHealth(context)) || fatLossQuietOn({ fat_loss_quiet: context.fat_loss_quiet });
+    // WHAT DAY IT IS, AS A FRIEND WOULD MEAN IT (Ashley, 1 Jan 2027; occasions.ts): once, in the coach's own words, never on a turn about health.
+    const unwell = typeof message === "string" && (SYMPTOM_WORDS.test(message) || mentionsPain(message));
+    const dishLine = slim ? dishFact(typeof message === "string" ? message : "", context.allergies, context.dietary_preferences) : "";
+    const occasionLine = unwell ? "" : occasionFact(typeof context.current_local_date === "string" ? context.current_local_date : null,
+      (Array.isArray(history) ? history : []).filter((h: { role?: string; content?: unknown }) => h?.role !== "user" && typeof h?.content === "string").map((h: { content: string }) => h.content));
     const turnFacts = `USER PROFILE:
 ${userName ? `- Name: ${userName}\n` : ''}${knownFactLines([["Age", context.profile.age, " years"], ["Gender", context.profile.gender], ["Height", context.profile.height_cm, " cm"], ["Weight", context.profile.weight_kg, " kg"], ["Activity Level", context.profile.activity_level], ["Fitness Goal", context.profile.fitness_goal]])}- Equipment Access: ${context.profile.equipment_access_described || context.profile.equipment_access || 'not recorded'}
 - Their kit: ${context.profile.kit_said || 'nothing beyond the choice above'}
@@ -3821,7 +3828,7 @@ ${context.fat_loss_context}
 ` : ""}${context.cardio_log_history ? `CARDIO & CONDITIONING HISTORY (last 14 days: activity, duration, effort):
 ${context.cardio_log_history}
 ` : ''}${appDecisionsFor(typeof message === 'string' ? message : '')}${whyInPlanLines(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, { sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], healthConditions: typeof context.health_conditions === 'string' ? context.health_conditions : null, previousUserMessage, goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null })}${whyAnswerRule(message, { goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null, sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], previousUserMessage })}
-${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${slim ? conditioningFact(context.conditioning_turn) : ''}`;
+${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${slim ? conditioningFact(context.conditioning_turn) : ''}${occasionLine ? `\n${occasionLine}` : ''}${dishLine ? `\n${dishLine}` : ''}`;
 
     // "MORE DETAIL" (his ruling (B), 6 Dec 2026; more-detail.ts): the button under an advice answer, or a typed "more
     // detail", gets the fuller answer: thinking on, a bigger output cap, no tool, the voice pass at three to six points.
@@ -3909,7 +3916,14 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${
         await new Promise(done => setTimeout(done, 700));
         r = await send(null);
       }
-      const usage = r.ok ? await r.clone().json().catch(() => null) : null;
+      let usage = r.ok ? await r.clone().json().catch(() => null) : null;
+      // The model's private working-out is never a reply: asked again once, then taken out (slim-coach.ts).
+      if (slim && usage && showsWorkingOut(usage)) {
+        console.log("working-out in the reply; asked again");
+        const again = await send(null);
+        const second = again.ok ? await again.json().catch(() => null) : null;
+        usage = withoutWorkingOut(second ?? usage);
+      }
       console.log(`timing model-call ms=${Date.now() - callStart} tools=${withTools} detail=${detailTurn} rules_chars=${(short.rules ?? COACH_RULES).length} safety_chars=${safetyFacts.length} facts_chars=${turnFacts.length} turns=${turns.length}`);
       if (usage) console.log(usageLine(`chat-${label}`, usage));
       // A merged tool is today's tool again before anything reads the answer (slim-tools.ts).
@@ -6699,6 +6713,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${
     // 30 Nov 2026 sent the generic "I got ahead of myself" line instead). Checked first, never on a turn where she
     // describes a symptom, and its sentence replaces any refusal's last resort on that turn (pregnancyLastResort).
     const pregnancyEating = pregnancyEatingCheck(context.pregnant, guardMessage);
+    // A dish they named that usually holds what they are allergic to (dish-allergens.ts): with the day's checks, on this plain reply only.
+    if (slim) todayChecks.push(dishAllergenCheck(typeof message === "string" ? message : "", context.allergies, context.dietary_preferences));
     const plain = pregnancyLastResort(await resolvePlainReply({
       contents,
       firstParts: parts,
@@ -6722,7 +6738,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${
     // app's own sentence and is never edited.
     let finalReply = plain.reply;
     // THE SHORT COACH'S WORDS ARE NOT EDITED BY A SECOND CALL: on the live coach 36 of 42 answers were rewritten by it.
-    if (slim && !detailTurn) return new Response(JSON.stringify({ reply: plain.reply, ...(handedBack ? { offerRefused: handedBack } : {}), ...(plain.source !== "floor" ? { [DETAIL_CANDIDATE]: true } : {}) }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    if (slim && !detailTurn) return new Response(JSON.stringify({ reply: plain.reply, ...(handedBack ? { offerRefused: handedBack } : {}), ...(plain.source !== "floor" && plain.reply.length >= 220 ? { [DETAIL_CANDIDATE]: true } : {}) }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     if (plain.source !== "floor") {
       const voiced = await voicePass(
         plain.reply,

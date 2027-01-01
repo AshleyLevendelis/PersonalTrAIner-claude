@@ -2,3 +2,9 @@ out/
 hc/
 calls.txt
 __pycache__/
+spend/
+hold-gym.json
+hold-oth.json
+one.json
+sf*.json
+six*.json

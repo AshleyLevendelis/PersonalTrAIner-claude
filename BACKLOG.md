@@ -29554,6 +29554,11 @@ Newest first. One line each.
 
 
 
+## The short coach is ready to switch on, and it knows what day it is (1 Jan 2027)
+The owner, 31 Dec: the chat "still responds with canned, ready responses"; 1 Jan: "the chat missed an opportunity to wish me a happy new year ... it should speak like a person but steer the conversation to training". Full record and numbers: `docs/plans/slim-coach.md`. Behind COACH_SHORT; unset is the old coach.
+Both coaches gain: the day as a fact (`occasions.ts`), muscle soreness FROM training no longer read as pain (never a joint, the back, one leg, a fall or swelling), "are all clear" read as an allergen promise, and "I'll mark today as ..." read as a promise. `test:slim-coach` (87 checks).
+QUEUED from an outside rating of a pull day (5.5 of 10) on a plan made on 15 Nov: its ankle drill is gone from plans made since (the rehab-only rule); measured on 250 new plans, front raises are on 18 of 512 pull days and shrugs on 118, rear delts on 319. Next exercise batch (CSCS, mine): no front raise on a pull day, rear delts first, a shrug last; a slow tempo cue off the bird dog; the phase note and the readiness line said so they agree.
+
 ## 27 Dec 2026: the GP hold after its third review (gp-hold-scope.ts, App.tsx)
 What was wrong: the coach door took out "Ring your maternity unit now" and "Stop exercising now and rest" and left the walks line alone; a
 sign that came back could not be ticked again; a phone left open on walks showed them, and could build over the plan made on another phone.
