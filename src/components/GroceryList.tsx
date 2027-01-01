@@ -129,7 +129,7 @@ export function GroceryList({ profileId, mealPools, targets, targetsFor, softLik
       setItems(await getAllItems(profileId, { strict: true }))
       setElsewhereCount(readGroceryElsewhereCount(profileId))
     } catch (err) {
-      console.error('Reading the shopping list failed; keeping what is on screen', err)
+      console.error('Reading the shopping list failed', err)
     } finally {
       setLoading(false)
     }

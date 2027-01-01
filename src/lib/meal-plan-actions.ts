@@ -116,7 +116,7 @@ export async function swapMealSlot(ctx: MealPlanActionContext, slot: MealSlotNam
   try {
     await setMealPick(ctx.profileId, ctx.today, slot, applied.name)
   } catch (err) {
-    console.error('swapMealSlot: setMealPick failed — not applying the swap on screen', err)
+    console.error('swapMealSlot: setMealPick failed', err)
     return false
   }
   ctx.setPicks(prev => ({ ...prev, [slot]: applied.name }))

@@ -110,7 +110,7 @@ export async function recordEaseOffOrPutBack(
   try {
     return { row: await createPlanAdaptation(input) }
   } catch (err) {
-    console.error('Recording an ease-off failed; putting its weeks back:', err)
+    console.error('Recording an ease-off failed:', err)
     // The weeks the executor saved: the ones it handed back as new objects (pending-action-executor.ts changedWeeks).
     const changed = before.filter(w => { const now = after.find(a => a.week_number === w.week_number); return !!now && now !== w })
     try {
@@ -332,7 +332,7 @@ export async function checkAndRevertExpiredAdaptations(profileId: string, live: 
       // the rebuild that puts the plan back (a rebuild drops a stand-in whose reason has ended).
       // A DROPPED CONNECTION IS NOT A BROKEN ENDING (B6 second review, 3): a part of the app that could not be fetched,
       // or a read that never reached the server, is retried on the next load and never counts toward giving up.
-      if (passingFailure(err)) { console.error('Working out an ease-off ending failed on the connection; the next load retries:', err); continue }
+      if (passingFailure(err)) { console.error('Working out an ease-off ending failed on the connection:', err); continue }
       const attempts = noteEndingFailure(row.id)
       console.error(`Working out an ease-off ending failed (attempt ${attempts} of ${EASE_OFF_END_ATTEMPTS}):`, err)
       if (attempts < EASE_OFF_END_ATTEMPTS) continue

@@ -9644,7 +9644,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const cleanedText = floored.text
     const blank = floored.blank
     if (blank) {
-      console.error('chat: empty reply with nothing to render — the coach said nothing at all')
+      console.error('chat: empty reply with nothing to render')
       // ARM RETRY, or the sentence above tells her to tap a button that is not
       // there. `lastFailedInput` is what the Retry affordance reads, and until
       // now only the catch block set it — a turn that came back 200-and-empty

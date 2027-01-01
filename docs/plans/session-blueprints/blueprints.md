@@ -544,3 +544,7 @@ Where this differs from the tables above, this wins.
 4. **Lifting days keep to the time asked for**: a beginner's fat-loss walks at another time of a lifting day are gone. A walk stays after the lifting only where the time asked for has room for 12 minutes or more.
 5. **From 60, and pregnant**: the same two, not two more. The walk a beginner over 60 had set on a lifting day goes with the rest; a novice over 60 keeps theirs.
 6. **Basis**: the activity guidelines (WHO 2020, ACSM) ask about 150 minutes a week, and three short sessions reach a fraction of it. An easy walk is the lightest dose there is and costs the next session nothing. **Cost, said plainly**: a beginner losing fat who skips the walks has only the steps target beside the lifting.
+
+## (n) The card waits for a ticked set (the owner, 1 Jan 2027: "Hold until the exercise has been ticked off"; the details CSCS)
+
+Every plan, not only these. The weeks ahead are a forecast; today's weight for a lift with nothing ticked is what its first loading week asked, in this block's reps and effort, without the weekly steps, the block's gain or (k)'s climb. So (k) is seen in the weeks ahead and never on the card of somebody who logs nothing, and a log puts a lift on its own sets. Basis: a load nobody has lifted yet has produced no adaptation to build on.

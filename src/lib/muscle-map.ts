@@ -194,7 +194,7 @@ export function readMuscleMap(entry: MuscleMapInput): MuscleMapReading {
         unrecognised.push(raw)
         if (!warned.has(m)) {
           warned.add(m)
-          console.warn(`[muscle-map] no body shape mapped for muscle "${raw}" — it will not be highlighted`)
+          console.warn(`[muscle-map] no body shape mapped for muscle "${raw}"`)
         }
         continue
       }

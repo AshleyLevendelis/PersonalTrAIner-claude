@@ -50,6 +50,8 @@ import type { PendingActionReceipt } from './pending-actions-store'
 import { wontText } from './fact-display'
 import { blockShape } from './timer-engine'
 
+const NO_PROFILE = 'No profile to save against'
+
 /**
  * THE PLAN TO DRAW AFTER A CONFIRM: the one that was SAVED, never the one that was attempted (27 Oct 2026).
  *
@@ -155,7 +157,7 @@ export async function executeExerciseSwap(
   // (The row is not there any more: a write that changed nothing must not read as one that did.)
   if (updatedMesocycle === mesocycle) return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'propose_exercise_swap', error: 'That exercise is no longer on that day, so nothing was changed' }] } }
   if (!profile.id) {
-    return { mesocycle: updatedMesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
+    return { mesocycle: updatedMesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: NO_PROFILE }] } }
   }
 
   try {
@@ -278,7 +280,7 @@ export async function executeExerciseRemove(
     return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'propose_exercise_remove', error: result.refusal ?? "That couldn't be removed" }] } }
   }
   if (!profile.id) {
-    return { mesocycle: result.mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
+    return { mesocycle: result.mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: NO_PROFILE }] } }
   }
   try {
     await saveScopedEdit(profile.id, result.mesocycle, payload.weekNumber, payload.scope, { from: mesocycle })
@@ -368,7 +370,7 @@ export async function executeExerciseAdd(
   })
   if (!result.changed) return fail(result.refusal ?? "That couldn't be added")
   if (!profile.id) {
-    return { mesocycle: result.mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
+    return { mesocycle: result.mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: NO_PROFILE }] } }
   }
   try {
     await saveScopedEdit(profile.id, result.mesocycle, payload.weekNumber, payload.scope, { from: mesocycle })
@@ -418,7 +420,7 @@ export async function executeExerciseBan(
     ({ mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'propose_exercise_ban', error }] } })
 
   const name = payload.exerciseName
-  if (!profile.id) return fail('No profile to save against')
+  if (!profile.id) return fail(NO_PROFILE)
   if (exclusions.some(e => e.toLowerCase() === name.toLowerCase())) {
     return fail(`${name} is already on your never-again list.`)
   }
@@ -485,7 +487,7 @@ export async function executeExerciseReorder(
     return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'propose_exercise_reorder', error: result.refusal ?? "That couldn't be moved" }] } }
   }
   if (!profile.id) {
-    return { mesocycle: result.mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
+    return { mesocycle: result.mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: NO_PROFILE }] } }
   }
   try {
     await saveScopedEdit(profile.id, result.mesocycle, payload.weekNumber, payload.scope, { from: mesocycle })
@@ -924,7 +926,7 @@ export async function executeMealDayMove(
       await setMealPick(profileId, leg.date, leg.slot, leg.name)
       written.push({ leg, poolIndex })
     } catch (err) {
-      console.error('executeMealDayMove: a write did not save — putting back what did', err)
+      console.error('executeMealDayMove: a write did not save', err)
       // This leg's own copy may be in the pool without its pick.
       if (added && poolIndex !== null) await undoMealAddition(profileId, added, poolIndex).catch(() => false)
       // Every leg already written goes back to what it was. A leg that will
@@ -988,7 +990,7 @@ export async function undoMealDayMove(
       if (!ok) throw new Error('the pick would not clear')
       restored.push(leg)
     } catch (err) {
-      console.error('undoMealDayMove: a pick did not go back — putting the swap back', err)
+      console.error('undoMealDayMove: a pick did not go back', err)
       // Whatever was put back is swapped again, so the two days agree with
       // each other; one that will not swap again is shown as it now stands.
       const notSwappedAgain: MealDayMoveLeg[] = []
@@ -1098,7 +1100,7 @@ export async function executeInjuryAdaptation(
   const result = { mesocycle: next, touchedSlots: substitution?.touchedSlots ?? [] }
 
   if (!profile.id) {
-    return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
+    return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: NO_PROFILE }] } }
   }
 
   const savedInjury = await saveEaseOffWeeks(profile.id, mesocycle, result.mesocycle, 'executeInjuryAdaptation')
@@ -1186,7 +1188,7 @@ export async function executeLastingInjury(
   }
 
   if (!profile.id) {
-    return { mesocycle: nextMesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
+    return { mesocycle: nextMesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: NO_PROFILE }] } }
   }
 
   try {
@@ -1246,7 +1248,7 @@ export async function executeInjuryRecovered(
   payload: InjuryRecoveredPayload,
 ): Promise<InjuryRecoveredResult> {
   if (!profile.id) {
-    return { receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
+    return { receipt: { landed: [], failed: [{ op: 'save', error: NO_PROFILE }] } }
   }
   try {
     await updateProfileField(profile.id, { injuries: profile.injuries.filter(i => i !== payload.injuryCode) })
@@ -1350,7 +1352,7 @@ export async function executeEquipmentAdaptation(
   const record: AdaptationRecord = { version: 2, days: targetDays, changes: withFormatsLeft(result.changes, result.mesocycle) }
 
   if (!profile.id) {
-    return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
+    return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: NO_PROFILE }] } }
   }
 
   const savedKit = await saveEaseOffWeeks(profile.id, mesocycle, result.mesocycle, 'executeEquipmentAdaptation')
@@ -1816,7 +1818,7 @@ export async function executeCardioSession(
   if (payload.appSuggested) next = plansWithinHardDayBudget(next, profile.concurrent_activities, touched, (wn, d) => wn !== payload.weekNumber || wrote.has(d))
 
   if (!profile.id) {
-    return { mesocycle: next, preImage, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
+    return { mesocycle: next, preImage, receipt: { landed: [], failed: [{ op: 'save', error: NO_PROFILE }] } }
   }
   try {
     await saveScopedEdit(profile.id, next, payload.weekNumber, payload.scope, { from: mesocycle })
@@ -2299,7 +2301,7 @@ export async function executeRestDay(
   payload: RestDayPayload,
 ): Promise<RestDayResult> {
   if (!profile.id) {
-    return { receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
+    return { receipt: { landed: [], failed: [{ op: 'save', error: NO_PROFILE }] } }
   }
   const ok = await setDeliberateRest(profile.id, payload.date, true)
   if (!ok) {
@@ -2361,7 +2363,7 @@ export async function executeSwapForActivity(
   payload: SwapForActivityPayload,
 ): Promise<SwapForActivityResult> {
   if (!profile.id) {
-    return { receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
+    return { receipt: { landed: [], failed: [{ op: 'save', error: NO_PROFILE }] } }
   }
   const ok = await setSwappedForActivity(profile.id, payload.date, payload.activityName)
   if (!ok) {
@@ -2428,7 +2430,7 @@ export async function executeCircuitLog(
   payload: CircuitLogPayload,
 ): Promise<{ receipt: PendingActionReceipt }> {
   if (!profile.id) {
-    return { receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
+    return { receipt: { landed: [], failed: [{ op: 'save', error: NO_PROFILE }] } }
   }
   const landed: string[] = []
   const failed: PendingActionReceipt['failed'] = []
@@ -2482,7 +2484,7 @@ export async function executeCardioLog(
   payload: CardioLogPayload,
   countAsWorkout: boolean,
 ): Promise<{ receipt: PendingActionReceipt; counted: boolean }> {
-  if (!profile.id) return { receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] }, counted: false }
+  if (!profile.id) return { receipt: { landed: [], failed: [{ op: 'save', error: NO_PROFILE }] }, counted: false }
   const view = saveCardioLog({
     userId: profile.id,
     date: payload.date,
@@ -2544,7 +2546,7 @@ export async function executeMissedSession(
   payload: MissedSessionPayload,
 ): Promise<MissedSessionResult> {
   if (!profile.id) {
-    return { receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
+    return { receipt: { landed: [], failed: [{ op: 'save', error: NO_PROFILE }] } }
   }
   const ok = await setMarkedMissed(profile.id, payload.date, true)
   if (!ok) {
@@ -2602,7 +2604,7 @@ export async function executeSessionMove(
   payload: SessionMovePayload,
 ): Promise<RestDayResult> {
   if (!profile.id) {
-    return { receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
+    return { receipt: { landed: [], failed: [{ op: 'save', error: NO_PROFILE }] } }
   }
   const ok = payload.writes ? await writeDayChange(profile.id, { writes: payload.writes, clears: payload.clears }) : await setSessionMove(profile.id, payload.fromDate, payload.toDate)
   if (!ok) {

@@ -123,7 +123,7 @@ export async function loadPlanEditContext(
         }
       }
     } catch (err) {
-      console.error('Could not check what has been trained today, so today is being treated as trained:', err)
+      console.error('Could not check what has been trained today:', err)
       closed.add(today)
       loggedTodayNames = null
       readFailed = true

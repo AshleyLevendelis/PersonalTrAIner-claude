@@ -575,9 +575,7 @@ function replaySyncedSince(sinceSeq: number, userId: string, date: string, rows:
 export function saveSet(input: SaveSetInput): ExerciseSetLog | null {
   if (!isLoggableSetWeight(input.weightKg) || !isLoggableSetWeight(input.addedLoadKg ?? 0)) {
     console.error(
-      `Refusing to log an implausible set weight: ${input.weightKg}kg` +
-      `${input.addedLoadKg != null ? ` (+${input.addedLoadKg}kg added)` : ''} ` +
-      `for "${input.exerciseName}" — the ceiling is ${MAX_LOGGABLE_SET_KG}kg.`
+      `Refusing to log an implausible set weight: ${input.weightKg}kg for "${input.exerciseName}"`
     )
     return null
   }
@@ -967,8 +965,7 @@ async function upsertSetRow(sessionId: string, set: PendingSet): Promise<void> {
   if (isUnmatchedConflictTargetError(error) || isMissingColumnError(error, 'drop_index')) {
     if (set.dropIndex > 0) {
       console.warn(
-        '[Set Log] the drop set is saved on this device but cannot sync yet — the database has not run ' +
-        'migration 20260919160000_add_drop_index_to_set_logs. It will sync itself once that migration is applied.'
+        '[Set Log] drop set kept on this device: migration 20260919160000 is not applied'
       )
       throw error
     }
@@ -983,8 +980,7 @@ async function upsertSetRow(sessionId: string, set: PendingSet): Promise<void> {
   // is dropped, only until db:push-both runs.
   if (set.addedLoadKg != null && isMissingColumnError(error, 'added_load_kg')) {
     console.warn(
-      '[Set Log] added_load_kg column not present — the set was saved WITHOUT its added weight. ' +
-      'Run `npm run db:push-both` to apply migration 20260825120000.'
+      '[Set Log] saved without its added weight: migration 20260825120000 is not applied'
     )
     const { error: retryError } = await supabase.from('exercise_set_logs').upsert(base, conflict)
     if (retryError) throw retryError

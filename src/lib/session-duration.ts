@@ -180,10 +180,7 @@ function computeSetWorkSeconds(reps: string, fallbackSeconds: number, exerciseNa
   // fixed. Mirrors the discipline of the load-ceiling warning in
   // load-prescription.ts — log, don't just absorb.
   console.warn(
-    `[Session Duration] "${exerciseName ?? 'unknown exercise'}" reps string "${reps}" didn't match any known ` +
-    `prescription pattern (rep count/range, "Ns"/"N-Ms" time, or "Nm" distance) — falling back to a flat ` +
-    `${fallbackSeconds}s estimate. This default looks plausible but is very likely wrong; trace why the ` +
-    `string didn't parse rather than trusting the fallback.`
+    `[Session Duration] "${exerciseName}": "${reps}" not understood, read as ${fallbackSeconds}s`
   )
   return fallbackSeconds
 }

@@ -42,7 +42,7 @@ for (const name of (await rows()) ?? []) {
   const sel = `[...document.querySelectorAll('[data-today-exercises] [data-exercise-name]')].find(r => r.dataset.exerciseName === ${JSON.stringify(name)})`
   if (!(await ev(`!!${sel}?.querySelector('[data-set-tick]')`))) { await clickAt(`${sel}?.querySelector('[role="button"]')`); await wait(900) }
   const text = await ev(`${sel}?.innerText ?? ''`)
-  if (/First time on this lift/.test(text) && await ev(`!!${sel}?.querySelector('[data-set-tick="open"][data-next-set="Set 2"]')`)) { subject = { name, sel, text }; break }
+  if (/First time on this lift|No sets logged for this exercise yet/.test(text) && await ev(`!!${sel}?.querySelector('[data-set-tick="open"][data-next-set="Set 2"]')`)) { subject = { name, sel, text }; break }
   await clickAt(`${sel}?.querySelector('[role="button"]')`); await wait(500)
 }
 console.log('\n  1. THE CARD')

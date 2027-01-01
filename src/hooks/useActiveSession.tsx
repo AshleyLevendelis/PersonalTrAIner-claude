@@ -789,7 +789,7 @@ export function ActiveSessionProvider({
       // THE MINUTES THE FINISH WORKED OUT (the lead's review of W8, item 6), never a second figure from a later read.
       await markSessionCompleted(sessionId, new Date(record.finishedAtIso ?? record.serverCloseFailedAt), record.serverCloseMinutes)
     } catch (e) {
-      console.error('Retrying a session close failed; will try again next time:', e)
+      console.error('Retrying a session close failed:', e)
       return
     }
     closeSynced(profileId, record.date)

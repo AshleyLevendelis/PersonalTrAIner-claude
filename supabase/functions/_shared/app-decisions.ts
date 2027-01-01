@@ -115,7 +115,7 @@ export const APP_DECISIONS: AppDecision[] = [
     rule: 'A warm-up box cannot be ticked at or above the working weight; the app says to log it as the first working set instead. Warm-ups not yet logged are worked out again toward the first working set as it stands (logged, typed or printed), same rows, always a step under it.',
     why: 'A warm-up climbs toward the weight you are actually about to lift; one at the working weight is a working set, and counting it as a warm-up would hide real work from your progress.' },
   { area: 'Load', anchor: { file: 'src/lib/load-prescription.ts', token: 'UNVERIFIED_RAMP_STEP_KG' }, also: ['weight', 'increase', 'jump'],
-    rule: 'Until you log a lift, its planned weight goes up one step a loading week, reps held (at most 2.5 kg upper body, 5 kg lower body), to at most 10% over the estimate (15% for a novice, more for a beginner). A lift whose weight you gave us, one new to you, a carry, pregnancy, a health condition, an injured joint, or a level not read stops at the estimate.',
+    rule: 'Until you log a lift, its weight in the weeks ahead goes up one step a loading week, reps held (at most 2.5 kg upper body, 5 kg lower), to at most 10% over the estimate (15% for a novice, more for a beginner). A lift whose weight you gave us, one new to you, a carry, pregnancy, a health condition, an injured joint, or a level not read stops at the estimate.',
     why: 'A coach adds weight to a main lift a little at a time and keeps the reps; reps first is for small weights.' },
   { area: 'Progression', anchor: { file: 'src/lib/exercise-plan.ts', token: 'carriedBlockMaxKg' }, also: ['next block', 'new block', 'same weights', 'block start', 'not going up', 'staying the same', 'repeat'],
     rule: 'Each new block starts from the average of the last one\'s loading weeks, worked out as a max, plus a small gain for your level (most for a beginner, least for an advanced lifter), at the new block\'s reps and effort; a main lift back after a block on its close variation keeps both blocks\' gain. Nothing is re-priced from the starting table, so no block repeats an earlier one.',
@@ -219,6 +219,9 @@ export const APP_DECISIONS: AppDecision[] = [
   { area: 'Progression', anchor: { file: 'src/lib/todays-card-weights.ts', token: 'const firstExposure = async' }, also: ['first session', 'first time on this lift', 'never done', 'find your weight'],
     rule: 'The first session of a loaded lift he has never logged, outside the testing week, opens at no more than the testing week\'s price for his level at today\'s reps, and the card says to find the weight from there. With his other lifts logged it opens from how he stands against the plan, above its number only for someone who may catch up.',
     why: 'A level picked at setup can be wrong, and a first exposure must be safe for someone who overrated himself; the build-up and the set 1 question find his real weight, and later weeks climb from his log.' },
+  { area: 'Progression', anchor: { file: 'src/lib/card-hold.ts', token: 'heldUntilDone' }, also: ['not going up', 'same weight', 'holds', 'not logged', 'tick', 'no sets logged'],
+    rule: 'Today\'s weight never goes up because a week went by. Until a set of the lift is ticked it stays at what its first loading week asked, said in a new block\'s reps and effort; carries, belts and help on assisted lifts hold the same way, and the weeks ahead are only a forecast.',
+    why: 'You get stronger by doing the lift, not by the date, so a weight you have not lifted yet has not been earned. Tick a set and it starts to move.' },
   { area: 'Progression', anchor: { file: 'src/lib/progression-engine.ts', token: 'findWeightStartKg' }, also: ['too easy', 'find your weight'],
     rule: '"Too easy" makes the next session a find-your-weight session starting 10% heavier (at least one step) for a lifter the app lets catch up; go up while it still feels easy and the heaviest good set becomes your weight. A beginner, a sore joint, pregnancy or a level not known moves one step instead (the next line).',
     why: 'A weight that easy is far off, so it is re-tested rather than crept towards one small step a session.' },
@@ -889,6 +892,7 @@ export const APP_DECISIONS: AppDecision[] = [
 
 /** Files that mention a coaching decision but make none of their own; each with the reason. */
 export const APP_DECISIONS_EXEMPT: Record<string, string> = {
+  'src/lib/session-blueprints.ts': 'the session sheet, switched off: no plan anybody has comes from it; its entries are written when it is switched on',
   'src/lib/block-volume.ts': 'moves sets to hold the weekly band; the band and the count it holds have their own entry (weekly-volume.ts)',
   'src/lib/screen-ban.ts': 'the words of a ban and which movement the week loses; the plan rules it reads have their own entries',
   'src/lib/training-base.ts': 'counts logged weeks for the health-training.ts rule, which has its own entry',

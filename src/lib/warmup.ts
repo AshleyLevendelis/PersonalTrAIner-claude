@@ -927,7 +927,7 @@ function rebuildWarmupCore(day: WorkoutDay, profile: UserProfile): WorkoutDay {
       ),
     })
   } catch (err) {
-    console.error('[settle-week] warm-up rebuild failed; keeping the previous one', err)
+    console.error('[settle-week] warm-up rebuild failed', err)
     return day
   }
 }

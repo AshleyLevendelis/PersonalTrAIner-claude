@@ -115,7 +115,7 @@ async function readFavouriteNames(profileId: string): Promise<Set<string> | null
     // would change which day is served and what new meals are asked for.
     // Null, and watchFavouriteNames keeps the last good answer. Logged, so a
     // read that fails every time is not indistinguishable from no favourites.
-    console.error('Reading favourite meals failed — keeping the last good list:', error)
+    console.error('Reading favourite meals failed:', error)
     return null
   }
   return new Set((data as { name: string }[]).map(r => r.name))

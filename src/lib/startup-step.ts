@@ -12,7 +12,7 @@ export async function startupStep<T>(label: string, run: () => Promise<T> | T, n
   try {
     return await run()
   } catch (err) {
-    console.error(`Start-up check "${label}" failed; the next checks still run:`, err)
+    console.error(`Start-up check "${label}" failed:`, err)
     return nothing
   }
 }

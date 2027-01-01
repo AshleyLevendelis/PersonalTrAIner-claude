@@ -142,7 +142,7 @@ export function DevTestPage({ profile, exercisePlan, mealPlan, onBack }: DevTest
                 <h1 className="text-lg font-bold">Developer Testing Panel</h1>
               </div>
             </div>
-            <Badge variant="outline" className="border-amber-400/60 text-amber-700 dark:text-amber-300">
+            <Badge variant="outline" className="border-amber-400/60 text-amber-300">
               DEV ONLY
             </Badge>
           </div>
@@ -162,7 +162,7 @@ export function DevTestPage({ profile, exercisePlan, mealPlan, onBack }: DevTest
           </Card>
 
           {/* Constraint Audit available even without profile */}
-          <Card className="border-purple-300/60 dark:border-purple-700/40">
+          <Card className="border-purple-700/40">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">
                 <Shield className="size-5 text-purple-500" />
@@ -187,11 +187,11 @@ export function DevTestPage({ profile, exercisePlan, mealPlan, onBack }: DevTest
                 </Button>
                 {auditReport && (
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="border-green-400/60 text-green-700 dark:text-green-300">
+                    <Badge variant="outline" className="border-green-400/60 text-green-300">
                       {auditReport.passed} passed
                     </Badge>
                     {auditReport.failed > 0 && (
-                      <Badge variant="outline" className="border-red-400/60 text-red-700 dark:text-red-300">
+                      <Badge variant="outline" className="border-red-400/60 text-red-300">
                         {auditReport.failed} failed
                       </Badge>
                     )}
@@ -238,7 +238,7 @@ export function DevTestPage({ profile, exercisePlan, mealPlan, onBack }: DevTest
               <h1 className="text-lg font-bold">Developer Testing Panel</h1>
             </div>
           </div>
-          <Badge variant="outline" className="border-amber-400/60 text-amber-700 dark:text-amber-300">
+          <Badge variant="outline" className="border-amber-400/60 text-amber-300">
             DEV ONLY
           </Badge>
         </div>
@@ -246,19 +246,19 @@ export function DevTestPage({ profile, exercisePlan, mealPlan, onBack }: DevTest
 
       <main className="max-w-4xl mx-auto px-4 py-6 space-y-6">
         {/* Section 1: Virtual Clock */}
-        <Card className="border-blue-300/60 dark:border-blue-700/40">
+        <Card className="border-blue-700/40">
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
               <Calendar className="size-5 text-blue-500" />
               <CardTitle className="text-base">Virtual Clock</CardTitle>
               {clockActive && (
-                <Badge className="ml-auto bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">
+                <Badge className="ml-auto bg-blue-900/40 text-blue-300">
                   Override Active
                 </Badge>
               )}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Override the current date for all schedule-lock and mesocycle-week logic. Jump to any point in the program timeline.
+              Changes today's date.
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -299,10 +299,10 @@ export function DevTestPage({ profile, exercisePlan, mealPlan, onBack }: DevTest
             </div>
 
             {clockActive && (
-              <div className="text-xs bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-200 rounded-md px-3 py-2">
+              <div className="text-xs bg-blue-900/20 text-blue-200 rounded-md px-3 py-2">
                 App time is overridden to: <strong>{clockDate}</strong>
                 {profile.created_at && (
-                  <span className="ml-2 text-blue-600 dark:text-blue-400">
+                  <span className="ml-2 text-blue-400">
                     (Program day {Math.max(0, Math.floor((new Date(clockDate).getTime() - new Date(profile.created_at).getTime()) / (1000 * 60 * 60 * 24)))})
                   </span>
                 )}
@@ -312,7 +312,7 @@ export function DevTestPage({ profile, exercisePlan, mealPlan, onBack }: DevTest
         </Card>
 
         {/* Section 2: Schedule Lock Bypass */}
-        <Card className="border-red-300/60 dark:border-red-700/40">
+        <Card className="border-red-700/40">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -337,7 +337,7 @@ export function DevTestPage({ profile, exercisePlan, mealPlan, onBack }: DevTest
           </CardHeader>
           {bypassActive && (
             <CardContent className="pt-0">
-              <div className="text-xs bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-200 rounded-md px-3 py-2">
+              <div className="text-xs bg-red-900/20 text-red-200 rounded-md px-3 py-2">
                 All schedule locks are bypassed. Every day in the program is accessible and loggable.
               </div>
             </CardContent>
@@ -345,7 +345,7 @@ export function DevTestPage({ profile, exercisePlan, mealPlan, onBack }: DevTest
         </Card>
 
         {/* Section 3: Synthetic Data Seeder */}
-        <Card className="border-green-300/60 dark:border-green-700/40">
+        <Card className="border-green-700/40">
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
               <Database className="size-5 text-green-500" />
@@ -406,7 +406,7 @@ export function DevTestPage({ profile, exercisePlan, mealPlan, onBack }: DevTest
             )}
 
             {seedResult && (
-              <div className={`text-xs rounded-md px-3 py-2 ${seedResult.success ? 'bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-200' : 'bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-200'}`}>
+              <div className={`text-xs rounded-md px-3 py-2 ${seedResult.success ? 'bg-green-900/20 text-green-200' : 'bg-red-900/20 text-red-200'}`}>
                 {seedResult.message}
               </div>
             )}
@@ -414,16 +414,16 @@ export function DevTestPage({ profile, exercisePlan, mealPlan, onBack }: DevTest
             <div className="text-xs text-muted-foreground space-y-1">
               <p>Generates for this profile:</p>
               <ul className="list-disc ml-4 space-y-0.5">
-                <li>Workout logs: progressive weight, varied reps, simulated fatigue/RPE</li>
-                <li>Meal logs: randomized from your plan with 80-120% macro variance</li>
-                <li>Dates aligned to your training schedule</li>
+                <li>Workout logs</li>
+                <li>Meal logs</li>
+                <li>Your training days</li>
               </ul>
             </div>
           </CardContent>
         </Card>
 
         {/* Section 4: Constraint Audit */}
-        <Card className="border-purple-300/60 dark:border-purple-700/40">
+        <Card className="border-purple-700/40">
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
               <Shield className="size-5 text-purple-500" />
@@ -449,11 +449,11 @@ export function DevTestPage({ profile, exercisePlan, mealPlan, onBack }: DevTest
 
               {auditReport && (
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="border-green-400/60 text-green-700 dark:text-green-300">
+                  <Badge variant="outline" className="border-green-400/60 text-green-300">
                     {auditReport.passed} passed
                   </Badge>
                   {auditReport.failed > 0 && (
-                    <Badge variant="outline" className="border-red-400/60 text-red-700 dark:text-red-300">
+                    <Badge variant="outline" className="border-red-400/60 text-red-300">
                       {auditReport.failed} failed
                     </Badge>
                   )}
@@ -517,7 +517,7 @@ function AuditResults({
       </div>
 
       {report.failed === 0 && (
-        <div className="flex items-center gap-2 text-sm text-green-700 dark:text-green-300 bg-green-50 dark:bg-green-900/20 rounded-md px-3 py-2">
+        <div className="flex items-center gap-2 text-sm text-green-300 bg-green-900/20 rounded-md px-3 py-2">
           <CheckCircle2 className="size-4" />
           All {report.totalCombinations} combinations passed all constraint checks.
         </div>
@@ -539,7 +539,7 @@ function AuditCaseRow({ testCase }: { testCase: AuditTestCase }) {
   const label = `${testCase.equipment} / ${testCase.injuries.length > 0 ? testCase.injuries.join('+') : 'none'} / ${testCase.duration} / ${testCase.style}`
 
   return (
-    <div className={`border rounded-md text-xs ${testCase.passed ? 'border-green-200 dark:border-green-800/40' : 'border-red-200 dark:border-red-800/40'}`}>
+    <div className={`border rounded-md text-xs ${testCase.passed ? 'border-green-800/40' : 'border-red-800/40'}`}>
       <button
         type="button"
         className="w-full flex items-center gap-2 px-3 py-2 hover:bg-muted/30 transition-colors text-left"
@@ -557,7 +557,7 @@ function AuditCaseRow({ testCase }: { testCase: AuditTestCase }) {
       </button>
 
       {expanded && testCase.failures.length > 0 && (
-        <div className="border-t px-3 py-2 space-y-1 bg-red-50/50 dark:bg-red-900/10">
+        <div className="border-t px-3 py-2 space-y-1 bg-red-900/10">
           {testCase.failures.map((f, i) => (
             <div key={i} className="flex items-start gap-2">
               <Badge variant="outline" className="text-[0.625rem] shrink-0 mt-0.5">

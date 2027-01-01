@@ -349,7 +349,7 @@ async function recordKitOn(params: KitChangeParams): Promise<KitChangeResult> {
     return { ...plan, mesocycle: params.mesocycle, saved: false, message: DID_NOT_SAVE }
   }
   for (const id of plan.retireIds) {
-    await retireFact(id).catch(err => console.error('recordKitStatement: an earlier kit line was not retired (the kit is the same either way)', err))
+    await retireFact(id).catch(err => console.error('recordKitStatement: an earlier kit line was not retired', err))
   }
   return { ...plan, saved: true, message: null }
 }

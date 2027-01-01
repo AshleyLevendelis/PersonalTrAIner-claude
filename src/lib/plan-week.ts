@@ -101,7 +101,7 @@ export function liveWeekPlanOf(mesocycle: MesocycleWeek[] | null | undefined, li
   const key = `${liveWeek}/${mesocycle.length}`
   if (!warnedWeeks.has(key)) {
     warnedWeeks.add(key)
-    if (typeof console !== 'undefined') console.warn(`[plan-week] week ${liveWeek} is not in the saved plan (${mesocycle.length} weeks): today shows the base week`)
+    if (typeof console !== 'undefined') console.warn(`[plan-week] week ${liveWeek} is not in the saved plan (${mesocycle.length})`)
   }
   return { days: plan, missing: true }
 }

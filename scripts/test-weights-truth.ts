@@ -482,7 +482,7 @@ console.log('\n8. A lift never logged')
   check('harness: a loading week whose printed sets climb', !!strong.name, strong.name)
   clear()
   const c = await cardOf(strong.mm, p, dateOf(strong.w, strong.day), strong.name)
-  check(`${strong.name}, week ${strong.w}: the card says it is a first time, and never "from your last session"`, c.note?.firstTime === true && /First time on this lift/.test(c.note.note) && loadSourceLabel('first_time', true) === 'start here' && loadSourceLabel('first_time') === 'start here', c.note)
+  check(`${strong.name}, week ${strong.w}: the card says it is a first time, and never "from your last session"`, c.note?.firstTime === true && /First time on this lift|No sets logged for this exercise yet/.test(c.note.note) && loadSourceLabel('first_time', true) === 'start here' && loadSourceLabel('first_time') === 'start here', c.note)
   check(`...and set 1's box is the weight it names (${c.row.per_set_load?.map(s => s.load_kg)})`, (c.row.per_set_load ?? []).length > 0 && c.row.per_set_load!.every(s => s.load_kg === c.row.suggested_load_kg), c.row.suggested_load_kg)
 }
 

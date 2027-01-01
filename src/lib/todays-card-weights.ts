@@ -59,6 +59,8 @@ export interface CardNote {
   /** Never logged, and no sister lift to price it from: the number is a start, not his history (22 Dec 2026: it read "from
    *  your last session" over "First time on this lift"). */
   firstTime?: boolean
+  /** Nothing ticked since a week that already asked for the lift: the weight holds (card-hold.ts), and its reason is this line. */
+  held?: boolean
   /** A bodyweight lift's "one more rep": today's target past the plan's top, shown on the row. */
   repsTarget?: number
   /** The row's range today where the card, not the plan, sets it: reps first on a small load, or his kit's heaviest. */
@@ -95,7 +97,7 @@ export interface CardWeights {
 }
 
 /** A never-logged lift's opening weight: `from` names the close variation it was priced from. */
-interface FirstPrice { kg: number; note: string; from?: string }
+interface FirstPrice { kg: number; note: string; from?: string; held?: boolean }
 /** A sister lift's log older than this says nothing about today (related-lift-price.ts keeps the same eight weeks). */
 const SISTER_LOG_MAX_AGE_DAYS = 56
 /** A missed week: a lift trained once a week, one session missed. An earned step is still given (reps-first.ts). */
@@ -216,6 +218,8 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     recommendation: (uid, name, date, high, ctx = {}) =>
       given.recommendation(uid, name, date, high, { ...ctx, onReadFail: () => { failedIds.add(getExerciseId(name)); ctx.onReadFail?.() } }),
   }
+  // HOLD UNTIL IT HAS BEEN TICKED OFF (the owner, 1 Jan 2027; card-hold.ts). A part that cannot load leaves the printed number.
+  const holdPart = () => import('./card-hold').catch(() => null)
   // WEEK 1 IS READ ONLY WHEN IT IS NOT A TESTING WEEK (4 Dec 2026, F8): a plan that skipped the testing week (he gave
   // his lifts) prices week 1's other lifts from the table, and their first session must open as a search too.
   if (!profileId || !workout || workout.exercises.length === 0) return NONE
@@ -268,16 +272,20 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
   }
   const firstExposureLoading = async (ex: Exercise, week: MesocycleWeek | undefined = currentWeek): Promise<FirstPrice | null> => {
     const entry = getExerciseEntry(ex.name)
-    const printed = ex.suggested_load_kg
-    if (!entry || !profile || printed == null || !isExternallyLoaded(entry) || ex.load_source === 'known_weight') return null
+    const forecast = ex.suggested_load_kg
+    if (!entry || !profile || forecast == null || !isExternallyLoaded(entry) || ex.load_source === 'known_weight') return null
     if (week?.isCalibrationWeek || week?.is_deload) return null
     const id = ex.id ?? getExerciseId(ex.name)
     // A FAILED READ IS NOT "NEVER LOGGED": the store answers a failure from the phone's queue alone unless asked to throw.
     const ever = await reads.lastSessionSets(profileId, id, today, { throwOnFail: true }).catch(() => null)
     if (ever == null || ever.length > 0) return null
-    const sister = await fromCloseVariation(ex)
+    // WHAT ITS FIRST WEEK ASKED, NOT WHAT THE DATE HAS MADE OF IT: the forecast climbs a step a week with nothing ticked.
+    const part = await holdPart(), hold = part?.heldUntilDone(ex, mesocycle, week), printed = hold?.kg ?? forecast
+    const sister = await fromCloseVariation({ ...ex, suggested_load_kg: printed })
     if (sister) return sister
-    const price = prescribeLoad(entry, profile, { targetRpeLabel: ex.intensity || '', isFirstBlock: true, isCalibrationWeek: true, sets: ex.sets, repRangeLabel: ex.reps }).starting_weight_kg
+    const priceAt = (reps: string, intensity: string) => prescribeLoad(entry, profile, { targetRpeLabel: intensity, isFirstBlock: true, isCalibrationWeek: true, sets: ex.sets, repRangeLabel: reps }).starting_weight_kg ?? null
+    const now = part && hold && layoff.band === 'none' ? null : priceAt(ex.reps, ex.intensity || ''), then = part && hold ? part.heldUntilDone(ex, mesocycle, week, 0, priceAt)?.kg ?? null : null
+    const price = now != null && then != null ? Math.min(now, then) : now ?? then
     // NEVER LOGGED DECIDES, NOT THE PRICE (the lead's review of e6b989f, S2): every route to a lift he has never done
     // (a swap priced at the testing week's number included) gets the same find-your-weight card. CSCS (mine): with no
     // log there is no evidence, so set 1 is the probe whatever the number; the number is no higher than it was.
@@ -302,6 +310,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     const back = layoff.band !== 'none' ? ', and back from your break' : ''
     // Said only when the number IS his peers' (a barred lifter held at the testing week's price is not).
     const from = peerKg != null && peerKg === fromPeers ? ' (from how your other lifts compare with the plan)' : ''
+    if (part && hold?.earlier && layoff.band === 'none') return { kg, held: true, note: `${part.NO_SETS_LINE} Start at ${shown}${from} and find your weight: go up if set 1 is easy.` }
     return { kg, note: `First time on this lift${back}: start at ${shown}${from} and find your weight. Go up if set 1 is easy; your best good set becomes your weight.` }
   }
   // A CLOSE VARIATION HE HAS NEVER LOGGED STARTS FROM THE LIFT IT STANDS IN FOR (22 Dec 2026, docs/plans/weights-that-
@@ -422,6 +431,9 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       const own = repRange(ex.reps), opening = held.planToday?.opening
       const row = own && opening && !currentWeek?.is_deload ? lowerOf(own, opening) : own
       const help = assistanceToday(ex.suggested_assistance_kg ?? 0, { date: today, low: row?.[0] ?? null, sinceUnknown: isPregnant(profile) && !profile?.due_date }, sessions, d => helpHolds(profile, d))
+      const first = help == null && sessions.length === 0 && !failedIds.has(id) ? { part: await holdPart(), h: null as number | null } : null
+      if (first?.part) first.h = first.part.heldUntilDone(ex, mesocycle, currentWeek)?.assistKg ?? null
+      if (first?.part && first.h != null && first.h > (ex.suggested_assistance_kg ?? 0)) return [ex.name, { kg: first.h, note: first.part.NO_SETS_LINE, got: undefined }, null] as const
       return [ex.name, help, help && row && !currentWeek?.is_deload ? (help.got != null ? heldRow(row, help.got) : row) : null] as const
     }))
     const nextLoads: Record<string, number> = {}
@@ -448,7 +460,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       if (kind === 'first') {
         const f = rec as FirstPrice
         nextLoads[name] = f.kg
-        nextNotes[name] = { note: f.note, didProgress: false, findWeight: true, ...(f.from ? { related: f.from } : { firstTime: true }) }
+        nextNotes[name] = { note: f.note, didProgress: false, findWeight: true, ...(f.from ? { related: f.from } : { firstTime: true }), ...(f.held ? { held: true } : {}) }
         continue
       }
       if (kind === 'related') {
@@ -574,6 +586,21 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       nextLoads[name] = only
       nextNotes[name] = { ...rest, note: easyAskClampedNote(n.note, only, lastKg, perHand) }
     }
+    // EVERY LOADED ROW THE LOG DID NOT PRICE (a carry, a timed hold, a belt, a weight he gave at setup): no higher than the first week that asked for it
+    // since it was last done. Not read is not "never done": that row keeps the printed number.
+    await Promise.all(workout.exercises.map(async ex => {
+      const name = ex.name, belt = ex.suggested_added_load_kg != null, priced = results.some(([n, rec]) => n === name && rec != null)
+      if (ex.weight_set_by_user || priced || (!belt && ex.suggested_load_kg == null) || getExerciseEntry(name)?.mechanics_tier === 'primer') return
+      const last = await given.lastSessionSets(profileId, ex.id ?? getExerciseId(name), today, { throwOnFail: true }).catch(() => null)
+      const part = last && await holdPart()
+      if (!part) return
+      const date = last[0]?.date, done = date ? planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined).week : undefined
+      const hold = part.heldUntilDone(ex, mesocycle, currentWeek, done ?? 0), kg = belt ? hold?.addedKg : hold?.kg
+      if (kg == null || kg >= (belt ? ex.suggested_added_load_kg! : ex.suggested_load_kg!)) return
+      if (belt) nextAdded[name] = kg > 0 && easesWeights(layoff) ? easeAddedKg(kg, layoff) : kg
+      else nextLoads[name] = easesWeights(layoff) ? easeWeightKg(kg, layoff, getExerciseEntry(name)) : kg
+      nextNotes[name] = { note: date ? part.NOT_SINCE_LINE : part.NO_SETS_LINE, didProgress: false, held: true, ...(date || belt ? {} : { firstTime: true }) }
+    }))
     if (late) holdForLatePregnancy(results, workout.exercises, nextLoads, nextNotes, holdAnchors)
   // A PER-LIFT READ THAT FAILED OR TIMED OUT IS NOT KNOWN (the lead's third review of bc08e61, B; his review of 158d55b,
   // item 1): every read above reports a failure (failedIds), and a ramp slot any of whose reads failed stands down, even
@@ -1214,7 +1241,8 @@ export function liveRowExercise(
   // WHERE A RELATED LIFT PRICED IT (30 Nov 2026): said on the row itself, so every reader of today's row (the card,
   // the coach) can name the lift the number came from. Render-time only; never written to the plan.
   const relatedFrom = notes?.[ex.name]?.related
-  const rowEx = relatedFrom && progressedLoad != null && printedEasedFrom == null
+  const said = notes?.[ex.name]
+  const rowEx = said?.held ? { ...loaded, load_guidance: said.note } : relatedFrom && progressedLoad != null && printedEasedFrom == null
     ? { ...loaded, load_source: 'related_lift' as const, load_source_from: relatedFrom }
     : loaded
   const assistKg = notes?.[ex.name]?.assistKg

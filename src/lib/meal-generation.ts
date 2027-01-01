@@ -1201,8 +1201,7 @@ async function insertPoolRows(rows: PoolRowInsert[], what: string): Promise<{ er
   const { error } = await supabase.from('meal_plan_slots').insert(rows)
   if (!error || !isMissingColumnError(error, 'prep')) return { error }
   console.warn(
-    `[Meals] the prep column is not present — ${what} was saved WITHOUT its cooking method. ` +
-    'Run `npm run db:push-both` to apply migration 20260919120000.'
+    `[Meals] ${what} saved without its method: db:push-both, migration 20260919120000`
   )
   const { error: retryError } = await supabase
     .from('meal_plan_slots')
@@ -1320,7 +1319,7 @@ async function persistPools(profileId: string, accepted: Partial<Record<MealSlot
     // them — silently, and for the second time (see Ashley's steak above).
     // Leaving the slot as it is costs a stale pool; carrying on costs meals.
     if (readError) {
-      console.error(`Couldn't read the existing pool for slot ${slot} — leaving it untouched rather than replacing it blind:`, readError)
+      console.error(`Couldn't read the existing pool for slot ${slot}:`, readError)
       continue
     }
     const previous = (keepRows ?? []) as PoolRowSnapshot[]
@@ -1330,7 +1329,7 @@ async function persistPools(profileId: string, accepted: Partial<Record<MealSlot
     if (deleteError) {
       // The old pool is still there and still coherent. Inserting on top of
       // it would collide on pool_index at best and double the slot at worst.
-      console.error(`Couldn't clear the old pool for slot ${slot} — keeping it rather than inserting alongside it:`, deleteError)
+      console.error(`Couldn't clear the old pool for slot ${slot}:`, deleteError)
       continue
     }
 
@@ -1432,7 +1431,7 @@ export async function persistResizedPools(
       .eq('slot', slot)
     if (error || !data) {
       // Nothing was written for this slot, and nothing was destroyed either.
-      console.error(`Couldn't read the stored pool for slot ${slot} — leaving its portions as they are:`, error)
+      console.error(`Couldn't read the stored pool for slot ${slot}:`, error)
       failed += options.length
       continue
     }

@@ -709,7 +709,7 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
   // ONE READ, THIRTEEN WEEKS (his 13 Nov 2026 ruling, weekly consistency in place of the streak): this week, last week,
   // and the eleven before it, each drawn as the strip draws it. The finished ones give "N of the last M weeks on plan".
   const weeksBack = await readTrainingWeeksBack(profileId, todayStr, activeWeekDays, mesocycle, planCreatedAt ?? undefined, WEEKS_LOOKED_BACK + 1, windowMoves)
-    .catch(err => { console.error('Home could not read the training weeks; the pace note and the weeks on plan stay quiet:', err); return null })
+    .catch(err => { console.error('Home could not read the training weeks:', err); return null })
   const weeks = weeksBack ? { thisWeek: weeksBack[0], lastWeek: weeksBack[1] } : null
   const onPlanWeeks: WeeksOnPlan | null = weeksBack ? weeksOnPlan(weeksBack.slice(1).map(w => tallyWeek(w, todayStr))) : null
   const thisWeekTally = weeksBack ? tallyWeek(weeksBack[0], todayStr) : null

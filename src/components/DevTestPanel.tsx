@@ -170,27 +170,27 @@ export function DevTestPanel({
 
   return (
     <Collapsible open={isOpen} onOpenChange={setIsOpen}>
-      <Card className="border-amber-300/60 dark:border-amber-700/40 bg-gradient-to-r from-amber-50/40 to-background dark:from-amber-950/10">
+      <Card className="border-amber-300/60">
         <CollapsibleTrigger asChild>
           <CardHeader className="pb-3 cursor-pointer hover:bg-muted/30 transition-colors">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Bug className="size-4 text-amber-600 dark:text-amber-400" />
+                <Bug className="size-4 text-amber-400" />
                 <CardTitle className="text-sm font-semibold">Dev Workout Sandbox</CardTitle>
               </div>
               <div className="flex items-center gap-2">
                 {overrideWeek && (
-                  <Badge variant="outline" className="text-xs border-amber-400/60 text-amber-700 dark:text-amber-300">
+                  <Badge variant="outline" className="text-xs border-amber-400/60 text-amber-300">
                     W{overrideWeek}
                   </Badge>
                 )}
                 {overrideDay && (
-                  <Badge variant="outline" className="text-xs border-purple-400/60 text-purple-700 dark:text-purple-300">
+                  <Badge variant="outline" className="text-xs border-purple-400/60 text-purple-300">
                     {overrideDay.slice(0, 3)}
                   </Badge>
                 )}
                 {devBypassLocks && (
-                  <Badge variant="outline" className="text-xs border-red-400/60 text-red-700 dark:text-red-300">
+                  <Badge variant="outline" className="text-xs border-red-400/60 text-red-300">
                     Unlocked
                   </Badge>
                 )}
@@ -330,13 +330,13 @@ export function DevTestPanel({
               </div>
 
               {seedResult && (
-                <div className={`text-xs px-3 py-2 rounded-md ${seedResult.success ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300' : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300'}`}>
+                <div className={`text-xs px-3 py-2 rounded-md ${seedResult.success ? 'bg-green-900/30 text-green-300' : 'bg-red-900/30 text-red-300'}`}>
                   {seedResult.message}
                 </div>
               )}
 
               <p className="text-xs text-muted-foreground">
-                Inserts realistic historical set data (progressive weights, varied reps) into the database so you can test progression prompts, overload detection, and history displays for later mesocycle phases.
+                Writes made-up past sets for this account.
               </p>
             </div>
           </CardContent>

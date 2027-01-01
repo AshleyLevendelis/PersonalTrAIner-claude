@@ -4000,8 +4000,7 @@ function selectExercisesForTrack(
           } else {
             // FALLBACK: Warn but continue (required pattern unavailable)
             console.warn(
-              `[Exercise Engine] Could not find exercise for required pattern "${reqPattern}" ` +
-              `in track "${track.label}" — pattern will not be present this session`
+              `[Exercise Engine] nothing for "${reqPattern}" in "${track.label}"`
             )
           }
         }

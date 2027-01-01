@@ -2873,9 +2873,7 @@ export function prescribeLoad(
   const climbingPastEstimate = options.forceStartingWeightKg == null && climbedIntoTableCeiling
   if (rounded > tableCeiling && !climbingPastEstimate && !options.quietTableCeiling) {
     console.warn(
-      `[Load Prescription] "${entry.name}" computed ${rounded}kg, above the ${tableCeiling}kg realistic ` +
-      `ceiling for its implement — clamping. This is a safety net, not a fix: something upstream produced ` +
-      `a wrong number and should be traced, not just the clamp trusted.`
+      `[Load Prescription] "${entry.name}" ${rounded}kg is over its ${tableCeiling}kg ceiling, clamping`
     )
   }
   // A TABLE-CEILING CLAMP ON THE FORCED PATH SAYS WHY (the lead's re-review of f88f3f0, item 4): a later block priced from

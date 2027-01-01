@@ -796,7 +796,7 @@ export async function readPools(profileId: string): Promise<{ pools: Partial<Rec
     // Logged as well as reported: this used to be a bare `return {}` with no
     // trace anywhere, so a read that failed every time was indistinguishable
     // from a profile that had never generated.
-    console.error('Reading meal pools failed — the Nutrition tab will say so rather than claiming none were generated:', error)
+    console.error('Reading meal pools failed:', error)
     return { pools: {}, failed: true }
   }
 

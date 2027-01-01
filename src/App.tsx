@@ -189,7 +189,7 @@ const ProfileScreen = lazy(() =>
     .catch(err => {
       // A file renamed by a deploy: reload once (run 7, H30), and keep the null sheet meanwhile.
       if (isChunkLoadError(err) && reloadOnce()) return new Promise<never>(() => {})
-      console.error("Profile's code didn't load — the rest of the app carries on; a reload will fetch it again:", err)
+      console.error("Profile's code didn't load — the rest of the app carries on:", err)
       return { default: (() => null) as unknown as typeof import('@/components/ProfileScreen').ProfileScreen }
     }))
 
@@ -1387,7 +1387,7 @@ function App() {
   const startRetryArmedRef = useRef(false)
   /** A start that could not reach the server, with the copy on screen: ask again the moment the phone is online. */
   const retryStartWhenOnline = () => {
-    console.error('The start could not reach the server; showing the copy kept on this phone and trying again when back online.')
+    console.error('The start could not reach the server')
     if (startRetryArmedRef.current) return
     startRetryArmedRef.current = true
     window.addEventListener('online', () => { startRetryArmedRef.current = false; void restoreSession() }, { once: true })
@@ -1455,7 +1455,7 @@ function App() {
       // React has any state to derive a kit from. A failed read falls back to
       // the tier alone, as before any of this existed, and says so.
       getActiveFacts(ownedId).catch(err => {
-        console.error('Could not read what you have told the app, so your kit is being read from your equipment setting alone:', err)
+        console.error('Could not read what you have told the app:', err)
         return [] as UserFactRow[]
       }),
     ]))
@@ -2874,7 +2874,7 @@ function App() {
     try {
       setMealPools(await getPools(profileId))
     } catch (err) {
-      console.error('meal options: re-read failed — the write landed, the screen may lag until reload', err)
+      console.error('meal options: re-read failed', err)
     }
   }
 

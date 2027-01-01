@@ -206,7 +206,7 @@ export function useMealDays(input: MealDaysInput) {
     try {
       await setMealPick(profileId, date, slot, name)
     } catch (err) {
-      console.error('useMealDays: the pick did not save — not applying the swap on screen', err)
+      console.error('useMealDays: the pick did not save', err)
       return false
     }
     // A coach edit or custom meal names a dish just added to the pool: re-read it, or the pick points at nothing.
