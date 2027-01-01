@@ -11,14 +11,14 @@ No kilos: the app sets weights. Effort is reps left in the tank. A1 and A2 are d
 | # | Exercise | Sets x reps | Rest | Effort (reps left) |
 |---|---|---|---|---|
 | 1 | Barbell Squats | 3 x 8-10 | 150 s | 2 |
-| A1 | Dumbbell Bench Press | 4 x 8-12 | 75 s | 2 |
-| A2 | Seated Cable Row | 4 x 8-12 | 75 s | 2 |
-| 3 | Lying Leg Curl | 3 x 10-15 | 75 s | 2 |
+| A1 | Dumbbell Bench Press | 4 x 10-12 | 75 s | 2 |
+| A2 | Seated Cable Row | 4 x 10-12 | 75 s | 2 |
+| 3 | Lying Leg Curl | 3 x 10-12 | 75 s | 2 |
 | B1 | Lateral Raises | 3 x 12-15 | 30 s | 2 |
-| B2 | Overhead Tricep Extension | 3 x 10-15 | 40 s | 2 |
-| 5 | Cable Crunch | 2 x 10-15 | 60 s | 2 |
+| B2 | Overhead Tricep Extension | 3 x 10-12 | 40 s | 2 |
+| 5 | Cable Crunch | 2 x 10-12 | 60 s | 2 |
 
-**Minutes:** warm-up 6 + build-up sets 2.5 + work 17 + rests 26.8 + setup 3.8 = **56 min**.
+**Minutes:** warm-up 6 + build-up sets 2.5 + work 15.6 + rests 26.8 + setup 3.8 = **55 min**.
 
 ### Wednesday: Full Body B (Hinge, Leg Press, Pulldown)
 
@@ -26,16 +26,16 @@ No kilos: the app sets weights. Effort is reps left in the tank. A1 and A2 are d
 
 | # | Exercise | Sets x reps | Rest | Effort (reps left) |
 |---|---|---|---|---|
-| 1 | Romanian Deadlifts | 3 x 8-10 | 150 s | 2 |
-| 2 | Leg Press | 3 x 8-12 | 120 s | 2 |
-| A1 | Lat Pulldown | 3 x 8-12 | 75 s | 2 |
-| A2 | Dumbbell Shoulder Press | 3 x 8-12 | 75 s | 2 |
+| 1 | Romanian Deadlifts | 3 x 10-12 | 120 s | 2 |
+| 2 | Leg Press | 3 x 10-12 | 120 s | 2 |
+| A1 | Lat Pulldown | 3 x 10-12 | 75 s | 2 |
+| A2 | Dumbbell Shoulder Press | 3 x 10-12 | 75 s | 2 |
 | B1 | Reverse Pec Deck | 3 x 12-15 | 30 s | 2 |
-| B2 | Incline Dumbbell Curls | 3 x 10-15 | 40 s | 2 |
-| C1 | Standing Calf Raise Machine | 2 x 10-15 | 30 s | 2 |
-| C2 | Reverse Crunch | 2 x 10-15 | 40 s | 2 |
+| B2 | Incline Dumbbell Curls | 3 x 10-12 | 40 s | 2 |
+| C1 | Standing Calf Raise Machine | 2 x 10-12 | 30 s | 2 |
+| C2 | Reverse Crunch | 2 x 8-10 | 40 s | 2 |
 
-**Minutes:** warm-up 6 + build-up sets 1.7 + work 16.8 + rests 26.8 + setup 4.7 = **56 min**.
+**Minutes:** warm-up 6 + build-up sets 1.7 + work 15.7 + rests 25.3 + setup 4.7 = **53 min**.
 
 ### Friday: Full Body C (Glutes, Incline Press, Row)
 
@@ -43,16 +43,16 @@ No kilos: the app sets weights. Effort is reps left in the tank. A1 and A2 are d
 
 | # | Exercise | Sets x reps | Rest | Effort (reps left) |
 |---|---|---|---|---|
-| 1 | Hip Thrust | 3 x 8-12 | 150 s | 2 |
-| A1 | Seated Leg Curl | 3 x 10-15 | 30 s | 2 |
-| A2 | Leg Extensions | 3 x 10-15 | 40 s | 2 |
-| B1 | Incline Dumbbell Press | 3 x 8-12 | 75 s | 2 |
-| B2 | Chest-Supported Row | 3 x 8-12 | 75 s | 2 |
-| C1 | Cable Curls | 2 x 10-15 | 30 s | 2 |
-| C2 | Rope Tricep Pushdown | 2 x 10-15 | 40 s | 2 |
-| 5 | Seated Calf Raises | 2 x 10-15 | 60 s | 2 |
+| 1 | Hip Thrust | 3 x 10-12 | 150 s | 2 |
+| A1 | Seated Leg Curl | 3 x 10-12 | 30 s | 2 |
+| A2 | Leg Extensions | 3 x 10-12 | 40 s | 2 |
+| B1 | Incline Dumbbell Press | 3 x 10-12 | 75 s | 2 |
+| B2 | Chest-Supported Row | 3 x 10-12 | 75 s | 2 |
+| C1 | Cable Curls | 2 x 10-12 | 30 s | 2 |
+| C2 | Rope Tricep Pushdown | 2 x 10-12 | 40 s | 2 |
+| 5 | Seated Calf Raises | 2 x 10-12 | 60 s | 2 |
 
-**Minutes:** warm-up 6 + build-up sets 2.5 + work 16.8 + rests 22.8 + setup 4.3 = **52 min**.
+**Minutes:** warm-up 6 + build-up sets 2.5 + work 14.7 + rests 22.8 + setup 4.3 = **50 min**.
 
 ### Saturday: cardio
 
@@ -74,13 +74,13 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 |---|---|---|---|---|
 | 1 | Barbell Bench Press | 4 x 6-8 | 180 s | 2 |
 | 2 | Chest-Supported Row | 4 x 8-10 | 120 s | 2 |
-| 3 | Pec Deck Machine | 3 x 10-15 | 60 s | 1 |
+| 3 | Pec Deck Machine | 3 x 10-12 | 60 s | 1 |
 | 4 | Lat Pulldown | 3 x 8-10 | 120 s | 2 |
 | 5 | Lateral Raises | 3 x 12-15 | 45 s | 1 |
-| A1 | Hammer Curls | 3 x 10-15 | 45 s | 1 |
-| A2 | Rope Tricep Pushdown | 3 x 10-15 | 60 s | 1 |
+| A1 | Hammer Curls | 3 x 10-12 | 45 s | 1 |
+| A2 | Rope Tricep Pushdown | 3 x 10-12 | 60 s | 1 |
 
-**Minutes:** warm-up 6 + build-up sets 2.5 + work 16.5 + rests 36.5 + setup 3.8 = **65 min**.
+**Minutes:** warm-up 6 + build-up sets 2.5 + work 14.9 + rests 36.5 + setup 3.8 = **64 min**.
 
 ### Tuesday: Lower A (Squat-led)
 
@@ -92,11 +92,11 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 | 2 | Barbell Squats | 4 x 6-8 | 180 s | 2 |
 | 3 | Romanian Deadlifts | 3 x 8-10 | 150 s | 2 |
 | 4 | Leg Press | 3 x 8-10 | 120 s | 2 |
-| 5 | Lying Leg Curl | 3 x 10-15 | 75 s | 1 |
-| 6 | Standing Calf Raise Machine | 3 x 10-15 | 60 s | 1 |
-| 7 | Cable Crunch | 3 x 10-15 | 60 s | 1 |
+| 5 | Lying Leg Curl | 3 x 10-12 | 75 s | 1 |
+| 6 | Standing Calf Raise Machine | 3 x 10-12 | 60 s | 1 |
+| 7 | Cable Crunch | 3 x 10-12 | 60 s | 1 |
 
-**Minutes:** warm-up 7 + build-up sets 2.5 + work 13.9 + rests 38.3 + setup 4.5 = **66 min**.
+**Minutes:** warm-up 7 + build-up sets 2.5 + work 12.4 + rests 38.3 + setup 4.5 = **65 min**.
 
 ### Thursday: Upper B (Back and Upper Chest)
 
@@ -110,10 +110,10 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 | 4 | Landmine Press | 3 x 8-10 each side | 120 s | 2 |
 | A1 | Reverse Pec Deck | 3 x 12-15 | 45 s | 1 |
 | A2 | Cable Lateral Raises | 3 x 12-15 each side | 60 s | 1 |
-| B1 | Incline Dumbbell Curls | 3 x 10-15 | 45 s | 1 |
-| B2 | Overhead Tricep Extension | 3 x 10-15 | 60 s | 1 |
+| B1 | Incline Dumbbell Curls | 3 x 10-12 | 45 s | 1 |
+| B2 | Overhead Tricep Extension | 3 x 10-12 | 60 s | 1 |
 
-**Minutes:** warm-up 6 + build-up sets 3.3 + work 22.6 + rests 42.5 + setup 4.3 = **79 min**.
+**Minutes:** warm-up 6 + build-up sets 3.3 + work 21.5 + rests 42.5 + setup 4.3 = **78 min**.
 
 ### Friday: Lower B (Hip-led)
 
@@ -123,15 +123,15 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 |---|---|---|---|---|
 | 1 | Trap Bar Deadlift | 4 x 6-8 | 180 s | 2 |
 | 2 | Bulgarian Split Squats | 3 x 8-10 each side | 120 s | 2 |
-| 3 | Seated Leg Curl | 3 x 10-15 | 75 s | 1 |
-| 4 | Leg Extensions | 3 x 10-15 | 60 s | 1 |
-| 5 | Seated Calf Raises | 3 x 10-15 | 60 s | 1 |
-| 6 | Hanging Leg Raises | 3 x 10-15 | 60 s | 1 |
+| 3 | Seated Leg Curl | 3 x 10-12 | 75 s | 1 |
+| 4 | Leg Extensions | 3 x 10-12 | 60 s | 1 |
+| 5 | Seated Calf Raises | 3 x 10-12 | 60 s | 1 |
+| 6 | Hanging Leg Raises | 3 x 8-10 | 60 s | 1 |
 | 7 | Suitcase Carry | 2 x 30 s each side | 30 s | stop with 10 s in hand |
 
 **Cardio:** 12 minutes. On the Rowing Machine: 2 minutes easy, 8 rounds of 30 s strong, never all-out (effort 7 out of 10) with 30 s easy between, then 2 minutes easy.
 
-**Minutes:** warm-up 7 + build-up sets 2.5 + work 17.9 + rests 31.8 + setup 4.2 + cardio 12 = **75 min**.
+**Minutes:** warm-up 7 + build-up sets 2.5 + work 15.4 + rests 31.8 + setup 4.2 + cardio 12 = **73 min**.
 
 ### Wednesday: cardio
 
@@ -154,11 +154,11 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 | 1 | Goblet Squats | 3 x 10-12 | 90 s | 3 |
 | 2 | Dumbbell Bench Press | 3 x 10-12 | 75 s | 3 |
 | 3 | Chest-Supported Row | 3 x 10-12 | 75 s | 3 |
-| A1 | Seated Band Leg Curl | 2 x 10-15 | 30 s | 3 |
+| A1 | Seated Band Leg Curl | 2 x 10-12 | 30 s | 3 |
 | A2 | Lateral Raises | 2 x 12-15 | 40 s | 3 |
 | 5 | Dead Bug | 2 x 30 s | 45 s | stop with 10 s in hand |
 
-**Minutes:** warm-up 5 + build-up sets 0.8 + work 10.8 + rests 15.8 + setup 3.3 = **36 min**.
+**Minutes:** warm-up 5 + build-up sets 0.8 + work 10.5 + rests 15.8 + setup 3.3 = **35 min**.
 
 ### Thursday: Full Body B (Hinge, Single-Leg, Pulldown)
 
@@ -167,12 +167,13 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 | # | Exercise | Sets x reps | Rest | Effort (reps left) |
 |---|---|---|---|---|
 | 1 | Romanian Deadlifts | 3 x 10-12 | 90 s | 3 |
-| 2 | Low Box Step-Up | 3 x 8-12 each side | 90 s | 3 |
-| 3 | Band Lat Pulldown | 3 x 8-15 | 75 s | 3 |
+| 2 | Low Box Step-Up | 3 x 8-10 each side | 90 s | 3 |
+| 3 | Band Lat Pulldown | 3 x 10-12 | 75 s | 3 |
 | 4 | Dumbbell Shoulder Press | 3 x 10-12 | 75 s | 3 |
-| 5 | Rear Delt Flyes | 2 x 12-15 | 45 s | 3 |
+| A1 | Rear Delt Flyes | 2 x 12-15 | 30 s | 3 |
+| A2 | Side Plank | 2 x 30 s each side | 40 s | stop with 10 s in hand |
 
-**Minutes:** warm-up 5 + build-up sets 0.8 + work 12.8 + rests 18 + setup 3.2 = **40 min**.
+**Minutes:** warm-up 5 + build-up sets 0.8 + work 13.6 + rests 18.8 + setup 3.7 = **42 min**.
 
 ### Saturday: Full Body C (Glutes, Incline Press, Row)
 
@@ -184,22 +185,20 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 | 2 | Incline Dumbbell Press | 3 x 10-12 | 75 s | 3 |
 | 3 | Chest-Supported Row | 3 x 10-12 | 75 s | 3 |
 | 4 | Goblet Squats | 2 x 10-12 | 90 s | 4 |
-| 5 | Seated Band Leg Curl | 2 x 10-15 | 45 s | 3 |
+| 5 | Seated Band Leg Curl | 2 x 10-12 | 45 s | 3 |
 | 6 | Suitcase Carry | 2 x 30 s each side | 30 s | stop with 10 s in hand |
 
-**Minutes:** warm-up 5 + build-up sets 0.8 + work 11.5 + rests 17.5 + setup 3.7 = **38 min**.
+**Minutes:** warm-up 5 + build-up sets 0.8 + work 11.1 + rests 17.5 + setup 3.7 = **38 min**.
 
 ### Tuesday and Saturday: cardio
 
-25-30 minutes, at another time of the day: a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Logged like the lifting.
+25-30 minutes, at another time of the day, so not part of the gym time: a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Logged like the lifting.
 
 ### Every day: steps
 
 6,000 steps a day.
 
-**Working sets per muscle this week (secondary at half):** quads 8 · glutes 8.5 · chest 6 · front delts 6 · triceps 4.5 · back 9 · biceps 4.5 · rear delts 5 · hamstrings 8.5 · side delts 3.5 · trunk 3
-
-**Left out:** Thursday trunk (no room in the time asked for).
+**Working sets per muscle this week (secondary at half):** quads 8 · glutes 8.5 · chest 6 · front delts 6 · triceps 4.5 · back 9 · biceps 4.5 · rear delts 5 · hamstrings 8.5 · side delts 3.5 · trunk 5
 
 ## Dev, 38, intermediate, functional, full gym, 2 days, 20-30 min, low recovery
 
@@ -231,7 +230,7 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 
 ### Monday: cardio
 
-20-30 minutes, at another time of the day: easy on the Elliptical, or a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Logged like the lifting.
+20-30 minutes, at another time of the day, so not part of the gym time: easy on the Elliptical, or a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Logged like the lifting.
 
 ### Every day: steps
 
@@ -252,8 +251,8 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 | 1 | Medicine Ball Slams | 3 x 5 | 60 s | stop while every rep is fast |
 | 2 | Landmine Rotation | 3 x 6 each side | 60 s | 2, every rep fast |
 | 3 | Barbell Bench Press | 4 x 4-6 | 180 s | 2-3 |
-| 4 | Pull-Ups | 4 x 6-10 | 120 s | 2 |
-| 5 | Landmine Press | 3 x 6-10 each side | 120 s | 2 |
+| 4 | Pull-Ups | 4 x 8-10 | 120 s | 2 |
+| 5 | Landmine Press | 3 x 8-10 each side | 120 s | 2 |
 | 6 | Face Pulls | 3 x 12-15 | 45 s | 2 |
 
 **Cardio:** 10 minutes. Easy on the Elliptical, at a pace you can talk at (effort 4 out of 10).
@@ -266,10 +265,10 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 
 | # | Exercise | Sets x reps | Rest | Effort (reps left) |
 |---|---|---|---|---|
-| 1 | Chest-Supported Row | 4 x 6-10 | 120 s | 3 |
-| 2 | Incline Dumbbell Press | 3 x 6-10 | 120 s | 3 |
+| 1 | Chest-Supported Row | 4 x 8-10 | 120 s | 3 |
+| 2 | Incline Dumbbell Press | 3 x 8-10 | 120 s | 3 |
 | A1 | Cable Rear Delt Fly | 3 x 12-15 | 45 s | 2 |
-| A2 | Cable Crunch | 3 x 8-12 | 60 s | 3 |
+| A2 | Cable Crunch | 3 x 10-12 | 60 s | 3 |
 
 **Cardio:** 30 minutes. Easy on the Elliptical, at a pace you can talk at (effort 4 out of 10).
 
@@ -282,10 +281,10 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 | # | Exercise | Sets x reps | Rest | Effort (reps left) |
 |---|---|---|---|---|
 | 1 | Barbell Squats | 4 x 4-6 | 180 s | 2-3 |
-| 2 | Romanian Deadlifts | 3 x 6-10 | 150 s | 2 |
-| 3 | Bulgarian Split Squats | 2 x 6-10 each side | 120 s | 2 |
-| 4 | Seated Leg Curl | 3 x 8-12 | 75 s | 2 |
-| 5 | Seated Cable Row | 3 x 6-10 | 120 s | 2 |
+| 2 | Romanian Deadlifts | 3 x 8-10 | 150 s | 2 |
+| 3 | Bulgarian Split Squats | 2 x 8-10 each side | 120 s | 2 |
+| 4 | Seated Leg Curl | 3 x 10-12 | 75 s | 2 |
+| 5 | Seated Cable Row | 3 x 8-10 | 120 s | 2 |
 | 6 | Suitcase Carry | 3 x 30 s each side | 30 s | stop with 10 s in hand |
 
 **Cardio:** 18 minutes. On the Assault Bike: 1 minute easy, 4 rounds of 3 minutes hard (effort 8 out of 10) with 1 minute easy between, then 1 minute easy.
@@ -294,7 +293,11 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 
 ### Saturday and Sunday: cardio
 
-Rest, or a 20-30 minute easy walk. The classes and the hard gym day are the week's hard work.
+Rest, or an easy half hour. The classes and the hard gym day are the week's hard work.
+
+### Sunday: cardio
+
+Optional. 30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Logged like the lifting.
 
 ### Every day: steps
 
@@ -315,14 +318,12 @@ A better week, if it can be done: lift on the class days, earlier, with the clas
 | 1 | Leg Press | 3 x 10-12 | 120 s | 2-3 |
 | 2 | Chest Press Machine | 3 x 10-12 | 90 s | 2-3 |
 | 3 | Chest-Supported Row | 3 x 10-12 | 90 s | 2-3 |
-| 4 | Seated Leg Curl | 3 x 10-15 | 75 s | 2 |
-| 5 | Leg Press Calf Raise | 2 x 10-15 | 60 s | 2 |
+| 4 | Seated Leg Curl | 3 x 10-12 | 75 s | 2 |
+| 5 | Dead Bug | 2 x 30 s | 60 s | stop with 10 s in hand |
 | A1 | Reverse Pec Deck | 2 x 12-15 | 30 s | 2 |
 | A2 | Single-Leg Balance Hold | 2 x 20 s each side | 40 s | steady, not a struggle |
 
-**Cardio:** 8 minutes. Walking on the Treadmill (Steady), at a pace you can talk at (effort 4 out of 10).
-
-**Minutes:** warm-up 7 + build-up sets 1.7 + work 13.8 + rests 23.1 + setup 3.8 + cardio 8 = **57 min**.
+**Minutes:** warm-up 7 + build-up sets 1.7 + work 12.5 + rests 23.1 + setup 3.8 = **48 min**.
 
 ### Wednesday: Full Body B (Glutes, Single-Leg, Pulldown)
 
@@ -331,16 +332,14 @@ A better week, if it can be done: lift on the class days, earlier, with the clas
 | # | Exercise | Sets x reps | Rest | Effort (reps left) |
 |---|---|---|---|---|
 | 1 | Machine Hip Thrust | 3 x 10-12 | 120 s | 2-3 |
-| 2 | Seated Leg Curl | 3 x 10-15 | 75 s | 2 |
+| 2 | Seated Leg Curl | 3 x 10-12 | 75 s | 2 |
 | 3 | Step-Ups | 3 x 10-12 each side | 90 s | 2-3 |
 | 4 | Lat Pulldown | 3 x 10-12 | 90 s | 2-3 |
 | 5 | Shoulder Press Machine | 3 x 10-12 | 90 s | 2-3 |
 | 6 | Suitcase Carry | 2 x 20 s each side | 30 s | stop with 10 s in hand |
 | 7 | Single-Leg Balance Hold | 2 x 20 s each side | 30 s | steady, not a struggle |
 
-**Cardio:** 5 minutes. Walking on the Treadmill (Steady), at a pace you can talk at (effort 4 out of 10).
-
-**Minutes:** warm-up 7 + build-up sets 1.7 + work 15.8 + rests 25.3 + setup 4.2 + cardio 5 = **59 min**.
+**Minutes:** warm-up 7 + build-up sets 1.7 + work 15.3 + rests 25.3 + setup 4.2 = **53 min**.
 
 ### Saturday: Full Body C (Goblet Squat, Glutes, Incline Press)
 
@@ -348,19 +347,21 @@ A better week, if it can be done: lift on the class days, earlier, with the clas
 
 | # | Exercise | Sets x reps | Rest | Effort (reps left) |
 |---|---|---|---|---|
-| 1 | Goblet Squats | 3 x 10-12 | 120 s | 2-3 |
+| 1 | Goblet Squats | 3 x 10-12 | 90 s | 2-3 |
 | 2 | Machine Hip Thrust | 3 x 10-12 | 90 s | 2-3 |
 | 3 | Incline Dumbbell Press | 3 x 10-12 | 90 s | 2-3 |
 | 4 | Chest-Supported Row | 3 x 10-12 | 90 s | 2-3 |
-| 5 | Lying Leg Curl | 2 x 10-15 | 75 s | 2 |
-| A1 | Pallof Press | 2 x 10-15 each side | 30 s | 2 |
+| 5 | Lying Leg Curl | 2 x 10-12 | 75 s | 2 |
+| A1 | Pallof Press | 2 x 10-12 each side | 30 s | 2 |
 | A2 | Single-Leg Balance Hold | 2 x 20 s each side | 40 s | steady, not a struggle |
 
-**Cardio:** 5 minutes. Walking on the Treadmill (Steady), at a pace you can talk at (effort 4 out of 10).
+**Minutes:** warm-up 7 + build-up sets 1.7 + work 13.9 + rests 22.8 + setup 4.2 = **50 min**.
 
-**Minutes:** warm-up 7 + build-up sets 1.7 + work 15 + rests 24.3 + setup 4.2 + cardio 5 = **57 min**.
+### Wednesday: cardio
 
-### Tuesday and Thursday: cardio
+25-30 minutes, at another time of the day, so not part of the gym time: a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Logged like the lifting.
+
+### Thursday: cardio
 
 Optional. 25-30 minutes: a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Logged like the lifting.
 
@@ -368,9 +369,9 @@ Optional. 25-30 minutes: a brisk walk outdoors, at a pace you can talk at (effor
 
 8,000 steps a day.
 
-**Working sets per muscle this week (secondary at half):** quads 9 · glutes 10.5 · chest 6 · front delts 6 · triceps 4.5 · back 9 · biceps 4.5 · rear delts 5 · hamstrings 11 · calves 2 · side delts 1.5 · trunk 3
+**Working sets per muscle this week (secondary at half):** quads 9 · glutes 10.5 · chest 6 · front delts 6 · triceps 4.5 · back 9 · biceps 4.5 · rear delts 5 · hamstrings 11 · trunk 5 · side delts 1.5
 
-**Left out:** Wednesday hinge (every exercise for it loads a joint on the injuries list, so glutes and leg curl take its place).
+**Left out:** Monday calf (no room in the time asked for); Wednesday hinge (every exercise for it loads a joint on the injuries list, so glutes and leg curl take its place).
 
 Leg press and squats: only as deep as the lower back stays flat.
 
@@ -384,15 +385,13 @@ Leg press and squats: only as deep as the lower back stays flat.
 |---|---|---|---|---|
 | 1 | Barbell Bench Press | 4 x 6-8 | 150 s | 1-2 |
 | 2 | Chest-Supported Row | 4 x 8-10 | 90 s | 1-2 |
-| 3 | Cable Flyes | 2 x 10-15 | 60 s | 1, last set 0 |
+| 3 | Cable Flyes | 2 x 10-12 | 60 s | 1, last set 0 |
 | 4 | Lat Pulldown | 2 x 8-10 | 90 s | 1-2 |
 | 5 | Cable Lateral Raises | 2 x 12-15 each side | 45 s | 1, last set 0 |
-| A1 | Incline Dumbbell Curls | 2 x 10-15 | 30 s | 1, last set 0 |
-| A2 | Overhead Tricep Extension | 2 x 10-15 | 40 s | 1, last set 0 |
+| A1 | Incline Dumbbell Curls | 2 x 10-12 | 30 s | 1, last set 0 |
+| A2 | Overhead Tricep Extension | 2 x 10-12 | 40 s | 1, last set 0 |
 
-**Cardio:** 7 minutes. On the Assault Bike, brisk and steady, short sentences only (effort 6 out of 10).
-
-**Minutes:** warm-up 6 + build-up sets 1.7 + work 14.1 + rests 24.8 + setup 3.8 + cardio 7 = **57 min**.
+**Minutes:** warm-up 6 + build-up sets 1.7 + work 13.1 + rests 24.8 + setup 3.8 = **49 min**.
 
 ### Wednesday: Lower A (Squat-led)
 
@@ -404,11 +403,11 @@ Leg press and squats: only as deep as the lower back stays flat.
 | 2 | Barbell Squats | 4 x 6-8 | 150 s | 1-2 |
 | 3 | Romanian Deadlifts | 3 x 8-10 | 120 s | 1-2 |
 | 4 | Walking Lunges | 3 x 8-10 each side | 120 s | 1-2 |
-| 5 | Seated Leg Curl | 2 x 10-15 | 75 s | 1, last set 0 |
-| 6 | Standing Calf Raise Machine | 2 x 10-15 | 60 s | 1, last set 0 |
-| 7 | Cable Crunch | 2 x 10-15 | 60 s | 1, last set 0 |
+| 5 | Seated Leg Curl | 2 x 10-12 | 75 s | 1, last set 0 |
+| 6 | Standing Calf Raise Machine | 2 x 10-12 | 60 s | 1, last set 0 |
+| 7 | Cable Crunch | 2 x 10-12 | 60 s | 1, last set 0 |
 
-**Minutes:** warm-up 6 + build-up sets 1.7 + work 13.1 + rests 31.5 + setup 4.5 = **57 min**.
+**Minutes:** warm-up 6 + build-up sets 1.7 + work 12 + rests 31.5 + setup 4.5 = **56 min**.
 
 ### Friday: Upper B (Back and Upper Chest)
 
@@ -419,12 +418,12 @@ Leg press and squats: only as deep as the lower back stays flat.
 | 1 | Pull-Ups | 4 x 6-8 | 150 s | 1-2 |
 | 2 | Incline Dumbbell Press | 4 x 8-10 | 90 s | 1-2 |
 | 3 | Seated Cable Row | 3 x 8-10 | 90 s | 1-2 |
-| A1 | Face Pulls | 2 x 12-15 | 30 s | 1, last set 0 |
-| A2 | Machine Lateral Raise | 2 x 12-15 | 40 s | 1, last set 0 |
-| B1 | Cable Curls | 2 x 10-15 | 30 s | 1, last set 0 |
-| B2 | Skull Crushers | 2 x 10-15 | 40 s | 1, last set 0 |
+| 4 | Dumbbell Shoulder Press | 2 x 8-10 | 90 s | 1-2 |
+| 5 | Face Pulls | 2 x 12-15 | 45 s | 1, last set 0 |
+| A1 | Cable Curls | 2 x 10-12 | 30 s | 1, last set 0 |
+| A2 | Skull Crushers | 2 x 10-12 | 40 s | 1, last set 0 |
 
-**Minutes:** warm-up 6 + build-up sets 2.5 + work 13 + rests 25.2 + setup 3.8 = **50 min**.
+**Minutes:** warm-up 6 + build-up sets 2.5 + work 11.7 + rests 27.3 + setup 3.8 = **51 min**.
 
 ### Saturday: Lower B (Hip-led)
 
@@ -434,26 +433,31 @@ Leg press and squats: only as deep as the lower back stays flat.
 |---|---|---|---|---|
 | 1 | Trap Bar Deadlift | 4 x 6-8 | 150 s | 1-2 |
 | 2 | Bulgarian Split Squats | 3 x 8-10 each side | 120 s | 1-2 |
-| 3 | Lying Leg Curl | 2 x 10-15 | 75 s | 1, last set 0 |
-| 4 | Leg Extensions | 2 x 10-15 | 60 s | 1, last set 0 |
-| 5 | Seated Calf Raises | 2 x 10-15 | 60 s | 1, last set 0 |
-| 6 | Suitcase Carry | 2 x 30 s each side | 30 s | stop with 10 s in hand |
+| 3 | Lying Leg Curl | 2 x 10-12 | 75 s | 1, last set 0 |
+| 4 | Leg Extensions | 2 x 10-12 | 60 s | 1, last set 0 |
+| 5 | Seated Calf Raises | 2 x 10-12 | 60 s | 1, last set 0 |
+| 6 | Hanging Leg Raises | 2 x 8-10 | 60 s | 1, last set 0 |
+| 7 | Suitcase Carry | 2 x 30 s each side | 30 s | stop with 10 s in hand |
 
-**Cardio:** 8 minutes. On the Rowing Machine: 1 minute easy, 6 rounds of 30 s strong, never all-out (effort 7 out of 10) with 30 s easy between, then 1 minute easy.
+**Minutes:** warm-up 6 + build-up sets 1.7 + work 12.7 + rests 25.5 + setup 4.2 = **50 min**.
 
-**Minutes:** warm-up 6 + build-up sets 1.7 + work 12.6 + rests 23.5 + setup 3.7 + cardio 8 = **55 min**.
+### Wednesday: cardio
 
-### Thursday and Sunday: cardio
+25-30 minutes, at another time of the day, so not part of the gym time: easy on the Elliptical, or a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Logged like the lifting.
+
+### Thursday: cardio
 
 Optional. 25-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Logged like the lifting.
+
+### Saturday: cardio
+
+16 minutes, at another time of the day. On the Rowing Machine: 3 minutes easy, 10 rounds of 30 s strong, never all-out (effort 7 out of 10) with 30 s easy between, then 3 minutes easy.
 
 ### Every day: steps
 
 10,000 steps a day.
 
-**Working sets per muscle this week (secondary at half):** chest 10 · front delts 4 · triceps 8 · back 13 · biceps 10.5 · rear delts 5.5 · side delts 4 · quads 12 · glutes 8.5 · hamstrings 11 · calves 4 · trunk 3
-
-**Left out:** Saturday trunk (no room in the time asked for).
+**Working sets per muscle this week (secondary at half):** chest 10 · front delts 6 · triceps 9 · back 13 · biceps 10.5 · rear delts 5.5 · side delts 3 · quads 12 · glutes 8.5 · hamstrings 11 · calves 4 · trunk 5
 
 ## Amy, 26, beginner, muscle gain, full gym, 3 days, 45-60 min
 
@@ -466,14 +470,14 @@ Optional. 25-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 | 1 | Leg Press | 3 x 10-12 | 120 s | 3 |
 | 2 | Chest Press Machine | 3 x 10-12 | 90 s | 3 |
 | 3 | Chest-Supported Row | 3 x 10-12 | 90 s | 3 |
-| A1 | Seated Leg Curl | 2 x 10-15 | 30 s | 3 |
-| A2 | Pec Deck Machine | 2 x 10-15 | 40 s | 3 |
-| B1 | Rope Tricep Pushdown | 2 x 10-15 | 30 s | 3 |
-| B2 | Leg Press Calf Raise | 2 x 10-15 | 40 s | 3 |
+| A1 | Seated Leg Curl | 2 x 10-12 | 30 s | 3 |
+| A2 | Pec Deck Machine | 2 x 10-12 | 40 s | 3 |
+| B1 | Rope Tricep Pushdown | 2 x 10-12 | 30 s | 3 |
+| B2 | Leg Press Calf Raise | 2 x 10-12 | 40 s | 3 |
 
-**Minutes:** warm-up 6 + build-up sets 0.8 + work 13.3 + rests 19.7 + setup 3.8 = **44 min**.
+**Cardio:** 14 minutes. An easy walk to finish, at a pace you can talk at (effort 4 out of 10).
 
-Shorter on purpose: a beginner has had enough by here, and more sets would not add anything.
+**Minutes:** warm-up 6 + build-up sets 0.8 + work 11.9 + rests 19.7 + setup 3.8 + cardio 14 = **56 min**.
 
 ### Wednesday: Full Body B (Hinge, Hack Squat, Pulldown)
 
@@ -481,15 +485,15 @@ Shorter on purpose: a beginner has had enough by here, and more sets would not a
 
 | # | Exercise | Sets x reps | Rest | Effort (reps left) |
 |---|---|---|---|---|
-| 1 | Romanian Deadlifts | 3 x 10-12 | 120 s | 3 |
+| 1 | Romanian Deadlifts | 3 x 10-12 | 90 s | 3 |
 | 2 | Hack Squat | 3 x 10-12 | 90 s | 3 |
 | 3 | Lat Pulldown | 3 x 10-12 | 90 s | 3 |
 | 4 | Shoulder Press Machine | 3 x 10-12 | 90 s | 3 |
+| 5 | Cable Curls | 2 x 10-12 | 60 s | 3 |
 | A1 | Reverse Pec Deck | 2 x 12-15 | 30 s | 3 |
 | A2 | Dead Bug | 2 x 30 s | 40 s | stop with 10 s in hand |
-| 6 | Leg Press Calf Raise | 2 x 10-15 | 60 s | 3 |
 
-**Minutes:** warm-up 6 + build-up sets 0.8 + work 12.9 + rests 23.8 + setup 4.2 = **48 min**.
+**Minutes:** warm-up 6 + build-up sets 0.8 + work 12.6 + rests 22.3 + setup 4.2 = **46 min**.
 
 ### Friday: Full Body C (Glutes, Incline Press, Row)
 
@@ -500,24 +504,20 @@ Shorter on purpose: a beginner has had enough by here, and more sets would not a
 | 1 | Machine Hip Thrust | 3 x 10-12 | 120 s | 3 |
 | 2 | Incline Dumbbell Press | 3 x 10-12 | 90 s | 3 |
 | 3 | Chest-Supported Row | 3 x 10-12 | 90 s | 3 |
-| A1 | Lying Leg Curl | 2 x 10-15 | 30 s | 3 |
-| A2 | Lateral Raises | 2 x 12-15 | 40 s | 3 |
-| B1 | Incline Dumbbell Curls | 2 x 10-15 | 30 s | 3 |
-| B2 | Rope Tricep Pushdown | 2 x 10-15 | 40 s | 3 |
+| A1 | Lying Leg Curl | 2 x 10-12 | 30 s | 3 |
+| A2 | Machine Lateral Raise | 2 x 12-15 | 40 s | 3 |
+| B1 | Cable Curls | 2 x 10-12 | 30 s | 3 |
+| B2 | Rope Tricep Pushdown | 2 x 10-12 | 40 s | 3 |
 
-**Minutes:** warm-up 6 + build-up sets 0.8 + work 13.3 + rests 19.7 + setup 3.8 = **44 min**.
+**Cardio:** 14 minutes. An easy walk to finish, at a pace you can talk at (effort 4 out of 10).
 
-Shorter on purpose: a beginner has had enough by here, and more sets would not add anything.
-
-### Monday: cardio
-
-20-30 minutes, at another time of the day: a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Logged like the lifting.
+**Minutes:** warm-up 6 + build-up sets 0.8 + work 12.3 + rests 19.7 + setup 3.8 + cardio 14 = **57 min**.
 
 ### Every day: steps
 
 8,000 steps a day.
 
-**Working sets per muscle this week (secondary at half):** quads 6 · glutes 7.5 · chest 8 · front delts 6 · triceps 8.5 · back 9 · biceps 6.5 · rear delts 5 · hamstrings 8.5 · calves 4 · side delts 3.5 · trunk 2
+**Working sets per muscle this week (secondary at half):** quads 6 · glutes 7.5 · chest 8 · front delts 6 · triceps 8.5 · back 9 · biceps 8.5 · rear delts 5 · hamstrings 8.5 · calves 2 · side delts 3.5 · trunk 2
 
 ## Sean, 45, beginner, fat loss, dumbbells only, 3 days, 30-45 min
 
@@ -530,11 +530,11 @@ Shorter on purpose: a beginner has had enough by here, and more sets would not a
 | 1 | Goblet Squats | 3 x 10-12 | 90 s | 3 |
 | 2 | Dumbbell Floor Press | 3 x 10-12 | 75 s | 3 |
 | 3 | Bent-Over Dumbbell Row | 3 x 10-12 | 75 s | 3 |
-| A1 | Seated Band Leg Curl | 2 x 10-15 | 30 s | 3 |
+| A1 | Seated Band Leg Curl | 2 x 10-12 | 30 s | 3 |
 | A2 | Lateral Raises | 2 x 12-15 | 40 s | 3 |
 | 5 | Dead Bug | 2 x 30 s | 45 s | stop with 10 s in hand |
 
-**Minutes:** warm-up 5 + build-up sets 0.8 + work 10.8 + rests 15.8 + setup 3.3 = **36 min**.
+**Minutes:** warm-up 5 + build-up sets 0.8 + work 10.5 + rests 15.8 + setup 3.3 = **35 min**.
 
 ### Thursday: Full Body B (Hinge, Single-Leg, Pulldown)
 
@@ -543,12 +543,13 @@ Shorter on purpose: a beginner has had enough by here, and more sets would not a
 | # | Exercise | Sets x reps | Rest | Effort (reps left) |
 |---|---|---|---|---|
 | 1 | Romanian Deadlifts | 3 x 10-12 | 90 s | 3 |
-| 2 | Low Box Step-Up | 3 x 8-12 each side | 90 s | 3 |
-| 3 | Band Lat Pulldown | 3 x 8-15 | 75 s | 3 |
+| 2 | Low Box Step-Up | 3 x 8-10 each side | 90 s | 3 |
+| 3 | Band Lat Pulldown | 3 x 10-12 | 75 s | 3 |
 | 4 | Dumbbell Shoulder Press | 3 x 10-12 | 75 s | 3 |
-| 5 | Rear Delt Flyes | 2 x 12-15 | 45 s | 3 |
+| A1 | Rear Delt Flyes | 2 x 12-15 | 30 s | 3 |
+| A2 | Side Plank | 2 x 30 s each side | 40 s | stop with 10 s in hand |
 
-**Minutes:** warm-up 5 + build-up sets 0.8 + work 12.8 + rests 18 + setup 3.2 = **40 min**.
+**Minutes:** warm-up 5 + build-up sets 0.8 + work 13.6 + rests 18.8 + setup 3.7 = **42 min**.
 
 ### Saturday: Full Body C (Front Squat, Incline Press, Row)
 
@@ -557,25 +558,23 @@ Shorter on purpose: a beginner has had enough by here, and more sets would not a
 | # | Exercise | Sets x reps | Rest | Effort (reps left) |
 |---|---|---|---|---|
 | 1 | Dumbbell Front Squat | 3 x 10-12 | 90 s | 3 |
-| 2 | Incline Push-Ups | 3 x 8-15 | 75 s | 3 |
+| 2 | Incline Push-Ups | 3 x 10-12 | 75 s | 3 |
 | 3 | Bent-Over Dumbbell Row | 3 x 10-12 | 75 s | 3 |
-| 4 | Glute Bridge | 2 x 12-20 | 90 s | 3 |
-| 5 | Seated Band Leg Curl | 2 x 10-15 | 45 s | 3 |
+| 4 | Glute Bridge | 2 x 12-15 | 90 s | 3 |
+| 5 | Seated Band Leg Curl | 2 x 10-12 | 45 s | 3 |
 | 6 | Suitcase Carry | 2 x 30 s each side | 30 s | stop with 10 s in hand |
 
-**Minutes:** warm-up 5 + build-up sets 0.8 + work 12.9 + rests 17.5 + setup 3.3 = **40 min**.
+**Minutes:** warm-up 5 + build-up sets 0.8 + work 11.5 + rests 17.5 + setup 3.3 = **38 min**.
 
-### Tuesday and Thursday: cardio
+### Tuesday and Saturday: cardio
 
-25-30 minutes, at another time of the day: a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Logged like the lifting.
+25-30 minutes, at another time of the day, so not part of the gym time: a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Logged like the lifting.
 
 ### Every day: steps
 
 6,000 steps a day.
 
-**Working sets per muscle this week (secondary at half):** quads 9 · glutes 8 · chest 6 · front delts 6 · triceps 4.5 · back 9 · biceps 4.5 · rear delts 5 · hamstrings 8 · side delts 3.5 · trunk 3
-
-**Left out:** Thursday trunk (no room in the time asked for).
+**Working sets per muscle this week (secondary at half):** quads 9 · glutes 8 · chest 6 · front delts 6 · triceps 4.5 · back 9 · biceps 4.5 · rear delts 5 · hamstrings 8 · side delts 3.5 · trunk 5
 
 ## Nadia, 33, intermediate, muscle gain, full gym, 4 days, 60-90 min, high recovery
 
@@ -587,14 +586,14 @@ Shorter on purpose: a beginner has had enough by here, and more sets would not a
 |---|---|---|---|---|
 | 1 | Barbell Bench Press | 4 x 6-8 | 180 s | 2 |
 | 2 | Chest-Supported Row | 4 x 8-10 | 120 s | 2 |
-| 3 | Cable Flyes | 4 x 10-15 | 60 s | 1 |
+| 3 | Cable Flyes | 4 x 10-12 | 60 s | 1 |
 | 4 | Close-Grip Lat Pulldown | 3 x 8-10 | 120 s | 2 |
 | 5 | Machine Lateral Raise | 4 x 12-15 | 45 s | 1 |
-| A1 | Incline Dumbbell Curls | 3 x 10-15 | 45 s | 1 |
-| A2 | Skull Crushers | 3 x 10-15 | 60 s | 1 |
+| A1 | Incline Dumbbell Curls | 3 x 10-12 | 45 s | 1 |
+| A2 | Skull Crushers | 3 x 10-12 | 60 s | 1 |
 | 7 | Cable Rear Delt Fly | 3 x 12-15 | 45 s | 1 |
 
-**Minutes:** warm-up 6 + build-up sets 2.5 + work 20.8 + rests 40.5 + setup 4.3 = **74 min**.
+**Minutes:** warm-up 6 + build-up sets 2.5 + work 19.1 + rests 40.5 + setup 4.3 = **72 min**.
 
 ### Tuesday: Lower A (Squat-led)
 
@@ -605,12 +604,12 @@ Shorter on purpose: a beginner has had enough by here, and more sets would not a
 | 1 | Barbell Squats | 4 x 6-8 | 180 s | 2 |
 | 2 | Romanian Deadlifts | 3 x 8-10 | 150 s | 2 |
 | 3 | Hack Squat | 3 x 8-10 | 120 s | 2 |
-| 4 | Seated Leg Curl | 4 x 10-15 | 75 s | 1 |
-| 5 | Leg Extensions | 3 x 10-15 | 60 s | 1 |
-| 6 | Standing Calf Raise Machine | 4 x 10-15 | 60 s | 1 |
-| 7 | Cable Crunch | 3 x 10-15 | 60 s | 1 |
+| 4 | Seated Leg Curl | 4 x 10-12 | 75 s | 1 |
+| 5 | Leg Extensions | 3 x 10-12 | 60 s | 1 |
+| 6 | Standing Calf Raise Machine | 4 x 10-12 | 60 s | 1 |
+| 7 | Cable Crunch | 3 x 10-12 | 60 s | 1 |
 
-**Minutes:** warm-up 7 + build-up sets 2.5 + work 17.6 + rests 40.5 + setup 4.5 = **72 min**.
+**Minutes:** warm-up 7 + build-up sets 2.5 + work 15.2 + rests 40.5 + setup 4.5 = **70 min**.
 
 ### Thursday: Upper B (Back and Upper Chest)
 
@@ -618,16 +617,16 @@ Shorter on purpose: a beginner has had enough by here, and more sets would not a
 
 | # | Exercise | Sets x reps | Rest | Effort (reps left) |
 |---|---|---|---|---|
-| 1 | Lat Pulldown | 4 x 6-8 | 180 s | 2 |
+| 1 | Lat Pulldown | 4 x 8-10 | 180 s | 2 |
 | 2 | Incline Dumbbell Press | 4 x 8-10 | 120 s | 2 |
 | 3 | Seated Cable Row | 3 x 8-10 | 120 s | 2 |
 | 4 | Dumbbell Shoulder Press | 3 x 8-10 | 120 s | 2 |
 | A1 | Reverse Pec Deck | 3 x 12-15 | 45 s | 1 |
 | A2 | Lateral Raises | 3 x 12-15 | 60 s | 1 |
-| B1 | Cable Curls | 3 x 10-15 | 45 s | 1 |
-| B2 | Rope Tricep Pushdown | 3 x 10-15 | 60 s | 1 |
+| B1 | Cable Curls | 3 x 10-12 | 45 s | 1 |
+| B2 | Rope Tricep Pushdown | 3 x 10-12 | 60 s | 1 |
 
-**Minutes:** warm-up 6 + build-up sets 3.3 + work 18.2 + rests 42.5 + setup 4.3 = **74 min**.
+**Minutes:** warm-up 6 + build-up sets 3.3 + work 17.6 + rests 42.5 + setup 4.3 = **74 min**.
 
 ### Friday: Lower B (Hip-led)
 
@@ -637,13 +636,13 @@ Shorter on purpose: a beginner has had enough by here, and more sets would not a
 |---|---|---|---|---|
 | 1 | Hip Thrust | 4 x 8-10 | 180 s | 2 |
 | 2 | Bulgarian Split Squats | 3 x 8-10 each side | 120 s | 2 |
-| 3 | Lying Leg Curl | 4 x 10-15 | 75 s | 1 |
-| 4 | Leg Extensions | 3 x 10-15 | 60 s | 1 |
-| 5 | Seated Calf Raises | 4 x 10-15 | 60 s | 1 |
-| 6 | Hip Abduction Machine | 3 x 10-15 | 60 s | 1 |
-| 7 | Hanging Leg Raises | 3 x 10-15 | 60 s | 1 |
+| 3 | Lying Leg Curl | 4 x 10-12 | 75 s | 1 |
+| 4 | Leg Extensions | 3 x 10-12 | 60 s | 1 |
+| 5 | Seated Calf Raises | 4 x 10-12 | 60 s | 1 |
+| 6 | Hip Abduction Machine | 3 x 10-12 | 60 s | 1 |
+| 7 | Hanging Leg Raises | 3 x 8-10 | 60 s | 1 |
 
-**Minutes:** warm-up 7 + build-up sets 2.5 + work 20.7 + rests 36 + setup 4.2 = **70 min**.
+**Minutes:** warm-up 7 + build-up sets 2.5 + work 17.4 + rests 36 + setup 4.2 = **67 min**.
 
 ### Wednesday: cardio
 
@@ -665,12 +664,12 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 |---|---|---|---|---|
 | 1 | Barbell Bench Press | 4 x 6-8 | 180 s | 1-2 |
 | 2 | Dumbbell Shoulder Press | 4 x 8-10 | 120 s | 1-2 |
-| 3 | Cable Flyes | 4 x 10-15 | 60 s | 1, last set 0 |
+| 3 | Cable Flyes | 4 x 10-12 | 60 s | 1, last set 0 |
 | 4 | Lateral Raises | 4 x 12-15 | 45 s | 1, last set 0 |
-| 5 | Rope Tricep Pushdown | 3 x 10-15 | 60 s | 1, last set 0 |
-| 6 | Overhead Tricep Extension | 3 x 10-15 | 60 s | 1, last set 0 |
+| 5 | Rope Tricep Pushdown | 4 x 10-12 | 60 s | 1, last set 0 |
+| 6 | Overhead Tricep Extension | 4 x 10-12 | 60 s | 1, last set 0 |
 
-**Minutes:** warm-up 6 + build-up sets 2.5 + work 16.5 + rests 33 + setup 3.3 = **61 min**.
+**Minutes:** warm-up 6 + build-up sets 2.5 + work 16.1 + rests 35 + setup 3.3 = **63 min**.
 
 ### Tuesday: Pull (Back, Rear Delts, Biceps)
 
@@ -680,13 +679,13 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 |---|---|---|---|---|
 | 1 | T-Bar Rows | 4 x 6-8 | 180 s | 1-2 |
 | 2 | Lat Pulldown | 4 x 8-10 | 120 s | 1-2 |
-| 3 | Straight-Arm Pulldown | 3 x 10-15 | 60 s | 1, last set 0 |
+| 3 | Straight-Arm Pulldown | 3 x 10-12 | 60 s | 1, last set 0 |
 | 4 | Reverse Pec Deck | 4 x 12-15 | 45 s | 1, last set 0 |
-| 5 | Preacher Curl (EZ bar) | 3 x 10-15 | 60 s | 1, last set 0 |
-| 6 | Hammer Curls | 3 x 10-15 | 60 s | 1, last set 0 |
-| 7 | Cable Crunch | 3 x 10-15 | 60 s | 1, last set 0 |
+| 5 | Preacher Curl (EZ bar) | 3 x 10-12 | 60 s | 1, last set 0 |
+| 6 | Hammer Curls | 3 x 10-12 | 60 s | 1, last set 0 |
+| 7 | Cable Crunch | 3 x 10-12 | 60 s | 1, last set 0 |
 
-**Minutes:** warm-up 6 + build-up sets 2.5 + work 18.2 + rests 35 + setup 3.8 = **66 min**.
+**Minutes:** warm-up 6 + build-up sets 2.5 + work 16.1 + rests 35 + setup 3.8 = **63 min**.
 
 ### Wednesday: Lower A (Squat-led)
 
@@ -697,11 +696,11 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 | 1 | Barbell Squats | 4 x 6-8 | 180 s | 1-2 |
 | 2 | Romanian Deadlifts | 3 x 8-10 | 150 s | 1-2 |
 | 3 | Hack Squat | 3 x 8-10 | 120 s | 1-2 |
-| 4 | Seated Leg Curl | 4 x 10-15 | 75 s | 1, last set 0 |
-| 5 | Leg Extensions | 3 x 10-15 | 60 s | 1, last set 0 |
-| 6 | Standing Calf Raise Machine | 4 x 10-15 | 60 s | 1, last set 0 |
+| 4 | Seated Leg Curl | 4 x 10-12 | 75 s | 1, last set 0 |
+| 5 | Leg Extensions | 3 x 10-12 | 60 s | 1, last set 0 |
+| 6 | Standing Calf Raise Machine | 4 x 10-12 | 60 s | 1, last set 0 |
 
-**Minutes:** warm-up 7 + build-up sets 2.5 + work 15 + rests 37.5 + setup 4 = **66 min**.
+**Minutes:** warm-up 7 + build-up sets 2.5 + work 13.1 + rests 37.5 + setup 4 = **64 min**.
 
 ### Friday: Upper B (Back and Upper Chest)
 
@@ -712,13 +711,13 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 | 1 | Pull-Ups | 4 x 6-8 | 180 s | 1-2 |
 | 2 | Incline Dumbbell Press | 4 x 8-10 | 120 s | 1-2 |
 | 3 | Chest-Supported Row | 3 x 8-10 | 120 s | 1-2 |
-| 4 | Pec Deck Machine | 3 x 10-15 | 60 s | 1, last set 0 |
+| 4 | Pec Deck Machine | 3 x 10-12 | 60 s | 1, last set 0 |
 | A1 | Face Pulls | 3 x 12-15 | 45 s | 1, last set 0 |
 | A2 | Cable Lateral Raises | 3 x 12-15 each side | 60 s | 1, last set 0 |
-| B1 | Incline Dumbbell Curls | 3 x 10-15 | 45 s | 1, last set 0 |
-| B2 | Skull Crushers | 3 x 10-15 | 60 s | 1, last set 0 |
+| B1 | Incline Dumbbell Curls | 3 x 10-12 | 45 s | 1, last set 0 |
+| B2 | Skull Crushers | 3 x 10-12 | 60 s | 1, last set 0 |
 
-**Minutes:** warm-up 6 + build-up sets 3.3 + work 21.7 + rests 39.5 + setup 4.3 = **75 min**.
+**Minutes:** warm-up 6 + build-up sets 3.3 + work 20.1 + rests 39.5 + setup 4.3 = **73 min**.
 
 ### Saturday: Lower B (Hip-led)
 
@@ -728,19 +727,19 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 |---|---|---|---|---|
 | 1 | Hip Thrust | 4 x 8-10 | 180 s | 1-2 |
 | 2 | Bulgarian Split Squats | 3 x 8-10 each side | 120 s | 1-2 |
-| 3 | Lying Leg Curl | 4 x 10-15 | 75 s | 1, last set 0 |
-| 4 | Leg Extensions | 3 x 10-15 | 60 s | 1, last set 0 |
-| 5 | Seated Calf Raises | 4 x 10-15 | 60 s | 1, last set 0 |
-| 6 | Hip Abduction Machine | 3 x 10-15 | 60 s | 1, last set 0 |
-| 7 | Hanging Leg Raises | 3 x 10-15 | 60 s | 1, last set 0 |
+| 3 | Lying Leg Curl | 4 x 10-12 | 75 s | 1, last set 0 |
+| 4 | Leg Extensions | 3 x 10-12 | 60 s | 1, last set 0 |
+| 5 | Seated Calf Raises | 4 x 10-12 | 60 s | 1, last set 0 |
+| 6 | Hip Abduction Machine | 3 x 10-12 | 60 s | 1, last set 0 |
+| 7 | Hanging Leg Raises | 3 x 8-10 | 60 s | 1, last set 0 |
 
-**Minutes:** warm-up 7 + build-up sets 2.5 + work 20.7 + rests 36 + setup 4.2 = **70 min**.
+**Minutes:** warm-up 7 + build-up sets 2.5 + work 17.4 + rests 36 + setup 4.2 = **67 min**.
 
 ### Every day: steps
 
 12,000 steps a day.
 
-**Working sets per muscle this week (secondary at half):** chest 15 · front delts 8 · triceps 15 · side delts 9 · back 18 · biceps 16.5 · rear delts 10.5 · trunk 6 · quads 16 · glutes 13.5 · hamstrings 13 · calves 8
+**Working sets per muscle this week (secondary at half):** chest 15 · front delts 8 · triceps 17 · side delts 9 · back 18 · biceps 16.5 · rear delts 10.5 · trunk 6 · quads 16 · glutes 13.5 · hamstrings 13 · calves 8
 
 ## Grace, 52, novice, functional, home gym (dumbbells, bench, bands), 3 days, 45-60 min
 
@@ -750,7 +749,7 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 
 | # | Exercise | Sets x reps | Rest | Effort (reps left) |
 |---|---|---|---|---|
-| 1 | Goblet Squats | 3 x 8-10 | 150 s | 2 |
+| 1 | Goblet Squats | 3 x 8-10 | 120 s | 2 |
 | A1 | Dumbbell Bench Press | 3 x 8-10 | 75 s | 2 |
 | A2 | Chest-Supported Row | 3 x 8-10 | 75 s | 2 |
 | 3 | Seated Band Leg Curl | 3 x 10-12 | 75 s | 2 |
@@ -758,7 +757,7 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 | 5 | Single-Leg Dumbbell Calf Raise | 3 x 10-12 each side | 60 s | 2 |
 | 6 | Pallof Press | 2 x 10-12 each side | 60 s | 2 |
 
-**Minutes:** warm-up 6 + build-up sets 2.5 + work 17 + rests 26 + setup 3.8 = **55 min**.
+**Minutes:** warm-up 6 + build-up sets 2.5 + work 17 + rests 24.5 + setup 3.8 = **54 min**.
 
 ### Thursday: Full Body B (Hinge, Single-Leg, Pulldown)
 
@@ -766,14 +765,14 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 
 | # | Exercise | Sets x reps | Rest | Effort (reps left) |
 |---|---|---|---|---|
-| 1 | Romanian Deadlifts | 3 x 8-10 | 150 s | 2 |
-| 2 | Split Squat (Bodyweight) | 3 x 8-12 each side | 120 s | 2 |
-| A1 | Band Lat Pulldown | 3 x 8-15 | 75 s | 2 |
+| 1 | Romanian Deadlifts | 3 x 8-10 | 120 s | 2 |
+| 2 | Split Squat (Bodyweight) | 3 x 8-10 each side | 120 s | 2 |
+| A1 | Band Lat Pulldown | 3 x 10-12 | 75 s | 2 |
 | A2 | Dumbbell Shoulder Press | 3 x 8-10 | 75 s | 2 |
-| 4 | Band Face Pulls | 3 x 12-15 | 45 s | 2 |
+| 4 | Rear Delt Flyes | 4 x 12-15 | 45 s | 2 |
 | 5 | Suitcase Carry | 2 x 30 s each side | 30 s | stop with 10 s in hand |
 
-**Minutes:** warm-up 6 + build-up sets 1.7 + work 15 + rests 24.3 + setup 3.7 = **51 min**.
+**Minutes:** warm-up 6 + build-up sets 1.7 + work 14.6 + rests 23.5 + setup 3.7 = **49 min**.
 
 ### Saturday: Full Body C (Glutes, Incline Press, Row)
 
@@ -781,15 +780,15 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 
 | # | Exercise | Sets x reps | Rest | Effort (reps left) |
 |---|---|---|---|---|
-| 1 | Dumbbell Hip Thrust | 3 x 8-10 | 150 s | 2 |
-| 2 | Dumbbell Leg Curl | 3 x 10-12 | 75 s | 2 |
+| 1 | Dumbbell Hip Thrust | 3 x 8-10 | 120 s | 2 |
+| 2 | Dumbbell Leg Curl | 4 x 10-12 | 75 s | 2 |
 | A1 | Incline Dumbbell Press | 3 x 8-10 | 75 s | 2 |
 | A2 | Dumbbell Rows | 3 x 8-10 each side | 75 s | 2 |
 | 4 | Lateral Raises | 3 x 12-15 | 45 s | 2 |
 | 5 | Dumbbell Woodchop | 2 x 10-12 each side | 60 s | 2 |
 | 6 | Suitcase Carry | 2 x 30 s each side | 30 s | stop with 10 s in hand |
 
-**Minutes:** warm-up 6 + build-up sets 2.5 + work 16.5 + rests 24 + setup 3.8 = **53 min**.
+**Minutes:** warm-up 6 + build-up sets 2.5 + work 17.2 + rests 23.8 + setup 3.8 = **53 min**.
 
 ### Tuesday and Friday: cardio
 
@@ -799,4 +798,4 @@ Optional. 20-30 minutes: a brisk walk outdoors, at a pace you can talk at (effor
 
 8,000 steps a day.
 
-**Working sets per muscle this week (secondary at half):** quads 6 · glutes 7.5 · chest 6 · front delts 6 · triceps 4.5 · back 9 · biceps 4.5 · rear delts 9 · hamstrings 10.5 · calves 3 · trunk 6 · side delts 4.5
+**Working sets per muscle this week (secondary at half):** quads 6 · glutes 7.5 · chest 6 · front delts 6 · triceps 4.5 · back 9 · biceps 4.5 · rear delts 10 · hamstrings 11.5 · calves 3 · trunk 6 · side delts 4.5

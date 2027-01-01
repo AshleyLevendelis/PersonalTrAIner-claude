@@ -15,13 +15,13 @@ import { categorize, effectiveLoadingCeilingKg, loadingMode, prescribeLoad, prin
 import { climbsSlowly } from './guessed-climb'
 import { CLIMB, LONG_CLIMB, LONG_STEP, LONGEST_STEP, PRICES, REP_LADDER } from './session-blueprints'
 
-interface Record_ { block: number; kg: number; /** The block's range. */ reps: string; small: boolean; /** Blocks it has stood at this weight and range. */ still: number }
+interface Standing { block: number; kg: number; /** The block's range. */ reps: string; small: boolean; /** Blocks it has stood at this weight and range. */ still: number }
 export interface SheetLoad { kg: number; reps: string; small: boolean }
 
 const top = (x: string) => Number(x.split('-').pop())
 
 export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => boolean) {
-  const was = new Map<string, Record_>(), made = new Map<string, SheetLoad>()
+  const was = new Map<string, Standing>(), made = new Map<string, SheetLoad>()
   // (From 75, or with a health tick, every lift goes up one real step a block: guessed-climb.ts's rule, kept here so its pass finds nothing to take off.)
   const first = testingWeekFactor(profile), slow = climbsSlowly(profile)
   const flagged = new Set(getFlaggedJoints(profile.injuries ?? []))
@@ -34,7 +34,7 @@ export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => bo
       if (kg != null) was.set(key(entry, row), { block: -1, kg, reps, small: smallestStepKg(entry) / kg > smallLoadStepShare(entry), still: 0 })
     },
     /** `block` from 0, `w` 1 to 3, `written` the sheet's range. Null where the lift carries no weight. */
-    at(entry: ExerciseEntry, row: BlueprintRow, block: number, w: number, written: string, ceiling: number, late = false): SheetLoad | null {
+    at(entry: ExerciseEntry, row: BlueprintRow, block: number, w: number, written: string, ceiling: number): SheetLoad | null {
       const week = block * 3 + w - 1, id = key(entry, row), again = made.get(`${id}|${week}`)
       if (again) return again
       const held = holds(entry), last = topFor(entry), carry = entry.prescription_type === 'distance_load', step = smallestStepKg(entry)
@@ -59,8 +59,6 @@ export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => bo
         if (before) kg = Math.max(before.kg, Math.min(kg, before.kg + Math.max(unverifiedRampStepKg(entry), printedWeeklyStepKg(entry, categorize(entry), before.kg)) * Math.max(1, block - before.block)))
       }
       kg = Math.min(kg, effectiveLoadingCeilingKg(entry, categorize(entry), profile), PRICES[entry.name]?.most ?? Infinity)
-      // (From 28 weeks pregnant nothing climbs: late-pregnancy-hold.ts has the last word, this only never asks it to.)
-      if (late && before) kg = Math.min(kg, before.kg)
       // (Held where it stands, by its implement or by the plan: then at least the reps it had.)
       if (before && !carry && kg <= before.kg && top(reps) < top(before.reps)) reps = before.reps
       const stood = before && before.block !== block && before.kg === kg && top(before.reps) >= top(reps)

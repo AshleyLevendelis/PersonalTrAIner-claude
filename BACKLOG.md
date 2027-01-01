@@ -2,6 +2,17 @@
 
 Newest first. One line each.
 
+- [ ] **SESSION BLUEPRINTS, STEP 3: THE WEIGHTS, THE CLIMB, THE TIME (1 JAN 2027), on `claude/blueprints`. NOT merged; still off by default.**
+  - The step 2 plans marked 7.5 blind (today's engine 4.5). Exercise choice passed; weights, session length, small lifts that never moved and cardio did not. Traced, then fixed in the sheet (`blueprints.md` (i), CSCS, basis the published strength tables).
+  - **Prices**: a hip thrust was priced as a Romanian deadlift (half a deadlift), every curl off one figure, a woman's small lifts off her bench, and the bench a tenth under the pulls. One table (`PRICES`), one list of how lifts stand to each other (`RELATED`) that every plan is checked against.
+    Nothing goes up for a health tick, a pregnancy, a lift on a sore joint, or anything not read; a sore back's hip thrust stands at the squat.
+  - **One climb** (`blueprint-load.ts`) in place of carrying, catching up and repairing: every lift at the same share of its estimate each week, from the testing week's discount to a tenth over it. Small lifts climb reps, then take the next weight; bands, steps and holds get harder.
+  - **Time**: Nadia's and Callum's "49 to 57 of 60 to 90" was the marking's own people file ("60-75" is not a length the app has, so they were planned at 45-60). The rest: a short day gets one more set on its small lifts, and a beginner's muscle-gain walk goes in the gym hour.
+  - **Cardio**: two set sessions for fat loss or conditioning with "love", one from 60, both at another time of a lifting day; no more five-minute walks after lifting. His 14 November ruling stands, and costs: a sedentary beginner's walks share lifting days, so Karen's and Sean's days ask for 30 minutes twice.
+  - `test:session-blueprints` 120 checks, each broken once on purpose; MUTLINE. Off: the same 164 plans byte-identical.
+  - **His to decide**: an advanced lifter still starts at, and climbs from, an intermediate's weights (Luke benches 62.5 kg in week 1 and 82.5 in week 15, Callum 57.5 and 77.5).
+  - NOT done: the app's other roads (swap, ban, rebuild, today's card after a break) do not ask the sheet's prices yet (step 4); a fresh blind mark of `code-plans.txt`; runners and the pathway.
+
 - [ ] **SESSION BLUEPRINTS, STEP 2: WHOLE PLANS WITH WEIGHTS, BEHIND A SWITCH (1 JAN 2027), on `claude/blueprints`. NOT merged; `PLAN_SOURCE` is 'scored' by default and nobody's plan changes.**
   - On, a new plan is the sheet's four blocks (main lifts all plan, small lifts to the next name in their own slot, a lighter fourth week, block 3's extra set, close variations) and the engine's own weights, testing week, caps and hard
     stops. The picking, trimming, filling and balancing passes are skipped for it. Off: 164 seeded plans byte-identical to before, and the blueprint code is not shipped.
