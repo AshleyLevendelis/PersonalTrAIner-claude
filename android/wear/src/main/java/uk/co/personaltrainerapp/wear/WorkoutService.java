@@ -82,6 +82,8 @@ public class WorkoutService extends Service {
     static final String EXTRA_ACTIVITY = "activity"; // "Walk", "Run", "Bike", "Other", or the session's name
     // A PLANNED CARDIO SESSION (27 Nov 2026): its rounds, or minutes, run here so the buzzes come with the screen off.
     static final String EXTRA_ROUNDS = "rounds", EXTRA_WORK = "work", EXTRA_REST = "rest", EXTRA_MINUTES = "minutes", EXTRA_ON_FOOT = "onFoot";
+    /** Indoors (his ruling 1 Jan 2027): location is never switched on; time, heart rate and steps as ever. */
+    static final String EXTRA_INSIDE = "inside";
     private static final String CHANNEL = "workout";
     private static final int NOTIFICATION_ID = 41;
     /**
@@ -120,6 +122,8 @@ public class WorkoutService extends Service {
          * summary, the logged time and the zones read this, never the moment Log was tapped a while later.
          */
         long endedAt;
+        /** He said it is indoors: no location for this workout, here or when it is picked up again. */
+        boolean inside;
         /** The GPS route kept for this workout: its length along the kept points, and when its first and last were. */
         double routeMetres;
         long firstRouteAt, lastRouteAt;
@@ -239,7 +243,7 @@ public class WorkoutService extends Service {
             o.put("kind", l.kind).put("activity", l.activity).put("display", l.display).put("effort", l.effort).put("day", l.day);
             o.put("startedAt", l.startedAt).put("endedAt", l.endedAt).put("pausedAt", l.pausedAt).put("pausedMs", l.pausedMs).put("heardAt", l.heardAt);
             o.put("steps", l.steps).put("distanceM", l.distanceM).put("kcal", l.kcal).put("kcalBefore", l.kcalBefore).put("zones", l.zones.text());
-            o.put("routeMetres", l.routeMetres).put("firstRouteAt", l.firstRouteAt).put("lastRouteAt", l.lastRouteAt);
+            o.put("routeMetres", l.routeMetres).put("firstRouteAt", l.firstRouteAt).put("lastRouteAt", l.lastRouteAt).put("inside", l.inside);
             o.put("rounds", l.pRounds).put("work", l.pWork).put("rest", l.pRest).put("minutes", l.pMinutes).put("programAt", l.pStartedAt + toWall);
             o.put("endedRounds", l.endedRounds).put("endedRoundsOf", l.endedRoundsOf);
             o.put("restEndsAt", l.restEndsAt > 0 ? l.restEndsAt + toWall : 0).put("restTotalMs", l.restTotalMs).put("restAfterId", l.restAfterId).put("restNext", l.restNext);
@@ -266,7 +270,7 @@ public class WorkoutService extends Service {
             l.day = o.has("day") ? o.optString("day") : null;
             l.startedAt = o.optLong("startedAt"); l.endedAt = o.optLong("endedAt"); l.pausedAt = o.optLong("pausedAt"); l.pausedMs = o.optLong("pausedMs"); l.heardAt = o.optLong("heardAt");
             l.steps = o.optLong("steps", -1); l.distanceM = o.optDouble("distanceM", -1); l.kcal = o.optDouble("kcal", -1); l.kcalBefore = o.optDouble("kcalBefore", 0); l.zones.restore(o.optString("zones"));
-            l.routeMetres = o.optDouble("routeMetres", 0); l.firstRouteAt = o.optLong("firstRouteAt"); l.lastRouteAt = o.optLong("lastRouteAt");
+            l.routeMetres = o.optDouble("routeMetres", 0); l.firstRouteAt = o.optLong("firstRouteAt"); l.lastRouteAt = o.optLong("lastRouteAt"); l.inside = o.optBoolean("inside");
             l.pRounds = o.optInt("rounds"); l.pWork = o.optInt("work"); l.pRest = o.optInt("rest"); l.pMinutes = o.optInt("minutes"); l.pStartedAt = o.optLong("programAt") + toElapsed;
             l.endedRounds = o.optInt("endedRounds", -1); l.endedRoundsOf = o.optInt("endedRoundsOf");
             long rest = o.optLong("restEndsAt") > System.currentTimeMillis() ? o.optLong("restEndsAt") + toElapsed : 0;
@@ -321,7 +325,7 @@ public class WorkoutService extends Service {
         Live l = LIVE;
         l.recovered = false;
         onFootPlanned = l.steps >= 0;
-        gps = "cardio".equals(l.kind) && isOnFoot(l.activity, onFootPlanned) && locationAllowed();
+        gps = "cardio".equals(l.kind) && !l.inside && isOnFoot(l.activity, onFootPlanned) && locationAllowed();
         estimatedMax = TodayStore.estimatedMax(this);
         restingBpm = TodayStore.restingBpm(this);
         try { goForeground(l.activity); }
@@ -396,12 +400,14 @@ public class WorkoutService extends Service {
     private int estimatedMax;
     private int restingBpm;
 
-    static void start(Context c, String kind, String activity) {
+    static void start(Context c, String kind, String activity) { start(c, kind, activity, false); }
+
+    static void start(Context c, String kind, String activity, boolean inside) {
         if (LIVE.running) return; // one at a time: nothing of the one in progress is touched
         tellLiftEnd(c);
         LIVE.lastActionAt = SystemClock.elapsedRealtime();
         LIVE.pMinutes = 0; LIVE.pRounds = 0; LIVE.display = "";
-        Intent i = new Intent(c, WorkoutService.class).setAction(ACTION_START).putExtra(EXTRA_KIND, kind).putExtra(EXTRA_ACTIVITY, activity);
+        Intent i = new Intent(c, WorkoutService.class).setAction(ACTION_START).putExtra(EXTRA_KIND, kind).putExtra(EXTRA_ACTIVITY, activity).putExtra(EXTRA_INSIDE, inside);
         ContextCompat.startForegroundService(c, i);
     }
 
@@ -430,7 +436,7 @@ public class WorkoutService extends Service {
     }
 
     /** The day's planned cardio: logged under its plan name, with its rounds or minutes run and buzzed here. */
-    static void startPlanned(Context c, TodayStore.Cardio k) {
+    static void startPlanned(Context c, TodayStore.Cardio k, boolean inside) {
         if (LIVE.running) return;
         tellLiftEnd(c);
         LIVE.pRounds = k.rounds; LIVE.pWork = k.workSeconds; LIVE.pRest = k.restSeconds; LIVE.pMinutes = k.minutes;
@@ -438,7 +444,7 @@ public class WorkoutService extends Service {
         LIVE.display = k.name == null ? "" : k.name;
         Intent i = new Intent(c, WorkoutService.class).setAction(ACTION_START).putExtra(EXTRA_KIND, "cardio").putExtra(EXTRA_ACTIVITY, k.activity)
                 .putExtra(EXTRA_ROUNDS, k.rounds).putExtra(EXTRA_WORK, k.workSeconds).putExtra(EXTRA_REST, k.restSeconds)
-                .putExtra(EXTRA_MINUTES, k.minutes).putExtra(EXTRA_ON_FOOT, k.onFoot);
+                .putExtra(EXTRA_MINUTES, k.minutes).putExtra(EXTRA_ON_FOOT, k.onFoot).putExtra(EXTRA_INSIDE, inside);
         ContextCompat.startForegroundService(c, i);
     }
 
@@ -740,7 +746,8 @@ public class WorkoutService extends Service {
             String activity = intent.getStringExtra(EXTRA_ACTIVITY);
             onFootPlanned = intent.getBooleanExtra(EXTRA_ON_FOOT, false);
             // GPS ON FOOT ONLY, and only with his permission (a location service without it is refused by the watch).
-            gps = "cardio".equals(kind) && isOnFoot(activity, onFootPlanned) && locationAllowed();
+            LIVE.inside = intent.getBooleanExtra(EXTRA_INSIDE, false);
+            gps = "cardio".equals(kind) && !LIVE.inside && isOnFoot(activity, onFootPlanned) && locationAllowed();
             goForeground(activity);
             if (intent.hasExtra(EXTRA_AGAIN_FROM)) { goOn(intent.getLongExtra(EXTRA_AGAIN_FROM, 0)); showRunning(); return START_STICKY; }
             boolean fromPhone = intent.getBooleanExtra(EXTRA_FROM_PHONE, false);
@@ -937,7 +944,9 @@ public class WorkoutService extends Service {
                 if (gps) want.add(DataType.LOCATION);
                 // A TYPE THIS WATCH DOES NOT LIST is asked for as a general workout: asking for its capabilities would
                 // throw here, on the main thread, and take the app down (27 Nov 2026 review).
-                ExerciseType use = caps.getSupportedExerciseTypes().contains(type) ? type : ExerciseType.WORKOUT;
+                // A run indoors is the watch's own treadmill run where it has one: its distance comes from his stride, not a route.
+                ExerciseType own = LIVE.inside && type == ExerciseType.RUNNING && caps.getSupportedExerciseTypes().contains(ExerciseType.RUNNING_TREADMILL) ? ExerciseType.RUNNING_TREADMILL : type;
+                ExerciseType use = caps.getSupportedExerciseTypes().contains(own) ? own : ExerciseType.WORKOUT;
                 if (!caps.getSupportedExerciseTypes().contains(use)) { Log.w(TAG, "no supported exercise type"); return; }
                 Set<DataType<?, ?>> supported = caps.getExerciseTypeCapabilities(use).getSupportedDataTypes();
                 want.retainAll(supported);

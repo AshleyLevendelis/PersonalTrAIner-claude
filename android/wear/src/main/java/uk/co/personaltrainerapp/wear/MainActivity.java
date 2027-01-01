@@ -1430,9 +1430,9 @@ public class MainActivity extends ComponentActivity {
 
     // ---------------------------------------------------------------- CARDIO
 
-    /** 0 is the day's planned cardio when there is one, then Run, Walk, Cycle, Row. */
+    /** 0 is the day's planned cardio when there is one, then Run, Walk, Cycle, Row. "Run" and "Walk", with outdoors or indoors chosen under the name (his, 1 Jan 2027). */
     private int cardioIndex;
-    private static final String[][] FREE = { { "Run", "Outdoor Run", "run" }, { "Walk", "Outdoor Walk", "walk" }, { "Bike", "Cycle", "ride" }, { "Row", "Row", "row" } };
+    private static final String[][] FREE = { { "Run", "Run", "run" }, { "Walk", "Walk", "walk" }, { "Bike", "Cycle", "ride" }, { "Row", "Row", "row" } };
 
     private TodayStore.Cardio plannedCardio() {
         TodayStore.Session s = TodayStore.read(this);
@@ -1460,8 +1460,17 @@ public class MainActivity extends ComponentActivity {
         at[cardioIndex] = FaceView.CURRENT;
         face.segments(at);
         say(66, 34, planned ? "Today's cardio" : "Cardio", LABEL, 28);
-        title(planned ? k.name : free[1], 98, 60, 58);
-        say(222, 34, planned ? k.line : "No goal, just go", LABEL, 26).max(400);
+        // OUTDOOR SAVES HIS ROUTE, INDOOR LEAVES LOCATION OFF (his ruling 1 Jan 2027). Asked only where there is a route to save.
+        boolean where = planned ? WorkoutService.isOnFoot(k.activity, k.onFoot) && !treadmill(k) : WorkoutService.isOnFoot(free[0], false);
+        if (where) {
+            if (planned) title(k.name, 99, 40, 38); else at(98, 70).add(free[1], MINT, 66, bold()).max(390);
+            wherePill("Outdoor", 76, false);
+            wherePill("Indoor", 244, true);
+            between(!inside() && !locationOn() ? "Location off, no route" : planned ? k.line : inside() ? "Location stays off" : "Saves your route");
+        } else {
+            title(planned ? k.name : free[1], 98, 60, 58);
+            say(222, 34, planned ? k.line : "No goal, just go", LABEL, 26).max(400);
+        }
         // THE NAME AND THE KEY BOTH TURN TO THE NEXT ONE, as the bezel does.
         View next = key(LEFT, "Next", "Another activity", v -> switchCardio(1));
         next.setContentDescription("Another activity");
@@ -1470,11 +1479,39 @@ public class MainActivity extends ComponentActivity {
         edge("Start " + verb, true, v -> { if (planned) startPlannedCardio(k); else startCardio(free[0]); });
     }
 
+    /** Kept from one workout to the next: somebody who runs on a treadmill says so once. */
+    private boolean inside() { return getSharedPreferences("pt_cardio", MODE_PRIVATE).getBoolean("inside", false); }
+
+    private boolean locationOn() { return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; }
+
+    /** A session the plan names a treadmill's is indoors without asking. */
+    private static boolean treadmill(TodayStore.Cardio k) { return ((k.name == null ? "" : k.name) + " " + (k.activity == null ? "" : k.activity)).toLowerCase(Locale.UK).contains("treadmill"); }
+
+    /** One half of the choice; each answers to 48 dp, above the side keys. */
+    private void wherePill(String words, int x, boolean in) {
+        boolean on = inside() == in;
+        TextView t = pill(words, 30, on ? WatchStyle.GROUND : LABEL, WatchStyle.outlinePill(u(31), 2 * unit, on ? FG : WatchStyle.CARD)); // white, not mint: mint is the one button that starts
+        t.setSelected(on);
+        t.setContentDescription(words + (on ? ", chosen" : ""));
+        t.setOnClickListener(v -> {
+            getSharedPreferences("pt_cardio", MODE_PRIVATE).edit().putBoolean("inside", in).apply();
+            boolean home = cardioIsHome;
+            // Outdoors with location off: the watch's own question. Saying no only means no route.
+            if (!in && !locationOn()) askPermissions();
+            showCardioStart();
+            cardioIsHome = home;
+        });
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(u(160), u(62));
+        lp.leftMargin = u(x); lp.topMargin = u(184);
+        glass.addView(t, lp);
+        content.reach(t, in ? 240 : 0, 140, in ? 480 : 240, KEYS_FROM);
+    }
+
     /** The planned session: logged under the plan's own name; its rounds or minutes run and buzz in the service. */
     private void startPlannedCardio(TodayStore.Cardio k) {
         if (WorkoutService.LIVE.running) { beside(); return; }
         if (!hasHeartPermission()) { askForHeart(); return; }
-        WorkoutService.startPlanned(this, k);
+        WorkoutService.startPlanned(this, k, inside() || treadmill(k));
         running(k.activity);
         showCardio();
     }
@@ -1485,7 +1522,7 @@ public class MainActivity extends ComponentActivity {
     private void startCardio(String activity) {
         if (WorkoutService.LIVE.running) { beside(); return; }
         if (!hasHeartPermission()) { askForHeart(); return; }
-        WorkoutService.start(this, "cardio", activity);
+        WorkoutService.start(this, "cardio", activity, inside());
         running(activity);
         showCardio();
     }

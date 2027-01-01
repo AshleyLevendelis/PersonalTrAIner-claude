@@ -550,7 +550,7 @@ async function main() {
     !/vibrate/.test(main) && /h\.postDelayed\(\(\) -> \{ if \(forKey\.equals\(PhoneTimer\.key\(TodayStore\.readTimer\(this\)\)\)\) vibrate\(pattern\); refresh\(\); \}, in\);/.test(strip(read(`${W}TimerService.java`))))
   // A PLANNED CARDIO SESSION RUNS IN THE SERVICE: every buzz of IntervalFlow scheduled with the CPU held, under the plan's name.
   check('a planned session\'s buzzes are IntervalFlow\'s, scheduled in the service with the CPU kept awake', /IntervalFlow\.buzzes\(l\.pRounds, l\.pWork, l\.pRest, l\.pMinutes\)/.test(service) && /restLock\.acquire\(total \+ 60_000L\)/.test(service) && /main\.postDelayed\(r, in\)/.test(service))
-  check('...it starts from the cardio screen under the plan\'s own activity name (so the phone marks the day done)', /if \(planned\) startPlannedCardio\(k\); else startCardio\(free\[0\]\);/.test(main) && /WorkoutService\.startPlanned\(this, k\)/.test(main) && /putExtra\(EXTRA_ACTIVITY, k\.activity\)/.test(service))
+  check('...it starts from the cardio screen under the plan\'s own activity name (so the phone marks the day done)', /if \(planned\) startPlannedCardio\(k\); else startCardio\(free\[0\]\);/.test(main) && /WorkoutService\.startPlanned\(this, k, inside\(\) \|\| treadmill\(k\)\)/.test(main) && /putExtra\(EXTRA_ACTIVITY, k\.activity\)/.test(service))
   check('...and its screen reads IntervalFlow: WORK / REST, the round, this round\'s time left', /IntervalFlow\.kicker\(ph, l\.effort\)/.test(main) && /IntervalFlow\.line\(ph, l\.pMinutes\)/.test(main) && /duration\([^;]*ph\.leftMs \+ 999\)/.test(main))
   // THE REVIEW OF 27 NOV 2026, before his first gym test (an independent read of the watch code, findings fixed):
   const manifest = read('android/wear/src/main/AndroidManifest.xml')
@@ -562,7 +562,7 @@ async function main() {
   check('Back steps back a screen: a number to the set, never out of an ended cardio session', /getOnBackPressedDispatcher\(\)\.addCallback\(this, back\)/.test(main) && /case "LOG": showLog\(\); return;/.test(back) && /case "LIFT": showLift\(\); return;/.test(back) && /case "stay": toast\([^;]*\); return;/.test(back), back.slice(0, 400))
   check('Health Services is declared, so Android does not hide it', /<package android:name="com\.google\.android\.wearable\.healthservices" \/>/.test(manifest))
   check('a buzz is an alarm, so Do Not Disturb does not swallow it', /VibrationAttributes\.USAGE_ALARM/.test(service))
-  check('a workout type the watch does not list falls back to a general workout (no crash)', /ExerciseType use = caps\.getSupportedExerciseTypes\(\)\.contains\(type\) \? type : ExerciseType\.WORKOUT;/.test(service) && /getExerciseTypeCapabilities\(use\)/.test(service))
+  check('a workout type the watch does not list falls back to a general workout (no crash)', /ExerciseType use = caps\.getSupportedExerciseTypes\(\)\.contains\(own\) \? own : ExerciseType\.WORKOUT;/.test(service) && /getExerciseTypeCapabilities\(use\)/.test(service))
   check('a start that fails ends any earlier exercise and tries once more', /exercise\.endExerciseAsync\(\), new FutureCallback<Void>\(\)[\s\S]{0,200}exercise\.startExerciseAsync\(config\)/.test(service))
   check('the last set of a session can be undone from the summary (its heading opens the list)', /kicker\.setOnClickListener\(v -> showList\(\)\)/.test(main.slice(main.indexOf('private void showSummary('), main.indexOf('private void endLift('))))
   check('a rest asked of a service with no workout stops it', /if \(LIVE\.running\) scheduleRest\([^)]*\)[^;]*;\s*else stopSelf\(\);/.test(service))
@@ -713,8 +713,8 @@ async function main() {
     const mainP = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java'))
     check('the watch asks for location with heart rate, and may run a location workout', /ACCESS_FINE_LOCATION/.test(man) && /FOREGROUND_SERVICE_LOCATION/.test(man) && /foregroundServiceType="health\|location"/.test(man)
       && /private void askPermissions\(\) \{[\s\S]{0,600}want\.add\(Manifest\.permission\.ACCESS_FINE_LOCATION\);/.test(mainP))
-    check('...GPS only on foot, only with his permission, and the service says so only then',
-      /gps = "cardio"\.equals\(kind\) && isOnFoot\(activity, onFootPlanned\) && locationAllowed\(\);\s*goForeground\(activity\);/.test(svcHr)
+    check('...GPS only on foot, never indoors, only with his permission, and the service says so only then',
+      /gps = "cardio"\.equals\(kind\) && !LIVE\.inside && isOnFoot\(activity, onFootPlanned\) && locationAllowed\(\);\s*goForeground\(activity\);/.test(svcHr)
       && /FOREGROUND_SERVICE_TYPE_HEALTH : 0\) \| \(gps \? ServiceInfo\.FOREGROUND_SERVICE_TYPE_LOCATION : 0\)/.test(svcHr)
       && /if \(gps\) want\.add\(DataType\.LOCATION\);/.test(svcHr) && /\.setIsGpsEnabled\(withGps\)/.test(svcHr) && !/setIsGpsEnabled\(true\)/.test(svcHr))
     check('...a point after End, nonsense, or one under 5 m from the last is not kept',

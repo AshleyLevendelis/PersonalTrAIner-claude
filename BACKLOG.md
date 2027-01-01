@@ -22,6 +22,13 @@ Newest first. One line each.
   - **His approved words, 31 Dec 2026**: asked if the app checked their health, the coach says them exactly, only to someone who answered. Needs `onboarding-chat` too.
   - **Not done**: two asks in one message run only the first; the exam has not been run (11 cases added); it needs `chat-gemini`.
 
+- [ ] **RUN AND WALK ON THE WATCH: OUTDOOR OR INDOOR (1 JAN 2027), on `claude/clever-thompson-qgwih3`. Needs a watch rebuild; the phone is unchanged.** His words: "why do i only have outdoor walk and run why not just walk and run",
+  then "i think outdooe should record location and indoor shoudnt". The old label was only a word: location was switched on for every run and walk, a treadmill's included.
+  - **What changed**: the names are "Run" and "Walk"; two buttons under them, Outdoor (saves the route, the start) and Indoor (location never on; time, heart rate, steps and distance as ever). The same on a planned walk or jog;
+    one the plan calls a treadmill's is indoors without asking. Kept from one workout to the next, and through the app being closed mid-run. Cycling and rowing never had a route, so are not asked. Logged as "Run" or "Walk" either way.
+  - **Decided by the session**: one choice for runs and walks together; the chosen button is white, so mint stays the one that starts; with location not allowed it says "Location off, no route".
+  - **Found by looking at the pictures**: the chosen button's word was first mint on mint, and 261 checks passed. The screen check now fails on any button whose words do not stand out from it.
+  - **Checks**: `test:watch-real` 262, `test:watch-app`, `verify:watch-joined` and the other watch checks; 4 mutations, 4 caught. NOT on a real watch: how well it judges distance indoors is the watch's own estimate.
 - [ ] **THE WATCH APP REDRAWN, "BUILD A" (31 DEC 2026), merged to `main` 31 DEC 2026 on his "Merge watch app". Needs a watch rebuild; the phone is unchanged.** His words: "lets revamp the
   watch app and make the ui better". Two looks were drawn beside today's on a canvas; he picked A. Design and what it keeps: `docs/plans/watch-edge-button.md`; pictures: `docs/design/watch/edge-button/`.
   - **What changed**: black ground; one curved button at the foot of every screen; weight × reps side by side and logged from the screen they were changed on; the "next exercise" screen gone (the

@@ -112,6 +112,29 @@ public class QaReviewTest extends QaBase {
         begin(); tap("Log set"); openList(); row("End workout"); tap("Save"); FakeHealth.ended(); settle(); pass(4_000); assertTrue(words(), words().contains("Saved on watch") && words().contains("1 set") && !words().contains("Your sets are on your phone")); shot("review-saved-on-watch");
         sendToday(phone(1, false)); pass(2_000); assertTrue(words(), words().contains("Your sets are on your phone"));
     }
+    /** "Run" and "Walk", with outdoors or indoors chosen under the name; a bike or a rower has no route, so is never asked (his, 1 Jan 2027). */
+    @Test public void onlyWorkOnFootAsksWhere() throws Exception {
+        launch(); StringBuilder seen = new StringBuilder();
+        for (int i = 0; i < 4; i++) { assertEquals("CARDIO_START", scr()); String w = " | " + words() + " | "; boolean foot = w.contains(" | Run | ") || w.contains(" | Walk | "); assertEquals(w, foot, w.contains("Outdoor") && w.contains("Indoor")); seen.append(w); tap("Next"); }
+        for (String n : new String[] { "Run", "Walk", "Cycle", "Row" }) assertTrue(n + " in " + seen, seen.toString().contains(" | " + n + " | "));
+    }
+    /** Outdoor is where it starts, and records the route. */
+    @Test public void outdoorsSavesTheRoute() throws Exception { launch(); assertTrue(words(), words().contains("Saves your route")); tap("Start run"); pump(); assertTrue(FakeHealth.config.isGpsEnabled()); assertTrue(FakeHealth.config.getDataTypes().contains(androidx.health.services.client.data.DataType.LOCATION)); }
+    /** Indoor never switches location on, still counts steps and distance, is kept for next time, and Outdoor brings the route back. */
+    @Test public void indoorsLeavesLocationOff() throws Exception {
+        launch(); tap("Indoor"); assertTrue(words(), words().contains("Location stays off")); shot("review-indoor-run"); tap("Start run"); pump();
+        noRouteAsked(); assertTrue(FakeHealth.config.getDataTypes().contains(androidx.health.services.client.data.DataType.STEPS_TOTAL)); assertTrue(FakeHealth.config.getDataTypes().contains(androidx.health.services.client.data.DataType.HEART_RATE_BPM));
+        FakeHealth.update(150, 400, 300, 20, ExerciseState.ACTIVE); pass(60_000); assertEquals(400, WorkoutService.LIVE.steps);
+        killed(); launch(); pump(); assertTrue(WorkoutService.LIVE.running && WorkoutService.LIVE.inside);
+        assertEquals("still no location once picked up", 0, workout.getForegroundServiceType() & android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+        endRun(); FakeHealth.ended(); pump(); tap("Save"); if (scr().equals("EFFORT")) tap("Easy"); settle(); assertEquals("Run", got("cardio-end").get(0).getString("activity"));
+    }
+    @Test public void theChoiceIsKeptAndChangedBack() throws Exception { launch(); tap("Indoor"); tap("Next"); assertTrue(words(), words().contains("Walk") && words().contains("Location stays off")); tap("Outdoor"); tap("Start walk"); pump(); assertTrue(FakeHealth.config.isGpsEnabled()); }
+    private void planned(String name) throws Exception { sendToday(with(today("", new JSONArray()), "cardio", o("activity", name, "name", name, "effort", "Easy", "line", "30 min, easy", "minutes", 30, "rounds", 0, "onFoot", true))); launch(); }
+    @Test public void aPlannedJogIsAskedToo() throws Exception { planned("Easy jog"); tap("Indoor"); assertTrue(words(), words().contains("30 min, easy")); shot("review-planned-jog-indoor"); tap("Start session"); pump(); noRouteAsked(); }
+    @Test public void aPlannedTreadmillSessionIsIndoors() throws Exception { planned("Incline treadmill walk"); assertFalse(words(), words().contains("Outdoor")); tap("Start session"); pump(); noRouteAsked(); }
+    @Test public void outdoorsWithLocationOffSaysSo() throws Exception { shadowOf(app).denyPermissions("android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"); launch(); assertTrue(words(), words().contains("Location off, no route")); shot("review-location-off"); tap("Start run"); pump(); noRouteAsked(); assertTrue(WorkoutService.LIVE.running); }
+    private void noRouteAsked() { assertFalse(FakeHealth.config.isGpsEnabled()); assertFalse(FakeHealth.config.getDataTypes().contains(androidx.health.services.client.data.DataType.LOCATION)); assertEquals(0, workout.getForegroundServiceType() & android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION); }
     @Test public void aRunIsOnThePhoneOnceItIsLogged() throws Exception {
         run(); pass(60_000); endRun(); FakeHealth.ended(); pass(1_000); note("/pt/account", signedIn(TAG, OWNER, "").toString()); tap("Save"); if (scr().equals("EFFORT")) tap("Easy"); settle(); pass(4_000); assertTrue(words(), words().contains("Saved on watch") && words().replace(" | ", " ").contains("Open the app on your phone")); shot("review-run-on-watch");
         pass(1_000); note("/pt/account", signedIn(TAG, OWNER, got("cardio-end").get(0).getString("id")).toString()); pass(2_000); assertTrue(words(), words().contains("It's logged on your phone"));

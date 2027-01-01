@@ -2505,6 +2505,8 @@ that has not happened. "I want it to give real coaching and real value."
   set" line, the "next exercise" screen (the rest before a new lift names it) and capitals for small words; "How did that feel?"
   is a screen of its own with 48 dp answers. The round timer's setup (next line) is untouched. A new watch screen uses
   `EdgeButton`. `test:watch-real` measures the band's own shape and any words under a button. Needs a watch rebuild
+- **Outdoor records location, indoor never does: his ruling 1 Jan 2027** ("outdooe should record location and indoor shoudnt"): Run, Walk and a planned session on foot carry Outdoor / Indoor on the watch's
+  start screen; Indoor never switches location on, and the choice is kept. It NARROWS his 28 Nov "Save the route" to outdoors. `test:watch-real`, `test:watch-app`. Needs a watch rebuild
 - **The watch's round timer setup is his chosen design: his words 4 Dec 2026, "this is better"**
   (`docs/design/watch/round-timer-setup-2026-12-04.png`): three pills, the value large with − and +, the bezel arc, the
   preview bar, one summary line, a curved START that runs the phone's own round timer; it opens on the phone's last round;
