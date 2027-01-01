@@ -38,6 +38,15 @@ Named limits: Home's due-date card has no "start again" button (as on the live a
 - **Drivers to run on the merged code** (all passed on 28 Dec, before main was merged in): edit-at-startup, due-date-rebuild, due-date-rest, app-boot, layoff, moved-session, gym-offline, session-edit, reforecast-line, plan-update, calibration-ramp, lift-effort, watch-sets, exercise-add, smart-blocks, pregnancy-audit, shorten-today, edit-undo, ban-running-session, remove-added-session, readiness, kit-ticks, workout-scenarios, workout-scenarios-chat; and, for main's day changes beside the queue, session-move, what-happened, chat-freedom. `edit-at-startup` takes `ONLY=2` and `RUN=<words of one run>`.
 - Limits: no answer in 6 seconds counts as failed; two phones are not covered; a late log that closes the gap takes the return away.
 
+## The queue's review (of 5036c167, 1 Jan 2027): DONE. BACKLOG's top entry says what and why; this is where it lives.
+- **Who an app write is for**: App calls `holdPerson` (profile, pool, bans) in a layout effect. `writeForApp(id, given, asked, async (plan, who) => ...)`: work from `who`, never from the profile in scope (`test:plan-queue` 6f fails otherwise); `asked` is only the fallback where App holds nobody. `onNewestPlan` hands `(plan, who)` to its maker. What counts as "changed since" is `standing` (the person, today's first set or start); what ends a write is `halts` (red flag, GP hold).
+- **Days trained since a context was read**: `PlanEditContext.again`, asked through `contextNow`. A context a test makes has none and stands as given.
+- **What is sent** is `asOf(id, job)`: the plan in hand without his later changes still waiting. **What is on the phone** after a failure is written from the plan in hand; `owed` is what has not landed.
+- **Waits**: `SAVE_WAIT_MS` plus `sendingMs(rows)`; `inTime` is round both requests. `startup-step.ts noLongerThan` bounds the start-up chain.
+- **Logged at all**: `training-base.ts hasLogged`, from `loggedLifts`. `loggedMaxOf` stays for the health-tick price only.
+- **Drivers to run on this commit** (none was run: the ports were taken): all in the third review's list above, and for the screens touched since, exercise-add, session-edit, edit-undo, remove-added-session, exercise-week, tradeoff, hurts, adaptation-line, chat-freedom.
+- Limits: a day MOVED while an app write is being worked out is seen only by the two that read their context again (weights over a stated limit, an ease-off ending). If the second edit of a week is refused while the first was saved with no answer, storage is put right by one more try and no further.
+
 ## Not done
 - **1 on saved plans.** A plan already saved for someone with high blood pressure, a heart condition or diabetes keeps its heavier unlogged weights until "Update my plan". It fits SAFETY_FIX_VERSIONS (weights only, only lighter, never one lifted or chosen), as version 9's carry does (`plan-update.ts` carryRepriced, `repriced-lifts.ts`). DRAFT sentence, not
   approved: "Your main lifts were made lighter so you finish each set with three or four reps left." Version 11 is an ordinary offer until then.

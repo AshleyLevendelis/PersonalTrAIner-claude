@@ -672,20 +672,20 @@ export function TodayPanel({
   ): Promise<string | null> => {
     if (!profileId || !mesocycle) return 'No plan to edit.'
     const save = async (mesocycle: MesocycleWeek[], next: SessionEditResult): Promise<string | null> => {
-    if (!next.changed) return say(next.refusal ?? "That couldn't be changed.")
-    onMesocycleUpdated?.(next.mesocycle)
-    try {
-      // Kept on the phone and sent later when there is no signal (mesocycle-persistence, 10 Nov 2026).
-      await saveScopedEdit(profileId, next.mesocycle, weekNumber, scope, { keepOffline: true, from: mesocycle })
-    } catch (err) {
-      console.error('[session-edit] save failed', err)
-      onMesocycleUpdated?.(mesocycle)
-      return "That didn't save — try again in a moment."
-    }
-    if (undoText) publishScreenEdit(recordScreenEdit(mesocycle, next.mesocycle, weekNumber, scope, undoText, Date.now(), undoNote))
-    refreshWeeks()
-    onLogsUpdated?.()
-    return null
+      if (!next.changed) return say(next.refusal ?? "That couldn't be changed.")
+      onMesocycleUpdated?.(next.mesocycle)
+      try {
+        // Kept on the phone and sent later when there is no signal (mesocycle-persistence, 10 Nov 2026).
+        await saveScopedEdit(profileId, next.mesocycle, weekNumber, scope, { keepOffline: true, from: mesocycle })
+      } catch (err) {
+        console.error('[session-edit] save failed', err)
+        onMesocycleUpdated?.(mesocycle)
+        return "That didn't save — try again in a moment."
+      }
+      if (undoText) publishScreenEdit(recordScreenEdit(mesocycle, next.mesocycle, weekNumber, scope, undoText, Date.now(), undoNote))
+      refreshWeeks()
+      onLogsUpdated?.()
+      return null
     }
     return typeof edit === 'function' ? onLatestPlan(profileId, mesocycle, plan => save(plan, edit(plan))) : save(mesocycle, edit)
   }
