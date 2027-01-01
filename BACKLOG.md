@@ -2,6 +2,9 @@
 
 Newest first. One line each.
 
+- [x] **THE ROUND TIMER'S BAR IS THE ROUND'S COLOUR (1 JAN 2027, his screenshot: mint while it read "Rest").** His words: "the round timer at the bottom of the screen should reflect the
+  colour of the round". The bar above the tab bar is filled from the full-screen round's own colours (`FIELD`): get ready, work, rest, in every theme. The stopwatch, lap and countdown bars
+  are unchanged. `verify:timer-chip` 5a-5d (real round, its record moved on in time; colour read off the tokens, words at 4.5:1 or better); 2 breaks, 2 caught. Phone rebuild for the app.
 - [ ] **THE CHAT DOES WHAT HE ASKS (31 DEC 2026, his report with nine screenshots), on `claude/chat-freedom`. Merged 1 JAN 2027; the deploys are his.** `docs/plans/chat-freedom.md`.
   - **What was wrong**, reproduced live: the model invented a move tool, the retry reached the MEAL tool, a busy day was refused, and two checks replaced answers about days
     with a paragraph about weights. Push & Press reached today in 0 of 5 replays; once "Yes please" swapped a dinner.

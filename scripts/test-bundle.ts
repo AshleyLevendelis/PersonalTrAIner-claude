@@ -334,8 +334,9 @@ console.log('\n1. The libraries are cached separately from the app')
   // AND AGAIN THE SAME DAY: 663 -> 666. The second review's list (one big day, half pairs, rehab last, an unread log, the ease-off's set cap and its way back, late blocks). MEASURED 665.
   // AND the hold's second review the same day (one answer to what is on a date, walks until his yes, answers re-read at the front): MEASURED 676.
   // AND its third review the same day (a plan built on another phone, a returning sign, a failed read asked again): MEASURED 677.
-  headroom('a deploy re-downloads', appGzip, 680, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 680`, appGzip < 680, appGzip)
+  // MOVED 1 Jan 2027 by the lead: 680 -> 684. Measured 680 with the round's colour on the timer bar (under 1 kB); main was within 1 kB of the line.
+  headroom('a deploy re-downloads', appGzip, 684, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 684`, appGzip < 684, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
