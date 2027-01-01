@@ -1,4 +1,4 @@
-import { pricedFor, sheetPick } from './blueprint-edit'
+import { onSheet, pricedFor, sheetLead, sheetPick } from './blueprint-edit'
 import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold'
 import { isExternallyLoaded } from './load-prescription'
 import { getExerciseEntry, dayLiftPatterns, NEAREST_PATTERN_FALLBACK, type ExerciseEntry } from './exercise-db'
@@ -124,7 +124,7 @@ export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Pr
   // bodyweight or limited-kit day had no main lift, so "keep the main lift and rebuild around it" (his 16 Sep ruling)
   // kept nothing and rebuilt the lift the day is labelled with. With no tier-1 slot, the day's labelled main lift
   // (dayAnchorExercise, the hardest standalone compound, the one the plan keeps for the whole block) is kept.
-  const anchor = day.exercises.some(isMainLiftSlot) ? undefined : dayAnchorExercise(day.exercises)
+  const anchor = onSheet(day) ? sheetLead(day) : day.exercises.some(isMainLiftSlot) ? undefined : dayAnchorExercise(day.exercises)
   const isKeptMain = (e: Exercise) => isMainLiftSlot(e) || e === anchor
   const mainLift = day.exercises.find(isKeptMain) ?? null
   const rebuildable = day.exercises.filter(e => !isKeptMain(e))

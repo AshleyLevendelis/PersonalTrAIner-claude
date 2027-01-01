@@ -7,6 +7,7 @@ import type {
 import { BLUEPRINTS_IN_BUILD, planSource } from './plan-source'
 import { blueprintPlanFor, effortLabel, lightSets, raiseReps, type BlueprintPlan } from './blueprint-plan'
 import { sheetLoads } from './blueprint-load'
+import { onSheet, sheetLead, shorterOnSheet } from './blueprint-edit'
 import { unloadedWords } from './blueprint-week'
 import { truthfulCoachNote, mainLiftWeekChange, LOAD_UP_FIRST, LOAD_UP_AGAIN } from './week-progress-truth'
 import { mainLiftForBlock, variationNote, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
@@ -9829,15 +9830,16 @@ export function shortenDayTo(
   // the day actually says. Sized from the YIELDED day, which by now carries no
   // filler at all — the work alone is over the budget.
   // (With every accessory at its floor the trim had gone on to the main lift: a four-set bench came out at three, 27 Dec 2026.)
-  const mains = mainLiftNamesOf(yielded)
-  const [sized] = sizeBlockToRestBudget([lead], 0, budgetSeconds, mains, policy, undefined, mains)
+  const mains = onSheet(yielded) ? new Set([sheetLead(yielded)!.name]) : mainLiftNamesOf(yielded)
+  // (A day from the session sheet gives up its places from the bottom, and keeps every rest: blueprint-edit.ts.)
+  const [sized] = onSheet(lead) ? [shorterOnSheet(lead, d => estimateDaySeconds(d) <= budgetSeconds)] : sizeBlockToRestBudget([lead], 0, budgetSeconds, mains, policy, undefined, mains)
 
   // COPIED BEFORE THE MUTATING TRIM. sizeBlockToRestBudget returns a new day,
   // but the exercises it did not touch are the caller's own objects — the
   // trap settle-week.ts's header records paying for on 13 Sep.
   const shortened: WorkoutDay = { ...sized, exercises: sized.exercises.map(e => ({ ...e })) }
   // (Rests are not cut to make the time, his 18 Sep 2026 ruling "protect the rest, do less": fewer lifts are kept instead, below.)
-  if (!pastFloor) trimWeekRestForBudget([shortened], budgetSeconds, undefined, policy.minLoadedMainLiftRestSeconds, profile.training_style || 'hybrid')
+  if (!pastFloor && !onSheet(lead)) trimWeekRestForBudget([shortened], budgetSeconds, undefined, policy.minLoadedMainLiftRestSeconds, profile.training_style || 'hybrid')
 
   // PAST THE FLOOR WHEN THE TIME ASKS FOR IT (his ruling 28 Nov 2026, "advise, then allow"). Measured that day: asked
   // for 10, 15 or 20 minutes, the floor (the main lifts kept whole, three exercises) gave 27-31 minutes, so "I've

@@ -8,7 +8,7 @@ import { estimateHolds, getFlaggedJoints, knownWorkingWeightsFor } from './exerc
 import { namesForPlace, RAMP_SET_SECONDS, rowForPlace, unitsOf, unloadedWords, type SavedPlace } from './blueprint-week'
 import { effortLabel, raiseReps, withLeadIns } from './blueprint-plan'
 import { sheetLoads } from './blueprint-load'
-import { SLOTS, type SlotId } from './session-blueprints'
+import { DAY_TYPES, SLOTS, type DayTypeId, type SlotId } from './session-blueprints'
 import { categorize, DELOAD_LOAD_FRACTION, isExternallyLoaded, prescribeLoad, type LoadPrescription } from './load-prescription'
 import { healthSetCeiling, LATE_PREGNANCY_SET_RPE_CEILING } from './health-conditions'
 import { isLoadedCompoundEntry } from './load-prescription'
@@ -17,6 +17,8 @@ import { phaseOfLabel } from './periodization'
 
 /** A day the sheet wrote, that still holds one of its places. */
 export const onSheet = (d: Pick<WorkoutDay, 'day_type' | 'exercises'> | null | undefined): boolean => BLUEPRINTS_IN_BUILD && !!d?.day_type && d.exercises.some(e => e.slot)
+/** The day's first lift: the place the rest of the day is built round, whatever its own tier. */
+export const sheetLead = (d: Pick<WorkoutDay, 'exercises'>): Exercise | undefined => d.exercises.find(e => e.in_main_place || e.tier === 'tier_1_primary') ?? d.exercises[0]
 /** A plan the sheet wrote. */
 export const sheetPlan = (weeks: readonly Pick<MesocycleWeek, 'days'>[]): boolean => BLUEPRINTS_IN_BUILD && weeks.some(w => w.days.some(onSheet))
 /** The person as a road prices them: on a plan from the sheet, by the sheet's prices. Never saved. */
@@ -87,4 +89,38 @@ export function sheetWarmup(day: WorkoutDay, profile: UserProfile): WorkoutDay {
   const fresh = made.warmup!.ramp_ups.filter(r => !here.some(h => h.exercise === r.exercise)).slice(0, had.length - here.length), ramp_ups = [...here, ...fresh].sort((x, y) => day.exercises.findIndex(e => e.name === x.exercise) - day.exercises.findIndex(e => e.name === y.exercise))
   const of = new Map(ramp_ups.map(r => [r.exercise, r]))
   return { ...made, exercises: day.exercises.map(e => ({ ...e, ramp_up: of.get(e.name) })), warmup: { ...made.warmup!, ramp_ups, total_seconds: made.warmup!.total_seconds + (ramp_ups.reduce((n, r) => n + r.sets.length, 0) - made.warmup!.ramp_ups.reduce((n, r) => n + r.sets.length, 0)) * RAMP_SET_SECONDS } }
+}
+
+/** Fewer lifts than this is no session: after it the sets come down, and only then a lift the day cannot do without. */
+const LEAST_LIFTS = 3
+/**
+ * A shorter day, today: the sheet's own order read from the bottom. First the places the day can do without (a pair goes together), then a set off each
+ * lift under the first, down to two, then the day's other lifts while three are left. The first lift keeps every set, and no rest is cut.
+ */
+export function shorterOnSheet(day: WorkoutDay, fits: (d: WorkoutDay) => boolean): WorkoutDay {
+  const must = new Set(DAY_TYPES[day.day_type as DayTypeId]?.places.filter(x => x.must).map(x => x.slot))
+  const lead = sheetLead(day)
+  const stays = (e: Exercise) => e.name === lead?.name || !!e.added_by_person
+  const mates = (list: readonly Exercise[], e: Exercise) => list.filter(o => o === e || (!!e.superset_label && o.superset_label?.[0] === e.superset_label[0]))
+  let out = day
+  const drop = (can: (e: Exercise) => boolean): boolean => {
+    for (const e of [...out.exercises].reverse()) {
+      if (stays(e) || !can(e)) continue
+      const gone = mates(out.exercises, e).filter(o => !stays(o) && can(o)), left = out.exercises.filter(o => !gone.includes(o))
+      if (left.length < LEAST_LIFTS) continue
+      out = { ...out, exercises: left }
+      return true
+    }
+    return false
+  }
+  while (!fits(out) && drop(e => !must.has(e.slot as SlotId)));
+  for (const e of [...out.exercises].reverse()) {
+    if (fits(out)) break
+    const now = out.exercises.find(o => o.name === e.name)!
+    if (stays(now) || now.sets <= 2 || now.sets < e.sets) continue
+    const both = mates(out.exercises, now)
+    out = { ...out, exercises: out.exercises.map(o => (both.includes(o) && o.sets === now.sets ? { ...o, sets: o.sets - 1 } : o)) }
+  }
+  while (!fits(out) && drop(() => true));
+  return out
 }

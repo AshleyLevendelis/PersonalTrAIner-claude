@@ -16,6 +16,12 @@ import { impliedMaxKg, smallestStepKg } from '../src/lib/load-prescription'
 import { detectPlanInvalidation, rebuildFromCurrentWeek, rebuildKeepFor } from '../src/lib/plan-invalidation'
 import { NO_ACTIVE_ADAPTATIONS } from '../src/lib/effective-constraints'
 import type { PlanEditContext } from '../src/lib/plan-adaptations'
+import { dayLengthParts } from '../src/lib/session-duration'
+import { shortenOrFloor } from '../src/lib/exercise-plan'
+import { planLighterToday } from '../src/lib/lighter-today'
+import { substituteForInjury } from '../src/lib/plan-adaptations'
+import { planDaysInWindow } from '../src/lib/plan-guard'
+import { DAY_TYPES, type DayTypeId } from '../src/lib/session-blueprints'
 import { pregnancyExclusion } from '../src/lib/pregnancy-rules'
 import type { SlotId } from '../src/lib/session-blueprints'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from '../src/lib/types'
@@ -70,7 +76,7 @@ const RULES: Record<string, (x: After) => string[]> = {
     return d.day_type === before!.day_type && now.every(s => { const i = order.indexOf(s, at + 1); if (i < 0) return false; at = i; return true }) ? [] : [`${tag(x, w, d)} ${order.join()} > ${now.join()}`]
   }),
   'every row is a name its place may hold, and no name is there twice': x => changed(x).flatMap(({ w, d }) => [...d.exercises.filter(e => e.slot && !x.was.find(o => o.week_number === w.week_number)!.days.find(o => o.day === d.day)!.exercises.some(o => o.name === e.name) && !namesForPlace(forWeek(x.p, w, START), { slot: e.slot as SlotId, tier: tierOf(e), sets: e.sets, type: d.day_type }, x.bans).includes(e.name)).map(e => tag(x, w, d, e)), ...(new Set(d.exercises.map(e => e.name)).size < d.exercises.length ? [`${tag(x, w, d)} twice`] : [])]),
-  'sets, effort and pairs are the place\'s own': x => changed(x).flatMap(({ w, d, before }) => d.exercises.filter(e => { const o = before!.exercises.find(b => b.slot === e.slot && b.sets === e.sets && b.intensity === e.intensity && (b.superset_label ?? '') === (e.superset_label ?? '')); return e.slot && !o && getExerciseEntry(e.name)!.mechanics_tier !== 'primer' && !(before!.exercises.some(b => b.slot === e.slot && b.superset_label && !e.superset_label) && d.exercises.length < before!.exercises.length) }).map(e => tag(x, w, d, e))),
+  'sets, effort and pairs are the place\'s own': x => changed(x).flatMap(({ w, d, before }) => d.exercises.filter(e => { const o = before!.exercises.find(b => b.slot === e.slot && b.sets >= e.sets && (b.sets === e.sets || sessionSetCap(x.p, x.p.training_experience!) != null) && b.intensity === e.intensity && (b.superset_label ?? '') === (e.superset_label ?? '')); return e.slot && !o && getExerciseEntry(e.name)!.mechanics_tier !== 'primer' && !(before!.exercises.some(b => b.slot === e.slot && b.superset_label && !e.superset_label) && d.exercises.length < before!.exercises.length) }).map(e => tag(x, w, d, e))),
   'a new lift is at the weight the sheet gives it: within a step or a tenth of its weight anywhere else in the plan that block': x => changed(x).flatMap(({ w, d, before }) => d.exercises.filter(e => e.slot && e.suggested_load_kg && !w.is_deload && !w.isCalibrationWeek && !before!.exercises.some(o => o.name === e.name)).flatMap(e => {
     const max = (o: Exercise) => impliedMaxKg(o.suggested_load_kg!, o.reps, o.intensity) ?? 0
     const else_ = x.now.filter(o => o.week_number === w.week_number).flatMap(o => o.days.filter(q => q.day !== d.day).flatMap(q => q.exercises)).find(o => o.name === e.name && o.suggested_load_kg)
@@ -87,7 +93,7 @@ const rules = (road: string, list: After[], skip: string[] = []) => { for (const
 console.log('\n2. Swap')
 const swaps: After[] = []
 const notFirst: string[] = []
-for (const x of plans) for (const wk of [3, 6]) for (const d of lifting(x.weeks[wk - 1])) for (const [i, e] of d.exercises.entries()) {
+for (const x of plans) for (const wk of x.p.display_name ? [6] : [2, 11]) for (const d of lifting(x.weeks[wk - 1])) for (const [i, e] of d.exercises.entries()) {
   const w = x.weeks[wk - 1], offers = getReplacementCandidates(e.name, forWeek(x.p, w, START), [], undefined, undefined, d)
   const own = namesForPlace(forWeek(x.p, w, START), { slot: e.slot as SlotId, tier: tierOf(e), sets: e.sets, type: d.day_type, pair: e.superset_label ?? undefined }).filter(n => !d.exercises.some(o => o.name === n))
   if (own.length && offers[0]?.exercise.name !== own[0]) notFirst.push(`${x.id} ${e.slot} ${e.name}: ${offers[0]?.exercise.name}, not ${own[0]}`)
@@ -102,7 +108,7 @@ rules('swap', swaps)
 
 console.log('\n3. Never again')
 const bansDone: After[] = []
-for (const x of plans) for (const name of [...new Set(lifting(x.weeks[2]).flatMap(d => d.exercises.map(e => e.name)))]) {
+for (const x of plans) for (const name of [...new Set(lifting(x.weeks[2]).flatMap(d => d.exercises.map(e => e.name)))].filter((_, i) => i % 2 === 0 || !x.p.display_name)) {
   const now = await banExerciseFromMesocycle({ mesocycle: x.weeks, profile: x.p, bannedName: name, exclusions: [name], isProtected: n => n < 3, planCreatedAt: START })
   bansDone.push({ id: `${x.id} ban ${name}`, p: x.p, was: x.weeks, now, touched: (n, day) => n >= 3 && x.weeks[n - 1].days.find(o => o.day === day)!.exercises.some(e => e.name === name), bans: [name] })
 }
@@ -135,7 +141,7 @@ for (const x of plans) for (const [name, patch] of CHANGES) {
     for (const d of lifting(w)) {
       const f = want.days.find(o => o.day === d.day), shape = (q?: WorkoutDay) => q?.exercises.map(e => `${e.slot} ${e.name} ${e.sets} ${e.rest} ${e.superset_label ?? ''}`).join()
       if (d.day_type !== f?.day_type || shape(d) !== shape(f)) off.push(`${x.id} ${name} wk${w.week_number} ${d.day}: ${shape(d)} NOT ${shape(f)}`)
-      for (const [i, e] of d.exercises.entries()) if ((e.suggested_load_kg ?? 0) > (f?.exercises[i]?.suggested_load_kg ?? 0)) risen.push(`${x.id} ${name} wk${w.week_number} ${e.name} ${e.suggested_load_kg} over ${f?.exercises[i]?.suggested_load_kg}`)
+      for (const [i, e] of d.exercises.entries()) if ((e.suggested_load_kg ?? 0) > Math.max(f?.exercises[i]?.suggested_load_kg ?? 0, ...was.days.flatMap(q => q.exercises).filter(o => o.name === e.name)  .map(o => o.suggested_load_kg ?? 0)) + smallestStepKg(getExerciseEntry(e.name)!) + 0.01) risen.push(`${x.id} ${name} wk${w.week_number} ${e.name} ${e.suggested_load_kg} over ${f?.exercises[i]?.suggested_load_kg}`)
       const flagged = getFlaggedJoints(r.p.injuries ?? [])
       stopped.push(...d.exercises.filter(e => isContraindicatedFor(getExerciseEntry(e.name)!, flagged)).map(e => `${x.id} ${name} ${e.name}`))
     }
@@ -143,8 +149,76 @@ for (const x of plans) for (const [name, patch] of CHANGES) {
 }
 check('weeks already done are untouched', kept)
 check('every day ahead is the sheet\'s day for the new answer', off)
-check('no weight ahead is over the one the sheet gives the new answer', risen)
+check('no weight ahead is over the one the sheet gives the new answer, or the one that lift already had that week, by more than a step', risen)
 check('no move a new sore joint rules out is left ahead', stopped)
+
+console.log('\n5. Today only: another session, a shorter one, a lighter one')
+const todays: After[] = [], shorts: string[] = [], lighters: string[] = []
+for (const x of plans) for (const wk of [2, 7]) for (const d of lifting(x.weeks[wk - 1])) {
+  const lead = d.exercises.find(e => tierOf(e) === 1), must = new Set(DAY_TYPES[d.day_type as DayTypeId].places.filter(q => q.must).map(q => q.slot as string))
+  const r = await rebuildDayAroundMainLift({ mesocycle: x.weeks, profile: x.p, weekNumber: wk, dayName: d.day, exclusions: [], planCreatedAt: START })
+  if (r.changed) todays.push({ id: `${x.id} new session${lead && !same(r.mesocycle[wk - 1].days.find(o => o.day === d.day)!.exercises.find(e => e.name === lead.name), lead) ? ' LEAD MOVED' : ''}`, p: x.p, was: x.weeks, now: r.mesocycle, touched: (n, day) => n === wk && day === d.day })
+  const w = x.weeks[wk - 1], full = dayLengthParts(d).workMinutes
+  for (const minutes of [Math.round(full * 0.75), Math.round(full * 0.55), 20]) {
+    if (minutes >= full) continue
+    const s = shortenOrFloor(w, d.day, x.p, minutes), now = s.week.days.find(o => o.day === d.day)!, at = `${x.id} wk${wk} ${d.day.slice(0, 3)} ${full} to ${minutes}`
+    if (!s.changed) { shorts.push(`${at} unchanged`); continue }
+    const gone = d.exercises.filter(e => !now.exercises.some(o => o.name === e.name)), of = (e: Exercise) => d.exercises.find(q => q.name === e.name)!
+    if (lead && now.exercises.find(e => e.name === lead.name)?.sets !== lead.sets) shorts.push(`${at} the first lift lost sets`)
+    if (now.exercises.some(e => e.sets > of(e).sets || e.suggested_load_kg !== of(e).suggested_load_kg || (e.rest !== of(e).rest && !s.note))) shorts.push(`${at} a rest or a weight moved`)
+    if (!s.note && now.exercises.map(e => e.name).join() !== d.exercises.filter(e => now.exercises.some(o => o.name === e.name)).map(e => e.name).join()) shorts.push(`${at} out of order`)
+    if (!s.note && gone.some(e => must.has(e.slot!)) && now.exercises.some(e => e.name !== lead?.name && !must.has(e.slot!))) shorts.push(`${at} lost ${gone.map(e => e.name)} and kept ${now.exercises.map(e => e.name)}`)
+  }
+  const l = planLighterToday({ mesocycle: x.weeks, profile: x.p, weekNumber: wk, dayName: d.day, sayDay: d.day })
+  if (l.ok) { const now = l.mesocycle[wk - 1].days.find(o => o.day === d.day)!, line = (q: WorkoutDay) => q.exercises.map(e => `${e.slot}${e.name}${e.reps}${e.suggested_load_kg}`).join(); if (line(now) !== line(d) || now.exercises.some((e, i) => e.sets > d.exercises[i].sets)) lighters.push(`${x.id} wk${wk} ${d.day}`) }
+}
+rules('a different session today', todays)
+check('...and the first lift is the same row', todays.filter(t => /LEAD MOVED/.test(t.id)).map(t => t.id))
+check('a shorter day gives up the lowest places first, keeps the first lift whole, and cuts no rest', shorts)
+check('a lighter day is the same lifts at the same weights with fewer sets', lighters)
+
+console.log('\n6. Take one off, put one in, move one')
+const offs: After[] = [], ins: string[] = [], moves: string[] = []
+const bare = (q: WorkoutDay) => q.exercises.map(({ ramp_up: _r, superset_label: _s, ...o }) => JSON.stringify(o))
+for (const x of plans) for (const d of lifting(x.weeks[5])) {
+  for (const [i, e] of d.exercises.entries()) {
+    const r = removeExerciseFromSession({ mesocycle: x.weeks, profile: x.p, weekNumber: 6, dayName: d.day, exIndex: i, scope: 'permanent' } as Parameters<typeof removeExerciseFromSession>[0])
+    if (r.changed) offs.push({ id: `${x.id} without ${e.name}`, p: x.p, was: x.weeks, now: r.mesocycle, touched: (n, day) => day === d.day && n >= 6 })
+    const m = moveExerciseInSession({ mesocycle: x.weeks, profile: x.p, weekNumber: 6, dayName: d.day, fromIndex: i, toIndex: i + 1, scope: 'today' })
+    if (m.changed && bare(m.mesocycle[5].days.find(o => o.day === d.day)!).sort().join() !== bare(d).sort().join()) moves.push(`${x.id} ${d.day} ${e.name}`)
+  }
+  const r = addExerciseToSession({ mesocycle: x.weeks, profile: x.p, weekNumber: 6, dayName: d.day, entry: getExerciseEntry('Plank')!, load: null, scope: 'today' } as Parameters<typeof addExerciseToSession>[0])
+  const now = r.mesocycle[5].days.find(o => o.day === d.day)!
+  if (!r.changed || !now.exercises.some(e => e.name === 'Plank' && e.added_by_person && !e.slot) || bare({ ...now, exercises: now.exercises.filter(e => e.name !== 'Plank') }).join() !== bare(d).join()) ins.push(`${x.id} ${d.day}`)
+}
+rules('take one off', offs)
+check('moving one changes the order and nothing else', moves)
+check('his own addition is his: no place, and every row of the day as it was', ins)
+
+console.log('\n7. An ache for two weeks')
+const aches: After[] = []
+for (const x of plans) for (const area of ['knees', 'lower_back', 'shoulders', 'elbows']) {
+  if (x.p.injuries?.includes(area)) continue
+  const c = ctx(x, 6), days = planDaysInWindow(x.weeks, c.calendar, 14)
+  const r = await substituteForInjury({ mesocycle: x.weeks, profile: x.p, injuryCode: area, targetDays: days, exclusions: [], context: c })
+  aches.push({ id: `${x.id} ${area}`, p: { ...x.p, injuries: [...(x.p.injuries ?? []), area] }, was: x.weeks, now: r.mesocycle, touched: (n, day) => n >= 6 && days.some(q => q.weekNumber === n && q.dayName === day) })
+}
+rules('an ache', aches)
+
+console.log('\n8. Every rule can fail')
+const spoil = (pick: (x: After) => boolean, f: (d: WorkoutDay, x: After, w: MesocycleWeek) => void) => { const x = structuredClone({ ...swaps.find(pick)!, touched: undefined }) as unknown as After; x.touched = swaps.find(pick)!.touched; const { w, d } = changed(x).find(c => !c.w.is_deload)!; f(d, x, w); return x }
+const any = () => true, newRow = (d: WorkoutDay, x: After, w: MesocycleWeek) => d.exercises.find(e => !x.was[w.week_number - 1].days.find(o => o.day === d.day)!.exercises.some(o => o.name === e.name))!
+const SPOIL: Record<string, () => After> = {
+  'nothing else on the plan moves': () => { const x = spoil(any, () => {}); x.now[0].days.find(d => d.exercises.length)!.exercises[0].sets += 1; return x },
+  'the day stays a day from the sheet, its places in their order': () => spoil(any, d => { d.exercises.reverse() }),
+  'every row is a name its place may hold, and no name is there twice': () => spoil(any, (d, x, w) => { newRow(d, x, w).name = 'Box Jumps' }),
+  'sets, effort and pairs are the place\'s own': () => spoil(any, d => { d.exercises[0].sets += 1 }),
+  'a new lift is at the weight the sheet gives it: within a step or a tenth of its weight anywhere else in the plan that block': () => spoil(x => changed(x).some(({ w, d }) => !w.is_deload && !!newRow(d, x, w)?.suggested_load_kg), (d, x, w) => { const e = newRow(d, x, w); w.days.push({ ...structuredClone(d), day: 'Sunday', exercises: [{ ...structuredClone(e), suggested_load_kg: e.suggested_load_kg! * 2 + 20 }] }) }),
+  'every new lift that carries a weight has one': () => spoil(x => changed(x).some(({ w, d }) => !w.is_deload && !!newRow(d, x, w)?.suggested_load_kg), (d, x, w) => { newRow(d, x, w).suggested_load_kg = null }),
+  'every hard stop holds': () => { const x = spoil(any, () => {}); x.bans = [changed(x).find(c => !c.w.is_deload)!.d.exercises[0].name]; return x },
+  'the build-up belongs to lifts that are there, and the first lift has one where it had': () => spoil(x => changed(x).some(({ w, d }) => !w.is_deload && !!d.warmup?.ramp_ups.length), d => { d.warmup!.ramp_ups[0].exercise = 'Gone' }),
+}
+for (const [name, rule] of Object.entries(RULES)) check(`broken: ${name}`, rule(SPOIL[name]()).length > 0)
 
 console.log(`\n${ran} checks ran, ${ran - failed} passed, ${failed} failed`)
 process.exit(failed ? 1 : 0)

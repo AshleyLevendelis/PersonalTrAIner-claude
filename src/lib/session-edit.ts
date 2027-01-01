@@ -328,8 +328,10 @@ export function addExerciseToSession(params: AddExerciseParams): SessionEditResu
       per_set: null,
       basis: UNPRICED_BASIS,
     } as unknown as LoadPrescription
+    // (His addition is his own: it never takes a place, a pair or the first lift's mark from the row it was dosed like.)
+    const { slot: _place, in_main_place: _main, superset_label: _pair, ...dosed } = applyReplacement(template, entry, priced, profile)
     const slot: Exercise = {
-      ...applyReplacement(template, entry, priced, profile),
+      ...(template.slot ? dosed : applyReplacement(template, entry, priced, profile)),
       added_by_person: true,
       // THE PEER'S SUPERSET REST DOES NOT COME WITH IT. applyReplacement
       // clears `superset_label` but carries `rest`, and a peer that was half
