@@ -2,7 +2,11 @@ import { supabase } from './supabase'
 import type { MesocycleWeek } from './types'
 import { toRow, fromRow, type MesocycleWeekRow } from './mesocycle-shape'
 import { snapPlanStart } from './plan-week'
-import { connectPlanStore, planInHand, replacePlan, savePlan, sendWeeks, withNewer, type SaveOptions } from './plan-live'
+import { getAppNow, getLocalDateString } from './dev-clock'
+import { getLocalSetsForDate } from './set-log-store'
+import { getActiveSessionRecord } from './active-session-store'
+import { readRedFlag } from './red-flag'
+import { SAVE_WAIT_MS, connectPlanStore, planInHand, replacePlan, savePlan, sendWeeks, withNewer, type SaveOptions } from './plan-live'
 
 // ---------------------------------------------------------------------------
 // Full-fidelity mesocycle round-trip (see the mesocycle_weeks migration for
@@ -24,31 +28,38 @@ export { toRow, fromRow }
 async function sendToStore(profileId: string, weeks: MesocycleWeek[], o: { createdAt?: string; dropAfter?: number; waitMs: number }): Promise<void> {
   if (weeks.length > 0) {
     const rows = weeks.map(week => ({ ...toRow(profileId, week), ...(o.createdAt ? { created_at: o.createdAt } : {}) }))
-    const stop = new AbortController()
-    let timer: ReturnType<typeof setTimeout> | undefined
-    // A SAVE THAT HANGS IS GIVEN UP (his report 27 Nov 2026: a swap sat on "Applying…" on a gym's signal, where the request neither lands nor
-    // fails), and called off, so it cannot land late over what is saved after it.
-    const slow = new Promise<never>((_, reject) => { timer = setTimeout(() => { reject(new Error('fetch failed: no answer in time')); stop.abort() }, o.waitMs) })
-    const ask = supabase.from('mesocycle_weeks').upsert(rows.length === 1 ? rows[0] : rows, { onConflict: 'profile_id,week_number' })
-    const sent = typeof (ask as { abortSignal?: unknown }).abortSignal === 'function' ? ask.abortSignal(stop.signal) : ask
-    try { const { error } = await Promise.race([sent, slow]); if (error) throw error } finally { clearTimeout(timer) }
+    const { error } = await inTime(supabase.from('mesocycle_weeks').upsert(rows.length === 1 ? rows[0] : rows, { onConflict: 'profile_id,week_number' }), o.waitMs + sendingMs(rows))
+    if (error) throw error
   }
   if (o.dropAfter == null) return
   // Only now, with the plan safely stored, the weeks an older one had past its end. A failure here leaves a few stale trailing weeks: visible,
   // harmless and fixed by the next save, a far better worst case than no plan at all.
-  const { error: trimError } = await supabase
-    .from('mesocycle_weeks')
-    .delete()
-    .eq('profile_id', profileId)
-    .gt('week_number', o.dropAfter)
+  // (One that never answers is given up too, or nothing after it is ever saved.)
+  const { error: trimError } = await inTime(supabase.from('mesocycle_weeks').delete().eq('profile_id', profileId).gt('week_number', o.dropAfter), SAVE_WAIT_MS).catch(error => ({ error }))
   if (trimError) console.error('Trimming stale mesocycle weeks failed (plan itself saved):', trimError)
 }
+/**
+ * A REQUEST THAT HANGS IS GIVEN UP (his report 27 Nov 2026: a swap sat on "Applying…" on a gym's signal, where the request neither lands nor fails),
+ * and called off, so it cannot land late over what is saved after it.
+ */
+async function inTime<R>(ask: PromiseLike<R>, waitMs: number): Promise<R> {
+  const stop = new AbortController(), able = ask as PromiseLike<R> & { abortSignal?: (s: AbortSignal) => PromiseLike<R> }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const slow = new Promise<never>((_, reject) => { timer = setTimeout(() => { reject(new Error('fetch failed: no answer in time')); stop.abort() }, waitMs) })
+  try { return await Promise.race([typeof able.abortSignal === 'function' ? able.abortSignal(stop.signal) : ask, slow]) } finally { clearTimeout(timer) }
+}
+/** More to send is given longer: a whole plan is 400 to 500 kB and a week about 30, and a gym's signal may carry 20 kB a second. */
+const FREE_BYTES = 60_000, BYTES_A_MS = 20
+export const sendingMs = (rows: unknown): number => Math.round(Math.max(0, JSON.stringify(rows).length - FREE_BYTES) / BYTES_A_MS)
 connectPlanStore({
   weeks: sendToStore,
   keep: (id, weeks) => keepWeeks(id, weeks, true),
-  kept: (id, numbers) => { const map = loadKept(); for (const n of numbers) if (map[keptKey(id, n)]) delete map[keptKey(id, n)].sending; storeKept(map) },
+  kept: (id, weeks) => keepWeeks(id, weeks),
   drop: (id, numbers) => { for (const n of numbers) dropKeptWeeks(id, n) },
+  waiting: id => Object.values(loadKept()).filter(k => k.profileId === id && k.sending !== KEEPER).map(k => k.week.week_number),
   unsure: isNetworkFailure,
+  today: id => { try { const d = getLocalDateString(getAppNow(id)); return `${getLocalSetsForDate(id, d).rows.length > 0}|${getActiveSessionRecord(id, d)?.status === 'running'}` } catch { return '' } },
+  redFlag: id => String(readRedFlag(id)?.at ?? ''),
 })
 
 /**
@@ -244,6 +255,7 @@ export function isNetworkFailure(error: unknown): boolean {
 }
 
 function keepWeeks(profileId: string, weeks: readonly MesocycleWeek[], sending = false): void {
+  if (weeks.length === 0) return
   const map = loadKept()
   for (const week of weeks) map[keptKey(profileId, week.week_number)] = { profileId, week, keptAt: new Date().toISOString(), ...(sending ? { sending: KEEPER } : {}) }
   storeKept(map)

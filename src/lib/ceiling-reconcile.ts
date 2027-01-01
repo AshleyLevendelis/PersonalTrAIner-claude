@@ -32,7 +32,7 @@ import { statedCeilingKg, prescribeLoad } from './load-prescription'
 import { getExerciseEntry } from './exercise-db'
 import { deloadUnderCeilingKg, deloadPulledByCeilingKg } from './weight-ceiling'
 import { phaseOfLabel } from './periodization'
-import { rebuildAgainstProfile, type PlanEditContext } from './plan-adaptations'
+import { contextNow, rebuildAgainstProfile, type PlanEditContext } from './plan-adaptations'
 import { writeForApp } from './plan-live'
 import './mesocycle-persistence' // (what a plan write is sent through)
 import type { MesocycleWeek, UserProfile } from './types'
@@ -112,8 +112,10 @@ export async function reconcileToStatedCeilings(
   context: PlanEditContext,
 ): Promise<CeilingReconcileResult> {
   // Said only once it is saved, and worked out again if he changed the plan meanwhile (plan-live.ts).
-  const r = await writeForApp(profileId, mesocycle, async plan => {
-    const done = await underCeilings(profileId, plan, profile, exclusions, currentWeek, context)
+  const r = await writeForApp(profileId, mesocycle, { profile, exclusions }, async (plan, who) => {
+    // (What is trained is read again for a plan that has something to put right: a set may have been logged since it was read.)
+    if (findCeilingViolations(plan, who.profile, currentWeek).length === 0) return null
+    const done = await underCeilings(profileId, plan, who.profile, who.exclusions, currentWeek, await contextNow(context, who.profile, plan))
     return done.mesocycle ? { next: done.mesocycle, value: done } : null
   })
   return r.landed ? { ...r.value, mesocycle: r.plan } : { messages: [], violations: [] }

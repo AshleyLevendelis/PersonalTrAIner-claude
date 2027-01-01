@@ -603,8 +603,8 @@ export async function applyReforecast(params: {
   const { getExerciseId } = await import('./exercise-db')
   const { writeForApp } = await import('./plan-live')
   await import('./mesocycle-persistence')
-  const r = await writeForApp(profileId, mesocycle, async from => {
-  const plan = await forecastFrom({ profileId, profile, mesocycle: from, planCreatedAt, today, throughDate, now, redFlagDates,
+  const r = await writeForApp(profileId, mesocycle, { profile }, async (from, who) => {
+  const plan = await forecastFrom({ profileId, profile: who.pool, mesocycle: from, planCreatedAt, today, throughDate, now, redFlagDates,
     historyOf: name => getExerciseHistory(profileId, getExerciseId(name), 60, { strict: true, localDates: true, progression: true }) })
   const line = reforecastLine(plan.moves)
   if (!line || plan.changedWeeks.length === 0) return null

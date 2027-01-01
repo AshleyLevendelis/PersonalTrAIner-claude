@@ -32,7 +32,7 @@ import { clearOrphanedSupersetLabels } from './superset-labels'
 import { knownLevelOf } from './training-level'
 import { loadGuidance, printedBackstopShare } from './load-prescription'
 import { barBackNote, DAY_ONE_VERSIONS, firstBlockStart, FIST_LADDER, isStepUpLadder, ladderNote, ladderReps, LAST_PUSH, onPushLadder, pastHisPress, PUSH_LADDER, pushRungOrder, pushUpForBlock, RAISED_PIKE, tooEasyNow, tooHardYet } from './first-block'
-import { loggedMaxOf, provenMovesOf } from './training-base'
+import { hasLogged, provenMovesOf } from './training-base'
 import { healthLeavesOut, healthRepFloor, isImpactMove } from './health-training'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
 import { HEAVY_TRACKS, activityDays, activityCountsAsLoad, reorderTracksForClassDays, effectiveRecoveryCapacity } from './concurrent-activity'
@@ -13143,7 +13143,7 @@ function buildMesocycle(
   // Monday keeps "the day you started"), the weeks are dated again from the finished week's start, so every date this
   // plan was built on is the one App saves. Only a pregnancy reads a week's date while generating (planWeekIsLate and
   // the block's late swaps), so only then is the plan built again; nothing else here depends on the start.
-  holdGuessedClimb(weeks, profile, entry => holdsAtStated(entry, knownWorkingWeightsFor(profile)) || loggedMaxOf(profile, entry.name) > 0 || !!logged?.(entry.name))
+  holdGuessedClimb(weeks, profile, entry => holdsAtStated(entry, knownWorkingWeightsFor(profile)) || hasLogged(profile, entry.name) || !!logged?.(entry.name))
   // THE WEEK NOTE SAYS WHAT THE WEIGHTS DO (P1, 20 Dec 2026). The progression sentence was chosen from the week's number
   // and the goal, so "Load goes up this week on the main lifts" sat over main lifts held on the empty bar, and "Weight
   // holds flat by design" over main lifts that climbed (a loaded compound climbs by load whatever the goal, 17 Dec).

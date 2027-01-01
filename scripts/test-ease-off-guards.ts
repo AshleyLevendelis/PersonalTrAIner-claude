@@ -532,6 +532,8 @@ async function main() {
       const rec = b.indexOf('recordEaseOffOrPutBack('), shown = b.indexOf('onMesocycleUpdated(')
       return rec > 0 && shown > rec && /if \(!recorded\.row\) result\.receipt = \{ landed: \[\], failed: \[\{ op: 'save', error: recorded\.putBack \? didNotSave\('The adaptation'\) : EASE_OFF_HALF_SAVED \}\] \}/.test(b)
     }))
+  check('e. ...and a refused row puts back the plan the ease-off was worked out on, never the one the card was drawn from (1 Jan 2027)',
+    chatStarts.every(b => /recordEaseOffOrPutBack\(\{[\s\S]*?\}, result\.preImage, result\.mesocycle\)/.test(b)))
   // C (third review): the recovered card works on the plan AFTER the ending and the profile after the change.
   const rec = chat.slice(chat.indexOf("row.kind === 'propose_injury_recovered'"), chat.indexOf("} else if (row.kind === 'propose_kit_change')"))
   check('C. the coach\'s recovered card brings his lifts back from the stored plan once an ease-off was ended (never the plan the card was drawn on), with the profile after',

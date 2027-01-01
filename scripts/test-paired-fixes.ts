@@ -865,10 +865,25 @@ void (async () => {
     for (const short of [1, 3]) { const r = await returned(short); for (const e of r.next) { const a = r.asked.find((x: any) => x.name === e.name); if (a?.suggested_load_kg && e.suggested_load_kg > a.suggested_load_kg + 0.01) over.push(`${short} short ${e.name} ${a.suggested_load_kg} to ${e.suggested_load_kg}`) } }
     const stood = async (log: any[], before: string) => { now = Date.parse(`${before}T12:00:00Z`); const found = await quiet(() => card.backsInLog([...m], AT, p, 'p', readsOf(log))); now = Date.parse(AT); return { found, log: eased.readAsOrdinary(m, AT, before, p, found).log } }
     const heavier: string[] = [], asLifted: string[] = []
-    for (const short of [0, 1]) { const { log } = await returned(short), read = await stood(log, dateOf(10, 'Monday')); for (const x of log.filter((y: any) => y.date === dateOf(9, 'Monday') && y.set_number === 1 && y.weight_kg > 0)) { const [y] = read.log(x.exercise_id, [x]); if (y.weight_kg > x.weight_kg) (short ? asLifted : heavier).push(`${x.exercise_name} ${x.weight_kg} as ${y.weight_kg}`) } }
+    for (const short of [0, 1]) { const { log } = await returned(short), read = await stood(log, dateOf(10, 'Monday')); for (const x of log.filter((y: any) => y.date === dateOf(9, 'Monday') && y.set_number === 1 && y.weight_kg > 0)) { const [y] = read.log(x.exercise_id, log.filter((z: any) => z.date === x.date && z.exercise_id === x.exercise_id)); if (y.weight_kg > x.weight_kg) (short ? asLifted : heavier).push(`${x.exercise_name} ${x.weight_kg} as ${y.weight_kg}`) } }
     { const r = await returned(0); for (const e of r.next) { const a = r.asked.find((x: any) => x.name === e.name); if (a?.suggested_load_kg && e.suggested_load_kg > a.suggested_load_kg + 0.01) raised.push(e.name) } }
     none('25b. short of what was asked on the first day back, nothing is asked for at more than he lifted', over)
     check(`25c. ...and done as asked, it is read as the heavier set it stood for (${heavier.join(', ')}); short of it, never`, raised.length > 0 && heavier.length > 0 && asLifted.length === 0, [raised, heavier, asLifted])
+
+    // Stopped early, every set he did at the top of its reps (1 Jan 2027): a lift cut short is the weight he lifted, never the heavier set it stood for.
+    const cutOver: string[] = [], cutSeen: string[] = []
+    for (const left of [1, 2]) for (const rpe of [null, 6]) {
+      const asked = await show(five, 9, 'Monday'), did = (e: any) => Math.max(1, e.sets - left)
+      const log = [...five, ...asked.flatMap((e: any) => Array.from({ length: did(e) }, (_, k) => set(dateOf(9, 'Monday'), e, k, e.suggested_load_kg ?? 0, reps(e)![1], rpe == null ? {} : { rpe })))], next = await show(log, 10, 'Monday')
+      const read = await stood(log, dateOf(10, 'Monday'))
+      for (const a of asked) {
+        if (!a.suggested_load_kg || did(a) === a.sets) continue
+        cutSeen.push(a.name)
+        const e = next.find((x: any) => x.name === a.name), mine = log.filter(x => x.date === dateOf(9, 'Monday') && x.exercise_name === a.name), as = Math.max(...read.log(idOf(a.name), mine).map((x: any) => x.weight_kg))
+        if ((e?.suggested_load_kg ?? 0) > a.suggested_load_kg + 0.01 || as > a.suggested_load_kg + 0.01) cutOver.push(`${did(a)} of ${a.sets} ${a.name} ${a.suggested_load_kg} to ${e?.suggested_load_kg}, read as ${as}`)
+      }
+    }
+    none(`25l. cut short on the first day back with its reps met, nothing is asked for at more than he lifted (${new Set(cutSeen).size} lifts)`, [...cutOver, ...(cutSeen.length > 5 ? [] : ['it was never cut short'])])
 
     const last = dateOf(5, 'Monday'), gap = async (n: number) => (await backs([...five, ...session(9, 'Monday', plus(last, n))])).includes(plus(last, n))
     check('25d. twenty days away is not one, twenty-one and twenty-two are', !(await gap(20)) && await gap(21) && await gap(22), [await gap(20), await gap(21), await gap(22)])
@@ -890,11 +905,23 @@ void (async () => {
     // The climb rule never takes a lift he has logged down, whatever rebuilds the plan.
     const old = person('1010100', { id: 'old', age: 78, weight_kg: 74, training_experience: 'intermediate' }), drawn = await build(old, 'climb')
     const names = [...new Set(rows(drawn).filter(r => r.e.suggested_load_kg > 0).map(r => r.e.name))], half = names.filter((_, i) => i % 2 === 0)
-    const gen = (logged: Record<string, number>) => { hist.noteTrainingHistory('old', { baseWeeks: 6, provenMoves: [], loggedMaxKg: logged }); kept.clear(); return build(old, 'climb') }
+    const gen = (logged: Record<string, number>) => { hist.noteTrainingHistory('old', { baseWeeks: 6, provenMoves: [], loggedMaxKg: {}, loggedLifts: Object.keys(logged) }); kept.clear(); return build(old, 'climb') }
     const without = tops1(await gen(Object.fromEntries(names.map(n => [n, 100])))), some = tops1(await gen(Object.fromEntries(half.map(n => [n, 100])))), none25 = tops1(await gen({}))
     hist.noteTrainingHistory('old', { baseWeeks: 0, provenMoves: [] }); kept.clear()
     const lower = half.filter(n => [...some.keys()].some(k => k.startsWith(`${n}|`) && some.get(k)! < without.get(k)! - 0.01)), heldBack = names.filter(n => !half.includes(n) && [...some.keys()].some(k => k.startsWith(`${n}|`) && some.get(k)! < without.get(k)! - 0.01))
     check(`25j. a lift he has logged is never held to one step a block; the others still are (${heldBack.join(', ')})`, lower.length === 0 && heldBack.length > 0 && none25.size > 0, lower)
+    // ...whatever reps he logged it at, however long ago, and when the plan is started again (1 Jan 2027).
+    const readBy = async (reps1: number, ago: number) => {
+      const day = plus(AT.slice(0, 10), -ago), log = half.map((n, i) => ({ ...set(day, { name: n }, 0, 40, reps1), id: `l${i}`, session_id: 'l' }))
+      sbm.setSupabaseClient({ auth: { getSession: async () => ({ data: { session: null } }) }, from: (t: string) => { let keep = (_x: any) => true; const q: any = new Proxy({}, { get: (_x, k: string) => (k === 'then' ? (ok: any) => ok({ data: t === 'exercise_set_logs' ? log.filter(x => keep(x)) : [], error: null }) : (...a: any[]) => { const was = keep; if (k === 'gte') keep = x => was(x) && x[a[0]] >= a[1]; if (k === 'in') keep = x => was(x) && a[1].includes(x[a[0]]); return q }) }); return q } })
+      const h = await quiet(async () => (await load1('plan-edit-context')).readTrainingHistory('old', AT.slice(0, 10)))
+      return { h, again: tops1(await quiet(async () => { const s = await load1('seeded-random'), g = await load1('exercise-plan'); g.setRandomSource(s.seededRngFromKey('again')); try { return (await load1('plan-restart')).buildRestartedPlan(old, []) } finally { g.resetRandomSource() } })) }
+    }
+    const eight = await readBy(8, 7), held25: string[] = []
+    for (const [r1, ago] of [[1, 7], [2, 7], [20, 7], [8, 70]]) { const x = await readBy(r1, ago); for (const [k, v] of eight.again) if ((x.again.get(k) ?? 0) < v - 0.01) held25.push(`${r1} reps ${ago} days ago: ${k} ${v} to ${x.again.get(k)}`); if (half.some(n => !x.h.loggedLifts?.includes(n))) held25.push(`${r1} reps ${ago} days ago: not known as logged`) }
+    const nobody = await (async () => { hist.noteTrainingHistory('old', { baseWeeks: 0, provenMoves: [] }); return [...eight.again].filter(([k, v]) => half.some(n => k.startsWith(`${n}|`)) && v > 0).length })()
+    none(`25m. started again, a lift logged for one, two or twenty reps, or ten weeks ago, climbs as one logged for eight (${nobody} rows)`, [...new Set(held25)].concat(nobody > 5 ? [] : ['no logged lift in the plan']))
+    hist.noteTrainingHistory('old', { baseWeeks: 0, provenMoves: [] }); kept.clear()
     check('25k. a rebuild says which lifts his log has set', /generateMesocycle\(against, plan\.plan, exclusions, undefined, context\.calendar\.planCreatedAt, name => fromHisLog\.has\(name\)\)/.test(readFileSync(join(ROOT, 'src/lib/plan-adaptations.ts'), 'utf8')))
   }
 

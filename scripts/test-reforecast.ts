@@ -358,25 +358,39 @@ console.log('\n9. Undo and every write all or nothing (items 6, 7)')
 
   // ITEM 7, AS IT IS SINCE 28 DEC 2026: a week he changes while the forecast is worked out is never written over and never needs saving
   // back. The forecast is worked out again on the plan with his change in it, so both are there; a save that fails leaves the plan as it was.
-  const { writeForApp, holdPlan, planInHand, savePlan, forgetPlan } = await import('../src/lib/plan-live')
+  const { writeForApp, holdPlan, holdPerson, planInHand, savePlan, forgetPlan } = await import('../src/lib/plan-live')
   const forecastOn = async (from: MesocycleWeek[]) => { const x = await planReforecast({ mesocycle: from, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(strong) }); return x.changedWeeks.length > 0 ? { next: x.next, value: x.changedWeeks } : null }
   const wk = applied.after[0].week_number, liftDay = plan.find(w => w.week_number === wk)!.days.find(d => d.exercises.some(e => e.name === BENCH))!.day
   const dropLast = (m: MesocycleWeek[]) => m.map(w => (w.week_number !== wk ? w : { ...w, days: w.days.map(d => (d.day !== liftDay ? d : { ...d, exercises: d.exercises.slice(0, -1) })) }))
   const rowsOf = (m: MesocycleWeek[]) => m.find(w => w.week_number === wk)!.days.find(d => d.day === liftDay)!.exercises
   holdPlan('race', plan, true)
   let times = 0
-  const raced = await writeForApp('race', plan, async from => { const x = await forecastOn(from); if (times++ === 0) await savePlan('race', from, dropLast(from)); return x })
+  const raced = await writeForApp('race', plan, { profile: p }, async from => { const x = await forecastOn(from); if (times++ === 0) await savePlan('race', from, dropLast(from)); return x })
   const held = planInHand('race', [])
   check('item 7: a day he changed while it was worked out keeps his change and takes the forecast, worked out again', raced.landed && times === 2 && rowsOf(held).length === rowsOf(plan).length - 1 && kgOf(held, wk, BENCH) === kgOf(r.next, wk, BENCH), { landed: raced.landed, times, rows: rowsOf(held).length, kg: kgOf(held, wk, BENCH) })
   forgetPlan('race'); holdPlan('race', plan, true); refuse = true; console.error = () => {}
-  const lostSave = await writeForApp('race', plan, forecastOn); console.error = quietErr; refuse = false
+  const lostSave = await writeForApp('race', plan, { profile: p }, forecastOn); console.error = quietErr; refuse = false
   check('item 7: a forecast that did not save leaves the plan as it was, and says it failed', !lostSave.landed && !!lostSave.error && JSON.stringify(planInHand('race', [])) === JSON.stringify(plan))
   forgetPlan('race')
+  // SHE TICKS PREGNANT, PAST 28 WEEKS, WHILE THE FORECAST IS ON ITS WAY (1 Jan 2027): her weights hold, so nothing is raised.
+  const late = { ...p, health_conditions: ['pregnancy'], due_date: addDays(TODAY, 8 * 7) } as UserProfile
+  const raisedWith = async (ticks: boolean) => {
+    holdPlan('race', plan, true); holdPerson('race', { profile: p, pool: p, exclusions: [] })
+    const w = await writeForApp('race', plan, { profile: p }, async (from, who) => {
+      const x = await planReforecast({ mesocycle: from, profile: who.pool, planCreatedAt: START, ...LIVE, historyFor: hist(strong) })
+      if (ticks) holdPerson('race', { profile: late, pool: late, exclusions: [] })
+      return x.changedWeeks.length > 0 ? { next: x.next, value: 1 } : null
+    })
+    const kg = kgOf(planInHand('race', []), wk, BENCH); forgetPlan('race')
+    return { landed: w.landed, kg }
+  }
+  const asWas = await raisedWith(false), ticked = await raisedWith(true)
+  check('a due date ticked while it is worked out: nothing of hers is raised (without one, it is)', asWas.landed && asWas.kg === kgOf(r.next, wk, BENCH) && !ticked.landed && ticked.kg === kgOf(plan, wk, BENCH), [asWas, ticked])
   const app = readFileSync('src/App.tsx', 'utf8')
   const sweep = app.slice(app.indexOf("import('@/lib/reforecast').then(({ applyReforecast"), app.indexOf('const handleReforecastUndo'))
   const lib = readFileSync('src/lib/reforecast.ts', 'utf8')
   check('item 7: the sweep saves through that writer, its failure is the line, and App draws nothing itself',
-    /const r = await writeForApp\(profileId, mesocycle, async from => \{\s*const plan = await forecastFrom\(\{ profileId, profile, mesocycle: from,/.test(lib) && /if \(!r\.landed\) return r\.error \? \{ failed: true, text: REFORECAST_NOT_SAVED_LINE \} : null/.test(lib)
+    /const r = await writeForApp\(profileId, mesocycle, \{ profile \}, async \(from, who\) => \{\s*const plan = await forecastFrom\(\{ profileId, profile: who\.pool, mesocycle: from,/.test(lib) && /if \(!r\.landed\) return r\.error \? \{ failed: true, text: REFORECAST_NOT_SAVED_LINE \} : null/.test(lib)
     && /if \(isFailedReforecast\(r\)\) \{ if \(live\) setReforecast\(\{ applied: null, line: r\.text/.test(sweep) && !/setMesocycle\(|saveMesocycle/.test(sweep))
 }
 

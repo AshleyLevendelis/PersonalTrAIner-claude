@@ -6,8 +6,8 @@
 // THE RULE (the lead's, CSCS): another rep range is carried by its estimated max. The weight he did at that day's reps and effort is said at the
 // reps and effort of the set it stood for: the weight the same card would have asked for the planned set, back from the same break (kept on the row
 // when the day is written, `back_from`), or, without it, the sum that made it lighter, run backwards. So it counts as an ordinary session at an
-// ordinary returning weight: the top of the range earns one step, short of the top holds, and no more than that weight is ever read into it. SHORT OF THE BOTTOM on any set
-// is read at the weight he lifted, as it stands. "Too easy" that day earns no search
+// ordinary returning weight: the top of the range earns one step, short of the top holds, and no more than that weight is ever read into it. SHORT OF THE BOTTOM on any set,
+// or cut short (fewer sets than asked), is read at the weight he lifted, as it stands. "Too easy" that day earns no search
 // (it was easy on purpose), and it is never one of "two sessions running", up or down.
 //
 // ONE PLACE. Whoever reads his log for a weight (today's card, the summary's next session, the weeks-ahead forecast, the questions the card asks,
@@ -49,13 +49,13 @@ function saidWeight(kg: number, asked: Exercise, stoodFor: Exercise): { weight_k
   return said == null ? {} : { weight_kg: Math.max(kg, Math.min(roundToPlate(said, loadingMode(entry)), stoodFor.suggested_load_kg ?? Infinity)) }
 }
 
-/** Did he fall short of what was asked that day, on any set of it? */
+/** Did he fall short of what was asked that day, on any set of it, or stop before the last one? */
 function fellShort(rows: readonly ExerciseSetLog[], asked: Exercise): boolean {
-  const now = range(asked.reps)
-  return !!now && rows.some(s => s.reps_completed < now[0])
+  const now = range(asked.reps), done = rows.filter(s => !s.is_warmup && !((s.drop_index ?? 0) > 0))
+  return done.length < asked.sets || (!!now && done.some(s => s.reps_completed < now[0]))
 }
 
-/** `short`: he missed that day's reps (28 Dec 2026, the third review). Then the weight is what he lifted and no more: 62.5 for 5 of the 8 asked had been read as 67.5. */
+/** `short`: he missed that day's reps or its last sets (28 Dec 2026, the third review). Then the weight is what he lifted and no more: 62.5 for 5 of the 8 asked had been read as 67.5. */
 function setAsPlanned(s: ExerciseSetLog, { asked, stoodFor }: Stood, short: boolean): ExerciseSetLog {
   const now = range(asked.reps), was = range(stoodFor.reps), kg = Number(s.weight_kg)
   // (Easy was the point of the day: it is no answer about the weight.)

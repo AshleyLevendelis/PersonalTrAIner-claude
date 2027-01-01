@@ -119,7 +119,7 @@ import type { CardWeightsReads } from '@/lib/todays-card-weights'
 import { sessionRefFromCell, sessionRefForPlanDay, editTarget, sayDayIn, type SessionRef } from '@/lib/session-ref'
 import { planLighterToday, undoLighterToday, type LighterPlan } from '@/lib/lighter-today'
 import { saveScopedEdit } from '@/lib/mesocycle-persistence'
-import { onLatestPlan } from '@/lib/plan-live'
+import { onLatestPlan, rowNow } from '@/lib/plan-live'
 import { publishScreenEdit, currentScreenEditId, forgetScreenEdit, recordScreenEdit, screenEditText, undoScreenEdit, dayWayBack, saveWeeksFor, SCREEN_UNDO_WINDOW_MS, type ScreenEditRecord } from '@/lib/screen-edit-undo'
 import { executeCardioSession } from '@/lib/pending-action-executor'
 import { priceAddedLift, type SwapScope } from '@/lib/mesocycle-edit'
@@ -660,7 +660,8 @@ export function TodayPanel({
    * nothing was written.
    */
   const applySessionEdit = async (
-    next: SessionEditResult,
+    /** As a function of the plan it is made on, it is worked out on the one in hand, and again if that moved meanwhile (plan-live.ts). */
+    edit: SessionEditResult | ((plan: MesocycleWeek[]) => SessionEditResult),
     scope: SwapScope,
     /** The Undo line's words, for the four exercise edits (QA walk T7); the day-wide verbs have their own put-backs. */
     undoText?: string,
@@ -670,6 +671,7 @@ export function TodayPanel({
     weekNumber: number = liveWeek,
   ): Promise<string | null> => {
     if (!profileId || !mesocycle) return 'No plan to edit.'
+    const save = async (mesocycle: MesocycleWeek[], next: SessionEditResult): Promise<string | null> => {
     if (!next.changed) return say(next.refusal ?? "That couldn't be changed.")
     onMesocycleUpdated?.(next.mesocycle)
     try {
@@ -684,6 +686,8 @@ export function TodayPanel({
     refreshWeeks()
     onLogsUpdated?.()
     return null
+    }
+    return typeof edit === 'function' ? onLatestPlan(profileId, mesocycle, plan => save(plan, edit(plan))) : save(mesocycle, edit)
   }
 
   /**
@@ -825,7 +829,7 @@ export function TodayPanel({
     const row = planRowOf(eref)
     if (isAddedSession(row) && row!.exercises.length === 1 && scope === 'today') { void deleteDaySession(eref); return null }
     return applySessionEdit(
-      removeExerciseFromSession({ mesocycle, profile, weekNumber: eref.weekNumber, dayName: target.planDayName, exIndex, scope }),
+      plan => removeExerciseFromSession({ mesocycle: plan, profile, weekNumber: eref.weekNumber, dayName: target.planDayName, exIndex: rowNow(mesocycle, plan, eref.weekNumber, target.planDayName, exIndex), scope }),
       scope,
       screenEditText('remove', name),
       undefined,
@@ -1058,12 +1062,13 @@ export function TodayPanel({
     // then un-happened — the silent write the app is not allowed to have.
     const target = editTarget(ref)
     if (!target.ok) { setMoveError(sayDayIn(target.refusal, ref)); return }
-    const moved = moveExerciseInSession({ mesocycle, profile, weekNumber: ref.weekNumber, dayName: target.planDayName, fromIndex: exIndex, toIndex: exIndex + direction, scope: 'today' })
+    const move = (plan: MesocycleWeek[]) => { const at = rowNow(mesocycle, plan, ref.weekNumber, target.planDayName, exIndex); return moveExerciseInSession({ mesocycle: plan, profile, weekNumber: ref.weekNumber, dayName: target.planDayName, fromIndex: at, toIndex: at + direction, scope: 'today' }) }
+    const moved = move(mesocycle)
     // A MOVE THAT LEAVES THE WARM-UP MOVE BEHIND THE WORK SAYS SO (session-edit warmUpNowAfterWork): the one-tap move
     // has no card to carry a cost line, so the sentence rides on the line that says what was moved, beside its Undo.
     const dayIn = (m: MesocycleWeek[]) => m.find(w => w.week_number === ref.weekNumber)?.days.find(d => d.day === target.planDayName)?.exercises ?? []
     const late = moved.changed ? warmUpNowAfterWork(dayIn(mesocycle), dayIn(moved.mesocycle)) : null
-    setMoveError(await applySessionEdit(moved, 'today', screenEditText('reorder', planExerciseName(target.planDayName, exIndex, ref.weekNumber), direction < 0 ? 'earlier' : 'later'), late, ref.weekNumber))
+    setMoveError(await applySessionEdit(move, 'today', screenEditText('reorder', planExerciseName(target.planDayName, exIndex, ref.weekNumber), direction < 0 ? 'earlier' : 'later'), late, ref.weekNumber))
   }
 
   /**
@@ -1101,7 +1106,7 @@ export function TodayPanel({
     const priced = await priceAddition(entry)
     if (!priced) return `I couldn't work out what to prescribe for ${entry.name} here.`
     return applySessionEdit(
-      addExerciseToSession({ mesocycle, profile, weekNumber: eref.weekNumber, dayName: priced.planDay, entry, load: priced.load, scope }),
+      plan => addExerciseToSession({ mesocycle: plan, profile, weekNumber: eref.weekNumber, dayName: priced.planDay, entry, load: priced.load, scope }),
       scope,
       screenEditText('add', entry.name),
       undefined,

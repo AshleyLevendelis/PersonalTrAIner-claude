@@ -120,12 +120,12 @@ export interface ConsistencyHoldResult {
 export async function checkForConsistencyHold(
   profileId: string,
   mesocycle: MesocycleWeek[],
-  _profile: UserProfile,
+  profile: UserProfile,
   planCreatedAt: string,
   now: Date,
 ): Promise<ConsistencyHoldResult> {
   // Said only once it is saved, and worked out again if he changed the plan meanwhile (plan-live.ts).
-  const r = await writeForApp(profileId, mesocycle, async plan => {
+  const r = await writeForApp(profileId, mesocycle, { profile }, async plan => {
     const held = await holdForConsistency(profileId, plan, planCreatedAt, now)
     return held.mesocycle ? { next: held.mesocycle, value: held.messages } : null
   })

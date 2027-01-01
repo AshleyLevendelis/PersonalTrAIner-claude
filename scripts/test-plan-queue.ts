@@ -29,7 +29,7 @@ void (async () => {
   const [live, store, sb, plans, seeded, edit, exec, swap, undo, inval, adapt, db, canon] = await Promise.all(['plan-live', 'mesocycle-persistence', 'supabase', 'exercise-plan', 'seeded-random', 'session-edit', 'pending-action-executor', 'screen-swap', 'screen-edit-undo', 'plan-invalidation', 'plan-adaptations', 'exercise-db', 'canonical'].map(L))
   // ---- the store: its own rows, answers in any order it likes, and a refusal, a lost connection or an answer lost after it landed when asked.
   type Mode = 'ok' | 'refuse' | 'lost' | 'landed-lost'
-  let rows = new Map<number, any>(), delay: () => number = () => 1, mode: (t: string) => Mode = () => 'ok', inFlight = 0, most = 0, row: any = { status: 'none' }, saves: number[][] = []
+  let rows = new Map<number, any>(), delay: () => number = () => 1, mode: (t: string) => Mode = () => 'ok', inFlight = 0, most = 0, hang = false, row: any = { status: 'none' }, saves: number[][] = []
   const from = (table: string) => {
     let op = 'select', body: any = null, gt: number | null = null, st: string | null = null
     const run = async () => {
@@ -46,7 +46,7 @@ void (async () => {
         saves.push(sent.map((r: any) => r.week_number))
         return how === 'landed-lost' ? { data: null, error: { message: 'Failed to fetch', code: '' } } : { data: null, error: null }
       }
-      if (op === 'delete') { for (const n of [...rows.keys()]) if (gt != null && n > gt) rows.delete(n); return { data: null, error: null } }
+      if (op === 'delete') { if (hang) await new Promise(() => {}); for (const n of [...rows.keys()]) if (gt != null && n > gt) rows.delete(n); return { data: null, error: null } }
       return { data: [...rows.values()].sort((a, b) => a.week_number - b.week_number).map(r => structuredClone(r)), error: null }
     }
     const q: any = new Proxy({}, { get: (_t, k: string) => (k === 'then' ? (ok: any, no: any) => run().then(ok, no) : k === 'abortSignal' ? undefined : (...a: any[]) => { if (['insert', 'upsert', 'update', 'delete'].includes(k)) { op = k; body = a[0] } if (k === 'gt') gt = a[1]; if (k === 'eq' && a[0] === 'status') st = a[1]; return q }) })
@@ -103,7 +103,7 @@ void (async () => {
         quick: () => { const d = pick(DAYS as string[]); for (let k = 0; k < 2; k++) { const plan = now(); if (names(plan, W, d).length < 4) return; track('two quick edits', () => saveScreen(plan, removeRow(plan, d, names(plan, W, d).length - 1))) } },
         rebuild: () => { const plan = now(); track('rebuild', () => live.onLatestPlan('p', plan, async (p: any[]) => { const r = await inval.rebuildFromCurrentWeek(profile, [], p, 9, adapt.untrainedPlanContext({ planCreatedAt: AT, today: '2026-11-02', moves: [] }), { seedKey: `s${seed}` }); if (r.ok) await store.saveMesocycle('p', r.mesocycle, AT, p) })) },
         note: () => { const mark = `his ${seed} ${jobs.length};`, w = pick([W, W + 1]); let saved = false; track('note (coach)', async () => { said.push({ what: `${mark} saved ${saved}`, ok: () => (storedPlan().find(x => x.week_number === w).coach_note ?? '').includes(mark) === saved }); await live.onLatestPlan('p', now(), async (p: any[]) => { const x = p.find((y: any) => y.week_number === w); await wait(delay()); await store.saveMesocycleWeek('p', { ...x, coach_note: `${x.coach_note ?? ''}|${mark}` }, p) }); saved = true }) },
-        app: () => { const mark = `${KEEP} ${Object.keys(did).length} ${jobs.length}`, w = pick([W, W, W + 1, 9]); let tries = 0; track('the app\'s own', async () => { const r = await live.writeForApp('p', now(), async (p: any[]) => { tries++; await wait(10 + delay()); return { next: p.map((x: any) => (x.week_number !== w ? x : { ...x, coach_note: `${x.coach_note ?? ''}|${mark}`, days: x.days.map((d: any) => ({ ...d, exercises: d.exercises.map((e: any) => (e.suggested_load_kg ? { ...e, suggested_load_kg: e.suggested_load_kg + 1 } : e)) })) })), value: 1 } }); if (tries > 1) redone++; if (!r.landed) notLanded++; said.push({ what: `${mark} landed ${r.landed}`, ok: () => (storedPlan().find(x => x.week_number === w).coach_note ?? '').includes(mark) === r.landed || w >= 9 }) }) },
+        app: () => { const mark = `${KEEP} ${Object.keys(did).length} ${jobs.length}`, w = pick([W, W, W + 1, 9]); let tries = 0; track('the app\'s own', async () => { const r = await live.writeForApp('p', now(), { profile }, async (p: any[]) => { tries++; await wait(10 + delay()); return { next: p.map((x: any) => (x.week_number !== w ? x : { ...x, coach_note: `${x.coach_note ?? ''}|${mark}`, days: x.days.map((d: any) => ({ ...d, exercises: d.exercises.map((e: any) => (e.suggested_load_kg ? { ...e, suggested_load_kg: e.suggested_load_kg + 1 } : e)) })) })), value: 1 } }); if (tries > 1) redone++; if (!r.landed) notLanded++; said.push({ what: `${mark} landed ${r.landed}`, ok: () => (storedPlan().find(x => x.week_number === w).coach_note ?? '').includes(mark) === r.landed || w >= 9 }) }) },
       }
       const order = [...Object.keys(act), 'app', 'app', 'note', 'note']
       for (let k = 0; k < 9; k++) { act[pick(order)](); await wait(dice() * 25) }
@@ -125,7 +125,7 @@ void (async () => {
     for (const at of [0, 5, 15, 30, 50]) for (const what of ['remove', 'swap', 'add']) await quiet(async () => {
       open(); delay = () => 20
       const d = DAYS[0], gone = names(PLAN, W, d).at(-1)!, before = live.planInHand('p', [])
-      const app = live.writeForApp('p', before, async (p: any[]) => { await wait(20); return { next: p.map((x: any) => (x.week_number !== W && x.week_number !== W + 1 ? x : { ...x, coach_note: 'app', days: x.days.map((y: any) => ({ ...y, exercises: y.exercises.map((e: any) => ({ ...e, rest: '77 seconds' })) })) })), value: 1 } })
+      const app = live.writeForApp('p', before, { profile }, async (p: any[]) => { await wait(20); return { next: p.map((x: any) => (x.week_number !== W && x.week_number !== W + 1 ? x : { ...x, coach_note: 'app', days: x.days.map((y: any) => ({ ...y, exercises: y.exercises.map((e: any) => ({ ...e, rest: '77 seconds' })) })) })), value: 1 } })
       await wait(at)
       const plan = live.planInHand('p', [])
       const his = what === 'remove' ? saveScreen(plan, removeRow(plan, d, names(plan, W, d).length - 1)) : what === 'add' ? saveScreen(plan, edit.addExerciseToSession({ mesocycle: plan, profile, weekNumber: W, dayName: d, entry: db.getExerciseEntry('Hammer Curls'), load: null, scope: 'today' }).mesocycle)
@@ -142,14 +142,14 @@ void (async () => {
     check('2c. ...and it did land, worked out again on his plan', landed === 15, landed)
     await quiet(async () => {
       open(); delay = () => 15
-      const order: string[] = [], d = DAYS[0], app = (n: number) => live.writeForApp('p', live.planInHand('p', []), async (p: any[]) => ({ next: p.map((x: any) => (x.week_number === n ? { ...x, coach_note: 'app' } : x)), value: 1 })).then(() => order.push(`app ${n}`))
+      const order: string[] = [], d = DAYS[0], app = (n: number) => live.writeForApp('p', live.planInHand('p', []), { profile }, async (p: any[]) => ({ next: p.map((x: any) => (x.week_number === n ? { ...x, coach_note: 'app' } : x)), value: 1 })).then(() => order.push(`app ${n}`))
       const all = [app(9), app(10), app(11)]; await wait(3); const p = live.planInHand('p', []); all.push(saveScreen(p, removeRow(p, d, 3)).then(() => order.push('his')))
       await Promise.all(all)
       order.join() === 'app 9,his,app 10,app 11' ? check('2d. his goes ahead of the app\'s that are waiting', true) : check('2d. his goes ahead of the app\'s that are waiting', false, order)
     })
     await quiet(async () => {
       open(); let tries = 0
-      const r = await live.writeForApp('p', live.planInHand('p', []), async (p: any[]) => { tries++; const q = live.planInHand('p', []); await saveScreen(q, q.map((x: any) => (x.week_number === W ? { ...x, coach_note: `his ${tries}` } : x))); return { next: p.map((x: any) => (x.week_number === W ? { ...x, coach_note: 'app' } : x)), value: 1 } })
+      const r = await live.writeForApp('p', live.planInHand('p', []), { profile }, async (p: any[]) => { tries++; const q = live.planInHand('p', []); await saveScreen(q, q.map((x: any) => (x.week_number === W ? { ...x, coach_note: `his ${tries}` } : x))); return { next: p.map((x: any) => (x.week_number === W ? { ...x, coach_note: 'app' } : x)), value: 1 } })
       check('2e. worked out three times at most, and then nothing of it is written', !r.landed && tries === 3 && storedPlan()[W - 1].coach_note === 'his 3' && !differ(), [r.landed, tries, storedPlan()[W - 1].coach_note])
     })
     await quiet(async () => {
@@ -181,7 +181,7 @@ void (async () => {
       await wait(5); const b = live.planInHand('p', []), two = store.saveScopedEdit('p', removeRow(b, d, names(b, W, d).length - 1), W, 'today', { from: b }).then(() => 'saved', () => 'not saved')
       const said = [await one, await two]; await live.planSettled('p')
       check('3c. two quick edits of one day and the first save fails: the second takes both, and both say saved', said.join() === 'saved,saved' && names(storedPlan(), W, d).length === names(PLAN, W, d).length - 2 && !differ(), [said, names(storedPlan(), W, d), differ()])
-      open(); mode = () => 'refuse'; const r = await live.writeForApp('p', live.planInHand('p', []), async (p: any[]) => ({ next: p.map((x: any) => ({ ...x, coach_note: 'app' })), value: 1 })); mode = () => 'ok'
+      open(); mode = () => 'refuse'; const r = await live.writeForApp('p', live.planInHand('p', []), { profile }, async (p: any[]) => ({ next: p.map((x: any) => ({ ...x, coach_note: 'app' })), value: 1 })); mode = () => 'ok'
       check('3d. the app\'s own write that fails has not landed, and nothing shows', !r.landed && !!r.error && print(storedPlan()) === print(PLAN) && !differ())
       open(); const all = live.planInHand('p', []); await store.saveMesocycle('p', all.map((x: any) => ({ ...x, coach_note: 'x' })), AT, all)
       check('3e. a change of every week is one request', saves.length === 1 && saves[0].length === 16, saves)
@@ -201,8 +201,8 @@ void (async () => {
       // The new plan holds the very same days (started again), so nothing but its being new can tell the two apart.
       const forOld = (x: any[]) => ({ next: x.map((w: any) => ({ ...w, coach_note: 'for the old plan' })), value: 1 }), again: any[] = []
       for (const when of ['while it is worked out', 'while it waits its turn']) {
-        open(); delay = () => 10; let asked = 0; const waits = when.includes('turn'), first = waits ? live.writeForApp('p', live.planInHand('p', []), async (x: any[]) => ({ next: x.map((w: any) => (w.week_number === 2 ? { ...w, notes: 'z' } : w)), value: 1 })) : null
-        const app = live.writeForApp('p', live.planInHand('p', []), async (x: any[]) => { asked++; if (!waits) await wait(30); return forOld(x) }); await wait(2)
+        open(); delay = () => 10; let asked = 0; const waits = when.includes('turn'), first = waits ? live.writeForApp('p', live.planInHand('p', []), { profile }, async (x: any[]) => ({ next: x.map((w: any) => (w.week_number === 2 ? { ...w, notes: 'z' } : w)), value: 1 })) : null
+        const app = live.writeForApp('p', live.planInHand('p', []), { profile }, async (x: any[]) => { asked++; if (!waits) await wait(30); return forOld(x) }); await wait(2)
         await store.saveMesocycle('p', structuredClone(PLAN), '2026-12-01T00:00:00.000Z'); const r = await app; await first; await live.planSettled('p')
         if (r.landed || asked !== 1 || storedPlan().some(w => w.coach_note === 'for the old plan') || differ()) again.push([when, r.landed, asked, differ()])
       }
@@ -256,6 +256,12 @@ void (async () => {
       const failed = await ended(null, 'refuse'); mode = () => 'ok'
       check('7c. it does not save: the ease-off is still running, nothing is said and nothing is half back', failed.status === 'active' && failed.r.messages.length === 0 && failed.left === eased.changes.length && failed.left > 0 && failed.same, [failed.status, failed.r.messages, failed.left])
 
+      // He trains one of its days between the open's reading and the ending being worked out.
+      open(); rows = new Map(asStored(eased.mesocycle).map(w => [w.week_number, { ...structuredClone(store.toRow('p', w)), created_at: AT }])); live.holdPlan('p', asStored(eased.mesocycle), true); row = { ...row, status: 'active', ended_at: null }
+      const c0 = eased.changes[0], other = eased.changes.find((c: any) => c.weekNumber !== c0.weekNumber || c.dayName !== c0.dayName), easedDay = names(asStored(eased.mesocycle), c0.weekNumber, c0.dayName).join()
+      await st.checkAndRevertExpiredAdaptations('p', { mesocycle: live.planInHand('p', []), isProtected: () => false, profile, exclusions: [], planCreatedAt: AT, readFailed: false, adaptations: [row], again: async () => ({ ...ctx, isProtected: (w: number, x: string) => w === c0.weekNumber && x === c0.dayName }) })
+      check('7i. a day trained since the open read the log is left as he trained it, and the rest is put back', row.status === 'expired' && names(storedPlan(), c0.weekNumber, c0.dayName).join() === easedDay && names(storedPlan(), other.weekNumber, other.dayName).join() === names(PLAN, other.weekNumber, other.dayName).join(), [row.status, c0.weekNumber, c0.dayName])
+
       // Closed between the plan landing and the mark: the row is still running over a plan already put back.
       open(); await ended(null); const back = print(storedPlan()); row = { ...row, status: 'active', ended_at: null }; saves = []
       const mineNow = live.planInHand('p', []), twice = await st.checkAndRevertExpiredAdaptations('p', { mesocycle: mineNow, isProtected: () => false, profile, exclusions: [], planCreatedAt: AT, readFailed: false, adaptations: [row] })
@@ -271,7 +277,7 @@ void (async () => {
       const update = async (his: number | null) => {
         open(); rows = new Map(old.map(w => [w.week_number, { ...structuredClone(store.toRow('p', w)), created_at: AT }])); live.holdPlan('p', old, true); delay = () => 15
         const memory = { landing: null }, make = (plan: any[]) => up.makePlanUpdateController({ profile: shorter, mesocycle: plan, planCreatedAt: AT, exclusions: [], liveWeek: 6, today, paused: false, loadContext: async () => { await wait(20); return ctx }, save: (w: any, forApp: boolean) => store.saveMesocycle('p', w, AT, plan, forApp ? 'app' : 'his'), show: () => {}, memory })
-        const run = live.onNewestPlan('p', old, make, ['confirm', 'plan']).confirm(`plan-update:p:v${pv.PLAN_ENGINE_VERSION}:${today}`)
+        const run = live.onNewestPlan('p', old, { profile: shorter }, make, ['confirm', 'plan']).confirm(`plan-update:p:v${pv.PLAN_ENGINE_VERSION}:${today}`)
         const d = DAYS[0], gone = names(old, 6, d).at(-1)!
         if (his != null) { await wait(his); const p = live.planInHand('p', []), i = names(p, 6, d).indexOf(gone); if (i >= 0) await store.saveScopedEdit('p', out(p, 6, d, i), 6, 'permanent', { keepOffline: true, from: p }) }
         const r = await run; await live.planSettled('p')
@@ -288,6 +294,90 @@ void (async () => {
       open(); mode = () => 'refuse'
       const hold = await cons.checkForConsistencyHold('p', live.planInHand('p', []), profile, AT, new RealDate('2026-10-05T07:00:00Z')); mode = () => 'ok'; const again = await cons.checkForConsistencyHold('p', live.planInHand('p', []), profile, AT, new RealDate('2026-10-05T07:00:00Z'))
       check('7f. a check whose save is refused says nothing and leaves no mark, and the next open does it', hold.messages.length === 0 && again.messages.length === 1 && !differ(), [hold.messages, again.messages])
+    })
+  }
+
+  if (section(8)) {
+    say('\n8. The review of 1 Jan 2027: who an app write is for, and what is left where when saves fail')
+    const d = DAYS[0], [flag, session, clock8, screenSave] = await Promise.all(['red-flag', 'active-session-store', 'dev-clock', 'screen-session-save'].map(L))
+    const mark = (p: any[], w: number, note: string) => p.map((x: any) => (x.week_number === w ? { ...x, coach_note: note } : x)), noteOf = (w: number) => storedPlan()[w - 1].coach_note
+    const who = (o: any = {}) => ({ profile: { ...profile, ...o }, pool: { ...profile, ...o }, exclusions: [] })
+    const later: any[] = [], ended: any[] = [], safety: any[] = []
+    await quiet(async () => {
+      for (const when of ['while it is worked out', 'while it waits its turn']) {
+        // She ticks Pregnant; an ease-off lands; he starts today's session: worked out again, for the person as they are now.
+        for (const [what, happens, sees] of [
+          ['a due date', () => live.holdPerson('p', who({ health_conditions: ['pregnancy'], due_date: '2026-10-20' })), (w: any) => w.profile.due_date === '2026-10-20'],
+          ['an ease-off', () => live.holdPerson('p', { ...who(), pool: { ...profile, injuries: ['knees'] } }), (w: any) => w.pool.injuries[0] === 'knees'],
+          ['a ban', () => live.holdPerson('p', { ...who(), exclusions: ['Deadlifts'] }), (w: any) => w.exclusions[0] === 'Deadlifts'],
+        ] as [string, () => void, (w: any) => boolean][]) {
+          open(); live.holdPerson('p', who()); delay = () => 15
+          const ahead = when.includes('turn') ? live.writeForApp('p', live.planInHand('p', []), { profile }, async (p: any[]) => ({ next: mark(p, 9, 'first'), value: 1 })) : null, handed: any[] = []
+          const app = live.writeForApp('p', live.planInHand('p', []), { profile }, async (p: any[], w: any) => { handed.push(w); if (!ahead) await wait(15); return { next: mark(p, 2, sees(w) ? 'new' : 'old'), value: 1 } })
+          await wait(4); happens(); const r = await app; await ahead; await live.planSettled('p')
+          if (!r.landed || handed.length !== 2 || sees(handed[0]) || noteOf(2) !== 'new' || differ()) later.push([what, when, r.landed, handed.length, noteOf(2)])
+        }
+        // A red flag, or the GP question answered yes: nothing of it is written.
+        for (const [what, happens] of [['a red flag', () => flag.writeRedFlag('p', flag.redFlagStateAt(Date.now()))], ['a GP hold', () => live.holdPerson('p', who({ health_symptoms: ['chest_pain'], health_symptoms_on: '2026-10-01' }))]] as [string, () => void][]) {
+          open(); live.holdPerson('p', who()); delay = () => 15
+          const ahead = when.includes('turn') ? live.writeForApp('p', live.planInHand('p', []), { profile }, async (p: any[]) => ({ next: mark(p, 9, 'first'), value: 1 })) : null
+          const app = live.writeForApp('p', live.planInHand('p', []), { profile }, async (p: any[]) => { if (!ahead) await wait(15); return { next: mark(p, 2, 'raised'), value: 1 } })
+          await wait(4); happens(); const r = await app; await ahead; await live.planSettled('p')
+          if (r.landed || noteOf(2) === 'raised' || differ()) ended.push([what, when, r.landed, noteOf(2)])
+        }
+      }
+      // The silent safety fix takes the other road (onNewestPlan, saved as the app's).
+      open(); live.holdPerson('p', who()); delay = () => 5; const built: any[] = []
+      const fix = live.onNewestPlan('p', live.planInHand('p', []), { profile }, (plan: any[], w: any) => ({ run: async () => { built.push(w.profile.due_date ?? 'none'); await wait(15); await store.saveMesocycle('p', mark(plan, 2, w.profile.due_date ?? 'none'), AT, plan, 'app') } }), ['run']).run()
+      await wait(4); live.holdPerson('p', who({ health_conditions: ['pregnancy'], due_date: '2026-10-20' })); await fix; await live.planSettled('p')
+      if (built.join() !== 'none,2026-10-20' || noteOf(2) !== '2026-10-20' || differ()) safety.push([built, noteOf(2)])
+      live.holdPerson('p', who())
+    })
+    none('8a. a due date, an ease-off or a ban that lands while the app is working: worked out again, for the person as they are now', later)
+    none('8b. a red flag or a GP hold meanwhile: nothing of it is written', ended)
+    none('8c. the silent safety fix, the same', safety)
+    await quiet(async () => {
+      open(); delay = () => 15; let tries = 0
+      const app = live.writeForApp('p', live.planInHand('p', []), { profile }, async (p: any[]) => { tries++; await wait(15); return { next: mark(p, 2, 'x'), value: 1 } })
+      await wait(4); session.saveActiveSessionRecord({ profileId: 'p', date: clock8.getLocalDateString(clock8.getAppNow('p')), status: 'running' })
+      await app; check('8d. he starts today\'s session meanwhile: worked out again', tries === 2, tries)
+    })
+
+    await quiet(async () => {
+      // The signal goes with the app's own save on its way; he edits another day of that week.
+      open(); delay = () => 30; mode = () => 'lost'
+      const app = live.writeForApp('p', live.planInHand('p', []), { profile }, async (p: any[]) => ({ next: mark(p, W, 'app'), value: 1 })); await wait(5)
+      const p = live.planInHand('p', []), his = saveScreen(p, removeRow(p, d, 3)), said = await his, r = await app; await live.planSettled('p')
+      const phone = store.keptPlanWeeks('p').get(W), pill = store.hasKeptPlanWeeks(); mode = () => 'ok'; await store.sendKeptPlanWeeks('p'); await live.planSettled('p')
+      check('8e. no signal, and the app\'s save on the same week fails first: his edit is on the phone, without the app\'s, and is sent later', said === 'kept' && !r.landed && pill && names([phone], W, d).length === names(PLAN, W, d).length - 1 && phone.coach_note !== 'app' && names(storedPlan(), W, d).length === names(PLAN, W, d).length - 1 && !differ(), [said, r.landed, pill, !!phone, differ()])
+      // One kept with no signal, then a coach's card on that week is refused: the kept one stays, alone.
+      open(); mode = () => 'lost'; const a = live.planInHand('p', []); await saveScreen(a, removeRow(a, d, 3)); mode = () => 'refuse'
+      const b = live.planInHand('p', []), two = await store.saveScopedEdit('p', mark(b, W, 'card'), W, 'today', { from: b }).then(() => 'saved', () => 'not saved'), c = live.planInHand('p', []), three = await saveScreen(c, mark(c, W, 'again')).catch(() => 'not saved')
+      const left = store.keptPlanWeeks('p').get(W); mode = () => 'ok'; await store.sendKeptPlanWeeks('p')
+      check('8f. kept with no signal, and two later changes of that week refused: the kept one is still there, alone, and is sent', two === 'not saved' && three === 'not saved' && left?.coach_note == null === (PLAN[W - 1].coach_note == null) && left?.coach_note === asStored(PLAN)[W - 1].coach_note && names(storedPlan(), W, d).length === names(PLAN, W, d).length - 1 && !differ(), [two, three, left?.coach_note, differ()])
+      // Two edits of one week, one after the other, and only the second refused.
+      open(); delay = () => 20; let n = 0; mode = () => (n++ < 2 ? 'ok' : 'refuse'); const at = (w: number, text: string) => { const x = live.planInHand('p', []); return store.saveScopedEdit('p', text === 'day' ? removeRow(x, d, 3) : mark(x, w, text), w, 'today', { from: x }).then(() => 'saved', () => 'not saved') }
+      const all = await Promise.all([at(1, 'one'), at(W, 'two'), at(W, 'day')]); await live.planSettled('p'); mode = () => 'ok'
+      check('8g. a second edit of the week that is refused is in storage nowhere', all.join() === 'saved,saved,not saved' && noteOf(W) === 'two' && names(storedPlan(), W, d).length === names(PLAN, W, d).length && !differ(), [all, differ()])
+      // The same change asked for twice, and the first save of it refused.
+      open(); delay = () => 20; n = 0; mode = () => (n++ === 0 ? 'refuse' : 'ok'); const same = () => live.writeForApp('p', live.planInHand('p', []), { profile }, async (x: any[]) => ({ next: mark(x, 2, 'same'), value: 1 }))
+      const first = same(); await wait(8); const second = await same(), one = await first
+      check('8h. nothing left to change because another save is doing it: it lands when that does, and is done again when that fails', !one.landed && second.landed && noteOf(2) === 'same' && !differ(), [one.landed, second.landed, noteOf(2)])
+      open(); delay = () => 20; mode = () => 'refuse'; const x1 = same(); await wait(8); const x2 = await same(); await x1; mode = () => 'ok'
+      check('8i. ...and has not landed when neither does', !x2.landed && noteOf(2) !== 'same', x2.landed)
+      // Add, remove and move, from a screen drawn a moment ago.
+      open(); const drawn = live.planInHand('p', []); await store.saveScopedEdit('p', removeRow(drawn, d, 1), W, 'today', { from: drawn })
+      const gone = names(PLAN, W, d).at(-1)!, said9 = await screenSave.saveScreenSessionEdit({ profileId: 'p', before: drawn, edit: (q: any[]) => edit.removeExerciseFromSession({ mesocycle: q, profile, weekNumber: W, dayName: d, exIndex: live.rowNow(drawn, q, W, d, names(drawn, W, d).length - 1), scope: 'today' }), weekNumber: W, scope: 'today', undoText: 'x' })
+      check('8j. taking one out from a screen drawn before the last change is done on the plan as it is', said9 === null && !names(storedPlan(), W, d).includes(gone) && names(storedPlan(), W, d).length === names(PLAN, W, d).length - 2 && !differ(), [said9, names(storedPlan(), W, d)])
+    })
+    await quiet(async () => {
+      // (Real seconds: a whole plan that takes longer than one week is allowed, and a tidy-up that never answers.)
+      const rowsOf = (p: any[]) => p.map(w => store.toRow('p', w)); open(); delay = () => 6400; const whole = live.planInHand('p', []), slow = store.saveMesocycle('p', whole.map((x: any) => ({ ...x, coach_note: 'all' })), AT, whole).then(() => 'saved', () => 'not saved')
+      const one = store.sendingMs(rowsOf([PLAN[0]])), sixteen = store.sendingMs(rowsOf(PLAN))
+      check('8k. a whole plan is given longer than one week, and lands when it takes it', one < 1000 && sixteen > 8000 && await slow === 'saved' && noteOf(16) === 'all', [one, sixteen])
+      open(); hang = true; const began = Date.now(), np = store.saveMesocycle('p', structuredClone(PLAN).slice(0, 15), '2026-12-01T00:00:00.000Z').then(() => 'saved', () => 'not saved'), p = live.planInHand('p', [])
+      const said = await Promise.race([np.then(async () => { const q = live.planInHand('p', []); return saveScreen(q, removeRow(q, d, 3)) }), wait(30_000).then(() => 'still waiting')]); hang = false
+      check('8l. the old plan\'s last weeks are never cleared away (no answer): the next save still goes', said === 'saved' && !!p && Date.now() - began < 12_000, [said, Date.now() - began])
     })
   }
 
@@ -312,6 +402,15 @@ void (async () => {
     none('6c. every edit says which plan it was worked out from', bare.filter(b => !NEW.some(r => r.test(b))))
     const app = all.find(([f]) => f === 'src/App.tsx')![1]
     check('6d. App draws the plan in hand, and says which it is when it reads one', /return onPlanInHand\(id, setMesocycle\)/.test(app) && /holdPlan\(savedProfile\.id, restoredMesocycle\)/.test(app) && !/setMesocycle\(prev/.test(app))
+    // What a write of the app's works from is the person it is handed: never the profile, pool or bans its caller happened to hold.
+    const own: string[] = []; let found = 0
+    for (const [f, s] of all) if (f !== 'src/lib/plan-live.ts') for (const m of s.matchAll(/writeForApp\(/g)) {
+      let i = m.index! + m[0].length, depth = 1; const args: string[] = ['']
+      for (; depth > 0; i++) { const c = s[i]; if ('([{'.includes(c)) depth++; if (')]}'.includes(c)) depth--; if (depth === 1 && c === ',') args.push(''); else if (depth > 0) args[args.length - 1] += c }
+      found++; const work = args[3] ?? ''
+      if (/(?<![.\w])(?:profile|poolProfile|restoredProfile|exclusions|effectiveExclusions)\b(?!\s*:)/.test(work)) own.push(`${f}: ${work.trim().slice(0, 160)}`)
+    }
+    check(`6f. ...and every one of them for the person it is handed (${found})`, found >= 8 && own.length === 0, [found, own])
     none('6e. the app\'s own checks write as the app', ['block-review', 'block-consistency', 'ceiling-reconcile', 'calibration-anchor', 'reforecast', 'plan-adaptations-store'].filter(f => !/writeForApp\(/.test(all.find(([x]) => x === `src/lib/${f}.ts`)![1])))
   }
 

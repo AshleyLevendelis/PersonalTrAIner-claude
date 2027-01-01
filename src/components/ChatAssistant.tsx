@@ -10556,7 +10556,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           record: result.record,
           pendingActionId: row.id,
           durationDays: payload.durationDays,
-        }, mesocycle, result.mesocycle)
+          // (Put back to the plan it was worked out on, not the one this card was drawn from.)
+        }, result.preImage, result.mesocycle)
         added = recorded.row
         if (!recorded.row) result.receipt = { landed: [], failed: [{ op: 'save', error: recorded.putBack ? didNotSave('The adaptation') : EASE_OFF_HALF_SAVED }] }
       }
@@ -10662,7 +10663,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           record: result.record,
           pendingActionId: row.id,
           durationDays: payload.durationDays,
-        }, mesocycle, result.mesocycle)
+          // (Put back to the plan it was worked out on, not the one this card was drawn from.)
+        }, result.preImage, result.mesocycle)
         added = recorded.row
         if (!recorded.row) result.receipt = { landed: [], failed: [{ op: 'save', error: recorded.putBack ? didNotSave('The adaptation') : EASE_OFF_HALF_SAVED }] }
       }

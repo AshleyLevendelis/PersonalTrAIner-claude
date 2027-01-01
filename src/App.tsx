@@ -10,7 +10,7 @@ import { restFromDueDate, restsFrom } from '@/lib/due-date-rest'
 import { useLoggedSince } from '@/hooks/useLoggedSince'
 import { goneWith, sameHealthAnswers, healthForCopy, healthOnOpening, healthSaveSay, healthScreenFrom, readHealthScreen, saveHealthScreen, sendPendingHealthScreen, keepHealthScreen, setGpClearHandler, HEALTH_SCREEN_COLUMNS, type HealthScreenPatch } from '@/lib/gp-hold-store'
 import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen, forShownProfile, isShown } from '@/lib/rebuild-guards'
-import { startupStep } from '@/lib/startup-step'
+import { noLongerThan, startupStep } from '@/lib/startup-step'
 import { likeClash } from '@/lib/named-food-clash'
 import { TOUR_OPENS, useTourStage, replayAppTour } from '@/lib/tour-stage'
 import { forgetAllScreenEdits } from '@/lib/screen-edit-undo'
@@ -73,7 +73,7 @@ import { gradeDay } from '@/lib/meal-day-grade'
 import { supabase } from '@/lib/supabase'
 import { describeRebuild } from '@/lib/rebuild-card'
 import { saveMesocycle, restoreMesocycle } from '@/lib/mesocycle-persistence'
-import { forgetPlan, holdPlan, onLatestPlan, onNewestPlan, onPlanInHand, planInHand, savePlan, writeForApp } from '@/lib/plan-live'
+import { forgetPlan, holdPerson, holdPlan, onLatestPlan, onNewestPlan, onPlanInHand, planInHand, savePlan, writeForApp } from '@/lib/plan-live'
 import { repricePrimerSlots } from '@/lib/primer-repair'
 import { placeSavedCompounds } from '@/lib/compound-repair'
 import { snapPlanStart } from '@/lib/plan-week'
@@ -88,7 +88,7 @@ import { type SwapScope } from '@/lib/mesocycle-edit'
 import { swapOnScreen } from '@/lib/screen-swap'
 import { banOnScreen, type BanOutcome } from '@/lib/screen-ban'
 import { checkAndRevertExpiredAdaptations, endAdaptationEarly, getActiveAdaptations, getActiveAdaptationsChecked, type PlanAdaptationRow } from '@/lib/plan-adaptations-store'
-import { loadPlanEditContext } from '@/lib/plan-edit-context'
+import { loadPlanEditContext, readTrainingHistory } from '@/lib/plan-edit-context'
 import { effectiveConstraints, constraintProfile } from '@/lib/effective-constraints'
 import { wontText } from '@/lib/fact-display'
 import { reconcileToStatedCeilings } from '@/lib/ceiling-reconcile'
@@ -1030,8 +1030,8 @@ function App() {
     const now = getAppNow(profile.id)
     // WORKED OUT ON THE PLAN IN HAND, and again when he changed it meanwhile (plan-live.ts): a tapped Apply, the silent safety fix and an Undo alike.
     // Nothing is stamped, said or shown unless its days landed.
-    return onNewestPlan<PlanUpdateController>(profile.id!, mesocycle, plan => makeLazyPlanUpdateController({
-      profile, mesocycle: plan, planCreatedAt: createdAt, exclusions: effectiveExclusions,
+    return onNewestPlan<PlanUpdateController>(profile.id!, mesocycle, { profile, exclusions: effectiveExclusions }, (plan, { profile, exclusions }) => makeLazyPlanUpdateController({
+      profile, mesocycle: plan, planCreatedAt: createdAt, exclusions,
       liveWeek: getActiveMesocycleWeek(createdAt, now, plan.length || 4),
       today: getLocalDateString(now),
       // A PAUSED PLAN (his pause, or her due date) is offered nothing until it runs again.
@@ -1062,17 +1062,17 @@ function App() {
     const key = `${id}:${safetyFixDue}`
     if (safetyTried.current === key) { next(); return }
     safetyTried.current = key
-    void planUpdate.applySafetyFix().finally(() => { setSafetySettled(n => n + 1); next() })
+    void noLongerThan(planUpdate.applySafetyFix()).then(() => { setSafetySettled(n => n + 1); next() })
   }, [safetyFixDue, safetyTurn, profile?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const smartBlocks: SmartBlockController | null = profile?.id && mesocycle.length > 0 && smartBlockMemory.current ? (() => {
     const createdAt = mesocycleCreatedAt ?? profile.created_at
     const now = getAppNow(profile.id)
     const today = getLocalDateString(now)
-    return onNewestPlan<SmartBlockController>(profile.id!, mesocycle, plan => makeLazySmartBlocks({
+    return onNewestPlan<SmartBlockController>(profile.id!, mesocycle, { profile, exclusions: effectiveExclusions }, (plan, { profile, exclusions }) => makeLazySmartBlocks({
       profile, mesocycle: plan, planCreatedAt: createdAt,
       liveWeek: getActiveMesocycleWeek(createdAt, now, plan.length || 4), today,
       paused: isPausedOn(today, profile.plan_paused_since ?? dueDatePauseSince(profile, today)),
-      exclusions: effectiveExclusions,
+      exclusions,
       // The plan as STORED, read again at the tap: a card worked out on a plan changed since is refused.
       readStored: () => restoreMesocycle(profile.id!).then(r => r?.weeks ?? null).catch(() => null),
       memory: smartBlockMemory.current!,
@@ -1092,7 +1092,7 @@ function App() {
     const createdAt = mesocycleCreatedAt ?? profile.created_at
     const now = getAppNow(profile.id)
     const today = getLocalDateString(now)
-    return onNewestPlan<ReadinessController>(profile.id!, mesocycle, plan => makeLazyReadiness({
+    return onNewestPlan<ReadinessController>(profile.id!, mesocycle, { profile, exclusions: effectiveExclusions }, (plan, { profile }) => makeLazyReadiness({
       profile, mesocycle: plan, planCreatedAt: createdAt,
       liveWeek: getActiveMesocycleWeek(createdAt, now, plan.length || 4), today,
       paused: isPausedOn(today, profile.plan_paused_since ?? dueDatePauseSince(profile, today)),
@@ -1880,7 +1880,7 @@ function App() {
           try {
             const result = await checkAndRevertExpiredAdaptations(restoredProfile.id!, {
               mesocycle: restoredMesocycle, isProtected: context.isProtected, profile: restoredProfile, exclusions: restoredExclusions, planCreatedAt: fullMesocycle?.createdAt ?? restoredProfile.created_at ?? undefined,
-              readFailed: context.readFailed, adaptations: context.adaptations,
+              readFailed: context.readFailed, adaptations: context.adaptations, again: context.again,
             })
             // ONLY ONTO THE PROFILE IT WAS SWEPT FOR (item 4, 13 Dec 2026): a reset or another sign-in since the restore
             // began must not take this plan's weeks or messages.
@@ -1936,7 +1936,7 @@ function App() {
       }
       // EACH CHECK HAS ITS OWN CATCH (the lead's #11, startup-step.ts): one that throws is logged and answers "nothing
       // to do", and the checks after it still run on the plan as it stood.
-      ;startupStep('adaptation sweep', () => adaptationSweep ?? null, null)
+      const chain = startupStep('adaptation sweep', () => adaptationSweep ?? null, null)
         .then(context => {
           editContext = context
           workingMesocycle = sweptMesocycle
@@ -2037,11 +2037,9 @@ function App() {
           // the re-forecast sweep below; his ruling 17 Dec 2026, "Update automatically".)
         })
         .catch(console.error)
-        // THE LAST TWO STEPS (startupStage): once the open's other plan writers have landed, whatever happened to a check.
-        .then(async () => {
-          while (startupWrites.current.length > 0) await Promise.allSettled(startupWrites.current.splice(0))
-          if (chainShown()) setStartupStage({ id: restoredProfile.id!, at: 'safety' })
-        })
+        .then(async () => { while (startupWrites.current.length > 0) await Promise.allSettled(startupWrites.current.splice(0)) })
+      // THE LAST TWO STEPS (startupStage): once the open's other plan writers have landed, whatever happened to a check, or when one is not answering.
+      void noLongerThan(chain).then(() => { if (chainShown()) setStartupStage({ id: restoredProfile.id!, at: 'safety' }) })
     }
     if (restoredProfile.id) { void reloadMemory(restoredProfile.id, true); void reloadGrocery(restoredProfile.id, true) }
 
@@ -3126,6 +3124,8 @@ function App() {
   const handleRestartPlan = async (): Promise<string | null> => {
     if (!profile?.id) return couldNot('start your plan again')
     try {
+      // (Which lifts he has logged, read again: a weight he has lifted climbs as the plan has it, guessed-climb.ts.)
+      await noLongerThan(readTrainingHistory(profile.id), 6000)
       const weeks = buildRestartedPlan(profile, effectiveExclusions)
       if (weeks.length === 0) return couldNot('start your plan again')
       const bornAt = getAppNow(profile.id).toISOString()
@@ -3194,6 +3194,11 @@ function App() {
     if (planInHand(id, []).length === 0 && mesocycleNow.current.length > 0) holdPlan(id, mesocycleNow.current)
     return onPlanInHand(id, setMesocycle)
   }, [profile?.id])
+  // AND THE APP WRITES TO IT FOR HIM AS HE IS NOW: a health answer, a due date, an injury or a ban reaches a check already on its way (plan-live.ts).
+  const banned = compiledExerciseExclusions.join('|')
+  useLayoutEffect(() => {
+    if (profile?.id) holdPerson(profile.id, { profile, pool: poolProfile ?? profile, exclusions: compiledExerciseExclusions })
+  }, [profile, poolProfile, banned]) // eslint-disable-line react-hooks/exhaustive-deps
   const planReady = mesocycle.length > 0 && planFromServer
   const sweepToday = profile?.id ? getLocalDateString(getAppNow(profile.id)) : null
   useEffect(() => {
@@ -3277,11 +3282,11 @@ function App() {
     if (!profile?.id || !planReady) return
     const profileId = profile.id
     const liveWeek = getActiveMesocycleWeek(mesocycleCreatedAt ?? profile.created_at, getAppNow(profileId), mesocycleNow.current.length || 4)
-    const tidied = (from: MesocycleWeek[]) => {
-      const primed = repricePrimerSlots(from, profile), ordered = placeSavedCompounds(primed.next, liveWeek)
+    const tidied = (from: MesocycleWeek[], now: UserProfile) => {
+      const primed = repricePrimerSlots(from, now), ordered = placeSavedCompounds(primed.next, liveWeek)
       return primed.changed.length + ordered.changed.length > 0 ? { next: ordered.next, value: null } : null
     }
-    startupWrites.current.push(writeForApp(profileId, planNow(profileId), async from => tidied(from)).then(r => {
+    startupWrites.current.push(writeForApp(profileId, planNow(profileId), { profile }, async (from, who) => tidied(from, who.profile)).then(r => {
       if (r.landed || !r.error) return
       console.error('[plan-repair] could not save:', r.error)
       setAdaptationMessages(prev => [...prev, { text: "I tidied your plan's warm-up weights and exercise order but couldn't save it just now. It will try again next time you open the app." }])
@@ -3303,7 +3308,7 @@ function App() {
     if (comeBackTried.current === `${id}|${sweepToday}` || isPausedOn(sweepToday, profile.plan_paused_since ?? dueDatePauseSince(profile, sweepToday))) return
     comeBackTried.current = `${id}|${sweepToday}`
     void (async () => {
-      const [{ comeBackToday }, { layoffStatus }, { getLastWorkingSessionDate, getSetsForDate, getTrainingRows }, { sessionTrainedOn }, { backBefore }] = await Promise.all([import('@/lib/come-back-plan'), import('@/lib/layoff'), import('@/lib/set-log-store'), import('@/lib/session-trained'), import('@/lib/back-sessions')])
+      const [{ comeBackToday }, { layoffStatus }, { getLastWorkingSessionDate, getLocalSetsForDate, getSetsForDate, getTrainingRows }, { sessionTrainedOn }, { backBefore }] = await Promise.all([import('@/lib/come-back-plan'), import('@/lib/layoff'), import('@/lib/set-log-store'), import('@/lib/session-trained'), import('@/lib/back-sessions')])
       const lastSessionDate = await getLastWorkingSessionDate(id, sweepToday), status = layoffStatus(lastSessionDate, sweepToday)
       if ((await getSetsForDate(id, sweepToday)).length > 0 || shownProfileId.current !== id) return
       // The session he trains TODAY: moved here, borrowed ("Train anyway"), or the weekday's own. Moved away or not read: nothing is written,
@@ -3313,9 +3318,10 @@ function App() {
       const since = backBefore(await getTrainingRows(id), sweepToday)
       if (!createdAt) return
       // Worked out on the plan as it stands, and again if he or a sweep changed it meanwhile (plan-live.ts).
-      const wrote = await writeForApp(id, planNow(id), async plan => {
-        if (shownProfileId.current !== id) return null
-        const week = await comeBackToday({ profileId: id, profile: poolProfile ?? profile, mesocycle: plan, planCreatedAt: createdAt, liveWeek: getActiveMesocycleWeek(createdAt, now, plan.length), today: sweepToday, status, lastSessionDate, trains, ...(since !== undefined ? { since } : {}) })
+      const wrote = await writeForApp(id, planNow(id), { profile, pool: poolProfile ?? profile }, async (plan, who) => {
+        // (A set logged since the reads above: he has begun, and the session stays as he sees it.)
+        if (shownProfileId.current !== id || getLocalSetsForDate(id, sweepToday).rows.length > 0) return null
+        const week = await comeBackToday({ profileId: id, profile: who.pool, mesocycle: plan, planCreatedAt: createdAt, liveWeek: getActiveMesocycleWeek(createdAt, now, plan.length), today: sweepToday, status, lastSessionDate, trains, ...(since !== undefined ? { since } : {}) })
         return week ? { next: plan.map(w => (w.week_number === week.week_number ? week : w)), value: null } : null
       })
       if (!wrote.landed) return
@@ -3433,7 +3439,7 @@ function App() {
       const context = await loadPlanEditContext(profile, mesocycle, mesocycleCreatedAt ?? profile.created_at)
       const result = await endAdaptationEarly(profile.id, adaptationId, {
         mesocycle, isProtected: context.isProtected, profile, exclusions: effectiveExclusions, planCreatedAt: mesocycleCreatedAt ?? profile.created_at,
-        readFailed: context.readFailed, adaptations: context.adaptations,
+        readFailed: context.readFailed, adaptations: context.adaptations, again: context.again,
       })
       if (!result.mesocycle) {
         refreshAdaptations()

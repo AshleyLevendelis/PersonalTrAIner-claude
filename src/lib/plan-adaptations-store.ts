@@ -21,7 +21,7 @@ import { planInHand, writeForApp } from './plan-live'
 import { isConnectionFailure } from './connection-error'
 import { isChunkLoadError } from './chunk-reload'
 import type { MesocycleWeek, UserProfile } from './types'
-import { revertAdaptationChanges, adaptationConflictTest, type AdaptationRecord } from './plan-adaptations'
+import { contextNow, revertAdaptationChanges, adaptationConflictTest, type AdaptationRecord, type PlanEditContext } from './plan-adaptations'
 import type { DayGuard } from './plan-guard'
 
 export type PlanAdaptationKind = 'injury' | 'equipment'
@@ -171,6 +171,8 @@ export interface LivePlan {
    * lift ending this one puts back must pass them too (#3). Absent: none other.
    */
   adaptations?: PlanAdaptationRow[]
+  /** How to read the three above again, as they are when the ending is worked out (PlanEditContext.again). */
+  again?: PlanEditContext['again']
 }
 
 /**
@@ -215,7 +217,10 @@ async function revertAdaptation(profileId: string, row: PlanAdaptationRow, statu
   const { data: running } = await supabase.from('plan_adaptations').select('id').eq('id', row.id).eq('status', 'active')
   if (!running || running.length === 0) return null
   // On the plan as it is, and worked out again when he changed one of its days meanwhile (plan-live.ts).
-  const r = await writeForApp(profileId, live.mesocycle, async plan => ({ next: await endingOf(profileId, row, { ...live, mesocycle: plan }), value: null }))
+  const r = await writeForApp(profileId, live.mesocycle, live, async (plan, who) => {
+    const now = await contextNow(live, who.profile, plan)
+    return now.readFailed ? null : { next: await endingOf(profileId, row, { ...now, mesocycle: plan, profile: who.profile, exclusions: who.exclusions }), value: null }
+  })
   if (!r.landed) return null
   const { data: ended } = await supabase
     .from('plan_adaptations')

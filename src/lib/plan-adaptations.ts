@@ -17,6 +17,7 @@ import { REBUILD_READ_FAILED } from './rebuild-guards'
 import { runningStartWeek } from './running'
 import { withTrainingBase } from './training-base'
 import type { MesocycleWeek, Exercise, UserProfile, EquipmentAccess, WorkoutDay } from './types'
+import type { PlanAdaptationRow } from './plan-adaptations-store'
 import { getExerciseEntry, isContraindicatedFor, dayLiftPatterns } from './exercise-db'
 import { capWrittenDays, reconcilePerSetLoads, sessionSetCap, getFlaggedJoints, soreBackTrunkOut, isEquipmentAllowed, isLegPattern, isLegDay, mapTier, withCompoundPlaced, withLaterCompoundsPlaced } from './exercise-plan'
 import {
@@ -77,7 +78,12 @@ export interface PlanEditContext {
   readFailed?: boolean
   /** Weeks of the last six with training or cardio logged (training-base.ts). Absent is not known: no base. */
   trainingBaseWeeks?: number
+  /** This context read again, as things stand now (plan-edit-context.ts). Absent on one a test made. */
+  again?: (profile: UserProfile, mesocycle: MesocycleWeek[]) => Promise<PlanEditContext & { adaptations?: PlanAdaptationRow[] }>
 }
+/** For an app write that is worked out some time after its context was read: what is trained, moved and eased off NOW. */
+export const contextNow = async <C extends Pick<PlanEditContext, 'again'>>(context: C, profile: UserProfile, mesocycle: MesocycleWeek[]): Promise<C> =>
+  (context.again ? { ...context, ...await context.again(profile, mesocycle) } : context)
 
 /**
  * For gates, and for a plan nobody has trained on. A live plan loads the real

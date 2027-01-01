@@ -167,8 +167,8 @@ export async function checkForBlockReview(
   now: Date,
 ): Promise<BlockReviewResult> {
   // Said only once it is saved, and worked out again if he changed the plan meanwhile (plan-live.ts).
-  const r = await writeForApp(profileId, mesocycle, async plan => {
-    const found = await reviewBlock(profileId, plan, profile, planCreatedAt, now)
+  const r = await writeForApp(profileId, mesocycle, { profile }, async (plan, who) => {
+    const found = await reviewBlock(profileId, plan, who.profile, planCreatedAt, now)
     return found.mesocycle ? { next: found.mesocycle, value: found.messages } : null
   })
   return r.landed ? { mesocycle: r.plan, messages: r.value } : { messages: [] }

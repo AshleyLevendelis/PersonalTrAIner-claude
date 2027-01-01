@@ -35,7 +35,7 @@ import { progressionShape, findWeightStartKg } from './progression-engine'
 import { lifterContextOf, type LifterContext } from './lifter-context'
 import { getSetsForDate, getSetsForDates } from './set-log-store'
 import { progressionSets, progressionSetsByDate } from './circuit-sets'
-import { writeForApp } from './plan-live'
+import { writeForApp, type Asked, type Person } from './plan-live'
 import './mesocycle-persistence' // (what a plan write is sent through)
 import { patchBlockFromLiftedKg, lowerBlockFromKg, type LiftedAnchor } from './beat-target-offer'
 import { effortFromRpe } from './lift-effort'
@@ -713,7 +713,7 @@ export async function sweepCalibrationWeek(params: {
     // A CIRCUIT SET NEVER ANCHORS THE PRINTED PLAN (circuit scoring, 19 Dec 2026; isCircuitSet).
     getSetsForDates(profileId, dates).then(m => progressionSetsByDate(m, profileId)),
   ])
-  return landAnchors(profileId, current(), mesocycle => {
+  return landAnchors(profileId, current(), { profile: params.rampBaseProfile, pool: profile }, (mesocycle, { pool }) => {
   const week = mesocycle.find(w => w.week_number === weekNumber)
   if (!week?.isCalibrationWeek) return NOTHING(mesocycle)
   const days: CalibrationDay[] = []
@@ -722,13 +722,13 @@ export async function sweepCalibrationWeek(params: {
     const sets = setsByDate.get(date) ?? []
     if (session && sets.length > 0) days.push({ date, dayName: session.day, sets })
   })
-  return planCalibrationSweep(mesocycle, profile, weekNumber, days)
+  return planCalibrationSweep(mesocycle, pool, weekNumber, days)
   })
 }
 
 /** Saved on the plan as it is, worked out again if he changed it meanwhile; an anchor that did not land is not one (nothing is said of it). */
-async function landAnchors(profileId: string, given: MesocycleWeek[], work: (plan: MesocycleWeek[]) => CalibrationAnchorPlan): Promise<CalibrationAnchorPlan> {
-  const r = await writeForApp(profileId, given, async plan => { const p = work(plan); return p.changedWeeks.length > 0 ? { next: p.next, value: p } : null })
+async function landAnchors(profileId: string, given: MesocycleWeek[], asked: Asked, work: (plan: MesocycleWeek[], who: Person) => CalibrationAnchorPlan | Promise<CalibrationAnchorPlan>): Promise<CalibrationAnchorPlan> {
+  const r = await writeForApp(profileId, given, asked, async (plan, who) => { const p = await work(plan, who); return p.changedWeeks.length > 0 ? { next: p.next, value: p } : null })
   return r.landed ? { ...r.value, next: r.plan } : NOTHING(given)
 }
 
@@ -747,11 +747,12 @@ async function sweepBlockRamp(params: {
   if (read == null || read.days.length === 0) return NOTHING(current())
   const { weekNumber } = read
   const reads = params.reads ?? realRampDayReads(profileId)
-  const days: (CalibrationDay & { facts: RampToday })[] = []
-  for (const d of read.days) days.push({ date: d.date, dayName: d.dayName, sets: d.sets, facts: await rampFactsOn(reads, params.rampBaseProfile, d.date, d.ramps) })
-  if (days.length === 0) return NOTHING(current())
   // Decided against the plan AS IT IS NOW (asked after the reads), as the testing week's sweep is.
-  return landAnchors(profileId, current(), plan => planBlockRampSweep(plan, profile, weekNumber, days))
+  return landAnchors(profileId, current(), { profile: params.rampBaseProfile, pool: profile }, async (plan, who) => {
+    const days: (CalibrationDay & { facts: RampToday })[] = []
+    for (const d of read.days) days.push({ date: d.date, dayName: d.dayName, sets: d.sets, facts: await rampFactsOn(reads, who.profile, d.date, d.ramps) })
+    return planBlockRampSweep(plan, who.pool, weekNumber, days)
+  })
 }
 
 export async function applyCalibrationAnchors(params: {
@@ -769,5 +770,5 @@ export async function applyCalibrationAnchors(params: {
   const { profileId, profile, mesocycle, planCreatedAt, sessionDate, dayName, day } = params
   const weekNumber = getActiveMesocycleWeek(planCreatedAt, new Date(`${sessionDate}T12:00:00`), mesocycle.length || 4)
   const sets = progressionSets(await getSetsForDate(profileId, sessionDate), profileId)
-  return landAnchors(profileId, mesocycle, plan => planCalibrationAnchors(plan, profile, weekNumber, dayName, sets, day))
+  return landAnchors(profileId, mesocycle, { profile }, (plan, { pool }) => planCalibrationAnchors(plan, pool, weekNumber, dayName, sets, day))
 }
