@@ -186,7 +186,7 @@ async function main() {
       && /loadCarries: rebuildLoadCarries\('training_style'\)/.test(fn('executeStyleChange')) && /loadCarries: rebuildLoadCarries\('fitness_goal'\)/.test(fn('executeGoalChange'))
       && ['executeRunningGoal', 'executeCardioDays', 'executeConcurrentActivity', 'executeSecondSportVolume'].every(n => !/loadCarries/.test(fn(n))))
     const upd = strip(readFileSync('src/lib/plan-update.ts', 'utf8'))
-    check('the plan update carries', /keep: false, loadCarries: true \}/.test(upd) && /loadCarries: true \}\)/.test(upd))
+    check('the plan update carries', /keep: false, loadCarries: true\b/.test(upd) && /const keeping = \{[^}]*loadCarries: true \}/.test(upd) && /keepAfterRebuild\(plan, next, keeping\)/.test(upd) && /keepHisLifts\(plan, next, regenerated, keeping\)/.test(upd))
     check('the coach\'s injury rebuild carries (the joint rule holds back what loads it)', /keepAfterRebuild\(mesocycle, fresh, \{[\s\S]{0,300}?loadCarries: true \}\)/.test(strip(readFileSync('src/lib/plan-adaptations.ts', 'utf8'))))
     for (const f of ['src/lib/kit-change.ts', 'src/lib/ceiling-reconcile.ts']) {
       check(`${f.split('/').pop()}: its keep step takes the fresh weights`, /keepAfterRebuild\(mesocycle, fresh, \{[\s\S]{0,300}?loadCarries: false \}\)/.test(strip(readFileSync(f, 'utf8'))))

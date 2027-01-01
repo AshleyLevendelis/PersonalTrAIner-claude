@@ -674,7 +674,7 @@ check('C: a lowering CROSSES days: the same press on a day without the main lift
   crossRows.length > 0 && crossRows.every(r => (r.arm0.suggested_load_kg ?? 99) < 40 && r.arm1.suggested_load_kg === r.arm0.suggested_load_kg && !!r.arm1.load_hold), crossRows.slice(0, 2).map(r => [r.arm0.suggested_load_kg, r.arm1.suggested_load_kg, r.arm1.load_hold]))
 check('C: a lowered lift that carried a hold records "coherence", never the old words ("ceiling")', crossRows.length > 0 && crossRows.every(r => r.arm0.load_hold === 'coherence'), crossRows.slice(0, 2).map(r => r.arm0.load_hold))
 const calSrcC = readFileSync('src/lib/calibration-anchor.ts', 'utf8').replace(/\/\/.*$/gm, '')
-check('source: the repricing settles the whole week with generation\'s own settle', /if \(touched\) settleWeekLoads\(clamped\)/.test(calSrcC) && !/enforceLoadCoherence\(clamped\)/.test(calSrcC))
+check('source: the repricing settles the whole week with generation\'s own settle (a week from the session sheet aside)', /if \(touched && !days\.some\(onSheet\)\) settleWeekLoads\(clamped\)/.test(calSrcC) && !/enforceLoadCoherence\(clamped\)/.test(calSrcC))
 // D: the offer's ease-off read reports failure.
 const offerD = readFileSync('src/lib/ramp-done.ts', 'utf8').replace(/\/\/.*$/gm, '')
 check('D: the offer reads ease-offs through a CHECKED read, so a failed read is not known', /reads\.adaptations\(\)\.then\(r => \(r\.failed \? null : r\.rows\), \(\) => null\)/.test(offerD) && /getAllAdaptationsChecked\(profileId\)/.test(offerD) && !/getActiveAdaptations\(profileId\)/.test(offerD))

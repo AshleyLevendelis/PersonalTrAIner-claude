@@ -565,7 +565,7 @@ async function main() {
     check('the coach\'s card is planned, confirmed and undone through the controller', /planUpdate\.plan\(\)/.test(chat) && /planUpdate\.confirm\(/.test(chat) && /planUpdate\.undo\(\)/.test(chat))
     const line = code('src/components/exercise/PlanUpdateLine.tsx')
     check('the Exercise line too, and its Undo line is read from the controller', /planUpdate\.plan\(\)/.test(line) && /\.confirm\(/.test(line) && /\.undo\(\)/.test(line) && /planUpdate\.lastApplied\(\)/.test(line))
-    check('"Not now" is remembered on this phone for this version', /localStorage\.setItem\(dismissKey/.test(line) && /PLAN_ENGINE_VERSION/.test(line))
+    check('"Not now" is remembered on this phone for this version', /setItem\(dismissKey\(profileId\), String\(engineVersionNow\(\)\)\)/.test(line) && /=== String\(engineVersionNow\(\)\)/.test(line))
     check('the controller rebuilds through the one road, from today, matching deloads', /rebuildFromCurrentWeek\([^)]*fromDate: live\.today, seedKey, pickFreshWeek: matchDeload/.test(code('src/lib/plan-update.ts')))
   }
 
