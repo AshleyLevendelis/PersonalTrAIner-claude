@@ -5,40 +5,44 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.view.View;
 
 /**
- * THE ROUND FACE BEHIND EVERY SCREEN (his "Build A", 31 Dec 2026: black, and a ring that leaves the foot of the glass to the
- * curved button). Drawn in the design's own units, a 480-unit circle, scaled to the screen (a 44mm Galaxy Watch 7 is 480
- * pixels across, so one unit is one pixel there):
+ * THE ROUND FACE BEHIND EVERY SCREEN (his "Build this look", 1 Jan 2027: the dial of his own round timer, everywhere). Violet
+ * lit from within, a ring of ticks that leaves the foot of the glass to the curved button, and one glowing arc with a hand at
+ * its end. Drawn in the design's own units, a 480-unit circle, scaled to the screen (a 44mm Galaxy Watch 7 is 480 pixels
+ * across, so one unit is one pixel there):
  *
- *  SEGMENTS  one arc per set, warm-up or lift: done mint, the current one white, upcoming dark violet.
- *  PROGRESS  one arc over a dark track: the rest draining in violet, a planned cardio filling.
- *  ZONES     cardio's five heart-rate zones round the edge, the one he is in lit and thicker.
- *  DIAL      tick marks with a mint marker at the top (changing a number); the ticks turn with the bezel, the marker stays.
+ *  SEGMENTS  how far through the sets, build-up or lifts he is; the hand stands half way along the one he is on.
+ *  PROGRESS  a rest draining in violet, a planned cardio or a hold filling.
+ *  ZONES     cardio: the hand points at the heart-rate zone he is in, in its colour.
+ *  DIAL      changing a number: the hand starts at the top and turns with it, a tick a step.
  *  HEART     "♥ 128" where the screen puts it: small and alone while lifting, large with its zone's one word in cardio.
  *            Hidden when there is no fresh reading.
  *  AMBIENT   black, with one thin dim arc while a rest runs (the screens draw the words in grey).
  */
 public class FaceView extends View {
-    enum Mode { NONE, SEGMENTS, PROGRESS, ZONES, DIAL }
+    enum Mode { NONE, PROGRESS }
 
-    /** The ring: where it starts (degrees from twelve o'clock), how far round it goes, and the room between two arcs. */
-    static final float FROM = -133f, SPAN = 266f, GAP = 8f, RADIUS = 227f, WIDTH = 10f;
+    /** The dial: where it starts (degrees from twelve o'clock), how far round it goes, its ticks, and the arc inside them. */
+    static final float FROM = -138f, SPAN = 276f, RIM = 231f, RADIUS = 212f, WIDTH = 7f;
+    static final int TICKS = 46;
 
     private Mode mode = Mode.NONE;
-    /** One state a segment: 0 upcoming, 1 current, 2 done. */
-    private int[] seg = new int[0];
     private float fraction, ambientFraction;
-    private int arcColor = WatchStyle.MINT, zone, dialSteps;
+    private int arcColor = WatchStyle.MINT, light = WatchStyle.LIGHT, shaded;
     private int bpm, heartZone, heartInk;
-    private float heartY = 51f, heartSize = 28f;
-    private boolean heartOn, heartNamed, ambient;
+    private float heartY = 103f, heartSize = 26f;
+    private boolean heartOn, heartNamed, ambient, bare;
     /** The whole face in one colour (the round timer's phase, W-B); 0 for the app's own ground. */
     private int fillColor;
+    private RadialGradient ground;
 
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF box = new RectF(240 - RADIUS, 240 - RADIUS, 240 + RADIUS, 240 + RADIUS);
     private final Path heart;
@@ -57,25 +61,43 @@ public class FaceView extends View {
 
     // ---------------------------------------------------------------- what the screens set
 
-    /** A fresh screen: no ring, and the heart rate back in its small place at the top. */
-    void none() { mode = Mode.NONE; heartAt(51f, 28f, false, 0); invalidate(); }
+    /** A fresh screen: the dial with nothing on it, the ordinary light, and the heart rate back in its small place. */
+    void none() { mode = Mode.NONE; bare = false; light(WatchStyle.LIGHT); heartAt(103f, 26f, false, 0); invalidate(); }
 
-    /** Only the ring goes; the heart rate stays where it is. */
+    /** A list that scrolls: the ground alone. */
+    void bare() { none(); bare = true; }
+
+    /** Only the arc goes; the heart rate stays where it is. */
     void noRing() { if (mode != Mode.NONE) { mode = Mode.NONE; invalidate(); } }
 
     void fill(int color) { if (color != fillColor) { fillColor = color; invalidate(); } }
 
+    /** The colour the ground's light leans to. */
+    void light(int color) { if (color != light) { light = color; invalidate(); } }
+
     static final int UPCOMING = 0, CURRENT = 1, DONE = 2;
 
-    /** One arc per item, each UPCOMING, CURRENT or DONE (items can be done out of order: the bench was taken). */
-    void segments(int[] states) { mode = Mode.SEGMENTS; seg = states.length == 0 ? new int[] { UPCOMING } : states.clone(); invalidate(); }
+    /** How far along: each UPCOMING, CURRENT or DONE (items can be done out of order: the bench was taken); half way into the one he is on. */
+    void segments(int[] states, int color) {
+        float f = 0;
+        for (int st : states) f += st == DONE ? 1f : st == CURRENT ? 0.5f : 0f;
+        progress(states.length == 0 ? 0f : f / states.length, color);
+    }
 
-    void progress(float f, int color) { mode = Mode.PROGRESS; fraction = Math.max(0f, Math.min(1f, f)); arcColor = color; invalidate(); }
+    void progress(float f, int color) {
+        f = Math.max(0f, Math.min(1f, f));
+        if (mode == Mode.PROGRESS && f == fraction && color == arcColor) return;
+        mode = Mode.PROGRESS; fraction = f; arcColor = color; invalidate();
+    }
 
-    /** The five zones; `current` 0 lights none. */
-    void zones(int current) { mode = Mode.ZONES; zone = current; invalidate(); }
+    /** The zone he is in; `current` 0 lights nothing. */
+    void zones(int current) {
+        light(current > 1 ? WatchStyle.lightOf(WatchStyle.zoneColor(current)) : WatchStyle.LIGHT);
+        progress(current > 0 ? (current - 0.5f) / 5f : 0f, WatchStyle.zoneColor(current));
+    }
 
-    void dial(int steps) { mode = Mode.DIAL; dialSteps = steps; invalidate(); }
+    /** `steps` from the number the screen opened on, a tick each. */
+    void dial(int steps) { progress(Math.max(0.03f, Math.min(0.97f, 0.5f + steps / (float) TICKS)), WatchStyle.MINT); }
 
     /** Where this screen puts the heart rate: its middle, its size, whether the zone is named, and an ink of its own (0: the zone's colour). */
     void heartAt(float y, float size, boolean named, int ink) {
@@ -107,15 +129,9 @@ public class FaceView extends View {
             canvas.restore();
             return;
         }
-        switch (mode) {
-            case SEGMENTS: drawSegments(canvas); break;
-            case PROGRESS:
-                arc(canvas, FROM, SPAN, WatchStyle.SECONDARY, WIDTH);
-                if (fraction > 0f) arc(canvas, FROM, SPAN * fraction, arcColor, WIDTH);
-                break;
-            case ZONES: drawZones(canvas); break;
-            case DIAL: drawDial(canvas); break;
-            default: break;
+        if (fillColor == 0) {
+            drawGround(canvas);
+            if (!bare) drawDial(canvas);
         }
         if (heartOn) drawHeart(canvas);
         canvas.restore();
@@ -127,45 +143,47 @@ public class FaceView extends View {
         c.drawArc(box, startFromTop - 90, sweep, false, p);
     }
 
-    private void drawSegments(Canvas c) {
-        int n = seg.length;
-        float each = (SPAN - GAP * (n - 1)) / n;
-        for (int i = 0; i < n; i++) arc(c, FROM + i * (each + GAP), each, seg[i] == DONE ? WatchStyle.MINT : seg[i] == CURRENT ? WatchStyle.FG : WatchStyle.SECONDARY, WIDTH);
-    }
-
-    private void drawZones(Canvas c) {
-        float each = (SPAN - GAP * 4) / 5;
-        for (int z = 1; z <= 5; z++) if (z != zone) arc(c, FROM + (z - 1) * (each + GAP), each, WatchStyle.mix(WatchStyle.GROUND, WatchStyle.zoneColor(z), 0.32f), WIDTH);
-        if (zone < 1 || zone > 5) return;
-        box.inset(3, 3);
-        arc(c, FROM + (zone - 1) * (each + GAP), each, WatchStyle.zoneColor(zone), 18f);
-        box.inset(-3, -3);
-    }
-
-    /** The ticks leave the foot to the button and the sides to − and +. */
-    private void drawDial(Canvas c) {
-        p.setColor(WatchStyle.BORDER);
-        float rot = (dialSteps % 72) * 5f;
-        for (int i = 0; i < 72; i++) {
-            float at = i * 5f + rot;
-            at = ((at + 180) % 360 + 360) % 360 - 180;
-            float side = Math.abs(at);
-            if (side > 131 || side > 63 && side < 102 || side < 3) continue;
-            boolean major = i % 6 == 0;
-            double a = Math.toRadians(at);
-            float in = major ? 210f : 217f, sx = (float) Math.sin(a), cy = (float) -Math.cos(a);
-            p.setStrokeWidth(major ? 5f : 3f);
-            c.drawLine(240 + sx * in, 240 + cy * in, 240 + sx * 232f, 240 + cy * 232f, p);
+    private void drawGround(Canvas c) {
+        if (ground == null || shaded != light) {
+            ground = new RadialGradient(240, 202, 367, new int[] { light, WatchStyle.GROUND_MID, WatchStyle.GROUND }, new float[] { 0f, 0.52f, 1f }, Shader.TileMode.CLAMP);
+            shaded = light;
         }
-        p.setColor(WatchStyle.MINT);
-        p.setStrokeWidth(8f);
-        c.drawLine(240, 8, 240, 30, p);
+        fill.setShader(ground);
+        c.drawCircle(240, 240, 241, fill);
+    }
+
+    /** A point on the glass: degrees from twelve o'clock, and how far from the middle. */
+    private static float px(float deg, float r) { return 240 + r * (float) Math.sin(Math.toRadians(deg)); }
+    private static float py(float deg, float r) { return 240 - r * (float) Math.cos(Math.toRadians(deg)); }
+
+    private void drawDial(Canvas c) {
+        boolean lit = mode == Mode.PROGRESS && fraction > 0f;
+        int behind = WatchStyle.alpha(arcColor, 0.5f);
+        for (int i = 0; i <= TICKS; i++) {
+            float at = FROM + SPAN * i / TICKS;
+            boolean major = i % 6 == 5 || i == TICKS / 2;
+            p.setColor(lit && i / (float) TICKS <= fraction ? behind : WatchStyle.TICK);
+            p.setStrokeWidth(major ? 4f : 3f);
+            float in = RIM - (major ? 22f : 16f);
+            c.drawLine(px(at, RIM), py(at, RIM), px(at, in), py(at, in), p);
+        }
+        if (!lit) return;
+        // THE ARC AND ITS LIGHT. Full, it closes; on the way there, a hand stands at its end.
+        float end = FROM + SPAN * fraction;
+        p.setShadowLayer(12f, 0, 0, WatchStyle.alpha(arcColor, 0.85f));
+        arc(c, FROM, SPAN * fraction, arcColor, WIDTH);
+        if (fraction < 1f) {
+            p.setStrokeWidth(10f);
+            c.drawLine(px(end, 229f), py(end, 229f), px(end, 200f), py(end, 200f), p);
+        }
+        p.clearShadowLayer();
     }
 
     /** "♥ 128", and in cardio the zone's one word beside it, centred on the glass. */
     private void drawHeart(Canvas c) {
         int color = heartInk != 0 ? heartInk : WatchStyle.zoneColor(heartZone);
         String beats = String.valueOf(bpm), name = heartNamed ? LiftFlow.zoneLine(heartZone) : "";
+        // IN CARDIO THE BEATS ARE THE NUMBER, in white, with the heart and the zone's word in the zone's colour.
         float icon = heartSize * (heartNamed ? 0.72f : 0.86f), gap = heartSize * 0.24f, word = Math.max(24f, heartSize * 0.58f);
         text.setTypeface(WatchStyle.bold(getContext()));
         text.setColor(color);
@@ -178,9 +196,13 @@ public class FaceView extends View {
         c.scale(icon / 24f, icon / 24f);
         p.setColor(color);
         p.setStrokeWidth(2.6f);
+        p.setStyle(Paint.Style.FILL_AND_STROKE);
         c.drawPath(heart, p);
+        p.setStyle(Paint.Style.STROKE);
         c.restore();
+        if (heartNamed && heartInk == 0) text.setColor(WatchStyle.NUM);
         c.drawText(beats, x + icon + gap, baseline, text);
+        text.setColor(color);
         if (name.isEmpty()) return;
         text.setTextSize(word);
         c.drawText(name, x + icon + gap + beatsW + gap, baseline, text);

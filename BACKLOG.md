@@ -2,6 +2,13 @@
 
 Newest first. One line each.
 
+- [x] **THE WATCH IN HIS ROUND TIMER'S LOOK (1 JAN 2027, his "Build this look").** Every screen of the watch app, not only the ten drawn. `docs/plans/watch-round-timer-look.md`, pictures in
+  `docs/design/watch/round-timer-look/`.
+  - **Chosen by him** from the third drawing; C and D were turned down. It replaces the black of 31 Dec, whose layout rules stand.
+  - **Decided here**: the hand stands half way into the set he is on (the drawing measured it two ways); in cardio it points at the zone; Timers is a small key at the top of the cardio screen (the drawing
+    had lost it); a long lift name takes up to three rows, and the change screen says "Set 2 of 3" where the name would be too small; "N lifts" left the summary when there are kilograms to show (still read out).
+  - **Found on the way**: the key's touch light cut its shadow square; a long workout name was drawn with one small line and one large.
+  - Nothing prescribed changes (CSCS: no). `test:watch-real` 264, three checks new, 9 deliberate breaks, 9 caught. NOT PROVEN: a real watch, and its battery (more of the screen is lit). Watch rebuild only.
 - [ ] **THE SHORT COACH, A TRIAL (1 JAN 2027, his "canned, ready responses"), on `claude/slim-coach`. NOT merged, switch off by default (`COACH_SHORT`).** `docs/plans/slim-coach.md`.
   - A rulebook of 18,400 characters (live 188,657) and 53 tools (79). Blind marks on 20 conversations: short with brief thinking beats the live coach 77%; short alone 55%. Cost a reply about
     $0.014 against $0.033. Safety 66 of 74 against 58, but worse than live in five cases, corrected and NOT re-run: the model account ran out of prepaid credit (402) after 480 calls.

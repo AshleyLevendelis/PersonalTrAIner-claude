@@ -24,6 +24,8 @@ final class Line extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final float unit, height;
     private float maxWidth = 400f, spacing;
+    private boolean caps, open;
+    private int glow;
 
     Line(Context c, float unit, float height) {
         super(c);
@@ -108,11 +110,12 @@ final class Line extends View {
     }
 
     /** Inside the ring on the watch's edge, design units from the centre. */
-    static final float INSIDE_RING = 213f;
+    static final float INSIDE_RING = 205f;
 
     /** How wide the glass is where this line sits, pixels; no limit in a list that scrolls. */
     private float glassWidth() {
         float top = 0, big = 0;
+        if (open) return Float.MAX_VALUE;
         View v = this;
         while (true) {
             top += v.getTop();
@@ -141,6 +144,14 @@ final class Line extends View {
 
     Line max(float units) { maxWidth = units; return this; }
     Line spacing(float em) { spacing = em; return this; }
+    /** A SMALL HEADING IN SPACED CAPITALS, as his round timer's are; it is still read out as written. */
+    Line caps() { caps = true; spacing = 0.12f; return this; }
+    /** A soft light round the words: the one big number on a screen. */
+    Line glow(int color) { glow = color; return this; }
+    /** Below the curved button's line, where the edge has no ring to keep clear of. */
+    Line foot() { open = true; return this; }
+
+    private String drawn(Part p) { return caps ? p.text.toUpperCase(java.util.Locale.UK) : p.text; }
 
     @Override
     protected void onMeasure(int w, int h) {
@@ -161,14 +172,15 @@ final class Line extends View {
         for (Part p : parts) {
             style(p, k, gap);
             x += p.gap * unit * k;
-            canvas.drawText(p.text, x, baseline, paint);
-            x += paint.measureText(p.text);
+            if (glow != 0) paint.setShadowLayer(13 * unit, 0, 0, glow); else paint.clearShadowLayer();
+            canvas.drawText(drawn(p), x, baseline, paint);
+            x += paint.measureText(drawn(p));
         }
     }
 
     private float width(float k, float letterGap) {
         float w = 0;
-        for (Part p : parts) { style(p, k, letterGap); w += p.gap * unit * k + paint.measureText(p.text); }
+        for (Part p : parts) { style(p, k, letterGap); w += p.gap * unit * k + paint.measureText(drawn(p)); }
         return w;
     }
 

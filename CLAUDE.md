@@ -2502,13 +2502,11 @@ that has not happened. "I want it to give real coaching and real value."
   says "Saved on watch" while its End waits there. `test:watch-live-sync`. Needs a phone and watch rebuild
 
 ### His requests of 27 Nov 2026
-- **The watch's look is the curved button: his ruling 31 Dec 2026, "Build A"** (over a face filled with the state's colour, and
-  over the look it had; `docs/plans/watch-edge-button.md`): black, ONE main action on every screen as a curved band at the foot of
-  the glass (mint to do it, dark to leave a wait), weight × reps side by side, a number logged from the screen it was changed on.
-  It REPLACES the violet ground, the heart badge and its zone WHILE LIFTING (cardio keeps his zone names), the "beats since your
-  set" line, the "next exercise" screen (the rest before a new lift names it) and capitals for small words; "How did that feel?"
-  is a screen of its own with 48 dp answers. The round timer's setup (next line) is untouched. A new watch screen uses
-  `EdgeButton`. `test:watch-real` measures the band's own shape and any words under a button. Needs a watch rebuild
+- **The watch's look is his round timer's, everywhere: his ruling 1 Jan 2027, "Build this look"** (after two others were turned down; `docs/plans/watch-round-timer-look.md`): violet ground lit from
+  within, a ring of ticks with one glowing arc and a hand at its end, glass keys, small headings in spaced capitals, the curved button lit mint. Wrist down is pure black. It REPLACES the flat black of his
+  31 Dec "Build A" and its "no capitals"; what stands from that: ONE main action on every screen as the curved band at the foot of the glass (mint to do it, dark to leave a wait), weight × reps side by side,
+  a number logged from the screen it was changed on, no zone WHILE LIFTING (cardio keeps his zone names), no "next exercise" screen, "How did that feel?" on a screen of its own with 48 dp answers. The round
+  timer's setup (next line) is untouched. A new watch screen uses `FaceView`, `EdgeButton`, `GlassPill`. `test:watch-real` measures it. Needs a watch rebuild
 - **Outdoor records location, indoor never does: his ruling 1 Jan 2027** ("outdooe should record location and indoor shoudnt"): Run, Walk and a planned session on foot carry Outdoor / Indoor on the watch's
   start screen; Indoor never switches location on, and the choice is kept. It NARROWS his 28 Nov "Save the route" to outdoors. `test:watch-real`, `test:watch-app`. Needs a watch rebuild
 - **The watch's round timer setup is his chosen design: his words 4 Dec 2026, "this is better"**

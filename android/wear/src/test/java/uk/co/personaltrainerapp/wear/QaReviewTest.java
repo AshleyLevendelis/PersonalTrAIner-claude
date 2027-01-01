@@ -115,7 +115,9 @@ public class QaReviewTest extends QaBase {
     /** "Run" and "Walk", with outdoors or indoors chosen under the name; a bike or a rower has no route, so is never asked (his, 1 Jan 2027). */
     @Test public void onlyWorkOnFootAsksWhere() throws Exception {
         launch(); StringBuilder seen = new StringBuilder();
-        for (int i = 0; i < 4; i++) { assertEquals("CARDIO_START", scr()); String w = " | " + words() + " | "; boolean foot = w.contains(" | Run | ") || w.contains(" | Walk | "); assertEquals(w, foot, w.contains("Outdoor") && w.contains("Indoor")); seen.append(w); tap("Next"); }
+        for (int i = 0; i < 4; i++) { assertEquals("CARDIO_START", scr()); String w = " | " + words() + " | "; boolean foot = w.contains(" | Run | ") || w.contains(" | Walk | "); assertEquals(w, foot, w.contains("Outdoor") && w.contains("Indoor")); seen.append(w); tap("Another activity"); }
+        tap("The activity before"); assertTrue("and back again: " + words(), words().contains("| Row |"));
+        tap("Timers"); assertEquals("the timers are one tap from a day with nothing to lift", "TIMERS", scr());
         for (String n : new String[] { "Run", "Walk", "Cycle", "Row" }) assertTrue(n + " in " + seen, seen.toString().contains(" | " + n + " | "));
     }
     /** Outdoor is where it starts, and records the route. */
@@ -129,7 +131,7 @@ public class QaReviewTest extends QaBase {
         assertEquals("still no location once picked up", 0, workout.getForegroundServiceType() & android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
         endRun(); FakeHealth.ended(); pump(); tap("Save"); if (scr().equals("EFFORT")) tap("Easy"); settle(); assertEquals("Run", got("cardio-end").get(0).getString("activity"));
     }
-    @Test public void theChoiceIsKeptAndChangedBack() throws Exception { launch(); tap("Indoor"); tap("Next"); assertTrue(words(), words().contains("Walk") && words().contains("Location stays off")); tap("Outdoor"); tap("Start walk"); pump(); assertTrue(FakeHealth.config.isGpsEnabled()); }
+    @Test public void theChoiceIsKeptAndChangedBack() throws Exception { launch(); tap("Indoor"); tap("Another activity"); assertTrue(words(), words().contains("Walk") && words().contains("Location stays off")); tap("Outdoor"); tap("Start walk"); pump(); assertTrue(FakeHealth.config.isGpsEnabled()); }
     private void planned(String name) throws Exception { sendToday(with(today("", new JSONArray()), "cardio", o("activity", name, "name", name, "effort", "Easy", "line", "30 min, easy", "minutes", 30, "rounds", 0, "onFoot", true))); launch(); }
     @Test public void aPlannedJogIsAskedToo() throws Exception { planned("Easy jog"); tap("Indoor"); assertTrue(words(), words().contains("30 min, easy")); shot("review-planned-jog-indoor"); tap("Start session"); pump(); noRouteAsked(); }
     @Test public void aPlannedTreadmillSessionIsIndoors() throws Exception { planned("Incline treadmill walk"); assertFalse(words(), words().contains("Outdoor")); tap("Start session"); pump(); noRouteAsked(); }
@@ -190,7 +192,7 @@ public class QaReviewTest extends QaBase {
     }
     @Test public void oneMoreSetPastMidnightIsItsOwnDays() throws Exception {
         clockAt(23, 57); String day = TodayStore.today(); toSummary(); minutesOn(10); assertNotEquals(day, TodayStore.today()); sendToday(upper()); oneMore(200);
-        assertEquals(day, last("set").getString("date")); assertEquals("sq", last("set").getString("exerciseId")); assertEquals(day, WorkoutService.LIVE.day); assertTrue(words(), scr().equals("REST") && words().contains("Next, set"));
+        assertEquals(day, last("set").getString("date")); assertEquals("sq", last("set").getString("exerciseId")); assertEquals(day, WorkoutService.LIVE.day); assertTrue(words(), scr().equals("REST") && words().contains("| Set 3 of 3 |"));
         openList(); row("End workout"); tap("Save"); assertEquals(day, last("lift-end").getString("date")); assertNull("saved: today is today", TodayStore.sessionDay); saidSaved(); assertTrue(words(), words().contains("Upper"));
     }
     @Test public void oneMoreSetAfterAnHourAndAHalf() throws Exception {
@@ -272,7 +274,7 @@ public class QaReviewTest extends QaBase {
     private Object face(String f) throws Exception { java.lang.reflect.Field v = MainActivity.class.getDeclaredField("face"); v.setAccessible(true); java.lang.reflect.Field g = FaceView.class.getDeclaredField(f); g.setAccessible(true); return g.get(v.get(a)); }
     /** THE NUMBERS ON THE GLASS ARE THE ONES SAVED, from the screen they were changed on, once, and the rest starts. */
     @Test public void aNumberIsLoggedFromTheScreenItWasChangedOn() throws Exception {
-        begin(); tap("Weight 102.5 kg. Tap to change"); step("Increase"); tap("× 8 reps. Tap to change"); step("Decrease"); assertTrue(words(), words().contains("| 7 |") && words().contains("105 kg")); tap("Log set");
+        begin(); tap("Weight 102.5 kg. Tap to change"); step("Increase"); tap("8 reps. Tap to change"); step("Decrease"); assertTrue(words(), words().contains("| 7 |") && words().contains("105\nKG")); tap("Log set");
         assertEquals("REST", scr()); assertEquals(1, got("set").size()); assertEquals(105, last("set").getDouble("kg"), 0); assertEquals(7, last("set").getInt("reps")); assertEquals("sq", last("set").getString("exerciseId"));
     }
     /** THE PHONE SAVED THAT SET WHILE HE WAS CHANGING IT: said, and on to the next one; never a second copy of it. */
@@ -281,7 +283,7 @@ public class QaReviewTest extends QaBase {
     }
     /** THE LIFT AFTER THIS ONE is named while he rests, and Start lift opens its set: no screen in between. */
     @Test public void aNewLiftIsNamedInTheRest() throws Exception {
-        begin(); tap("Log set"); assertTrue(words(), words().contains("Next, set 2 of 3") && !words().contains("Next lift") && words().contains("Skip rest")); skip(); tap("Log set"); skip(); tap("Log set"); felt();
+        begin(); tap("Log set"); assertTrue(words(), words().contains("| Set 2 of 3 |") && !words().contains("Next lift") && words().contains("Skip rest")); skip(); tap("Log set"); skip(); tap("Log set"); felt();
         String next = TodayStore.read(app).exercises.get(1).name; assertTrue(words(), words().contains("Next lift") && words().contains(next) && words().contains("Start lift")); tap("Start lift"); assertEquals("LOG", scr()); assertTrue(words(), words().contains(next) && words().contains("Set 1 of 3") && words().contains("Lift 2 of"));
     }
     /** NO ZONE WHILE LIFTING, on the set or in the rest, however high it reads; a run names it. */
@@ -289,9 +291,30 @@ public class QaReviewTest extends QaBase {
         begin(); FakeHealth.active(175); pump(); assertEquals(true, face("heartOn")); assertEquals(false, face("heartNamed")); assertEquals(WatchStyle.HEART, face("heartInk")); tap("Log set"); FakeHealth.active(100); pump(); assertEquals(true, face("heartOn")); assertEquals(false, face("heartNamed")); assertEquals(WatchStyle.HEART, face("heartInk"));
         killed(); for (String f : new String[] { "pt_live", "pt_today" }) app.getSharedPreferences(f, 0).edit().clear().commit(); FakeHealth.reset(); run(); FakeHealth.active(150); pump(); assertEquals(true, face("heartNamed")); assertEquals("the zone's own colour", 0, face("heartInk"));
     }
-    /** THE GROUND IS BLACK, and the round timer's own setup screen keeps the one he approved on 4 Dec. */
-    @Test public void theGroundIsBlackAndTheRoundSetupKeepsItsOwn() throws Exception {
-        assertEquals(android.graphics.Color.BLACK, WatchStyle.GROUND); begin(); assertEquals(0, face("fillColor")); back(); tap("Timers"); tap("Round timer"); assertEquals("SETUP", scr()); assertEquals(WatchStyle.BG, face("fillColor"));
+    /** The colour drawn at a point of the glass, in the design's units. */
+    private int glass(int x, int y) { pump(); layout(); android.view.View c = root(); int w = c.getWidth(); android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, w, android.graphics.Bitmap.Config.ARGB_8888); c.draw(new android.graphics.Canvas(b)); return b.getPixel(x * w / 480, y * w / 480); }
+    /** THE HAND SAYS WHERE HE IS: half way into the set he is on, and in cardio at his zone, in its colour, its bar lit; no reading, no hand. */
+    @Test public void theHandPointsWhereHeIs() throws Exception {
+        begin(); assertEquals(0.5f / 3, (float) face("fraction"), 0.001f); tap("Log set"); skip(); assertEquals(1.5f / 3, (float) face("fraction"), 0.001f);
+        killed(); for (String f : new String[] { "pt_live", "pt_today" }) app.getSharedPreferences(f, 0).edit().clear().commit(); FakeHealth.reset();
+        sendToday(today("", new JSONArray())); launch(); tap("Start run");
+        for (int[] z : new int[][] { { 100, 1 }, { 138, 3 }, { 178, 5 } }) { FakeHealth.active(z[0]); pass(1_000); assertEquals("zone " + z[1], (z[1] - 0.5f) / 5, (float) face("fraction"), 0.001f); assertEquals(WatchStyle.zoneColor(z[1]), face("arcColor")); assertEquals(z[1] == 1 ? WatchStyle.LIGHT : WatchStyle.lightOf(WatchStyle.zoneColor(z[1])), face("light")); }
+        pass(40_000); assertEquals("no fresh reading", 0f, (float) face("fraction"), 0.001f);
+    }
+    /** A LIFT'S NAME IS NEVER CUT: every word of it over one to three rows, each big enough to read, and the heart rate clear under it. */
+    @Test public void aLongLiftNameIsWholeAtTheTop() throws Exception {
+        for (String n : new String[] { "Dip", "Bench Press", "Barbell Back Squat", "Neutral-Grip Seated Cable Row", "Single-Arm Half-Kneeling Landmine Press", "Dumbbell Single-Leg Romanian Deadlift", "Chest-Supported Dumbbell Rear Delt Fly" }) {
+            killed(); app.getSharedPreferences("pt_today", 0).edit().clear().commit(); app.getSharedPreferences("pt_live", 0).edit().clear().commit(); FakeHealth.reset();
+            sendToday(today("Push", arr(ex("a", n, 3, "8", "82.5 kg", 82.5, 2.5, 90, 0)))); launch(); tap("Start workout"); FakeHealth.active(128); pump(); layout();
+            String w = words(); assertTrue(n + " in " + w, w.replace(" | ", " ").startsWith(n + " ")); shot("review-name-" + n.length());
+            assertNotNull("read out whole: " + n, find(n));
+        }
+    }
+    /** HIS ROUND TIMER'S LOOK EVERYWHERE (1 Jan 2027, over the black of 31 Dec): violet ground, wrist down pure black, and the round timer's own setup screen keeps the one he approved on 4 Dec. */
+    @Test public void theGroundIsHisVioletWristDownIsBlackAndTheRoundSetupKeepsItsOwn() throws Exception {
+        begin(); assertEquals(0, face("fillColor")); int lit = glass(240, 145); assertTrue("violet, not black: " + Integer.toHexString(lit), android.graphics.Color.blue(lit) > 50 && android.graphics.Color.blue(lit) > android.graphics.Color.green(lit) * 1.8);
+        com.google.android.wearable.compat.WearableActivityController.enter(); for (int[] at : new int[][] { { 240, 20 }, { 60, 240 }, { 240, 440 }, { 420, 240 } }) assertEquals("wrist down", android.graphics.Color.BLACK, glass(at[0], at[1])); com.google.android.wearable.compat.WearableActivityController.exit();
+         back(); tap("Timers"); tap("Round timer"); assertEquals("SETUP", scr()); assertEquals(WatchStyle.BG, face("fillColor"));
     }
 
     @Test public void theDialIsNeverLetFall() throws Exception {
@@ -379,14 +402,14 @@ public class QaReviewTest extends QaBase {
             switch (s) {
                 case "HOME": if (w.contains("Finish workout")) tap("Finish workout"); else if (w.contains("Continue")) tap("Continue"); else if (w.contains("Start workout")) tap("Start workout"); else return log + "END " + check(want); log.append("Home> "); break;
                 case "LOG": {
-                    java.util.regex.Matcher q = java.util.regex.Pattern.compile("(\\w+) \\| Set (\\d) of 3 \\| ([0-9.]+) \\| × \\| (\\d+) \\|").matcher(w); if (!q.find()) return log + "cannot read " + w;
-                    if (d > 85) { tap(r.nextBoolean() ? "Weight " + q.group(3) + " kg. Tap to change" : q.group(4) + " reps. Tap to change"); log.append("Edit "); break; }
+                    java.util.regex.Matcher q = java.util.regex.Pattern.compile("(\\w+) \\| ([0-9.]+) \\| × \\| (\\d+) \\| kg × reps \\|.*?Set (\\d) of 3").matcher(w); if (!q.find()) return log + "cannot read " + w;
+                    if (d > 85) { tap(r.nextBoolean() ? "Weight " + q.group(2) + " kg. Tap to change" : q.group(3) + " reps. Tap to change"); log.append("Edit "); break; }
                     if (d > 80) { row(q.group(1)); log.append("List "); break; }
-                    tap("Log set"); want.computeIfAbsent(q.group(1), z -> new ArrayList<>()).add(q.group(3) + "x" + q.group(4)); log.append("LOG(" + q.group(1) + q.group(2) + " " + q.group(3) + "x" + q.group(4) + ") "); break; }
+                    tap("Log set"); want.computeIfAbsent(q.group(1), z -> new ArrayList<>()).add(q.group(2) + "x" + q.group(3)); log.append("LOG(" + q.group(1) + q.group(4) + " " + q.group(2) + "x" + q.group(3) + ") "); break; }
                 case "REST": if (d > 70) { openList(); log.append("List "); } else if (d > 60) { pass(200_000); log.append("Wait "); } else if (w.contains("Finish workout")) { tap("Finish workout"); log.append("Fin "); } else { skip(); log.append("Skip "); } break;
                 case "EDIT": if (r.nextInt(3) == 0) {
-                        java.util.regex.Matcher e = java.util.regex.Pattern.compile("(\\w+) \\| (kg|reps), turn the bezel \\| ([0-9.]+) \\|.*?\\| (?:× (\\d+) reps?|([0-9.]+) kg) \\|").matcher(w); if (!e.find()) return log + "cannot read " + w;
-                        String kg = e.group(2).equals("kg") ? e.group(3) : e.group(5), reps = e.group(2).equals("kg") ? e.group(4) : e.group(3);
+                        java.util.regex.Matcher e = java.util.regex.Pattern.compile("(\\w+) \\| ([0-9.]+)\\nKG \\| (\\d+)\\nREPS \\| ([0-9.]+) \\|").matcher(w); if (!e.find()) return log + "cannot read " + w;
+                        String kg = e.group(2), reps = e.group(3); if (!e.group(4).equals(kg) && !e.group(4).equals(reps)) return log + "the big number is neither: " + w;
                         tap("Log set"); want.computeIfAbsent(e.group(1), z -> new ArrayList<>()).add(kg + "x" + reps); log.append("EDIT-LOG(" + e.group(1) + " " + kg + "x" + reps + ") "); break; }
                     if (r.nextInt(3) > 0) { step("Increase"); log.append("+ "); } else { back(); log.append("Back "); } break;
                 case "LIST": { int c = r.nextInt(4);
