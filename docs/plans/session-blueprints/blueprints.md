@@ -33,7 +33,7 @@ Placing days:
 | Goal | What the week must say |
 |---|---|
 | Muscle gain | a steps line (7,000-8,000 a day). One easy 20-30 min session if they tolerate or like cardio; none if they avoid it. Hybrid style, intermediate and up, 60 minutes or more: one short planned piece after Lower B plus one easy session |
-| Fat loss | two easy 25-40 min sessions on named non-lifting days (walks for a beginner), logged like lifting, plus a rising step target. Somebody who loves cardio has both as set sessions on lifting days at another time: 16 minutes of rounds after the last leg day, and the easy one; a third is offered on a day off |
+| Fat loss | two easy 25-40 min sessions on named non-lifting days (a beginner: two optional walks, (m)), logged like lifting, plus a rising step target. Somebody who loves cardio has both as set sessions on lifting days at another time: 16 minutes of rounds after the last leg day, and the easy one; a third is offered on a day off |
 | Functional | two easy 20-30 min sessions on named days, plus steps. From 60: about 90 min of easy aerobic work a week, rising to 150, with 8-12 min closing each gym day |
 | Conditioning / sport | the sport rule in (f); with no sport, two easy sessions and one interval session on days of their own |
 
@@ -396,7 +396,7 @@ What it should stop doing: scoring candidates, rotating accessories by seed, fil
 14. **Style shows.** Hybrid, functional and combat styles get the jump, the carry, the work on one leg and, for muscle gain at 60 minutes, a short strong conditioning piece after the last leg day. Bodybuilding gets a second press angle, leg extensions beside the squat, rear delts on both upper days and no carry. Fat loss gets its conditioning inside the week.
 15. **Equal names are shared out by person**, never by chance: two people on the same day may start on a different curl or fly, and each keeps theirs.
 16. **Dumbbells and no bench: a front squat leads the third day.** No hip thrust in the catalogue can be loaded without a bench, and a floor bridge to 20 is no main lift for a heavy person. The bridge stays as small work.
-17. **A beginner's walks sit on training days, at another time** (or after the lifting where the time asked for has room for 12 minutes or more), and so do a low-recovery person's: the owner's ruling of 14 November gives neither any cardio on a rest day. Everybody else's rest-day cardio is optional.
+17. **A low-recovery person's walk sits on a training day, at another time**: the owner's ruling of 14 November gives them no cardio on a rest day. A beginner's are in (m), on his later ruling. Everybody else's rest-day cardio is optional.
 18. **The cardio a full day cannot hold is a session of its own** at another time that day, never squeezed in over the hour.
 
 ---
@@ -535,3 +535,12 @@ Where this differs from the tables above, this wins.
 3. **A shorter day** gives up the places it can do without, lowest first, a pair together; then a set off each lift under the first, down to two; then its other lifts while three are left. The first lift keeps every set and no rest is cut.
 4. **A rebuild is the sheet again** for the new answer. His swaps, additions and logged weights go back on. Nothing changed gives the identical plan.
 5. **An old plan stays on the old generator** in every one of these, whatever the switch says.
+
+## (m) A beginner's two optional walks (the owner, 1 Jan 2027: "Yes, add the optional walks"; the details CSCS)
+
+1. **Who and what**: every beginner, whatever the goal or age, gets two optional easy walks a week on rest days, 20 minutes in block 1 rising to 30 in block 4, at a pace they can talk at. It narrows the 14 November ruling for beginners; anybody low on recovery, said or from a hard class, still gets nothing on a rest day.
+2. **Where**: never on two days running, never on a class day, the day before a leg day last, and one rest day always left empty. Where only one fits (five training days) there is one; where none does (six) there is none.
+3. **Optional means optional**: the rest-day card the app already has. Never due, never missed, never counted.
+4. **Lifting days keep to the time asked for**: a beginner's fat-loss walks at another time of a lifting day are gone. A walk stays after the lifting only where the time asked for has room for 12 minutes or more.
+5. **From 60, and pregnant**: the same two, not two more. The walk a beginner over 60 had set on a lifting day goes with the rest; a novice over 60 keeps theirs.
+6. **Basis**: the activity guidelines (WHO 2020, ACSM) ask about 150 minutes a week, and three short sessions reach a fraction of it. An easy walk is the lightest dose there is and costs the next session nothing. **Cost, said plainly**: a beginner losing fat who skips the walks has only the steps target beside the lifting.

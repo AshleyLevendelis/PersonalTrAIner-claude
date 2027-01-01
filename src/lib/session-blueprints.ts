@@ -551,6 +551,8 @@ export const CARDIO = {
     functional: { days: 2, minutes: ['20-30', '25-30', '30-35', '30-35'] }, conditioning: { days: 2, minutes: ['30', '30-35', '35-40', '40'] },
   } as Record<Goal, { days: number; minutes: RepRow }>,
   olderWalk: ['25-30', '30-35', '35-40', '35-40'] as RepRow,
+  /** A beginner's two optional walks on rest days. */
+  beginnerWalk: ['20', '20-25', '25-30', '30'] as RepRow,
   talk: 'at a pace you can talk at (effort 4 out of 10)',
   /** The sport week. */
   rounds: [{ rounds: 4, effort: 8 }, { rounds: 5, effort: 8 }, { rounds: 5, effort: 9 }, { rounds: 3, effort: 9 }] as const,

@@ -557,7 +557,7 @@ Karen
 47 yrs, female, 168 cm, 86 kg | beginner | goal fat_loss | home_gym | 30-45 min
 ====================================================================================================
 WEEK 3 (block 1, training week)
-  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 38 min (+ 30 min cardio on its own)
+  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 38 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Leg Swings, 10 each side
     warm-up: Box Squat (Bodyweight), 10 reps
@@ -569,7 +569,8 @@ WEEK 3 (block 1, training week)
     4.  Seated Band Leg Curl                  2 x 11-12        band                      rest 30s                 RPE 7       [superset A1]
     5.  Lateral Raises                        2 x 14-15        2 kg per hand             rest 40s                 RPE 7       [superset A2]
     6.  Dead Bug                              2 x 40s          bodyweight                rest 45s                 RPE 7
-    cardio (on its own): Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEDNESDAY - Rest day · optional cardio - 0 min (+ 20 min optional)
+    optional: Easy walk | 20 min | conversational pace: you can talk in full sentences | effort RPE 4
   THURSDAY - Full Body B (Hinge, Single-Leg, Pulldown) - 41 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Bodyweight Hip Hinge to Wall, 10 reps
@@ -582,7 +583,7 @@ WEEK 3 (block 1, training week)
     4.  Dumbbell Shoulder Press               3 x 11-12        4 kg per hand             rest 75s                 RPE 7
     5.  Rear Delt Flyes                       2 x 14-15        2 kg per hand             rest 30s                 RPE 7       [superset A1]
     6.  Side Plank                            2 x 40s          bodyweight                rest 40s                 RPE 7       [superset A2]
-  SATURDAY - Full Body C (Glutes, Incline Press, Row) - 39 min (+ 30 min cardio on its own)
+  SATURDAY - Full Body C (Glutes, Incline Press, Row) - 39 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Glute Bridge, 10 reps
     warm-up: Leg Swings, 10 each side
@@ -594,12 +595,13 @@ WEEK 3 (block 1, training week)
     4.  Goblet Squats                         2 x 11-12        14 kg                     rest 90s                 RPE 6
     5.  Seated Band Leg Curl                  2 x 11-12        band                      rest 45s                 RPE 7
     6.  Suitcase Carry                        2 x 40m          8 kg single side          rest 30s                 RPE 7
-    cardio (on its own): Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
-  WEEK 3 TOTALS: 3 days | 178 min | 46 working sets | cardio 60 min (+ 0 optional)
+  SUNDAY - Rest day · optional cardio - 0 min (+ 20 min optional)
+    optional: Easy walk | 20 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEEK 3 TOTALS: 5 days | 118 min | 46 working sets | cardio 0 min (+ 40 optional)
   sets by muscle: rear shoulders 2, chest 6, shoulders 5, back 9, triceps 0, biceps 0, quads 8, hamstrings 7, glutes 3, inner thigh 0, calves 0, core 6, forearms 0
 
 WEEK 4 (block 1, lighter week)
-  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 27 min (+ 30 min cardio on its own)
+  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 27 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Leg Swings, 10 each side
     warm-up: Box Squat (Bodyweight), 10 reps
@@ -611,7 +613,8 @@ WEEK 4 (block 1, lighter week)
     4.  Seated Band Leg Curl                  1 x 10-12        band                      rest 30s                 RPE 5-6     [superset A1]
     5.  Lateral Raises                        1 x 12-15        2 kg per hand             rest 40s                 RPE 5-6     [superset A2]
     6.  Dead Bug                              1 x 30s          bodyweight                rest 45s                 RPE 5-6
-    cardio (on its own): Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEDNESDAY - Rest day · optional cardio - 0 min (+ 20 min optional)
+    optional: Easy walk | 20 min | conversational pace: you can talk in full sentences | effort RPE 4
   THURSDAY - Full Body B (Hinge, Single-Leg, Pulldown) - 30 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Bodyweight Hip Hinge to Wall, 10 reps
@@ -624,7 +627,7 @@ WEEK 4 (block 1, lighter week)
     4.  Dumbbell Shoulder Press               2 x 10-12        2 kg per hand             rest 75s                 RPE 5-6
     5.  Rear Delt Flyes                       1 x 12-15        2 kg per hand             rest 30s                 RPE 5-6     [superset A1]
     6.  Side Plank                            1 x 30s          bodyweight                rest 40s                 RPE 5-6     [superset A2]
-  SATURDAY - Full Body C (Glutes, Incline Press, Row) - 30 min (+ 30 min cardio on its own)
+  SATURDAY - Full Body C (Glutes, Incline Press, Row) - 30 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Glute Bridge, 10 reps
     warm-up: Leg Swings, 10 each side
@@ -636,12 +639,13 @@ WEEK 4 (block 1, lighter week)
     4.  Goblet Squats                         2 x 10-12        10 kg                     rest 90s                 RPE 5-6
     5.  Seated Band Leg Curl                  1 x 10-12        band                      rest 45s                 RPE 5-6
     6.  Suitcase Carry                        1 x 30m          6 kg single side          rest 30s                 RPE 5-6
-    cardio (on its own): Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
-  WEEK 4 TOTALS: 3 days | 147 min | 29 working sets | cardio 60 min (+ 0 optional)
+  SUNDAY - Rest day · optional cardio - 0 min (+ 20 min optional)
+    optional: Easy walk | 20 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEEK 4 TOTALS: 5 days | 87 min | 29 working sets | cardio 0 min (+ 40 optional)
   sets by muscle: rear shoulders 1, chest 4, shoulders 3, back 6, triceps 0, biceps 0, quads 6, hamstrings 4, glutes 2, inner thigh 0, calves 0, core 3, forearms 0
 
 WEEK 7 (block 2, training week)
-  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 40 min (+ 35 min cardio on its own)
+  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 40 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Leg Swings, 10 each side
     warm-up: Box Squat (Bodyweight), 10 reps
@@ -653,7 +657,8 @@ WEEK 7 (block 2, training week)
     4.  Seated Band Leg Curl                  2 x 14-15        band                      rest 30s                 RPE 8       [superset A1]
     5.  Lateral Raises                        2 x 17-18        2 kg per hand             rest 40s                 RPE 8       [superset A2]
     6.  Dead Bug                              2 x 45s          bodyweight                rest 45s                 RPE 7
-    cardio (on its own): Easy walk | 35 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEDNESDAY - Rest day · optional cardio - 0 min (+ 25 min optional)
+    optional: Easy walk | 25 min | conversational pace: you can talk in full sentences | effort RPE 4
   THURSDAY - Full Body B (Hinge, Single-Leg, Pulldown) - 42 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Bodyweight Hip Hinge to Wall, 10 reps
@@ -666,7 +671,7 @@ WEEK 7 (block 2, training week)
     4.  Dumbbell Shoulder Press               3 x 11-12        6 kg per hand             rest 75s                 RPE 7
     5.  Rear Delt Flyes                       2 x 17-18        2 kg per hand             rest 30s                 RPE 8       [superset A1]
     6.  Side Plank                            2 x 45s          bodyweight                rest 40s                 RPE 7       [superset A2]
-  SATURDAY - Full Body C (Glutes, Incline Press, Row) - 40 min (+ 35 min cardio on its own)
+  SATURDAY - Full Body C (Glutes, Incline Press, Row) - 40 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Glute Bridge, 10 reps
     warm-up: Leg Swings, 10 each side
@@ -678,12 +683,13 @@ WEEK 7 (block 2, training week)
     4.  Goblet Squats                         2 x 11-12        16 kg                     rest 90s                 RPE 6
     5.  Seated Band Leg Curl                  2 x 14-15        band                      rest 45s                 RPE 8
     6.  Suitcase Carry                        2 x 40m          10 kg single side         rest 30s                 RPE 7
-    cardio (on its own): Easy walk | 35 min | conversational pace: you can talk in full sentences | effort RPE 4
-  WEEK 7 TOTALS: 3 days | 192 min | 46 working sets | cardio 70 min (+ 0 optional)
+  SUNDAY - Rest day · optional cardio - 0 min (+ 25 min optional)
+    optional: Easy walk | 25 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEEK 7 TOTALS: 5 days | 122 min | 46 working sets | cardio 0 min (+ 50 optional)
   sets by muscle: rear shoulders 2, chest 6, shoulders 5, back 9, triceps 0, biceps 0, quads 8, hamstrings 7, glutes 3, inner thigh 0, calves 0, core 6, forearms 0
 
 WEEK 11 (block 3, training week)
-  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 39 min (+ 40 min cardio on its own)
+  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 39 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Leg Swings, 10 each side
     warm-up: Box Squat (Bodyweight), 10 reps
@@ -695,7 +701,8 @@ WEEK 11 (block 3, training week)
     4.  Seated Band Leg Curl                  2 x 11-12        stronger band             rest 30s                 RPE 8       [superset A1]
     5.  Lateral Raises                        2 x 19-20        2 kg per hand             rest 40s                 RPE 8       [superset A2]
     6.  Dead Bug                              2 x 50s          bodyweight                rest 45s                 RPE 7
-    cardio (on its own): Easy walk | 40 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEDNESDAY - Rest day · optional cardio - 0 min (+ 30 min optional)
+    optional: Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
   THURSDAY - Full Body B (Hinge, Single-Leg, Pulldown) - 43 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Bodyweight Hip Hinge to Wall, 10 reps
@@ -708,7 +715,7 @@ WEEK 11 (block 3, training week)
     4.  Dumbbell Shoulder Press               3 x 14-15        6 kg per hand             rest 75s                 RPE 7-8
     5.  Rear Delt Flyes                       2 x 19-20        2 kg per hand             rest 30s                 RPE 8       [superset A1]
     6.  Side Plank                            2 x 50s          bodyweight                rest 40s                 RPE 7       [superset A2]
-  SATURDAY - Full Body C (Glutes, Incline Press, Row) - 40 min (+ 40 min cardio on its own)
+  SATURDAY - Full Body C (Glutes, Incline Press, Row) - 40 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Glute Bridge, 10 reps
     warm-up: Leg Swings, 10 each side
@@ -720,12 +727,13 @@ WEEK 11 (block 3, training week)
     4.  Goblet Squats                         2 x 11-12        18 kg                     rest 90s                 RPE 6
     5.  Seated Band Leg Curl                  2 x 11-12        stronger band             rest 45s                 RPE 8
     6.  Suitcase Carry                        2 x 40m          12 kg single side         rest 30s                 RPE 7
-    cardio (on its own): Easy walk | 40 min | conversational pace: you can talk in full sentences | effort RPE 4
-  WEEK 11 TOTALS: 3 days | 202 min | 46 working sets | cardio 80 min (+ 0 optional)
+  SUNDAY - Rest day · optional cardio - 0 min (+ 30 min optional)
+    optional: Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEEK 11 TOTALS: 5 days | 122 min | 46 working sets | cardio 0 min (+ 60 optional)
   sets by muscle: rear shoulders 2, chest 6, shoulders 5, back 9, triceps 0, biceps 0, quads 8, hamstrings 7, glutes 3, inner thigh 0, calves 0, core 6, forearms 0
 
 WEEK 15 (block 4, training week)
-  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 40 min (+ 40 min cardio on its own)
+  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 40 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Leg Swings, 10 each side
     warm-up: Box Squat (Bodyweight), 10 reps
@@ -737,7 +745,8 @@ WEEK 15 (block 4, training week)
     4.  Seated Band Leg Curl                  2 x 14-15        stronger band             rest 30s                 RPE 8       [superset A1]
     5.  Lateral Raises                        2 x 19-20        2 kg per hand             rest 40s                 RPE 8       [superset A2]
     6.  Dead Bug                              2 x 55s          bodyweight                rest 45s                 RPE 7
-    cardio (on its own): Easy walk | 40 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEDNESDAY - Rest day · optional cardio - 0 min (+ 30 min optional)
+    optional: Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
   THURSDAY - Full Body B (Hinge, Single-Leg, Pulldown) - 43 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Bodyweight Hip Hinge to Wall, 10 reps
@@ -750,7 +759,7 @@ WEEK 15 (block 4, training week)
     4.  Dumbbell Shoulder Press               3 x 11-12        8 kg per hand             rest 75s                 RPE 7-8
     5.  Rear Delt Flyes                       2 x 19-20        2 kg per hand             rest 30s                 RPE 8       [superset A1]
     6.  Side Plank                            2 x 55s          bodyweight                rest 40s                 RPE 7       [superset A2]
-  SATURDAY - Full Body C (Glutes, Incline Press, Row) - 40 min (+ 40 min cardio on its own)
+  SATURDAY - Full Body C (Glutes, Incline Press, Row) - 40 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Glute Bridge, 10 reps
     warm-up: Leg Swings, 10 each side
@@ -762,8 +771,9 @@ WEEK 15 (block 4, training week)
     4.  Goblet Squats                         2 x 11-12        20 kg                     rest 90s                 RPE 6
     5.  Seated Band Leg Curl                  2 x 14-15        stronger band             rest 45s                 RPE 8
     6.  Suitcase Carry                        2 x 40m          14 kg single side         rest 30s                 RPE 7
-    cardio (on its own): Easy walk | 40 min | conversational pace: you can talk in full sentences | effort RPE 4
-  WEEK 15 TOTALS: 3 days | 203 min | 46 working sets | cardio 80 min (+ 0 optional)
+  SUNDAY - Rest day · optional cardio - 0 min (+ 30 min optional)
+    optional: Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEEK 15 TOTALS: 5 days | 123 min | 46 working sets | cardio 0 min (+ 60 optional)
   sets by muscle: rear shoulders 2, chest 6, shoulders 5, back 9, triceps 0, biceps 0, quads 8, hamstrings 7, glutes 3, inner thigh 0, calves 0, core 6, forearms 0
 
 ====================================================================================================
@@ -1681,6 +1691,8 @@ WEEK 3 (block 1, training week)
     6.  Rope Tricep Pushdown                  2 x 11-12        7.5 kg                    rest 30s                 RPE 7       [superset B1]
     7.  Leg Press Calf Raise                  2 x 10-12        30 kg                     rest 40s                 RPE 7       [superset B2]
     cardio (after lifting): Easy walk | 14 min | conversational pace: you can talk in full sentences | effort RPE 4
+  TUESDAY - Rest day · optional cardio - 0 min (+ 20 min optional)
+    optional: Easy walk | 20 min | conversational pace: you can talk in full sentences | effort RPE 4
   WEDNESDAY - Full Body B (Hinge, Hack Squat, Pulldown) - 48 min
     warm-up: Assault Bike, 3 min, easy
     warm-up: Bodyweight Hip Hinge to Wall, 10 reps
@@ -1708,7 +1720,9 @@ WEEK 3 (block 1, training week)
     6.  Cable Curls                           2 x 11-12        7.5 kg                    rest 30s                 RPE 7       [superset B1]
     7.  Rope Tricep Pushdown                  2 x 11-12        7.5 kg                    rest 40s                 RPE 7       [superset B2]
     cardio (after lifting): Easy walk | 14 min | conversational pace: you can talk in full sentences | effort RPE 4
-  WEEK 3 TOTALS: 3 days | 164 min | 52 working sets | cardio 28 min (+ 0 optional)
+  SATURDAY - Rest day · optional cardio - 0 min (+ 20 min optional)
+    optional: Easy walk | 20 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEEK 3 TOTALS: 5 days | 164 min | 52 working sets | cardio 28 min (+ 40 optional)
   sets by muscle: rear shoulders 2, chest 8, shoulders 7, back 9, triceps 4, biceps 2, quads 6, hamstrings 7, glutes 3, inner thigh 0, calves 2, core 2, forearms 0
 
 WEEK 4 (block 1, lighter week)
@@ -1726,6 +1740,8 @@ WEEK 4 (block 1, lighter week)
     6.  Rope Tricep Pushdown                  1 x 10-12        5 kg                      rest 30s                 RPE 5-6     [superset B1]
     7.  Leg Press Calf Raise                  1 x 10-12        20 kg                     rest 40s                 RPE 5-6     [superset B2]
     cardio (after lifting): Easy walk | 14 min | conversational pace: you can talk in full sentences | effort RPE 4
+  TUESDAY - Rest day · optional cardio - 0 min (+ 20 min optional)
+    optional: Easy walk | 20 min | conversational pace: you can talk in full sentences | effort RPE 4
   WEDNESDAY - Full Body B (Hinge, Hack Squat, Pulldown) - 34 min
     warm-up: Assault Bike, 3 min, easy
     warm-up: Bodyweight Hip Hinge to Wall, 10 reps
@@ -1753,7 +1769,9 @@ WEEK 4 (block 1, lighter week)
     6.  Cable Curls                           1 x 10-12        5 kg                      rest 30s                 RPE 5-6     [superset B1]
     7.  Rope Tricep Pushdown                  1 x 10-12        5 kg                      rest 40s                 RPE 5-6     [superset B2]
     cardio (after lifting): Easy walk | 14 min | conversational pace: you can talk in full sentences | effort RPE 4
-  WEEK 4 TOTALS: 3 days | 126 min | 31 working sets | cardio 28 min (+ 0 optional)
+  SATURDAY - Rest day · optional cardio - 0 min (+ 20 min optional)
+    optional: Easy walk | 20 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEEK 4 TOTALS: 5 days | 126 min | 31 working sets | cardio 28 min (+ 40 optional)
   sets by muscle: rear shoulders 1, chest 5, shoulders 4, back 6, triceps 2, biceps 1, quads 4, hamstrings 4, glutes 2, inner thigh 0, calves 1, core 1, forearms 0
 
 WEEK 7 (block 2, training week)
@@ -1771,6 +1789,8 @@ WEEK 7 (block 2, training week)
     6.  Rope Tricep Pushdown                  2 x 11-12        10 kg                     rest 30s                 RPE 8       [superset B1]
     7.  Leg Press Calf Raise                  2 x 10-12        37.5 kg                   rest 40s                 RPE 8       [superset B2]
     cardio (after lifting): Easy walk | 14 min | conversational pace: you can talk in full sentences | effort RPE 4
+  TUESDAY - Rest day · optional cardio - 0 min (+ 25 min optional)
+    optional: Easy walk | 25 min | conversational pace: you can talk in full sentences | effort RPE 4
   WEDNESDAY - Full Body B (Hinge, Hack Squat, Pulldown) - 48 min
     warm-up: Assault Bike, 3 min, easy
     warm-up: Bodyweight Hip Hinge to Wall, 10 reps
@@ -1798,7 +1818,9 @@ WEEK 7 (block 2, training week)
     6.  Cable Curls                           2 x 11-12        10 kg                     rest 30s                 RPE 8       [superset B1]
     7.  Rope Tricep Pushdown                  2 x 11-12        10 kg                     rest 40s                 RPE 8       [superset B2]
     cardio (after lifting): Easy walk | 14 min | conversational pace: you can talk in full sentences | effort RPE 4
-  WEEK 7 TOTALS: 3 days | 165 min | 52 working sets | cardio 28 min (+ 0 optional)
+  SATURDAY - Rest day · optional cardio - 0 min (+ 25 min optional)
+    optional: Easy walk | 25 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEEK 7 TOTALS: 5 days | 165 min | 52 working sets | cardio 28 min (+ 50 optional)
   sets by muscle: rear shoulders 2, chest 8, shoulders 7, back 9, triceps 4, biceps 2, quads 6, hamstrings 7, glutes 3, inner thigh 0, calves 2, core 2, forearms 0
 
 WEEK 11 (block 3, training week)
@@ -1816,6 +1838,8 @@ WEEK 11 (block 3, training week)
     6.  Rope Tricep Pushdown                  2 x 11-12        12.5 kg                   rest 30s                 RPE 8       [superset B1]
     7.  Leg Press Calf Raise                  2 x 10-12        45 kg                     rest 40s                 RPE 8       [superset B2]
     cardio (after lifting): Easy walk | 14 min | conversational pace: you can talk in full sentences | effort RPE 4
+  TUESDAY - Rest day · optional cardio - 0 min (+ 30 min optional)
+    optional: Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
   WEDNESDAY - Full Body B (Hinge, Hack Squat, Pulldown) - 48 min
     warm-up: Assault Bike, 3 min, easy
     warm-up: Bodyweight Hip Hinge to Wall, 10 reps
@@ -1843,7 +1867,9 @@ WEEK 11 (block 3, training week)
     6.  Cable Curls                           2 x 11-12        12.5 kg                   rest 30s                 RPE 8       [superset B1]
     7.  Rope Tricep Pushdown                  2 x 11-12        12.5 kg                   rest 40s                 RPE 8       [superset B2]
     cardio (after lifting): Easy walk | 14 min | conversational pace: you can talk in full sentences | effort RPE 4
-  WEEK 11 TOTALS: 3 days | 165 min | 52 working sets | cardio 28 min (+ 0 optional)
+  SATURDAY - Rest day · optional cardio - 0 min (+ 30 min optional)
+    optional: Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEEK 11 TOTALS: 5 days | 165 min | 52 working sets | cardio 28 min (+ 60 optional)
   sets by muscle: rear shoulders 2, chest 8, shoulders 7, back 9, triceps 4, biceps 2, quads 6, hamstrings 7, glutes 3, inner thigh 0, calves 2, core 2, forearms 0
 
 WEEK 15 (block 4, training week)
@@ -1861,6 +1887,8 @@ WEEK 15 (block 4, training week)
     6.  Rope Tricep Pushdown                  2 x 14-15        12.5 kg                   rest 30s                 RPE 8       [superset B1]
     7.  Leg Press Calf Raise                  2 x 10-12        50 kg                     rest 40s                 RPE 8       [superset B2]
     cardio (after lifting): Easy walk | 14 min | conversational pace: you can talk in full sentences | effort RPE 4
+  TUESDAY - Rest day · optional cardio - 0 min (+ 30 min optional)
+    optional: Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
   WEDNESDAY - Full Body B (Hinge, Hack Squat, Pulldown) - 49 min
     warm-up: Assault Bike, 3 min, easy
     warm-up: Bodyweight Hip Hinge to Wall, 10 reps
@@ -1888,7 +1916,9 @@ WEEK 15 (block 4, training week)
     6.  Cable Curls                           2 x 14-15        12.5 kg                   rest 30s                 RPE 8       [superset B1]
     7.  Rope Tricep Pushdown                  2 x 14-15        12.5 kg                   rest 40s                 RPE 8       [superset B2]
     cardio (after lifting): Easy walk | 14 min | conversational pace: you can talk in full sentences | effort RPE 4
-  WEEK 15 TOTALS: 3 days | 169 min | 52 working sets | cardio 28 min (+ 0 optional)
+  SATURDAY - Rest day · optional cardio - 0 min (+ 30 min optional)
+    optional: Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEEK 15 TOTALS: 5 days | 169 min | 52 working sets | cardio 28 min (+ 60 optional)
   sets by muscle: rear shoulders 2, chest 8, shoulders 7, back 9, triceps 4, biceps 2, quads 6, hamstrings 7, glutes 3, inner thigh 0, calves 2, core 2, forearms 0
 
 ====================================================================================================
@@ -1896,7 +1926,7 @@ Sean
 45 yrs, male, 175 cm, 92 kg | beginner | goal fat_loss | minimalist | 30-45 min
 ====================================================================================================
 WEEK 3 (block 1, training week)
-  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 38 min (+ 30 min cardio on its own)
+  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 38 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Leg Swings, 10 each side
     warm-up: Box Squat (Bodyweight), 10 reps
@@ -1908,7 +1938,8 @@ WEEK 3 (block 1, training week)
     4.  Seated Band Leg Curl                  2 x 11-12        band                      rest 30s                 RPE 7       [superset A1]
     5.  Lateral Raises                        2 x 14-15        2 kg per hand             rest 40s                 RPE 7       [superset A2]
     6.  Dead Bug                              2 x 40s          bodyweight                rest 45s                 RPE 7
-    cardio (on its own): Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEDNESDAY - Rest day · optional cardio - 0 min (+ 20 min optional)
+    optional: Easy walk | 20 min | conversational pace: you can talk in full sentences | effort RPE 4
   THURSDAY - Full Body B (Hinge, Single-Leg, Pulldown) - 41 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Bodyweight Hip Hinge to Wall, 10 reps
@@ -1921,7 +1952,7 @@ WEEK 3 (block 1, training week)
     4.  Dumbbell Shoulder Press               3 x 11-12        8 kg per hand             rest 75s                 RPE 7
     5.  Rear Delt Flyes                       2 x 14-15        2 kg per hand             rest 30s                 RPE 7       [superset A1]
     6.  Side Plank                            2 x 40s          bodyweight                rest 40s                 RPE 7       [superset A2]
-  SATURDAY - Full Body C (Front Squat, Push-Up, Row) - 40 min (+ 30 min cardio on its own)
+  SATURDAY - Full Body C (Front Squat, Push-Up, Row) - 40 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Leg Swings, 10 each side
     warm-up: Band Pull-Aparts, 15 reps
@@ -1933,12 +1964,13 @@ WEEK 3 (block 1, training week)
     4.  Glute Bridge                          2 x 14-15        bodyweight                rest 90s                 RPE 7
     5.  Seated Band Leg Curl                  2 x 11-12        band                      rest 45s                 RPE 7
     6.  Suitcase Carry                        2 x 40m          10 kg single side         rest 30s                 RPE 7
-    cardio (on its own): Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
-  WEEK 3 TOTALS: 3 days | 179 min | 46 working sets | cardio 60 min (+ 0 optional)
+  SUNDAY - Rest day · optional cardio - 0 min (+ 20 min optional)
+    optional: Easy walk | 20 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEEK 3 TOTALS: 5 days | 119 min | 46 working sets | cardio 0 min (+ 40 optional)
   sets by muscle: rear shoulders 2, chest 6, shoulders 5, back 9, triceps 0, biceps 0, quads 9, hamstrings 7, glutes 2, inner thigh 0, calves 0, core 6, forearms 0
 
 WEEK 4 (block 1, lighter week)
-  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 27 min (+ 30 min cardio on its own)
+  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 27 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Leg Swings, 10 each side
     warm-up: Box Squat (Bodyweight), 10 reps
@@ -1950,7 +1982,8 @@ WEEK 4 (block 1, lighter week)
     4.  Seated Band Leg Curl                  1 x 10-12        band                      rest 30s                 RPE 5-6     [superset A1]
     5.  Lateral Raises                        1 x 12-15        2 kg per hand             rest 40s                 RPE 5-6     [superset A2]
     6.  Dead Bug                              1 x 30s          bodyweight                rest 45s                 RPE 5-6
-    cardio (on its own): Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEDNESDAY - Rest day · optional cardio - 0 min (+ 20 min optional)
+    optional: Easy walk | 20 min | conversational pace: you can talk in full sentences | effort RPE 4
   THURSDAY - Full Body B (Hinge, Single-Leg, Pulldown) - 30 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Bodyweight Hip Hinge to Wall, 10 reps
@@ -1963,7 +1996,7 @@ WEEK 4 (block 1, lighter week)
     4.  Dumbbell Shoulder Press               2 x 10-12        6 kg per hand             rest 75s                 RPE 5-6
     5.  Rear Delt Flyes                       1 x 12-15        2 kg per hand             rest 30s                 RPE 5-6     [superset A1]
     6.  Side Plank                            1 x 30s          bodyweight                rest 40s                 RPE 5-6     [superset A2]
-  SATURDAY - Full Body C (Front Squat, Push-Up, Row) - 28 min (+ 30 min cardio on its own)
+  SATURDAY - Full Body C (Front Squat, Push-Up, Row) - 28 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Leg Swings, 10 each side
     warm-up: Band Pull-Aparts, 15 reps
@@ -1975,12 +2008,13 @@ WEEK 4 (block 1, lighter week)
     4.  Glute Bridge                          1 x 12-15        bodyweight                rest 90s                 RPE 5-6
     5.  Seated Band Leg Curl                  1 x 10-12        band                      rest 45s                 RPE 5-6
     6.  Suitcase Carry                        1 x 30m          8 kg single side          rest 30s                 RPE 5-6
-    cardio (on its own): Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
-  WEEK 4 TOTALS: 3 days | 145 min | 28 working sets | cardio 60 min (+ 0 optional)
+  SUNDAY - Rest day · optional cardio - 0 min (+ 20 min optional)
+    optional: Easy walk | 20 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEEK 4 TOTALS: 5 days | 85 min | 28 working sets | cardio 0 min (+ 40 optional)
   sets by muscle: rear shoulders 1, chest 4, shoulders 3, back 6, triceps 0, biceps 0, quads 6, hamstrings 4, glutes 1, inner thigh 0, calves 0, core 3, forearms 0
 
 WEEK 7 (block 2, training week)
-  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 38 min (+ 35 min cardio on its own)
+  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 38 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Leg Swings, 10 each side
     warm-up: Box Squat (Bodyweight), 10 reps
@@ -1992,7 +2026,8 @@ WEEK 7 (block 2, training week)
     4.  Seated Band Leg Curl                  2 x 14-15        band                      rest 30s                 RPE 8       [superset A1]
     5.  Lateral Raises                        2 x 14-15        4 kg per hand             rest 40s                 RPE 8       [superset A2]
     6.  Dead Bug                              2 x 45s          bodyweight                rest 45s                 RPE 7
-    cardio (on its own): Easy walk | 35 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEDNESDAY - Rest day · optional cardio - 0 min (+ 25 min optional)
+    optional: Easy walk | 25 min | conversational pace: you can talk in full sentences | effort RPE 4
   THURSDAY - Full Body B (Hinge, Single-Leg, Pulldown) - 42 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Bodyweight Hip Hinge to Wall, 10 reps
@@ -2005,7 +2040,7 @@ WEEK 7 (block 2, training week)
     4.  Dumbbell Shoulder Press               3 x 11-12        10 kg per hand            rest 75s                 RPE 7
     5.  Rear Delt Flyes                       2 x 14-15        4 kg per hand             rest 30s                 RPE 8       [superset A1]
     6.  Side Plank                            2 x 45s          bodyweight                rest 40s                 RPE 7       [superset A2]
-  SATURDAY - Full Body C (Front Squat, Push-Up, Row) - 41 min (+ 35 min cardio on its own)
+  SATURDAY - Full Body C (Front Squat, Push-Up, Row) - 41 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Leg Swings, 10 each side
     warm-up: Band Pull-Aparts, 15 reps
@@ -2017,12 +2052,13 @@ WEEK 7 (block 2, training week)
     4.  Glute Bridge                          2 x 17-20        bodyweight                rest 90s                 RPE 8
     5.  Seated Band Leg Curl                  2 x 14-15        band                      rest 45s                 RPE 8
     6.  Suitcase Carry                        2 x 40m          12 kg single side         rest 30s                 RPE 7
-    cardio (on its own): Easy walk | 35 min | conversational pace: you can talk in full sentences | effort RPE 4
-  WEEK 7 TOTALS: 3 days | 191 min | 46 working sets | cardio 70 min (+ 0 optional)
+  SUNDAY - Rest day · optional cardio - 0 min (+ 25 min optional)
+    optional: Easy walk | 25 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEEK 7 TOTALS: 5 days | 121 min | 46 working sets | cardio 0 min (+ 50 optional)
   sets by muscle: rear shoulders 2, chest 6, shoulders 5, back 9, triceps 0, biceps 0, quads 9, hamstrings 7, glutes 2, inner thigh 0, calves 0, core 6, forearms 0
 
 WEEK 11 (block 3, training week)
-  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 38 min (+ 40 min cardio on its own)
+  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 38 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Leg Swings, 10 each side
     warm-up: Box Squat (Bodyweight), 10 reps
@@ -2034,7 +2070,8 @@ WEEK 11 (block 3, training week)
     4.  Seated Band Leg Curl                  2 x 11-12        stronger band             rest 30s                 RPE 8       [superset A1]
     5.  Lateral Raises                        2 x 17-18        4 kg per hand             rest 40s                 RPE 8       [superset A2]
     6.  Dead Bug                              2 x 50s          bodyweight                rest 45s                 RPE 7
-    cardio (on its own): Easy walk | 40 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEDNESDAY - Rest day · optional cardio - 0 min (+ 30 min optional)
+    optional: Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
   THURSDAY - Full Body B (Hinge, Single-Leg, Pulldown) - 42 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Bodyweight Hip Hinge to Wall, 10 reps
@@ -2047,7 +2084,7 @@ WEEK 11 (block 3, training week)
     4.  Dumbbell Shoulder Press               3 x 11-12        12 kg per hand            rest 75s                 RPE 7-8
     5.  Rear Delt Flyes                       2 x 17-18        4 kg per hand             rest 30s                 RPE 8       [superset A1]
     6.  Side Plank                            2 x 50s          bodyweight                rest 40s                 RPE 7       [superset A2]
-  SATURDAY - Full Body C (Front Squat, Push-Up, Row) - 40 min (+ 40 min cardio on its own)
+  SATURDAY - Full Body C (Front Squat, Push-Up, Row) - 40 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Leg Swings, 10 each side
     warm-up: Band Pull-Aparts, 15 reps
@@ -2059,12 +2096,13 @@ WEEK 11 (block 3, training week)
     4.  Glute Bridge                          2 x 14-15        hold 2 s at the top       rest 90s                 RPE 8
     5.  Seated Band Leg Curl                  2 x 11-12        stronger band             rest 45s                 RPE 8
     6.  Suitcase Carry                        2 x 40m          14 kg single side         rest 30s                 RPE 7
-    cardio (on its own): Easy walk | 40 min | conversational pace: you can talk in full sentences | effort RPE 4
-  WEEK 11 TOTALS: 3 days | 200 min | 46 working sets | cardio 80 min (+ 0 optional)
+  SUNDAY - Rest day · optional cardio - 0 min (+ 30 min optional)
+    optional: Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEEK 11 TOTALS: 5 days | 120 min | 46 working sets | cardio 0 min (+ 60 optional)
   sets by muscle: rear shoulders 2, chest 6, shoulders 5, back 9, triceps 0, biceps 0, quads 9, hamstrings 7, glutes 2, inner thigh 0, calves 0, core 6, forearms 0
 
 WEEK 15 (block 4, training week)
-  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 39 min (+ 40 min cardio on its own)
+  TUESDAY - Full Body A (Goblet Squat, Press, Row) - 39 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Leg Swings, 10 each side
     warm-up: Box Squat (Bodyweight), 10 reps
@@ -2076,7 +2114,8 @@ WEEK 15 (block 4, training week)
     4.  Seated Band Leg Curl                  2 x 14-15        stronger band             rest 30s                 RPE 8       [superset A1]
     5.  Lateral Raises                        2 x 19-20        4 kg per hand             rest 40s                 RPE 8       [superset A2]
     6.  Dead Bug                              2 x 55s          bodyweight                rest 45s                 RPE 7
-    cardio (on its own): Easy walk | 40 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEDNESDAY - Rest day · optional cardio - 0 min (+ 30 min optional)
+    optional: Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
   THURSDAY - Full Body B (Hinge, Single-Leg, Pulldown) - 43 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Bodyweight Hip Hinge to Wall, 10 reps
@@ -2089,7 +2128,7 @@ WEEK 15 (block 4, training week)
     4.  Dumbbell Shoulder Press               3 x 11-12        14 kg per hand            rest 75s                 RPE 7-8
     5.  Rear Delt Flyes                       2 x 19-20        4 kg per hand             rest 30s                 RPE 8       [superset A1]
     6.  Side Plank                            2 x 55s          bodyweight                rest 40s                 RPE 7       [superset A2]
-  SATURDAY - Full Body C (Front Squat, Push-Up, Row) - 41 min (+ 40 min cardio on its own)
+  SATURDAY - Full Body C (Front Squat, Push-Up, Row) - 41 min
     warm-up: Lateral Step Touches, 2 min, easy
     warm-up: Leg Swings, 10 each side
     warm-up: Band Pull-Aparts, 15 reps
@@ -2101,8 +2140,9 @@ WEEK 15 (block 4, training week)
     4.  Glute Bridge                          2 x 17-20        hold 2 s at the top       rest 90s                 RPE 8
     5.  Seated Band Leg Curl                  2 x 14-15        stronger band             rest 45s                 RPE 8
     6.  Suitcase Carry                        2 x 40m          16 kg single side         rest 30s                 RPE 7
-    cardio (on its own): Easy walk | 40 min | conversational pace: you can talk in full sentences | effort RPE 4
-  WEEK 15 TOTALS: 3 days | 203 min | 46 working sets | cardio 80 min (+ 0 optional)
+  SUNDAY - Rest day · optional cardio - 0 min (+ 30 min optional)
+    optional: Easy walk | 30 min | conversational pace: you can talk in full sentences | effort RPE 4
+  WEEK 15 TOTALS: 5 days | 123 min | 46 working sets | cardio 0 min (+ 60 optional)
   sets by muscle: rear shoulders 2, chest 6, shoulders 5, back 9, triceps 0, biceps 0, quads 9, hamstrings 7, glutes 2, inner thigh 0, calves 0, core 6, forearms 0
 
 ====================================================================================================

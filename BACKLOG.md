@@ -3,6 +3,8 @@
 Newest first. One line each.
 
 - [ ] **OWNER, 1 JAN 2027: "Hold until the exercise has been ticked off" (over climbing by date). NOT STARTED.** For every plan: today's weight never rises because a date passed, only once that lift has been done. One reader for the card, the build-up, the coach, the watch and Home; the printed forecast stays.
+- [ ] **SESSION BLUEPRINTS, A BEGINNER'S TWO OPTIONAL WALKS (1 JAN 2027), on `claude/blueprints`. Blueprint plans only, off by default.** The owner: **"Yes, add the optional walks"**, narrowing his 14 Nov ruling B for beginners. Two easy walks of 20-30 minutes on rest days, never two days running, one rest day left empty; optional, never due or counted.
+  - Low recovery still gets none. Fat-loss walks came off the lifting days; a walk stays there only inside the time asked for. Over 60 and pregnant: the same two. `blueprints.md` (m). Before the switch goes on, the coach's own line on this (`app-decisions.ts`, "Beginners and low-recovery plans get no extra cardio on rest days") must change with it.
 - [ ] **SESSION BLUEPRINTS, THE ADVANCED CLIMB (1 JAN 2027), on `claude/blueprints`. Blueprint plans only, off by default.** The owner: **"Close half the gap each block"**, over keeping it cautious. An advanced lifter with nothing logged closes a half, three quarters, seven eighths of the gap to his own price at blocks 2, 3, 4; block 1 is untouched.
   - Not for 60 and over, a health tick, a pregnancy, a sore joint's lifts, anything not read, or a lift given at setup. His log ends it for that lift (`climb_from`, `reforecast.ts`). `blueprints.md` (k).
 - [ ] **SESSION BLUEPRINTS, STEP 4: CHANGING A PLAN (1 JAN 2027), on `claude/blueprints`. NOT merged; off by default.**

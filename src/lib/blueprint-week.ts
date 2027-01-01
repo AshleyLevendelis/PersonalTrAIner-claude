@@ -691,8 +691,8 @@ function weekOf(chosen: UserProfile, b: number, options: BlueprintOptions, gone:
     built.push(buildDay(w, week, day, types[i], { ...ctx, late: lateEffort || late, fighter, cardio: insideFor(types[i], i) }, leftOut, gone.get(day)!, more.get(day)!))
   })
 
-  // THE EASY SESSIONS. A day they chose to train is a session; a day off is only ever optional, and a beginner under 60 or anybody low on
-  // recovery gets none there (the owner's ruling of 14 November): theirs is a walk at another time on a training day.
+  // THE EASY SESSIONS. A day they chose to train is a session; a day off is only ever optional, and anybody low on recovery gets none there (the owner's
+  // ruling of 14 November): theirs is a walk at another time on a training day. A beginner gets two optional walks there (the owner, 1 January 2027).
   const minutesSaid = (w.older ? CARDIO.olderWalk : CARDIO.easy[w.goal].minutes)[b - 1], minutes = Number(minutesSaid.split('-').pop())
   const outdoors = w.level === 'beginner' || w.older || !easyOn
   const said = (on: string) => `${minutesSaid} minutes${on}: ${outdoors ? CARDIO.outdoors : `easy on the ${easyOn}, or ${CARDIO.outdoors}`}, ${CARDIO.talk}. Logged like the lifting.`
@@ -705,37 +705,44 @@ function weekOf(chosen: UserProfile, b: number, options: BlueprintOptions, gone:
   const ownTime = ', at another time of the day, so not part of the gym time'
   // One of them is a set session where cardio is loved, and from 60: on the training day furthest from the last leg day.
   // (Not for somebody who loves it and has days off: theirs go there, and the squat day keeps to its hour.)
-  if (want > 0 && !w.lowRecovery && ((w.older && w.goal !== 'hypertrophy') || (w.steady && w.goal === 'functional'))) {
+  const walks = w.level === 'beginner' && !w.lowRecovery
+  if (want > 0 && !w.lowRecovery && !walks && ((w.older && w.goal !== 'hypertrophy') || (w.steady && w.goal === 'functional'))) {
     want--
     cardio.push({ ...aSession(), days: [days[(Math.max(0, lastLegs) + Math.ceil(days.length / 2)) % days.length]], on: 'training day', text: said(ownTime) })
   }
+  const beforeLegs = (d: string) => built.some(x => x.day === upcoming(d, 1) && DAY_TYPES[x.type].legsLead)
+  const apart = (x: string, y: string) => { const g = Math.abs(dayIndex(x) - dayIndex(y)); return Math.min(g, 7 - g) }
   if (fighter) {
     const off = WEEK.filter(d => !available.includes(d) && !sport.has(dayIndex(d)))
     cardio.push({ days: off, on: 'rest day', text: 'Rest, or an easy half hour. The classes and the hard gym day are the week\'s hard work.' })
     if (off.length && !w.lowRecovery && w.level !== 'beginner') cardio.push({ ...aSession(), days: off.slice(-1), on: 'rest day', text: `Optional. ${said('')}` })
-  } else if (want > 0 && w.level === 'beginner' && !w.older && !w.lowRecovery && min >= 45 && built.some(roomFor)) {
+  } else if (walks) {
+    // (After the lifting only where the time asked for has room for it: never more time on a lifting day than they said.)
     let left = minutes * want
-    for (const d of built.filter(roomFor).sort((x, y) => x.minutes.total - y.minutes.total)) {
+    for (const d of min >= 45 && want > 0 ? built.filter(roomFor).sort((x, y) => x.minutes.total - y.minutes.total) : []) {
       if (left <= 0) break
       const walk = Math.min(CARDIO.walkAfter.most, roomOn(d))
       d.cardio = { ...easy(walk, null), text: `An easy walk to finish, ${CARDIO.talk}` }
       d.minutes = { ...d.minutes, cardio: walk, total: d.minutes.total + walk }; delete d.timeNote; left -= walk
     }
-    const rest = built.filter(d => !d.cardio).map(d => d.day)
-    if (left >= 15 && rest.length) cardio.push({ ...aSession(), days: rest.slice(0, 1), on: 'training day', text: said(ownTime) })
-  }
-  else if (want > 0 && (w.lowRecovery || (w.level === 'beginner' && !w.older))) {
-    const free = built.filter(d => !d.cardio).sort((x, y) => x.minutes.total - y.minutes.total).slice(0, w.lowRecovery ? 1 : want).map(d => d.day).sort((x, y) => dayIndex(x) - dayIndex(y))
+  } else if (want > 0 && w.lowRecovery) {
+    const free = built.filter(d => !d.cardio).sort((x, y) => x.minutes.total - y.minutes.total).slice(0, 1).map(d => d.day).sort((x, y) => dayIndex(x) - dayIndex(y))
     if (free.length) cardio.push({ ...aSession(), days: free, on: 'training day', text: said(ownTime) })
   } else if (want > 0) {
     // Spread round the week, never a hard sport night, the day before a leg day last.
     const off = WEEK.filter(d => !available.includes(d) && !sport.has(dayIndex(d)))
-    const beforeLegs = (d: string) => built.some(x => x.day === upcoming(d, 1) && DAY_TYPES[x.type].legsLead)
-    const apart = (x: string, y: string) => { const g = Math.abs(dayIndex(x) - dayIndex(y)); return Math.min(g, 7 - g) }
     const named: string[] = []
     const nextOff = () => off.filter(d => !named.includes(d)).sort((x, y) => Math.min(2, ...[...own, ...named].map(n => apart(y, n))) - Math.min(2, ...[...own, ...named].map(n => apart(x, n))) || Number(beforeLegs(x)) - Number(beforeLegs(y)) || dayIndex(x) - dayIndex(y))[0]
     while (named.length < want && nextOff()) named.push(nextOff())
     if (named.length) cardio.push({ ...aSession(), days: named.sort((x, y) => dayIndex(x) - dayIndex(y)), on: 'rest day', text: `Optional. ${said('')}` })
+  }
+  if (walks) {
+    // TWO OPTIONAL WALKS ON REST DAYS: never on two days running, one rest day left empty, a class night never, the day before a leg day last.
+    const free = WEEK.filter(d => !available.includes(d) && !sport.has(dayIndex(d))), score = (ds: string[]) => ds.filter(beforeLegs).length
+    const pairs = free.length > 2 ? free.flatMap((x, i) => free.slice(i + 1).filter(y => apart(x, y) > 1).map(y => [x, y])) : []
+    const named = (pairs.length ? pairs : free.length > 1 ? free.map(x => [x]) : []).sort((x, y) => score(x) - score(y))[0]
+    const long = CARDIO.beginnerWalk[b - 1]
+    if (named) cardio.push({ ...easy(Number(long.split('-').pop()), null), days: named, on: 'rest day', text: `Optional. ${long} minutes: ${CARDIO.outdoors}, ${CARDIO.talk}. Skip it and nothing is missed.` })
   }
   if (piece && lastLegs >= 0 && !built.some(d => d.day === days[lastLegs] && d.cardio)) cardio.push({ ...piece, days: [days[lastLegs]], on: 'training day', text: `${piece.minutes} minutes, at another time of the day. ${piece.text}.` })
 

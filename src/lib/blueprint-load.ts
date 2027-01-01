@@ -23,7 +23,7 @@ export interface SheetLoad { kg: number; reps: string; small: boolean; /** The w
 export const climbsToOwnPrice = (e: ExerciseEntry, profile: UserProfile, holds: boolean): boolean =>
   knownLevelOf(profile) === 'advanced' && Number(profile.age) < 60 && !holds && !startsHeldBack(e, profile)
 /** How much of the gap is closed in a block (0 = the first): a half, three quarters, seven eighths. */
-export const gapClosed = (block: number): number => 1 - ADVANCED_GAP ** block
+const gapClosed = (block: number): number => 1 - ADVANCED_GAP ** block
 
 const top = (x: string) => Number(x.split('-').pop())
 

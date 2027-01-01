@@ -191,9 +191,9 @@ Optional. 20-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 
 **Minutes:** warm-up 5 + build-up sets 0.8 + work 11.1 + rests 17.5 + setup 3.7 = **38 min**.
 
-### Tuesday and Saturday: cardio
+### Wednesday and Sunday: cardio
 
-25-30 minutes, at another time of the day, so not part of the gym time: a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Logged like the lifting.
+Optional. 20 minutes: a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Skip it and nothing is missed.
 
 ### Every day: steps
 
@@ -514,6 +514,10 @@ Optional. 25-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 
 **Minutes:** warm-up 6 + build-up sets 0.8 + work 12.3 + rests 19.7 + setup 3.8 + cardio 14 = **57 min**.
 
+### Tuesday and Saturday: cardio
+
+Optional. 20 minutes: a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Skip it and nothing is missed.
+
 ### Every day: steps
 
 8,000 steps a day.
@@ -567,9 +571,9 @@ Optional. 25-30 minutes: easy on the Elliptical, or a brisk walk outdoors, at a 
 
 **Minutes:** warm-up 5 + build-up sets 0.8 + work 11.5 + rests 17.5 + setup 3.3 = **38 min**.
 
-### Tuesday and Saturday: cardio
+### Wednesday and Sunday: cardio
 
-25-30 minutes, at another time of the day, so not part of the gym time: a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Logged like the lifting.
+Optional. 20 minutes: a brisk walk outdoors, at a pace you can talk at (effort 4 out of 10). Skip it and nothing is missed.
 
 ### Every day: steps
 
