@@ -193,7 +193,7 @@ console.log('\n9. The screen keeps the answer and passes the decision (source; v
   const probe = grid.slice(grid.indexOf('data-testid="probe-feel"'), grid.indexOf('data-testid="probe-feel"') + 4000)
   check('a probe answer logs the set above it with PROBE_RPE[the answer]', /logSet\(\{[\s\S]*setNumber: prev\.set_number[\s\S]*rpe: PROBE_RPE\[a\.feel\]/.test(probe))
   const panel = strip(readFileSync(join(ROOT, 'src/components/exercise/TodayPanel.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/lib/todays-card-weights.ts'), 'utf8'))
-  check('the card is told when the plan was set from the testing week', /testingWeekDecided: !!thenWeek\?\.isCalibrationWeek && thenSlot\?\.calibration_anchored_kg != null/.test(panel))
+  check('the card is told when the plan was set from the testing week', /thenSlot\?\.calibration_anchored_kg == null \? null : thenWeek\?\.isCalibrationWeek \? 'testing'/.test(panel) && /testingWeekDecided: decided === 'testing'/.test(panel))
 }
 
 console.log('\n10. The lead\'s review of 11 Dec 2026: an untyped tick, a Hard answer, and one session\'s ceiling (S5, S6)')

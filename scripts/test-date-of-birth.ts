@@ -38,7 +38,7 @@ async function main() {
 
   console.log('\n2. Setup keeps it')
   const def = slots.getSlotDef('dateOfBirth')
-  check('setup has a place for the date of birth, never asked on its own', !!def && def.destination === 'column' && slots.ONBOARDING_SLOTS.some(s => s.key === 'dateOfBirth'))
+  check('setup has a place for the date of birth, never asked on its own', !!def && !def.destination && slots.ONBOARDING_SLOTS.some(s => s.key === 'dateOfBirth'))
   const young = `${new Date().getFullYear() - 10}-01-01`
   check('it holds the age\'s own limits: 13 to 100, no future date, blank allowed',
     !!def && def.validate('1990-06-15') && !def.validate(young) && !def.validate('2999-01-01') && !def.validate('1900-01-01') && !def.validate('soon') && def.validate(''))

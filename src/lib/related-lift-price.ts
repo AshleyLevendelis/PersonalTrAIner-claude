@@ -163,6 +163,8 @@ export interface RelatedCardWeight { kg: number; note: string; fromName: string;
 const RELATED_HELD = { held: true } as const
 export interface RelatedCardArgs {
   profileId: string; ex: Exercise; today: string; profile: UserProfile | null | undefined; layoff: LayoffStatus; currentWeek: MesocycleWeek | undefined
+  /** Was this date in a deload week: its weight is light on purpose and says nothing about another lift (1 Jan 2027). */
+  deloadOn?: (date: string) => boolean
   /** The reps the plan prescribed a lift on a date ("8-12"), or null when not known: a tick is read off it. */
   prescribedRepsOn?: (exerciseName: string, date: string) => string | null
 }
@@ -180,7 +182,7 @@ export interface RelatedCardArgs {
  */
 export async function relatedCardWeight(
   reads: { lastSessionSets: (profileId: string, exerciseId: string, beforeDate: string, opts?: { throwOnFail?: boolean }) => Promise<ExerciseSetLog[]> },
-  { profileId, ex, today, profile, layoff, currentWeek, prescribedRepsOn }: RelatedCardArgs,
+  { profileId, ex, today, profile, layoff, currentWeek, prescribedRepsOn, deloadOn }: RelatedCardArgs,
 ): Promise<RelatedCardWeight | typeof RELATED_HELD | null> {
   const printed = ex.suggested_load_kg
   const entry = getExerciseEntry(ex.name)
@@ -195,7 +197,14 @@ export async function relatedCardWeight(
   const related: ExerciseEntry[] = relatedLiftsFor(entry)
   if (related.length === 0) return null
   const sessions = await Promise.all(related.map(async r => {
-    const sets = await reads.lastSessionSets(profileId, r.id, today)
+    // PAST A DELOAD TO THE SESSION BEFORE IT (sim-lived.md fault 4): 20 kg a hand for 17, then a deload at 14, priced the incline bar at the
+    // empty 20 kg for a man good for 55.
+    let sets = await reads.lastSessionSets(profileId, r.id, today)
+    for (let i = 0; i < 3 && sets[0]?.date && deloadOn?.(sets[0].date); i++) {
+      const before = await reads.lastSessionSets(profileId, r.id, sets[0].date)
+      if (before.length === 0) break
+      sets = before
+    }
     const date = sets[0]?.date ?? null
     const daysAgo = date ? Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000) : -1
     // THE RANGE THAT DAY PRESCRIBED, so a tick is read as one (item 1). Not known is null: every unanswered set a tick.

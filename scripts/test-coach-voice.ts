@@ -248,7 +248,7 @@ check('...failures all speak in the first person',
   kinds.every(k => RECEIPTS[k].failed.startsWith("I couldn't")),
   kinds.filter(k => !RECEIPTS[k].failed.startsWith("I couldn't")).map(k => RECEIPTS[k].failed))
 const goals = Object.keys(GOAL_TERMS) as (keyof typeof GOAL_TERMS)[]
-check('every goal has its own words', goals.length === 4 && goals.every(g => !!GOAL_TERMS[g].noun && !!GOAL_TERMS[g].whyProtein), goals)
+check('every goal has its own words', goals.length === 4 && goals.every(g => !!GOAL_TERMS[g].noun && !!GOAL_TERMS[g].whyVolume('chest')), goals)
 check('...and no two goals share a noun', new Set(goals.map(g => GOAL_TERMS[g].noun)).size === goals.length)
 check('the three scopes say three different things',
   new Set([SCOPE.today('Monday'), SCOPE.thisWeek('Monday'), SCOPE.restOfBlock]).size === 3)

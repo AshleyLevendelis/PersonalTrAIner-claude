@@ -245,7 +245,7 @@ for (const k of CEILING_KEYS) {
   check(`${k} exists as a slot`, !!def)
   check(`${k} never blocks a plan`, NEVER_BLOCKING_SLOTS.includes(k as never), NEVER_BLOCKING_SLOTS)
   check(`${k} is a numeric column bounded like the Exercise-tab prompt`,
-    def?.control === 'numeric' && def?.destination === 'column' && def?.min === 1 && def?.max === 100,
+    def?.control === 'numeric' && !!def && !def.destination && def?.min === 1 && def?.max === 100,
     { control: def?.control, destination: def?.destination, min: def?.min, max: def?.max })
   check(`${k} does not apply at full_gym`,
     def?.requiredIf?.({ ...initialSlotValues(), equipment: 'full_gym' }) === false)

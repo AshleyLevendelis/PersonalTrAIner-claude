@@ -254,13 +254,19 @@ export async function planReforecast(params: {
       const base = new Map<string, number>()
       for (const w of ahead) for (const d of w.days) for (const was of d.exercises) {
         if (was.name !== name || was.weight_set_by_user || was.suggested_load_kg == null) continue
+        const opened = mesocycle.find(x => x.block_number === w.block_number && x.week_in_block === 1)?.days.flatMap(x => x.exercises).find(x => x.name === name && x.calibration_ramp === 'block')?.calibration_anchored_kg ?? 0
         const last = base.get(d.day), kg = was.climb_from?.kg ?? (w.is_deload && last ? last * DELOAD_LOAD_FRACTION : null)
-        if (was.climb_from) base.set(d.day, was.climb_from.kg)
+        if (was.climb_from) base.set(d.day, Math.max(was.climb_from.kg, Math.min(opened, was.suggested_load_kg)))
         if (kg == null) { base.delete(d.day); continue }
         const moved = rewriteOn(w.week_number, name, (_n, day) => day === d.day, e => {
           const { climb_from: from, ...row } = e
-          const back: Exercise = { ...row, ...(from ? { reps: from.reps, climb_stopped: true as const } : {}) }
-          if (kg < e.suggested_load_kg! && e.load_source !== 'log_forecast') rebuildLoadForExercise(back, entry, kg)
+          // ...UNLESS THE WEEK ALREADY STANDS WHERE HIS SETS PUT IT (1 Jan 2027, docs/plans/sim-lived.md fault 2): the block's build-up
+          // had just written 157.5 kg from his 157.5 x 8, and this took it back to the 135 the plan would have asked of a stranger.
+          // (A week the build-up found already at his number carries only the stamp on the build-up's own row: `opened`.)
+          const to = w.is_deload ? kg : Math.max(kg, Math.min(opened, e.suggested_load_kg!))
+          const his = !!e.load_from_log || e.load_source === 'ramp_estimate' || to >= e.suggested_load_kg!
+          const back: Exercise = { ...row, ...(from ? { ...(his ? {} : { reps: from.reps }), climb_stopped: true as const } : {}) }
+          if (kg < e.suggested_load_kg! && e.load_source !== 'log_forecast' && !his) rebuildLoadForExercise(back, entry, to)
           return back
         })
         if (moved) from_(name, all[0].sessionId)
@@ -306,10 +312,9 @@ export async function planReforecast(params: {
     const sessionReps = heldTo ? `${heldTo[0]}-${heldTo[1]}` : ownRow?.reps ?? nextRow.e.reps
     const loggedSets = await readSets(addDays(latest.date, 1))
     const from: ForecastSource = { session: latest.sessionId, date: latest.date, read: readOf(latest) }
-    // ANOTHER ROAD OWNS THIS BLOCK'S WEEKS (the block's build-up re-anchored it): its own session is never read here, a
-    // later one only for a hold and for the next block.
-    const owned = !!params.skip?.(name)
-    if (owned && weekOfDate(mesocycle, planCreatedAt, latest.date)?.week_in_block === 1) continue
+    // ANOTHER ROAD OWNS THIS BLOCK'S OPENING (the block's build-up re-anchored it): its own session is never read here. Every session
+    // after it is read like any lift's (1 Jan 2027, sim-lived.md fault 2: the card said 167.5 and no week ahead ever followed it).
+    if (params.skip?.(name) && weekOfDate(mesocycle, planCreatedAt, latest.date)?.week_in_block === 1) continue
 
     // A red flag's session changes nothing in the plan, either way.
     if (params.redFlagDates?.includes(latest.date)) continue
@@ -354,7 +359,7 @@ export async function planReforecast(params: {
         })
         if (lowered) from_(name, latest.sessionId)
       }
-      if (!owned) for (const w of inBlock) holdAt(w, w.is_deload ? heldKg * DELOAD_LOAD_FRACTION : heldKg)
+      for (const w of inBlock) holdAt(w, w.is_deload ? heldKg * DELOAD_LOAD_FRACTION : heldKg)
       let kg: number | null = null
       for (const w of laterWeeks) {
         const slot = slotIn(w.week_number, name)
@@ -390,15 +395,18 @@ export async function planReforecast(params: {
         // Never past the reader's cap over the heaviest lifted, nor one session's move; both round DOWN to the plate.
         const target: number = capToPlateKg(asked, Math.max(Math.min(capKg, oneSession(previousTarget ?? moveFrom)), previousTarget ?? 0), mode).kg
         lastLoadingWeek = w.week_number
-        const now = slot.e.suggested_load_kg!
         // (A week a hold brought down climbs back by the same number: what the log supports, inside one session's move. It had
         // stopped at the plan's own number and gone past it on the next open, with a second line for one session.)
         // A week he set himself is his (weight_set_by_user); ONLY EVER RAISES here (a hold is above).
         // A block-review hold stands until a session of this block moves it; a later block's row another road set is its own.
-        const theirs = blockNumber === block ? !fromThisBlock && !!slot.e.block_hold_note : loadSetByAnotherRoad(slot.e)
-        if (!slot.e.weight_set_by_user && target > now + 1e-9 && !theirs) {
-          if (rewrite(w.week_number, name, e => (e === slot.e ? forecastRow(w, slot, target) : null))) from_(name, latest.sessionId)
-        }
+        const theirs = (e: Exercise) => !!e.weight_set_by_user || (blockNumber === block ? !fromThisBlock && !!e.block_hold_note : loadSetByAnotherRoad(e))
+        // HIS OTHER DAY OF THE SAME REPS GOES WITH IT (1 Jan 2027, sim-lived.md fault 2): only the heaviest row had moved, so a squat done twice
+        // a week at 42.5 kg was printed 42.5 on Tuesday and 30 on Saturday. Never past a heaviest row that is his own or another road's.
+        const to = theirs(slot.e) ? Math.min(target, slot.e.suggested_load_kg!) : target
+        for (const d of next.find(x => x.week_number === w.week_number)!.days) d.exercises.forEach((e, i) => {
+          if (e.name !== name || e.reps !== slot.e.reps || e.suggested_load_kg == null || theirs(e) || !on(w.week_number, d.day) || to <= e.suggested_load_kg + 1e-9) return
+          if (rewrite(w.week_number, name, x => (x === e ? forecastRow(w, { day: d.day, i }, to) : null))) from_(name, latest.sessionId)
+        })
         // The next week climbs from THIS week as printed (a real plate; never under a week left higher than the forecast).
         previousTarget = slotIn(w.week_number, name)?.e.suggested_load_kg ?? target
       }
@@ -420,9 +428,11 @@ export async function planReforecast(params: {
     }
 
     // The weeks a hold brought down take the step the card gives, so the week view and that day's card agree. And on a small load still short of its number the weight waits here too.
+    // AND NO WEEK BEHIND WHAT HE JUST DID (1 Jan 2027, sim-lived.md fault 2): said in the next week's longer range, 16 kg x 12 came out at 14 while
+    // the card said "Same 16kg". (Not past it on a tick: the card gives that step when the day comes, the tick still supports its own weight.)
     const heldDown = (e: Exercise) => e.load_source === 'log_forecast' && e.forecast_base != null && e.suggested_load_kg! < e.forecast_base.kg - 1e-9
-    const waits = said.repsTarget != null && !said.earned && !said.didProgress
-    if (!owned) raiseWeeks(inBlock, block, said.lastWeightKg, (slot, fromLog) => (waits ? Math.min(fromLog, said.weightKg) : said.didProgress && heldDown(slot) ? Math.max(fromLog, said.weightKg) : fromLog), tested.capKg)
+    const waits = said.repsTarget != null && !said.earned && !said.didProgress, stands = Math.min(said.weightKg, said.lastWeightKg)
+    raiseWeeks(inBlock, block, said.lastWeightKg, (slot, fromLog) => (waits ? said.weightKg : Math.max(fromLog, said.didProgress && heldDown(slot) ? said.weightKg : stands)), tested.capKg)
 
     // THE NEXT BLOCK THAT HOLDS THE LIFT, BY GENERATION'S OWN RULE (22 Dec 2026): it ignored everything he lifted until its
     // first week was trained, so week 9 read 62.5 kg for 4-6 after 67.5 kg for 8. The block's AVERAGE loading week as a max

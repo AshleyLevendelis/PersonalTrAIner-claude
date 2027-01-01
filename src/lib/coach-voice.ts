@@ -1237,36 +1237,24 @@ export interface GoalTerms {
   noun: string
   /** Why the volume for a muscle group matters, in this goal's own terms. */
   whyVolume: (group: string) => string
-  /** Why protein matters here specifically. */
-  whyProtein: string
-  /** The direction that works against this goal, named plainly. */
-  wrongWay: string
 }
 
 export const GOAL_TERMS: Record<FitnessGoal, GoalTerms> = {
   hypertrophy: {
     noun: 'building muscle',
     whyVolume: g => `${g} ${groupVerb(g, 'grows', 'grow')} from the work you do for ${groupVerb(g, 'it', 'them')}`,
-    whyProtein: 'muscle is built from it — under-eating protein wastes the training',
-    wrongWay: 'less work for a muscle than the week before',
   },
   fat_loss: {
     noun: 'losing fat while keeping muscle',
     whyVolume: g => `that work is what keeps ${g} on you while you're eating less`,
-    whyProtein: "it's what stops the weight you lose coming off your muscle",
-    wrongWay: 'cutting training volume at the same time as calories',
   },
   functional: {
     noun: 'getting stronger and moving well',
     whyVolume: g => `${g} ${groupVerb(g, 'carries', 'carry')} a lot of what you're training for`,
-    whyProtein: 'strength work needs something to rebuild with',
-    wrongWay: 'dropping the movements that carry the most',
   },
   conditioning: {
     noun: 'your conditioning',
     whyVolume: g => `it's work your week is built around, and ${g} ${groupVerb(g, 'does', 'do')} a lot of it`,
-    whyProtein: 'it keeps the muscle you have while you work on the engine',
-    wrongWay: 'losing the sessions that build the engine',
   },
 }
 

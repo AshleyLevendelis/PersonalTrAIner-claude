@@ -21,7 +21,7 @@ import { fileURLToPath } from 'url'
 import { DEFAULT_APPEARANCE, getAppearance, isLightTheme, resolveGlow, SYSTEM_LIGHT_THEME, SYSTEM_DARK_THEME, type ThemeName } from '../src/lib/appearance-store'
 import {
   THEME_PREVIEWS, ACCENT_PREVIEWS, THEME_ORDER, ACCENT_ORDER, DARK_THEME_ORDER, LIGHT_THEME_ORDER,
-  THEME_INKS, CONTRAST_FLOORS, resolveAccentColor, resolveInkOnAccent,
+  THEME_INKS, THEME_SHADES, CONTRAST_FLOORS, resolveAccentColor, resolveInkOnAccent,
   contrastRatio, luminance, CONTRAST_FLOOR,
 } from '../src/lib/appearance-palette'
 import { LIGHT_ACCENT_STEPS, PALETTE_THEME_IDS, RINGS } from '../src/lib/palette-themes'
@@ -240,11 +240,11 @@ console.log('\n9. The seven contrast floors, measured for every theme\n')
 {
   const COLS = [
     ['foreground', CONTRAST_FLOORS.foreground, (t: ThemeName) => [THEME_PREVIEWS[t].text, THEME_PREVIEWS[t].canvas]],
-    ['tertiary', CONTRAST_FLOORS.textTertiary, (t: ThemeName) => [THEME_INKS[t].textTertiary, THEME_PREVIEWS[t].canvas]],
+    ['tertiary', CONTRAST_FLOORS.textTertiary, (t: ThemeName) => [THEME_SHADES[t].textTertiary, THEME_PREVIEWS[t].canvas]],
     ['muted', CONTRAST_FLOORS.mutedForeground, (t: ThemeName) => [THEME_PREVIEWS[t].muted, THEME_PREVIEWS[t].canvas]],
     ['prim-text', CONTRAST_FLOORS.primaryText, (t: ThemeName) => [THEME_INKS[t].primaryText ?? THEME_PREVIEWS[t].accent, THEME_PREVIEWS[t].canvas]],
-    ['num-hero', CONTRAST_FLOORS.numHero, (t: ThemeName) => [THEME_INKS[t].numHero, THEME_PREVIEWS[t].canvas]],
-    ['ai-text', CONTRAST_FLOORS.roleAiText, (t: ThemeName) => [THEME_INKS[t].roleAiText, THEME_PREVIEWS[t].canvas]],
+    ['num-hero', CONTRAST_FLOORS.numHero, (t: ThemeName) => [THEME_SHADES[t].numHero, THEME_PREVIEWS[t].canvas]],
+    ['ai-text', CONTRAST_FLOORS.roleAiText, (t: ThemeName) => [THEME_SHADES[t].roleAiText, THEME_PREVIEWS[t].canvas]],
     ['on-fill', CONTRAST_FLOORS.primaryForeground, (t: ThemeName) => [THEME_INKS[t].primaryForeground, THEME_PREVIEWS[t].accent]],
   ] as const
 
@@ -323,7 +323,7 @@ console.log('\n11. The ink table agrees with index.css\n')
 // value that drifts from index.css would make every ratio a statement about a
 // colour the app does not paint.
 for (const t of THEME_ORDER) {
-  const ink = THEME_INKS[t]
+  const ink = { ...THEME_INKS[t], ...THEME_SHADES[t] }
   for (const [tok, want] of [
     ['--text-tertiary', ink.textTertiary], ['--num-hero', ink.numHero],
     ['--role-ai-text', ink.roleAiText], ['--primary-foreground', ink.primaryForeground],

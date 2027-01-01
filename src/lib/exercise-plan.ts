@@ -165,8 +165,8 @@ interface TrackSlot {
   groups?: string[]
   /** Preferred DB tier — falls back to any tier if nothing at the preferred one is eligible. */
   tier: 'tier1_compound' | 'tier2_compound' | 'tier3_isolation' | 'cardio'
-  /** Never silently dropped — falls through to NEAREST_PATTERN_FALLBACK and logs via trace if even that fails. */
-  required: boolean
+  /** Never silently dropped — falls through to NEAREST_PATTERN_FALLBACK and logs via trace if even that fails. Left out where it may be. */
+  required?: boolean
   /**
    * An ADDITION to a day that has room for it, never something a short day is
    * cut to make space for: filled only while the day is under its exercise
@@ -202,9 +202,9 @@ export const TRACKS: Record<TrackFocus, TrackDefinition> = {
     slots: [
       { patterns: ['horizontal_push'], tier: 'tier1_compound', required: true },
       { patterns: ['vertical_push'], tier: 'tier2_compound', required: true },
-      { patterns: ['isolation_tricep'], tier: 'tier3_isolation', required: false },
-      { patterns: ['isolation_shoulder'], tier: 'tier3_isolation', required: false },
-      { patterns: ['core'], tier: 'tier3_isolation', required: false },
+      { patterns: ['isolation_tricep'], tier: 'tier3_isolation' },
+      { patterns: ['isolation_shoulder'], tier: 'tier3_isolation' },
+      { patterns: ['core'], tier: 'tier3_isolation' },
     ],
   },
   'Pull & Hinge': {
@@ -219,13 +219,13 @@ export const TRACKS: Record<TrackFocus, TrackDefinition> = {
       { patterns: ['hip_hinge'], tier: 'tier1_compound', required: true },
       { patterns: ['vertical_pull'], tier: 'tier2_compound', required: true },
       { patterns: ['horizontal_pull'], tier: 'tier2_compound', required: true },
-      { patterns: ['isolation_bicep'], tier: 'tier3_isolation', required: false },
-      { patterns: ['isolation_hamstring'], tier: 'tier3_isolation', required: false },
+      { patterns: ['isolation_bicep'], tier: 'tier3_isolation' },
+      { patterns: ['isolation_hamstring'], tier: 'tier3_isolation' },
       // Where shrugs live now. Splitting isolation_trap out of
       // isolation_shoulder took away the (push-day) slot they used to fill;
       // a fix that left them unreachable would be worse than the bug.
-      { patterns: ['isolation_trap'], tier: 'tier3_isolation', required: false },
-      { patterns: ['core'], tier: 'tier3_isolation', required: false },
+      { patterns: ['isolation_trap'], tier: 'tier3_isolation' },
+      { patterns: ['core'], tier: 'tier3_isolation' },
     ],
   },
   'Squat & Carry': {
@@ -239,10 +239,10 @@ export const TRACKS: Record<TrackFocus, TrackDefinition> = {
     slots: [
       { patterns: ['knee_dominant'], tier: 'tier1_compound', required: true },
       { patterns: ['carry'], tier: 'tier2_compound', required: true },
-      { patterns: ['single_leg'], tier: 'tier2_compound', required: false },
-      { patterns: ['isolation_quad'], tier: 'tier3_isolation', required: false },
-      { patterns: ['isolation_calf'], tier: 'tier3_isolation', required: false },
-      { patterns: ['core'], tier: 'tier3_isolation', required: false },
+      { patterns: ['single_leg'], tier: 'tier2_compound' },
+      { patterns: ['isolation_quad'], tier: 'tier3_isolation' },
+      { patterns: ['isolation_calf'], tier: 'tier3_isolation' },
+      { patterns: ['core'], tier: 'tier3_isolation' },
     ],
   },
   // THE SQUAT DAY WITHOUT A CARRY (the QA walker, 11 Dec 2026; CSCS, mine): on a hypertrophy week the carry slot gives
@@ -264,10 +264,10 @@ export const TRACKS: Record<TrackFocus, TrackDefinition> = {
     slots: [
       { patterns: ['knee_dominant'], tier: 'tier1_compound', required: true },
       { patterns: ['horizontal_pull', 'horizontal_push'], tier: 'tier2_compound', required: true },
-      { patterns: ['single_leg'], tier: 'tier2_compound', required: false },
-      { patterns: ['isolation_quad'], tier: 'tier3_isolation', required: false },
-      { patterns: ['isolation_calf'], tier: 'tier3_isolation', required: false },
-      { patterns: ['core'], tier: 'tier3_isolation', required: false },
+      { patterns: ['single_leg'], tier: 'tier2_compound' },
+      { patterns: ['isolation_quad'], tier: 'tier3_isolation' },
+      { patterns: ['isolation_calf'], tier: 'tier3_isolation' },
+      { patterns: ['core'], tier: 'tier3_isolation' },
     ],
   },
   // THE HINGE-LED LOWER DAY (the lead's QA walker, 11 Dec 2026; CSCS, the lead's 18 Nov rule "a week's lower-body main
@@ -285,10 +285,10 @@ export const TRACKS: Record<TrackFocus, TrackDefinition> = {
     slots: [
       { patterns: ['hip_hinge'], tier: 'tier1_compound', required: true },
       { patterns: ['single_leg'], tier: 'tier2_compound', required: true },
-      { patterns: ['knee_dominant'], tier: 'tier2_compound', required: false },
-      { patterns: ['isolation_hamstring'], tier: 'tier3_isolation', required: false },
-      { patterns: ['isolation_calf'], tier: 'tier3_isolation', required: false },
-      { patterns: ['core'], tier: 'tier3_isolation', required: false },
+      { patterns: ['knee_dominant'], tier: 'tier2_compound' },
+      { patterns: ['isolation_hamstring'], tier: 'tier3_isolation' },
+      { patterns: ['isolation_calf'], tier: 'tier3_isolation' },
+      { patterns: ['core'], tier: 'tier3_isolation' },
     ],
   },
   'Upper Pull & Core': {
@@ -306,9 +306,9 @@ export const TRACKS: Record<TrackFocus, TrackDefinition> = {
     slots: [
       { patterns: ['vertical_pull'], tier: 'tier1_compound', required: true },
       { patterns: ['horizontal_pull'], tier: 'tier2_compound', required: true },
-      { patterns: ['isolation_bicep'], tier: 'tier3_isolation', required: false },
-      { patterns: ['isolation_shoulder'], tier: 'tier3_isolation', required: false },
-      { patterns: ['isolation_trap'], tier: 'tier3_isolation', required: false },
+      { patterns: ['isolation_bicep'], tier: 'tier3_isolation' },
+      { patterns: ['isolation_shoulder'], tier: 'tier3_isolation' },
+      { patterns: ['isolation_trap'], tier: 'tier3_isolation' },
       { patterns: ['core'], tier: 'tier3_isolation', required: true },
     ],
   },
@@ -324,8 +324,8 @@ export const TRACKS: Record<TrackFocus, TrackDefinition> = {
       { patterns: ['knee_dominant', 'hip_hinge'], tier: 'tier1_compound', required: true },
       { patterns: ['horizontal_push'], tier: 'tier2_compound', required: true },
       { patterns: ['vertical_pull', 'horizontal_pull'], tier: 'tier2_compound', required: true },
-      { patterns: ['single_leg'], tier: 'tier2_compound', required: false },
-      { patterns: ['core'], tier: 'tier3_isolation', required: false },
+      { patterns: ['single_leg'], tier: 'tier2_compound' },
+      { patterns: ['core'], tier: 'tier3_isolation' },
     ],
   },
   // THE SAME SESSION, NAMED FOR WHAT IT IS (21 Nov 2026): used when the plan has no power block, so
@@ -342,8 +342,8 @@ export const TRACKS: Record<TrackFocus, TrackDefinition> = {
       { patterns: ['knee_dominant', 'hip_hinge'], tier: 'tier1_compound', required: true },
       { patterns: ['horizontal_push'], tier: 'tier2_compound', required: true },
       { patterns: ['vertical_pull', 'horizontal_pull'], tier: 'tier2_compound', required: true },
-      { patterns: ['single_leg'], tier: 'tier2_compound', required: false },
-      { patterns: ['core'], tier: 'tier3_isolation', required: false },
+      { patterns: ['single_leg'], tier: 'tier2_compound' },
+      { patterns: ['core'], tier: 'tier3_isolation' },
     ],
   },
   'Conditioning & Core': {
@@ -389,9 +389,9 @@ export const TRACKS: Record<TrackFocus, TrackDefinition> = {
     fill_caps: { isolation_tricep: 2 },
     slots: [
       { patterns: ['horizontal_push'], tier: 'tier1_compound', required: true },
-      { patterns: ['horizontal_push'], tier: 'tier2_compound', required: false },
-      { patterns: ['isolation_tricep'], tier: 'tier3_isolation', required: false },
-      { patterns: ['isolation_tricep'], tier: 'tier3_isolation', required: false },
+      { patterns: ['horizontal_push'], tier: 'tier2_compound' },
+      { patterns: ['isolation_tricep'], tier: 'tier3_isolation' },
+      { patterns: ['isolation_tricep'], tier: 'tier3_isolation' },
     ],
   },
   'Back & Biceps': {
@@ -425,8 +425,8 @@ export const TRACKS: Record<TrackFocus, TrackDefinition> = {
     slots: [
       { patterns: ['vertical_pull'], tier: 'tier1_compound', required: true },
       { patterns: ['horizontal_pull'], tier: 'tier2_compound', required: true },
-      { patterns: ['isolation_bicep'], tier: 'tier3_isolation', required: false },
-      { patterns: ['isolation_bicep'], tier: 'tier3_isolation', required: false },
+      { patterns: ['isolation_bicep'], tier: 'tier3_isolation' },
+      { patterns: ['isolation_bicep'], tier: 'tier3_isolation' },
     ],
   },
   'Legs & Calves': {
@@ -440,9 +440,9 @@ export const TRACKS: Record<TrackFocus, TrackDefinition> = {
     slots: [
       { patterns: ['knee_dominant'], tier: 'tier1_compound', required: true },
       { patterns: ['hip_hinge'], tier: 'tier2_compound', required: true },
-      { patterns: ['single_leg'], tier: 'tier2_compound', required: false },
-      { patterns: ['isolation_quad'], tier: 'tier3_isolation', required: false },
-      { patterns: ['isolation_hamstring'], tier: 'tier3_isolation', required: false },
+      { patterns: ['single_leg'], tier: 'tier2_compound' },
+      { patterns: ['isolation_quad'], tier: 'tier3_isolation' },
+      { patterns: ['isolation_hamstring'], tier: 'tier3_isolation' },
       // REQUIRED SINCE 15 Nov 2026 (CSCS, mine; Marcus's "Legs & Calves" day had no calf work). The day is named for
       // its calves, and measured on 1,152 seeded loading days a calf exercise was missing from 60% at 30-45 minutes
       // and from every one at 20-30: an optional slot is the first thing a short session sheds. Calf raises cost
@@ -492,7 +492,7 @@ export const TRACKS: Record<TrackFocus, TrackDefinition> = {
     borrow: [{ groups: ['row'] }, { patterns: ['isolation_trap'] }, { patterns: ['isolation_bicep'] }],
     slots: [
       { patterns: ['vertical_push'], tier: 'tier1_compound', required: true },
-      { patterns: ['isolation_shoulder'], tier: 'tier3_isolation', required: false },
+      { patterns: ['isolation_shoulder'], tier: 'tier3_isolation' },
       { patterns: ['core'], tier: 'tier3_isolation', required: true },
       // Rear delts are a third of the shoulder and the part a pressing-heavy
       // week under-trains. Where the day has room; and ALWAYS where it is the

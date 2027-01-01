@@ -646,13 +646,13 @@ export interface SlotDef {
    */
   unit?: string
   /**
-   * 'column'     → a fitness_profiles column via assembleProfile.
+   * absent       → a fitness_profiles column via assembleProfile.
    * 'user_facts' → NOT a profile column (dislikedFoods → user_facts rows).
    * 'derived'    → feeds a transform, stored only in collapsed form.
    *                No slot uses this today (the time-of-day question did,
    *                until it was removed for changing nothing).
    */
-  destination: 'column' | 'user_facts' | 'derived'
+  destination?: 'user_facts' | 'derived'
   validate: (value: unknown) => boolean
 }
 
@@ -987,16 +987,16 @@ export function kitStatementsFromSetup(values: OnboardingSlotValues): KitStateme
 }
 
 export const ONBOARDING_SLOTS: SlotDef[] = [
-  { key: 'displayName', question: 'First things first, what should I call you?', inputHint: 'Your name…', shortLabel: 'Name', control: 'text', required: false, destination: 'column', validate: v => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= 30 },
-  { key: 'fitnessGoal', question: 'What are we working towards?', why: 'This shapes your whole plan, training and food.', inputHint: 'Tell me your goal…', shortLabel: 'Goal', control: 'single', required: true, options: GOAL_OPTIONS, destination: 'column', validate: isOneOf(GOAL_OPTIONS) },
-  { key: 'trainingExperience', question: 'How much training have you done before?', why: 'So I pitch the exercises and weights just right.', inputHint: 'Where are you at?', shortLabel: 'Experience', control: 'single', required: true, options: EXPERIENCE_OPTIONS, destination: 'column', validate: isOneOf(EXPERIENCE_OPTIONS) },
-  { key: 'activityLevel', question: 'Outside of training, how active are your days?', why: 'This is the biggest thing behind your calorie target.', inputHint: 'How active is your day?', shortLabel: 'Daily activity', control: 'single', required: true, options: ACTIVITY_OPTIONS, destination: 'column', validate: isOneOf(ACTIVITY_OPTIONS) },
-  { key: 'equipment', question: 'Where will you be training?', why: "I'll only give you exercises you can actually do there.", inputHint: 'Gym, home, or a mix?', shortLabel: 'Equipment', control: 'single', required: true, options: EQUIPMENT_OPTIONS, destination: 'column', validate: isOneOf(EQUIPMENT_OPTIONS) },
+  { key: 'displayName', question: 'First things first, what should I call you?', inputHint: 'Your name…', shortLabel: 'Name', control: 'text', required: false, validate: v => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= 30 },
+  { key: 'fitnessGoal', question: 'What are we working towards?', why: 'This shapes your whole plan, training and food.', inputHint: 'Tell me your goal…', shortLabel: 'Goal', control: 'single', required: true, options: GOAL_OPTIONS, validate: isOneOf(GOAL_OPTIONS) },
+  { key: 'trainingExperience', question: 'How much training have you done before?', why: 'So I pitch the exercises and weights just right.', inputHint: 'Where are you at?', shortLabel: 'Experience', control: 'single', required: true, options: EXPERIENCE_OPTIONS, validate: isOneOf(EXPERIENCE_OPTIONS) },
+  { key: 'activityLevel', question: 'Outside of training, how active are your days?', why: 'This is the biggest thing behind your calorie target.', inputHint: 'How active is your day?', shortLabel: 'Daily activity', control: 'single', required: true, options: ACTIVITY_OPTIONS, validate: isOneOf(ACTIVITY_OPTIONS) },
+  { key: 'equipment', question: 'Where will you be training?', why: "I'll only give you exercises you can actually do there.", inputHint: 'Gym, home, or a mix?', shortLabel: 'Equipment', control: 'single', required: true, options: EQUIPMENT_OPTIONS, validate: isOneOf(EQUIPMENT_OPTIONS) },
   // AFTER equipment on purpose: it reads goal, experience and activity, all
   // of which are asked above it, and it is the last thing needed before the
   // plan's shape is decided. Conditional in the same way knowsWorkingLifts
   // is — most people never see it.
-  { key: 'startPreference', question: 'How do you want to kick things off?', inputHint: 'Ease in, or straight in?', shortLabel: 'Starting point', control: 'single', required: true, requiredIf: needsStartPreferenceAnswer, options: START_PREFERENCE_OPTIONS, destination: 'column', validate: isOneOf(START_PREFERENCE_OPTIONS) },
+  { key: 'startPreference', question: 'How do you want to kick things off?', inputHint: 'Ease in, or straight in?', shortLabel: 'Starting point', control: 'single', required: true, requiredIf: needsStartPreferenceAnswer, options: START_PREFERENCE_OPTIONS, validate: isOneOf(START_PREFERENCE_OPTIONS) },
   // MOVED FROM 16th TO 5th (Ashley's ruling). It is the only question whose
   // absence can hurt someone: every other unanswered slot costs accuracy,
   // this one costs safety. At 16th it sat behind the age/height/weight/sex
@@ -1010,44 +1010,44 @@ export const ONBOARDING_SLOTS: SlotDef[] = [
   // HEALTH CONDITIONS RIDE ON THIS CARD (his ruling 14 Nov 2026, "Fold into injuries": no new question). The card offers
   // the joints and then five taps for what a doctor has said to watch; the answer holds both and assembleProfile
   // splits them, joints to `injuries` (the injury filter) and conditions to `health_conditions` (health-conditions.ts).
-  { key: 'injuries', question: "Anything I should work around? Niggles, old injuries, or something a doctor's asked you to watch.", why: "I'll keep out anything likely to aggravate it.", inputHint: 'Anything that bothers you?', shortLabel: 'Injuries and health', control: 'multi', required: false, options: INJURY_CARD_OPTIONS, destination: 'column', validate: isSubsetOf(INJURY_CARD_OPTIONS) },
+  { key: 'injuries', question: "Anything I should work around? Niggles, old injuries, or something a doctor's asked you to watch.", why: "I'll keep out anything likely to aggravate it.", inputHint: 'Anything that bothers you?', shortLabel: 'Injuries and health', control: 'multi', required: false, options: INJURY_CARD_OPTIONS, validate: isSubsetOf(INJURY_CARD_OPTIONS) },
   // THE HEALTH SCREEN (his ruling 25 Dec 2026, "Yes, add the screen to setup"; docs/plans/setup-health-and-training-screen.md):
   // right after injuries, one screen for both and the sport (HealthScreenCard). Required, so no Skip and never a default.
   // Only his own taps fill them (CARD_ONLY_SLOTS): a coach's set_slot shows the card instead.
-  { key: 'healthSymptoms', question: 'Quick check before I plan anything', why: 'So your plan starts at the right level for you.', inputHint: 'Tap your answers above', shortLabel: 'Health check', control: 'multi', required: true, options: SYMPTOM_CARD_OPTIONS, destination: 'column', validate: v => Array.isArray(v) && v.length > 0 && isSubsetOf(SYMPTOM_CARD_OPTIONS)(v) && !(v.length > 1 && v.includes(NONE_OF_THESE)) },
-  { key: 'currentTraining', question: 'How often are you training right now?', inputHint: 'How often you train now', shortLabel: 'Training now', control: 'single', required: true, options: CURRENT_TRAINING_OPTIONS, destination: 'column', validate: v => CURRENT_TRAINING_OPTIONS.some(o => o.value === v) },
+  { key: 'healthSymptoms', question: 'Quick check before I plan anything', why: 'So your plan starts at the right level for you.', inputHint: 'Tap your answers above', shortLabel: 'Health check', control: 'multi', required: true, options: SYMPTOM_CARD_OPTIONS, validate: v => Array.isArray(v) && v.length > 0 && isSubsetOf(SYMPTOM_CARD_OPTIONS)(v) && !(v.length > 1 && v.includes(NONE_OF_THESE)) },
+  { key: 'currentTraining', question: 'How often are you training right now?', inputHint: 'How often you train now', shortLabel: 'Training now', control: 'single', required: true, options: CURRENT_TRAINING_OPTIONS, validate: v => CURRENT_TRAINING_OPTIONS.some(o => o.value === v) },
   // AFTER injuries, which must stay in the opening block (her ruling: the only question whose absence can hurt),
   // and still right behind equipment: the ticks start from that answer (picksHomeKit, defaultKitTicks).
   { key: 'kitTicks', question: "Tick everything you've got.", why: 'Every exercise will use kit you own.', inputHint: 'Tick everything you have', shortLabel: 'Your kit', control: 'multi', required: false, requiredIf: kitTicksAsked, options: KIT_TICK_OPTIONS, destination: 'user_facts', validate: isSubsetOf(KIT_TICK_OPTIONS) },
-  { key: 'knowsWorkingLifts', question: 'Do you know what you lift on the barbell back squat, bench press and deadlift?', inputHint: 'Do you know your numbers?', shortLabel: 'Working lifts', control: 'single', required: false, requiredIf: willBeLiftingBarbells, options: KNOWS_LIFTS_OPTIONS, destination: 'column', validate: v => v === true || v === false || v === 'true' || v === 'false' },
+  { key: 'knowsWorkingLifts', question: 'Do you know what you lift on the barbell back squat, bench press and deadlift?', inputHint: 'Do you know your numbers?', shortLabel: 'Working lifts', control: 'single', required: false, requiredIf: willBeLiftingBarbells, options: KNOWS_LIFTS_OPTIONS, validate: v => v === true || v === false || v === 'true' || v === 'false' },
   // Only meaningful once someone has said they DO know their numbers.
   { key: 'knownSquatKg', question: liftSetQuestion('back squat'),
-    inputHint: 'Your squat, in kg…', shortLabel: 'Squat', control: 'numeric', required: false, requiredIf: knowsTheirLifts, min: 1, max: 500, unit: 'kg', destination: 'column', validate: isNumberIn(1, 500) },
+    inputHint: 'Your squat, in kg…', shortLabel: 'Squat', control: 'numeric', required: false, requiredIf: knowsTheirLifts, min: 1, max: 500, unit: 'kg', validate: isNumberIn(1, 500) },
   { key: 'knownBenchKg', question: liftSetQuestion('bench press'),
-    inputHint: 'Your bench, in kg…', shortLabel: 'Bench', control: 'numeric', required: false, requiredIf: knowsTheirLifts, min: 1, max: 400, unit: 'kg', destination: 'column', validate: isNumberIn(1, 400) },
+    inputHint: 'Your bench, in kg…', shortLabel: 'Bench', control: 'numeric', required: false, requiredIf: knowsTheirLifts, min: 1, max: 400, unit: 'kg', validate: isNumberIn(1, 400) },
   { key: 'knownDeadliftKg', question: liftSetQuestion('deadlift'),
-    inputHint: 'Your deadlift, in kg…', shortLabel: 'Deadlift', control: 'numeric', required: false, requiredIf: knowsTheirLifts, min: 1, max: 500, unit: 'kg', destination: 'column', validate: isNumberIn(1, 500) },
-  { key: 'trainingDays', question: 'Which days can you train? Be realistic: a plan you stick to beats a perfect one.', inputHint: 'Which days?', shortLabel: 'Training days', control: 'multi', required: true, options: DAY_OPTIONS, destination: 'column', validate: v => isSubsetOf(DAY_OPTIONS)(v) && Array.isArray(v) && v.length > 0 },
-  { key: 'sessionDuration', question: 'How long have you got for a session?', why: "I'll fit every session into it.", inputHint: 'How long have you got?', shortLabel: 'Session length', control: 'single', required: true, options: DURATION_OPTIONS, destination: 'column', validate: isOneOf(DURATION_OPTIONS) },
-  { key: 'trainingStyle', question: 'What kind of training gets you going?', inputHint: 'How do you like to train?', shortLabel: 'Style', control: 'single', required: true, options: STYLE_OPTIONS, destination: 'column',
+    inputHint: 'Your deadlift, in kg…', shortLabel: 'Deadlift', control: 'numeric', required: false, requiredIf: knowsTheirLifts, min: 1, max: 500, unit: 'kg', validate: isNumberIn(1, 500) },
+  { key: 'trainingDays', question: 'Which days can you train? Be realistic: a plan you stick to beats a perfect one.', inputHint: 'Which days?', shortLabel: 'Training days', control: 'multi', required: true, options: DAY_OPTIONS, validate: v => isSubsetOf(DAY_OPTIONS)(v) && Array.isArray(v) && v.length > 0 },
+  { key: 'sessionDuration', question: 'How long have you got for a session?', why: "I'll fit every session into it.", inputHint: 'How long have you got?', shortLabel: 'Session length', control: 'single', required: true, options: DURATION_OPTIONS, validate: isOneOf(DURATION_OPTIONS) },
+  { key: 'trainingStyle', question: 'What kind of training gets you going?', inputHint: 'How do you like to train?', shortLabel: 'Style', control: 'single', required: true, options: STYLE_OPTIONS,
     // A NEW answer must be one that is offered. `options` stays the full list
     // so a value already stored still shows its label, but an unoffered one
     // can no longer be written here — not by a tap (the chips do not show it),
     // not by typing its label, and not by the coach mapping "I box" onto it.
     // A draft saved before this that holds it is simply asked again.
     validate: isOneOf(OFFERED_STYLE_OPTIONS) },
-  { key: 'conditioningPreference', question: 'Be honest, how do you feel about cardio?', inputHint: 'Love it or loathe it?', shortLabel: 'Cardio', control: 'single', required: true, options: CONDITIONING_PREF_OPTIONS, destination: 'column', validate: isOneOf(CONDITIONING_PREF_OPTIONS) },
+  { key: 'conditioningPreference', question: 'Be honest, how do you feel about cardio?', inputHint: 'Love it or loathe it?', shortLabel: 'Cardio', control: 'single', required: true, options: CONDITIONING_PREF_OPTIONS, validate: isOneOf(CONDITIONING_PREF_OPTIONS) },
   // BESIDE THE CARDIO QUESTION, and after injuries (which must stay in the opening block). OPTIONAL, AND ONLY ON THE PATHWAY (his 13 Nov 2026 strategy, slice 3; collision (d), "Setup asks, optional").
   // A RUNNING GOAL, OPTIONAL, AND ONLY FOR SOMEONE WHO LOVES CARDIO (his 13 Nov 2026 strategy, slice 6; his ruling that
   // day, "Only if they like cardio"). Only the distance: a race date is the coach's to ask (his ruling, "Coach only").
-  { key: 'runningGoal', question: 'Would you like to work towards a running goal?', inputHint: 'A distance, or skip', shortLabel: 'Running goal', control: 'single', required: false, requiredIf: lovesCardio, options: RUNNING_GOAL_SLOT_OPTIONS, destination: 'column', validate: isOneOf(RUNNING_GOAL_SLOT_OPTIONS) },
+  { key: 'runningGoal', question: 'Would you like to work towards a running goal?', inputHint: 'A distance, or skip', shortLabel: 'Running goal', control: 'single', required: false, requiredIf: lovesCardio, options: RUNNING_GOAL_SLOT_OPTIONS, validate: isOneOf(RUNNING_GOAL_SLOT_OPTIONS) },
   // CARDIO DAYS, OPTIONAL, AND ONLY FOR SOMEONE WHO LOVES CARDIO (his ruling 24 Nov 2026, "A, build it"). One more
   // question for them; setup is the same length for everyone else.
-  { key: 'cardioDays', question: 'How many days a week would you like a cardio session of its own?', why: "They take some of your training days; lifting always keeps two.", inputHint: 'None, 1, 2 or 3', shortLabel: 'Cardio days', control: 'single', required: false, requiredIf: lovesCardio, options: CARDIO_DAYS_SLOT_OPTIONS, destination: 'column', validate: isOneOf(CARDIO_DAYS_SLOT_OPTIONS) },
+  { key: 'cardioDays', question: 'How many days a week would you like a cardio session of its own?', why: "They take some of your training days; lifting always keeps two.", inputHint: 'None, 1, 2 or 3', shortLabel: 'Cardio days', control: 'single', required: false, requiredIf: lovesCardio, options: CARDIO_DAYS_SLOT_OPTIONS, validate: isOneOf(CARDIO_DAYS_SLOT_OPTIONS) },
   // THE TRAINING HE ENJOYS, OPTIONAL, ONCE (his ruling 15 Dec 2026, "One optional setup question (Recommended)"): asked
   // of everyone off the pathway (which asks its own question just below); nothing ticked is a skip.
-  { key: 'enjoyedTraining', question: WORKOUT_TYPE_WORDS.question, why: WORKOUT_TYPE_WORDS.why, inputHint: 'Pick any, or skip', shortLabel: WORKOUT_TYPE_WORDS.profileRow, control: 'multi', required: false, requiredIf: v => !choseThePathway(v), options: ENJOYED_TRAINING_OPTIONS, destination: 'column', validate: isSubsetOf(ENJOYED_TRAINING_OPTIONS) },
-  { key: 'enjoyedActivities', question: 'Apart from walking, do you enjoy swimming or cycling?', why: "I'll swap one walk a week for it.", inputHint: 'Swimming, cycling, or neither', shortLabel: 'Also enjoy', control: 'multi', required: false, requiredIf: choseThePathway, options: ENJOYED_OPTIONS, destination: 'column', validate: isSubsetOf(ENJOYED_OPTIONS) },
+  { key: 'enjoyedTraining', question: WORKOUT_TYPE_WORDS.question, why: WORKOUT_TYPE_WORDS.why, inputHint: 'Pick any, or skip', shortLabel: WORKOUT_TYPE_WORDS.profileRow, control: 'multi', required: false, requiredIf: v => !choseThePathway(v), options: ENJOYED_TRAINING_OPTIONS, validate: isSubsetOf(ENJOYED_TRAINING_OPTIONS) },
+  { key: 'enjoyedActivities', question: 'Apart from walking, do you enjoy swimming or cycling?', why: "I'll swap one walk a week for it.", inputHint: 'Swimming, cycling, or neither', shortLabel: 'Also enjoy', control: 'multi', required: false, requiredIf: choseThePathway, options: ENJOYED_OPTIONS, validate: isSubsetOf(ENJOYED_OPTIONS) },
   // REQUIRED, and the comment that used to sit here argued the opposite.
   //
   // It read: "measured to have zero effect anywhere in the generated plan
@@ -1069,7 +1069,7 @@ export const ONBOARDING_SLOTS: SlotDef[] = [
   // two outcomes. Whether "high recovery" should earn more volume than
   // "moderate" is a training call, not a bug; it is in BACKLOG for Ashley.
   // Run `npm run report:slot-impact` to see this alongside every other slot.
-  { key: 'recoveryCapacity', question: 'How are your sleep and stress at the moment?', why: 'Progress happens in recovery, so this sets how hard I push.', inputHint: 'How’s your sleep and stress?', shortLabel: 'Recovery', control: 'single', required: true, options: RECOVERY_OPTIONS, destination: 'column', validate: isOneOf(RECOVERY_OPTIONS) },
+  { key: 'recoveryCapacity', question: 'How are your sleep and stress at the moment?', why: 'Progress happens in recovery, so this sets how hard I push.', inputHint: 'How’s your sleep and stress?', shortLabel: 'Recovery', control: 'single', required: true, options: RECOVERY_OPTIONS, validate: isOneOf(RECOVERY_OPTIONS) },
   // THE MIRROR OF dislikedFoods, and it was missing. "I won't eat mushrooms"
   // in onboarding lands in user_facts and is kept out of every meal; "never
   // give me burpees", said in the same breath, had nowhere to go at all —
@@ -1085,21 +1085,21 @@ export const ONBOARDING_SLOTS: SlotDef[] = [
   // bought. In the catalogue, though, the model can record it the moment
   // someone volunteers it, which is exactly the case this exists for.
   { key: 'dislikedExercises', question: "Any exercises you can't stand? I'll leave them out.", inputHint: 'Exercises to skip…', shortLabel: 'Exercises to avoid', control: 'text', required: false, destination: 'user_facts', validate: v => typeof v === 'string' },
-  { key: 'age', question: "When's your birthday?", why: "For your calorie targets, and I won't forget the day 🎂", inputHint: 'Your date of birth, or your age…', shortLabel: 'Age', askLabel: 'date of birth', control: 'numeric', required: true, min: 13, max: 100, destination: 'column', validate: isNumberIn(13, 100) },
-  { key: 'heightCm', question: 'How tall are you?', why: 'For your calorie targets.', inputHint: 'cm, or 5\'10…', shortLabel: 'Height', control: 'numeric', required: false, min: 100, max: 250, unit: 'cm', destination: 'column', validate: isNumberIn(100, 250) },
-  { key: 'weightKg', question: 'What do you weigh right now?', why: 'Just a starting point for your targets. No judgement.', inputHint: 'kg, or 13st…', shortLabel: 'Weight', control: 'numeric', required: false, min: 25, max: 350, unit: 'kg', destination: 'column', validate: isNumberIn(25, 350) },
-  { key: 'gender', question: 'For your calorie targets, should I use the male or female formula?', inputHint: 'Whichever fits…', shortLabel: 'Sex', control: 'single', required: false, options: GENDER_OPTIONS, destination: 'column', validate: isOneOf(GENDER_OPTIONS) },
-  { key: 'mealsPerDay', question: 'How many meals a day works for you?', inputHint: 'How many meals?', shortLabel: 'Meals a day', control: 'single', required: true, options: MEALS_PER_DAY_OPTIONS, destination: 'column', validate: isOneOf(MEALS_PER_DAY_OPTIONS) },
-  { key: 'dietaryPreferences', question: 'Any diets or allergies I need to know about?', why: "I'll filter your meals for these.", inputHint: 'Vegan, gluten-free, an allergy…', shortLabel: 'Diet', control: 'multi', required: false, options: DIETARY_OPTIONS, destination: 'column', validate: isSubsetOf(DIETARY_OPTIONS) },
+  { key: 'age', question: "When's your birthday?", why: "For your calorie targets, and I won't forget the day 🎂", inputHint: 'Your date of birth, or your age…', shortLabel: 'Age', askLabel: 'date of birth', control: 'numeric', required: true, min: 13, max: 100, validate: isNumberIn(13, 100) },
+  { key: 'heightCm', question: 'How tall are you?', why: 'For your calorie targets.', inputHint: 'cm, or 5\'10…', shortLabel: 'Height', control: 'numeric', required: false, min: 100, max: 250, unit: 'cm', validate: isNumberIn(100, 250) },
+  { key: 'weightKg', question: 'What do you weigh right now?', why: 'Just a starting point for your targets. No judgement.', inputHint: 'kg, or 13st…', shortLabel: 'Weight', control: 'numeric', required: false, min: 25, max: 350, unit: 'kg', validate: isNumberIn(25, 350) },
+  { key: 'gender', question: 'For your calorie targets, should I use the male or female formula?', inputHint: 'Whichever fits…', shortLabel: 'Sex', control: 'single', required: false, options: GENDER_OPTIONS, validate: isOneOf(GENDER_OPTIONS) },
+  { key: 'mealsPerDay', question: 'How many meals a day works for you?', inputHint: 'How many meals?', shortLabel: 'Meals a day', control: 'single', required: true, options: MEALS_PER_DAY_OPTIONS, validate: isOneOf(MEALS_PER_DAY_OPTIONS) },
+  { key: 'dietaryPreferences', question: 'Any diets or allergies I need to know about?', why: "I'll filter your meals for these.", inputHint: 'Vegan, gluten-free, an allergy…', shortLabel: 'Diet', control: 'multi', required: false, options: DIETARY_OPTIONS, validate: isSubsetOf(DIETARY_OPTIONS) },
   { key: 'dislikedFoods', question: "Any other foods you just don't like? I'll leave them out.", inputHint: 'Foods to leave out…', shortLabel: 'Foods to avoid', control: 'text', required: false, destination: 'user_facts', validate: v => typeof v === 'string' },
   // WHAT HE ALREADY EATS (his ruling, 11 Nov 2026: "My usual meals first"; "setup asks what he usually eats"). Asked,
   // optional, straight after the foods to leave out, so the two sit together. What he says is kept as LIKES, the
   // same rows Profile's "Foods and meals I like" writes, so it shows there and can be changed there; a like naming
   // several foods ("chicken and rice") is one meal and matches a dish holding all of them. It never blocks setup.
   { key: 'usualFoods', question: "What do you usually eat? Tell me a few favourites and I'll work them into your meals.", inputHint: 'Porridge, chicken and rice…', shortLabel: 'Usual meals', control: 'text', required: false, destination: 'user_facts', validate: v => typeof v === 'string' },
-  { key: 'cookingTime', question: 'How much time do you want to spend in the kitchen?', inputHint: 'How long do you want to cook?', shortLabel: 'Cooking time', control: 'single', required: false, options: COOKING_TIME_OPTIONS, destination: 'column', validate: isOneOf(COOKING_TIME_OPTIONS) },
+  { key: 'cookingTime', question: 'How much time do you want to spend in the kitchen?', inputHint: 'How long do you want to cook?', shortLabel: 'Cooking time', control: 'single', required: false, options: COOKING_TIME_OPTIONS, validate: isOneOf(COOKING_TIME_OPTIONS) },
   { key: 'includeSnacks', question: 'Want snacks in your plan too?',
-    inputHint: 'Snacks or not?', shortLabel: 'Snacks', control: 'single', required: false, options: SNACKS_OPTIONS, destination: 'column', validate: v => v === true || v === false || v === 'true' || v === 'false' },
+    inputHint: 'Snacks or not?', shortLabel: 'Snacks', control: 'single', required: false, options: SNACKS_OPTIONS, validate: v => v === true || v === false || v === 'true' || v === 'false' },
   // Last, and NEVER PROACTIVELY ASKED — both are in NEVER_BLOCKING_SLOTS, so
   // trackedSlots filters them out of the questioning list entirely. They stay
   // in this array so the model still has them in its catalogue and can record
@@ -1111,9 +1111,9 @@ export const ONBOARDING_SLOTS: SlotDef[] = [
   // asked. Deleting them removed the recording path this file's own comment
   // (below, on NEVER_BLOCKING_SLOTS) warns about, and the slot gate caught it.
   { key: 'favoriteCuisines', question: 'Any favourite cuisines?',
-    inputHint: 'Any cuisines you love…', shortLabel: 'Cuisines', control: 'multi', required: false, options: FAVORITE_CUISINE_OPTIONS, destination: 'column', validate: isSubsetOf(FAVORITE_CUISINE_OPTIONS) },
+    inputHint: 'Any cuisines you love…', shortLabel: 'Cuisines', control: 'multi', required: false, options: FAVORITE_CUISINE_OPTIONS, validate: isSubsetOf(FAVORITE_CUISINE_OPTIONS) },
   { key: 'breakfastStyle', question: "What's breakfast usually like for you?",
-    inputHint: 'How you do breakfast…', shortLabel: 'Breakfast', control: 'single', required: false, options: BREAKFAST_STYLE_OPTIONS, destination: 'column', validate: isOneOf(BREAKFAST_STYLE_OPTIONS) },
+    inputHint: 'How you do breakfast…', shortLabel: 'Breakfast', control: 'single', required: false, options: BREAKFAST_STYLE_OPTIONS, validate: isOneOf(BREAKFAST_STYLE_OPTIONS) },
   // ---------------------------------------------------------------------
   // WHAT THEY CAN ACTUALLY LOAD — recorded if volunteered, NEVER asked.
   //
@@ -1143,13 +1143,13 @@ export const ONBOARDING_SLOTS: SlotDef[] = [
   // for the same reason. Bounds match LOAD_CEILING_MIN_KG/MAX_KG.
   { key: 'maxDumbbellKg', question: 'What are your heaviest dumbbells?',
     inputHint: 'kg per hand…', shortLabel: 'Heaviest dumbbells', control: 'numeric', required: false,
-    min: 1, max: 100, unit: 'kg', requiredIf: ownsKitItem('dumbbells'), destination: 'column', validate: isNumberIn(1, 100) },
+    min: 1, max: 100, unit: 'kg', requiredIf: ownsKitItem('dumbbells'), validate: isNumberIn(1, 100) },
   { key: 'maxSingleImplementKg', question: 'What is your heaviest kettlebell?',
     inputHint: 'kg…', shortLabel: 'Heaviest kettlebell', control: 'numeric', required: false,
-    min: 1, max: 100, unit: 'kg', requiredIf: ownsKitItem('kettlebell'), destination: 'column', validate: isNumberIn(1, 100) },
+    min: 1, max: 100, unit: 'kg', requiredIf: ownsKitItem('kettlebell'), validate: isNumberIn(1, 100) },
   { key: 'maxImprovisedKg', question: 'How much can your bag actually hold?',
     inputHint: 'kg, roughly…', shortLabel: 'Loaded bag', control: 'numeric', required: false,
-    min: 1, max: 100, unit: 'kg', requiredIf: ownsKitItem('weighted_bag'), destination: 'column', validate: isNumberIn(1, 100) },
+    min: 1, max: 100, unit: 'kg', requiredIf: ownsKitItem('weighted_bag'), validate: isNumberIn(1, 100) },
   // THE KIT LIST — Ashley, 9 Oct 2026: "Remember what they say". Keep the four
   // equipment choices AND remember the specifics people say ("I've got
   // dumbbells and a bench", "I don't own bands"). NO NEW SETUP QUESTION: in
@@ -1162,7 +1162,7 @@ export const ONBOARDING_SLOTS: SlotDef[] = [
   // THE DATE OF BIRTH, set by the age card's picker beside the age it makes (his 9 Nov option 1). Never asked as a
   // question of its own and never shown on the summary (the age is); see APP_ONLY_SLOTS.
   { key: 'dateOfBirth', question: "What's your date of birth?", inputHint: 'Your date of birth…', shortLabel: 'Date of birth',
-    control: 'text', required: false, destination: 'column',
+    control: 'text', required: false,
     validate: v => v === '' || (typeof v === 'string' && (() => { const a = ageOn(v, todayLocal()); return a != null && a >= 13 && a <= 100 })()) },
   { key: 'kitList', question: 'What kit do you actually have?',
     inputHint: 'only: dumbbells, bench', shortLabel: 'Your kit', control: 'text', required: false,
@@ -1171,7 +1171,7 @@ export const ONBOARDING_SLOTS: SlotDef[] = [
   // it"). Never asked and never set by the coach; see APP_ONLY_SLOTS.
   { key: 'otherSports', question: 'Do you do any other sport?',
     inputHint: 'Muay Thai, Tue & Thu evenings', shortLabel: 'Other training', control: 'text', required: false,
-    destination: 'column', validate: v => v === '' || parseSportsSlot(v) !== null },
+    validate: v => v === '' || parseSportsSlot(v) !== null },
 ]
 
 /**
