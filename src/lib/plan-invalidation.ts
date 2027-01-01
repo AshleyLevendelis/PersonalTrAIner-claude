@@ -624,8 +624,8 @@ export async function rebuildFromCurrentWeek(
       const profileFor = profileForWeeks(profile, context, fresh, context.calendar.planCreatedAt, context.calendar.today)
       rebuilt = await keepAfterRebuild(mesocycle, fresh, { liveWeek: currentWeek, exclusions, profileFor, before: opts.before, planCreatedAt: context.calendar.planCreatedAt, loadCarries: opts.loadCarries === true, mayRaise: opts.mayRaise })
     } else if (!opts.mayRaise) {
-      const { noRiseOnRebuild } = await import('./no-rise-on-rebuild')
-      rebuilt = noRiseOnRebuild(mesocycle, fresh, { liveWeek: currentWeek, acrossReps: true })
+      const { heldOnNewMake, noRiseOnRebuild } = await import('./no-rise-on-rebuild')
+      rebuilt = noRiseOnRebuild(mesocycle, fresh, { liveWeek: currentWeek, acrossReps: true, ...heldOnNewMake(mesocycle, fresh, profile) })
     }
     if (hasHealthCondition(profile)) {
       const { priceLoggedWithHealthTick } = await import('./health-logged-price')

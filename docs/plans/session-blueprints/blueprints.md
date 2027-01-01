@@ -567,3 +567,15 @@ Where this differs from anything above, this wins.
 8. **A twist for speed is light and has no effort number**: "fast, stop when it slows", at about half of what could be turned slowly, and it holds there. Woodchops left the anti-rotation place, which a side plank shares with the band press. The fighter's hard gym day opens with two sets of three small jumps, outside the count of places.
 9. **A raise stops at fifteen reps.** At fifteen it takes the next dumbbell once that is half of what they press overhead or less; until then it holds at fifteen.
 10. **Calves twice a week for a three-day novice** (the second trunk drill gave way), **curls twice for a muscle-gain beginner** (the rear-delt fly gave way: three rows a week already train it, and the 18 sets are full), and a five-day week near 105 sets: 75 s rests on small lifts from an hour up, and no extra set on a straight-arm pulldown.
+
+## (p) The roads a plan is changed by (1 Jan 2027)
+
+Held over the twelve people, off the sheet or on it, by `test:blueprint-roads`.
+
+- **"Update my plan", from a plan the old generator made.** This is how everybody who already has a plan gets the sheet. Days trained, this week's running session, logs, place in the plan, "never again", exercises swapped in or added, and every weight that came from the person are kept; the sessions ahead are the sheet's, whole, so most exercises are new, and the card says so. The old generator's own guesses at a weight are not carried: the sheet prices those. Undo puts back the old plan to the letter. Asked again it says up to date. A safety fix never brings the new kind of plan with it.
+- **A block done again** is that block again (`sheet_block` on the day), never a second testing week, and the blocks after it keep their own exercises and efforts through any later change.
+- **After a break, a poor check-in, a lighter week:** the day's first lift is its main lift whatever it is (a leg press, a hip thrust), so it keeps its two sets; "last set 9" goes before anything else does.
+- **A new block's offer, its build-up, a stated limit:** the climb behind a weight moves with the weight, and a build-up that proves one lift leaves the others where the sheet put them.
+- **Another kind of session** is priced by the sheet. **An ache that ends** gives back the pairs as well as the exercises.
+- **Opening the app moves nothing.** The repair that puts a late press back with the big lifts was moving a leg curl written to follow a hip thrust.
+- **A week's note never says "close to failure"**: nothing on the sheet but a small lift's last set is.

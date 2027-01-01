@@ -1001,7 +1001,7 @@ const REPEATS = /This block repeats block (\d+):[^.]*\./
  * 1 January 2027: read by position, the last four weeks of a repeated plan were written by no rebuild, so squats stayed in them after a knee went on the
  * injuries list, and every block after the repeat came back a block ahead of itself.
  */
-export function freshIndexes(mesocycle: readonly MesocycleWeek[]): number[] {
+function freshIndexes(mesocycle: readonly MesocycleWeek[]): number[] {
   const notes = (w: MesocycleWeek) => REPEATS.exec(w.coach_note ?? '')
   if (mesocycle.length <= 16 && !mesocycle.some(notes)) return mesocycle.map((_, i) => i)
   const standsFor = new Map<number, number>(), blocks = [...new Set(mesocycle.map(w => w.block_number ?? 1))].sort((a, b) => a - b)

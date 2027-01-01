@@ -16,8 +16,7 @@
 // ---------------------------------------------------------------------------
 import { BLUEPRINTS_IN_BUILD } from './plan-source'
 import { sheetPlan } from './blueprint-edit'
-import { fromHim, noRiseOnRebuild } from './no-rise-on-rebuild'
-import { hasLogged } from './training-base'
+import { heldOnNewMake, noRiseOnRebuild } from './no-rise-on-rebuild'
 import { blockTakesLateSwaps, capWeekSets, latePregnancyHold, holdLatePregnancyWeeks, weekSets } from './late-pregnancy-hold'
 import type { Exercise, MesocycleWeek, StandInReason, UserProfile, WorkoutDay } from './types'
 import { dayLengthParts, isMovementPrepRow } from './session-duration'
@@ -674,8 +673,7 @@ export async function keepAfterRebuild(plan: MesocycleWeek[], fresh: MesocycleWe
   // additions and his earned weights were put back day by day by the rebuild itself. Nothing else is moved, filled or balanced: the day is the sheet's.
   if (BLUEPRINTS_IN_BUILD && onTheSheet) {
     const priced = carryRampPrices(plan, fresh, { liveWeek: opts.liveWeek, regenerated, profileFor: opts.profileFor, loadCarries: opts.loadCarries })
-    const newMake = !sheetPlan(plan.slice(-1)), profile = opts.profileFor(opts.liveWeek)
-    return opts.mayRaise ? [...priced] : noRiseOnRebuild(plan, priced, { liveWeek: opts.liveWeek, acrossReps: true, ...(newMake ? { only: (e: Exercise) => fromHim(e) || hasLogged(profile, e.name) } : {}) })
+    return opts.mayRaise ? [...priced] : noRiseOnRebuild(plan, priced, { liveWeek: opts.liveWeek, acrossReps: true, ...heldOnNewMake(plan, fresh, opts.profileFor(opts.liveWeek)) })
   }
   return (await keepHisLifts(plan, fresh, regenerated, opts)).weeks
 }

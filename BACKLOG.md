@@ -2,6 +2,13 @@
 
 Newest first. One line each.
 
+- [ ] **SESSION BLUEPRINTS, THE OTHER ROADS, AND A REPEATED BLOCK (1 JAN 2027), on `claude/blueprints`. NOT merged. Blueprint plans only, except the repeated block.**
+  - **A safety fault in every plan, old ones too, fixed**: once a block had been repeated the plan is twenty weeks, and no rebuild wrote the last four, so squats stayed in them after a knee went on the injuries list, and each block after the repeat came back a block ahead. `freshIndexes` (`plan-adaptations.ts`).
+  - "Update my plan" turns an old plan into a blueprint one: trained days, logs, bans, swaps, additions, earned weights and place kept; Undo exact; then up to date. Most exercises are new and the card says so (**its sentence is the owner's to approve**). A safety fix never brings the new plan with it. With the switch on, every saved plan is offered it.
+  - Also held or fixed: a break, the block-start offer and build-up, the check-in, a session of another kind, an ache that ends, kit and stated limits, a repeated block or week, opening the app. `blueprints.md` (p).
+  - The coach's reasons reworded to be true of both generators: rest-day cardio, exercise order, sets against the main lift, carries, beginners' spare minutes, jumps, bands, the climb, a new block's start, what each block asks. Needs the `chat-gemini` deploy.
+  - `test:blueprint-roads` 35 checks; 22 mutations, 16 caught first time, 6 after a check was added, and one of those six was a real fault: an update held the sheet to the old generator's own guesses at a weight (`heldOnNewMake`). Off: 298 plans and 15 kinds of change on 12 people identical before and after. Room in the bundle: the catalogue no longer writes out "not one-sided" 203 times (data proven the same).
+
 - [ ] **SESSION BLUEPRINTS, SMALL SHEET FIXES (1 JAN 2027), on `claude/blueprints`. Blueprint plans only, off by default.** Ten faults of the third look, each fixed in the sheet (CSCS, `blueprints.md` (o)).
   - Effort: no lift of more than one joint past two left (one to two only for the advanced, muscle gain, high recovery, third block); a small lift reaches nine on its last set alone. Pairs rest a minute or more. A straight bar is priced 7% under a trap bar.
   - Shape: balance opens the day; a twist for speed is light with no effort number; raises stop at fifteen reps; three small jumps before the fighter's squat; calves twice for a three-day novice, curls twice for a muscle-gain beginner; a five-day week near 105 sets.

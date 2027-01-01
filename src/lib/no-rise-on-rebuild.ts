@@ -7,7 +7,10 @@
 // us (`mayRaise`). AN INJURY CLEARED IS NOT ONE OF THEM (26 Dec 2026, the review): it had put 115 kg on the leg press to 175 the day a
 // back came off the list. The work comes back at once, the weight as his sets earn it: a graded return.
 // ---------------------------------------------------------------------------
-import type { Exercise, MesocycleWeek } from './types'
+import { sheetPlan } from './blueprint-edit'
+import { BLUEPRINTS_IN_BUILD } from './plan-source'
+import { hasLogged } from './training-base'
+import type { Exercise, MesocycleWeek, UserProfile } from './types'
 import { getExerciseEntry } from './exercise-db'
 import { formatLoad, labelModeForEntry, loadingMode, plateStepKg, roundToPlate } from './load-prescription'
 
@@ -26,6 +29,9 @@ const key = (s: string) => s.toLowerCase()
 const midReps = (r: string | undefined): number | null => { const m = /^(\d+)(?:-(\d+))?$/.exec(r ?? ''); return m ? (Number(m[1]) + Number(m[2] ?? m[1])) / 2 : null }
 /** A weight that came from him, not from the table: his sets, his own figure, or what his build-up proved. */
 export const fromHim = (e: Exercise) => !!e.load_from_log || !!e.weight_set_by_user || !!e.block_hold_note || e.load_source === 'log_forecast' || e.load_source === 'ramp_estimate'
+/** An old plan made again from the session sheet: only what his sets or his word stand behind is held. */
+export const heldOnNewMake = (saved: readonly MesocycleWeek[], rebuilt: readonly MesocycleWeek[], profile: UserProfile): Pick<NoRiseOptions, 'only'> =>
+  (BLUEPRINTS_IN_BUILD && sheetPlan(rebuilt.slice(-1)) && !sheetPlan(saved.slice(-1)) ? { only: e => fromHim(e) || hasLogged(profile, e.name) } : {})
 
 /** The heaviest each lift stood at in one week. */
 function heaviest(week: MesocycleWeek | undefined): Map<string, Exercise> {

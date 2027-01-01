@@ -29,3 +29,5 @@ was the marking's own people file, which gave them "60-75", a length the app doe
 **Step 4, changing a plan, and the advanced climb (1 Jan 2027), still off.** `src/lib/blueprint-edit.ts` and `test:blueprint-edits`; `blueprints.md` (k) and (l). NOT started: the owner's second ruling of the day, "Hold until the exercise has been ticked off" (the card's weight never rises because a date passed), which is for all plans.
 
 **Step 4b, small sheet fixes (1 Jan 2027), still off.** `blueprints.md` (o). `code-plans.txt` is now made by `npm run print:blueprint-plans`, and waits for a new blind mark.
+
+**Step 5, the other roads (1 Jan 2027), still off.** "Update my plan" from an old plan, a break, a new block, the check-in, another kind of session, an ache that ends, kit and limits, a block done again: `blueprints.md` (p), `test:blueprint-roads`. The coach's reasons (`app-decisions.ts`) are now worded to be true of both generators.

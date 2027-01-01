@@ -13,7 +13,7 @@ import { makePlanUpdateController } from '../src/lib/plan-update'
 import { PLAN_ENGINE_VERSION, stampEngineVersion, type PlanUpdateMemory } from '../src/lib/plan-version'
 import { getReplacementCandidates, swapExerciseInMesocycle } from '../src/lib/mesocycle-edit'
 import { addExerciseToSession } from '../src/lib/session-edit'
-import { onSheet, sheetBlockOf } from '../src/lib/blueprint-edit'
+import { onSheet, pricedFor, sheetBlockOf } from '../src/lib/blueprint-edit'
 import { impliedMaxKg, loadingMode, smallestStepKg } from '../src/lib/load-prescription'
 import { pregnancyExclusion } from '../src/lib/pregnancy-rules'
 import { layoffStatus } from '../src/lib/layoff'
@@ -58,6 +58,7 @@ const make = (id: string, p: UserProfile, source: 'scored' | 'blueprint', bans: 
   resetRandomSource()
   return stampEngineVersion(weeks, { liveWeek: 1 }, undefined, source === 'scored' ? PLAN_ENGINE_VERSION : PLAN_ENGINE_VERSION + 1)
 })
+const sheetPlanned = (ws: MesocycleWeek[]) => ws.some(w => w.days.some(onSheet))
 const lifting = (w: MesocycleWeek) => w.days.filter(d => d.exercises.length)
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const tag = (id: string, w: MesocycleWeek, d?: WorkoutDay, e?: Exercise) => `${id} wk${w.week_number}${d ? ` ${d.day.slice(0, 3)}` : ''}${e ? ` ${e.slot ?? '-'} ${e.name} ${e.sets}x${e.reps} ${e.suggested_load_kg ?? ''}` : ''}`
@@ -76,18 +77,27 @@ async function main() {
     let old = await make(id, p, 'scored', bans)
     // A swap he made for the rest of the block, an exercise he put in, and a lift his own sets have taken past the plan.
     const day = lifting(old[LIVE - 1]).find(d => planDayDate(START, LIVE, d.day)! >= TODAY) ?? lifting(old[LIVE - 1])[0]
-    const at = day.exercises.findIndex(e => e.tier === 'tier_2_compound' && e.suggested_load_kg)
+    const fresh = await make(id, p, 'blueprint', bans), sheetNames = new Set(fresh.slice(LIVE).flatMap(w => w.days.flatMap(d => d.exercises.map(e => e.name))))
+    // (For every second person, one the sheet has neither side of.)
+    const choices = (i: number) => getReplacementCandidates(day.exercises[i].name, p, bans, undefined, undefined, day).slice(0, people.findIndex(o => o[0] === id) % 2 ? 1 : 12)
+    const off = people.findIndex(o => o[0] === id) % 2 ? -1 : day.exercises.findIndex((e, i) => e.tier !== 'tier_0_primer' && e.suggested_load_kg && !sheetNames.has(e.name) && choices(i).some(c => !sheetNames.has(c.exercise.name)))
+    const at = off >= 0 ? off : day.exercises.findIndex(e => e.tier === 'tier_2_compound' && e.suggested_load_kg)
     let swap: Updated['swap']
     if (at >= 0) {
-      const from = day.exercises[at], to = getReplacementCandidates(from.name, p, bans, undefined, undefined, day)[0]
+      const from = day.exercises[at], to = choices(at).find(c => off < 0 || !sheetNames.has(c.exercise.name))
       if (to) { old = await quiet(() => swapExerciseInMesocycle({ mesocycle: old, profile: p, currentWeekNumber: LIVE, dayName: day.day, exIndex: at, newExercise: to.exercise, scope: 'permanent', planCreatedAt: START })); swap = { from: from.name, to: to.exercise.name, weeks: old.filter(w => w.week_number >= LIVE && w.days.some(d => d.exercises.some(e => e.swapped_for === from.name))).map(w => w.week_number) } }
     }
     const added = addExerciseToSession({ mesocycle: old, profile: p, weekNumber: LIVE, dayName: day.day, entry: getExerciseEntry('Plank')!, load: null, scope: 'permanent' } as Parameters<typeof addExerciseToSession>[0])
     if (added.changed) old = added.mesocycle
     old = structuredClone(old)
-    const fresh = await make(id, p, 'blueprint', bans), sheetNames = new Set(fresh.slice(LIVE).flatMap(w => w.days.flatMap(d => d.exercises.map(e => e.name))))
+    // (For every second person the old generator guessed high.)
+    const odd = people.findIndex(o => o[0] === id) % 2 === 1
+    if (odd) for (const w of old) if (w.week_number > LIVE) for (const e of w.days.flatMap(d => d.exercises)) if (e.suggested_load_kg) e.suggested_load_kg = Math.round(e.suggested_load_kg * 1.25 / 2.5) * 2.5
     const his = old[LIVE].days.flatMap(d => d.exercises).find(e => e.suggested_load_kg && sheetNames.has(e.name) && !e.swapped_for && !/deload/.test(e.intensity ?? '') && e.tier !== 'tier_0_primer')
+    if (his && !odd) his.suggested_load_kg = Math.round(his.suggested_load_kg! * 1.3 / 2.5) * 2.5
     if (his) for (const w of old) if (w.week_number > LIVE && !w.is_deload) for (const e of w.days.flatMap(d => d.exercises)) if (e.name === his.name) { e.suggested_load_kg = his.suggested_load_kg; e.load_source = 'log_forecast' }
+    // (And for the rest it is not in the old plan's later blocks at all.)
+    if (his && !odd) for (const w of old) if (w.week_number > LIVE + 2) for (const d of w.days) if (d.exercises.length > 3) d.exercises = d.exercises.filter(e => e.name !== his.name)
     const memory: PlanUpdateMemory = { landing: null }
     let live = old
     const logged = lifting(old[LIVE - 1]).map(d => planDayDate(START, LIVE, d.day)!).filter(d => d < TODAY).concat(old.slice(0, LIVE - 1).flatMap(w => lifting(w).map(d => planDayDate(START, w.week_number, d.day)!)))
@@ -104,7 +114,7 @@ async function main() {
   check('every session ahead is the sheet\'s', updated.flatMap(x => ahead(x).filter(({ d }) => !onSheet(d)).map(({ w, d }) => tag(x.id, w, d))))
   const freshOf = new Map<string, MesocycleWeek[]>()
   for (const x of updated) freshOf.set(x.id, await make(x.id, x.p, 'blueprint', x.bans))
-  check('...exactly, but for what is his: the same places, sets and rests as a new plan\'s day', updated.flatMap(x => ahead(x).flatMap(({ w, d }) => { const f = freshOf.get(x.id)![w.week_number - 1].days.find(o => o.day === d.day), line = (q?: WorkoutDay) => q?.exercises.filter(e => !e.added_by_person).map(e => `${e.slot}${e.sets}${e.swapped_for ? '' : e.rest}`).join(); return d.exercises.some(e => e.swapped_for) ? (line(f)?.replace(/\d+s/g, '') === line(d)?.replace(/\d+s/g, '') ? [] : [`${tag(x.id, w, d)} ${line(d)} NOT ${line(f)}`]) : line(f) === line(d) ? [] : [`${tag(x.id, w, d)} ${line(d)} NOT ${line(f)}`] })))
+  check('...exactly, but for what is his: the same places, sets and rests as a new plan\'s day', updated.flatMap(x => ahead(x).flatMap(({ w, d }) => { const f = freshOf.get(x.id)![w.week_number - 1].days.find(o => o.day === d.day), line = (q?: WorkoutDay) => q?.exercises.filter(e => !e.added_by_person).map(e => `${e.slot} ${e.sets}/${e.swapped_for ? '0s' : e.rest}`).join(); return d.exercises.some(e => e.swapped_for) ? (line(f)?.replace(/\/[^,]*/g, '') === line(d)?.replace(/\/[^,]*/g, '') ? [] : [`${tag(x.id, w, d)} ${line(d)} NOT ${line(f)}`]) : line(f) === line(d) ? [] : [`${tag(x.id, w, d)} ${line(d)} NOT ${line(f)}`] })))
   check('his place is his: the same weeks, blocks, lighter weeks and testing week', updated.flatMap(x => x.now.filter((w, i) => { const o = x.old[i]; return w.week_number !== o.week_number || w.block_number !== o.block_number || w.week_in_block !== o.week_in_block || !!w.is_deload !== !!o.is_deload || !!w.isCalibrationWeek !== !!o.isCalibrationWeek }).map(w => tag(x.id, w))).concat(updated.filter(x => x.now.length !== x.old.length).map(x => `${x.id} ${x.now.length} weeks`)))
   check('a block is called what its work is: the sheet\'s own name, on every week ahead', updated.flatMap(x => x.now.filter(w => w.week_number > LIVE && (w.phase_label !== freshOf.get(x.id)![w.week_number - 1].phase_label || !w.label.includes(`Week ${w.week_number}`))).map(w => `${tag(x.id, w)} ${w.label}`)))
   check('never again stays never again', updated.flatMap(x => ahead(x).flatMap(({ w, d }) => d.exercises.filter(e => x.bans.includes(e.name)).map(e => tag(x.id, w, d, e)))))
@@ -113,10 +123,30 @@ async function main() {
   check('...once in the week at most beside the sheet\'s own', updated.flatMap(x => (x.swap?.weeks ?? []).filter(n => x.now[n - 1].days.some(d => d.exercises.filter(e => e.name === x.swap!.to).length > 1)).map(n => `${x.id} wk${n}`)))
   check('the exercise he put in is still there, and still his', updated.flatMap(x => x.now.filter(w => w.week_number > LIVE && x.old[w.week_number - 1].days.some(d => d.exercises.some(e => e.added_by_person)) && !w.days.some(d => d.exercises.some(e => e.name === 'Plank' && e.added_by_person))).map(w => tag(x.id, w))))
   const worth = (e: Pick<Exercise, 'suggested_load_kg' | 'reps' | 'intensity'>) => { const r = /^(\d+)(?:-(\d+))?/.exec(e.reps)!; return e.suggested_load_kg! * (1 + (Number(r[1]) + Number(r[2] ?? r[1])) / 60) }
-  check(`a weight his sets earned comes with him (${updated.filter(x => x.his).length} people)`, updated.filter(x => x.his).length < 12 ? ['too few'] : updated.flatMap(x => x.now.filter(w => w.week_number > LIVE && !w.is_deload).flatMap(w => lifting(w).flatMap(d => d.exercises.filter(e => e.name === x.his?.name && e.suggested_load_kg && !e.swapped_for && Math.abs(worth(e) - worth(x.old[w.week_number - 1].days.flatMap(q => q.exercises).find(o => o.name === e.name) ?? { suggested_load_kg: x.his.kg, reps: x.his.reps })) > worth({ ...e, suggested_load_kg: smallestStepKg(getExerciseEntry(e.name)!) * 2.1 })).map(e => `${tag(x.id, w, d, e)} his ${x.his!.reps} at ${x.his!.kg}`)))))
+  // (Where his old plan had the lift that week, his weight of that week. After it, his last one or the sheet's climb on from it. From 28 weeks pregnant, and on a sore joint, a rebuild raises nothing: the standing rule.)
+  check(`a weight his sets earned comes with him (${updated.filter(x => x.his).length} people)`, updated.filter(x => x.his).length < 12 ? ['too few'] : updated.filter(x => !['pregnant', 'shoulder'].includes(x.id)).flatMap(x => x.now.filter(w => w.week_number > LIVE && !w.is_deload).flatMap(w => lifting(w).flatMap(d => d.exercises.filter(e => { if (e.name !== x.his?.name || !e.suggested_load_kg || e.swapped_for) return false
+    const then = x.old[w.week_number - 1].days.flatMap(q => q.exercises).find(o => o.name === e.name), off = worth(e) - worth(then ?? { suggested_load_kg: x.his.kg, reps: x.his.reps }), slack = worth({ ...e, suggested_load_kg: smallestStepKg(getExerciseEntry(e.name)!) * 2.1 })
+    return off < -slack || (!!then && off > slack) }).map(e => `${tag(x.id, w, d, e)} his ${x.his!.reps} at ${x.his!.kg}`)))))
+  const plainDays = updated.flatMap(x => ahead(x).filter(({ w, d }) => w.week_number > LIVE && !w.days.some(q => q.exercises.some(e => e.name === x.his?.name || e.swapped_for)) && d).map(o => ({ x, ...o })))
+  check(`what the old generator guessed a lift should weigh does not come with it: the sheet's own weights (${plainDays.length} days)`, plainDays.length < 60 ? ['too few'] : plainDays.flatMap(({ x, w, d }) => d.exercises.filter(e => e.slot && e.suggested_load_kg !== freshOf.get(x.id)![w.week_number - 1].days.find(q => q.day === d.day)!.exercises.find(q => q.name === e.name)?.suggested_load_kg).map(e => `${tag(x.id, w, d, e)} NOT ${freshOf.get(x.id)![w.week_number - 1].days.find(q => q.day === d.day)!.exercises.find(q => q.name === e.name)?.suggested_load_kg}`)))
+  const placedNew = updated.filter(x => x.swap && freshOf.get(x.id)!.slice(LIVE, 8).some(w => x.swap!.weeks.includes(w.week_number) && !w.days.some(d => d.exercises.some(e => e.name === x.swap!.from || e.name === x.swap!.to))))
+  check(`a swap whose old exercise the sheet never had still finds its place (${placedNew.length})`, placedNew.length < 1 ? ['nobody'] : placedNew.flatMap(x => x.swap!.weeks.filter(n => n > LIVE && !x.now[n - 1].days.some(d => d.exercises.some(e => e.name === x.swap!.to && e.swapped_for))).map(n => `${x.id} wk${n} ${x.swap!.from} > ${x.swap!.to}`)))
   check('Undo puts the old plan back exactly', updated.filter(x => !same(x.back, x.old)).map(x => x.id))
   check('and pressing it again says it is up to date', updated.filter(x => x.again !== 'up_to_date').map(x => `${x.id} ${x.again}`))
   check('the card never says his exercises stay where they do not', updated.flatMap(x => x.lines.filter(l => /your other exercises stay/.test(l)).map(() => x.id)))
+
+  const safe: string[] = []
+  let fixes = 0
+  for (const [id, p] of people.slice(0, 8)) {
+    const old = (await make(id, p, 'scored')).map(w => ({ ...w, days: w.days.map(d => ({ ...d, ...(d.exercises.length ? { engine_version: 5, exercises: d.exercises.map(e => (e.suggested_load_kg ? { ...e, suggested_load_kg: e.suggested_load_kg * 2 } : e)) } : {}) })) })) as MesocycleWeek[]
+    const fixed = async (source: string) => { let live = old; process.env.PLAN_SOURCE = source
+      const r = await quiet(() => makePlanUpdateController({ profile: p, mesocycle: old, planCreatedAt: START, exclusions: [], liveWeek: 1, today: dateIn(1, 0), paused: false, loadContext: async () => contextFor(old, dateIn(1, 0), []), save: async () => {}, show: (w: MesocycleWeek[]) => { live = w }, memory: { landing: null }, now: () => 1_000_000 } as Parameters<typeof makePlanUpdateController>[0]).applySafetyFix())
+      process.env.PLAN_SOURCE = 'blueprint'; if (r) fixes++; return live }
+    const a = await fixed('blueprint'), b = await fixed('scored')
+    const plain = (ws: MesocycleWeek[]) => ws.map(w => w.days.map(d => d.exercises.map(e => [e.name, e.sets, e.reps, e.suggested_load_kg])))
+    if (!same(plain(a), plain(b)) || sheetPlanned(a)) safe.push(id)
+  }
+  check(`a safety fix to an old plan is the old plan's own, switch on or off (${fixes} applied)`, fixes < 4 ? ['too few'] : safe)
 
   // ------------------------------------------------------------------------------------------------ the other roads, on blueprint plans
   interface Plan { id: string; p: UserProfile; weeks: MesocycleWeek[] }
@@ -171,6 +201,8 @@ async function main() {
     const r = await quiet(() => planSessionKindToday({ mesocycle: x.weeks, profile: x.p, weekNumber: 7, dayName: d.day, kind, exclusions: [], planCreatedAt: START, loggedSets: 0 }))
     if (!r.ok) continue
     kindsMade++
+    const asSheet = await quiet(() => planSessionKindToday({ mesocycle: x.weeks, profile: pricedFor(x.p, x.weeks), weekNumber: 7, dayName: d.day, kind, exclusions: [], planCreatedAt: START, loggedSets: 0 }))
+    if (!asSheet.ok || !same(asSheet.offer.session, r.offer.session)) kinds.push(`${x.id} ${d.day} ${kind} not at the sheet's prices`)
     const done = confirmSessionKindToday(x.weeks, r.offer, x.p), now = done.ok ? done.mesocycle : null
     if (!now) { kinds.push(`${x.id} ${kind} not put on`); continue }
     const q = dayIn(now, 7, d.day), at = `${x.id} ${d.day.slice(0, 3)} ${kind}`
