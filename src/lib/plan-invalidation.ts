@@ -32,7 +32,7 @@ import { getDurationBudgetSeconds } from './session-duration'
 import { isRunningGoal, runningGoalLabel } from './running'
 import { withTrainingBase } from './training-base'
 import { getFlaggedJoints } from './exercise-plan'
-import { isPregnant } from './health-conditions'
+import { hasHealthCondition, isPregnant } from './health-conditions'
 import { DUE_DATE_REBUILD_WORDS } from './due-date-words'
 
 /**
@@ -624,6 +624,12 @@ export async function rebuildFromCurrentWeek(
       const { noRiseOnRebuild } = await import('./no-rise-on-rebuild')
       rebuilt = noRiseOnRebuild(mesocycle, fresh, { liveWeek: currentWeek, acrossReps: true })
     }
+    if (hasHealthCondition(profile)) {
+      const { priceLoggedWithHealthTick } = await import('./health-logged-price')
+      const { profileForWeeks } = await import('./keep-his-lifts')
+      const ahead = new Set(forward)
+      rebuilt = priceLoggedWithHealthTick(mesocycle, rebuilt, profileForWeeks(profile, context, fresh, context.calendar.planCreatedAt, context.calendar.today), (n, day) => ahead.has(n) && !context.isProtected?.(n, day))
+    }
     // HIS FORMATS AND JUMP BLOCKS INSIDE HIS HARD STOPS (P3b, the lead's review item 2): a kept day or lift can carry one the
     // fresh weeks would not hold. Every rebuilt week, with any temporary ease-off laid over the profile, trained days left.
     {
@@ -637,6 +643,13 @@ export async function rebuildFromCurrentWeek(
       const { constraintProfile } = await import('./effective-constraints')
       rebuilt = settleRebuiltVolume(rebuilt, constraintProfile(profile, context.constraints), exclusions, { fromWeek: currentWeek, fresh, planCreatedAt: context.calendar.planCreatedAt,
         mayWrite: (n, day) => !context.isProtected?.(n, day) && JSON.stringify(rebuilt.find(w => w.week_number === n)?.days.find(d => d.day === day)?.exercises) !== JSON.stringify(mesocycle.find(w => w.week_number === n)?.days.find(d => d.day === day)?.exercises) })
+    }
+    // FROM 28 WEEKS PREGNANT THE HOLD IS THE LAST WORD (28 Dec 2026): it ended the keep pass, and the week's volume is settled after that,
+    // so an injury ticked at week 6 printed a pulldown a plate heavier at a block edge past 28 weeks.
+    if (isPregnant(profile)) {
+      const { holdLatePregnancyWeeks, latePregnancyHold } = await import('./late-pregnancy-hold')
+      const forwardSet = new Set(forward)
+      rebuilt = holdLatePregnancyWeeks(rebuilt, profile, latePregnancyHold(profile, rebuilt, context.calendar.planCreatedAt), (n, day) => !forwardSet.has(n) || !!context.isProtected?.(n, day))
     }
     const daysOf = (weeks: MesocycleWeek[], n: number) => JSON.stringify(weeks.find(w => w.week_number === n)?.days ?? null)
     const weeksChanged = forward.filter(n => daysOf(mesocycle, n) !== daysOf(rebuilt, n)).sort((a, b) => a - b)

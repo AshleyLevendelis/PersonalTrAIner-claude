@@ -31,7 +31,7 @@ async function silently<T>(fn: () => T | Promise<T>): Promise<T> { console.log =
 
 let saves = 0
 const savedWeeks: number[] = []
-setSupabaseClient({ from: () => ({ upsert: (row: { week_number?: number }) => { saves++; if (row?.week_number != null) savedWeeks.push(row.week_number); return Promise.resolve({ error: null }) } }) } as never)
+setSupabaseClient({ from: () => ({ upsert: (rows: { week_number?: number }[]) => { saves++; for (const row of [rows].flat()) if (row?.week_number != null) savedWeeks.push(row.week_number); return Promise.resolve({ error: null }) } }) } as never)
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const sam = {

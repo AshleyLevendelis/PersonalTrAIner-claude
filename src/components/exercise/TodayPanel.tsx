@@ -4,7 +4,7 @@ import { classDayLiftLine } from '@/lib/hard-days'
 import { forWeek } from '@/lib/edit-week'
 import { latePregnancyHold } from '@/lib/late-pregnancy-hold'
 import { onSessionFinishRequest, takeSessionFinishRequest } from '@/lib/session-finish-channel'
-import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
+import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf, pausedCardOn } from '@/lib/plan-pause'
 import { noteForProfile, isPregnant, lateInPregnancy, zonesBarred } from '@/lib/health-conditions'
 import { LiveHeart } from '@/components/LiveHeart'
 import { isStartingOut } from '@/lib/starting-out'
@@ -54,7 +54,8 @@ import { getLastWorkingSessionDate } from '@/lib/set-log-store'
 import { addDays, dayNameOf, markedDay } from '@/lib/session-move'
 import { lastDayOfBlock } from '@/lib/block-swap-until'
 import { restartStillOffered } from '@/lib/plan-restart'
-import { layoffCardLine, layoffLiftNote, layoffRestartOffer } from '@/lib/coach-voice'
+import { shortDateOf } from '@/lib/day-labels'
+import { layoffCardLine, easingBackLine, FIRST_BACK_LINE, layoffLiftNote, layoffRestartOffer } from '@/lib/coach-voice'
 import { estimateDaySeconds, getSessionMaximumSeconds, getSessionMinimumSeconds, dayLengthParts, formatDayLength, isMovementPrepRow } from '@/lib/session-duration'
 import { describeSessionShortfall } from '@/lib/session-shortfall'
 import { effectiveRecoveryCapacity, volumeNotice, activityCountsAsLoad, countWorkingSets } from '@/lib/concurrent-activity'
@@ -118,7 +119,8 @@ import type { CardWeightsReads } from '@/lib/todays-card-weights'
 import { sessionRefFromCell, sessionRefForPlanDay, editTarget, sayDayIn, type SessionRef } from '@/lib/session-ref'
 import { planLighterToday, undoLighterToday, type LighterPlan } from '@/lib/lighter-today'
 import { saveScopedEdit } from '@/lib/mesocycle-persistence'
-import { publishScreenEdit, currentScreenEditId, forgetScreenEdit, recordScreenEdit, screenEditText, undoScreenEdit, dayWayBack, saveWeekFor, SCREEN_UNDO_WINDOW_MS, type ScreenEditRecord } from '@/lib/screen-edit-undo'
+import { onLatestPlan, rowNow } from '@/lib/plan-live'
+import { publishScreenEdit, currentScreenEditId, forgetScreenEdit, recordScreenEdit, screenEditText, undoScreenEdit, dayWayBack, saveWeeksFor, SCREEN_UNDO_WINDOW_MS, type ScreenEditRecord } from '@/lib/screen-edit-undo'
 import { executeCardioSession } from '@/lib/pending-action-executor'
 import { priceAddedLift, type SwapScope } from '@/lib/mesocycle-edit'
 import type { ExerciseEntry } from '@/lib/exercise-db'
@@ -184,6 +186,7 @@ export function TodayPanel({
   gpCard = null,
   plan,
   mesocycle,
+  shownPlan = mesocycle,
   exclusions,
   profile,
   adaptationsKnown = false,
@@ -211,7 +214,10 @@ export function TodayPanel({
   kit,
 }: {
   plan: WorkoutDay[]
+  /** The plan as stored: what every edit on this screen is made to. */
   mesocycle?: MesocycleWeek[]
+  /** The plan as drawn, where that differs (rest from her due date, due-date-rest.ts): what this screen shows. Never edited, never saved. */
+  shownPlan?: MesocycleWeek[]
   exclusions: string[]
   /** The profile a pool is built from: the saved one plus anything temporarily eased off. */
   profile?: UserProfile
@@ -300,9 +306,9 @@ export function TodayPanel({
   // NOT SILENT ANY MORE (4 Dec 2026, his "week 3 and pull ups haven't gone up"): a week the saved plan does not hold
   // used to fall back to the base plan with no word, and the base plan's reps never climb. It still falls back (a card
   // is better than none), and now the card says so (plan-week.ts liveWeekPlanOf).
-  const liveWeekResolved = liveWeekPlanOf(hasMesocycle ? mesocycle : null, liveWeek, plan)
+  const liveWeekResolved = liveWeekPlanOf(hasMesocycle ? shownPlan : null, liveWeek, plan)
   const liveWeekPlan = liveWeekResolved.days
-  const currentMesoWeekObj = hasMesocycle ? mesocycle.find(w => w.week_number === liveWeek) : undefined
+  const currentMesoWeekObj = hasMesocycle ? shownPlan?.find(w => w.week_number === liveWeek) : undefined
 
   // THE DAY ON SCREEN IS A DATE, not a weekday (his ruling 15 Nov 2026: the strip runs from today and pages back and
   // forward, so "Sunday" can be today or next Sunday). peekDay, its weekday name, is derived below.
@@ -464,8 +470,8 @@ export function TodayPanel({
     // the Finish's anchor saves), and only for lifts with a working set logged today.
     const doneToday = new Set(logs.filter(l => !l.is_warmup && !l.circuit && (l.drop_index ?? 0) === 0 && l.date === today).map(l => l.exercise_name))
     const planNow = hasMesocycle && (currentMesoWeekObj?.isCalibrationWeek || workout.exercises.some(e => e.calibration_ramp === 'block')) && profile
-      ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, logs.filter(l => l.date === today && !l.circuit), { liftEased: rampToday.liftEased, adaptationsKnown }).next
-      : mesocycle
+      ? planCalibrationAnchors(shownPlan ?? mesocycle, profile, liveWeek, workout.day, logs.filter(l => l.date === today && !l.circuit), { liftEased: rampToday.liftEased, adaptationsKnown }).next
+      : shownPlan
     const progressions = await nextSessionLines({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle: planNow, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff, doneToday }).catch(() => [])
     // TODAY'S CARDIO, READ AT THE MOMENT OF FINISHING through the one reader
     // (H21) — the finisher, anything unplanned, and anything still waiting on
@@ -496,12 +502,12 @@ export function TodayPanel({
   // A borrow the coach made (propose_train_today) reaches this screen at once, by the same store.
   useEffect(() => subscribeBorrowedDay(() => setBorrowedDayState(readBorrowedDay(profileId, today))), [today, profileId])
 
-  const weekTrain = useTrainingWeek(profileId, today, liveWeekPlan, planCreatedAt, logsVersion, mesocycle)
+  const weekTrain = useTrainingWeek(profileId, today, liveWeekPlan, planCreatedAt, logsVersion, shownPlan)
   // THE STRIP'S OWN WINDOW (his ruling 15 Nov 2026, "Next 7 days from today but arrow and swipe to see previous and
   // next days"): today and the six days after it, or wherever he has paged. Every count of "this week" stays on
   // weekTrain, Monday to Sunday (his 15 Oct ruling); this one is for the days drawn and the day opened.
   const stripStart = addDays(today, stripOffset)
-  const stripWeek = useTrainingWeek(profileId, today, liveWeekPlan, planCreatedAt, logsVersion, mesocycle, stripStart)
+  const stripWeek = useTrainingWeek(profileId, today, liveWeekPlan, planCreatedAt, logsVersion, shownPlan, stripStart)
   const peekDay = peekDate ? dayNameOf(peekDate) : null
   const refreshWeeks = () => { weekTrain.refresh(); stripWeek.refresh() }
   /** Open a date; today closes the peek. The strip pages to the week holding it, so the day opened is always drawn. */
@@ -539,7 +545,7 @@ export function TodayPanel({
   const plainHasSets = !!plainWorkout && plainWorkout.exercises.length > 0
     && !(plainCell && (plainCell.state === 'done' || plainCell.state === 'rest_chosen' || !!plainCell.swappedForActivity || !!plainCell.markedMissed))
   // EACH DATE IN ITS OWN PLAN WEEK (device test, 29 Nov 2026, B2): on a Sunday the next session is next week's.
-  const planOn = (date: string) => planDaysForDate(date, today, liveWeekPlan, mesocycle, planCreatedAt).days
+  const planOn = (date: string) => planDaysForDate(date, today, liveWeekPlan, shownPlan, planCreatedAt).days
   // (On easy walks there is none to find: every day ahead in the plan is a walk; gp-walks.ts.)
   const tourPractice = !borrowedDayName && !!tourStage && TOUR_PRACTICE_STOPS.has(tourStage) && !plainHasSets
     ? nextTrainingDay(today, planOn)
@@ -628,7 +634,8 @@ export function TodayPanel({
     ? (weekTrain.days.find(d => d.date === today)?.swappedForActivity || 'something else')
     : null
   // THE PLAN IS PAUSED (his ruling 14 Nov 2026, "Add a pause"): nothing is due, so the card stops offering the session.
-  const pausedToday = todayCell?.state === 'paused'
+  // (Asked before rest, recovery and moved: pausedCardOn.)
+  const pausedToday = pausedCardOn(todayCell, profileId, today)
   const [resumeBusy, setResumeBusy] = useState(false)
   const [resumeError, setResumeError] = useState<string | null>(null)
   /** Start, and why it did not when it may not (gp-hold.ts): never a button that does nothing and says nothing. */
@@ -653,7 +660,8 @@ export function TodayPanel({
    * nothing was written.
    */
   const applySessionEdit = async (
-    next: SessionEditResult,
+    /** As a function of the plan it is made on, it is worked out on the one in hand, and again if that moved meanwhile (plan-live.ts). */
+    edit: SessionEditResult | ((plan: MesocycleWeek[]) => SessionEditResult),
     scope: SwapScope,
     /** The Undo line's words, for the four exercise edits (QA walk T7); the day-wide verbs have their own put-backs. */
     undoText?: string,
@@ -663,20 +671,23 @@ export function TodayPanel({
     weekNumber: number = liveWeek,
   ): Promise<string | null> => {
     if (!profileId || !mesocycle) return 'No plan to edit.'
-    if (!next.changed) return say(next.refusal ?? "That couldn't be changed.")
-    onMesocycleUpdated?.(next.mesocycle)
-    try {
-      // Kept on the phone and sent later when there is no signal (mesocycle-persistence, 10 Nov 2026).
-      await saveScopedEdit(profileId, next.mesocycle, weekNumber, scope, { keepOffline: true })
-    } catch (err) {
-      console.error('[session-edit] save failed', err)
-      onMesocycleUpdated?.(mesocycle)
-      return "That didn't save — try again in a moment."
+    const save = async (mesocycle: MesocycleWeek[], next: SessionEditResult): Promise<string | null> => {
+      if (!next.changed) return say(next.refusal ?? "That couldn't be changed.")
+      onMesocycleUpdated?.(next.mesocycle)
+      try {
+        // Kept on the phone and sent later when there is no signal (mesocycle-persistence, 10 Nov 2026).
+        await saveScopedEdit(profileId, next.mesocycle, weekNumber, scope, { keepOffline: true, from: mesocycle })
+      } catch (err) {
+        console.error('[session-edit] save failed', err)
+        onMesocycleUpdated?.(mesocycle)
+        return "That didn't save — try again in a moment."
+      }
+      if (undoText) publishScreenEdit(recordScreenEdit(mesocycle, next.mesocycle, weekNumber, scope, undoText, Date.now(), undoNote))
+      refreshWeeks()
+      onLogsUpdated?.()
+      return null
     }
-    if (undoText) publishScreenEdit(recordScreenEdit(mesocycle, next.mesocycle, weekNumber, scope, undoText, Date.now(), undoNote))
-    refreshWeeks()
-    onLogsUpdated?.()
-    return null
+    return typeof edit === 'function' ? onLatestPlan(profileId, mesocycle, plan => save(plan, edit(plan))) : save(mesocycle, edit)
   }
 
   /**
@@ -694,14 +705,14 @@ export function TodayPanel({
     // mistaken for the free day its own plan row still describes.
     const target = editTarget(todayRef)
     if (!target.ok) return target.refusal
-    const result = await executeCardioSession(profile, mesocycle, {
+    const result = await onLatestPlan(profileId, mesocycle, plan => executeCardioSession(profile, plan, {
       weekNumber: liveWeek,
       dayName: target.planDayName,
       activity,
       minutes,
       targetRpe,
       scope: 'permanent',
-    })
+    }))
     if (result.receipt.failed.length > 0) return say(result.receipt.failed[0].error)
     onMesocycleUpdated?.(result.mesocycle)
     refreshWeeks()
@@ -818,7 +829,7 @@ export function TodayPanel({
     const row = planRowOf(eref)
     if (isAddedSession(row) && row!.exercises.length === 1 && scope === 'today') { void deleteDaySession(eref); return null }
     return applySessionEdit(
-      removeExerciseFromSession({ mesocycle, profile, weekNumber: eref.weekNumber, dayName: target.planDayName, exIndex, scope }),
+      plan => removeExerciseFromSession({ mesocycle: plan, profile, weekNumber: eref.weekNumber, dayName: target.planDayName, exIndex: rowNow(mesocycle, plan, eref.weekNumber, target.planDayName, exIndex), scope }),
       scope,
       screenEditText('remove', name),
       undefined,
@@ -909,7 +920,7 @@ export function TodayPanel({
   const dayEditUndo = async () => {
     if (!dayEdit || !profileId || !mesocycle || dayEditBusy) return
     setDayEditBusy(true); setDayEditError(null)
-    const out = await undoScreenEdit(dayEdit.record, mesocycle, Date.now(), saveWeekFor(profileId), loggedWorkingToday > dayEdit.loggedAt)
+    const out = await undoScreenEdit(dayEdit.record, mesocycle, Date.now(), saveWeeksFor(profileId, mesocycle), loggedWorkingToday > dayEdit.loggedAt)
     setDayEditBusy(false)
     if (out.ok) {
       onMesocycleUpdated?.(out.mesocycle)
@@ -1051,12 +1062,13 @@ export function TodayPanel({
     // then un-happened — the silent write the app is not allowed to have.
     const target = editTarget(ref)
     if (!target.ok) { setMoveError(sayDayIn(target.refusal, ref)); return }
-    const moved = moveExerciseInSession({ mesocycle, profile, weekNumber: ref.weekNumber, dayName: target.planDayName, fromIndex: exIndex, toIndex: exIndex + direction, scope: 'today' })
+    const move = (plan: MesocycleWeek[]) => { const at = rowNow(mesocycle, plan, ref.weekNumber, target.planDayName, exIndex); return moveExerciseInSession({ mesocycle: plan, profile, weekNumber: ref.weekNumber, dayName: target.planDayName, fromIndex: at, toIndex: at + direction, scope: 'today' }) }
+    const moved = move(mesocycle)
     // A MOVE THAT LEAVES THE WARM-UP MOVE BEHIND THE WORK SAYS SO (session-edit warmUpNowAfterWork): the one-tap move
     // has no card to carry a cost line, so the sentence rides on the line that says what was moved, beside its Undo.
     const dayIn = (m: MesocycleWeek[]) => m.find(w => w.week_number === ref.weekNumber)?.days.find(d => d.day === target.planDayName)?.exercises ?? []
     const late = moved.changed ? warmUpNowAfterWork(dayIn(mesocycle), dayIn(moved.mesocycle)) : null
-    setMoveError(await applySessionEdit(moved, 'today', screenEditText('reorder', planExerciseName(target.planDayName, exIndex, ref.weekNumber), direction < 0 ? 'earlier' : 'later'), late, ref.weekNumber))
+    setMoveError(await applySessionEdit(move, 'today', screenEditText('reorder', planExerciseName(target.planDayName, exIndex, ref.weekNumber), direction < 0 ? 'earlier' : 'later'), late, ref.weekNumber))
   }
 
   /**
@@ -1094,7 +1106,7 @@ export function TodayPanel({
     const priced = await priceAddition(entry)
     if (!priced) return `I couldn't work out what to prescribe for ${entry.name} here.`
     return applySessionEdit(
-      addExerciseToSession({ mesocycle, profile, weekNumber: eref.weekNumber, dayName: priced.planDay, entry, load: priced.load, scope }),
+      plan => addExerciseToSession({ mesocycle: plan, profile, weekNumber: eref.weekNumber, dayName: priced.planDay, entry, load: priced.load, scope }),
       scope,
       screenEditText('add', entry.name),
       undefined,
@@ -1193,6 +1205,24 @@ export function TodayPanel({
     return ok
   }
 
+  /** The week's note, about the training he is doing: none while the plan is paused ("more weight than last week" sat over a paused plan). */
+  const weekNoteToday = pausedToday ? null : noteForProfile(currentMesoWeekObj?.coach_note, profile)
+  /** The pause, said on the card (his "Add a pause", or her due date), with the way back. */
+  const pauseCard = (
+    <InsightBanner tone="ai" className="flex-col" data-testid="plan-paused-card">
+      <span className="text-sm font-semibold">{pausedForDueDateOf(profileId) ? PAUSE_WORDS.dueDateCard : PAUSE_WORDS.card}</span>
+      <span className="text-sm" data-testid="plan-paused-line">{pausedForDueDateOf(profileId) ? PAUSE_WORDS.dueDateLine : PAUSE_WORDS.cardLine}</span>
+      {resumeError && <span className="mt-1 text-xs text-destructive" data-testid="plan-resume-error">{resumeError}</span>}
+      {onPlanPause && (
+        <div className="mt-2">
+          <Button size="sm" disabled={resumeBusy} data-testid="plan-resume" className="min-h-11"
+            onClick={async () => { setResumeBusy(true); setResumeError(await onPlanPause(false)); setResumeBusy(false) }}>
+            {resumeBusy ? 'Resuming…' : pausedForDueDateOf(profileId) ? PAUSE_WORDS.dueDateResume : PAUSE_WORDS.resume}
+          </Button>
+        </div>
+      )}
+    </InsightBanner>
+  )
   const isRestDay = !workout
   const isActiveRecovery = !!workout && workout.exercises.length === 0
 
@@ -1317,7 +1347,7 @@ export function TodayPanel({
     // edit, each of which rebuilds the workout object) does not flip the card to stood down and back, because the answer
     // is kept by the session's KEY (its day and focus), the date and the break read (keptCardAnswerFor, 13 Dec 2026), never
     // by the object. A recompute that fails clears it, so a stale answer never sits on the card (item 3).
-    void todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff })
+    void todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle: shownPlan, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff })
       .then(w => {
         if (cancelled) return
         setProgressedAddedLoads(w.added)
@@ -1327,7 +1357,7 @@ export function TodayPanel({
       })
       .catch(() => { if (!cancelled) setCardRamp(null) })
     return () => { cancelled = true }
-  }, [profileId, liveWeek, workout, today, layoff, liveWeekPlan, mesocycle, planCreatedAt, currentMesoWeekObj])
+  }, [profileId, liveWeek, workout, today, layoff, liveWeekPlan, shownPlan, planCreatedAt, currentMesoWeekObj])
 
   const tomorrowIdx = (DAY_ORDER.indexOf(todayName) + 1) % 7
   const tomorrowName = DAY_ORDER[tomorrowIdx]
@@ -1341,7 +1371,7 @@ export function TodayPanel({
   const tomorrowCell = weekTrain.days.find(d => d.date === tomorrowDate) ?? stripWeek.days.find(d => d.date === tomorrowDate)
   const tomorrowWorkout = tomorrowCell?.movedTo
     ? undefined
-    : (tomorrowCell?.session ?? undefined) ?? planDaysForDate(tomorrowDate, today, liveWeekPlan, mesocycle, planCreatedAt).days.find(d => d.day === tomorrowName)
+    : (tomorrowCell?.session ?? undefined) ?? planDaysForDate(tomorrowDate, today, liveWeekPlan, shownPlan, planCreatedAt).days.find(d => d.day === tomorrowName)
   // A DAY IS SCHEDULED IF IT SAYS IT IS. `is_scheduled` exists precisely
   // because "scheduled" was being inferred from the exercise count, which
   // makes an activity-shaped day — a walk, a swim, no exercises array —
@@ -1464,7 +1494,7 @@ export function TodayPanel({
       // trained, and anything temporarily being eased off, come in the context.
       const saved = storedProfile ?? profile
       const context = await loadPlanEditContext(saved, mesocycle, planCreatedAt)
-      const result = await executeSecondSportVolume(saved, mesocycle, exclusions, { keepFullVolume: keepFull, fromWeek: liveWeek }, context)
+      const result = await onLatestPlan(profileId, mesocycle, plan => executeSecondSportVolume(saved, plan, exclusions, { keepFullVolume: keepFull, fromWeek: liveWeek }, context))
       if (result.receipt.failed.length > 0) { setVolumeError(result.receipt.failed[0].error); return }
       onMesocycleUpdated(result.mesocycle)
       onProfileChanged(result.profilePatch)
@@ -1507,7 +1537,7 @@ export function TodayPanel({
     : null
   // THE PEEKED DAY AS IT WILL BE DRAWN (P3d, the lead's re-review item D): his jump block and stations stood down as
   // today's card stands them down, read in the day's own plan week. The stored day stays the edit target.
-  const typesFactsFor = (planWeek: number | null | undefined) => ({ profile, ctx: typesCtxOf(mesocycle?.find(w => w.week_number === (planWeek ?? liveWeek))) })
+  const typesFactsFor = (planWeek: number | null | undefined) => ({ profile, ctx: typesCtxOf(shownPlan?.find(w => w.week_number === (planWeek ?? liveWeek))) })
   const peekTypesFacts = typesFactsFor(peekCell?.planWeek)
   const peekDrawn = withTypesStoodDown(peekWorkout ?? undefined, peekTypesFacts.profile, peekTypesFacts.ctx) ?? null
   // The peeked day's reference — a swap opened from the peek writes to the
@@ -1627,7 +1657,7 @@ export function TodayPanel({
       pathway: !!profile && isStartingOut(profile),
     })
     const lightenedLine = workout.lightened_today === true && shortened == null
-      ? 'Made lighter for today. Back to the full session next week.'
+      ? workout.exercises.some(e => e.eased_back === true) ? FIRST_BACK_LINE : workout.easing_back_until ? easingBackLine(shortDateOf(new Date(`${workout.easing_back_until}T12:00:00`))) : 'Made lighter for today. Back to the full session next week.'
       : null
     return {
       // Work and optional, apart — one helper, shared with the programme list
@@ -1668,7 +1698,7 @@ export function TodayPanel({
       calibrationCue: mainRampCue ?? (cueIsOnMainLift
         ? calibrationCueText(mainLift!.suggested_load_kg != null, mainLift!.load_hold === 'stated_limit')
         : null),
-      coachNote: noteForProfile(currentMesoWeekObj?.coach_note, profile),
+      coachNote: weekNoteToday,
     })
   })()
 
@@ -2033,7 +2063,7 @@ export function TodayPanel({
         isDeload={currentMesoWeekObj?.is_deload}
         isCalibrationWeek={currentMesoWeekObj?.isCalibrationWeek}
         phaseFocus={currentMesoWeekObj?.phase_focus}
-        coachNote={noteForProfile(currentMesoWeekObj?.coach_note, profile) ?? undefined}
+        coachNote={weekNoteToday ?? undefined}
         onOpenProgram={onOpenProgram}
         onOpenSessionHistory={onOpenSessionHistory}
         onOpenWhatHappened={profileId ? openWhatHappened : undefined}
@@ -2074,7 +2104,7 @@ export function TodayPanel({
         today={today}
         // THE PLAN WEEK THE DAY IS IN (fix 8's review, 3c): a day in the next plan week, reached from its peek, is read
         // in that week's own days, never this week's row for its weekday; and its strip cell says what was declared.
-        plan={(() => { const d = (whatHappened ?? tourWhatHappened)?.date; return d ? planDaysForDate(d, today, liveWeekPlan, mesocycle, planCreatedAt).days : liveWeekPlan })()}
+        plan={(() => { const d = (whatHappened ?? tourWhatHappened)?.date; return d ? planDaysForDate(d, today, liveWeekPlan, shownPlan, planCreatedAt).days : liveWeekPlan })()}
         weekDays={weekTrain.days}
         laterCells={stripWeek.days}
         moves={weekTrain.moves}
@@ -2363,6 +2393,7 @@ export function TodayPanel({
                 dayLabel={peekDay}
                 movedFromDayName={peekCell?.movedFrom?.dayName ?? null}
                 sessionLength={sessionEstimate.length}
+                lighterWeek={peekCell?.planWeek != null && !!mesocycle?.find(w => w.week_number === peekCell.planWeek)?.is_deload}
                 onExit={() => setPeekDate(null)}
                 onSwap={(exIndex, name) => peekEditRef && editTarget(peekEditRef).ok && onOpenSwap(peekEditRef.planDayName, exIndex, name, peekEditRef.sayDay, peekEditRef.weekNumber)}
                 // THE FULL MENU ON A PAST OR FUTURE DAY (advise, then allow, fix 10): take out, move and add, aimed at that
@@ -2378,8 +2409,10 @@ export function TodayPanel({
             </div>
           </>
         )
+      ) : pausedToday && pausedForDueDateOf(profileId) && (isRestDay || isActiveRecovery || isMovedAway) ? (
+        pauseCard
       ) : isMovedAway && movedAwayTo ? (
-        <MovedDayCard
+        <>{pausedToday && pauseCard}<MovedDayCard
           focus={liveWeekPlan.find(d => d.day === todayName)?.focus ?? null}
           toDayName={movedAwayTo.dayName}
           weekTally={{ done: weekTrain.sessionsDone, planned: weekTrain.sessionsPlanned, left: weekTrain.sessionsLeft }}
@@ -2389,9 +2422,9 @@ export function TodayPanel({
           trainAnywayOptions={trainAnyway}
           trainAnywayAdvice={trainAnywayPick.advice}
           onTrainAnyway={setBorrowedDayName}
-        />
+        /></>
       ) : isRestDay ? (
-        <RestDayCard
+        <>{pausedToday && pauseCard}<RestDayCard
           dayName={todayName}
           weekTally={{ done: weekTrain.sessionsDone, planned: weekTrain.sessionsPlanned, left: weekTrain.sessionsLeft }}
           tomorrow={tomorrowPreview}
@@ -2401,9 +2434,10 @@ export function TodayPanel({
           onTrainAnyway={setBorrowedDayName}
           onAddCardio={handleAddCardio}
           onAddExercise={() => setAddOpen(true)}
-        />
+        /></>
       ) : isActiveRecovery ? (
         <div className="space-y-3">
+        {pausedToday && pauseCard}
         <ActiveRecoveryCard
           workout={workout!}
           weekTally={{ done: weekTrain.sessionsDone, planned: weekTrain.sessionsPlanned, left: weekTrain.sessionsLeft }}
@@ -2458,21 +2492,7 @@ export function TodayPanel({
             shownBelow={profileId ? loadOwnWorkouts(profileId).filter(w => w.date === today && w.finishedAtIso && w.scoreLine).map(w => w.name) : undefined}
             onChanged={() => { refreshWeeks(); onLogsUpdated?.() }}
           />
-          {pausedToday && (
-            <InsightBanner tone="ai" className="flex-col" data-testid="plan-paused-card">
-              <span className="text-sm font-semibold">{pausedForDueDateOf(profileId) ? PAUSE_WORDS.dueDateCard : PAUSE_WORDS.card}</span>
-              <span className="text-sm" data-testid="plan-paused-line">{pausedForDueDateOf(profileId) ? PAUSE_WORDS.dueDateLine : PAUSE_WORDS.cardLine}</span>
-              {resumeError && <span className="mt-1 text-xs text-destructive" data-testid="plan-resume-error">{resumeError}</span>}
-              {onPlanPause && (
-                <div className="mt-2">
-                  <Button size="sm" disabled={resumeBusy} data-testid="plan-resume" className="min-h-11"
-                    onClick={async () => { setResumeBusy(true); setResumeError(await onPlanPause(false)); setResumeBusy(false) }}>
-                    {resumeBusy ? 'Resuming…' : pausedForDueDateOf(profileId) ? PAUSE_WORDS.dueDateResume : PAUSE_WORDS.resume}
-                  </Button>
-                </div>
-              )}
-            </InsightBanner>
-          )}
+          {pausedToday && pauseCard}
           {/* NOT WHILE HE IS TRAINING IT (the Exercise walk, 18 Nov 2026, E7): after "Train it anyway" the card read
               "Today · in progress" over "This session is still here if you want it". The day is still as he set it
               (a session finished with nothing logged is a rest day again, and the line comes back); the offer is

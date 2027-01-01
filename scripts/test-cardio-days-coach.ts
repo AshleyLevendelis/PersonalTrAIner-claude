@@ -27,13 +27,15 @@ let profileFails = false
 let weekFails: (week: number) => boolean = () => false
 let profileWrites: Record<string, unknown>[] = []
 let weekWrites: number[] = []
+/** Saves of the plan asked for: one request for the whole of it since 28 Dec 2026, so no week can land without the rest. */
+let requests = 0
 const fake = {
   from: (table: string) => {
     if (table === 'fitness_profiles') {
       return { update: (patch: Record<string, unknown>) => ({ eq: async () => { if (profileFails) return { error: { message: 'down', code: 'XX000' } }; profileWrites.push(patch); return { error: null } } }) }
     }
     if (table === 'mesocycle_weeks') {
-      return { upsert: async (row: { week_number: number }) => { if (weekFails(row.week_number)) return { error: { message: 'down', code: 'XX000' } }; weekWrites.push(row.week_number); return { error: null } } }
+      return { upsert: async (rows: { week_number: number } | { week_number: number }[]) => { const all = [rows].flat(); requests++; if (all.some(r => weekFails(r.week_number))) return { error: { message: 'down', code: 'XX000' } }; weekWrites.push(...all.map(r => r.week_number)); return { error: null } } }
     }
     throw new Error(`unexpected table ${table}`)
   },
@@ -55,7 +57,7 @@ resetRandomSource()
 const CONTEXT = untrainedPlanContext({ planCreatedAt: new Date(2026, 0, 5).toISOString(), today: '2026-01-05', moves: [] })
 const FROM = 2
 const payload = { cardioDays: 2 as const, fromWeek: FROM, seedKey: 'cardio-days-coach-seed' }
-const reset = () => { profileFails = false; weekFails = () => false; profileWrites = []; weekWrites = [] }
+const reset = () => { profileFails = false; weekFails = () => false; profileWrites = []; weekWrites = []; requests = 0 }
 
 async function main() {
   check('there is a plan to rebuild', meso.length >= 4, meso.length)
@@ -76,15 +78,15 @@ async function main() {
   reset(); weekFails = () => true
   const allWeeks = await executeCardioDays(profile, meso, [], payload, CONTEXT)
   check('the count LANDED (so the app shows 2, the count the database holds)', allWeeks.receipt.landed.includes('Cardio days a week: 2'), allWeeks.receipt)
-  check('...the failed weeks are failed', allWeeks.receipt.failed.filter(f => /^Week \d+ didn't save$/.test(f.error)).length === meso.filter(w => w.week_number >= FROM).length, allWeeks.receipt.failed)
-  check('...and one line says it is saved but not every week was rebuilt, and how to get out', allWeeks.receipt.failed.some(f => /saved as 2, but not every week of your plan was rebuilt/.test(f.error) && /Undo/.test(f.error)), allWeeks.receipt.failed)
+  check('...the rebuilt plan is failed, once', requests === 1 && allWeeks.receipt.failed.filter(f => /^Your rebuilt plan didn't save/.test(f.error)).length === 1, allWeeks.receipt.failed)
+  check('...and one line says it is saved but the plan was not rebuilt, and how to get out', allWeeks.receipt.failed.some(f => /saved as 2, but your plan wasn't rebuilt around it/.test(f.error) && /Undo/.test(f.error)), allWeeks.receipt.failed)
   check('...and the plan handed back is the plan before (the screen reads what saved)', allWeeks.mesocycle === meso)
 
-  console.log('\n4. The count saves and SOME weeks fail: the same, never "nothing changed"')
-  reset(); weekFails = w => w % 2 === 0
+  console.log('\n4. The count saves and ONE week is refused: none of them is written, and it says the same')
+  reset(); weekFails = w => w === FROM + 2
   const some = await executeCardioDays(profile, meso, [], payload, CONTEXT)
-  check('the count landed and the half-saved line is there', some.receipt.landed.includes('Cardio days a week: 2') && some.receipt.failed.some(f => /not every week/.test(f.error)), some.receipt)
-  check('...the weeks that did save were written', weekWrites.length > 0 && weekWrites.every(w => w % 2 === 1), weekWrites)
+  check('the count landed and the half-saved line is there', some.receipt.landed.includes('Cardio days a week: 2') && some.receipt.failed.some(f => /your plan wasn't rebuilt around it/.test(f.error)), some.receipt)
+  check('...no week was written without the others', requests === 1 && weekWrites.length === 0 && some.mesocycle === meso, weekWrites)
 
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.error(`${failures} FAILED`); process.exit(1) }

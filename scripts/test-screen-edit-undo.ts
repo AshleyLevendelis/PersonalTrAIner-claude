@@ -51,7 +51,7 @@ const T0 = 1_000_000
 /** A saver that records what it was asked to write, and can be told to fail. */
 const saver = (fail = false) => {
   const wrote: MesocycleWeek[] = []
-  return { wrote, save: async (w: MesocycleWeek) => { if (fail) throw new Error('offline'); wrote.push(w) } }
+  return { wrote, save: async (w: MesocycleWeek[]) => { if (fail) throw new Error('offline'); wrote.push(...w) } }
 }
 
 console.log('\n1. What it records')
@@ -117,24 +117,14 @@ console.log('\n3b. QA round 2 (8 Nov 2026): a set logged since, and a put-back t
   check('...while with nothing logged since it goes ahead (the flag binds)', ok.ok === true, ok)
 }
 {
-  // The second week's save fails: the first week, already put back, is written again as the change left it.
-  const wrote: MesocycleWeek[] = []
+  // ONE SAVE FOR ALL ITS WEEKS (28 Dec 2026; it was a save a week, and the first of them could stand alone): it fails whole.
   let calls = 0
-  const save = async (w: MesocycleWeek) => { calls++; if (calls === 2) throw new Error('offline'); wrote.push(w) }
-  const live = clone(blockAfter)
-  const out = await undoScreenEdit(rBlock, live, T0 + 1000, save)
-  const first = blockWeeks[0]
-  const lastWrite = [...wrote].reverse().find(w => w.week_number === first)
-  check('a "Whole block" put-back that fails midway says nothing was changed, button kept',
-    !out.ok && out.refusal === RECEIPTS_UNDONE.failed && out.keep === true, out)
-  check('...and that is TRUE: the week already put back is written again as the change left it',
-    !!lastWrite && json(lastWrite) === json(live.find(w => w.week_number === first)), wrote.map(w => w.week_number))
-}
-{
-  let calls = 0
-  const save = async (_w: MesocycleWeek) => { calls++; if (calls >= 2) throw new Error('offline') }
-  const out = await undoScreenEdit(rBlock, clone(blockAfter), T0 + 1000, save)
-  check('...and when even that fails, it says only part went back', !out.ok && out.refusal === RECEIPTS_UNDONE.halfDone, out)
+  const asked: number[][] = []
+  const save = async (w: MesocycleWeek[]) => { calls++; asked.push(w.map(x => x.week_number)); throw new Error('offline') }
+  const live = clone(blockAfter), out = await undoScreenEdit(rBlock, live, T0 + 1000, save)
+  check('a "Whole block" put-back is one save of every week it writes', calls === 1 && json(asked[0]) === json(blockWeeks), asked)
+  check('...and when it fails it says nothing was changed, button kept', !out.ok && out.refusal === RECEIPTS_UNDONE.failed && out.keep === true, out)
+  check('...and that is TRUE: the plan it was handed is untouched', json(live) === json(blockAfter))
 }
 
 console.log('\n4. The words')
@@ -208,7 +198,7 @@ console.log('\n6. A whole-day change can be put back too: "I\'m short of time" a
   check('...and a failed save returns before it', /const failed = await applySessionEdit\([^\n]*\n\s*if \(failed\) return failed/.test(shortenBody) && /const saved = await applySessionEdit\([^\n]*\n\s*if \(saved\) return saved/.test(rebuildBody))
   check('the way back is worked out by the shared function', /dayWayBack\(/.test(panel.slice(panel.indexOf('const keepWayBack'), panel.indexOf('const dayEditUndo'))))
   const undoBody = panel.slice(panel.indexOf('const dayEditUndo'), panel.indexOf('const dayEditUndo') + 900)
-  check('the put-back runs the screen\'s own Undo, told whether a set was logged since', /undoScreenEdit\(dayEdit\.record, mesocycle, Date\.now\(\), saveWeekFor\(profileId\), loggedWorkingToday > dayEdit\.loggedAt\)/.test(undoBody))
+  check('the put-back runs the screen\'s own Undo, told whether a set was logged since', /undoScreenEdit\(dayEdit\.record, mesocycle, Date\.now\(\), saveWeeksFor\(profileId, mesocycle\), loggedWorkingToday > dayEdit\.loggedAt\)/.test(undoBody))
   check('...and a refusal is shown, the button kept only while a second tap could work', /setDayEditError\(out\.refusal\)/.test(undoBody) && /if \(!out\.keep\)/.test(undoBody))
   check('the button is drawn only while it can work: not after a set is logged, not after its ten minutes',
     /dayEdit\.canUndo && loggedWorkingToday <= dayEdit\.loggedAt && \(\s*<Button[^>]*data-testid="day-edit-undo"/.test(panel) && /dayEdit\.record\.at \+ SCREEN_UNDO_WINDOW_MS - Date\.now\(\)/.test(panel))

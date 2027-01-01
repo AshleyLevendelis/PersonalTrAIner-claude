@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Play, Timer } from 'lucide-react'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { useTimers } from '@/hooks/useTimers'
-import { blockShape, finishedLogSummary, type RoundConfig, type RoundLogSummary } from '@/lib/timer-engine'
+import { blockShape, finishedLogSummary, roundLogSummary, type RoundConfig, type RoundLogSummary } from '@/lib/timer-engine'
 import { lazyWithReload } from '@/lib/chunk-reload'
 import { splitActivity } from '@/lib/cardio-lines'
 import type { TrainingFormat } from '@/lib/types'
@@ -12,7 +12,7 @@ import { startLabel } from '@/lib/round-setup'
 import type { EffortKey } from '@/lib/cardio-effort'
 import { tabHash } from '@/lib/app-route'
 import { PLANNED_ROUNDS_WORDS, endsOnAScore, plannedRoundsOf, roundIsPlannedSession } from '@/lib/planned-rounds'
-import { EffortBox, logPlannedRound, logPlannedTimed, useCardioLogsToday } from './CardioSetRow'
+import { EffortBox, RunSummary, logPlannedRound, logPlannedTimed, useCardioLogsToday } from './CardioSetRow'
 import { PRIMARY_CTA_CLASS, PRIMARY_CTA_STYLE } from '@/components/OnePage'
 
 // ---------------------------------------------------------------------------
@@ -37,7 +37,7 @@ export function PlannedRoundEffort({ planned, config, summary, onLogged }: { pla
   const log = (effort: EffortKey) => {
     if (!profileId) return
     // Released only after the write: resetting first is what threw a finished round away before (ToolsTab's logSheet).
-    if (!logPlannedRound({ profileId, date, planned, config, effort, summary })) { setError("That didn't save — try again in a moment."); return }
+    if (!logPlannedRound({ profileId, date, planned, config, effort, summary, run: timers.timedRun })) { setError("That didn't save — try again in a moment."); return }
     timers.reset()
     onLogged?.()
   }
@@ -46,6 +46,7 @@ export function PlannedRoundEffort({ planned, config, summary, onLogged }: { pla
       <p className="text-sm font-medium text-foreground px-0.5">{PLANNED_ROUNDS_WORDS.howHard}</p>
       <EffortBox effort={null} onEffort={log} subject={planned.activity} />
       {error && <p className="text-[0.625rem] text-destructive px-1">{error}</p>}
+      <div className="pt-2"><RunSummary run={timers.timedRun} activity={planned.activity} minutes={(summary ?? roundLogSummary(config)).durationMinutes} rounds /></div>
     </div>
   )
 }
@@ -168,7 +169,7 @@ export function PlannedTimedEffort({ planned, onLogged }: { planned: Planned; on
   const minutes = Math.max(1, Math.round(timers.elapsedMs / 60000))
   const log = (effort: EffortKey) => {
     if (!profileId) return
-    if (!logPlannedTimed({ profileId, date, planned, minutes, effort })) { setError("That didn't save — try again in a moment."); return }
+    if (!logPlannedTimed({ profileId, date, planned, minutes, effort, run: timers.timedRun })) { setError("That didn't save — try again in a moment."); return }
     timers.reset()
     onLogged?.()
   }
@@ -182,6 +183,7 @@ export function PlannedTimedEffort({ planned, onLogged }: { planned: Planned; on
         </Button>
       )}
       {error && <p className="text-[0.625rem] text-destructive px-1">{error}</p>}
+      <div className="pt-2"><RunSummary run={timers.timedRun} activity={planned.activity} minutes={minutes} rounds={false} /></div>
     </div>
   )
 }

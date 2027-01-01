@@ -17,6 +17,7 @@ import { REBUILD_READ_FAILED } from './rebuild-guards'
 import { runningStartWeek } from './running'
 import { withTrainingBase } from './training-base'
 import type { MesocycleWeek, Exercise, UserProfile, EquipmentAccess, WorkoutDay } from './types'
+import type { PlanAdaptationRow } from './plan-adaptations-store'
 import { getExerciseEntry, isContraindicatedFor, dayLiftPatterns } from './exercise-db'
 import { capWrittenDays, reconcilePerSetLoads, sessionSetCap, getFlaggedJoints, soreBackTrunkOut, isEquipmentAllowed, isLegPattern, isLegDay, mapTier, withCompoundPlaced, withLaterCompoundsPlaced } from './exercise-plan'
 import {
@@ -31,6 +32,7 @@ import {
 } from './mesocycle-edit'
 import { forWeek } from './edit-week'
 import { settleWeek, settleWeekTypes, settlePlanTypes } from './settle-week'
+import { openingRuledOut } from './warmup'
 import {
   comparePlanDays, planWeeksOnDate, weekdayIndex, NOTHING_TRAINED, planDayDate,
   type DayGuard, type PlanCalendar, type PlanDayOnDate, type PlanDayRef,
@@ -76,7 +78,12 @@ export interface PlanEditContext {
   readFailed?: boolean
   /** Weeks of the last six with training or cardio logged (training-base.ts). Absent is not known: no base. */
   trainingBaseWeeks?: number
+  /** This context read again, as things stand now (plan-edit-context.ts). Absent on one a test made. */
+  again?: (profile: UserProfile, mesocycle: MesocycleWeek[]) => Promise<PlanEditContext & { adaptations?: PlanAdaptationRow[] }>
 }
+/** For an app write that is worked out some time after its context was read: what is trained, moved and eased off NOW. */
+export const contextNow = async <C extends Pick<PlanEditContext, 'again'>>(context: C, profile: UserProfile, mesocycle: MesocycleWeek[]): Promise<C> =>
+  (context.again ? { ...context, ...await context.again(profile, mesocycle) } : context)
 
 /**
  * For gates, and for a plan nobody has trained on. A live plan loads the real
@@ -290,7 +297,8 @@ async function substituteSlots(
         // HIS FORMATS TOO (P3b): a station the eased area rules out (or a jump block the joint now holds back) changes the
         // day even where no lift conflicts. The settle below does the work on the candidate profile.
         const typed = settleWeekTypes({ ...week, days: [day] }, candidateProfile, exclusions).days[0]
-        if (typed === day) { days.push(day); continue }
+        // (...and so does an opening with a jump in it: the settle builds the warm-up again without one.)
+        if (typed === day && !openingRuledOut(day, candidateProfile)) { days.push(day); continue }
         changedDays.push(day.day)
         days.push(typed)
         changes.push({ weekNumber: week.week_number, dayName: day.day, was: day, became: [], slots })
@@ -883,6 +891,8 @@ export async function rebuildAgainstProfile(
   // A rebuild keeps the plan's place, so generation is given the plan's start and dates week `n` from it
   // (planWeekStartDate), as every edit does: the from-28-weeks swaps per block, the weight hold and the lower effort are
   // each judged on the week's real date.
+  // (What his log already set in this plan. The rest of what he has logged is read with the context: training-base.ts.)
+  const fromHisLog = new Set(mesocycle.flatMap(w => w.days.flatMap(d => d.exercises.filter(e => e.load_source === 'log_forecast' || e.load_from_log || e.weight_set_by_user).map(e => e.name))))
   const generate = (againstProfile: UserProfile): MesocycleWeek[] => {
     const against: UserProfile = { ...againstProfile, running_start_week: runningStart }
     // Both generate* calls are synchronous, so the seeded window never spans an
@@ -894,7 +904,7 @@ export async function rebuildAgainstProfile(
       // M40): block rotation and weekly accessory rotation pick from their own
       // pool, which was built with no exclusions, so every rebuild let a banned
       // exercise back in from block 2. First generation (App) already passed them.
-      return generateMesocycle(against, plan.plan, exclusions, undefined, context.calendar.planCreatedAt)
+      return generateMesocycle(against, plan.plan, exclusions, undefined, context.calendar.planCreatedAt, name => fromHisLog.has(name))
     } finally {
       if (seedKey) resetRandomSource()
     }

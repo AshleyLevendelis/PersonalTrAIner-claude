@@ -2589,6 +2589,11 @@ that has not happened. "I want it to give real coaching and real value."
   are gone, and with them "Match system" and every light-canvas rule. A saved retired theme opens on its accent's new one.
   The "81 theme x accent pairs" figures in this file are now 45, with no named shortfalls. `test:appearance`,
   `verify:appearance-themes`, `verify:chat-bubbles`
+- **A round shows its heart rate, zones and calories as a walk does: his words 1 Jan 2027** ("we should also see the heart rate zones
+  like we do when I log a cardio session like a walk ... also ... calories burned"): every timer road that logs (card, full screen, End
+  and log, planned rounds and timed sessions, circuits, the watch's Log) gives its window to the WALK's readers and summary
+  (`timed-run.ts`, never a second zone or calorie sum), under the question, never holding the log. Mine: pauses are in no figure; effort
+  stays his tap, not the zone's word. `test:timed-run`, `verify:round-figures`. Needs a phone app rebuild. NOT on a real phone yet
 - **Live while a recorded workout runs: his words "While the exercise is running I should be able to see my heart rate
   and the zone and steps if applicable"**: heart rate with its zone ("♥ 150 · Zone 4", narrowing the strap's "never a
   zone" for this card), steps on foot from the phone's own step counter (Android, the "Physical activity" permission;

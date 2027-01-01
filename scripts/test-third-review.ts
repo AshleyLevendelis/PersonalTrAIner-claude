@@ -188,7 +188,10 @@ void (async () => {
     check('no chair dips for a beginner with a BMI of 35 or more; his pressing day holds two push-up versions', dips.length === 0 && pushes.length > 0 && pushes.filter(n => n >= 2).length > pushes.length * 0.7, [[...new Set(dips)], pushes.filter(n => n >= 2).length, pushes.length])
     check('...a lighter beginner with no kit keeps them', SEEDS.some(s => build(person({ equipment_access: 'bodyweight', training_style: 'bodybuilding', training_days: daysOf(5) }), s).some(w => w.days.some(d => d.exercises.some(e => e.name === 'Chair Dips')))))
     const walks = SEEDS.flatMap(s => build(who('r82'), s)).filter(w => !w.is_deload).flatMap(w => w.days.map(d => d.recommendedCardio)).filter(c => !!c)
-    check(`20 to 30 minutes: the whole walk is there every loading day, as an optional extra that says so (${walks.length})`, walks.length > 20 && walks.every(c => c!.duration >= 30 && c!.is_filler === true && /Optional/.test(c!.reason)), walks.filter(c => c!.duration < 30).slice(0, 3))
+    // (28 Dec 2026: this person moves little, so the walk is due, no longer an extra; someone who moves more keeps it as the extra it was.)
+    check(`20 to 30 minutes, moving little: the whole walk is there every loading day, and it is asked for (${walks.length})`, walks.length > 20 && walks.every(c => c!.duration >= 30 && !c!.is_filler && !/Optional/.test(c!.reason)), walks.filter(c => c!.duration < 30 || c!.is_filler).slice(0, 3))
+    const moves = SEEDS.flatMap(s => build({ ...who('r82'), activity_level: 'active' } as UserProfile, s)).filter(w => !w.is_deload).flatMap(w => w.days.map(d => d.recommendedCardio)).filter(c => !!c)
+    check(`...and someone active keeps the whole walk as an optional extra that says so (${moves.length})`, moves.length > 20 && moves.every(c => c!.duration >= 30 && c!.is_filler === true && /Optional/.test(c!.reason)), moves.filter(c => !c!.is_filler).slice(0, 3))
   }
   console.log(`\nthird-review: ${ran} checks ran, ${failures} failed`)
   process.exit(failures > 0 ? 1 : 0)

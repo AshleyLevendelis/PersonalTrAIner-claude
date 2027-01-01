@@ -38,8 +38,8 @@ import type { MesocycleWeek, UserProfile } from '../src/lib/types'
 const written: { week: number }[] = []
 setSupabaseClient({
   from: () => ({
-    upsert: (row: Record<string, unknown>) => {
-      written.push({ week: Number(row.week_number) })
+    upsert: (rows: Record<string, unknown> | Record<string, unknown>[]) => {
+      for (const row of [rows].flat()) written.push({ week: Number(row.week_number) })
       return Promise.resolve({ error: null })
     },
   }),

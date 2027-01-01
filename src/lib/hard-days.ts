@@ -227,9 +227,13 @@ const OPTIONAL_LINE = 'Optional, on your leg day: extra if you have the time and
  * fit after the lifting, as the session's finisher, the optional mobility giving way first; where not even four do, the whole session stays
  * on that day as an OPTIONAL one, labelled so and never owed.
  */
-export function withIntervalsKept(planned: readonly WorkoutDay[], budgeted: WorkoutDay[], activities: readonly ConcurrentActivity[] | null | undefined, isDeload: boolean, capSeconds: number): WorkoutDay[] {
+export function withIntervalsKept(planned: readonly WorkoutDay[], budgeted: WorkoutDay[], activities: readonly ConcurrentActivity[] | null | undefined, isDeload: boolean, capSeconds: number,
+  /** A conditioning goal (28 Dec 2026, the lead's CSCS rule, from the paired mark): a hard circuit is not its intervals, so they are kept beside one. Still
+   *  on a leg day, which is hard already: never a fourth hard day, never two in a row the legs did not make. */
+  circuitIsNotEnough = false): WorkoutDay[] {
   const sport = hardSportDays(activities)
-  if (isDeload || sport.size >= 2 || budgeted.some(d => addedHard(d))) return budgeted
+  const hasRounds = (d: WorkoutDay) => addedHard(d) !== null && !(circuitIsNotEnough && !!(d.plannedActivity?.format ?? d.recommendedCardio?.format)?.stations.length)
+  if (isDeload || sport.size >= 2 || budgeted.some(hasRounds)) return budgeted
   const from = planned.find(d => addedHard(d) !== null && !d.plannedActivity?.format && !d.recommendedCardio?.format)
   if (!from) return budgeted
   const hosts = budgeted.filter(d => isHeavyLegDay(d) && !sport.has(dayIndex(d.day)))
@@ -271,9 +275,12 @@ const intervalsName = (n: number, r: { workSeconds: number; restSeconds: number 
  * that do fit are named on it, never put in its place: cut to them, a woman losing fat was given 7 minutes of walking in
  * the weeks with a little room and 35 in the weeks with none. Longer sessions keep theirs as they were.
  */
-export function shortDaysInsideTime(days: WorkoutDay[], capSeconds: number): WorkoutDay[] {
+export function shortDaysInsideTime(days: WorkoutDay[], capSeconds: number,
+  /** Losing fat on little everyday movement (28 Dec 2026, the lead's CSCS rule): the week's easy walk is the plan's, a session of its own, never an extra. */
+  walkIsDue = false): WorkoutDay[] {
   return days.map(d => {
     const c = d.recommendedCardio
+    if (walkIsDue && c && !hardSession(c) && !c.format) return d
     if (!c || c.is_filler || c.timing !== 'independent_session' || d.exercises.length === 0) return d
     const room = Math.floor((capSeconds - estimateRequiredDaySeconds(d)) / 60)
     if (c.duration <= room) return d

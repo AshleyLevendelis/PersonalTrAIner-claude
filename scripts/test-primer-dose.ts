@@ -75,7 +75,7 @@ async function main() {
     (panel.match(/getExerciseEntry\(ex\.name\)\?\.mechanics_tier !== 'primer'/g) ?? []).length === 1 && /getExerciseEntry\(n\)\?\.mechanics_tier !== 'primer'/.test(panel)
     && /await nextSessionLines\(/.test(panel) && !/getDoubleProgressionRecommendation\(profileId!/.test(panel))
   const app = strip(readFileSync(join(ROOT, 'src/App.tsx'), 'utf8'))
-  check('the app corrects the saved plan once it is read from the server', /repricePrimerSlots\(mesocycleNow\.current, profile\)/.test(app) && /primed\.changed/.test(app) && /\.map\(w => saveMesocycleWeek\(profileId, w\)\)/.test(app))
+  check('the app corrects the saved plan once it is read from the server', /const primed = repricePrimerSlots\(from, now\)/.test(app) && /primed\.changed/.test(app) && /placeSavedCompounds\(primed\.next,/.test(app) && /writeForApp\(profileId, planNow\(profileId\), \{ profile \}, async \(from, who\) => tidied\(from, who\.profile\)\)/.test(app))
 }
 
 main().then(() => {

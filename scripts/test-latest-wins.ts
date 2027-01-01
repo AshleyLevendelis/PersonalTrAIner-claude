@@ -76,7 +76,7 @@ async function main() {
   const fn = app.slice(app.indexOf('const rebuildPlanFrom = async'), app.indexOf('const lastRebuilt = useRef'))
   check('the automatic rebuild\'s save goes through the in-turn writer', /return run\.isCurrent \? autoRebuildWrites\.current\.write\(run\.isCurrent, write\) : write\(\)/.test(fn))
   const w = fn.slice(fn.indexOf('const write = async'), fn.indexOf('return run.isCurrent ?'))
-  check('...and the plan is set and saved only inside the turn', /setMesocycle\(rebuilt\)/.test(w) && /await saveMesocycle\(/.test(w) && !/saveMesocycle\(/.test(fn.replace(w, '')))
+  check('...and the plan is set and saved only inside the turn', /drawPlan\(p\.id!, rebuilt\)/.test(w) && !/drawPlan\(|setMesocycle\(/.test(fn.replace(w, '')) && /await saveMesocycle\(/.test(w) && !/saveMesocycle\(/.test(fn.replace(w, '')))
   check('each automatic rebuild begins a new request', /const isCurrent = autoRebuildWrites\.current\.begin\(\)/.test(app))
 
   console.log(`\n${ran} checks ran, ${failures} failed`)

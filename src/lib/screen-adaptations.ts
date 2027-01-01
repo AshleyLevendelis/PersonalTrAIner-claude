@@ -35,6 +35,7 @@ import { loadPlanEditContext } from './plan-edit-context'
 import { updateProfileField } from './profile-store'
 import { planDaysInWindow } from './plan-guard'
 import { EASE_OFF_HALF_SAVED, easeOffHalfSaved } from './coach-voice'
+import { onLatestPlan } from './plan-live'
 
 const DID_NOT_SAVE = "That didn't save — try again in a moment."
 /** A save that half-landed and could not be taken back off is said as that (B6 third review, D), never as "didn't save". */
@@ -81,6 +82,10 @@ export async function applyInjuryFromRow(
    */
   exclusions: string[],
 ): Promise<RowAdaptationResult> {
+  // On the plan as it is, and again when it moved while this was worked out (plan-live.ts).
+  return onLatestPlan(profile.id, mesocycle, plan => applyInjuryFromRowOn(profile, plan, planCreatedAt, hurt, area, exclusions))
+}
+async function applyInjuryFromRowOn(profile: UserProfile, mesocycle: MesocycleWeek[], planCreatedAt: string | undefined, hurt: 'niggle' | 'lasting', area: string, exclusions: string[]): Promise<RowAdaptationResult> {
   const lasting = hurt === 'lasting'
   // WHICH DAYS, FROM DATES. A niggle eases off the next seven days; a lasting
   // one runs from today to the end of the plan. Never "this plan week": that
@@ -154,6 +159,10 @@ export async function applyEquipmentFromRow(
   /** The person's real exclusions — see applyInjuryFromRow. */
   exclusions: string[],
 ): Promise<RowAdaptationResult> {
+  // On the plan as it is, and again when it moved while this was worked out (plan-live.ts).
+  return onLatestPlan(profile.id, mesocycle, plan => applyEquipmentFromRowOn(profile, plan, planCreatedAt, tier, exclusions))
+}
+async function applyEquipmentFromRowOn(profile: UserProfile, mesocycle: MesocycleWeek[], planCreatedAt: string | undefined, tier: string, exclusions: string[]): Promise<RowAdaptationResult> {
   const context = await loadPlanEditContext(profile, mesocycle, planCreatedAt)
   // The seven days the change lasts, from today — the same seven the stored
   // adaptation expires after. It used to be "this plan week", which on a

@@ -44,6 +44,7 @@ const nowMs = () => commandAnchor ?? Date.now()
 /** Who set a round up: him, on a tool of his own, or the app and the coach for him. */
 export type RoundFrom = 'his' | 'plan'
 import { playTimerCue } from '@/lib/timer-cues'
+import { timedRunOf, withStops, type TimedRun } from '@/lib/timed-run'
 import {
   computeStopwatchElapsedMs,
   computeRoundState,
@@ -133,6 +134,8 @@ export interface TimersValue {
    * round is released only after the score lands, as Log session's is.
    */
   stopScoredRound: () => { elapsedSeconds: number; tally: number } | null
+  /** When the stopped round or countdown ran, its pauses with it: what its heart rate and calories are read for. */
+  timedRun?: TimedRun | null
   /** True once any timer (any mode) has running/accumulated state worth showing in the dock. */
   isActive: boolean
   /** Set by BottomDock's timer chip (a different subtree from wherever the Timers screen's Dialog lives) to ask it to open — mirrors useActiveSession's requestedSetFocus channel. */
@@ -255,7 +258,7 @@ export function TimersProvider({ profileId, gpHeld = false, children }: {
   }, [profileId])
 
   const persist = useCallback((stamped: TimerRecord) => {
-    const next = { ...stamped, changedAtIso: new Date(nowMs()).toISOString() }
+    const next = { ...withStops(recordRef.current, stamped, nowMs()), changedAtIso: new Date(nowMs()).toISOString() }
     recordRef.current = next
     setRecord(next)
     if (profileId) saveTimerRecord(profileId, next)
@@ -598,6 +601,7 @@ export function TimersProvider({ profileId, gpHeld = false, children }: {
         customRoundConfig: record.customRoundConfig ?? null,
         running: true,
         roundConfig: { ...queued, rounds: remaining, leadInSeconds: 0, carried },
+        pauses: record.pauses ?? [],
         startedAtIso: new Date(nowMs()).toISOString(),
         currentRound: 1,
         currentPhase: 'work',
@@ -640,6 +644,7 @@ export function TimersProvider({ profileId, gpHeld = false, children }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [countdownRemainingMs, record.running, record.mode])
 
+  const timedRun = useMemo(() => timedRunOf(record), [record])
   const isActive = record.running || record.accumulatedMs > 0 || record.laps.length > 0
 
   const [screenOpenRequested, setScreenOpenRequested] = useState(false)
@@ -670,6 +675,7 @@ export function TimersProvider({ profileId, gpHeld = false, children }: {
     roundTally: record.mode === 'round' ? (record.roundTally ?? 0) : 0,
     addRoundTally,
     stopScoredRound,
+    timedRun,
     isActive,
     screenOpenRequested,
     requestScreenOpen,

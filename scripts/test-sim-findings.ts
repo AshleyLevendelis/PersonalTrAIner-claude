@@ -212,7 +212,9 @@ console.log('\nR. The lead\'s review of e6b989f')
   for (const [label, days] of [['12 days (hold)', 12], ['25 days (eased)', 25], ['45 days (eased below the testing price)', 45]] as const) {
     const lay = layoffStatus(daysBack(days), today)
     const c = await at(6, today, lay)
-    const want = Math.min(price, easeWeightKg(62.5, lay, getExerciseEntry(BENCH)))
+    // (From three weeks away the row is said at RPE 6-7, 28 Dec 2026, come-back.ts, so its testing price is that effort's.)
+    const priceBack = lay.factor < 1 ? prescribeLoad(getExerciseEntry(BENCH)!, male as never, { targetRpeLabel: 'RPE 6-7', isFirstBlock: true, isCalibrationWeek: true, sets: 2, repRangeLabel: '6-8' }).starting_weight_kg! : price
+    const want = Math.min(priceBack, easeWeightKg(62.5, lay, getExerciseEntry(BENCH)))
     check(`R1. never logged, after a break of ${label}: the lower of the testing price and the eased number (${want}), said as a first session back`, lay.band !== 'none' && c.loads[BENCH] === want && /back from your break/.test(c.notes[BENCH]?.note ?? ''), { band: lay.band, c })
   }
   // MUST 2: a session short of the plan's reps on a day off the plan is evidence; never read past to an older good one.

@@ -27,7 +27,7 @@ import { getExerciseId, getExerciseEntry } from './exercise-db'
 import { isMainLiftSlot } from './mesocycle-edit'
 import { kgWords } from './load-prescription'
 import { writeBlockWeight } from './block-weight'
-import { saveMesocycleWeek } from './mesocycle-persistence'
+import { saveWeeks } from './mesocycle-persistence'
 import { supabase } from './supabase'
 
 export interface LoadSuggestionRow {
@@ -231,7 +231,7 @@ export async function confirmLoadSuggestion(
   const patchedWeeks = writeBlockWeight(mesocycle, profile, { blockNumber: suggestion.block_number, dayName: suggestion.day_name, exIndex: suggestion.exercise_index, exerciseName: suggestion.exercise_name, weightKg: suggestion.proposed_weight_kg })
     .filter(w => w.block_number === suggestion.block_number)
 
-  await Promise.all(patchedWeeks.map(w => saveMesocycleWeek(profileId, w)))
+  await saveWeeks(profileId, patchedWeeks, mesocycle)
   await supabase.from('load_suggestions').update({ status: 'confirmed', resolved_at: new Date().toISOString() }).eq('id', suggestionId)
 
   const patchedByWeekNumber = new Map(patchedWeeks.map(w => [w.week_number, w]))

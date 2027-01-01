@@ -17,6 +17,7 @@ import { useTimers } from '@/hooks/useTimers'
 import { useViewportInset } from '@/hooks/useViewportInset'
 import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
 import { RestBar, restDoneSpoken } from '@/components/RestBar'
+import { FIELD, roundPhaseOf } from '@/components/timers/round-phase'
 import { useBottomDockHeight } from '@/hooks/useBottomDockHeight'
 import { tabHash, useAppRoute } from '@/lib/app-route'
 import { getAppNow } from '@/lib/dev-clock'
@@ -198,17 +199,22 @@ function DockBar() {
         ? (timers.isCountdownDone ? "Timer · Time's up"
           : `Timer · ${formatDuration(timers.countdownRemainingMs ?? 0)}${timers.running ? '' : ' · Paused'}`)
       : `${timers.mode === 'lap' ? 'Lap' : 'Stopwatch'} · ${formatDuration(timers.elapsedMs)}`
+    // THE ROUND'S OWN COLOUR (1 Jan 2027, his "the round timer at the bottom of the screen should reflect the colour of the
+    // round"): filled as the full-screen round is, from its map, so a glance says work, rest or get ready on any tab.
+    const field = timers.mode === 'round' && timers.roundConfig ? FIELD[roundPhaseOf(timers)] : null
     return (
       <div ref={dockRef} className="fixed left-4 right-4 z-50 md:left-auto md:right-4 md:w-96" style={bottomStyle}>
         <button
           type="button"
+          data-testid="timer-chip"
+          style={field ? { background: field.bg, color: field.ink, boxShadow: `0 0 calc(14px * var(--glow-strength, 1)) color-mix(in srgb, ${field.bg} 60%, transparent)` } : undefined}
           // THE CHIP GOES WHERE THE TIMERS ARE, from any tab (1 Nov 2026, whole-app test): it asked the Exercise screen
           // to open them, so off Exercise the tap did nothing, and on Tools the chip was the only sign one was running.
           // Tools takes the request and opens the timer that is running.
           onClick={() => { window.location.hash = tabHash('tools'); timers.requestScreenOpen() }}
-          className="w-full rounded-xl bg-card/95 glow-mint-box backdrop-blur-sm shadow-lg px-3 py-1.5 flex items-center gap-1.5 text-xs font-medium tabular-nums text-left"
+          className={`w-full rounded-xl ${field ? '' : 'bg-card/95 glow-mint-box'} backdrop-blur-sm shadow-lg px-3 py-1.5 flex items-center gap-1.5 text-xs font-medium tabular-nums text-left`}
         >
-          <Timer className="h-3 w-3 text-primary-text shrink-0" />
+          <Timer className={`h-3 w-3 shrink-0 ${field ? '' : 'text-primary-text'}`} />
           {chipLabel}
         </button>
       </div>

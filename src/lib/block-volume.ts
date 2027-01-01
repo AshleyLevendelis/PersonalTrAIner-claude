@@ -187,7 +187,7 @@ export function settleBlockVolume(weeks: readonly MesocycleWeek[], rules: Volume
     const kept = (before: number[][]) => ledgers.every((l, w) => l.core <= Math.max(band.ceiling, was[w]) && BIG_MUSCLES.every((x, i) => l[x] <= Math.max(band.ceiling, before[w][i]))) && bystanders((x, w) => Math.max(band.floor[x], near(w, BIG_MUSCLES.indexOf(x))))(before)
     return here.filter(s => /compound/.test(s.entry.mechanics_tier) && s.entry.movement_pattern !== 'carry' && s.role !== 'conditioning' && !s.ramp && !his(s.name) && s.rows.every(r => r.sets === 2) && (s.role === 'main' || mainMost(day) > 2))
       .sort((a, b) => loaded(b) - loaded(a))
-      .some(s => [...small3].sort((a, b) => b.rows[0].sets - a.rows[0].sets).concat(slots.filter(o => { const m = directly(s); return o.day !== day && daySets(o) > daySets(s) && free(o) && !!m && (small(o) === 1 ? (o.share[m] ?? 0) > 0 && o.rows[0].sets >= 3 : o.share[m] === 1 && o.rows[0].sets >= 4) })).some(o => attempt([[s, 1], [o, -1]], kept)))
+      .some(s => { const m = directly(s), here2 = daySets(s); return [...small3].sort((a, b) => b.rows[0].sets - a.rows[0].sets).concat(slots.filter(o => !!m && o.day !== day && (small(o) === 1 ? (o.share[m] ?? 0) > 0 && o.rows[0].sets >= 3 : o.share[m] === 1 && o.rows[0].sets >= 4) && free(o) && daySets(o) > here2)).some(o => attempt([[s, 1], [o, -1]], kept)) })
   }
 
   // 1. OVER THE CEILING. Where the muscle is over by a whole exercise and its day holds two others for it, that exercise goes

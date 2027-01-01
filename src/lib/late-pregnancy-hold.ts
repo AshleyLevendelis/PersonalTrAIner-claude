@@ -122,7 +122,10 @@ export function holdLatePregnancyWeek(
       // A NEW BLOCK'S VERSION OF A LIFT IS THE SAME LIFT HERE (26 Dec 2026): held by name alone, a deadlift held at 40 kg came back at
       // 50 as the trap bar. One the last week of its kind did not hold takes the LIGHTER of that week's number and its own from an
       // earlier block (asked of its own alone, a trap bar from before 28 weeks came back at 75 kg over a deadlift held at 65).
-      const own = heldByLift.get(ex.name), kind = weekLate ? heldForItsKind(ex.name, entry, heldByLift, findEntry, own != null) : undefined
+      // (And never over what the plan last PRINTED for it, a find-your-weight guess before 28 weeks included, 28 Dec 2026: a hip thrust put
+      // back at week 6 at 32.5 kg had returned at its week 5 number, 35, in the block past 28.)
+      const read = heldByLift.get(ex.name), shown = heldByLift.get(PRINTED + ex.name)
+      const own = weekLate && read != null && shown != null ? Math.min(read, shown) : read, kind = weekLate ? heldForItsKind(ex.name, entry, heldByLift, findEntry, own != null) : undefined
       const held = own != null && kind != null ? Math.min(own, kind) : own ?? kind
       if (isDeload) {
         if (canWrite && weekLate && held != null && ex.suggested_load_kg > held * DELOAD_LOAD_FRACTION) {

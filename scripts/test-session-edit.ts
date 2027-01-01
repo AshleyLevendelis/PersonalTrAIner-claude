@@ -510,7 +510,7 @@ console.log('\n6. One saver, two surfaces — and the coach on the proposal rail
     /addExerciseToSession|removeExerciseFromSession|moveExerciseInSession/.test(bodyOf(n)))
   check('the session-edit-backed executors are found', sessionEditBacked.length >= 3, sessionEditBacked)
   const notSaving = sessionEditBacked.filter(n =>
-    !/saveScopedEdit\(profile\.id, result\.mesocycle, payload\.weekNumber, payload\.scope\)/.test(bodyOf(n)))
+    !/saveScopedEdit\(profile\.id, result\.mesocycle, payload\.weekNumber, payload\.scope, \{ from: mesocycle \}\)/.test(bodyOf(n)))
   check('every one of them saves through the one scoped saver', notSaving.length === 0, notSaving)
   const sideWriting = sessionEditBacked.filter(n => /saveMesocycleWeek\(|\.from\(/.test(bodyOf(n)))
   check('...and none of them writes a week any other way', sideWriting.length === 0, sideWriting)

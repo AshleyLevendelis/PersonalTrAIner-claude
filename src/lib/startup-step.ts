@@ -16,3 +16,13 @@ export async function startupStep<T>(label: string, run: () => Promise<T> | T, n
     return nothing
   }
 }
+
+/**
+ * WHAT COMES AFTER THE CHAIN WAITS FOR IT, BUT NOT FOR EVER (1 Jan 2027): one read that never answered held back the silent safety fix until the next
+ * open. Each step writes through the plan's queue, so one still running when its time is up can finish later and do no harm.
+ */
+const STARTUP_WAIT_MS = 20_000
+export async function noLongerThan(work: Promise<unknown>, ms = STARTUP_WAIT_MS): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try { await Promise.race([work, new Promise(r => { timer = setTimeout(r, ms) })]) } catch (err) { console.error('The start-up chain stopped:', err) } finally { clearTimeout(timer) }
+}

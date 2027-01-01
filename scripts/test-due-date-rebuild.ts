@@ -132,7 +132,8 @@ async function main() {
     check('a failure is never silent: it says so and offers Try again', /if \(failed \|\| !rebuilt\) \{ setDueDateNotice\(\{ kind: 'failed', inv\b/.test(run) && /data-testid="due-date-retry"/.test(app) && /DUE_DATE_REBUILD_WORDS\.failed/.test(app))
     const undo = app.slice(app.indexOf('const undoDueDateRebuild'), app.indexOf('const handlePlanInvalidated'))
     check('Undo goes through the rule that keeps her pregnancy bans, and says so', /undoKeepingPregnancyRules\(n\.previous, n\.rebuilt, n\.p,/.test(undo) && /setDueDateNotice\(\{ kind: 'undone' \}\)/.test(undo) && /DUE_DATE_REBUILD_WORDS\.undone/.test(app))
-    check('...only while the plan is as the rebuild left it, for ten minutes', /mesocycle !== n\.rebuilt \|\| Date\.now\(\) - n\.at > 10 \* 60_000/.test(undo))
+    // (`mesocycle` is the plan as stored; the one on screen, shownPlan, is a copy of it once her due date falls inside it: verify:due-date-rebuild B1.)
+    check('...only while the plan is as the rebuild left it, for ten minutes', /if \(mesocycle !== n\.rebuilt \|\| Date\.now\(\) - n\.at > 10 \* 60_000/.test(undo))
     const profile = strip(readFileSync('src/components/ProfileScreen.tsx', 'utf8'))
     check('Profile hands the change on only after the save lands', /updateProfileField\(profileId, patch\)\.then\([\s\S]{0,600}if \(invalidation\) onPlanInvalidated\?\.\(invalidation\)/.test(profile))
   }

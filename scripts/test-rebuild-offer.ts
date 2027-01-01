@@ -413,7 +413,7 @@ console.log('\n4. Nothing rebuilds without somebody saying yes')
   check('...and is handed the days already trained, read at the tap',
     // RE-ANCHORED 14 Nov 2026: the rebuild moved into one helper shared with the first-session lifts card
     // (rebuildPlanFrom, taking the profile to rebuild from); the property is unchanged.
-    /const context = await loadPlanEditContext\((p|profile), mesocycle, mesocycleCreatedAt \?\? \1\.created_at\)\s*(?:\/\/[^\n]*\n\s*)?(?:if \(context\.readFailed\) return REBUILD_READ_FAILED\s*)?const result = await rebuildFromCurrentWeek\(\1, effectiveExclusions, mesocycle, currentWeek, context(?:, \{[^\n]*\})?\)/.test(app)
+    /const context = await loadPlanEditContext\((p|profile), mesocycle, mesocycleCreatedAt \?\? \1\.created_at\)\s*(?:\/\/[^\n]*\n\s*)?(?:if \(context\.readFailed\) return REBUILD_READ_FAILED\s*)?(?:\/\/[^\n]*\n\s*)?return onLatestPlan\(p\.id, mesocycle, async plan => \{\s*const result = await rebuildFromCurrentWeek\(\1, effectiveExclusions, plan, currentWeek, context(?:, \{[^\n]*\})?\)/.test(app)
       && /await rebuildPlanFrom\(profile, rebuildPreview\?\.seedKey(?:, planInvalidation)?\)/.test(app))
 
   // THE WORDS HAVE TO REACH A SCREEN. Everything above proves the offer is

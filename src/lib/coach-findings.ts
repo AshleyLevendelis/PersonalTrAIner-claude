@@ -24,7 +24,7 @@ import type { Finding, PointMade } from './coach-decide'
 import { notLoggedFinding, type FactData, type LiftSaid, type NextSaid, type StuckSaid, type WeightSaid } from './coach-says'
 import { todaysCardWeights, liveRowExercise, nextCards, cardCtxReader, mainSlotLastDate, withEasySteps, readEasySteps, readTakenOffers, type CardNote, type CardWeightsInput, type CardWeightsReads, type NextCard } from './todays-card-weights'
 import { readSessionOn, planSessionSets, getDoubleProgressionRecommendation, saidForRange } from './progression-engine'
-import { getLastSessionSets, lastSessionReader } from './set-log-store'
+import { getLastSessionSets, getTrainingRows, lastSessionReader } from './set-log-store'
 import { layoffStatus, liftLayoff, easesWeights, NO_LAYOFF } from './layoff'
 import { lifterContextOf } from './lifter-context'
 import { isPregnant, healthConditionsKnown } from './health-conditions'
@@ -218,7 +218,7 @@ function nextSaid(row: Exercise, note: CardNote | undefined, week: MesocycleWeek
 
 // ---- reads that say when they fail -------------------------------------------
 
-const REAL: CardWeightsReads = { lastSessionSets: getLastSessionSets, recommendation: getDoubleProgressionRecommendation, sessionReader: lastSessionReader }
+const REAL: CardWeightsReads = { lastSessionSets: getLastSessionSets, recommendation: getDoubleProgressionRecommendation, sessionReader: lastSessionReader, trainingRows: getTrainingRows }
 
 /** The card's own reads, watched: one failure anywhere and nothing read through them is used. */
 function watched(given: CardWeightsReads): { reads: CardWeightsReads; failed: () => boolean } {
@@ -232,6 +232,7 @@ function watched(given: CardWeightsReads): { reads: CardWeightsReads; failed: ()
       lastSessionSets: (u, id, before, o = {}) => seen(given.lastSessionSets(u, id, before, { ...o, onFail: () => { fail(); o.onFail?.() } })),
       recommendation: (u, name, date, high, ctx = {}) => seen(given.recommendation(u, name, date, high, { ...ctx, onReadFail: () => { fail(); ctx.onReadFail?.() } })),
       ...(sessionReader ? { sessionReader: ((u, id, o = {}) => { const read = sessionReader(u, id, { onFail: () => { fail(); o.onFail?.() } }); return (b: string) => seen(read(b)) }) as typeof sessionReader } : {}),
+      ...(given.trainingRows ? { trainingRows: given.trainingRows } : {}),
     },
   }
 }
