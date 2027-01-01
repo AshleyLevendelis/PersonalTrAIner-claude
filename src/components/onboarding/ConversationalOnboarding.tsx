@@ -11,6 +11,7 @@ import { describeActivity } from '@/lib/concurrent-activity'
 import { SlotChipsCard } from './SlotChipsCard'
 import { HealthScreenCard, type HealthScreenAnswer } from './HealthScreenCard'
 import { namesASign } from '@/lib/gp-hold'
+import { CRISIS_LINE, saysCrisis } from '@/lib/crisis'
 import { SlotNumericCard } from './SlotNumericCard'
 import {
   ONBOARDING_SLOTS,
@@ -1303,6 +1304,14 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
     // A phone's curly apostrophe is made plain before any of the app's readers see it (plainTyped).
     const trimmed = plainTyped(text.trim())
     if (!trimmed || busy) return
+    // SOMEBODY IN CRISIS (crisis.ts): the app answers at once, nothing is recorded, sent or asked. The open question stays where it is.
+    if (!preRecorded && saysCrisis(trimmed)) {
+      const ws = makeWorkingState()
+      ws.newMessages.push({ role: 'user', content: trimmed, forCoach: '(They said something hard about how they are feeling, and the app answered it.)' }, { role: 'assistant', content: CRISIS_LINE })
+      commitWorkingState(ws)
+      scrollToBottom(true)
+      return
+    }
     // A SIGN TYPED ON THE HEALTH SCREEN (27 Dec 2026; gp-hold.ts): the approved message at once, nothing recorded, nothing sent to
     // the coach; the card stays for his taps, which are the answer.
     const healthCard = messages.find(m => isLiveCard(m) && isHealthScreenSlot(m.slotCard))

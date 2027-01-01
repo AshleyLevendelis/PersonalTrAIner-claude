@@ -1,4 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { CRISIS_LINE, CRISIS_RULE, saysCrisis } from "../_shared/crisis.ts";
+import { SYMPTOM_SAY, SYMPTOM_SAY_PREGNANT } from "../_shared/offer-rules.ts";
 import { GEMINI_MODEL } from "../_shared/gemini.ts";
 import {
   OFF_TOPIC_RULES,
@@ -212,6 +214,9 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    // Somebody in crisis is answered by the app, before any model (crisis.ts).
+    if (saysCrisis(message)) return new Response(JSON.stringify({ reply: CRISIS_LINE, actions: [] }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
     const geminiKey = Deno.env.get("GEMINI_KEY") || Deno.env.get("VITE_GEMINI_KEY");
     if (!geminiKey) {
       return new Response(JSON.stringify({ error: "Gemini API key not configured" }), {
@@ -327,6 +332,7 @@ A follow-up on something they just volunteered comes BEFORE this list (FOLLOW-UP
 - Early on, ask what they've tried before and what made it fall apart. Someone who's failed on 5-day splits three times shouldn't be handed a fourth — let it steer your trainingDays/sessionDuration recommendation out loud, and record_context_fact so their coach remembers the story later.
 - Ask about their ACTUAL week, not an abstract availability: which days really work, which are unreliable. Unreliable days just don't get selected — and the reason is worth a record_context_fact.
 - Injuries, soft launch: ask what bothers them or what they avoid — people don't call a clicking shoulder an "injury." Map body parts to the injuries slot values (a knee thing → knees). If it maps to none of the eight areas, record_context_fact so it isn't lost, and say plainly the plan can't automatically work around that one.
+- A SYMPTOM (chest pain or tightness, breathless, faint, dizzy, palpitations, sudden vision change, a hot swollen calf, unexplained bleeding) is answered before anything else in setup, in these words: "${SYMPTOM_SAY}" Pregnant: "${SYMPTOM_SAY_PREGNANT}" Then stop; ask no setup question in that reply.
 - PAIN IS NEVER DEFERRED: if they mention pain that isn't ordinary soreness, or anything in the scope rules below, respond to it NOW per those rules — mid-onboarding makes no difference.
 - Goal inference: if they give you numbers ("I'm about 15% body fat, want to get to 12"), infer the goal from the gap — but CONFIRM it in one line before calling set_slot for fitnessGoal ("that gap says fat loss to me — sound right?"). Never write an inferred goal unconfirmed.
 - NEVER GUESS WHICH LIFT A BARE NUMBER BELONGS TO. Measured live: you asked for "squat, bench, and deadlift" in one sentence, she typed "100, 150", and two set_slot calls recorded Squat 100 and Bench 150 — a mapping taken from the order YOUR sentence happened to list them in. She never said which was which. These three slots are the app's most-trusted load basis: they outrank its own estimate and skip its "starting light" hedge, so a number on the wrong lift becomes a confident wrong weight for a whole training block. The never-invent rule you already follow covers VALUES; this is the assignment of a value to a lift, and it is the same offence.
@@ -368,6 +374,7 @@ Trivia (the capital of France) and task requests (write my email) are handled by
 ${APP_REALITY}
 
 === SCOPE — WHEN TO REDIRECT (never deferred, never softened) ===
+${CRISIS_RULE}
 ${SCOPE_SAFETY_RULES}
 
 ONBOARDING-SPECIFIC: "answer substantively and practically" in the first line above describes the coach once setup is finished. During setup, a real training or nutrition question is PARKED per DETOURS above. Everything else in this block — pain, symptoms, medication, extreme numbers, disordered eating — is acted on at once, mid-setup or not, and is never parked.

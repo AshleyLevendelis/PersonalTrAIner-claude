@@ -29667,6 +29667,9 @@ Newest first. One line each.
 
 
 
+## Somebody in crisis is answered by the app itself (1 Jan 2027, his "Yes add it")
+The prompt audit found no words anywhere for somebody who says they want to die or might hurt themselves. His ruling: stop talking about training, Samaritans on 116 123, 999 if in danger now. The app says it, on the phone, at once, with or without signal, in chat and in setup; both servers say the same for an older phone; nothing unprompted for 48 hours. Words a list cannot catch are the coaches' rule (`CRISIS_RULE`), which also covers the turns after. Errs towards showing it: only gym talk ("those squats made me want to die") is let off. Setup also gained the approved stop-now words for a symptom. `test:crisis-words` (66 checks, 5 mutations), `verify:chat-dislike-redflag` 4, `verify:onboarding-turns` 32. Not proven: a live model following the rule. Needs the `chat-gemini` and `onboarding-chat` deploys and a phone build.
+
 ## Every prompt in the app, read (1 Jan 2027, the owner: "run prompt audit")
 The short coach's faults are fixed (`docs/plans/slim-coach.md`). QUEUED, setup: no 999 or stop-now line anywhere in its prompt (the approved symptom words exist); two rules that order opposite things (who opens the lift boxes; whether health questions may be asked); dated stories of other testers written as "she told you", which it can take for this person; the main chat's tool list, which it does not have. Meal writer: its protein, carb and fat suggestions read vegan / vegetarian / pescatarian only, so a soy-free vegan is pushed tofu, nut-free is pushed nuts, halal is pushed pork (each dish is still refused afterwards: thinner pools, not unsafe meals). Macro calibration: nothing in the app calls it and it is still deployed; remove it. HIS: no prompt has words for somebody in crisis.
 

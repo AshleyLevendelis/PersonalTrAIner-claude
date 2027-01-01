@@ -334,6 +334,7 @@
     "test:cardio-session": "tsx scripts/test-cardio-session.ts",
     "test:tempo-prescription": "tsx scripts/test-tempo-prescription.ts",
     "test:training-week": "tsx scripts/test-training-week.ts",
+    "test:crisis-words": "tsx scripts/test-crisis-words.ts",
     "test:coach-rules-sync": "tsx scripts/test-coach-rules-sync.ts",
     "test:coach-facts": "tsx scripts/test-coach-facts.ts",
     "test:undo-route": "tsx scripts/test-undo-route.ts",

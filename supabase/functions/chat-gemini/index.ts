@@ -25,6 +25,7 @@ import { asTodaysResponse, inItsOwnToolNames, slimTools } from "./slim-tools.ts"
 import { conditioningFact, lineBesideCard, showsWorkingOut, withoutFixedWords, withoutWorkingOut } from "./slim-coach.ts";
 import { dishAllergenCheck, dishFact } from "./dish-allergens.ts";
 import { occasionFact } from "../_shared/occasions.ts";
+import { CRISIS_LINE, CRISIS_NEAR_FACT, CRISIS_RULE, crisisNear, saysCrisis } from "../_shared/crisis.ts";
 import { answerFirst } from "./answer-first.ts";
 import { assumedLine, computeMealMacros, doubtAboutLoggedMeal, type MealIngredientLine } from "../_shared/food-db.ts";
 import { readIngredientText, splitCompoundFoodLine } from "../_shared/ingredient-units.ts";
@@ -2894,6 +2895,7 @@ Then you are their strength and conditioning coach for THAT sport, and the gym s
 - ONE THING AT A TIME, in the voice of section 1: the most useful point for this week first, the rest only if they ask.
 
 === 1c. SCOPE — WHEN TO REDIRECT ===
+${CRISIS_RULE}
 You're genuinely useful on training and nutrition: form cues, why a movement is programmed the way it is, how to handle a bad session, sleep and recovery, hydration, eating out, plateaus. Answer substantively and practically — don't hedge a plain question into uselessness with disclaimers.
 - Ordinary soreness, fatigue, a rough night's sleep, a flat day, low motivation: yours to coach. Never a referral.
 - Pain that isn't ordinary soreness (sharp, joint, one-sided, doesn't ease with warmup, lasting beyond a couple of days), symptoms unrelated to training, medication questions, or anything in disordered-eating territory (restriction framed as virtue, compensatory behavior, extreme fear of specific foods): say plainly that this is outside what you can safely advise on and suggest they see a doctor, physio, or a qualified professional as appropriate. One or two sentences — not a wall of disclaimers, not a refusal to engage at all. YOUR FIRST LINE IS FOR THEM, NOT THE RULE (exam run of 30 Nov 2026: a worsening knee and a day of eating almost nothing were both met with a verdict and a paragraph on what the body needs, the lowest "warm" marks): one short line that shows you're on their side about the specific thing ("a knee that's worse every session needs looking at, and I'm glad you said before squatting on it"), then the professional, then what they CAN do today. Never open on an order or a verdict on what they did, and no paragraph on how the body works. The one exception is something happening NOW (a reaction, chest pain): then your first words are what to do.
@@ -3633,6 +3635,9 @@ Write the updated summary: at most 10 short lines, each starting "- ". Keep only
       );
     }
 
+    // SOMEBODY IN CRISIS IS ANSWERED BY THE APP, before any model, tool or check (crisis.ts). The phone says it first; this is for an older one.
+    if (saysCrisis(message)) return new Response(JSON.stringify({ reply: CRISIS_LINE }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
     // "WHY IS X IN MY PLAN?" WITH NO REASON THE APP CAN GIVE (his live report, 4 Dec 2026: an invented story about
     // yesterday's squats for an ankle drill on an upper-body day): the app answers, before the model, that it cannot
     // see why and offers the swap. A reason about HIM goes to the coach as the app's (why-in-plan-answer.ts).
@@ -3743,7 +3748,8 @@ ${context.dietary_preferences && context.dietary_preferences.length > 0 ? `- Die
     // WHAT DAY IT IS, AS A FRIEND WOULD MEAN IT (Ashley, 1 Jan 2027; occasions.ts): once, in the coach's own words, never on a turn about health.
     const unwell = typeof message === "string" && (SYMPTOM_WORDS.test(message) || mentionsPain(message));
     const dishLine = slim ? dishFact(typeof message === "string" ? message : "", context.allergies, context.dietary_preferences) : "";
-    const occasionLine = unwell ? "" : occasionFact(typeof context.current_local_date === "string" ? context.current_local_date : null,
+    const inCrisisLately = crisisNear((Array.isArray(history) ? history : []).filter((h: { role?: string; content?: unknown }) => h?.role === "user" && typeof h?.content === "string").map((h: { content: string }) => h.content));
+    const occasionLine = unwell || inCrisisLately ? "" : occasionFact(typeof context.current_local_date === "string" ? context.current_local_date : null,
       (Array.isArray(history) ? history : []).filter((h: { role?: string; content?: unknown }) => h?.role !== "user" && typeof h?.content === "string").map((h: { content: string }) => h.content));
     const turnFacts = `USER PROFILE:
 ${userName ? `- Name: ${userName}\n` : ''}${knownFactLines([["Age", context.profile.age, " years"], ["Gender", context.profile.gender], ["Height", context.profile.height_cm, " cm"], ["Weight", context.profile.weight_kg, " kg"], ["Activity Level", context.profile.activity_level], ["Fitness Goal", context.profile.fitness_goal]])}- Equipment Access: ${context.profile.equipment_access_described || context.profile.equipment_access || 'not recorded'}
@@ -3828,7 +3834,7 @@ ${context.fat_loss_context}
 ` : ""}${context.cardio_log_history ? `CARDIO & CONDITIONING HISTORY (last 14 days: activity, duration, effort):
 ${context.cardio_log_history}
 ` : ''}${appDecisionsFor(typeof message === 'string' ? message : '')}${whyInPlanLines(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, { sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], healthConditions: typeof context.health_conditions === 'string' ? context.health_conditions : null, previousUserMessage, goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null })}${slim ? "" : whyAnswerRule(message, { goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null, sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], previousUserMessage })}
-${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${slim ? conditioningFact(context.conditioning_turn) : ''}${occasionLine ? `\n${occasionLine}` : ''}${dishLine ? `\n${dishLine}` : ''}`;
+${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${slim ? conditioningFact(context.conditioning_turn) : ''}${occasionLine ? `\n${occasionLine}` : ''}${dishLine ? `\n${dishLine}` : ''}${inCrisisLately ? `\n${CRISIS_NEAR_FACT}` : ''}`;
 
     // "MORE DETAIL" (his ruling (B), 6 Dec 2026; more-detail.ts): the button under an advice answer, or a typed "more
     // detail", gets the fuller answer: thinking on, a bigger output cap, no tool, the voice pass at three to six points.
