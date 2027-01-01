@@ -71,6 +71,8 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
         : /shoulder|niggle/i.test(said) ? { reply: 'Is that sharp, or a niggle that comes and goes?' }
         : /missed monday/i.test(said) ? move(${J(iso(-2))})
         : /both.*friday/i.test(said) ? move(${J(iso(2))}, ${J(iso(0))}, 'both')
+        : /push session to saturday/i.test(said) ? move(${J(iso(-2))}, ${J(iso(3))})
+        : /saturday's push/i.test(said) ? move(${J(iso(3))}, ${J(iso(0))})
         : /upper body/i.test(said) ? move(${J(iso(-2))}, ${J(iso(0))})
         : /do both/i.test(said) ? move(${J(iso(-2))}, ${J(iso(0))}, 'both')
         : /^yes please$/i.test(said) ? { reply: 'Done, Push & Press is on today now.' }
@@ -142,6 +144,12 @@ check("5c. a day with nothing on it is said so, never turned round into moving t
 await asks('swap Saturday with today')
 check('5d. ...a swap with a rest day moves the one session there is', /put today's Squat & Carry on Saturday/.test(await ev(`document.body.innerText`)))
 
+// His "Move Sundays push session to today" (1 Jan 2027): a session moved once already is named by the day it is on.
+check('5d2. fresh page', await boot('freedom=1&n=14') === true)
+await asks("Move Monday's push session to Saturday"); await clickLast('Apply'); await wait(1500)
+await asks("Move Saturday's push session to today")
+const re = await ev(`document.body.innerText.replace(/\\s+/g, ' ')`)
+check("5d3. it is Saturday's Push & Press, traded with today's, and no Monday is called missed", /do Saturday's Push & Press today, and move Squat & Carry to Saturday\?/.test(re) && !/Monday won't count/.test(re.slice(re.lastIndexOf("Saturday's push session"))), re.slice(-500))
 check('5e. fresh page', await boot('freedom=1&n=4') === true)
 await asks('take today off')
 await asks("Move Monday's push session to today")

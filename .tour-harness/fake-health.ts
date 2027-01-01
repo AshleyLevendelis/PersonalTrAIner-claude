@@ -14,9 +14,13 @@ if (platform === 'ios' || platform === 'android') {
   const w = window as unknown as { __healthSteps?: number }
   w.__healthSteps = Number(q.get('healthsteps') ?? '6400')
   ;(window as unknown as { __healthRefused?: boolean }).__healthRefused = q.get('healthrefused') === '1'
+  // &healthslow=MS: the store answers this long after it is asked (a slow phone). window.__healthSynced = true: a watch that
+  // had not synced (healthheart=none, healthkcal=0) has now (1 Jan 2027, verify:round-figures).
+  const slow = Number(q.get('healthslow') ?? '0')
+  const synced = () => (window as unknown as { __healthSynced?: boolean }).__healthSynced === true
   const adapter: HealthAdapter = {
     platform,
-    isAvailable: async () => { calls.push('isAvailable'); return q.get('healthmissing') === '1' ? { available: false, reason: 'not installed' } : { available: true } },
+    isAvailable: async () => { calls.push('isAvailable'); if (slow) await new Promise(r => setTimeout(r, slow)); return q.get('healthmissing') === '1' ? { available: false, reason: 'not installed' } : { available: true } },
     requestStepsAccess: async () => { calls.push({ request: ['steps'] }); return q.get('healthdenied') !== '1' },
     // &healthrefused=1: the step read is refused, as the Android plugin refuses it once the permission is gone (code
     // 'permission-denied'). window.__healthRefused = false gives it back.
@@ -31,7 +35,7 @@ if (platform === 'ios' || platform === 'android') {
     heartRateSamples: async (start, end) => {
       calls.push({ heart: [start.toISOString(), end.toISOString()] })
       // &healthheart=none: a watch whose heart rate has not reached the phone yet (a Galaxy Watch, 27 Nov 2026).
-      if (q.get('healthheart') === 'none') return []
+      if (q.get('healthheart') === 'none' && !synced()) return []
       const out: { bpm: number; at: string }[] = []
       // THE SHAPE OF A REAL SESSION across whatever window is asked (26 Nov 2026, so the summary's graph has something
       // true to draw): a warm-up climbing from 108, a steady middle near 150, a push to 172 late on, then easing off.
@@ -48,7 +52,7 @@ if (platform === 'ios' || platform === 'android') {
     //   &healthkcal=N   calories the watch reports (default 300); &healthkcal=0 a watch that has not synced yet
     requestActivityAccess: async () => { calls.push({ request: ['steps', 'distance', 'calories', 'heartRate'] }); return q.get('healthdenied') !== '1' },
     distanceMetersBetween: async (start, end) => { calls.push({ distance: [start.toISOString(), end.toISOString()] }); return Number(q.get('healthdistance') ?? '3840') },
-    activeKcalBetween: async (start, end) => { calls.push({ kcal: [start.toISOString(), end.toISOString()] }); return Number(q.get('healthkcal') ?? '300') },
+    activeKcalBetween: async (start, end) => { calls.push({ kcal: [start.toISOString(), end.toISOString()] }); return synced() ? 210 : Number(q.get('healthkcal') ?? '300') },
     restingHeartRateSamples: async (_start, end) => {
       calls.push('resting')
       // &healthnoresting=1: a watch that shares heart rate and no resting figure (Samsung Health, as reported).

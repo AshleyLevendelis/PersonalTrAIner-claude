@@ -16,6 +16,7 @@ import {
   planStopsOn,
 } from '@/lib/own-workout-plans'
 import { onOwnWorkoutOpen, takeOwnWorkoutOpen } from '@/lib/own-workout-open'
+import { bodyForEstimate } from '@/lib/activity-figures'
 import { useRecording } from '@/lib/recording-store'
 import { useOwnInstead } from '@/hooks/useOwnInstead'
 import { onOpenRequest, takeOwnWorkoutRequest } from '@/lib/open-request'
@@ -465,7 +466,7 @@ export function ActiveCardio({ profileId, today, profile }: { profileId: string 
   return (
     <Suspense fallback={null}>
       <RecordActivityCard profileId={profileId} date={today}
-        body={{ weightKg: profile?.weight_kg ?? null, age: profile?.age ?? null, gender: profile?.gender === 'male' || profile?.gender === 'female' ? profile.gender : null }}
+        body={bodyForEstimate(profile)}
         zoneFallback={profile} noHeartBands={zonesBarred(profile?.health_conditions)} />
     </Suspense>
   )

@@ -3,7 +3,7 @@ import { Check, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { LiveHeart } from '@/components/LiveHeart'
 import { EffortBox } from '@/components/exercise/CardioSetRow'
-import { WorkoutFigures, zonesFor } from '@/components/WorkoutFigures'
+import { FiguresNotes, WorkoutFigures, zonesFor } from '@/components/WorkoutFigures'
 import { clockText, type BodyForEstimate } from '@/lib/activity-figures'
 import {
   discardRecording, endRecording, gatherFigures, logRecording, looksForgotten, resumeRecording,
@@ -249,9 +249,6 @@ export function RecordActivityCard({ profileId, date, body, zoneFallback, noHear
   const forgotten = looksForgotten(rec)
   const start = new Date(rec.startedAt), end = new Date(rec.endedAt)
   const minutes = figures?.minutes ?? Math.max(1, Math.round((end.getTime() - start.getTime()) / 60000))
-  // What is still to come from a watch that syncs late, heart rate included (27 Nov 2026: his Galaxy Watch walk).
-  const missing = figures?.phoneRead ? [onFoot && figures.steps == null && 'steps', figures.avgHeartRate == null && 'heart rate', figures.kcal == null && 'calories'].filter(Boolean) as string[] : []
-  const missingWords = missing.length <= 1 ? missing.join('') : `${missing.slice(0, -1).join(', ')} or ${missing[missing.length - 1]}`
 
   // THE ZONE, when the heart rate gives one: the zone the summary calls "mostly", from the same readings. The effort
   // stored is that zone's own word (zones 1-2 Easy, 3 Steady, 4-5 Hard: heart-series.ts ZONES), so the week and the
@@ -285,20 +282,7 @@ export function RecordActivityCard({ profileId, date, body, zoneFallback, noHear
               samples={samples} start={start} end={end} zoneScale={estimatedMax}
             />
           </div>
-          {(figures.stepsFromWatch || figures.distanceFromWatch) && (
-            <p className="text-[0.71875rem] text-muted-foreground" data-record-steps-watch>
-              {figures.stepsFromWatch && figures.distanceFromWatch ? 'Steps and distance from your watch.' : figures.stepsFromWatch ? 'Steps from your watch.' : 'Distance from your watch.'}
-            </p>
-          )}
-          {figures.stepsFromPhoneCounter && (
-            <p className="text-[0.71875rem] text-muted-foreground" data-record-steps-counted>Steps counted by your phone while you moved.</p>
-          )}
-          {figures.kcalEstimated && (
-            <p className="text-[0.71875rem] text-muted-foreground" data-record-estimate>Calories are an estimate from your heart rate, age and weight. A watch’s own figure replaces it if one arrives.</p>
-          )}
-          {missing.length > 0 && (
-            <p className="text-[0.71875rem] text-muted-foreground" data-record-waiting>No {missingWords} on your phone for this yet. If your watch syncs later, they fill in on their own.</p>
-          )}
+          <FiguresNotes figures={figures} onFoot={onFoot} />
           {!phone && <p className="text-[0.71875rem] text-muted-foreground">Steps, heart rate and calories are read in the phone app.</p>}
           {forgotten && <p className="text-[0.71875rem] text-[color:var(--role-warn-text)]" data-record-forgotten>That ran for over 6 hours. If you forgot to end it, throw it away.</p>}
           {zone ? (

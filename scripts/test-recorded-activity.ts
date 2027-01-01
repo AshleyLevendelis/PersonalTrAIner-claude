@@ -366,7 +366,7 @@ async function main() {
     const cardSrc = strip(readFileSync('src/components/RecordActivityCard.tsx', 'utf8'))
     check('the running card shows the live heart rate WITH its zone, and no zone where none is drawn (condition, no age)', /<LiveHeart className="text-foreground" zoneScale=\{estimatedMax\} \/>/.test(cardSrc) && /const zoneBasisRead = useZoneBasis\(profileId, date, !noHeartBands, zoneFallback\)\s*const estimatedMax = zoneBasisRead \?\? null/.test(cardSrc))
     check('...and with no strap paired it says how to get live heart rate, and that the watch\'s fills in', /Pair your strap for live heart rate[^']*Your watch’s heart rate fills in when it syncs\./.test(cardSrc))
-    check('...and the finished card names heart rate among what is still to come', /figures\.avgHeartRate == null && 'heart rate'/.test(cardSrc))
+    check('...and the finished card names heart rate among what is still to come', /<FiguresNotes figures=\{figures\}/.test(cardSrc) && /figures\.avgHeartRate == null && 'heart rate'/.test(strip(readFileSync('src/components/WorkoutFigures.tsx', 'utf8'))))
     const heartSrc = strip(readFileSync('src/components/LiveHeart.tsx', 'utf8'))
     check('the zone is the summary\'s own (zoneOf on the one scale, never stretched), only when a scale is given', /const zone = zoneScale \? zoneOf\(bpm, zoneScale\) : null/.test(heartSrc))
     const manifest = strip(readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8').replace(/<!--[\s\S]*?-->/g, ''))

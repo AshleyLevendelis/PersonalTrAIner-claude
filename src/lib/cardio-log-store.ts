@@ -311,7 +311,7 @@ async function circuitFollows(way: 'off' | 'back', log: CardioLogView): Promise<
  * queue's own late-update road, tried again until it lands), so a corrected score is never a second log. False when the
  * log is neither on this phone nor known by its server id.
  */
-export function amendCardioLog(log: CardioLogView, change: { notes: string; durationMinutes: number; intensityRpe: number }): boolean {
+export function amendCardioLog(log: CardioLogView, change: { notes: string; durationMinutes: number; intensityRpe: number }, run?: Partial<CardioLogInput>): boolean {
   if (!isPlausibleCardioDuration(change.durationMinutes)) return false
   const items = loadPending()
   let item = items.find(i => (!!log.clientId && i.clientId === log.clientId) || (!!log.id && i.id === log.id))
@@ -328,7 +328,30 @@ export function amendCardioLog(log: CardioLogView, change: { notes: string; dura
     items.push(item)
   }
   Object.assign(item, change)
-  if (item.status === 'synced') item.lateFigures = { ...item.lateFigures, ...amendedColumns(item) }
+  // DONE AGAIN THE SAME DAY ON THE TIMER: the log is now that run's, so its window and figures are too, the last run's gone.
+  const again = run?.startedAt ? run : null
+  if (again) Object.assign(item, { avgHeartRate: null, maxHeartRate: null, activeKcal: null, kcalEstimated: null, steps: null, distanceKm: null }, again, { completedAt: again.endedAt ?? item.completedAt })
+  if (item.status === 'synced') item.lateFigures = { ...item.lateFigures, ...amendedColumns(item), ...(again ? { ...runFigureColumns(item), completed_at: item.completedAt } : {}) }
+  savePending(items)
+  notify()
+  void flushPending()
+  return true
+}
+/** Every column the phone's reading of a window fills, blanks included. */
+const runFigureColumns = (p: CardioLogInput) => ({
+  started_at: p.startedAt ?? null, avg_heart_rate: p.avgHeartRate ?? null, max_heart_rate: p.maxHeartRate ?? null, active_kcal: p.activeKcal ?? null,
+  kcal_estimated: p.activeKcal != null ? !!p.kcalEstimated : null, steps: p.steps ?? null, distance_km: p.distanceKm ?? null,
+})
+/**
+ * A TIMED RUN'S FIGURES, READ AFTER ITS LOG WAS SAVED (timed-run.ts, 1 Jan 2027): into the same log, on the phone at once and
+ * on the server by the queue's late-update road. Nothing when the log was undone meanwhile, or is no longer held here.
+ */
+export function addRunFigures(log: Pick<CardioLogView, 'id' | 'clientId'>, figures: Partial<CardioLogInput>): boolean {
+  const items = loadPending()
+  const item = items.find(i => (!!log.clientId && i.clientId === log.clientId) || (!!log.id && i.id === log.id))
+  if (!item || item.pendingDelete) return false
+  for (const [k, v] of Object.entries(figures)) if (v != null) (item as unknown as Record<string, unknown>)[k] = v
+  if (item.status === 'synced') item.lateFigures = { ...item.lateFigures, ...Object.fromEntries(Object.entries(runFigureColumns(item)).filter(([, v]) => v != null)) }
   savePending(items)
   notify()
   void flushPending()

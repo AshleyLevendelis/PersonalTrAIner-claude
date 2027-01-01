@@ -14,6 +14,7 @@ import type { ExerciseSetLog } from '@/lib/types'
 import type { SaveSetInput } from '@/lib/set-log-store'
 import { amendCardioLog, type CardioLogView } from '@/lib/cardio-log-store'
 import { circuitNote } from '@/lib/circuit-note'
+import { runColumns, runLogged, type TimedRun } from '@/lib/timed-run'
 import { logCircuitWorkout, circuitRpe } from '@/components/exercise/CardioSetRow'
 import { closeWorkout, deleteCircuitScore, deleteMarkedSets, logOfScore, pastStamp, weekdayOf } from '@/lib/circuit-day'
 import {
@@ -39,6 +40,8 @@ export interface SaveScoreArgs {
   effort: EffortKey | null | undefined
   /** The timer's own minutes when it ran. */
   timerMinutes: number | null
+  /** When the timer ran it, for its heart rate and calories (timed-run.ts); none when it was scored by hand. */
+  run?: TimedRun | null
   /** What the plan prescribed, for a finisher of the plan's own (RPE 7 for one designed in the chat). */
   prescribedRpe?: number
   liveWeek: number | null
@@ -79,13 +82,14 @@ export async function saveCircuitScore(args: SaveScoreArgs): Promise<SavedCircui
       exerciseName: s.exerciseName, setNumber: s.setNumber, weightKg: s.weightKg, repsCompleted: s.reps, unit: 'reps', circuit: true, ...pastStamp(profileId, date),
     })
   }
-  const amended = !!oldLog && amendCardioLog(oldLog, { notes: note, durationMinutes: minutes, intensityRpe: circuitRpe(effort, prescribedRpe) })
-  const cardio = amended ? { ...oldLog!, notes: note, duration_minutes: minutes } : logCircuitWorkout({ profileId, date, name, minutes, note, effort, prescribedRpe })
+  const amended = !!oldLog && amendCardioLog(oldLog, { notes: note, durationMinutes: minutes, intensityRpe: circuitRpe(effort, prescribedRpe) }, runColumns(args.run))
+  const cardio = amended ? { ...oldLog!, notes: note, duration_minutes: minutes } : logCircuitWorkout({ profileId, date, name, minutes, note, effort, prescribedRpe, run: args.run })
   if (!cardio) {
     if (before) putCircuitScore(profileId, before); else removeCircuitScore(profileId, id, args.nowIso)
     deleteMarkedSets(profileId, marks)
     return 'not_saved'
   }
+  if (args.run) runLogged(cardio, args.run, { activity: name, minutes, rounds: true })
   closeWorkout(profileId, name, date, scoreLine(score))
   const length = circuitLength(format, run)
   return { id, line: compareLine(lastScoreFor(records, key, date, length, id), score, length), sets: marks, cardio, before }

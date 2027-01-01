@@ -23,6 +23,11 @@ export interface HeartFigure { avg: number; max: number }
 
 export interface BodyForEstimate { weightKg?: number | null; age?: number | null; gender?: 'male' | 'female' | null }
 
+/** The body the estimate is worked out for, off the profile the phone holds. */
+export function bodyForEstimate(p: { weight_kg?: number | null; age?: number | null; gender?: string | null } | null | undefined): BodyForEstimate {
+  return { weightKg: p?.weight_kg ?? null, age: p?.age ?? null, gender: p?.gender === 'male' || p?.gender === 'female' ? p.gender : null }
+}
+
 /** Most steps, kcal and metres one recording may carry: past these the number is a fault, never a walk. */
 const MAX_RECORDED_STEPS = 200_000
 const MAX_RECORDED_KCAL = 10_000

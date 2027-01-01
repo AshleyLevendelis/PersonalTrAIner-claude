@@ -4,9 +4,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Input } from '@/components/ui/input'
 import { Plus, X, Dumbbell, Activity } from 'lucide-react'
 import { useActiveSession } from '@/hooks/useActiveSession'
-import { UnplannedCardioEntry, EaseOffAsk, type CardioPick } from './CardioSetRow'
+import { UnplannedCardioEntry, EaseOffAsk, RunSummary, type CardioPick } from './CardioSetRow'
 import type { EaseOffQuestion } from '@/lib/cardio-ease-off'
 import type { CardioLogView } from '@/lib/cardio-log-store'
+import type { TimedRun } from '@/lib/timed-run'
 import { BLOCK_NAMES, blockChipLabel } from '@/lib/circuit'
 import { cardioPresetsFor } from '@/lib/cardio-presets'
 import type { EquipmentAccess, UserProfile } from '@/lib/types'
@@ -45,6 +46,7 @@ export function AddUnplannedWork({
   onOpenChange,
   hideTrigger,
   prefill,
+  run,
   overlay,
   equipmentAccess,
   profile,
@@ -82,6 +84,8 @@ export function AddUnplannedWork({
    * The fields stay editable: a prefill is a head start, not a claim.
    */
   prefill?: { durationMinutes: number; notes?: string }
+  /** The finished round's own time on the clock, for its heart rate and calories (timed-run.ts). */
+  run?: TimedRun | null
   /**
    * RENDER AS A REAL SHEET, ABOVE EVERYTHING — not as a block in the page.
    *
@@ -274,6 +278,7 @@ export function AddUnplannedWork({
           // "5 × 3 min" — what the timer actually ran, so the log says more
           // than a name and a minute count when she reads it back.
           notes={prefill?.notes ?? null}
+          run={prefill ? run : null}
           onLogged={view => { onCardioLogged?.(view); reset() }}
           onEaseOffQuestion={setEaseOff}
         />
@@ -298,6 +303,7 @@ export function AddUnplannedWork({
           <DialogDescription>{prefill?.notes ?? 'Anything you did that was not on the plan.'}</DialogDescription>
         </DialogHeader>
         {body}
+        {prefill && <RunSummary run={run} activity="Timed round" minutes={prefill.durationMinutes} rounds />}
       </DialogContent>
     </Dialog>
   )

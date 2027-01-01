@@ -73,6 +73,10 @@ export interface TimerRecord {
    *  late): the watch judges "today's" and "just finished" from these, never from when the note was sent (3 Dec 2026). */
   changedAtIso?: string | null
   endedAtIso?: string | null
+  /** When a round or countdown last stopped (a pause, or its end), and its pauses so far: what its heart rate and calories
+   *  are read for (timed-run.ts, 1 Jan 2027). Written by useTimers' persist for every road, never by a caller. */
+  stoppedAtIso?: string | null
+  pauses?: { start: number; end: number }[]
 }
 
 export function defaultTimerRecord(mode: TimerMode): TimerRecord {
