@@ -42,6 +42,12 @@ estimate, marked as one (over showing nothing).
 - Migration `20261125140000_add_recorded_activity.sql` (restamped from 20261125120000 on merge: days_ahead holds that number): `cardio_logs.started_at`, `steps`, `active_kcal`,
   `kcal_estimated`. An insert on a database without them is retried without each, so the walk always saves.
 
+## A timed round (1 Jan 2027)
+
+A round timer or a planned countdown that has stopped is the same two instants, so it is read by the same functions and drawn by
+the same summary (`src/lib/timed-run.ts`, `src/components/RunFigures.tsx`). Its pauses (kept in the timer's record) are left out of
+every figure, and kept on the phone for the late fill. Effort stays the tap he makes. `test:timed-run`, `verify:round-figures`.
+
 ## Not built
 
 - GPS (a route, pace, distance without a watch or phone that records it): the app reads only what the phone stores.

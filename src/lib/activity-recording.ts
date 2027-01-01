@@ -41,6 +41,7 @@ import { clearLiveSteps, liveStepsFor, startLiveSteps, stopLiveSteps } from './l
 import { watchCardioAt } from './watch-cardio-live'
 import { isWalkName } from './gp-hold'
 import { waitsForGpById } from './gp-hold-now'
+import type { PauseWindow } from './heart-series'
 
 const ASKED_KEY = 'fitplan_activity_access_asked'
 /** A recording left running longer than this was forgotten, not walked: End says so. */
@@ -64,16 +65,7 @@ export async function startRecording(activity: string, now: Date, profileId: str
   const r: Recording = { activity, startedAt: now.toISOString() }
   write(r)
   if (isPhoneApp()) {
-    let asked = false
-    try { asked = localStorage.getItem(ASKED_KEY) === '1' } catch { /* ask */ }
-    if (!asked) {
-      try {
-        const { healthAdapter } = await import('./health-steps')
-        const a = await healthAdapter()
-        if (a?.requestActivityAccess && (await a.isAvailable()).available) await a.requestActivityAccess()
-        localStorage.setItem(ASKED_KEY, '1')
-      } catch { /* asked again next Start */ }
-    }
+    await askActivityAccess()
     // A paired strap that dropped is tried again, so the walk has its heart rate.
     try { void (await import('./strap-live')).connectPairedStrap() } catch { /* no strap */ }
     // On foot: the phone's own step counter, live (asks "Physical activity" the first time).
@@ -124,11 +116,52 @@ export interface GatheredFigures extends RecordingFigures {
   distanceFromRoute: boolean
 }
 
+/** A session's heart figure from its readings, any pause left out: the one rule (heart-strap.ts summariseHeartRate). */
+async function heartOutside(samples: { bpm: number; at: string }[], start: Date, end: Date, pauses: readonly PauseWindow[]) {
+  const { summariseHeartRate } = await import('./heart-strap')
+  return summariseHeartRate(samples.filter(s => { const t = Date.parse(s.at); return !pauses.some(p => t >= p.start && t < p.end) }), start, end)
+}
+/** A count over the time it ran: each stretch between pauses asked for and added up (the whole window with no pause). */
+async function sumRunning(start: Date, end: Date, pauses: readonly PauseWindow[], read: (from: Date, to: Date) => Promise<number>): Promise<number> {
+  let total = 0, from = start.getTime()
+  for (const p of [...pauses, { start: end.getTime(), end: end.getTime() }]) {
+    if (p.start > from) total += await read(new Date(from), new Date(p.start))
+    from = Math.max(from, p.end)
+  }
+  return total
+}
+
+// A LOGGED RUN'S PAUSES, kept on this phone for the two days a late sync can still fill its log (the log has no column for
+// them): without them a watch that synced after a long pause would count the pause.
+const PAUSES_KEY = 'fitplan_run_pauses'
+function keptPauses(): Record<string, PauseWindow[]> {
+  try { const v = JSON.parse(localStorage.getItem(PAUSES_KEY) ?? '{}'); return v && typeof v === 'object' ? v : {} } catch { return {} }
+}
+export function keepPauses(startedAt: string, pauses: PauseWindow[], now = Date.now()): void {
+  const kept = Object.entries(keptPauses()).filter(([at]) => now - Date.parse(at) < 3 * 86_400_000)
+  try { localStorage.setItem(PAUSES_KEY, JSON.stringify(Object.fromEntries([...kept, [new Date(startedAt).toISOString(), pauses]]))) } catch { /* read over the whole window */ }
+}
+
+/** Has the phone's own sheet for steps, distance, calories and heart rate been shown? The first Start of a walk shows it. */
+export function activityAccessAsked(): boolean {
+  try { return localStorage.getItem(ASKED_KEY) === '1' } catch { return false }
+}
+/** Shows that sheet, once. */
+export async function askActivityAccess(): Promise<void> {
+  if (activityAccessAsked()) return
+  try {
+    const { healthAdapter } = await import('./health-steps')
+    const a = await healthAdapter()
+    if (a?.requestActivityAccess && (await a.isAvailable()).available) await a.requestActivityAccess()
+    localStorage.setItem(ASKED_KEY, '1')
+  } catch { /* asked again next Start */ }
+}
+
 /**
  * What the phone holds for the window. Every read is separate and a failed one is "nothing", so a refused calories
  * permission still leaves the steps. Never throws.
  */
-export async function gatherFigures(r: Recording, body: BodyForEstimate, now: Date = new Date()): Promise<GatheredFigures> {
+export async function gatherFigures(r: Recording & { pauses?: readonly PauseWindow[] }, body: BodyForEstimate, now: Date = new Date()): Promise<GatheredFigures> {
   const start = new Date(r.startedAt)
   const end = r.endedAt ? new Date(r.endedAt) : now
   const safe = async <T>(f: (() => Promise<T>) | undefined): Promise<T | null> => {
@@ -138,10 +171,12 @@ export async function gatherFigures(r: Recording, body: BodyForEstimate, now: Da
   let steps: number | null = null, distanceM: number | null = null, deviceKcal: number | null = null
   let heart: { avg: number; max: number } | null = null
   let phoneRead = false, heartFromStrap = false
+  // PAUSED TIME IS NOT PART OF IT (a round timer's pauses, timed-run.ts): each figure is read for the time it ran.
+  const pauses = r.pauses ?? []
   try {
     const strap = await import('./strap-live')
     if (strap.hasOwnReadings()) {
-      const s = strap.strapReadingsBetween(start, end)
+      const s = pauses.length ? await heartOutside(strap.strapSamplesBetween(start, end), start, end, pauses) : strap.strapReadingsBetween(start, end)
       if (s) { heart = { avg: s.avg, max: s.max }; heartFromStrap = true }
     }
   } catch { /* no strap */ }
@@ -152,15 +187,14 @@ export async function gatherFigures(r: Recording, body: BodyForEstimate, now: Da
       phoneRead = true
       // STEPS AND DISTANCE ON FOOT ONLY (cardio-kinds.ts): on a bike or a rower they are the phone being shaken.
       if (tracksSteps(r.activity)) {
-        steps = await safe(() => a.stepsBetween(start, end))
-        distanceM = await safe(a.distanceMetersBetween && (() => a.distanceMetersBetween!(start, end)))
+        steps = await safe(() => sumRunning(start, end, pauses, (x, y) => a.stepsBetween(x, y)))
+        distanceM = await safe(a.distanceMetersBetween && (() => sumRunning(start, end, pauses, (x, y) => a.distanceMetersBetween!(x, y))))
       }
-      deviceKcal = await safe(a.activeKcalBetween && (() => a.activeKcalBetween!(start, end)))
+      deviceKcal = await safe(a.activeKcalBetween && (() => sumRunning(start, end, pauses, (x, y) => a.activeKcalBetween!(x, y))))
       if (!heart && a.heartRateSamples) {
         const samples = await safe(() => a.heartRateSamples!(start, end))
         if (samples) {
-          const { summariseHeartRate } = await import('./heart-strap')
-          const s = summariseHeartRate(samples, start, end)
+          const s = await heartOutside(samples, start, end, pauses)
           if (s) heart = { avg: s.avg, max: s.max }
         }
       }
@@ -184,7 +218,7 @@ export async function gatherFigures(r: Recording, body: BodyForEstimate, now: Da
     const counted = liveStepsFor(r.startedAt)
     if (counted != null) { steps = counted; stepsFromPhoneCounter = true }
   }
-  return { ...recordingFigures({ start, end, steps, distanceM, deviceKcal, heart }, body), phoneRead, heartFromStrap, stepsFromPhoneCounter, stepsFromWatch, distanceFromWatch, distanceFromRoute }
+  return { ...recordingFigures({ start, end: new Date(end.getTime() - pauses.reduce((ms, p) => ms + p.end - p.start, 0)), steps, distanceM, deviceKcal, heart }, body), phoneRead, heartFromStrap, stepsFromPhoneCounter, stepsFromWatch, distanceFromWatch, distanceFromRoute }
 }
 
 /** Write the recording down as a cardio log, with the effort he tapped. Null when nothing was saved. */
@@ -257,20 +291,21 @@ export async function fillRecordedFromHealth(profileId: string, today: string): 
       if ((!onFoot || (row.steps != null && row.distance_km != null)) && row.active_kcal != null && !row.kcal_estimated && row.avg_heart_rate != null) continue
       const start = new Date(row.started_at), end = new Date(row.completed_at)
       if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) continue
-      const read = async (f?: () => Promise<number>) => { if (!f) return null; try { return await f() } catch { return null } }
+      const pauses = keptPauses()[start.toISOString()] ?? []
+      const read = async (f?: (from: Date, to: Date) => Promise<number>) => { if (!f) return null; try { return await sumRunning(start, end, pauses, f) } catch { return null } }
       let heart: { avg: number; max: number } | null = null
       if (row.avg_heart_rate == null && a.heartRateSamples) {
         try {
           const samples = await a.heartRateSamples(start, end)
-          const s = (await import('./heart-strap')).summariseHeartRate(samples, start, end)
+          const s = await heartOutside(samples, start, end, pauses)
           if (s) heart = { avg: s.avg, max: s.max }
         } catch { /* not synced yet: next time */ }
       }
       const fresh = recordingFigures({
         start, end,
-        steps: await read(() => a.stepsBetween(start, end)),
-        distanceM: await read(a.distanceMetersBetween && (() => a.distanceMetersBetween!(start, end))),
-        deviceKcal: await read(a.activeKcalBetween && (() => a.activeKcalBetween!(start, end))),
+        steps: await read((x, y) => a.stepsBetween(x, y)),
+        distanceM: await read(a.distanceMetersBetween && ((x, y) => a.distanceMetersBetween!(x, y))),
+        deviceKcal: await read(a.activeKcalBetween && ((x, y) => a.activeKcalBetween!(x, y))),
         heart,
       }, {})
       const update = lateFill(row, fresh)

@@ -149,6 +149,7 @@ const KEYS: Record<string, { clear: boolean; why: string }> = {
   fitplan_watch_cardio_live: { clear: false, why: "the watch's running steps, distance and calories for a walk or run (28 Nov 2026), matched to the log by its times: history, which a New Plan never takes" },
   fitplan_watch_fill_retry: { clear: false, why: "the watch's figures for a logged walk that could not be written yet (28 Nov 2026): logged work waiting to land, like the dead-letter queues" },
   fitplan_routes_v1: { clear: false, why: "the route of a logged walk, jog or run (28 Nov 2026): history, kept with the walk, which a New Plan never takes" },
+  fitplan_run_pauses: { clear: false, why: "when a logged round was paused, for a watch that syncs late (1 Jan 2027): keyed by the run's own start and let go after three days, so it can never touch another log" },
   fitplan_activity_access_asked: { clear: false, why: 'this phone was asked once for steps, distance and calories — the phone\'s, not the plan\'s' },
 
   fitplan_plan_pending_v1: { clear: false, why: 'plan weeks changed offline and not yet sent, keyed per person — dropped by the save that replaces them' },

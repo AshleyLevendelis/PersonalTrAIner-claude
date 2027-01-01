@@ -2,6 +2,18 @@
 
 Newest first. One line each.
 
+- [x] **A ROUND SHOWS ITS HEART RATE, ZONES AND CALORIES, AS A WALK DOES (1 JAN 2027, on `claude/round-zones`).** His words: "When i start a round timer and then log it as an exercise we should also see the
+  heart rate zones like we do when I log a cardio session like a walk. It would also be good to see calories burned." A round was logged as minutes and effort only.
+  - **What changed**: a stopped round (or a planned session's countdown) is a window, and the WALK's readers, zone scale and summary are given it (`timed-run.ts`, `RunFigures.tsx`; no second zone or
+    calorie sum). Tiles, graph, five zones and calories sit UNDER the log's question, stay after the log until Done, and the log keeps them (day row, history; history now says a walk's calories too).
+  - **Every road**: Log session on the card and full screen, End and log, a planned interval session and a timed one, a scored circuit, "Count it as today's workout" (the logs keep theirs), the watch's Log.
+    A plain countdown or stopwatch is not logged at all, so has none.
+  - **Decided here**: the window is work and rest, the get-ready count out; a PAUSE is in no figure (the watch's rule), and is kept on the phone three days for a late sync. Effort stays his tap, never the
+    zone's word: rests pull the "mostly" zone under what the rounds were, and a wrist lags them ("indicative on the wrist", not said with a strap). The figures go under the question so a late reading never
+    moves the button. Never asked the phone before: a button in the sheet asks, no permission sheet pops up over a finished round.
+  - **Found by a screenshot, every check green**: the graph still drew the pause ("140–190 bpm" over a highest of 140). Fixed in the shared summary, so a paused watch workout's graph too.
+  - **CSCS**: nothing prescribed changes; calories burned never move the food target. Website unchanged. No migration, no function deploy. Needs a phone app rebuild.
+  - Gates: `test:timed-run`, `verify:round-figures`, 33 breaks: 31 caught (one only after a check was added), 2 showed guards that did nothing, deleted. Budgets +1 / +5 / +9 kB, measured the same day. NOT PROVEN: a real watch or strap during rounds on his phone.
 - [x] **A SESSION MOVED ONCE ALREADY IS NAMED BY THE DAY IT IS ON (1 JAN 2027, his "Move Sundays push session to today" answered with "Monday's Push & Press").** It was the right session: Monday 28 Dec's,
   sitting on Sunday; with another Push & Press on the coming Monday the card could not be read. The ask, the row and the receipt now say Sunday's, and "won't count as a missed session" shows only when
   the day it leaves is left empty. And a day in a deload opened from the strip says "lighter week" by its length: Monday's bench read 70 kg after Sunday's 100 with nothing saying why.

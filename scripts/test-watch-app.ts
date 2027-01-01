@@ -985,7 +985,7 @@ async function main() {
       const acts = ['start', 'startClock', 'startCountdown', 'stop', 'reset', 'lap', 'pauseRound', 'resumeRound', 'startRound']
       check('W3: every timer action reads the record as last written (recordRef), and every write keeps it',
         acts.every(n => new RegExp(`const ${n} = useCallback\\([^)]*\\) => \\{\\s*const record = recordRef\\.current`).test(provT))
-        && /const next = \{ \.\.\.stamped, changedAtIso: new Date\(nowMs\(\)\)\.toISOString\(\) \}\s*recordRef\.current = next/.test(provT) && /recordRef\.current = next\s*setRecord\(next\)/.test(provT),
+        && /const next = \{ \.\.\.withStops\(recordRef\.current, stamped, nowMs\(\)\), changedAtIso: new Date\(nowMs\(\)\)\.toISOString\(\) \}\s*recordRef\.current = next/.test(provT) && /recordRef\.current = next\s*setRecord\(next\)/.test(provT),
         acts.filter(n => !new RegExp(`const ${n} = useCallback\\([^)]*\\) => \\{\\s*const record = recordRef\\.current`).test(provT)))
     }
     {
