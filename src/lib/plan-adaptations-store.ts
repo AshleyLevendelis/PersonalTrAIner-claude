@@ -11,6 +11,7 @@
 // checkAndRevertExpiredAdaptations once per mesocycle load (App.tsx).
 // ---------------------------------------------------------------------------
 
+import { pricedFor } from './blueprint-edit'
 import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold'
 import { supabase } from './supabase'
 import { getAppNow, getLocalDateString } from './dev-clock'
@@ -263,7 +264,7 @@ async function endingOf(profileId: string, row: PlanAdaptationRow, live: LivePla
     const slot = day.exercises[i]
     // A lift put back that was ITSELF standing in (her pregnancy weeks, a rebuild's stand-in) stays one (B6 third review,
     // B): its record comes with it, so his own lift returns when that reason ends too.
-    const built0 = await buildReplacementSlot(slot, entry, weekProfile(r.weekNumber), week, isMainLiftSlot(slot), planCalibrates, undefined, hold)
+    const built0 = await buildReplacementSlot(slot, entry, pricedFor(weekProfile(r.weekNumber), priced), week, isMainLiftSlot(slot), planCalibrates, undefined, hold)
     const built = slot.stands_in_for ? { ...built0, stands_in_for: slot.stands_in_for } : built0
     priced = priced.map(w => (w.week_number !== r.weekNumber ? w : { ...w, days: w.days.map(d => (d.day !== r.dayName ? d : { ...d, exercises: d.exercises.map((e, j) => (j === i ? built : e)) })) }))
     // A day put back exactly keeps its own order and warm-up; any other day goes through the tail every edit runs.

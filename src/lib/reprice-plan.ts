@@ -266,6 +266,7 @@ export function repriceForCorrectedProfile(
         // places on screen disagreeing with the number beside them.
         const repriced: Exercise = {
           ...ex,
+          ...(ex.climb_from ? { climb_from: { ...ex.climb_from, kg: Math.min(ex.climb_from.kg, load.starting_weight_kg ?? 0) } } : {}),
           suggested_load: load.display,
           suggested_load_kg: load.starting_weight_kg,
           per_set_load: load.per_set,

@@ -1058,6 +1058,7 @@
     "verify:workout-types": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/workout-types.mjs",
     "measure:ramp-carry": "tsx scripts/measure-ramp-carry.ts",
     "test:card-holds": "NODE_ENV=production tsx scripts/test-card-holds.ts",
+    "test:blueprint-roads": "NODE_ENV=production tsx scripts/test-blueprint-roads.ts",
     "test:blueprint-edits": "NODE_ENV=production tsx scripts/test-blueprint-edits.ts",
     "test:session-blueprints": "NODE_ENV=production tsx scripts/test-session-blueprints.ts",
     "print:blueprint-plans": "NODE_ENV=production tsx scripts/print-blueprint-plans.ts",

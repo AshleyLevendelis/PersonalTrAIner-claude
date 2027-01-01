@@ -26,6 +26,7 @@
 // run it. `applyCalibrationAnchors` is the shell that reads the logs, calls
 // the shared patch helper, and saves.
 // ---------------------------------------------------------------------------
+import { onSheet } from './blueprint-edit'
 import type { MesocycleWeek, UserProfile, WorkoutDay, ExerciseSetLog, Exercise } from './types'
 import { getActiveMesocycleWeek } from './calculations'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
@@ -563,7 +564,8 @@ export function priceLaterBlocksFromMax(
     // already carried ('ceiling', 'stated_limit') no longer explains the number, so it becomes 'coherence'.
     const touched = days.some((d, di) => d !== w.days[di])
     const clamped: WorkoutDay[] = JSON.parse(JSON.stringify(days))
-    if (touched) settleWeekLoads(clamped)
+    // (A week from the session sheet is priced from one table and holds its lifts in step by itself: settle-week.ts leaves it alone too.)
+    if (touched && !days.some(onSheet)) settleWeekLoads(clamped)
     // A 'matched' row the settle lowers again is still matched (the lead's review of 158d55b, item 5): its number still
     // comes from the one-weight rule, so it keeps that word; only a hold the settle did not write becomes 'coherence'.
     const loweredHold = (e: Exercise, c: Exercise): Exercise['load_hold'] =>

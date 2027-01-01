@@ -756,6 +756,8 @@ export interface PlannedActivity {
 export interface WorkoutDay {
   /** The blueprint day this is (session-blueprints.ts DAY_TYPES): a day that has one is never rebalanced by the old passes. */
   day_type?: string
+  /** ...and which of the sheet's four blocks it was written for: a repeated block keeps its own, whatever number the plan gives it (blueprint-edit.ts sheetBlockOf). */
+  sheet_block?: number
   /** On the first day of the week a plan is drawn from, never on a saved one: that week without its extra hamstring work (exercise-plan.ts generateMesocycle). */
   drawn_without?: WorkoutDay[]
   /** Only drawn as rest from her due date on (due-date-rest.ts); the stored plan still holds the session. No save takes it (mesocycle-shape.ts). */

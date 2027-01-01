@@ -68,7 +68,7 @@ export function getReplacementCandidates(
   /** The day's lifts' patterns (dayLiftPatterns), when the caller knows the day: a warm-up is swapped for one that suits it. */
   dayPatterns?: string[],
   /** The day the exercise is on, when the caller has it: on a day from the session sheet its place's own list comes first. */
-  onDay?: Pick<WorkoutDay, 'day_type' | 'exercises'>,
+  onDay?: Pick<WorkoutDay, 'day_type' | 'sheet_block' | 'exercises'>,
 ): ReplacementCandidate[] {
   // TWO POOLS, AND THE STRICT ONE IS WHAT "MATCHES YOUR STYLE" MEANS.
   //

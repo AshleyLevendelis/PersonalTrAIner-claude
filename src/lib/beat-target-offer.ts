@@ -182,7 +182,7 @@ export function patchBlockFromLiftedKg(
     // every week is, nothing was patched and nothing may be announced.
     if (load.starting_weight_kg === target.suggested_load_kg) return target.find_weight_price ? unmark() : week
     const patchedEx: Exercise = {
-      ...target,
+      ...target, climb_from: undefined,
       suggested_load: load.display,
       suggested_load_kg: load.starting_weight_kg,
       per_set_load: load.per_set,
@@ -259,7 +259,7 @@ export function lowerBlockFromKg(
     // NEVER RAISES: rounding to the implement can land on the printed number or above it, and then the week stays.
     if (load.starting_weight_kg == null || load.starting_weight_kg >= target.suggested_load_kg) return week
     const patchedEx: Exercise = {
-      ...target,
+      ...target, climb_from: undefined,
       suggested_load: load.display,
       suggested_load_kg: load.starting_weight_kg,
       per_set_load: load.per_set,

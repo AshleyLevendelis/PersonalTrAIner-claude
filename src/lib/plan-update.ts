@@ -31,7 +31,9 @@ import { describeRebuild } from './rebuild-card'
 import { cardioLabel } from './why-cardio'
 import { buildOwedGuard, planDayDate, shortDate, weekdayIndex } from './plan-guard'
 import { fingerprintWeeks, undoStillFits } from './offer-still-holds'
-import { keepHisLifts, shapeOf, earnedMainKg, profileForWeeks } from './keep-his-lifts'
+import { sheetPlan } from './blueprint-edit'
+import { BLUEPRINTS_IN_BUILD } from './plan-source'
+import { keepAfterRebuild, keepHisLifts, shapeOf, earnedMainKg, profileForWeeks } from './keep-his-lifts'
 import {
   PLAN_ENGINE_VERSION, inTestingWeek, landingStillUndoable, planIsOlder, stampEngineVersion, pendingSafetyFix, safetyFixToApply,
   rememberSafetyUndone, rememberSafetyChecked, safetyFixSettled, SAFETY_FIX_REACH, type PlanAhead, type PlanUpdateController, type PlanUpdateLive,
@@ -64,6 +66,7 @@ export const PLAN_UPDATE_WORDS = {
   details: 'Details',
   hideDetails: 'Hide details',
   sameLifts: 'Your main lifts and your other exercises stay as your plan has them, block by block, wherever the new sessions have room for them.',
+  newSessions: 'Each session ahead is written as a whole, so most exercises are new. Exercises you swapped in or added come with you, and anything you said never again to stays out.',
   upToDate: 'Your plan is already up to date.',
   paused: "Your plan is paused, so there's nothing to update until it's running again.",
   testingWeek: 'This is your testing week, finding your weights. The update is offered once it is done.',
@@ -260,10 +263,16 @@ export function summariseUpdate(before: MesocycleWeek[], after: MesocycleWeek[],
   }
 }
 
-async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdateLive['loadContext']>>, seedKey: string): Promise<Built | { error: 'no_weeks' | 'failed' }> {
+/** The exercises the days ahead hold that his plan held nowhere, each once a day. */
+function newNames(before: readonly MesocycleWeek[], after: readonly MesocycleWeek[], regenerated: (weekNumber: number, dayName: string) => boolean): { name: string; day: string; replaces?: string }[] {
+  const had = new Set(before.flatMap(w => w.days.flatMap(d => d.exercises.map(e => e.name))))
+  return after.flatMap(w => w.days.filter(d => regenerated(w.week_number, d.day)).flatMap(d => d.exercises.filter(e => !had.has(e.name)).map(e => ({ name: e.name, day: d.day }))))
+}
+
+async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdateLive['loadContext']>>, seedKey: string, latest = true): Promise<Built | { error: 'no_weeks' | 'failed' }> {
   const plan = live.mesocycle
   if (!plan.some(w => w.week_number >= live.liveWeek)) return { error: 'no_weeks' }
-  const result = await rebuildFromCurrentWeek(live.profile, live.exclusions, plan, live.liveWeek, context, { fromDate: live.today, seedKey, pickFreshWeek: matchDeload, keep: false, loadCarries: true })
+  const result = await rebuildFromCurrentWeek(live.profile, live.exclusions, plan, live.liveWeek, context, { fromDate: live.today, seedKey, pickFreshWeek: matchDeload, keep: false, loadCarries: true, latest })
   if (!result.ok || !result.mesocycle) return { error: 'failed' }
   const ahead: PlanAhead = { liveWeek: live.liveWeek, planCreatedAt: live.planCreatedAt, today: live.today }
   // WHAT THE ROAD REGENERATED: a day it kept is the same object; a session he placed is put back and counts as kept.
@@ -292,7 +301,11 @@ async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdat
   // profile with that area flagged. ONE DEFINITION (B6 fourth review, 1): the road's own profileForWeeks, which reads a
   // week it cannot date (no plan start) as eased, never as free.
   const profileFor = profileForWeeks(live.profile, context, next, live.planCreatedAt, live.today)
-  const { weeks, arrived } = await keepHisLifts(plan, next, regenerated, { liveWeek: live.liveWeek, exclusions: live.exclusions, planCreatedAt: live.planCreatedAt, profileFor, loadCarries: true })
+  const keeping = { liveWeek: live.liveWeek, exclusions: live.exclusions, planCreatedAt: live.planCreatedAt, profileFor, loadCarries: true }
+  // A PLAN FROM THE SESSION SHEET (session blueprints, 1 Jan 2027) IS THE SHEET'S: whole sessions written to fit together, so his old lifts are not laid
+  // back over them. His swaps, additions and bans, and every weight that is his, were put back by the road (carryHerChoices, keepAfterRebuild).
+  const sheet = BLUEPRINTS_IN_BUILD && sheetPlan(next.slice(-1))
+  const { weeks, arrived } = sheet ? { weeks: await keepAfterRebuild(plan, next, keeping), arrived: newNames(plan, next, regenerated) } : await keepHisLifts(plan, next, regenerated, keeping)
   const { settleRebuiltVolume } = await import('./exercise-plan')
   next = stampEngineVersion(settleRebuiltVolume(weeks, live.profile, live.exclusions, { fromWeek: live.liveWeek, fresh: next, planCreatedAt: live.planCreatedAt, mayWrite: regenerated, profileFor }), ahead, regenerated)
 
@@ -315,8 +328,8 @@ async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdat
     ...(general[0] ? [general[0]] : []),
     ...shape,
     ...(focusMoves.length > 0 ? [`Sessions that move: ${focusMoves.join('; ')}.`] : []),
-    PLAN_UPDATE_WORDS.sameLifts,
-    ...(firstArrivals.length > 0 ? [`New, where none of yours fits: ${firstArrivals.slice(0, 4).map(a => `${a.name} on ${a.day.slice(0, 3)}${a.replaces ? ` (${a.replaces} no longer suits you)` : ''}`).join('; ')}${firstArrivals.length > 4 ? ` and ${firstArrivals.length - 4} more` : ''}.`] : []),
+    sheet ? PLAN_UPDATE_WORDS.newSessions : PLAN_UPDATE_WORDS.sameLifts,
+    ...(firstArrivals.length > 0 ? [`${sheet ? 'New' : 'New, where none of yours fits'}: ${firstArrivals.slice(0, 4).map(a => `${a.name} on ${a.day.slice(0, 3)}${a.replaces ? ` (${a.replaces} no longer suits you)` : ''}`).join('; ')}${firstArrivals.length > 4 ? ` and ${firstArrivals.length - 4} more` : ''}.`] : []),
     ...general.slice(1).filter(l => !/^Week \d+: /.test(l) && !/^New in your plan: /.test(l) && !/^Leaves your plan: /.test(l)),
   ]
   const { summary, counts } = summariseUpdate(plan, next, { liveWeek: live.liveWeek, today: live.today, planCreatedAt: live.planCreatedAt }, new Set(arrived.map(a => a.name)).size)
@@ -550,7 +563,8 @@ export function makePlanUpdateController(live: PlanUpdateLive): PlanUpdateContro
           rememberSafetyChecked(live.profile.id, v, live.planCreatedAt)
           return null
         }
-        const built = await build(live, context, seedFor(live.profile.id, live.today))
+        // (Worked out the way his plan was made: a safety fix never brings a new kind of plan with it.)
+        const built = await build(live, context, seedFor(live.profile.id, live.today), false)
         if ('error' in built) return null
         // EACH VERSION CARRIES ITS OWN PART, the newest first, every one only ever lighter, and only those that moved something are said.
         let weeks = live.mesocycle

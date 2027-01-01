@@ -9,8 +9,9 @@
 // 14-day change rewrote four days already trained and missed its last three.
 // ---------------------------------------------------------------------------
 
-import { sheetPick, sheetPlan } from './blueprint-edit'
-import { fromSource } from './plan-source'
+import { sheetChoices, sheetPick, sheetPlan, withPairsBack } from './blueprint-edit'
+import { fromHim } from './no-rise-on-rebuild'
+import { BLUEPRINTS_IN_BUILD, fromSource, planSource } from './plan-source'
 import { gpHoldState, waitsForGp } from './gp-hold'
 import { isHeldWeek, walksOnly } from './gp-walks'
 import { withinHardDayBudget } from './hard-days'
@@ -77,6 +78,8 @@ export interface PlanEditContext {
    * load (a change of days or session length, the plan update). Absent: the fresh rebuild's weights, the safe side.
    */
   loadCarries?: boolean
+  /** "Update my plan" (plan-update.ts): made by the app's generator of today, not the one the saved plan came from. */
+  latest?: boolean
   /** A read this context rests on failed (plan-edit-context.ts). Every rebuild road refuses on it (R3). */
   readFailed?: boolean
   /** Weeks of the last six with training or cardio logged (training-base.ts). Absent is not known: no base. */
@@ -591,7 +594,7 @@ export function revertAdaptationChanges(
         if (!all) for (const left of current.values()) out.push(left)
         const whole = withSetsBack(out, change)
         if (back.length === 0 && all && whole.every((e, i) => e === out[i])) continue
-        working = { ...working, days: working.days.map(d => (d.day === change.dayName ? { ...d, exercises: clearOrphanedSupersetLabels(whole) } : d)) }
+        working = { ...working, days: working.days.map(d => (d.day === change.dayName ? { ...d, exercises: clearOrphanedSupersetLabels(withPairsBack(whole, change.was)) } : d)) }
         heldAgain(change)
         for (const name of back) restored.push({ weekNumber: week.week_number, dayName: change.dayName, name })
         changedWeeks.add(week.week_number)
@@ -626,7 +629,7 @@ export function revertAdaptationChanges(
       if (put < change.slots.length) keptEdits++
       if (put === 0 && !setsBack) continue
       for (const slot of change.slots) if (exercises.includes(slot.was)) restored.push({ weekNumber: week.week_number, dayName: change.dayName, name: slot.was.name })
-      working = { ...working, days: working.days.map(d => (d.day === change.dayName ? { ...d, exercises: clearOrphanedSupersetLabels(exercises) } : d)) }
+      working = { ...working, days: working.days.map(d => (d.day === change.dayName ? { ...d, exercises: clearOrphanedSupersetLabels(withPairsBack(exercises, change.was)) } : d)) }
       heldAgain(change)
       settle.push(change.dayName)
       changedWeeks.add(week.week_number)
@@ -905,7 +908,8 @@ export async function rebuildAgainstProfile(
     if (seedKey) setRandomSource(seededRngFromKey(seedKey))
     try {
       // (Made the way the saved plan was made: one from the session sheet stays on the sheet, an old one on the old generator.)
-      return fromSource(sheetPlan(mesocycle) ? 'blueprint' : 'scored', () => {
+      // ("Update my plan" is the one road that makes it the way the app makes a new plan today.)
+      return fromSource(context.latest ? planSource() : sheetPlan(mesocycle) ? 'blueprint' : 'scored', () => {
         const plan = generateExercisePlan(against, exclusions)
       // THE BANS GO TO THE WHOLE MESOCYCLE, not just the base week (runs 3-4,
       // M40): block rotation and weekly accessory rotation pick from their own
@@ -945,11 +949,14 @@ export async function rebuildAgainstProfile(
   }
   const owed = buildOwedGuard(mesocycle, context.calendar)
   const hold = latePregnancyHold(clone, mesocycle, context.calendar.planCreatedAt)
+  const standsAt = freshIndexes(mesocycle)
+  // An old plan made again from the session sheet ("Update my plan").
+  const newMake = BLUEPRINTS_IN_BUILD && !!context.latest && !sheetPlan(mesocycle.slice(-1)) && sheetPlan((plain ?? cautious ?? []).slice(-1))
   const rebuilt = holdLatePregnancyWeeks(await Promise.all(mesocycle.map(async (original, i) => {
     if (!wanted(original.week_number)) return original
     const cautiousWeek = cautiousWeeks.has(original.week_number)
     const freshPlan = cautiousWeek ? cautious : plain
-    const week = freshPlan ? (pickFreshWeek ? pickFreshWeek(original, freshPlan, i) : freshPlan[i]) : undefined
+    const week = freshPlan ? (pickFreshWeek ? pickFreshWeek(original, freshPlan, standsAt[i]) : freshPlan[standsAt[i]]) : undefined
     if (!week) return original
     // A SESSION HE PLACED (one he added, or cardio he put on a day) is his choice: kept like an owed one, never redrawn.
     const placed = (dayName: string) => { const d = original.days.find(x => x.day === dayName); return !!d && (!!d.added_session || !!d.plannedActivity?.placed_by_person) }
@@ -972,11 +979,13 @@ export async function rebuildAgainstProfile(
       block_number: original.block_number,
       // A week that was walks while he waited for a GP has no phase words of its own to keep (gp-walks.ts).
       ...(isHeldWeek(original) ? {} : { label: original.label, phase_label: original.phase_label }),
+      ...repeatIdentity(original, week),
+      ...(newMake ? sheetPhase(original, week) : {}),
     }
     const spliced = keepDays(original, restoreDisplacedSessions(original, identity, mayChange), mayChange)
     // THE WEEK'S HARD DAYS ON THE SPLICED WEEK (B5e, the lead's review F6): fresh days beside his kept ones can put the
     // app's hard cardio next to a kept heavy leg day; only the days this rebuild may change are eased.
-    const settled = await stops(await carryHerChoices(original, spliced, weekProfile, exclusions, mayChange, calibrates(mesocycle), context.loadCarries === true, hold, { weeks: mesocycle, planCreatedAt: context.calendar.planCreatedAt }))
+    const settled = await stops(await carryHerChoices(original, spliced, weekProfile, exclusions, mayChange, calibrates(mesocycle), context.loadCarries === true, hold, { weeks: mesocycle, planCreatedAt: context.calendar.planCreatedAt, newMake }))
     const days = withinHardDayBudget(settled.days, weekProfile.concurrent_activities, !!settled.is_deload, mayChange)
     return days.every((d, j) => d === settled.days[j]) ? settled : { ...settled, days }
   })), clone, hold, (weekNumber, day) => context.isProtected(weekNumber, day) || beforeStart(weekNumber, day), true)
@@ -984,6 +993,38 @@ export async function rebuildAgainstProfile(
   // or before the date asked for, stays as it is.
   return waitsForGp(clone) ? walksOnly(rebuilt, (n, day) => !wanted(n) || context.isProtected(n, day) || beforeStart(n, day)) : rebuilt
 }
+
+const REPEATS = /This block repeats block (\d+):[^.]*\./
+/**
+ * WHICH WEEK OF A FRESH SIXTEEN STANDS FOR EACH WEEK OF HIS PLAN. Week by week, unless a block was repeated (smart-blocks-apply.ts) and the plan is
+ * longer: then a repeated block is made again as the block it repeats (never as a second testing week), and the blocks after it keep their own. Found
+ * 1 January 2027: read by position, the last four weeks of a repeated plan were written by no rebuild, so squats stayed in them after a knee went on the
+ * injuries list, and every block after the repeat came back a block ahead of itself.
+ */
+export function freshIndexes(mesocycle: readonly MesocycleWeek[]): number[] {
+  const notes = (w: MesocycleWeek) => REPEATS.exec(w.coach_note ?? '')
+  if (mesocycle.length <= 16 && !mesocycle.some(notes)) return mesocycle.map((_, i) => i)
+  const standsFor = new Map<number, number>(), blocks = [...new Set(mesocycle.map(w => w.block_number ?? 1))].sort((a, b) => a - b)
+  const repeated = new Set<number>()
+  let next = 0
+  for (const b of blocks) {
+    const of = Number(mesocycle.filter(w => w.block_number === b).map(notes).find(x => x)?.[1] ?? NaN)
+    if (standsFor.has(of)) { standsFor.set(b, standsFor.get(of)!); repeated.add(b) } else standsFor.set(b, Math.min(4, ++next))
+  }
+  return mesocycle.map(w => {
+    const b = w.block_number ?? 1, first = mesocycle.findIndex(x => (x.block_number ?? 1) === b), at = Math.min(3, mesocycle.indexOf(w) - first)
+    const week = repeated.has(b) && standsFor.get(b) === 1 ? Math.max(1, at) : at
+    return (standsFor.get(b)! - 1) * 4 + week
+  })
+}
+/** A repeated week stays one: its note, and never a testing week. */
+const repeatIdentity = (original: MesocycleWeek, fresh: MesocycleWeek): Partial<MesocycleWeek> => {
+  const said = REPEATS.exec(original.coach_note ?? '')?.[0]
+  return said ? { coach_note: fresh.coach_note ? `${said} ${fresh.coach_note}` : said, isCalibrationWeek: false, week_in_block: original.week_in_block } : {}
+}
+/** The sheet's own name for the block: its sets and reps are what the name describes. */
+const sheetPhase = (original: MesocycleWeek, fresh: MesocycleWeek): Partial<MesocycleWeek> =>
+  ({ phase_label: fresh.phase_label, label: original.phase_label && fresh.phase_label && !isHeldWeek(original) ? original.label.replace(original.phase_label, fresh.phase_label) : fresh.label })
 
 /**
  * WHAT A REBUILD MUST NOT FORGET (run 5, H28, 11 Oct 2026). A rebuild regenerates from the profile, and the
@@ -1010,7 +1051,7 @@ async function carryHerChoices(
   planCalibrates: boolean,
   loadCarries: boolean,
   hold: LatePregnancyHold | null,
-  plan: { weeks: readonly MesocycleWeek[]; planCreatedAt: string | undefined },
+  plan: { weeks: readonly MesocycleWeek[]; planCreatedAt: string | undefined; /** An old plan made again from the sheet: its printed weights are the old generator's guesses, and only what is his comes over. */ newMake?: boolean },
 ): Promise<MesocycleWeek> {
   const { patchBlockFromLiftedKg } = await import('./beat-target-offer')
   const { loadRuleApplies, earnedMainKg, carriedMark, hardStopFor, hisOwnPick } = await import('./keep-his-lifts')
@@ -1025,23 +1066,42 @@ async function carryHerChoices(
     for (const e of day.exercises) {
       if (e.swapped_for) swaps.set(lower(e.swapped_for), e.name)
       // (A weight the plan climbed to on its own was never earned.)
-      if (e.suggested_load_kg != null && !e.climb_from) {
+      if (e.suggested_load_kg != null && !e.climb_from && (!plan.newMake || fromHim(e))) {
         const was = earned.get(lower(e.name))
         if (!was || e.suggested_load_kg > was.kg) earned.set(lower(e.name), { kg: e.suggested_load_kg, reps: e.reps, row: e })
       }
     }
+  }
+  // (...and a lift of his this week did not hold: what it stood at the last time the plan had it.)
+  if (plan.newMake) for (const w of plan.weeks) if (w.week_number < original.week_number && !w.is_deload) for (const e of w.days.flatMap(d => d.exercises)) {
+    const was = earned.get(lower(e.name))
+    if (e.suggested_load_kg != null && fromHim(e) && !original.days.some(d => d.exercises.some(x => lower(x.name) === lower(e.name))) && !(was && was.kg > e.suggested_load_kg)) earned.set(lower(e.name), { kg: e.suggested_load_kg, reps: e.reps, row: e })
   }
   const added = original.days.filter(d => mayChange(d.day)).flatMap(d => d.exercises.filter(e => e.added_by_person).map(row => ({ row, day: d })))
   if (swaps.size === 0 && earned.size === 0 && added.length === 0) return next
   const banned = new Set(exclusions.map(lower))
   let week = next
   const touched = new Set<string>()
+  const placedOn = new Map<string, string>()
+  for (const day of original.days) for (const e of day.exercises) if (e.swapped_for) placedOn.set(lower(e.name), day.day)
+  const fits = (slot: Exercise, day: WorkoutDay, current: WorkoutDay): string | undefined => {
+    if (!slot.slot || slot.swapped_for) return undefined
+    return [...swaps].filter(([from, to]) => !week.days.some(d => d.exercises.some(e => lower(e.name) === from || lower(e.name) === lower(to))))
+      .map(([, to]) => to).find(to => {
+        const his = getExerciseEntry(to), here = getExerciseEntry(slot.name)
+        const suits = !!his && !!here && (his.substitution_group === here.substitution_group || !!sheetChoices(slot, current, profile, exclusions)?.some(x => x.name === to))
+        // Another day may take it only where his own day has no place for it.
+        const own = placedOn.get(lower(to)), ownDay = week.days.find(d => d.day === own && mayChange(d.day))
+        return suits && (own === day.day || !ownDay?.exercises.some(e => e.slot && !e.swapped_for && getExerciseEntry(e.name)?.substitution_group === his!.substitution_group))
+      })
+  }
   for (const day of next.days) {
     if (!mayChange(day.day) || day === original.days.find(d => d.day === day.day)) continue
     for (let exIndex = 0; exIndex < day.exercises.length; exIndex++) {
       const current = week.days.find(d => d.day === day.day)!
       const slot = current.exercises[exIndex]
-      const herChoice = swaps.get(lower(slot.name))
+      // (A new make has its own names: a lift he chose goes where it fits, the day he had it first.)
+      const herChoice = swaps.get(lower(slot.name)) ?? (plan.newMake ? fits(slot, day, current) : undefined)
       if (herChoice && !banned.has(lower(herChoice)) && !current.exercises.some(e => lower(e.name) === lower(herChoice))) {
         const choice = getExerciseEntry(herChoice)
         if (choice && !choice.retired && mayReturn({ swapped_for: slot.name }, herChoice)) {

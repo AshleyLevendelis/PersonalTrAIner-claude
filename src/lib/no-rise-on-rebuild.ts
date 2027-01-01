@@ -18,12 +18,14 @@ export interface NoRiseOptions {
   regenerated?: (weekNumber: number, dayName: string) => boolean
   /** The rebuild re-picks the week for a new goal or style: his weight is read across to the new reps instead of capped as it stands. */
   acrossReps?: boolean
+  /** Only these lifts are held (an old plan made again from the sheet: its other weights were another generator's guesses). Absent: every lift. */
+  only?: (his: Exercise) => boolean
 }
 
 const key = (s: string) => s.toLowerCase()
 const midReps = (r: string | undefined): number | null => { const m = /^(\d+)(?:-(\d+))?$/.exec(r ?? ''); return m ? (Number(m[1]) + Number(m[2] ?? m[1])) / 2 : null }
 /** A weight that came from him, not from the table: his sets, his own figure, or what his build-up proved. */
-const fromHim = (e: Exercise) => !!e.load_from_log || !!e.weight_set_by_user || !!e.block_hold_note || e.load_source === 'log_forecast' || e.load_source === 'ramp_estimate'
+export const fromHim = (e: Exercise) => !!e.load_from_log || !!e.weight_set_by_user || !!e.block_hold_note || e.load_source === 'log_forecast' || e.load_source === 'ramp_estimate'
 
 /** The heaviest each lift stood at in one week. */
 function heaviest(week: MesocycleWeek | undefined): Map<string, Exercise> {
@@ -72,7 +74,7 @@ export function noRiseOnRebuild(saved: readonly MesocycleWeek[], rebuilt: Mesocy
         const name = key(e.name), same = here && !!here.week.is_deload === !!week.is_deload ? here.lifts.get(name) : undefined
         const his = same ?? nearest(name, week)
         // (His own evidence travels at his own reps' worth: keep-his-lifts.ts earnedMainKg. A plan's number that no set has met does not.)
-        if (!his || (fromHim(e) && fromHim(his)) || his.load_hold === 'stated_limit' || his.load_hold === 'implement') return e
+        if (!his || (opts.only && !opts.only(his)) || (fromHim(e) && fromHim(his)) || his.load_hold === 'stated_limit' || his.load_hold === 'implement') return e
         let cap = his.suggested_load_kg!
         const from = midReps(his.reps), to = midReps(e.reps)
         if (opts.acrossReps && from != null && to != null && to < from) cap *= (1 + from / 30) / (1 + to / 30)

@@ -1,3 +1,4 @@
+import { pricedFor } from './blueprint-edit'
 import { forWeek } from './edit-week'
 import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold'
 import type { Exercise, MesocycleWeek, PlannedActivity, TrainingStyle, UserProfile, WorkoutDay } from './types'
@@ -264,7 +265,7 @@ function kitWords(items: string[]): string {
  * both surfaces show before the tap.
  */
 export async function planSessionKindToday(p: PlanSessionKindParams): Promise<SessionKindPlan> {
-  const { mesocycle, profile, weekNumber, dayName, kind } = p
+  const { mesocycle, weekNumber, dayName, kind } = p, profile = pricedFor(p.profile, mesocycle)
   const sayDay = p.sayDay ?? 'today'
   const isToday = sayDay.toLowerCase() === 'today'
   const daysSession = isToday ? "today's session" : `${sayDay}'s session`

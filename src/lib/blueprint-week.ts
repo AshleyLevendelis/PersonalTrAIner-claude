@@ -607,10 +607,10 @@ function whoOf(chosen: UserProfile, b: number, bans: string[], late: boolean, po
 // --------------------------------------------------------------------------------------- one place, for a change to a saved plan
 
 /** A place of a saved plan: its slot, its tier and the sets it has. */
-export interface SavedPlace { slot: SlotId; tier: 1 | 2 | 3; sets: number; pair?: string; /** The day's sheet, where the caller knows it. */ type?: string }
+export interface SavedPlace { slot: SlotId; tier: 1 | 2 | 3; sets: number; pair?: string; /** The day's sheet, where the caller knows it. */ type?: string; /** The sheet's block, likewise. */ block?: number }
 /** What a place may hold, best first: its own list for this person in this block, then its second choices, then what stands in for it. Every name is one the engine's own filter allows. */
 export function namesForPlace(chosen: UserProfile, place: SavedPlace, bans: readonly string[] = []): string[] {
-  const w = whoOf(chosen, (chosen.plan_week?.block ?? 0) + 1, withStandingExclusions([...bans]), chosen.plan_week?.late ?? isPregnant(chosen))
+  const w = whoOf(chosen, place.block ?? Math.min(4, (chosen.plan_week?.block ?? 0) + 1), withStandingExclusions([...bans]), chosen.plan_week?.late ?? isPregnant(chosen))
   const written = DAY_TYPES[place.type as DayTypeId]?.places.find(x => x.slot === place.slot && x.tier === place.tier) ?? { slot: place.slot, tier: place.tier }
   const list = (slot: SlotId) => [...orderedNames(w, slot, slot === place.slot ? written : { slot, tier: place.tier }, !!place.pair && !w.learner), ...(SLOTS[slot].orElse ?? [])]
   return [...new Set([place.slot, ...(SLOTS[place.slot].standIn ?? []).slice(0, 1)].flatMap(list))].filter(n => w.pool.has(n))

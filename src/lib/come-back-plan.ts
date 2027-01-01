@@ -1,5 +1,6 @@
 // The first session back written into the plan, and the lighter days after it (come-back.ts says what they are and why). Its own file so the card
 // does not load it.
+import { leadsSession } from './smart-blocks-apply'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import type { LayoffStatus } from './layoff'
 import { RETURN_WEEK2_SETS } from './layoff'
@@ -57,7 +58,7 @@ export function planEasingBack(week: MesocycleWeek | undefined, dayName: string,
   let off = had - Math.round(had * RETURN_WEEK2_SETS)
   if (off <= 0) return null
   const sets = new Map(day.exercises.map(e => [e, e.sets]))
-  const main = day.exercises.find(e => counts(e) && e.tier === 'tier_1_primary') ?? day.exercises.find(counts)
+  const main = day.exercises.find(e => counts(e) && leadsSession(e)) ?? day.exercises.find(counts)
   const order = [...day.exercises].reverse().filter(e => counts(e) && e !== main)
   for (const from of [order, main ? [main] : []]) for (const e of from) {
     // (A pair done back to back keeps the same sets on both.)

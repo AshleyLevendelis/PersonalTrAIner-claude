@@ -198,9 +198,12 @@ export function easedIntensity(intensity: string | undefined): string | undefine
   })
 }
 
-export function easedSets(ex: Pick<Exercise, 'sets' | 'tier'>): number {
+/** The day's first lift on a session from the sheet is its main lift, whatever its own tier (a leg press, a hip thrust). */
+export const leadsSession = (ex: { tier?: string; slot?: string; in_main_place?: boolean }): boolean => ex.tier === 'tier_1_primary' || (!!ex.slot && !!ex.in_main_place)
+
+export function easedSets(ex: Pick<Exercise, 'sets' | 'tier' | 'slot' | 'in_main_place'>): number {
   if (ex.tier === 'tier_0_primer') return ex.sets
-  const floor = ex.tier === 'tier_1_primary' ? 2 : 1
+  const floor = leadsSession(ex) ? 2 : 1
   return Math.max(Math.min(floor, ex.sets), Math.round(ex.sets * EASIER_SET_SHARE))
 }
 

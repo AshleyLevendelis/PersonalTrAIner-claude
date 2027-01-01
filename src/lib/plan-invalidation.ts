@@ -600,6 +600,8 @@ export async function rebuildFromCurrentWeek(
     before?: UserProfile
     /** His earned weights may come with his lifts (rebuildLoadCarries). Absent: the fresh weights, the safe side. */
     loadCarries?: boolean
+    /** Made by the app's generator of today ("Update my plan"), whatever made the saved plan. */
+    latest?: boolean
     /** The change says how strong he is (rebuildMayRaise), so the same lift may come back heavier. Absent: never. */
     mayRaise?: boolean
   } = {},
@@ -614,7 +616,7 @@ export async function rebuildFromCurrentWeek(
   }
 
   try {
-    const fresh = await rebuildAgainstProfile(profile, exclusions, mesocycle, forward, { ...context, ...(opts.fromDate ? { fromDate: opts.fromDate } : {}), loadCarries: opts.loadCarries === true }, opts.seedKey, opts.pickFreshWeek)
+    const fresh = await rebuildAgainstProfile(profile, exclusions, mesocycle, forward, { ...context, ...(opts.fromDate ? { fromDate: opts.fromDate } : {}), ...(opts.latest ? { latest: true } : {}), loadCarries: opts.loadCarries === true }, opts.seedKey, opts.pickFreshWeek)
     let rebuilt = fresh
     // (A plan from the session sheet is made again from it: keepAfterRebuild knows one.)
     if (opts.keep !== false) {

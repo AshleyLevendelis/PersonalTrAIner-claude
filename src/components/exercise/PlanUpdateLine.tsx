@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { PLAN_UPDATE_WORDS, type PlanUpdateTrial } from '@/lib/plan-update'
-import { PLAN_ENGINE_VERSION, type PlanUpdateController } from '@/lib/plan-version'
+import { engineVersionNow, type PlanUpdateController } from '@/lib/plan-version'
 import type { MesocycleWeek } from '@/lib/types'
 
 // ---------------------------------------------------------------------------
@@ -25,10 +25,10 @@ interface PlanUpdateLineProps {
 
 const dismissKey = (profileId: string | undefined) => `fitplan_plan_update_not_now:${profileId ?? 'anon'}`
 function dismissedForThisVersion(profileId: string | undefined): boolean {
-  try { return localStorage.getItem(dismissKey(profileId)) === String(PLAN_ENGINE_VERSION) } catch { return false }
+  try { return localStorage.getItem(dismissKey(profileId)) === String(engineVersionNow()) } catch { return false }
 }
 function rememberNotNow(profileId: string | undefined): void {
-  try { localStorage.setItem(dismissKey(profileId), String(PLAN_ENGINE_VERSION)) } catch { /* this phone keeps nothing */ }
+  try { localStorage.setItem(dismissKey(profileId), String(engineVersionNow())) } catch { /* this phone keeps nothing */ }
 }
 
 export function PlanUpdateLine({ planUpdate, mesocycle, profileId, variant = 'line', className }: PlanUpdateLineProps) {

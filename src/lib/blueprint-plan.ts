@@ -73,7 +73,7 @@ function activityOf(c: Partial<BlueprintCardio>): string {
 function daysOf(w: BlueprintWeek, profile: UserProfile, cardioDays: ReadonlySet<string>): WorkoutDay[] {
   const sentence = (t: string) => (/[.!]$/.test(t) ? t : `${t}.`)
   const days: WorkoutDay[] = w.days.map(d => ({
-    day: d.day, focus: d.title, day_type: d.type, is_scheduled: true, exercises: d.rows.map(r => exerciseOf(r, profile)),
+    day: d.day, focus: d.title, day_type: d.type, sheet_block: w.block, is_scheduled: true, exercises: d.rows.map(r => exerciseOf(r, profile)),
     warmup: { ...drillsOf(d), ramp_ups: [], total_seconds: 0, coach_note: '' },
     ...(d.timeNote ? { block_size_note: d.timeNote } : {}),
     ...(d.cardio ? { conditioning_note: `${d.cardio.text} (${d.cardio.minutes} min)`, recommendedCardio: { activity: activityOf(d.cardio), duration: d.cardio.minutes, targetRpe: d.cardio.effort, timing: 'post_session' as const, reason: sentence(d.cardio.text) } } : {}),

@@ -13,7 +13,7 @@
 import { lighterTypesDay } from './training-format'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import { repsFallingTwiceRunning, tallySessions, type LiftSessionPoint, type SmartBlockDay } from './smart-blocks'
-import { easedIntensity, easedSets } from './smart-blocks-apply'
+import { easedIntensity, easedSets, leadsSession } from './smart-blocks-apply'
 import { settleWeek } from './settle-week'
 import { dayFingerprint } from './lighter-today'
 import { dayLengthParts } from './session-duration'
@@ -156,9 +156,9 @@ export function readinessVerdict(answers: Partial<ReadinessAnswers>): ReadinessV
  *   - every working exercise's effort is capped at RPE 7, 3 reps in the tank (phase 1's easedIntensity);
  *   - warm-up and prep drills are untouched.
  */
-export function readinessSets(ex: { sets: number; tier?: string }): number {
+export function readinessSets(ex: { sets: number; tier?: string; slot?: string; in_main_place?: boolean }): number {
   if (ex.tier === 'tier_0_primer') return ex.sets
-  if (ex.tier === 'tier_1_primary') return Math.max(Math.min(2, ex.sets), ex.sets - 1)
+  if (leadsSession(ex)) return Math.max(Math.min(2, ex.sets), ex.sets - 1)
   return easedSets({ sets: ex.sets, tier: ex.tier as never })
 }
 

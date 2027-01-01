@@ -25,6 +25,9 @@ export const sheetPlan = (weeks: readonly Pick<MesocycleWeek, 'days'>[]): boolea
 /** The person as a road prices them: on a plan from the sheet, by the sheet's prices. Never saved. */
 export const pricedFor = (profile: UserProfile, weeks: readonly Pick<MesocycleWeek, 'days'>[]): UserProfile => (sheetPlan(weeks.slice(-1)) && !profile.sheet_prices ? { ...profile, sheet_prices: true } : profile)
 
+/** Which of the sheet's four blocks a week is: what its days say, and where none does, its number, the last block once the plan is longer than the sheet. */
+export const sheetBlockOf = (w: { block_number?: number; days?: readonly Pick<WorkoutDay, 'sheet_block'>[] }): number => w.days?.find(d => d.sheet_block)?.sheet_block ?? Math.min(4, Math.max(1, w.block_number ?? 1))
+
 function placeOf(e: Exercise, type?: string): SavedPlace | null {
   if (!e.slot || !(e.slot in SLOTS)) return null
   const tier = e.in_main_place || e.tier === 'tier_1_primary' ? 1 : e.tier === 'tier_3_isolation' ? 3 : 2
@@ -32,14 +35,14 @@ function placeOf(e: Exercise, type?: string): SavedPlace | null {
 }
 
 /** What may stand in this row, best first, for a day from the sheet; null for any other row. `profile` is the week's own (edit-week.ts). */
-export function sheetChoices(e: Exercise, day: Pick<WorkoutDay, 'day_type' | 'exercises'>, profile: UserProfile, exclusions: readonly string[]): ExerciseEntry[] | null {
+export function sheetChoices(e: Exercise, day: Pick<WorkoutDay, 'day_type' | 'sheet_block' | 'exercises'>, profile: UserProfile, exclusions: readonly string[]): ExerciseEntry[] | null {
   if (!BLUEPRINTS_IN_BUILD) return null
   const place = onSheet(day) ? placeOf(e, day.day_type) : null
   if (!place) return null
-  return namesForPlace({ ...profile, sheet_prices: true }, place, exclusions).filter(n => n !== e.name).flatMap(n => getExerciseEntry(n) ?? [])
+  return namesForPlace({ ...profile, sheet_prices: true }, { ...place, ...(day.sheet_block ? { block: day.sheet_block } : {}) }, exclusions).filter(n => n !== e.name).flatMap(n => getExerciseEntry(n) ?? [])
 }
 /** The one an automatic road takes: not on the day, and not in the week where there is a choice. `undefined`: not a sheet row, ask the old road. `null`: nothing for the place, leave it out. */
-export function sheetPick(e: Exercise, day: Pick<WorkoutDay, 'day_type' | 'exercises'>, profile: UserProfile, exclusions: readonly string[], inWeek: ReadonlySet<string>, onDay: ReadonlySet<string> = new Set(day.exercises.map(x => x.name))): ExerciseEntry | null | undefined {
+export function sheetPick(e: Exercise, day: Pick<WorkoutDay, 'day_type' | 'sheet_block' | 'exercises'>, profile: UserProfile, exclusions: readonly string[], inWeek: ReadonlySet<string>, onDay: ReadonlySet<string> = new Set(day.exercises.map(x => x.name))): ExerciseEntry | null | undefined {
   if (!BLUEPRINTS_IN_BUILD) return undefined
   const all = sheetChoices(e, day, profile, exclusions)?.filter(x => !onDay.has(x.name))
   return all ? all.find(x => !inWeek.has(x.name)) ?? all[0] ?? null : undefined
@@ -50,13 +53,13 @@ export function sheetPick(e: Exercise, day: Pick<WorkoutDay, 'day_type' | 'exerc
  * weight are the sheet's for the new lift. A weight he has logged, a testing week, and a lift he gave us a number for are priced by `price`, the road's own.
  */
 export async function sheetRow(
-  slot: Exercise, entry: ExerciseEntry, profile: UserProfile, week: Pick<MesocycleWeek, 'phase_label' | 'week_in_block' | 'is_deload' | 'isCalibrationWeek'> & { block_number?: number }, late: boolean,
+  slot: Exercise, entry: ExerciseEntry, profile: UserProfile, week: Pick<MesocycleWeek, 'phase_label' | 'week_in_block' | 'is_deload' | 'isCalibrationWeek'> & { block_number?: number; days?: WorkoutDay[] }, late: boolean,
   price: (reps: string) => Promise<LoadPrescription & { fromLog?: true }>,
 ): Promise<{ reps: string; rest: string; load: LoadPrescription; climb_from?: Exercise['climb_from'] } | null> {
   if (!BLUEPRINTS_IN_BUILD) return null
   const place = placeOf(slot)
   if (!place || entry.mechanics_tier === 'primer' || entry.prescription_type === 'intervals' || entry.prescription_type === 'steady_state') return null
-  const block = week.block_number ?? 1, w = Math.min(3, week.week_in_block ?? 1), p = { ...profile, sheet_prices: true as const, plan_week: { block: block - 1, late } }
+  const block = sheetBlockOf(week), w = Math.min(3, week.week_in_block ?? 1), p = { ...profile, sheet_prices: true as const, plan_week: { block: block - 1, late } }
   const row = rowForPlace(p, block, place, entry.name), written = unitsOf(row), counted = (entry.prescription_type ?? 'reps') === 'reps'
   const rest = slot.superset_label ? slot.rest : `${row.rest}s`
   const basis = { sets: slot.sets, targetRpeLabel: slot.intensity ?? '', phase: phaseOfLabel(week.phase_label) ?? undefined, knownWorkingWeights: knownWorkingWeightsFor(p) }
@@ -78,6 +81,12 @@ export async function sheetRow(
   const reps = week.is_deload ? written : at.reps
   return { ...(at.from && !week.is_deload ? { climb_from: at.from } : {}), reps, rest, load: prescribeLoad(entry, p, { ...basis, repRangeLabel: reps, forceStartingWeightKg: week.is_deload ? at.kg * DELOAD_LOAD_FRACTION : at.kg, loadIsProgressing: !at.small }) }
 }
+
+/** A pair whose other half an ease-off took off is a pair again once that half is back. */
+export const withPairsBack = (now: Exercise[], was: WorkoutDay): Exercise[] => (!BLUEPRINTS_IN_BUILD || !onSheet(was) ? now : now.map(e => {
+  const o = e.superset_label ? undefined : was.exercises.find(x => x.name === e.name), mate = o?.superset_label ? was.exercises.find(x => x !== o && x.superset_label?.[0] === o.superset_label![0]) : undefined
+  return mate && now.some(x => x.name === mate.name) ? { ...e, superset_label: o!.superset_label, rest: o!.rest } : e
+}))
 
 /** The day's own drills, less any the person can no longer do, and the build-up sets its lifts need now. */
 export function sheetWarmup(day: WorkoutDay, profile: UserProfile): WorkoutDay {
