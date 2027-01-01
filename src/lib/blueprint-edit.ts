@@ -6,7 +6,7 @@ import { BLUEPRINTS_IN_BUILD } from './plan-source'
 import { getExerciseEntry, isContraindicatedFor, type ExerciseEntry } from './exercise-db'
 import { estimateHolds, getFlaggedJoints, knownWorkingWeightsFor } from './exercise-plan'
 import { namesForPlace, RAMP_SET_SECONDS, rowForPlace, unitsOf, unloadedWords, type SavedPlace } from './blueprint-week'
-import { raiseReps, withLeadIns } from './blueprint-plan'
+import { effortLabel, raiseReps, withLeadIns } from './blueprint-plan'
 import { sheetLoads } from './blueprint-load'
 import { SLOTS, type SlotId } from './session-blueprints'
 import { categorize, DELOAD_LOAD_FRACTION, isExternallyLoaded, prescribeLoad, type LoadPrescription } from './load-prescription'
@@ -20,7 +20,7 @@ export const onSheet = (d: Pick<WorkoutDay, 'day_type' | 'exercises'> | null | u
 /** A plan the sheet wrote. */
 export const sheetPlan = (weeks: readonly Pick<MesocycleWeek, 'days'>[]): boolean => BLUEPRINTS_IN_BUILD && weeks.some(w => w.days.some(onSheet))
 /** The person as a road prices them: on a plan from the sheet, by the sheet's prices. Never saved. */
-export const pricedFor = (profile: UserProfile, weeks: readonly Pick<MesocycleWeek, 'days'>[]): UserProfile => (sheetPlan(weeks) && !profile.sheet_prices ? { ...profile, sheet_prices: true } : profile)
+export const pricedFor = (profile: UserProfile, weeks: readonly Pick<MesocycleWeek, 'days'>[]): UserProfile => (sheetPlan(weeks.slice(-1)) && !profile.sheet_prices ? { ...profile, sheet_prices: true } : profile)
 
 function placeOf(e: Exercise, type?: string): SavedPlace | null {
   if (!e.slot || !(e.slot in SLOTS)) return null
@@ -59,7 +59,15 @@ export async function sheetRow(
   const known = basis.knownWorkingWeights && Object.keys(basis.knownWorkingWeights).length > 0
   if (his.fromLog || week.isCalibrationWeek || known) return { reps: written, rest, load: week.is_deload && his.starting_weight_kg != null ? prescribeLoad(entry, p, { ...basis, repRangeLabel: written, forceStartingWeightKg: his.starting_weight_kg * DELOAD_LOAD_FRACTION }) : his }
   const ceiling = Math.min(late ? LATE_PREGNANCY_SET_RPE_CEILING : 10, healthSetCeiling(profile, isLoadedCompoundEntry(entry)) ?? 10)
-  const at = sheetLoads(p, e => estimateHolds(p, e)).at(entry, row, block - 1, week.is_deload ? 3 : w, written, ceiling)
+  // THE WEIGHT THE PLAN WOULD HAVE REACHED HAD THE LIFT BEEN IN IT FROM THE START, walked from the testing week by the plan's own steps, so it agrees with
+  // the same lift on another day and never jumps to its price.
+  const loads = sheetLoads(p, e => estimateHolds(p, e)), last = week.is_deload ? 3 : w
+  let at: ReturnType<typeof loads.at> = null
+  for (let n = 1; n <= block; n++) {
+    const r = n === block ? row : rowForPlace(p, n, place, entry.name), range = unitsOf(r)
+    if (n === 1) loads.note(entry, r, prescribeLoad(entry, p, { targetRpeLabel: effortLabel(r, 1, ceiling), isFirstBlock: true, isCalibrationWeek: true, sets: r.sets, repRangeLabel: range }).starting_weight_kg, range)
+    for (let k = n === 1 ? 2 : 1; k <= (n === block ? last : 3); k++) at = loads.at(entry, r, n - 1, k, range, ceiling)
+  }
   if (!at) return { reps: written, rest, load: his }
   const reps = week.is_deload ? written : at.reps
   return { reps, rest, load: prescribeLoad(entry, p, { ...basis, repRangeLabel: reps, forceStartingWeightKg: week.is_deload ? at.kg * DELOAD_LOAD_FRACTION : at.kg, loadIsProgressing: !at.small }) }

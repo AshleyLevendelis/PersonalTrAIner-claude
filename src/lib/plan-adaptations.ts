@@ -9,7 +9,8 @@
 // 14-day change rewrote four days already trained and missed its last three.
 // ---------------------------------------------------------------------------
 
-import { sheetPick } from './blueprint-edit'
+import { sheetPick, sheetPlan } from './blueprint-edit'
+import { fromSource } from './plan-source'
 import { gpHoldState, waitsForGp } from './gp-hold'
 import { isHeldWeek, walksOnly } from './gp-walks'
 import { withinHardDayBudget } from './hard-days'
@@ -903,12 +904,15 @@ export async function rebuildAgainstProfile(
     // await and cannot leak into unrelated generation happening elsewhere.
     if (seedKey) setRandomSource(seededRngFromKey(seedKey))
     try {
-      const plan = generateExercisePlan(against, exclusions)
+      // (Made the way the saved plan was made: one from the session sheet stays on the sheet, an old one on the old generator.)
+      return fromSource(sheetPlan(mesocycle) ? 'blueprint' : 'scored', () => {
+        const plan = generateExercisePlan(against, exclusions)
       // THE BANS GO TO THE WHOLE MESOCYCLE, not just the base week (runs 3-4,
       // M40): block rotation and weekly accessory rotation pick from their own
       // pool, which was built with no exclusions, so every rebuild let a banned
       // exercise back in from block 2. First generation (App) already passed them.
-      return generateMesocycle(against, plan.plan, exclusions, undefined, context.calendar.planCreatedAt, name => fromHisLog.has(name))
+        return generateMesocycle(against, plan.plan, exclusions, undefined, context.calendar.planCreatedAt, name => fromHisLog.has(name))
+      })
     } finally {
       if (seedKey) resetRandomSource()
     }
