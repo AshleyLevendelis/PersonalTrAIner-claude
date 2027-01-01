@@ -108,7 +108,7 @@ export const SLOTS: Record<SlotId, Slot> = {
     orElse: ['Pull-Ups (Assisted)', 'Kneeling Band Lat Pulldown', 'Dumbbell Pullover'],
     standIn: ['ROW'] },
   'LAT-ISO': { word: 'Lats', trains: { whole: 'back' }, names: { gym: ['Straight-Arm Pulldown', 'Single-Arm Cable Row'], home: ['Dumbbell Pullover'], dumbbell: [], body: [] } },
-  'CHEST-ISO': { word: 'Chest Fly', equals: true, trains: { whole: 'chest' }, names: { gym: ['Cable Flyes', 'Pec Deck Machine'], home: ['Dumbbell Flyes', 'Dumbbell Squeeze Press'], dumbbell: [], body: [] },
+  'CHEST-ISO': { word: 'Chest Fly', equals: true, trains: { whole: 'chest' }, names: { gym: ['Cable Flyes', 'Pec Deck Machine'], home: ['Dumbbell Flyes'], dumbbell: [], body: [] },
     supported: ['Pec Deck Machine'],
     // No fly without a bench or a cable: a wide or raised push-up is the nearest thing.
     orElse: ['Wide Push-Ups', 'Knee Push-Ups', 'Incline Push-Ups'] },
@@ -333,7 +333,7 @@ const FULL_AND_MORE: Record<Exclude<DayTypeId, `A2 ${string}`>, DayType> = {
     p('HINGE', 1, { ...E, start: 'Romanian Deadlifts' }), p('QUAD-2', 2, { ...E, only: { goals: BUILD, notWindows: SHORT } }), p('SINGLE-LEG', 2, { ...E, only: { goals: CUT, notWindows: SHORT } }), p('V-PULL', 2, { ...E, pair: 'A' }), p('V-PRESS', 2, { ...E, pair: 'A' }),
     p('CHEST-ISO', 3, { sets: 2, only: { days: 'two' } }), p('REAR DELT', 3, { pair: 'B' }), p('BICEPS', 3, { pair: 'B', only: { goals: BUILD } }), p('CARRY', 3, { sets: HOLD.carrySets, only: { goals: CUT, styles: ATHLETIC } }), p('CALF', 3, { pair: 'C', sets: 2 }), p('TRUNK', 3, { pair: 'C', sets: 2, only: { days: 'more' } })] },
   'C build': { title: 'Full Body C', named: true, warmup: 'glute', legsLead: true, places: [
-    p('THRUST', 1, { ...E, only: { kits: THRUSTS } }), p('SQUAT', 1, { ...E, start: 'Dumbbell Front Squat', only: { kits: NO_BENCH } }), p('CURL', 3, { ...E, pair: 'B' }), p('QUAD-ISO', 3, { pair: 'B' }), p('INCLINE', 2, { ...E, pair: 'A', more: 'muscle' }), p('ROW', 2, { ...E, pair: 'A', more: 'muscle' }),
+    p('THRUST', 1, { ...E, only: { kits: THRUSTS } }), p('SQUAT', 1, { ...E, start: 'Dumbbell Front Squat', only: { kits: NO_BENCH } }), p('CURL', 3, { ...E, pair: 'B' }), p('QUAD-ISO', 3, { pair: 'B' }), p('INCLINE', 2, { ...E, pair: 'A' }), p('ROW', 2, { ...E, pair: 'A' }),
     p('BICEPS', 3, { pair: 'C', sets: 2, only: { goals: BUILD } }), p('TRICEPS', 3, { pair: 'C', sets: 2, only: { goals: BUILD } }), p('SIDE DELT', 3, { only: { goals: CUT } }), p('CALF', 3, { sets: 2 })] },
   // --- full body, functional and conditioning goals from novice
   'A perform': { title: 'Full Body A', named: true, warmup: 'squat', legsLead: true, places: [
@@ -347,7 +347,7 @@ const FULL_AND_MORE: Record<Exclude<DayTypeId, `A2 ${string}`>, DayType> = {
     p('SIDE DELT', 3), p('ANTI-ROTATION', 3, { sets: 2 }), p('CALF', 3, { only: { windows: LONG } }), p('CARRY', 3, { ...E, sets: HOLD.carrySets, only: { notWindows: SHORT } })] },
   // --- upper and lower, muscle gain and fat loss
   'Upper A': { title: 'Upper A (Chest and Back)', warmup: 'push', places: [
-    p('H-PRESS', 1, E), p('ROW', 2, { ...E, sets: 'lead' }), p('CHEST-ISO', 3, { ...E, more: 'recovery', only: { notWindows: SHORT } }), p('V-PULL', 2, { ...E, only: { goals: BUILD } }), p('V-PULL', 2, { ...E, sets: 2, only: { goals: CUT } }),
+    p('H-PRESS', 1, E), p('ROW', 2, { ...E, sets: 'lead' }), p('CHEST-ISO', 3, { ...E, more: 'recovery', only: { notWindows: SHORT } }), p('V-PULL', 2, { ...E, only: { goals: BUILD, windows: ROOM } }), p('V-PULL', 2, { ...E, sets: 2, only: { goals: BUILD, notWindows: ROOM } }), p('V-PULL', 2, { ...E, sets: 2, only: { goals: CUT } }),
     p('SIDE DELT', 3, { more: 'recovery' }), p('BICEPS', 3, { pair: 'B' }), p('TRICEPS', 3, { pair: 'B' }), p('REAR DELT', 3, { only: { windows: LONG, styles: PHYSIQUE } }), p('REAR DELT', 3, { only: { windows: ['90+'], styles: ATHLETIC } })] },
   'Upper B': { title: 'Upper B (Back and Upper Chest)', warmup: 'pull', places: [
     p('V-PULL', 1, E), p('INCLINE', 2, { ...E, sets: 'lead' }), p('ROW', 2, E), p('V-PRESS', 2, { start: 'Landmine Press', only: { push: false, styles: ATHLETIC, goals: BUILD } }), p('V-PRESS', 2, { only: { push: false, styles: PHYSIQUE, goals: BUILD } }), p('V-PRESS', 2, { only: { push: false, goals: CUT, windows: LONG } }),
@@ -362,7 +362,7 @@ const FULL_AND_MORE: Record<Exclude<DayTypeId, `A2 ${string}`>, DayType> = {
   'Upper A perform': { title: 'Upper A (Chest and Back)', warmup: 'push', places: [
     p('H-PRESS', 1, E), p('ROW', 2, E), p('ANTI-ROTATION', 3, { ...E, sets: 2 }), p('V-PRESS', 2), p('V-PULL', 2, { sets: 2, only: { windows: ROOM } }), p('REAR DELT', 3, { pair: 'B' }), p('SIDE DELT', 3, { pair: 'B' })] },
   'Upper B perform': { title: 'Upper B (Back and Upper Chest)', warmup: 'pull', places: [
-    p('V-PULL', 1, E), p('INCLINE', 2, E), p('ROW', 2, E), p('ONE-ARM PRESS', 2), p('CHEST-ISO', 3, { only: { windows: ROOM } }), p('REAR DELT', 3, { pair: 'B' }), p('TRUNK', 3, { pair: 'B', sets: 2 })] },
+    p('V-PULL', 1, E), p('INCLINE', 2, E), p('ROW', 2, E), p('ONE-ARM PRESS', 2), p('CHEST-ISO', 3, { only: { windows: ROOM } }), p('REAR DELT', 3, { pair: 'B' }), p('TRUNK', 3, { pair: 'B' })] },
   'Lower A perform': { title: 'Lower A (Squat-led)', warmup: 'squat', legsLead: true, places: [
     p('SQUAT', 1, E), p('HINGE', 2, { ...E, start: 'Romanian Deadlifts' }), p('QUAD-2', 2), p('CURL', 3, E), p('CALF', 3), p('TRUNK', 3, { sets: 2, only: { windows: LONG } })] },
   'Lower B perform': { title: 'Lower B (Hip-led)', warmup: 'hinge', legsLead: true, places: [
@@ -382,13 +382,13 @@ const FULL_AND_MORE: Record<Exclude<DayTypeId, `A2 ${string}`>, DayType> = {
   'Upper and Power': { title: 'Upper Strength and Rotational Power (no loaded legs)', warmup: 'push', places: [
     p('POWER', 3, { sets: 3, only: { levels: UP } }), p('ROTATION', 3, { sets: 3 }), p('H-PRESS', 1, E), p('V-PULL', 2, { ...E, sets: 'lead', start: 'Pull-Ups' }), p('V-PRESS', 2, { start: 'Landmine Press' }), p('REAR DELT', 3)] },
   'Easy Day': { title: 'Easy Day (Row, Light Press, Easy Aerobic)', warmup: 'pull', places: [
-    p('ROW', 2, { ...E, sets: 'lead', easy: '3' }), p('INCLINE', 2, { ...E, easy: '3' }), p('REAR DELT', 3, { pair: 'B' }), p('TRUNK', 3, { pair: 'B', sets: 2, easy: '3' })] },
+    p('ROW', 2, { ...E, sets: 'lead', easy: '3' }), p('INCLINE', 2, { ...E, easy: '3' }), p('REAR DELT', 3, { pair: 'B' }), p('TRUNK', 3, { pair: 'B', easy: '3' })] },
   'Easy Aerobic': { title: 'Easy Aerobic', warmup: 'squat', places: [] },
   'Goal Cardio': { title: 'Conditioning', warmup: 'squat', places: [] },
 }
 
-/** The fourth full-body day: day A with its row as a pulldown, so the week pulls both ways equally. */
-const secondA = (d: DayType): DayType => ({ ...d, places: d.places.map(x => (x.slot === 'ROW' ? { ...x, slot: 'V-PULL' as const, same: undefined } : x)) })
+/** The fourth full-body day: day A with its row as a pulldown, so the week pulls both ways equally, and a side delt for its second fly. */
+const secondA = (d: DayType): DayType => ({ ...d, places: d.places.map(x => (x.slot === 'ROW' ? { ...x, slot: 'V-PULL' as const, same: undefined } : x.slot === 'CHEST-ISO' && x.pair ? { ...x, slot: 'SIDE DELT' as const } : x)) })
 export const DAY_TYPES: Record<DayTypeId, DayType> = { ...FULL_AND_MORE,
   'A2 learner': secondA(FULL_AND_MORE['A learner']), 'A2 older': secondA(FULL_AND_MORE['A older']), 'A2 build': secondA(FULL_AND_MORE['A build']), 'A2 perform': secondA(FULL_AND_MORE['A perform']) }
 

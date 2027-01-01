@@ -20,7 +20,7 @@ import {
 import { PREGNANCY_LATE_EXCLUDED, PREGNANCY_LATE_REPLACEMENTS, lateReplacementKind, PELVIC_FLOOR_WARMUP_ITEM, pregnancyExclusion as pregnancyExclusionLate } from './pregnancy-rules'
 import { isOlderBeginner, needsBeginnerSafeguards, beginnerSafeguardExclusion, olderAdultExclusion, olderAdultWarmupOut, OLDER_BEGINNER_REASON_TEXT, OLDER_BEGINNER_FOUNDATIONS } from './older-beginner'
 import { buildWarmup, getWarmupReserveSeconds, rebuildWarmup, resolveLoadFields, shortenRampsToFit, withBalanceWork, PRIMER_INTENSITY } from './warmup'
-import { holdGuessedClimb } from './guessed-climb'
+import { guessedClimbMostKg, holdGuessedClimb } from './guessed-climb'
 import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, isLoadedCompoundEntry, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, roundDownToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor, shownLoadSource, testingWeekFactor, impliedMaxKg, weightForMaxKg, smallestStepKg, smallLoadStepShare, printedClimbCapKg, printedWeeklyStepKg, capToPlateKg, statedClimbKg } from './load-prescription'
 import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
@@ -10713,7 +10713,10 @@ function buildMesocycle(
       ? prescribeLoad(entry, profile, { targetRpeLabel: 'RPE 7', repRangeLabel: repsLabel, quietTableCeiling: true }).starting_weight_kg : null)
   const blockCarryKg = (entry: ExerciseEntry | undefined, blockIndex: number, repsLabel: string, rpeLabel: string | undefined): number | null => {
     const kg = carriedIntoBlockKg(entry, blockIndex, repsLabel, rpeLabel)
-    return kg == null ? null : Math.max(kg, standInFloorKg(entry!.name, entry!, repsLabel) ?? 0)
+    if (kg == null) return null
+    const opens = Math.max(kg, standInFloorKg(entry!.name, entry!, repsLabel) ?? 0), last = sheet ? bestMaxByLift.get(entry!.name)?.lastKg : undefined
+    // (A blueprint plan chooses the block's reps by this weight, so it is the one the plan will print: guessed-climb.ts.)
+    return last == null ? opens : Math.min(opens, guessedClimbMostKg(entry!, last, profile, holdsAtStated(entry!, knownWorkingWeights)) ?? opens)
   }
   /**
    * A LIFT THAT JOINS A BLUEPRINT PLAN IN A LATER BLOCK (build-plan.md 4, "related lifts disagree"). The lifts that stayed are carried from
@@ -10750,9 +10753,11 @@ function buildMesocycle(
     // (A fixed number is a power set: its reps never climb.)
     if (prev && last != null && written.includes('-') && top(written) <= top(prev)) {
       const startsAt = (range: string): number => {
-        const fresh = prescribeLoad(entry, profile, { targetRpeLabel: label, repRangeLabel: range, quietTableCeiling: true, knownWorkingWeights }).starting_weight_kg
-        const next = carriedIntoBlockKg(entry, blockIndex, range, label) ?? fresh
-        return next == null ? Infinity : roundToPlate(Math.min(next, (fresh == null ? next : printedClimbCapKg(fresh, printedCeilingHolds(entry), profile)) ?? next), loadingMode(entry))
+        const fresh = prescribeLoad(entry, profile, { targetRpeLabel: label, repRangeLabel: range, phase: 'hypertrophy', quietTableCeiling: true, knownWorkingWeights }).starting_weight_kg
+        const next = blockCarryKg(entry, blockIndex, range, label) ?? fresh
+        if (next == null) return Infinity
+        const capped = fresh == null ? null : capToPlateKg(next, printedClimbCapKg(fresh, printedCeilingHolds(entry), profile), loadingMode(entry))
+        return capped?.bound ? capped.kg : roundToPlate(next, loadingMode(entry))
       }
       if (startsAt(written) <= last) {
         const low = (x: string) => Number(x.split('-')[0])
@@ -10800,10 +10805,11 @@ function buildMesocycle(
     if (fresh == null) return carried
     // (More reps than last block is the step already: the same weight, where it is still inside the cap.)
     const top = (x?: string) => Number(x?.split('-').pop() ?? NaN), moreReps = !!sheet && top(repsLabel) > top(rangeByLift.get(entry.name)?.before ?? rangeByLift.get(entry.name)?.reps)
-    const stepUp = last + (moreReps ? 0 : smallestStepKg(entry)), stepFits = stepUp <= roundDownToPlate(printedClimbCapKg(fresh, false, profile), mode)
+    // (Two names take turns in a slot: a step for each block since this one was on the card.)
+    const stepUp = last + (moreReps ? 0 : smallestStepKg(entry) * (sheet ? Math.max(1, blockIndex + 1 - rec.block) : 1)), stepFits = stepUp <= roundDownToPlate(printedClimbCapKg(fresh, false, profile), mode)
     // (The estimate in two steps at most: from a 10 kg bell to a 16 is no block's gain.)
-    // (Above the small weights, one step and no more.)
-    return Math.max(carried, moreReps || carried > SMALL_LOAD_KG ? 0 : Math.min(fresh, stepUp + smallestStepKg(entry)), stepFits ? stepUp : 0)
+    // (In a blueprint plan, one step and no more.)
+    return Math.max(carried, sheet ? 0 : Math.min(fresh, stepUp + smallestStepKg(entry)), stepFits ? stepUp : 0)
   }
 
   // Whether this trainee may skip the calibration week.
@@ -11643,7 +11649,7 @@ function buildMesocycle(
           let restForWeek: string
           if (row && (!dbEntry || (dbEntry.prescription_type ?? 'reps') === 'reps' || isPrimer || isCarry)) {
             // The written range. Where the weight cannot move, its bottom comes up week by week and its top stays (raiseReps).
-            reps = (dbEntry && !isPrimer && ladderReps(profile, dbEntry.name, blockIndex, w, isDeload)) || (isPrimer || isCarry || !dbEntry ? ex.reps : raiseReps(sheetRange(dbEntry, blockIndex, ex.reps, effortLabel(row, 3), row.tier), isDeload || !rampReps ? 0 : w - 1))
+            reps = (dbEntry && !isPrimer && ladderReps(profile, dbEntry.name, blockIndex, w, isDeload)) || (isPrimer || isCarry || !dbEntry ? ex.reps : raiseReps(sheetRange(dbEntry, blockIndex, ex.reps, effortLabel(row, 1), row.tier), isDeload || !rampReps ? 0 : w - 1))
             restForWeek = ex.rest
           } else if (dbEntry?.prescription_type === 'intervals') {
             const workBase = parseIntervalSeconds(baseReps)

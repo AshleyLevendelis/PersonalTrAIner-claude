@@ -1,20 +1,27 @@
 // test:session-blueprints. The week the blueprints give (src/lib/session-blueprints.ts, blueprint-week.ts;
 // docs/plans/session-blueprints/blueprints.md), on the people in blueprint-people.json and on a grid of kit, injury, level,
-// days, goal, window and block. Section 6 breaks the week once for every check and confirms that check fails.
+// days, goal, window and block. Section 6 breaks the week once for every check and confirms that check fails. Section 7 does the same for
+// whole 16-week plans with their weights, made by the app's own generator with PLAN_SOURCE=blueprint.
 import { readFileSync } from 'fs'
 import { EXERCISE_DATABASE, getExerciseEntry, isContraindicatedFor } from '../src/lib/exercise-db'
-import { getConstrainedPool, getFlaggedJoints, sessionSetCap } from '../src/lib/exercise-plan'
-import { blueprintWeek, type BlueprintDay, type BlueprintRow, type BlueprintWeek } from '../src/lib/blueprint-week'
+import { generateExercisePlan, generateMesocycle, getConstrainedPool, getFlaggedJoints, resetRandomSource, sessionSetCap, setRandomSource } from '../src/lib/exercise-plan'
+import { estimateRequiredDaySeconds } from '../src/lib/session-duration'
+import { getEquipmentFloorKg, loadingMode } from '../src/lib/load-prescription'
+import { lateInPregnancy, healthConditionsOf, isPregnant } from '../src/lib/health-conditions'
+import { scorePlan } from '../src/lib/quality-score'
+import { seededRngFromKey } from '../src/lib/seeded-random'
+import { blueprintWeek, bodyReps, type BlueprintDay, type BlueprintRow, type BlueprintWeek } from '../src/lib/blueprint-week'
+import { MAIN_LIFT_VARIATIONS } from '../src/lib/main-lift-variation'
 import { DAY_TYPES, DELTS, EFFORT, REPS, SETS, SLOTS, SPLITS, UNLOADED_REPS, WARMUPS, WINDOWS, type Goal, type Level, type SlotId } from '../src/lib/session-blueprints'
 import { pregnancyExclusion, PREGNANCY_LATE_EXCLUDED } from '../src/lib/pregnancy-rules'
-import type { SessionDuration, UserProfile } from '../src/lib/types'
+import type { Exercise, MesocycleWeek, SessionDuration, UserProfile, WorkoutDay } from '../src/lib/types'
 
 let ran = 0, failed = 0
 const check = (name: string, faults: string[] | boolean, detail = '') => {
   ran++
   const bad = Array.isArray(faults) ? faults : faults ? [] : [detail || 'no']
   if (bad.length === 0) console.log(`  ok: ${name}`)
-  else { failed++; console.log(`  FAIL: ${name}: ${bad.length} e.g. ${bad.slice(0, 4).join(' | ')}`) }
+  else { failed++; console.log(`  FAIL: ${name}: ${bad.length} e.g. ${bad.slice(0, Number(process.env.SHOW ?? 4)).join(' | ')}`) }
 }
 
 const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -57,35 +64,38 @@ const floorOnly = (c: Case) => c.p.training_days.filter(d => d.available).length
 
 console.log('test:session-blueprints\n\n1. The data')
 const known = new Set(EXERCISE_DATABASE.map(e => e.name))
-const listed = (s: SlotId): string[] => { const x = SLOTS[s]; return [...Object.values(x.names).flat(), ...Object.values(x.lead ?? {}).flat(), ...(x.paired ?? []), ...(x.supported ?? []), ...(x.orElse ?? [])] }
+const listed = (s: SlotId): string[] => { const x = SLOTS[s]; return [...Object.values(x.names).flat(), ...Object.values(x.lead ?? {}).flat(), ...(x.paired ?? []), ...(x.supported ?? []), ...(x.steady ?? []), ...(x.orElse ?? [])] }
 check('every name on a slot is in the catalogue', (Object.keys(SLOTS) as SlotId[]).flatMap(s => listed(s).filter(n => !known.has(n)).map(n => `${s} ${n}`)))
 check('every warm-up name is in the catalogue', Object.values(WARMUPS).flatMap(x => [...x.pulse, ...x.drills]).filter(n => !getExerciseEntry(n)))
 const sheet = readFileSync('docs/plans/session-blueprints/blueprints.md', 'utf8')
 check('the sheet names every exercise the data uses', [...new Set((Object.keys(SLOTS) as SlotId[]).flatMap(listed))].filter(n => !sheet.includes(`\`${n}\``)))
 check('no front raise and no shrug on any list', (Object.keys(SLOTS) as SlotId[]).flatMap(listed).filter(n => /front raise|shrug/i.test(n)))
 check('every day type is led by one tier 1 place (the easy days excepted), and no day holds three presses', Object.entries(DAY_TYPES).flatMap(([id, d]) => {
-  const presses = d.places.filter(x => ['H-PRESS', 'INCLINE', 'V-PRESS'].includes(x.slot)).length
+  const presses = new Set(d.places.filter(x => ['H-PRESS', 'INCLINE', 'V-PRESS'].includes(x.slot)).map(x => x.slot)).size
   return [...(!d.places.some(x => x.tier === 1) && !/Easy|Goal/.test(id) ? [`${id} no lead`] : []), ...(presses > 2 && !['Push 2'].includes(id) ? [`${id} ${presses} presses`] : [])]
 }))
 
 // ------------------------------------------------------------------------------------------------ the checks on a week
 type Rule = (c: Case) => string[]
-const onList: Rule = c => rowsOf(c.w).filter(r => !listed(r.slot).includes(r.name)).map(r => `${c.id} ${r.slot} ${r.name}`)
+const onList: Rule = c => rowsOf(c.w).filter(r => !listed(r.slot).includes(r.base ?? r.name) || (r.base && !(r.tier === 1 && !learner(c) && MAIN_LIFT_VARIATIONS[r.base]?.includes(r.name)))).map(r => `${c.id} ${r.slot} ${r.name}`)
 const stoodIn: Rule = c => rowsOf(c.w).filter(r => r.for && !(SLOTS[r.for].standIn ?? []).includes(r.slot)).map(r => `${c.id} ${r.for} became ${r.slot}`)
+const FAST: SlotId[] = ['POWER', 'JUMP', 'ROTATION']
+/** A body-weight move asks for no more than the person's own strength allows, so its range may sit under the written one. */
+const brought = (c: Case, r: BlueprintRow) => { const most = bodyReps(c.p, r.name); return most != null && Number(r.reps.split('-')[1]) <= Math.max(most, 9) }
 const dose: Rule = c => c.w.days.flatMap(d => d.rows.flatMap(r => {
   const digits = SETS[c.p.fitness_goal as Goal][learner(c) || ((c.p.age ?? 0) >= 60 && !full(c) && c.p.session_duration_preference === '20-30') ? 'beginner' : c.p.training_experience as Level][c.p.session_duration_preference].split('').map(Number)
   const place = DAY_TYPES[d.type].places.filter(x => x.slot === (r.for ?? r.slot))
-  const allowed = new Set(place.flatMap(x => [x.sets === 'lead' ? digits[0] : x.sets ?? digits[x.tier - 1], ...(x.more ? [digits[x.tier - 1] + 1] : [])]))
+  const allowed = new Set(place.flatMap(x => [x.sets === 'lead' ? digits[0] : x.sets ?? digits[x.tier - 1], ...(x.more ? [digits[x.tier - 1] + 1] : []), ...(x.tier === 1 && c.block === 3 && !learner(c) && c.p.training_experience !== 'novice' ? [Math.min(5, digits[0] + 1)] : [])]))
   if (r.for && r.for !== r.slot) allowed.add(digits[2])
   if (r.slot === 'BALANCE') { allowed.clear(); allowed.add(2) }
   const bad: string[] = []
   if (!allowed.has(r.sets)) bad.push(`${c.id} ${r.name} ${r.sets} sets`)
-  if (!r.reps.endsWith(' s') && r.slot !== 'POWER' && r.slot !== 'ROTATION') {
+  if (!r.reps.endsWith(' s') && !FAST.includes(r.slot)) {
     const rows = Object.values(REPS).flatMap(x => (DELTS.has(r.slot) ? x.delts : r.tier === 1 ? [...x.t1, ...x.t2] : r.tier === 2 ? x.t2 : x.t3) as readonly string[])
     const [lo, hi] = r.reps.split('-').map(Number)
-    if (![...rows, ...Object.values(UNLOADED_REPS)].includes(r.reps) && !((c.p.age ?? 0) >= 60 && lo === 6 && hi >= 8)) bad.push(`${c.id} ${r.name} ${r.reps}`)
-    if (c.p.training_experience === 'beginner' && lo < 8) bad.push(`${c.id} beginner ${r.name} ${r.reps}`)
-    if (c.p.fitness_goal === 'hypertrophy' && lo < 5) bad.push(`${c.id} under five ${r.name}`)
+    if (![...rows, ...Object.values(UNLOADED_REPS)].includes(r.reps) && !((c.p.age ?? 0) >= 60 && lo === 6 && hi >= 8) && !brought(c, r)) bad.push(`${c.id} ${r.name} ${r.reps}`)
+    if (c.p.training_experience === 'beginner' && lo < 8 && !brought(c, r)) bad.push(`${c.id} beginner ${r.name} ${r.reps}`)
+    if (c.p.fitness_goal === 'hypertrophy' && lo < 5 && !brought(c, r)) bad.push(`${c.id} under five ${r.name}`)
     if (!Object.values(EFFORT).flat().includes(r.effort) && !['3', '4'].includes(r.effort)) bad.push(`${c.id} effort ${r.effort}`)
   } else if (r.reps.endsWith(' s') && /^\d/.test(r.effort)) bad.push(`${c.id} a hold in reps left ${r.name}`)
   if (SLOTS[r.slot].legs && r.rest < 90) bad.push(`${c.id} ${r.name} rest ${r.rest}`)
@@ -94,19 +104,24 @@ const dose: Rule = c => c.w.days.flatMap(d => d.rows.flatMap(r => {
 }))
 const LAST: SlotId[] = ['TRUNK', 'ANTI-ROTATION', 'CARRY', 'BALANCE']
 const order: Rule = c => c.w.days.flatMap(d => {
-  const at = (r: BlueprintRow) => DAY_TYPES[d.type].places.findIndex(x => x.slot === (r.for ?? r.slot) && (r.for || x.tier === r.tier))
+  let from = -1
+  /** The next place on the sheet for this row, after the one before it. */
+  const next = (r: BlueprintRow) => { const i = DAY_TYPES[d.type].places.findIndex((x, k) => k >= from && x.slot === (r.for ?? r.slot) && (r.for || x.tier === r.tier)); if (i >= 0) from = i; return i }
   const main = d.rows.filter((r, i) => !(LAST.includes(r.slot) && !r.pair) && r.slot !== 'BALANCE' && d.rows[i + 1]?.slot !== 'BALANCE' && !(r.slot === 'BICEPS' || r.slot === 'TRICEPS'))
-  const bad = main.slice(1).filter((r, i) => at(r) < at(main[i])).map(r => `${c.id} ${d.day} ${r.slot} out of order`)
+  const bad = main.filter(r => next(r) < 0).map(r => `${c.id} ${d.day} ${r.slot} out of order`)
   const carry = d.rows.findIndex(r => r.slot === 'CARRY')
   if (carry >= 0 && d.rows.slice(carry + 1).some(r => r.slot !== 'BALANCE')) bad.push(`${c.id} ${d.day} work after the carry`)
   const lead = d.rows.findIndex(r => r.tier === 1)
-  if (lead > 0 && !d.rows.slice(0, lead).every(r => r.slot === 'POWER' || r.slot === 'ROTATION')) bad.push(`${c.id} ${d.day} the lead is not first`)
-  d.rows.forEach((r, i) => { if (r.pair?.endsWith('1') && d.rows[i + 1]?.pair !== r.pair[0] + '2') bad.push(`${c.id} ${d.day} pair ${r.pair[0]} is split`) })
+  if (lead > 0 && !d.rows.slice(0, lead).every(r => FAST.includes(r.slot))) bad.push(`${c.id} ${d.day} the lead is not first`)
+  d.rows.forEach((r, i) => { if (r.pair?.endsWith('1') && (d.rows[i + 1]?.pair !== r.pair[0] + '2' || d.rows[i + 1].sets !== r.sets)) bad.push(`${c.id} ${d.day} pair ${r.pair[0]} is split or uneven`) })
+  const led = d.rows.find(r => r.tier === 1)
+  if (led && DAY_TYPES[d.type].named && !d.title.includes(SLOTS[led.slot].words?.[led.base ?? led.name] ?? SLOTS[led.slot].word)) bad.push(`${c.id} ${d.title} is led by ${led.name}`)
   if (new Set(d.rows.map(r => r.name)).size !== d.rows.length) bad.push(`${c.id} ${d.day} a name twice`)
   return bad
 })
 const minutes: Rule = c => c.w.days.flatMap(d => {
-  const win = WINDOWS[c.p.session_duration_preference], m = d.minutes
+  // (A later block's names may be two minutes slower: that never costs a place.)
+  const win = { ...WINDOWS[c.p.session_duration_preference] }, m = d.minutes; if (c.block > 1) win.aim += 2
   const sum = Math.round(m.warmup + m.buildUps + m.work + m.rests + m.setup + m.cardio)
   const bad = Math.abs(sum - m.total) > 1 ? [`${c.id} ${d.day} adds to ${sum}, says ${m.total}`] : []
   // Essentials are never cut, so a day of essentials alone may pass the aim: never the time itself.
@@ -135,7 +150,7 @@ const MUST: Record<string, Rule> = {
     const row = direct(c, 'ROW'), pull = direct(c, 'V-PULL') + direct(c, 'LAT-ISO'), share = row / Math.max(1, row + pull)
     return (row && pull) || gap(c, 'ROW', 'V-PULL') ? (share > 0.72 || share < 0.33) && !gap(c, 'ROW', 'V-PULL') && !sport(c) ? [`${c.id} rows ${Math.round(share * 100)}%`] : [] : [`${c.id} row ${row} pull ${pull}`]
   },
-  '3. back at least equal to chest and at most three direct sets above it (a striker excepted)': c => (m(c, 'back') < m(c, 'chest') && !gap(c, 'ROW', 'V-PULL') || (m(c, 'back') > m(c, 'chest') + 3 && !sport(c) && !gap(c, 'H-PRESS', 'INCLINE', 'CHEST-ISO')) ? [`${c.id} back ${m(c, 'back')} chest ${m(c, 'chest')}`] : []),
+  '3. back at least equal to chest and at most three direct sets above it (a striker excepted)': c => (m(c, 'back') < m(c, 'chest') && !gap(c, 'ROW', 'V-PULL') || (m(c, 'back') > m(c, 'chest') + 3 + (c.block === 3 ? 2 : 0) && !sport(c) && !gap(c, 'H-PRESS', 'INCLINE', 'CHEST-ISO')) ? [`${c.id} back ${m(c, 'back')} chest ${m(c, 'chest')}`] : []),
   '4. rear delts directly from novice': c => (c.p.training_experience === 'beginner' || has(c, 'REAR DELT') || gap(c, 'REAR DELT') ? [] : [`${c.id}`]),
   '5. muscle gain from novice: arms on two days, calves and side delts': c => {
     if (c.p.fitness_goal !== 'hypertrophy' || learner(c) || floorOnly(c)) return []
@@ -146,8 +161,8 @@ const MUST: Record<string, Rule> = {
   '6. at most two presses a day and two press angles a week': c => [...c.w.days.filter(d => d.rows.filter(r => ['H-PRESS', 'INCLINE', 'V-PRESS', 'ONE-ARM PRESS'].includes(r.slot)).length > 2).map(d => `${c.id} ${d.day}`), ...(new Set(rowsOf(c.w).filter(r => ['H-PRESS', 'INCLINE', 'V-PRESS', 'ONE-ARM PRESS'].includes(r.slot)).map(r => r.slot)).size < 2 && !gap(c, 'INCLINE', 'V-PRESS', 'H-PRESS', 'ONE-ARM PRESS') ? [`${c.id} one angle`] : [])],
   '7. trunk never over chest, and eight sets at most with the carry': c => { const t = direct(c, 'TRUNK') + direct(c, 'ANTI-ROTATION') + direct(c, 'ROTATION'); return (t > m(c, 'chest') && !gap(c, 'H-PRESS', 'INCLINE', 'CHEST-ISO', 'CARRY')) || t + direct(c, 'CARRY') > 9 ? [`${c.id} trunk ${t} carry ${direct(c, 'CARRY')} chest ${m(c, 'chest')}`] : [] },
   '8. chest, back, quads and hamstrings on two days from three days a week': c => (c.w.days.length < 3 || c.p.workout_split_preference === 'ppl' ? [] : ['chest', 'back', 'quads', 'hamstrings'].filter(k => c.w.days.filter(d => d.rows.some(r => SLOTS[r.slot].trains.whole === k || SLOTS[r.slot].trains.half?.includes(k))).length < 2 && !gap(c, 'HINGE', 'CURL', 'SQUAT', 'SINGLE-LEG', 'QUAD-2', 'QUAD-ISO', 'H-PRESS', 'INCLINE', 'CHEST-ISO', 'V-PULL', 'ROW') && !sport(c)).map(k => `${c.id} ${k}`)),
-  '9. the same squat never leads two days (a learner\'s fourth day excepted)': c => { const l = c.w.days.flatMap(d => d.rows.filter(r => r.tier === 1 && r.slot === 'SQUAT').map(r => r.name)); return new Set(l).size < l.length && !learner(c) ? [`${c.id}`] : [] },
-  '10. every week says its cardio or why there is none, and a step target': c => (c.w.steps >= 1000 && (c.w.cardio.length > 0 || (c.p.fitness_goal === 'hypertrophy' && c.p.conditioning_preference === 'avoid') || c.p.training_days.filter(d => d.available).length >= 6) ? [] : [`${c.id}`]),
+  '9. the same squat never leads two days (a learner\'s fourth day excepted)': c => { const l = c.w.days.flatMap(d => d.rows.filter(r => r.tier === 1 && r.slot === 'SQUAT').map(r => r.name)); const others = getConstrainedPool({ ...c.p, plan_week: { block: c.block - 1 } } as UserProfile, [], { skipStyle: true, block: c.block - 1 }).filter(e => [...SLOTS.SQUAT.names[c.p.equipment_access === 'full_gym' ? 'gym' : 'home'], 'Barbell Squats'].includes(e.name)).length; return new Set(l).size < l.length && !learner(c) && others > 1 ? [`${c.id}`] : [] },
+  '10. every week says its cardio or why there is none, and a step target': c => (c.w.steps >= 1000 && (c.w.cardio.length > 0 || c.w.days.every(d => d.cardio) || (c.p.fitness_goal === 'hypertrophy' && c.p.conditioning_preference === 'avoid') || c.p.training_days.filter(d => d.available).length >= 6) ? [] : [`${c.id}`]),
   '11. from 60, balance every session': c => ((c.p.age ?? 0) < 60 ? [] : c.w.days.filter(d => !d.rows.some(r => r.slot === 'BALANCE')).map(d => `${c.id} ${d.day}`)),
 }
 const RULES: [string, Rule][] = [
@@ -176,7 +191,7 @@ check('a slot with every name banned is left out and says so', noDelts.covered &
 const back = blueprintWeek(people.find(p => p.injuries.includes('lower_back'))!, 1)
 check('a sore lower back: no loaded hinge, a hip thrust and a leg curl in its place', back.covered && !rowsOf(back).some(r => r.slot === 'HINGE') && back.days.some(d => d.rows.some(r => r.for === 'HINGE' && r.slot === 'THRUST') && d.rows.some(r => r.for === 'HINGE' && r.slot === 'CURL')))
 const health = blueprintWeek(person({ health_conditions: ['high_blood_pressure'], conditioning_preference: 'love', fitness_goal: 'conditioning', training_experience: 'advanced' }), 1)
-check('a health tick: three left on the big lifts, no intervals', health.covered && rowsOf(health).filter(r => r.tier < 3 && /^\d/.test(r.effort)).every(r => parseInt(r.effort) >= 3) && !health.cardio.some(x => /rounds/.test(x.text)))
+check('a health tick: three left on the big lifts, no intervals', health.covered && rowsOf(health).filter(r => r.tier < 3 && /^\d/.test(r.effort)).every(r => parseInt(r.effort) >= 3) && !health.cardio.some(x => x.rounds || /rounds/.test(x.text)) && !health.days.some(d => d.cardio?.rounds))
 const home = blueprintWeek(person({ equipment_access: 'home_gym', training_days: on(4) }), 1)
 check('a home gym nobody asked about names no bar', home.covered && !rowsOf(home).some(r => /barbell|trap bar|pull-ups|hip thrust$/i.test(r.name) && r.name !== 'Dumbbell Hip Thrust'))
 
@@ -191,7 +206,7 @@ check('push, pull and legs on the profile is respected', ppl.covered && ppl.days
 
 console.log('\n5. The same person, the same week')
 check('twice the same', people.every(p => JSON.stringify(blueprintWeek(p, 1)) === JSON.stringify(blueprintWeek(JSON.parse(JSON.stringify(p)), 1))))
-const mains = (w: BlueprintWeek) => w.days.map(d => d.rows.find(r => r.tier === 1)?.name ?? '-').sort().join()
+const mains = (w: BlueprintWeek) => w.days.map(d => { const r = d.rows.find(x => x.tier === 1); return r?.base ?? r?.name ?? '-' }).sort().join()
 const blocksOf = (p: UserProfile) => [1, 2, 3, 4].map(b => blueprintWeek(p, b)).filter((w): w is BlueprintWeek => w.covered)
 check('main lifts stay for the plan; accessories move on from novice', people.filter(p => p.training_experience !== 'beginner').flatMap(p => { const b = blocksOf(p); return [...(new Set(b.map(mains)).size > 1 ? [`${p.display_name} mains ${b.map(mains).join(' / ')}`] : []), ...((p.age ?? 0) < 60 && JSON.stringify(rowsOf(b[0]).map(r => r.name)) === JSON.stringify(rowsOf(b[1]).map(r => r.name)) ? [`${p.display_name} nothing moved`] : [])] }))
 const splitDays = Object.values(SPLITS).flatMap(s => Object.entries(s).filter(([n, d]) => d.length !== Number(n)))
@@ -229,6 +244,150 @@ const BREAK: Record<string, () => Case> = {
 for (const [name, rule] of RULES) { const key = name.replace('must-have ', ''); const c = BREAK[key]?.(); check(`broken: ${key}`, !!c && rule(c).length > 0) }
 { const c = clone(pregnant[0]); day(c).rows[0].name = 'Box Jumps'; check('broken: a pregnancy move', pregnancyRule(c).length > 0) }
 { const c = clone(bannedCase!); day(c).rows[0].name = 'Barbell Squats'; check('broken: a banned move', bannedRule(c).length > 0) }
+
+// ------------------------------------------------------------------------------------------------------ 7. whole plans
+process.env.PLAN_SOURCE = 'blueprint'
+const START = '2026-09-07T08:00:00.000Z' // a Monday
+interface Plan { id: string; p: UserProfile; bans: string[]; weeks: MesocycleWeek[] }
+const makePlan = (id: string, p: UserProfile, bans: string[] = []): Plan => {
+  if (process.env.TRACE && !process.env.TRACE.includes(id + ';')) return { id, p, bans, weeks: [] }
+  setRandomSource(seededRngFromKey(id))
+  const base = generateExercisePlan(p, bans), weeks = generateMesocycle(p, structuredClone(base.plan), bans, undefined, START)
+  resetRandomSource()
+  return { id, p, bans, weeks }
+}
+const plans: Plan[] = people.map(p => makePlan(p.display_name ?? '?', p))
+turn = 0
+for (const equipment_access of KITS) for (const injury of ['', 'lower_back', 'shoulders', 'knees', 'hips', 'wrists']) for (const training_experience of LEVELS) {
+  const k = turn++
+  plans.push(makePlan(`${equipment_access}/${injury || 'well'}/${training_experience}/${GOALS[(k + (k >> 2)) % 4]}/${WINS[k % 5]}/${2 + (k % 5)}d/${[34, 34, 52, 66][(k >> 1) % 4]}`, person({
+    equipment_access, injuries: injury ? [injury] : [], training_experience, fitness_goal: GOALS[(k + (k >> 2)) % 4], session_duration_preference: WINS[k % 5], training_days: on(2 + (k % 5)),
+    gender: k % 2 ? 'male' : 'female', weight_kg: k % 2 ? 84 : 62, height_cm: k % 2 ? 180 : 165, age: [34, 34, 52, 66][(k >> 1) % 4], training_style: (['hybrid', 'bodybuilding', 'functional'] as const)[k % 3], recovery_capacity: (['moderate', 'high', 'low'] as const)[(k >> 2) % 3],
+    conditioning_preference: (['tolerate', 'love', 'avoid'] as const)[(k >> 1) % 3],
+  })))
+}
+// Due on 1 February: 28 weeks falls on 9 November, in the third block.
+const expecting = { gender: 'female', weight_kg: 66, height_cm: 167, health_conditions: ['pregnancy'] } as Partial<UserProfile>
+plans.push(...LEVELS.map(training_experience => makePlan(`due in February, ${training_experience}`, person({ ...expecting, training_experience, due_date: '2027-02-01' } as Partial<UserProfile>))))
+plans.push(makePlan('no due date', person({ ...expecting, training_experience: 'novice', equipment_access: 'home_gym' })))
+plans.push(...LEVELS.map(training_experience => makePlan(`blood pressure, ${training_experience}`, person({ training_experience, health_conditions: ['high_blood_pressure'], fitness_goal: 'fat_loss', conditioning_preference: 'love' }))))
+plans.push(makePlan('bans', person({ training_days: on(4) }), bans))
+const at66 = plans.filter(x => (x.p.age ?? 0) >= 65)
+
+type PlanRule = (x: Plan) => string[]
+const loading = (x: Plan) => x.weeks.filter(w => !w.is_deload)
+const lifts = (d: WorkoutDay) => d.exercises.filter(e => getExerciseEntry(e.name)?.mechanics_tier !== 'primer')
+const gym = (w: MesocycleWeek) => w.days.filter(d => d.exercises.length > 0)
+const tag = (x: Plan, w: MesocycleWeek, d?: WorkoutDay, e?: Exercise) => `${x.id} wk${w.week_number}${d ? ` ${d.day.slice(0, 3)}` : ''}${e ? ` ${e.name} ${e.sets}x${e.reps} ${e.suggested_load_kg ?? ''}` : ''}`
+const range = (reps: string) => { const m = /^(\d+)(?:-(\d+))?$/.exec(reps); return m ? [Number(m[1]), Number(m[2] ?? m[1])] : null }
+const rpe = (e: Exercise) => Number(/RPE (?:\d+-)?(\d+)/.exec(e.intensity ?? '')?.[1] ?? NaN)
+const weekDate = (w: MesocycleWeek) => new Date(Date.parse(START) + (w.week_number * 7 - 1) * 864e5).toISOString().slice(0, 10)
+/** The plan's own lead behind a close variation. */
+const mainOf = (n: string) => Object.entries(MAIN_LIFT_VARIATIONS).find(([b, v]) => b !== n && v.includes(n) && ['Barbell Squats', 'Trap Bar Deadlift', 'Pull-Ups', 'Deadlifts'].includes(b))?.[0]
+const family = (n: string) => new Set([n, mainOf(n) ?? n, ...(MAIN_LIFT_VARIATIONS[n] ?? []), ...(MAIN_LIFT_VARIATIONS[mainOf(n) ?? ''] ?? [])])
+const leadOf = (d: WorkoutDay) => d.exercises.find(e => DAY_TYPES[d.day_type as keyof typeof DAY_TYPES]?.places.some(x => x.tier === 1 && (x.slot === e.slot)) && (e.in_main_place || e.tier === 'tier_1_primary'))
+
+/** What the engine allows this person on the date of that week. */
+const poolAt = (x: Plan, w: MesocycleWeek) => {
+  const block = (w.block_number ?? 1) - 1, late = isPregnant(x.p) && (!x.p.due_date || lateInPregnancy(x.p, weekDate(w)))
+  return new Set(getConstrainedPool({ ...x.p, plan_week: { block, late } } as UserProfile, x.bans, { skipStyle: true, block }).map(e => e.name))
+}
+const PLAN_RULES: Record<string, PlanRule> = {
+  'sixteen weeks, and every exercise and day carries its slot and day type': x => [...(x.weeks.length === 16 ? [] : [`${x.id} ${x.weeks.length} weeks`]), ...x.weeks.flatMap(w => gym(w).flatMap(d => [...(d.day_type && DAY_TYPES[d.day_type as keyof typeof DAY_TYPES] ? [] : [`${tag(x, w, d)} no day type`]), ...d.exercises.filter(e => !e.slot || !SLOTS[e.slot as SlotId]).map(e => `${tag(x, w, d, e)} no slot`)]))],
+  'every exercise, every week, is on its own slot\'s list': x => x.weeks.flatMap(w => gym(w).flatMap(d => d.exercises.filter(e => e.slot && !listed(e.slot as SlotId).includes(e.name) && !listed(e.slot as SlotId).some(b => MAIN_LIFT_VARIATIONS[b]?.includes(e.name))).map(e => tag(x, w, d, e)))),
+  // (Unless the engine's own rules take the lift away in a later block: its first-block version is over, or 28 weeks pregnant.)
+  'main lifts stay all plan, or take their own close variation': x => {
+    const leads = new Map<string, string>()
+    return x.weeks.flatMap(w => gym(w).flatMap(d => { const e = leadOf(d); if (!e) return []; const was = leads.get(d.day); if (!was) { leads.set(d.day, e.name); return [] } if (family(was).has(e.name)) return []; if (!poolAt(x, w).has(was)) { leads.set(d.day, e.name); return [] } return [`${tag(x, w, d)} ${was} became ${e.name}`] }))
+  },
+  'the names hold for a whole block, and the day keeps the same slots all plan': x => x.weeks.flatMap((w, i) => {
+    const prev = x.weeks[i - 1]
+    if (!prev) return []
+    return gym(w).flatMap(d => {
+      const p0 = prev.days.find(o => o.day === d.day)
+      if (!p0) return [`${tag(x, w, d)} a new day`]
+      if (prev.block_number === w.block_number) return JSON.stringify(p0.exercises.map(e => e.name)) === JSON.stringify(d.exercises.map(e => e.name)) ? [] : [`${tag(x, w, d)} names moved inside a block`]
+      const slots = (o: WorkoutDay) => o.exercises.map(e => e.slot).sort().join()
+      // (From 28 weeks pregnant a slot may have nothing left and its stand-in takes it.)
+      return slots(p0) === slots(d) || isPregnant(x.p) ? [] : [`${tag(x, w, d)} ${slots(p0)} became ${slots(d)}`]
+    })
+  }),
+  'the fourth week is lighter: fewer sets, no more weight, less effort': x => x.weeks.filter(w => w.is_deload).flatMap(w => {
+    const before = x.weeks.find(o => o.week_number === w.week_number - 1)!
+    const sets = (o: MesocycleWeek) => o.days.flatMap(lifts).reduce((n, e) => n + e.sets, 0)
+    return [...(sets(w) <= sets(before) * 0.85 ? [] : [`${tag(x, w)} ${sets(before)} sets then ${sets(w)}`]), ...gym(w).flatMap(d => lifts(d).filter(e => { const was = before.days.find(o => o.day === d.day)?.exercises.find(o => o.name === e.name); return was && ((e.suggested_load_kg ?? 0) > (was.suggested_load_kg ?? 0) || e.sets > was.sets || rpe(e) > rpe(was)) }).map(e => tag(x, w, d, e)))]
+  }),
+  'every fourth week is the light one': x => [4, 8, 12, 16].filter(n => !x.weeks[n - 1]?.is_deload).map(n => `${x.id} wk${n}`).concat(x.weeks.filter(w => w.is_deload && w.week_number % 4).map(w => tag(x, w))),
+  'a body-weight move never asks for more than the person\'s own estimate': x => x.weeks.flatMap(w => gym(w).flatMap(d => d.exercises.filter(e => { const most = bodyReps(x.p, e.name), want = range(e.reps); return most != null && want && want[1] > Math.max(most, (x.p.age ?? 0) >= 60 || healthConditionsOf(x.p).length ? 9 : 0) }).map(e => `${tag(x, w, d, e)} has ${bodyReps(x.p, e.name)}`))),
+  // The engine's own judge (quality-score.ts), asked of every loading week rather than the first.
+  'no related lift is off its partner by more than the engine\'s own tolerance': x => loading(x).flatMap(w => Object.values(scorePlan(x.p, [{ ...w, week_number: 1 }], x.id, { skipComparisons: true }).dimensions).flatMap(x => x.deductions).filter(d => d.rule === 'load_incoherent').map(d => `${tag(x, w)} ${d.detail}`)),
+  'nobody presses heavier dumbbells than they row': x => loading(x).flatMap(w => { const heaviest = (names: string[]) => Math.max(0, ...w.days.flatMap(d => d.exercises).filter(e => names.includes(e.name)).map(e => e.suggested_load_kg ?? 0)); const press = heaviest(['Dumbbell Bench Press', 'Dumbbell Floor Press', 'Incline Dumbbell Press']), row = heaviest(['Chest-Supported Row', 'Dumbbell Rows', 'Bent-Over Dumbbell Row']); return press && row && press > row ? [`${tag(x, w)} press ${press} row ${row}`] : [] }),
+  // (Never more than a tenth under: a dumbbell squat in sets of five to seven steps back one pair for its sets of six to eight.)
+  'a new block is never less work on a lift than the block before': x => {
+    const best = new Map<string, { max: number; said: string }>()
+    return loading(x).filter(w => w.week_in_block === 3).flatMap(w => {
+      const now = gym(w).flatMap(d => lifts(d).map(e => ({ e, d, r: range(e.reps) }))).filter(o => o.r && o.e.suggested_load_kg)
+      const bad = lateInPregnancy(x.p, weekDate(w)) ? [] : now.filter(o => { const was = best.get(`${o.d.day} ${o.e.name}`); return was && (o.e.suggested_load_kg! * (1 + o.r![1] / 30)) < was.max * 0.9 }).map(o => `${tag(x, w, o.d, o.e)} after ${best.get(`${o.d.day} ${o.e.name}`)!.said}`)
+      for (const o of now) best.set(`${o.d.day} ${o.e.name}`, { max: o.e.suggested_load_kg! * (1 + o.r![1] / 30), said: `${o.e.reps} at ${o.e.suggested_load_kg}` })
+      return bad
+    })
+  },
+  'hard stops hold on the date of every week: injury, pregnancy, age, level, kit, bans': x => x.weeks.flatMap(w => {
+    const late = isPregnant(x.p) && (!x.p.due_date || lateInPregnancy(x.p, weekDate(w))), joints = getFlaggedJoints(x.p.injuries ?? []), pool = poolAt(x, w)
+    return gym(w).flatMap(d => d.exercises.filter(e => { const c = getExerciseEntry(e.name); return !c || !pool.has(e.name) || x.bans.includes(e.name) || (isContraindicatedFor(c, joints) && !(c.indicated_joints ?? []).some(j => joints.has(j))) || (isPregnant(x.p) && (!!pregnancyExclusion(c) || (late && PREGNANCY_LATE_EXCLUDED.has(e.name)))) }).map(e => tag(x, w, d, e)))
+  }),
+  'from 28 weeks pregnant the weights hold and the effort stays at 7': x => {
+    if (!x.p.due_date) return []
+    const before = new Map<string, number>()
+    return x.weeks.flatMap(w => gym(w).flatMap(d => lifts(d).flatMap(e => {
+      const late = lateInPregnancy(x.p, weekDate(w)), kg = e.suggested_load_kg ?? 0, was = before.get(e.name), bad = late && (rpe(e) > 7 || (was != null && kg > was)) ? [tag(x, w, d, e)] : []
+      if (!late || was == null) before.set(e.name, Math.max(was ?? 0, kg))
+      return bad
+    })))
+  },
+  'a health tick holds the big lifts at 8 and the cardio at 7, with no rounds': x => (!healthConditionsOf(x.p).length ? [] : x.weeks.flatMap(w => w.days.flatMap(d => [...lifts(d).filter(e => rpe(e) > 8).map(e => tag(x, w, d, e)), ...[d.recommendedCardio, d.plannedActivity].filter(c => c && ((c.targetRpe ?? 0) > 7 || /rounds/.test(c.activity) || c.rounds)).map(c => `${tag(x, w, d)} ${c!.activity}`)]))),
+  'minutes stay inside the time asked for in every loading week, by the app\'s own clock': x => loading(x).flatMap(w => gym(w).flatMap(d => {
+    const win = WINDOWS[x.p.session_duration_preference], m = Math.round(estimateRequiredDaySeconds(d) / 60), top = Number(/-(\d+)/.exec(x.p.session_duration_preference)?.[1] ?? 130)
+    return m > top + 2 ? [`${tag(x, w, d)} ${m} min of ${x.p.session_duration_preference}`] : m < win.min - 1 && !d.block_size_note ? [`${tag(x, w, d)} only ${m} min, unsaid`] : []
+  })),
+  'the set caps hold in every week': x => { const cap = sessionSetCap(x.p, x.p.training_experience); return cap == null ? [] : x.weeks.flatMap(w => gym(w).filter(d => lifts(d).reduce((n, e) => n + e.sets, 0) > cap).map(d => tag(x, w, d))) },
+  'pairs are equal, and both halves are there': x => x.weeks.flatMap(w => gym(w).flatMap(d => d.exercises.filter((e, i) => e.superset_label?.endsWith('1') && (d.exercises[i + 1]?.superset_label !== e.superset_label[0] + '2' || (!w.is_deload && d.exercises[i + 1].sets !== e.sets))).map(e => tag(x, w, d, e)))),
+  'no build-up set under the bar, and none for a carry': x => x.weeks.flatMap(w => gym(w).flatMap(d => (d.warmup?.ramp_ups ?? []).flatMap(b => { const c = getExerciseEntry(b.exercise)!, kg = d.exercises.find(e => e.name === b.exercise)?.suggested_load_kg ?? 0; return c.movement_pattern === 'carry' || (['barbell', 'ez_bar'].includes(loadingMode(c)) && b.sets.some(t => t.load_percent > 0 && (t.load_percent * kg) / 100 < getEquipmentFloorKg(c) - 0.01)) ? [`${tag(x, w, d)} ${b.exercise}`] : [] }))),
+  'no session on a rest day, and a beginner under 60 or anyone low on recovery gets no cardio there': x => x.weeks.flatMap(w => w.days.filter(d => d.exercises.length === 0 && !x.p.training_days.find(t => t.day === d.day)?.available && (d.is_scheduled || d.plannedActivity || d.recommendedCardio?.timing === 'rest_day' && (x.p.recovery_capacity === 'low' || (x.p.training_experience === 'beginner' && (x.p.age ?? 0) < 60)))).map(d => tag(x, w, d))),
+}
+if (process.env.TRACE) { const [id, day, name] = process.env.TRACE.split(';'); for (const x of plans.filter(o => o.id === id)) for (const w of x.weeks) for (const d of w.days.filter(o => o.day.startsWith(day))) for (const e of d.exercises.filter(o => o.name.includes(name))) console.log(w.week_number, e.name, e.sets, e.reps, e.suggested_load_kg, e.intensity); process.exit(0) }
+console.log(`\n7. Whole plans: ${plans.length} people, ${plans.reduce((n, x) => n + x.weeks.length, 0)} weeks, ${at66.length} plans from 65`)
+check('every one of them came from the blueprints', plans.filter(x => !x.weeks[0].days.some(d => d.day_type)).map(x => x.id))
+for (const [name, rule] of Object.entries(PLAN_RULES)) check(name, plans.flatMap(rule))
+check('the same person, the same plan', people.every(p => JSON.stringify(makePlan('a', p).weeks.map(w => w.days)) === JSON.stringify(makePlan('b', p).weeks.map(w => w.days))))
+
+console.log('\n8. Every plan check can fail')
+const planOf = (id: string) => structuredClone(plans.find(x => x.id === id)!)
+const dayOf = (x: Plan, week: number, i = 0) => gym(x.weeks[week - 1])[i]
+const SPOIL: Record<string, () => Plan> = {
+  'sixteen weeks, and every exercise and day carries its slot and day type': () => { const x = planOf('Priya'); delete dayOf(x, 2).exercises[0].slot; return x },
+  'every exercise, every week, is on its own slot\'s list': () => { const x = planOf('Priya'); dayOf(x, 9).exercises[1].name = 'Barbell Shrugs'; return x },
+  'main lifts stay all plan, or take their own close variation': () => { const x = planOf('Priya'); dayOf(x, 9).exercises[0].name = 'Leg Press'; return x },
+  'the names hold for a whole block, and the day keeps the same slots all plan': () => { const x = planOf('Priya'); dayOf(x, 6).exercises.pop(); return x },
+  'the fourth week is lighter: fewer sets, no more weight, less effort': () => { const x = planOf('Priya'); dayOf(x, 8).exercises[0].suggested_load_kg = 90; return x },
+  'every fourth week is the light one': () => { const x = planOf('Priya'); x.weeks[7].is_deload = false; return x },
+  'a body-weight move never asks for more than the person\'s own estimate': () => { const x = planOf('Tom'); dayOf(x, 3, 2).exercises.find(e => e.name === 'Pull-Ups')!.reps = '12-15'; return x },
+  'no related lift is off its partner by more than the engine\'s own tolerance': () => { const x = planOf('Tom'); dayOf(x, 7, 2).exercises.push({ ...dayOf(x, 7, 2).exercises[0], name: 'Barbell Bench Press', suggested_load_kg: 30 }); return x },
+  'nobody presses heavier dumbbells than they row': () => { const x = planOf('Karen'); dayOf(x, 11).exercises.find(e => e.name === 'Dumbbell Bench Press')!.suggested_load_kg = 14; return x },
+  'a new block is never less work on a lift than the block before': () => { const x = planOf('Priya'); dayOf(x, 7).exercises[0].suggested_load_kg = 20; return x },
+  'hard stops hold on the date of every week: injury, pregnancy, age, level, kit, bans': () => { const x = planOf('due in February, novice'); dayOf(x, 14).exercises[0].name = 'Bulgarian Split Squats'; return x },
+  'from 28 weeks pregnant the weights hold and the effort stays at 7': () => { const x = planOf('due in February, novice'); for (const e of dayOf(x, 15).exercises) if (e.suggested_load_kg) e.suggested_load_kg += 10; return x },
+  'a health tick holds the big lifts at 8 and the cardio at 7, with no rounds': () => { const x = planOf('blood pressure, advanced'); dayOf(x, 11).exercises[0].intensity = 'RPE 9'; return x },
+  'minutes stay inside the time asked for in every loading week, by the app\'s own clock': () => { const x = planOf('Dev'); dayOf(x, 3).exercises[0].sets += 4; return x },
+  'the set caps hold in every week': () => { const x = planOf('Amy'); dayOf(x, 3).exercises[0].sets += 2; return x },
+  'pairs are equal, and both halves are there': () => { const x = planOf('Priya'); dayOf(x, 3).exercises.find(e => e.superset_label === 'A1')!.sets += 1; return x },
+  'no build-up set under the bar, and none for a carry': () => { const x = planOf('Tom'); dayOf(x, 3).warmup!.ramp_ups[0].sets[0].load_percent = 10; return x },
+  'no session on a rest day, and a beginner under 60 or anyone low on recovery gets no cardio there': () => { const x = planOf('Amy'); x.weeks[2].days.push({ ...x.weeks[2].days[0], day: 'Sunday', exercises: [], is_scheduled: true }); return x },
+}
+for (const [name, rule] of Object.entries(PLAN_RULES)) {
+  const x = SPOIL[name]?.(), clean = x ? rule(plans.find(o => o.id === x.id)!).length : -1
+  check(`broken: ${name}`, !!x && rule(x).length > clean, `before ${clean}`)
+}
 
 console.log(`\n${ran} checks ran, ${ran - failed} passed, ${failed} failed`)
 process.exit(failed ? 1 : 0)

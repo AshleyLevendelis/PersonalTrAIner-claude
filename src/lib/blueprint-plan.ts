@@ -3,10 +3,10 @@
 // Nothing here repairs a week: if one is wrong, the sheet (session-blueprints.ts) or the resolver (blueprint-week.ts) is.
 import type { Exercise, UserProfile, WorkoutDay } from './types'
 import type { TrainingPhase } from './periodization'
-import { getExerciseEntry, isContraindicatedFor } from './exercise-db'
-import { mapTier, OPTIONAL_CARDIO_FOCUS, getFlaggedJoints } from './exercise-plan'
+import { getExerciseEntry } from './exercise-db'
+import { mapTier, OPTIONAL_CARDIO_FOCUS } from './exercise-plan'
 import { blueprintBlocks, type BlueprintCardio, type BlueprintDay, type BlueprintRow, type BlueprintWeek } from './blueprint-week'
-import { BLOCK_PHASES, LIGHT_WEEK, SLOTS, WARMUP_EXTRAS, WEEK_IN_HAND } from './session-blueprints'
+import { BLOCK_PHASES, LIGHT_WEEK, WEEK_IN_HAND } from './session-blueprints'
 import { resolveLoadFields, primerPrescription, type WarmupBlock, type WarmupItem } from './warmup'
 import { getEquipmentFloorKg, loadingMode, prescribeLoad } from './load-prescription'
 import { healthCautionApplies } from './health-conditions'
@@ -14,6 +14,7 @@ import { equipmentTierFor } from './kit-list'
 import { knownLevelOf } from './training-level'
 import { variationNote } from './main-lift-variation'
 import { dayIndex } from './hard-days'
+import { estimateRequiredDaySeconds, getSessionMinimumSeconds } from './session-duration'
 
 const isPrimer = (r: { name: string }) => getExerciseEntry(r.name)?.mechanics_tier === 'primer'
 
@@ -123,7 +124,10 @@ export function blueprintPlanFor(profile: UserProfile, exclusions: string[] = []
     warmup: (i, day, who) => {
       const d = weeks[i].days.find(x => x.day === day.day)
       if (!d || !day.warmup || day.exercises.length === 0) return day
-      return withLeadIns({ ...day, warmup: { ...day.warmup, ...drillsOf(d) } }, d, who)
+      const made = withLeadIns({ ...day, warmup: { ...day.warmup, ...drillsOf(d) } }, d, who)
+      // (The app's clock counts reps a little faster than the sheet's: a day it finds short says so, in a loading week.)
+      const short = !made.block_size_note && !made.exercises.some(e => /deload/.test(e.intensity ?? '')) && estimateRequiredDaySeconds(made) < getSessionMinimumSeconds(who.session_duration_preference)
+      return short ? { ...made, block_size_note: 'Shorter than the time asked for: the work is done, and nothing is put in to fill the rest.' } : made
     },
   }
 }
