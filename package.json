@@ -36,6 +36,7 @@
     "test:thin-day": "tsx scripts/test-thin-day.ts",
     "test:coach-read": "tsx scripts/test-coach-read.ts",
     "test:functions-parse": "tsx scripts/test-functions-parse.ts",
+    "test:slim-coach": "tsx scripts/test-slim-coach.ts",
     "test:reference-weight": "tsx scripts/test-reference-weight.ts",
     "test:macro-split": "tsx scripts/test-macro-split.ts",
     "test:injury-separation": "tsx scripts/test-injury-exclusion-separation.ts",

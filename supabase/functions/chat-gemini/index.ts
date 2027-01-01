@@ -20,6 +20,9 @@ import { writeOpener, writeMoment, writtenDetail, type MomentAsk } from "../_sha
 import { voicePass } from "./voice-pass.ts";
 import { fatLossSilenced as fatLossSilencedOn, fatLossQuietOn, markFatLossQuiet, FAT_LOSS_SILENT_FLOOR } from "./fat-loss-silence.ts";
 import { usualTimeLine, ownMessagesLine } from "./own-messages-line.ts";
+import { SLIM_RULES } from "./slim-rules.ts";
+import { asTodaysResponse, slimTools } from "./slim-tools.ts";
+import { conditioningFact, lineBesideCard, withoutFixedWords } from "./slim-coach.ts";
 import { answerFirst } from "./answer-first.ts";
 import { assumedLine, computeMealMacros, doubtAboutLoggedMeal, type MealIngredientLine } from "../_shared/food-db.ts";
 import { readIngredientText, splitCompoundFoodLine } from "../_shared/ingredient-units.ts";
@@ -3638,7 +3641,11 @@ Write the updated summary: at most 10 short lines, each starting "- ". Keep only
     // THE QUESTION EVERY CHECK READS (the lead's safety review of "More detail", 6 Dec 2026): on a "more detail" turn
     // his message is the button's words, so every check keyed on what he said reads the question being expanded.
     const guardMessage = checkMessage(message, previousUserMessage, body?.detail === true);
-    const whyReply = whyInPlanReply(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, previousUserMessage);
+    // THE SHORT COACH, A TRIAL (docs/plans/slim-coach.md): COACH_SHORT is "on" or "low" (brief thinking); anything else, and
+    // unset, is the coach as it was, byte for byte.
+    const shortCoach = Deno.env.get("COACH_SHORT"), slim = shortCoach === "on" || shortCoach === "low";
+    const short: { rules: string; tools: unknown[]; thinking?: "low" } | Record<string, never> = slim ? { rules: SLIM_RULES, tools: slimTools(toolDeclarations), ...(shortCoach === "low" ? { thinking: "low" as const } : {}) } : {};
+    const whyReply = slim ? null : whyInPlanReply(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, previousUserMessage);
     if (whyReply) {
       return new Response(JSON.stringify({ reply: whyReply }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
@@ -3651,7 +3658,7 @@ Write the updated summary: at most 10 short lines, each starting "- ". Keep only
     const sports = Array.isArray(context.concurrent_activities) ? context.concurrent_activities as { name?: unknown; days?: unknown }[] : [];
     const sportNames = sports.map(a => typeof a?.name === 'string' ? a.name : '').filter(Boolean);
     const sportDaysKnown = sports.some(a => Array.isArray(a?.days) && a.days.length > 0);
-    if (typeof context.conditioning_turn === 'string' && context.conditioning_turn.trim() && asksSportConditioning(typeof message === 'string' ? message : '', sportNames, sportDaysKnown) && !SYMPTOM_WORDS.test(String(message))) {
+    if (!slim && typeof context.conditioning_turn === 'string' && context.conditioning_turn.trim() && asksSportConditioning(typeof message === 'string' ? message : '', sportNames, sportDaysKnown) && !SYMPTOM_WORDS.test(String(message))) {
       const fat = fatLossLineFor(String(message));
       return new Response(JSON.stringify({ reply: fat ? `${fat}\n\n${context.conditioning_turn}` : context.conditioning_turn }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
@@ -3814,7 +3821,7 @@ ${context.fat_loss_context}
 ` : ""}${context.cardio_log_history ? `CARDIO & CONDITIONING HISTORY (last 14 days: activity, duration, effort):
 ${context.cardio_log_history}
 ` : ''}${appDecisionsFor(typeof message === 'string' ? message : '')}${whyInPlanLines(message, context.why_in_plan, typeof context.day_of_week === 'string' ? context.day_of_week : null, { sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], healthConditions: typeof context.health_conditions === 'string' ? context.health_conditions : null, previousUserMessage, goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null })}${whyAnswerRule(message, { goal: typeof context.profile?.fitness_goal === 'string' ? context.profile.fitness_goal : null, sports: Array.isArray(context.concurrent_activities) ? context.concurrent_activities.map((a: { name?: unknown }) => typeof a?.name === 'string' ? a.name : '') : [], previousUserMessage })}
-${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
+${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}${slim ? conditioningFact(context.conditioning_turn) : ''}`;
 
     // "MORE DETAIL" (his ruling (B), 6 Dec 2026; more-detail.ts): the button under an advice answer, or a typed "more
     // detail", gets the fuller answer: thinking on, a bigger output cap, no tool, the voice pass at three to six points.
@@ -3879,7 +3886,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     // (T1, 6 Dec 2026: a detail turn asked with mode NONE cached 0 of 83,393 tokens, about $0.127).
     const callGemini = async (turns: unknown[], withTools = true, label = withTools ? "main" : "leg", forbidTools = false) => {
       const callStart = Date.now();
-      const cached = !forbidTools ? await explicitCacheFor({ model: COACH_MODEL, key: geminiKey, rules: COACH_RULES, tools: toolDeclarations }) : null;
+      const cached = !forbidTools ? await explicitCacheFor({ model: COACH_MODEL, key: geminiKey, rules: COACH_RULES, tools: toolDeclarations, ...short }) : null;
       const send = (cachedContent: string | null) => fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${COACH_MODEL}:generateContent?key=${geminiKey}`,
         {
@@ -3887,7 +3894,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
           headers: { "Content-Type": "application/json" },
           // Function-call args are structured output, and thinking eats into the output cap (generate-meals' finding),
           // so thinking stays off on every short call; only the "More detail" answer has it (coach-request.ts).
-          body: JSON.stringify(coachRequestBody({ rules: COACH_RULES, safety: safetyFacts, tools: toolDeclarations, turns, withTools, forbidTools, detail: detailTurn, cachedContent })),
+          body: JSON.stringify(coachRequestBody({ rules: COACH_RULES, safety: safetyFacts, tools: toolDeclarations, turns, withTools, forbidTools, detail: detailTurn, cachedContent, ...short })),
         }
       );
       let r = await send(cached);
@@ -3903,8 +3910,10 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
         r = await send(null);
       }
       const usage = r.ok ? await r.clone().json().catch(() => null) : null;
-      console.log(`timing model-call ms=${Date.now() - callStart} tools=${withTools} detail=${detailTurn} rules_chars=${COACH_RULES.length} safety_chars=${safetyFacts.length} facts_chars=${turnFacts.length} turns=${turns.length}`);
+      console.log(`timing model-call ms=${Date.now() - callStart} tools=${withTools} detail=${detailTurn} rules_chars=${(short.rules ?? COACH_RULES).length} safety_chars=${safetyFacts.length} facts_chars=${turnFacts.length} turns=${turns.length}`);
       if (usage) console.log(usageLine(`chat-${label}`, usage));
+      // A merged tool is today's tool again before anything reads the answer (slim-tools.ts).
+      if (slim && usage) return new Response(JSON.stringify(asTodaysResponse(usage)), { status: r.status, headers: { "Content-Type": "application/json" } });
       return r;
     };
     /** A leg for tool-reply.ts: never throws and never returns a Response. */
@@ -4023,6 +4032,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     ];
 
     // HIS HEALTH, READ BY MEANING, BESIDE THE MAIN CALL (health-check.ts): it matters only if a training card comes back.
+    // THE SHORT COACH NEVER SAYS A FIXED SENTENCE FOR THESE: the false sentence goes, then the question is asked again.
+    if (slim) for (const list of [todayChecks, COACH_FACT_CHECKS]) list.splice(0, list.length, ...withoutFixedWords(list));
     const saidNow = typeof message === "string" ? message : "";
     const healthAsk: Promise<HealthAnswer> | null = !detailTurn && healthWorthAsking(saidNow, priorCoachReply)
       ? askHealth(saidNow, priorCoachReply, context.pregnant === true, COACH_MODEL) : null;
@@ -4126,7 +4137,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
         const p2 = c2?.content?.parts ?? [];
         const still = problemWith(p2);
         console.log(`hand-back ${wrong ? `tool=${wrong.tool}` : accepted ? "his-yes" : "offer-in-words"} then=${callOf(p2)?.name ?? (textOf(p2) ? "words" : "nothing")}${still ? " still-wrong" : ""}`);
-        if (p2.length > 0 && !still) { candidate = c2; parts = p2; }
+        // The short coach keeps its own answer when the second go only brings other words: the go was for a call.
+        if (p2.length > 0 && !still && (!slim || wrong || callOf(p2))) { candidate = c2; parts = p2; }
         else if (wrong) parts = [{ text: textOf(parts) }].filter(p => p.text) as typeof parts;
       }
     }
@@ -6640,6 +6652,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
         });
         return new Response(JSON.stringify({ reply: spoken.reply, offerRefused: { tool, rule: "health" } }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
+      if (slim) { const withLine = await lineBesideCard(toolResponse, textOf(parts)); if (withLine !== toolResponse) return withLine; }
       return await answerFirst(toolResponse, { message, contents, firstParts: parts, name: functionCallPart.functionCall.name, args: functionCallPart.functionCall.args, callLeg, log: console.log });
     }
 
@@ -6699,6 +6712,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       // drop the set volume across your workouts": nothing on screen to tap). Sent back once to be said as an offer.
       checks: [...(pregnancyEating ? [pregnancyEating] : []), ...todayChecks, PLAN_PROMISE_CHECK, ...COACH_FACT_CHECKS],
       log: console.error,
+      ...(slim ? { refusedFloor: "" } : {}),
     }), pregnancyEating, PLAIN_FLOOR);
     console.log(`plain-reply source=${plain.source} legs=${plain.legs}`);
 
@@ -6707,6 +6721,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     // the edit is checked against the draft (voice-pass.ts). A floor is the
     // app's own sentence and is never edited.
     let finalReply = plain.reply;
+    // THE SHORT COACH'S WORDS ARE NOT EDITED BY A SECOND CALL: on the live coach 36 of 42 answers were rewritten by it.
+    if (slim && !detailTurn) return new Response(JSON.stringify({ reply: plain.reply, ...(handedBack ? { offerRefused: handedBack } : {}), ...(plain.source !== "floor" ? { [DETAIL_CANDIDATE]: true } : {}) }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     if (plain.source !== "floor") {
       const voiced = await voicePass(
         plain.reply,

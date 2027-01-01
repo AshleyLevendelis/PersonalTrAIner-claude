@@ -41,6 +41,8 @@ export type CoachCallOptions = {
   forbidTools?: boolean;
   /** "More detail" (his ruling (B)): thinking on, a bigger output cap. */
   detail?: boolean;
+  /** The short coach's second arm (slim-coach.md): brief thinking on an ordinary turn. */
+  thinking?: "low";
   cachedContent?: string | null;
 };
 
@@ -60,6 +62,7 @@ export const DETAIL_MAX_OUTPUT_TOKENS = 8192;
 export function coachRequestBody(o: CoachCallOptions): Record<string, unknown> {
   const generationConfig = o.detail
     ? { temperature: 0.7, maxOutputTokens: DETAIL_MAX_OUTPUT_TOKENS, thinkingConfig: { thinkingLevel: DETAIL_THINKING_LEVEL } }
+    : o.thinking ? { temperature: 0.7, maxOutputTokens: SHORT_MAX_TOKENS_TOOLS, thinkingConfig: { thinkingLevel: o.thinking } }
     : { temperature: 0.7, maxOutputTokens: o.withTools ? SHORT_MAX_TOKENS_TOOLS : SHORT_MAX_TOKENS_PLAIN, thinkingConfig: { thinkingBudget: 0 } };
   const contents = withSafetyFirst(o.turns, o.safety);
   if (o.cachedContent && !o.forbidTools) {

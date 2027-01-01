@@ -2,6 +2,12 @@
 
 Newest first. One line each.
 
+- [ ] **THE SHORT COACH, A TRIAL (1 JAN 2027, his "canned, ready responses"), on `claude/slim-coach`. NOT merged, switch off by default (`COACH_SHORT`).** `docs/plans/slim-coach.md`.
+  - A rulebook of 18,400 characters (live 188,657) and 53 tools (79). Blind marks on 20 conversations: short with brief thinking beats the live coach 77%; short alone 55%. Cost a reply about
+    $0.014 against $0.033. Safety 66 of 74 against 58, but worse than live in five cases, corrected and NOT re-run: the model account ran out of prepaid credit (402) after 480 calls.
+  - Found on the way, both coaches: the second edit rewrote 36 of 42 live answers; "not because of pain" is read as pain on the phone; the eating-out size question repeats over every message.
+  - Not run: the ten held-out conversations, most of the 62, his nine messages, the final safety set, a full sweep.
+
 - [ ] **THE CHAT DOES WHAT HE ASKS (31 DEC 2026, his report with nine screenshots), on `claude/chat-freedom`. Merged 1 JAN 2027; the deploys are his.** `docs/plans/chat-freedom.md`.
   - **What was wrong**, reproduced live: the model invented a move tool, the retry reached the MEAL tool, a busy day was refused, and two checks replaced answers about days
     with a paragraph about weights. Push & Press reached today in 0 of 5 replays; once "Yes please" swapped a dinner.
