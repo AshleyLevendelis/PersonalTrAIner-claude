@@ -31,7 +31,7 @@ const READ = `(() => {
     rows, stored: [...new Set((window.__fakeDb.meal_plan_slots || []).map(r => r.slot))].sort(),
     noOption: (text.match(/No option generated/g) || []).length,
     generate: [...document.querySelectorAll('button')].filter(b => /^Generate/.test(b.innerText.trim())).length,
-    meals: (text.match(/\\d OF (\\d) MEALS/) || [])[1] ?? null,
+    meals: (text.match(/\\d of (\\d) meals?/i) || [])[1] ?? null,
   }
 })()`
 const slots = r => r.rows.map(x => x.slot).join(',')
