@@ -7,7 +7,7 @@ import { generateExercisePlan, generateMesocycle, getFlaggedJoints, resetRandomS
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { getExerciseEntry, isContraindicatedFor } from '../src/lib/exercise-db'
 import { settleWeek } from '../src/lib/settle-week'
-import { banExerciseFromMesocycle, getReplacementCandidates, swapExerciseInMesocycle } from '../src/lib/mesocycle-edit'
+import { banExerciseFromMesocycle, getReplacementCandidates, priceAddedLift, swapExerciseInMesocycle } from '../src/lib/mesocycle-edit'
 import { rebuildDayAroundMainLift } from '../src/lib/session-rebuild'
 import { addExerciseToSession, moveExerciseInSession, removeExerciseFromSession } from '../src/lib/session-edit'
 import { namesForPlace } from '../src/lib/blueprint-week'
@@ -201,6 +201,21 @@ for (const x of plans) for (const d of lifting(x.weeks[5])) {
 rules('take one off', offs)
 check('moving one changes the order and nothing else', moves)
 check('his own addition is his: no place, and every row of the day as it was', ins)
+{
+  // A LIFT HE ADDS IS PRICED OFF THE SHEET, AS THE PLAN'S OWN ARE (3 Jan 2027: a beginner's hip thrust went in at 17.5 kg beside the plan's own at 50).
+  const low: string[] = []; let held = 0, fresh = 0, raised = 0
+  for (const x of plans.filter(c => c.p.training_experience === 'beginner' || c.p.equipment_access === 'full_gym')) {
+    const w = x.weeks[5], p = { ...x.p, id: undefined } as unknown as UserProfile, ask = (name: string, reps: string, weeks: MesocycleWeek[], week = w) => priceAddedLift(getExerciseEntry(name)!, p, { intensity: 'RPE 7-8', sets: 3, reps }, week, weeks, null)
+    for (const e of lifting(w).flatMap(d => d.exercises).filter(e => e.slot && e.suggested_load_kg && /_compound$/.test(getExerciseEntry(e.name)!.mechanics_tier) && /^\d+-\d+$/.test(e.reps))) {
+      held++; const got = (await ask(e.name, e.reps, x.weeks)).starting_weight_kg ?? 0
+      if (got < e.suggested_load_kg! * 0.99 - smallestStepKg(getExerciseEntry(e.name)!)) low.push(`${x.id} ${e.name} ${got} beside ${e.suggested_load_kg}`)
+    }
+    if (x.p.equipment_access === 'full_gym' && !x.p.injuries?.length && !x.p.health_conditions?.length) { fresh++
+      const bare = { ...w, days: w.days.map(d => ({ ...d, exercises: [] })) }, sheet = (await ask('Hip Thrust', '8-12', x.weeks, bare)).starting_weight_kg ?? 0, old = (await ask('Hip Thrust', '8-12', x.weeks.map(q => ({ isCalibrationWeek: q.isCalibrationWeek })) as never, bare)).starting_weight_kg ?? 0
+      if (sheet > old * 1.3) raised++; if (sheet < old) low.push(`${x.id} Hip Thrust ${sheet}, off the sheet ${old}`) }
+  }
+  check(`an exercise he adds weighs what the plan's own does (${held} lifts, ${fresh} new to the week)`, held < 20 || raised < 5 ? [`too few: ${held}, ${raised} of ${fresh} new`] : low)
+}
 
 console.log('\n7. An ache for two weeks')
 const aches: After[] = []

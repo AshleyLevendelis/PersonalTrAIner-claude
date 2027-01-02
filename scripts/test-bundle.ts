@@ -1383,7 +1383,8 @@ console.log('\n3. Nothing has crept back up')
   // AND 1 Jan 2027, the crisis words and the new coach's shared checks: MEASURED 695 / 851 / 2281 / 4965, so the total is 4967.
   // MOVED 2 Jan 2027: 5028 -> 5112, and for one reason only: the session sheet is on, and the old generator still serves the plans it made. MEASURED 5104;
   // the same tree built with PLAN_SOURCE=scored is 5009. It comes down by more than it went up the day the old generator goes (build-plan.md, step 7).
-  const TOTAL_BUDGET_KB = 5112
+  // MOVED 3 Jan 2027: 5112 -> 5120. MEASURED 5112 (it had 8 left on 2 Jan, and read 5110 before this work): a style's own places on the session sheet, the pause, and the one small lift that moves on.
+  const TOTAL_BUDGET_KB = 5120
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
