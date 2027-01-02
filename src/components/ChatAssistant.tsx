@@ -12551,7 +12551,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                                   flashedKey === msgKey ? 'ring-2 ring-primary ring-offset-2 ring-offset-background' : ''
                                 } ${
                                   msg.role === 'user'
-                                    ? 'chat-mine whitespace-pre-wrap border border-border bg-card leading-[1.45] text-card-foreground'
+                                    ? 'whitespace-pre-wrap border border-border bg-card leading-[1.45] text-card-foreground'
                                     : 'border border-[color:color-mix(in_oklab,var(--primary)_40%,var(--card))] bg-[color:color-mix(in_oklab,var(--primary)_14%,var(--card))] leading-[1.5] text-card-foreground'
                                 }`}
                                 // A SOFT TINT, NOT THE BRIGHT MINT (Ashley, 16 Oct 2026, "the chat

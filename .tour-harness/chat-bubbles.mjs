@@ -518,8 +518,7 @@ function readCoachInk(theme, accent) {
     sameAsYours: image === 'none' && cs.backgroundColor === getComputedStyle(mine).backgroundColor && cs.color === getComputedStyle(mine).color,
     // YOURS (28 Sep 2026): its text on its own fill; how far its fill is from
     // the coach's; and its hairline and its fill against the page.
-    // Its glass is lightest at the top: the panel's own first colour, held as well as the card under it.
-    mine: Math.min(...[getComputedStyle(mine).backgroundColor, `color-mix(in srgb, var(--chart-2) ${document.documentElement.dataset.canvas === 'light' ? 6 : 20}%, var(--card))`].map(c => ratio(toRGB(getComputedStyle(mine).color), probe(c)))),
+    mine: ratio(toRGB(getComputedStyle(mine).color), toRGB(getComputedStyle(mine).backgroundColor)),
     mineBg: toRGB(getComputedStyle(mine).backgroundColor).join(), mineInk: toRGB(getComputedStyle(mine).color).join(),
     apart: ratio(fill, toRGB(getComputedStyle(mine).backgroundColor)),
     // THE COACH'S MINT HAIRLINE (16 Oct 2026): against the page, and against your hairline.

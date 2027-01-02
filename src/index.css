@@ -2008,8 +2008,6 @@ html body[data-scroll-locked] {
 @layer components { .body-panel { background: var(--panel); box-shadow: var(--panel-edge); border-radius: 26px; } }
 /* The floating tab bar: the same glass, quieter, so what is on the page leads. */
 .body-bar { background: color-mix(in srgb, var(--chart-2) 9%, var(--card)); box-shadow: var(--key-edge); }
-/* Your own words in the chat: the panels' glass, as plain as they are (his 28 Sep ruling), the same in every theme. */
-.chat-mine { background-image: var(--panel); }
 .body-key { background: var(--key); box-shadow: var(--key-edge); }
 .body-stage { position: absolute; z-index: -1; pointer-events: none; overflow: hidden; }
 .body-figure { position: absolute; display: block; width: auto; max-width: none; }
