@@ -440,10 +440,32 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
     from,
     // Nothing in the tour path uses these, but a component reaching for one
     // should get a shape rather than a crash that reads like a tour bug.
+    /**
+     * THE EXERCISE CLIPS (2 Jan 2027). Served only when a page asks (`?demos=1`), from the driver's own temporary folder at
+     * /__demo/, and answering as storage does: a file it has not got is a 404 with a status, a lost signal an error without
+     * one. Every file asked for is kept in window.__demoAsked. Without `?demos=1` the bucket is there and empty.
+     */
+    storage: {
+      from: (bucket: string) => ({
+        download: async (path: string) => {
+          const w = window as unknown as { __demoAsked?: string[] }
+          ;(w.__demoAsked ??= []).push(`${bucket}/${path}`)
+          const notHere = { data: null, error: { name: 'StorageApiError', status: 404, statusCode: '404', message: 'Object not found' } }
+          const lost = { data: null, error: { name: 'StorageUnknownError', message: 'Failed to fetch' } }
+          if (down()) return lost
+          if (!new URLSearchParams(location.search).has('demos') || bucket !== 'exercise-demos') return notHere
+          try {
+            const r = await fetch(`/__demo/${path}`)
+            return r.ok ? { data: await r.blob(), error: null } : notHere
+          } catch { return lost }
+        },
+      }),
+    },
     auth: {
       getUser: async () => ({ data: { user: opts.session?.user ?? null }, error: null }),
       // Read from the phone, no round trip, as the real client does while its token is fresh.
-      getSession: async () => ({ data: { session: opts.session ?? null }, error: null }),
+      // (Signed in on the clips' pages: storage's "not here" is only believed from someone signed in, exercise-demos.ts.)
+      getSession: async () => ({ data: { session: opts.session ?? (new URLSearchParams(location.search).has('demos') ? { user: { id: 'harness', email: null } } : null) }, error: null }),
       signInAnonymously: async () => (await wait(), { data: { user: opts.session?.user ?? null }, error: null }),
       // The Account row (20 Nov 2026). A project that asks for the address to be confirmed holds it as new_email
       // until the link is tapped; one that does not sets email at once. Writes into the session's own user, so a

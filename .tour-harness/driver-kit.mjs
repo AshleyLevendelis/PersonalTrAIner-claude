@@ -18,7 +18,7 @@
 import { createServer } from 'http'
 import { readFileSync, existsSync, writeFileSync, mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
-import { join, extname } from 'path'
+import { join, extname, basename } from 'path'
 import { spawn } from 'child_process'
 import { fileURLToPath } from 'url'
 
@@ -28,6 +28,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 /**
  * @param {{ port: number, page: string, name: string, width?: number, height?: number, mobile?: boolean, timeoutMs?: number }} o
  *   `page` is the harness page to serve at "/", e.g. 'real.html'. `mobile: false` is a DESKTOP window (real scrollbars).
+ *   `demoDir` is a folder of clips the fake storage serves from (verify:exercise-demos); never the licensed ones in a check.
  */
 /** Opens every offer's "Details" as it appears (the tap he makes), for drivers whose subject is what an offer says. */
 export const OPEN_OFFER_DETAILS_SCRIPT = `
@@ -42,7 +43,7 @@ export const OPEN_REST_FOLD_SCRIPT = `
 `
 
 export async function startDriver(o) {
-  const { port, page, name, width = 390, height = 844, mobile = true, timeoutMs = 240_000, openOfferDetails = false } = o
+  const { port, page, name, width = 390, height = 844, mobile = true, timeoutMs = 240_000, openOfferDetails = false, demoDir = null } = o
   // NO NETWORK AT ALL, for the page and for a service worker alike (10 Nov 2026, verify:gym-offline): while `down`,
   // every request dies on the wire. A page-level "offline" switch leaves a worker's own fetches working, so it cannot
   // show that a file came from the phone's cache; nothing answering can.
@@ -50,7 +51,7 @@ export async function startDriver(o) {
   const server = createServer((req, res) => {
     if (down) { req.socket.destroy(); return }
     const p = req.url.split('?')[0]
-    const f = join(DIST, p === '/' ? `/.tour-harness/${page}` : p)
+    const f = demoDir && p.startsWith('/__demo/') ? join(demoDir, basename(p)) : join(DIST, p === '/' ? `/.tour-harness/${page}` : p)
     if (!existsSync(f)) { res.writeHead(404); res.end('nf'); return }
     res.writeHead(200, { 'Content-Type': TYPES[extname(f)] ?? 'application/octet-stream' })
     res.end(readFileSync(f))

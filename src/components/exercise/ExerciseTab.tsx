@@ -281,6 +281,26 @@ export function ExerciseTab({
     return whyInYourPlan(entry, slot, profile)
   }, [detailShown?.exerciseName, mesocycle, liveWeek, profile])
 
+  // THIS WEEK'S CLIPS ON THE PHONE BEFORE THE GYM (2 Jan 2027): today's first, then the rest of the week, fetched quietly a
+  // few seconds after the tab opens and again when a signal comes back. What is held is never fetched twice
+  // (exercise-demos.ts), and a phone saving data is left alone.
+  const onThisTab = isProgramView || (route.kind === 'tab' && route.tab === 'exercise')
+  const weekNames = useMemo(() => {
+    const days = (shownPlan ?? []).find(w => w.week_number === liveWeek)?.days ?? plan
+    const today = new Date(`${todayStr}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long' }).toLowerCase()
+    const first = days.filter(d => d.day.toLowerCase() === today)
+    return [...first, ...days.filter(d => !first.includes(d))].flatMap(d => d.exercises.map(e => e.name)).join('|')
+  }, [shownPlan, plan, liveWeek, todayStr])
+  useEffect(() => {
+    if (!onThisTab || !profileId || !weekNames) return
+    // The code for it comes at once, so a clip already held opens even if the signal goes in the next few seconds.
+    const code = import('@/lib/exercise-demos').catch(() => null)
+    const fetchThem = () => { void code.then(m => m?.keepDemos(weekNames.split('|'))) }
+    const t = setTimeout(fetchThem, 4000)
+    window.addEventListener('online', fetchThem)
+    return () => { clearTimeout(t); window.removeEventListener('online', fetchThem) }
+  }, [onThisTab, profileId, weekNames])
+
   const [plateCalcBar, setPlateCalcBar] = useState(20)
   const handleOpenPlateCalc = (weightKg: number, barKg = 20) => {
     setPlateCalcWeight(weightKg)

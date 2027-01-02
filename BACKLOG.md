@@ -2,6 +2,20 @@
 
 Newest first. One line each.
 
+- [x] **THE EXERCISE CLIPS ON HOW TO, STEP 1 (2 JAN 2027, his "I want the move kit live in the app today").** `docs/plans/exercise-demonstrations-movekit.md`; going live is `docs/handover/exercise-demos-go-live.md` (two typed steps, his).
+  - **What he sees**: "About this exercise" opens on a silent loop of the movement, tap to pause, with "Find a video on YouTube" under it on every exercise (his "both options"). 218 of our 272 have one; the rest show the button alone. Fifteen
+    that differ harmlessly say how, in our words. Less motion on the phone: a still and a play button. This week's clips save themselves while the Exercise tab is open, today's first, so they play in a gym with no signal; not on a data saver.
+  - **The licence**: this repository is public, so the files go from his computer to a PRIVATE storage bucket only signed-in users read and nobody in the app can write; `test:exercise-demos` fails if a film, a .webp or a picture named
+    after a clip is ever tracked, or sits in what ships.
+  - **Decided here (mechanical)**: stored under OUR exercise names, not the maker's: a list of theirs put the whole bundle 7 kB over its budget, this way it is 3 under. A near-copy or machine version never borrows its parent's clip. Two
+    upload commands, not a flag: PowerShell can swallow the flag and the files would go to TEST looking right. At most 320 files kept on a phone.
+  - **Looked at**: all 218, as strips of five to eight frames beside their names: none shows the wrong movement. Chin-Ups, Push Press and Landmine Press have none on purpose. Frames cannot prove tempo.
+  - **Checks**: `test:exercise-demos` (42), `verify:exercise-demos` (29, in a real browser with clips made on the spot, never the bought ones), `test:rls-local` section 16. 39 deliberate breaks: 38 caught (two only after a check was added or
+    mended: a box drawn for a moment with no signal, a write rule that ended the run early), one changes nothing (a repeated exercise is already held by the time it is reached).
+  - **NOT proven**: the upload against a real project with a real key (this machine holds none: proven against a stand-in server that fails now and then, and for its refusals against TEST), the Windows half of asking the CLI for the key,
+    and a real phone. The bucket was made on TEST by hand to try it; the migration is safe to run over it.
+  - **Red and not ours**: `verify:tour-real`, "taken back off once the tour moves on" (the tour's practice set stays logged), fails the same on the branch this came from. Needs its own fix.
+  - **Not built**: step 2, the other 641 movements. **CSCS**: nothing prescribed changes. The coach is told in one line (needs the `chat-gemini` deploy; nothing waits on it). The phone app needs a rebuild to have it.
 - [ ] **A SESSION CAN BE MOVED PAST THE END OF ITS WEEK (2 JAN 2027, his "I only have a choice of one day").** On a Saturday the day menu offered Saturday alone for Sunday's session: a move stays inside its own plan week, and week 8 starts Monday.
   - That limit is not one of his four hard stops (28 Nov, "advise, then allow"), so it is advice, not a block. **To build**: the next 7 days on both surfaces through `planDayChange`; a day in the next week is offered with its cost said first
     (that week has its own copy of the session; what it would sit beside), and trades places or does both as a busy day does now. The moved session keeps ITS week's weights and sets; each week's count says which week it belongs to.

@@ -59,7 +59,8 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
-        keys.filter(k => k !== SHELL_CACHE && k !== ASSET_CACHE).map(k => caches.delete(k)),
+        // The exercise clips are the app's own to look after (src/lib/exercise-demos.ts): an update never loses them.
+        keys.filter(k => k !== SHELL_CACHE && k !== ASSET_CACHE && !k.startsWith('exercise-demos-')).map(k => caches.delete(k)),
       ))
       .then(() => self.clients.claim()),
   )

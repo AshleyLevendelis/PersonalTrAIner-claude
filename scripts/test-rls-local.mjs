@@ -148,6 +148,16 @@ try {
     CREATE ROLE service_role NOLOGIN BYPASSRLS;
     GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
 
+    -- Storage, as far as a bucket and its read rule need it (2 Jan 2027, the exercise clips): the two tables, row security
+    -- on, and the grants a real project gives these roles, so a rule that is missing or too wide shows here.
+    CREATE SCHEMA storage;
+    CREATE TABLE storage.buckets (id text PRIMARY KEY, name text NOT NULL, public boolean DEFAULT false, file_size_limit bigint, allowed_mime_types text[]);
+    CREATE TABLE storage.objects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text REFERENCES storage.buckets(id), name text, UNIQUE (bucket_id, name));
+    ALTER TABLE storage.buckets ENABLE ROW LEVEL SECURITY;
+    ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+    GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
+    GRANT ALL ON storage.buckets, storage.objects TO anon, authenticated, service_role;
+
     -- Supabase grants these roles everything on objects created in public, via
     -- DEFAULT PRIVILEGES, and leans on RLS to narrow the result. Set BEFORE the
     -- migrations run, exactly as a real project has it — because the ordering
@@ -596,6 +606,27 @@ try {
     check('nobody signed in can read the queue', asUser !== null || rowsSeen === '0', { asUser, rowsSeen })
     const insertAsUser = expectRefused(`INSERT INTO report_issue_deletions (report_id, report_table) VALUES ('${R(2)}', 'tester_reports');`, { role: 'authenticated', uid: U(2) })
     check('...nor add to it', insertAsUser !== null, insertAsUser)
+  }
+  // THE EXERCISE CLIPS ARE READ BY SIGNED-IN USERS AND NOBODY ELSE (2 Jan 2027): licensed files, never published.
+  console.log('\n16. The exercise clips: private, read by anyone signed in, written by nobody in the app')
+  {
+    const clips = psql(`SELECT public || ':' || array_to_string(allowed_mime_types, ',') || ':' || (file_size_limit BETWEEN 200000 AND 10485760) FROM storage.buckets WHERE id = 'exercise-demos';`)
+    check('the bucket is there, private, clips and stills only, with a size limit', clips === 'false:video/mp4,image/webp:true', clips)
+    psql(`INSERT INTO storage.buckets (id, name) VALUES ('another', 'another'); INSERT INTO storage.objects (bucket_id, name) VALUES ('exercise-demos', 'a.mp4'), ('another', 'private.txt');`)
+    const signedIn = { role: 'authenticated', uid: UID_A }
+    const seen = psql(`SELECT string_agg(name, ',') FROM storage.objects;`, signedIn)
+    check('someone signed in reads the clips, and nothing in any other bucket', seen === 'a.mp4', seen)
+    const anonSees = psql(`SELECT count(*) FROM storage.objects;`, { role: 'anon' })
+    check('not signed in: nothing', anonSees === '0', anonSees)
+    for (const [who, as] of [['signed in', signedIn], ['not signed in', { role: 'anon' }]]) {
+      check(`${who}: cannot add one`, expectRefused(`INSERT INTO storage.objects (bucket_id, name) VALUES ('exercise-demos', 'mine.mp4');`, as) !== null)
+      psql(`UPDATE storage.objects SET name = 'changed.mp4' WHERE name = 'a.mp4'; DELETE FROM storage.objects WHERE name IN ('a.mp4', 'changed.mp4');`, as)
+      const left = psql(`SELECT coalesce(string_agg(name, ','), 'gone') FROM storage.objects WHERE name IN ('a.mp4', 'changed.mp4');`)
+      check(`${who}: cannot change or delete one`, left === 'a.mp4', left)
+    }
+    const again = readdirSync(MIGRATIONS).find(f => f.endsWith('_exercise_demos_bucket.sql'))
+    const rerun = expectRefused(readFileSync(join(MIGRATIONS, again), 'utf8'))
+    check('the migration runs twice without complaint', rerun === null, rerun)
   }
 } finally {
   stop()

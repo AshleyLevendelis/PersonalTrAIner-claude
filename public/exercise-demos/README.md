@@ -1,5 +1,10 @@
 # Exercise demonstration images
 
+**THE BOUGHT CLIPS (MoveKit, Jan 2027) NEVER GO HERE, or anywhere in this repository: it is public and their licence
+forbids it.** They live in a private storage bucket, put there by `npm run demos:upload`
+(`docs/handover/exercise-demos-go-live.md`), and `test:exercise-demos` fails if one is ever committed. The rest of this
+file is about pictures whose licence allows them to be published with the code.
+
 Empty on purpose. Nothing here yet, and the app is honest about that: an
 exercise with no `demo_image` renders no image slot at all (see
 `ExerciseDetailDialog.tsx`), so an empty folder is a valid, shipped state

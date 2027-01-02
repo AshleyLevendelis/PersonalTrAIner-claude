@@ -54,6 +54,7 @@ import { ExerciseStrengthChart } from './ExerciseStrengthChart'
 import { bestFor } from '@/lib/hold-best'
 import { personalBest, BEST_SET_QUALIFIER } from '@/lib/coach-voice'
 import { MuscleMap } from './MuscleMap'
+import { ExerciseDemo } from './ExerciseDemo'
 
 export type ExerciseDetailTab = 'summary' | 'history' | 'howto'
 
@@ -240,6 +241,9 @@ export function ExerciseDetailPanel({
               HOW TO — unchanged from the panel that shipped, moved into a tab.
               --------------------------------------------------------------- */}
           <TabsContent value="howto" className="mt-4">
+            {/* THE CLIP FIRST, THE YOUTUBE BUTTON UNDER IT, on every exercise: his decision 2 Jan 2027, "have the movekit and a
+                youtube video, both options". Draws nothing where there is no clip (ExerciseDemo.tsx). */}
+            {open && exerciseName && <ExerciseDemo exerciseName={exerciseName} />}
             {/* A VIDEO FOR EVERY EXERCISE, AS A SEARCH: his ruling 17 Nov 2026, "YouTube search", from three options (over
                 hand-picked videos and over none). It REPLACES the rule on the Summary tab's player that a button opening a
                 search was never to be drawn: the label says it is a search, so it promises no particular video. The
