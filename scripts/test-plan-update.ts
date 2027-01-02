@@ -30,11 +30,15 @@ import { getConstrainedPool } from '../src/lib/exercise-plan'
 import { isMovementPrepRow } from '../src/lib/session-duration'
 import { offerStillHolds } from '../src/lib/offer-still-holds'
 import {
-  PLAN_ENGINE_VERSION, PLAN_UPDATE_WORDS, PLAN_UPDATE_UNDO_MS, dayEngineVersion, stampEngineVersion, planIsOlder,
+  PLAN_UPDATE_WORDS, PLAN_UPDATE_UNDO_MS, dayEngineVersion, stampEngineVersion, planIsOlder as older,
   makePlanUpdateController, describeShapeChanges, earnedMainKg, type PlanUpdateLanding,
 } from '../src/lib/plan-update'
+import { OLD_GENERATOR_VERSION as PLAN_ENGINE_VERSION } from '../src/lib/plan-version'
 import { makeLazyPlanUpdateController, planStamp, type PlanUpdateMemory } from '../src/lib/plan-version'
 import type { MesocycleWeek, UserProfile, WorkoutDay } from '../src/lib/types'
+// (THE UPDATE ROAD ITSELF, old generator to old generator: run with PLAN_SOURCE=scored, whose latest version is 11. An old plan that becomes the
+// session sheet's is test:blueprint-roads.)
+const planIsOlder = (weeks: Parameters<typeof older>[0], at: Parameters<typeof older>[1], may?: Parameters<typeof older>[2]) => older(weeks, at, may, PLAN_ENGINE_VERSION)
 
 const ROOT = join(import.meta.dirname, '..')
 // THE OFFER (his 11 Dec ruling) needs an older plan whose missing versions are not safety fixes. Today every older plan is

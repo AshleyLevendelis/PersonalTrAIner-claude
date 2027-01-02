@@ -11,7 +11,7 @@ import { NO_ACTIVE_ADAPTATIONS } from '../src/lib/effective-constraints'
 import type { PlanEditContext } from '../src/lib/plan-adaptations'
 import { buildDayGuard, planDayDate } from '../src/lib/plan-guard'
 import { makePlanUpdateController } from '../src/lib/plan-update'
-import { PLAN_ENGINE_VERSION, stampEngineVersion, type PlanUpdateMemory } from '../src/lib/plan-version'
+import { PLAN_ENGINE_VERSION, latestVersionFor, planIsOlder, stampEngineVersion, type PlanUpdateMemory } from '../src/lib/plan-version'
 import { getReplacementCandidates, swapExerciseInMesocycle } from '../src/lib/mesocycle-edit'
 import { addExerciseToSession } from '../src/lib/session-edit'
 import { onSheet, pricedFor, sheetBlockOf } from '../src/lib/blueprint-edit'
@@ -135,6 +135,42 @@ async function main() {
   check('Undo puts the old plan back exactly', updated.filter(x => !same(x.back, x.old)).map(x => x.id))
   check('and pressing it again says it is up to date', updated.filter(x => x.again !== 'up_to_date').map(x => `${x.id} ${x.again}`))
   check('the card never says his exercises stay where they do not', updated.flatMap(x => x.lines.filter(l => /your other exercises stay/.test(l)).map(() => x.id)))
+
+  // What his sets proved at 6-8 is not the weight for 8-12 (2 Jan 2027: 62.5 for 6-8 came over as 62.5 for 8-12, and the card called it his build-up's).
+  {
+    const p = people[1][1], name = 'Barbell Bench Press', fresh = await make('his-own', p, 'blueprint'), old = structuredClone(await make('his-own', p, 'scored'))
+    const priced = fresh[LIVE].days.flatMap(d => d.exercises).find(e => e.name === name)?.suggested_load_kg ?? 0, kg = Math.round(priced * 0.9 / 2.5) * 2.5
+    for (const w of old) for (const e of w.days.flatMap(d => d.exercises)) if (e.name === name && !w.is_deload) Object.assign(e, { suggested_load_kg: kg, reps: '6-8', load_source: 'log_forecast' })
+    const r = await quiet(() => rebuildFromCurrentWeek(p, [], old, LIVE, contextFor(old, TODAY, []), { fromDate: TODAY, seedKey: 'his-own', keep: false, loadCarries: true, latest: true } as never))
+    const got = (r.mesocycle ?? []).filter(w => w.week_number > LIVE && w.week_number < 8).flatMap(w => w.days.flatMap(d => d.exercises.filter(e => e.name === name && e.slot).map(e => e.suggested_load_kg!)))
+    check(`...in the sheet\'s own reps: ${kg} kg for 6-8 is about ${Math.round(kg * 0.905)} for 8-12`, got.length > 0 && kg > 0 && got.every(k => k <= kg * 0.905 + 0.01 && k >= kg * 0.85) ? [] : [`${got.join()} from ${kg}, the sheet's own ${priced}`])
+  }
+  check('the card never says it changes a week behind him', updated.filter(x => !x.lines.some(l => l.includes(`weeks ${LIVE} to 16`))).map(x => `${x.id} ${x.lines[0]}`))
+  {
+    // His next card reads a session of the old plan as another range's: 80 kg for 8 is not 80 kg for 12, and never a step up.
+    const { getDoubleProgressionRecommendation } = await import('../src/lib/progression-engine')
+    const sets = [1, 2, 3].map(n => ({ exercise_name: 'Barbell Bench Press', date: '2026-10-05', set_number: n, weight_kg: 80, reps_completed: 8, rpe: null, is_warmup: false, is_bodyweight: false, drop_index: 0 }))
+    const slot = (range: [number, number], oldPlan: boolean) => ({ kind: 'loading' as const, block: 2, range, opening: range, sets: 3, otherDay: false, ...(oldPlan ? { oldPlan } : {}) })
+    const at = (oldPlan: boolean) => getDoubleProgressionRecommendation('p', 'Barbell Bench Press', '2026-10-12', 12, { repRangeLow: 8, prescribedSets: 3, readSets: async (d: string) => (d > '2026-10-05' ? sets : []), planOn: () => slot([6, 8], oldPlan), planToday: slot([8, 12], false) } as never)
+    const read = await at(true), plain = await at(false)
+    check('a session of the old plan is read in the sheet\'s reps on his next card', !!read && read.weightKg < 80 && read.weightKg >= 65 && /old plan/.test(read.note) && !!plain && plain.weightKg >= 80 ? [] : [`${read?.weightKg} ${read?.note} / ${plain?.weightKg}`])
+  }
+
+  console.log('\n1b. An old plan stays on the old generator until he updates it, and somebody the sheet does not write is offered nothing')
+  {
+    const stray: string[] = [], quietly: string[] = []
+    for (const [id, p] of people.slice(0, 8)) for (const [what, over] of [['days', { training_days: on(0, 1, 3, 5) }], ['goal', { fitness_goal: p.fitness_goal === 'fat_loss' ? 'hypertrophy' : 'fat_loss' }], ['length', { session_duration_preference: '30-45' }], ['a sore shoulder', { injuries: ['shoulders'] }], ['kit', { equipment_access: 'minimalist' }], ['style', { training_style: 'combat' }]] as [string, Partial<UserProfile>][]) {
+      const old = await make(id, p, 'scored'), r = await quiet(() => rebuildFromCurrentWeek({ ...p, ...over }, [], old, LIVE, contextFor(old, TODAY, []), { fromDate: TODAY, seedKey: 'k', keep: rebuildKeepFor([what] as never) } as never))
+      if (!r.ok || !r.mesocycle) { stray.push(`${id} ${what} did not rebuild`); continue }
+      if (sheetPlanned(r.mesocycle)) stray.push(`${id} ${what}`)
+      if (!planIsOlder(r.mesocycle, { liveWeek: LIVE, planCreatedAt: START, today: TODAY })) quietly.push(`${id} ${what}`)
+    }
+    check('days, goal, length, an injury, kit and style changed on an old plan: still wholly the old generator\'s', stray)
+    check('...and the update is still offered after each', quietly)
+    const circuits = { ...people[1][1], enjoyed_training: ['circuits'] } as UserProfile, his = stampEngineVersion(await make('circuits', circuits, 'blueprint'), { liveWeek: 1 })
+    check('somebody who enjoys circuits gets the old generator\'s plan, stamped as its latest, and is offered nothing', [...(sheetPlanned(his) ? ['a sheet plan'] : []), ...(his.some(w => w.days.some(d => d.engine_version !== PLAN_ENGINE_VERSION - 1)) ? ['stamp'] : []), ...(planIsOlder(his, { liveWeek: LIVE, planCreatedAt: START, today: TODAY }, undefined, latestVersionFor(circuits)) ? ['offered'] : [])])
+    check('...and is offered it the day he drops the circuits', planIsOlder(his, { liveWeek: LIVE, planCreatedAt: START, today: TODAY }, undefined, latestVersionFor(people[1][1])))
+  }
 
   const safe: string[] = []
   let fixes = 0

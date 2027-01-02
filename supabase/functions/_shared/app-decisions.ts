@@ -247,7 +247,7 @@ export const APP_DECISIONS: AppDecision[] = [
     rule: 'The help on an assisted lift comes off 5 kg at a time, and only after a session with every set in its range; a session that was too hard, short of its reps or cut short keeps the same help. A new block starts at the help the last one ended on.',
     why: 'Less help is more weight, so it follows the same rule as a loaded lift: the reps come first, then the step.' },
   { area: 'Progression', anchor: { file: 'src/lib/periodization.ts', token: 'PHASE_CONFIGS' }, also: ['block', 'phase', 'hypertrophy', 'strength block', 'adaptation'],
-    rule: 'Each block asks something different: Adaptation higher reps at an easy effort; Hypertrophy the most sets, harder; Strength fewer reps on the main lifts, with full rests; Power longer rest at a lower effort.',
+    rule: 'Each block has its own job: Adaptation learns the lifts at an easy effort; Hypertrophy is the most sets, harder; Consolidation is the same lifts with more intent; Strength, where the plan has one, is fewer reps on the main lifts, with full rests; Power longer rest at a lower effort. On a plan from the coach-written sessions each lift keeps one rep range all plan, so it is the weight that climbs.',
     why: 'A plan moves through blocks so each one builds on the last instead of repeating the same week.' },
   { area: 'Progression', anchor: { file: 'src/lib/periodization.ts', token: 'stepHoldSeconds' }, also: ['plank', 'hold', 'seconds'],
     rule: 'Timed holds like planks go up 5 seconds a week inside a block: week 2 is 5 seconds longer than week 1, week 3 is 10 seconds longer than week 1 (for example 30-45s, then 35-50s, then 40-55s), and the deload week goes back to week 1\'s time.',
