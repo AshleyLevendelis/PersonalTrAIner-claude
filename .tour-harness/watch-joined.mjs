@@ -188,14 +188,14 @@ if (part('A')) {
   check('A3. "Next exercise" stands through the phone\'s next note: the lift he moved on from does not come back', next !== LIFT && s.lift !== LIFT && of(s, LIFT) === 1, { next, s })
   // WITH THE PHONE AWAY, its boxes move on under him: what he saw is what is saved.
   const PRESS = 'Incline Dumbbell Press'
-  await pick(PRESS); inReach = false; await w('reach', { v: false })
-  // ...he logs one of that lift on the phone at 18 kg, which its next box copies.
-  await open(PRESS); await ev(`(() => { const t = ${row(PRESS)}.querySelector('[data-set-tick="open"][data-next-set^="Set "]'), i = document.getElementById(t.dataset.nextWeightBox); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '18'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await pick(PRESS); const told = (await see()).kg; inReach = false; await w('reach', { v: false })
+  // ...he logs one of that lift on the phone at 14 kg, which its next box copies.
+  await open(PRESS); await ev(`(() => { const t = ${row(PRESS)}.querySelector('[data-set-tick="open"][data-next-set^="Set "]'), i = document.getElementById(t.dataset.nextWeightBox); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '14'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   await logOnPhone(PRESS)
-  const box = await until(() => ev(`${row(PRESS)}.querySelector('[data-set-tick="open"][data-next-set^="Set "]').dataset.nextWeight`), v => v === '18', 12), seen = await log()
+  const box = await until(() => ev(`${row(PRESS)}.querySelector('[data-set-tick="open"][data-next-set^="Set "]').dataset.nextWeight`), v => v === '14', 12), seen = await log()
   inReach = true; await w('reach', { v: true }); await settle()
   rows = (await saved(DAY)).filter(x => x.startsWith(PRESS))
-  check('A4. a set logged out of reach is saved at the numbers the watch showed, not the ones in the phone\'s box', box === '18' && rows.length === 2 && rows[0].startsWith(`${PRESS} 1: 18 x `) && rows[1] === `${PRESS} 2: ${seen.line}` && seen.line.startsWith('20 x '), { box, seen: seen.line, rows })
+  check('A4. a set logged out of reach is saved at the numbers the watch showed, not the ones in the phone\'s box', box === '14' && told !== 14 && rows.length === 2 && rows[0].startsWith(`${PRESS} 1: 14 x `) && rows[1] === `${PRESS} 2: ${seen.line}` && seen.line.startsWith(`${told} x `), { box, seen: seen.line, rows })
   // A SET TAKEN BACK AND DONE AGAIN, both on their way at once: the row that opens is the one it goes on.
   inReach = false; await w('reach', { v: false }); await pick(PRESS); await w('undo', { name: PRESS }); await pick(PRESS); const again = await log()
   inReach = true; await w('reach', { v: true }); await settle()
