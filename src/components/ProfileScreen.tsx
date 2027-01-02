@@ -364,7 +364,7 @@ function SheetRow({ label, value, onOpen, health = false }: { label: string; val
       <span className="shrink-0 text-[1rem]">{label}</span>
       {/* TWO LINES, NOT ONE (4 Dec 2026): "Injuries & health" is a longer label, and a running ease-off ("Easing off
           your knees until 22 Sep") must stay readable beside it, not be cut off (verify:profile-temporary 2c). */}
-      <span className="ml-auto line-clamp-2 min-w-0 break-words py-1.5 text-right text-[0.875rem] leading-snug text-muted-foreground">{value}</span>
+      <span className="ml-auto line-clamp-3 min-w-0 break-words py-1.5 text-right text-[0.875rem] leading-snug text-muted-foreground">{value}</span>
       <ChevronRight className="size-4 shrink-0 text-[color:var(--text-dim)]" aria-hidden />
     </button>
   )
@@ -1311,6 +1311,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
   // Every part is dropped rather than guessed at when its field is unset, so
   // an activity-format profile (no equipment tier) shows two facts, not a
   // blank where the third should be.
+  const shownName = profile.display_name?.trim() || 'Your profile'
   // What this week's plan trains, for the figure beside the name.
   const weekLifts = (exercisePlan ?? []).flatMap(d => d.exercises.map(e => ({ name: e.name, sets: e.sets, tier: e.tier })))
   const identitySummary = [
@@ -2538,11 +2539,12 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                 the three numbers, and a body lit by what this week's plan trains (2 Jan 2027, the body look; it took the place
                 of an initial in a ring). A number the app does not have is a dash, never a guess. */}
             <div className="flex items-center gap-3" data-profile-who>
-              <div className="min-w-0 flex-1">
-                <p className="break-words text-[2.25rem] font-bold leading-[1.05] tracking-[-.035em]">
-                  {profile.display_name?.trim() || 'Your profile'}
+              <div className="@container min-w-0 flex-1">
+                {/* As large as its longest word allows beside the figure, so a long name is never cut mid-word. */}
+                <p className="break-words font-bold leading-[1.05] tracking-[-.035em]" style={{ fontSize: `clamp(1rem, calc(100cqw / ${(Math.max(...shownName.split(/\s+/).map(w => w.length)) * 0.62).toFixed(2)}), 2.25rem)` }} data-profile-name>
+                  {shownName}
                 </p>
-                <p className="mt-1.5 text-[0.9375rem] leading-snug text-muted-foreground" data-profile-summary>{identitySummary.split(' · ').map(part => part.replace(/ /g, '\u00a0')).join('\u00a0· ')}</p>
+                <p className="mt-1.5 text-[0.9375rem] leading-snug text-muted-foreground" data-profile-summary>{identitySummary.replace(/(\d) /g, '$1\u00a0').replace(/ · /g, '\u00a0· ')}</p>
                 <dl className="mt-4 space-y-1.5" data-profile-stats data-tester-private>
                   {[
                     { key: 'now', value: nowKg != null ? String(nowKg) : '—', label: 'kg now' },

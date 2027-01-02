@@ -128,7 +128,7 @@ function WaitingOnLink({ email, onChanged }: { email: string; onChanged: (status
         Check your spam folder.
       </p>
       {!changing ? (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" className="flex-1 min-h-[44px]" onClick={() => { setError(null); setNote(null); setChanging(true) }} disabled={busy} data-account-change>
             Use a different email
           </Button>
