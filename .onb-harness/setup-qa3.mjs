@@ -140,7 +140,7 @@ await ev(`window.__onbQueue.push({ reply: 'No problem.' })`)
 await tapEl(`[...document.querySelectorAll('button')].find(b => (b.textContent || '').trim() === 'Skip')`)
 await wait(1500)
 const row = await ev(`document.querySelector('[data-review-row="weightKg"]')?.textContent.trim() ?? ''`)
-check('6d. ...and Skip takes it back: the summary reads "Weight: Not given"', /Weight:\s*Not given/.test(row), row)
+check('6d. ...and Skip takes it back: the summary reads "Weight: Not given"', /Weight:?\s*Not given/.test(row), row)
 // "Add it now", shown once the weight is not given, was a 61x16 link (QA round 3, setup finding 9). A thumb's reach:
 // a point 21px above, below, left and right of its centre lands on it (or off the screen).
 const addNow = await ev(`(() => { const el = [...document.querySelectorAll('button')].find(b => (b.textContent || '').trim() === 'Add it now'); if (!el) return null

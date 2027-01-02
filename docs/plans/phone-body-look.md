@@ -36,3 +36,10 @@ The women's figure is from react-native-body-highlighter (MIT, licence in the fi
 - **Tools**: the plate calculator first, large, with the loaded bar; four timer tiles showing what each is set to; a small figure, both sides, of the last seven days beside Your program and Session history.
 - Labels in sentence case on all three, and wherever the app's shared label style is used.
 - **The page light is on the app's ground, not a layer of the page**: a layer trapped the meal sheet under the tab bar, and "I ate this" could not be tapped. `verify:nutrition-3a` 21 caught it.
+
+## Part 3, built 2 Jan 2027: setup and Profile (his "now do profile and setup")
+- **Welcome, and the wait while a plan is built**: two people, a man from the front and a woman from the back, because the app does not know yet who it is talking to. They take the room the words leave, so they
+  have faded where the words begin on any phone and text size. While the plan is built their muscles brighten and dim (still under reduced motion).
+- **Setup's questions**: no figure, by decision, and never beside injuries or health. Glass answers, the mint pill for Next, his last answer plain as in the chat, the summary as a list with its answers on the right.
+- **Profile**: the name large, the three numbers, and his body (or hers) lit by what this week's plan trains, in place of an initial in a ring. Glass groups and keys; no emoji on the injury and diet choices, as setup has none.
+- Presentation only: no question, answer, row or control added, moved or removed.

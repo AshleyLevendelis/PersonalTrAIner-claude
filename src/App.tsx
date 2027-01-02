@@ -4401,9 +4401,9 @@ function App() {
   if (!profile) {
     if (isGenerating) {
       return (
-        <div className="ob-canvas relative isolate min-h-[100dvh] flex flex-col justify-end" data-building-plan>
-          <BodyPair building />
-          <div className="relative flex flex-col gap-3 px-6 pb-[calc(env(safe-area-inset-bottom,0px)+6rem)] pt-[min(44dvh,26rem)]" role="status">
+        <div className="ob-canvas relative isolate min-h-[100dvh] flex flex-col px-6 pt-[calc(env(safe-area-inset-top,0px)+3rem)]" data-building-plan>
+          <div className="relative min-h-[11rem] flex-1"><BodyPair building /></div>
+          <div className="relative flex flex-col gap-3 pb-[calc(env(safe-area-inset-bottom,0px)+8rem)]" role="status">
             <Loader2 className="size-7 animate-spin text-primary-text" />
             <p className="text-[1.75rem] font-bold leading-[1.12] tracking-[-.03em]">{generatingStatus || 'Building your plan...'}</p>
             <p className="text-sm text-muted-foreground">This may take a moment while we optimize your portions</p>

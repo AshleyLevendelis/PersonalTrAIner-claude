@@ -2,6 +2,10 @@
 
 Newest first. One line each.
 
+- [ ] **THE PHONE IN THE BODY LOOK, PART 3: SETUP AND PROFILE (2 JAN 2027, his "now do profile and setup").** `docs/plans/phone-body-look.md`, part 3. Presentation only.
+  - **Mine**: two people on the welcome screen (it cannot know who is there); no figure beside any setup question, the injuries and health ones above all; Profile's body lit by this week's plan; emojis off Profile's
+    choices (he called the icon look childish, and setup has none); the summary's "Label: answer" is now two columns, so drivers that read the colon were re-aimed.
+  - **CSCS**: nothing prescribed changes.
 - [x] **THE PHONE IN THE BODY LOOK, PART 2: NUTRITION, THE CHAT AND TOOLS (2 JAN 2027, his "now do nutrition, chat and tools").** `docs/plans/phone-body-look.md`, part 2. Goes live after part 1, on its own full run.
   - **Chosen by him** (1 Jan): bars in place of the 11 Nov circle of five rings. Nothing else he ruled on moved: + Water, the split bars, the round "I ate this" ticks, a miss never amber, outlined offers.
   - **Decided here**: the log button sits on the first screen; a bar's number moves inside the fill before the fill can cut through it; a muscle is shown in the chat only beside an answer about one lift, and

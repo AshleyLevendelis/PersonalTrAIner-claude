@@ -21,9 +21,9 @@ export function WelcomeScreen({ onStart, onSignIn }: { onStart: () => void; onSi
       className="ob-canvas relative isolate min-h-[100dvh] flex flex-col px-6 pt-[calc(env(safe-area-inset-top,0px)+3rem)] pb-[calc(env(safe-area-inset-bottom,0px)+2rem)]"
       data-testid="welcome"
     >
-      <BodyPair />
-      {/* Under the two figures, where they have faded; on a short or large-text phone the words push down, never over. */}
-      <div className="relative flex-1 flex flex-col justify-end gap-3 max-w-sm w-full mx-auto pt-[min(35dvh,24rem)] pb-7">
+      {/* The figures take the room the words leave, so they have faded where the words begin on any phone or text size. */}
+      <div className="relative min-h-[11rem] flex-1"><BodyPair /></div>
+      <div className="relative flex flex-col gap-3 max-w-sm w-full mx-auto pb-7">
         <p className="text-base font-semibold text-primary-text">Personal TrAIner</p>
         <h1 className="text-[min(2.5rem,10vw)] font-bold leading-[1.04] tracking-[-.035em] text-balance">{WELCOME_HEADLINE}</h1>
         <p className="text-base text-muted-foreground leading-relaxed">{WELCOME_LINE}</p>
