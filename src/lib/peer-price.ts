@@ -4,8 +4,8 @@
 // were wrong by a later block: the plan's number for a lift first met in week 9 has climbed for eight weeks with nobody lifting it (a close-grip
 // pulldown at 72.5 kg for a man who pulls 47.5), and the number printed beside a logged lift already follows his log, so the ratio was always
 // about 1. Now both are read against one fixed thing, the standards estimate for a person with his answers (prescribeLoad, no log in it):
-//   - the lifts of the same kind he has logged in the last eight weeks (a pulldown for a pulldown), one is enough; else the same movement,
-//     else today's other lifts, two at least; the middle one, the lower of two;
+//   - the lifts of the same kind he has logged in the last eight weeks (a pulldown for a pulldown), one is enough; else the same movement
+//     (one is enough to say he is weaker than the guess; two to say he is stronger), else today's other lifts, two at least; the middle one, the lower of two;
 //   - each read at its last loading session: the weight it proved and his best reps there, two in reserve ("Too easy" adds nothing);
 //   - over that lift's own estimate at the same reps.
 // The new lift is that share of its own estimate, rounded down; off anything but a lift of the same kind, never under the testing week's price,
@@ -13,7 +13,7 @@
 // number; where two lifts or more say so, by one session's move, and two of the same kind speak over the printed number too. Still a find-your-weight session. Null: nothing to compare with.
 // ---------------------------------------------------------------------------
 import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
-import { categorize, getLoadIncrementKg, isExternallyLoaded, loadingMode, plateStepKg, prescribeLoad, roundDownToPlate, roundToPlate, SMALL_LOAD_STEP_SHARE } from './load-prescription'
+import { categorize, getLoadIncrementKg, isExternallyLoaded, lightestPinKg, loadingMode, plateStepKg, prescribeLoad, roundDownToPlate, roundToPlate, SMALL_LOAD_STEP_SHARE } from './load-prescription'
 import { sessionRaiseCeilingKg } from './outgrown'
 import { achievedKg, progressionShape, type PlanWeekContext } from './progression-engine'
 import { daysBetween } from './session-move'
@@ -56,11 +56,13 @@ export async function peerPriceKg(a: {
   }
   const kind = categorize(entry), today = new Set(a.workout.map(e => e.name))
   const same = kind ? await standing(others.filter(x => categorize(x.o) === kind), 1) : null
-  const found = same ?? await standing(others.filter(x => x.o.movement_pattern === entry.movement_pattern), 2) ?? await standing(others.filter(x => today.has(x.e.name)), 2)
+  const found = same ?? await standing(others.filter(x => x.o.movement_pattern === entry.movement_pattern), 1) ?? await standing(others.filter(x => today.has(x.e.name)), 2)
   if (!found) return null
   const two = found.lifts > 1 && Number(a.profile.age) > 0 && Number(a.profile.age) < SLOWER_FROM_AGE, from = same && two ? ownKg : Math.min(ownKg, a.printedKg)
   const most = two ? sessionRaiseCeilingKg(from, getLoadIncrementKg(entry, kind, from), { ...progressionShape(a.ex.name, {}), noCatchUp: false }) : from
   // Rounded DOWN, except where a step is a big share of the weight: down from 3.6 kg a hand is 2, half of what was meant.
   const kg = Math.min(ownKg * found.share, most), mode = loadingMode(entry), down = roundDownToPlate(kg, mode)
+  const pin = lightestPinKg(entry)
+  if (pin != null && kg < 2 * pin) return { kg: pin, sameKind: !!same }
   return { kg: plateStepKg(mode, kg) > kg * SMALL_LOAD_STEP_SHARE ? Math.min(roundToPlate(kg, mode), Math.max(down, a.printedKg)) : down, sameKind: !!same }
 }

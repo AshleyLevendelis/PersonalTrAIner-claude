@@ -533,12 +533,14 @@ export type TooEasyMove = 'search' | 'step' | 'reps_first' | 'hold'
 export function tooEasyMove(lastWeightKg: number, exerciseName: string, ctx: Pick<WorkingSetContext, 'experience' | 'flaggedJoints' | 'otherInjury' | 'pregnant' | 'latePregnant'>,
   /** The sets just done and the number that earns the step, where known: reached, the step is his ("Too easy" never gives
    *  less than any other answer, 22 Dec 2026). */
-  done?: { reps: readonly number[]; target: number | null | undefined },
+  done?: { reps: readonly number[]; target: number | null | undefined; /** The bottom of the range he is held to. */ low?: number | null },
 ): TooEasyMove {
   if (ctx.latePregnant) return 'hold'
   // ON A SMALL LOAD THE SEARCH IS ONE STEP, TAKEN ONLY WHERE HE CAN USE IT (2 Jan 2027): "Too easy" at 4 kg had opened the next session at 6, three reps and back down.
   if (!catchUpBarred(exerciseName, ctx)) return done?.reps.length && isSmallLoad(lastWeightKg, exerciseName) && easyStepReps(lastWeightKg, exerciseName, Math.min(...done.reps)) < fewestFor(exerciseName, ctx) ? 'reps_first' : 'search'
   if (!isSmallLoad(lastWeightKg, exerciseName)) return 'step'
+  // (Or the one step leaves him inside his range: that is a step and not a leap, and one is all he is ever given. 2 Jan 2027.)
+  if (done?.low != null && done.reps.length > 0 && easyStepReps(lastWeightKg, exerciseName, Math.min(...done.reps)) >= Math.max(done.low, fewestFor(exerciseName, ctx))) return 'step'
   return done?.target != null && done.reps.length > 0 && done.reps.every(r => r >= done.target!) ? 'step' : 'reps_first'
 }
 
@@ -559,8 +561,10 @@ const tooEasyRepsFirstNote = (kg: number, stepKg: number, target?: number | null
 export function tooEasyBarredStep(lastWeightKg: number, exerciseName: string, ctx: WorkingSetContext,
   /** The number that earns the step on a small load (reps-first.ts repsFirstTarget). */
   target?: number | null,
+  /** What tooEasyMove answered for the sets he did, where the caller has asked. */
+  asked?: TooEasyMove,
 ): { weightKg: number; didProgress: boolean; findWeight: false; note: string; repsTarget?: number } | null {
-  const move = tooEasyMove(lastWeightKg, exerciseName, ctx)
+  const move = asked ?? tooEasyMove(lastWeightKg, exerciseName, ctx)
   if (move === 'search') return null
   if (move === 'hold') return { weightKg: lastWeightKg, didProgress: false, findWeight: false, note: `Too easy last time, but from 28 weeks your weights hold, so it stays at ${lastWeightKg}kg.` }
   const entry = getExerciseEntry(exerciseName)
@@ -974,10 +978,10 @@ async function recommendFromLog(
 
   // TOO EASY: today finds the weight, or, for a lifter held to one step, one step (or reps first, below). Said of a session
   // whose weight came down part way, it was said of the lighter sets, so it raises nothing by itself.
-  const easyMove = effort === 'easy' && last.whole ? tooEasyMove(lastWeight, exerciseName, ctx, { reps, target: null }) : null
+  const easyMove = effort === 'easy' && last.whole ? tooEasyMove(lastWeight, exerciseName, ctx, { reps, target: first?.earned ? 0 : null, low: held[0] }) : null
   if (easyMove != null && easyMove !== 'reps_first' && !(shortOfCard && easyMove !== 'hold')) {
-    const barredStep = tooEasyBarredStep(lastWeight, exerciseName, ctx)
-    if (barredStep) return { ...said, repsRow: held, repsTarget: undefined, ...barredStep }
+    const barredStep = tooEasyBarredStep(lastWeight, exerciseName, ctx, null, easyMove)
+    if (barredStep) return { ...said, repsRow: first ? first.next : held, repsTarget: undefined, ...barredStep }
     const weightKg = first ? Math.round((lastWeight + increment) * 100) / 100 : findWeightStartKg(lastWeight, exerciseName)
     return { ...said, repsRow: first ? first.next : held, repsTarget: undefined, weightKg, didProgress: true, findWeight: true,
       note: `Too easy last time, so today starts at ${weightKg}kg. Go up again if it's still easy: your heaviest good set becomes your weight.` }
@@ -1113,8 +1117,10 @@ async function recommendFromLog(
       const failed = (tooMuch != null && tooMuch <= next + 1e-9) || was.effort === 'hard' || was.judged.some(s => s.reps_completed < climb!.opening[0]) || was.judged.some(s => repsLookImpossible(s.reps_completed, climb!.target))
       const good = !failed && was.whole && !cutShort
       climb = { ...climb, best: failed ? 0 : good ? Math.max(climb.best, was.lowest) : climb.best, topped: good && was.lowest >= climb.target ? (climb.topped ?? 0) + 1 : 0 }
-      // What he showed here. The number done twice running with nothing called Hard is a rep more in hand each time, two at most.
-      if (good) climb.showed = { reps: was.lowest, reserve: (was.effort === 'easy' ? 4 : TARGET_RIR) + Math.min(2, Math.max(0, climb.topped! - 1)) }
+      // What he showed here. The number done again with nothing called Hard is a rep more in hand each time, four at most; "Too easy" again at it is two more than
+      // the four it said the first time ("four or more" is the least it can mean).
+      climb.easies = climb.topped && was.effort === 'easy' ? (climb.easies ?? 0) + 1 : 0
+      if (good) climb.showed = { reps: was.lowest, reserve: was.effort === 'easy' ? 4 + 2 * Math.min(4, Math.max(0, climb.easies - 1)) : TARGET_RIR + Math.min(4, Math.max(0, climb.topped! - 1)) }
     }
     const now = openAt(climb, last.kg, aim, stepFor(last.kg), fewest, named.get(last.kg))
     const upKg = Math.round((last.kg + stepAt(last.kg)) * 100) / 100, next = afterStepRow(openAt(now, upKg, aim, stepFor(upKg), fewest).opening)

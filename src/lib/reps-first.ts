@@ -47,6 +47,8 @@ export interface Climb {
   showed?: { reps: number; reserve: number }
   /** Sessions in a row at the number. */
   topped?: number
+  /** ...and called too easy each time. */
+  easies?: number
 }
 export const lowerOf = (a: [number, number], b: [number, number]): [number, number] => (b[0] < a[0] ? b : a)
 

@@ -934,6 +934,10 @@ export function getEquipmentFloorKg(entry: ExerciseEntry): number {
   return LOADING_FLOOR_KG[loadingMode(entry)]
 }
 
+/** One arm of a cable on a small muscle starts at its lightest pin where that is nearer his number: 5 kg was the lightest a pulley was ever priced at, and twice what some can raise. */
+export const lightestPinKg = (entry: ExerciseEntry): number | null =>
+  loadingMode(entry) === 'stack' && isPerSideLoad(entry) && entry.mechanics_tier === 'tier3_isolation' && entry.equipment.some(e => /cable/.test(e)) ? 2.5 : null
+
 /** The lightest weight a step DOWN may reach: the implement's floor, or, on a stack, its lightest pin (a stack starts at
  *  5 kg and is not stuck there: the set nudge already came down to 2.5). An empty bar is as light as a bar gets. */
 export function lightestStepDownKg(entry: ExerciseEntry): number {
@@ -1181,12 +1185,20 @@ function statedLimitFor(entry: ExerciseEntry, profile: UserProfile): { kg: numbe
  * weight-basis offer used when a weigh-in could only ever correct a load, not
  * inflate one.
  */
+/**
+ * A LANDMINE ROTATION IS A FAST TURN, NOT A HEAVY ONE (2 Jan 2027, the lead's CSCS decision): priced as the bar with a little on its end, and never past a third of
+ * his body weight, log or no log. It had climbed a plate a week to 65 kg, a load nobody swings quickly or safely through the back. More is turning it faster.
+ */
+const FAST_TURN_SHARE = 1 / 3
+function fastTurnCeilingKg(entry: ExerciseEntry, profile: UserProfile): number {
+  return entry.name === 'Landmine Rotation' ? Math.max(LOADING_FLOOR_KG.barbell, roundDownToPlate(Number(profile.weight_kg || ASSUMED_BODY.weightKg) * FAST_TURN_SHARE, 'barbell')) : Infinity
+}
 export function effectiveLoadingCeilingKg(
   entry: ExerciseEntry,
   category: string | null,
   profile: UserProfile,
 ): number {
-  const table = getLoadingCeilingKg(entry, category)
+  const table = Math.min(getLoadingCeilingKg(entry, category), fastTurnCeilingKg(entry, profile))
   const stated = statedCeilingKg(entry, profile)
   return stated == null ? table : Math.min(table, stated)
 }
@@ -2847,7 +2859,8 @@ function priceOnTheRack(
     // that week holds (a real drop of the estimate, a plate or more, still comes down).
     const prevPlate = options.unverifiedPreviousLoadingWeekKg != null ? roundToPlate(options.unverifiedPreviousLoadingWeekKg, mode) : null
     const arrivedDown = roundDownToPlate(estimate, mode)
-    rounded = backstopBinds ? roundDownToPlate(estimate, mode)
+    const pin = lightestPinKg(entry)
+    rounded = pin != null && estimate < (pin + LOADING_FLOOR_KG.stack) / 2 && options.unverifiedPreviousLoadingWeekKg == null ? pin : backstopBinds ? roundDownToPlate(estimate, mode)
       : rampArrived ? (prevPlate != null && arrivedDown < prevPlate && roundToPlate(estimate, mode) >= prevPlate ? prevPlate : arrivedDown)
       : roundToPlate(estimate, mode)
     // A HELD WEEK EQUALS THE WEEK BEFORE (pinHeldWeek, the lead's review of W3, item 6): a cap that still lets the weight

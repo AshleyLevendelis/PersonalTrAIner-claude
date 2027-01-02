@@ -225,9 +225,9 @@ export function calibrationAnchorsFor(
     const inOrder = [...mine].sort((x, y) => x.set_number - y.set_number), rated = inOrder.slice(0, -1), lastSet = inOrder[inOrder.length - 1]
     const nextTop = repRange(nextSlot(exIndex)?.reps ?? ex.reps)?.[1] ?? Infinity
     const ranOut = range != null && lastSet.reps_completed >= nextTop && rated.length >= 2 && rated.every(x => effortFromRpe(x.rpe) === 'easy' && x.reps_completed >= range[1]) && lastSet.rpe == null && Number(lastSet.weight_kg) === lifted && lastSet.reps_completed >= range[1]
-    // (A light weight whose next step is half as much again: only where the reps he showed, with four left, still make the bottom of next week's range there.)
+    // (A light weight whose next step is half as much again: only where the reps he showed, with the five left that Easy means here, still make the bottom of next week's range there, or two under it.)
     const start = findWeightStartKg(lifted, ex.name), asked = repRange(nextSlot(exIndex)?.reps ?? ex.reps)?.[0] ?? 0
-    const easyFloor = (allEasy || ranOut) && (!isSmallLoad(lifted, ex.name) || repsAfterStep(lifted, Math.min(...atTop), 4, start) >= asked) ? start : 0
+    const easyFloor = (allEasy || ranOut) && (!isSmallLoad(lifted, ex.name) || repsAfterStep(lifted, Math.min(...atTop), 5, start) >= asked - 2) ? start : 0
     // ALL EASY: NO SEPARATE "FULL ESTIMATE" ROUTE (17 Dec 2026 step 4, REMOVED 18 Dec 2026 on the lead's review; CSCS, the
     // lead's). Job 1 set week 2 at the testing discount taken off the PRINTED weight, outside the one-session ceiling.
     // The review held it to what he LIFTED and never past one session's move (sessionRaiseCeilingKg). Built that way and

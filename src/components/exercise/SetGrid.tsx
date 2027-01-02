@@ -316,7 +316,7 @@ export function SetGrid({
   // WHAT TOO EASY WILL DO FOR HIM ON THIS LIFT (the lead's review of batch 1, 3a): the weight rule's own answer, so the
   // line never promises a 10% search to a lifter held to one step (or reps first on a small weight).
   const easyMove = tooEasyMove(Math.max(0, ...existingLogs.map(l => Number(l.weight_kg) || 0)), exerciseName, lifterContextOf(profile) ?? {},
-    { reps: existingLogs.map(l => Number(l.reps_completed)), target: repsPromise })
+    { reps: existingLogs.map(l => Number(l.reps_completed)), target: repsPromise, low: repRange(prescribedReps)?.[0] })
   const sayEffort = (effort: LiftEffort) => {
     if (!lastWorkingLog || !profileId) return
     logSet({
