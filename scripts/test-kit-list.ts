@@ -98,6 +98,7 @@ const OWN_ITEM_STRINGS: Record<string, string[]> = {
   bands: ['resistance band'],
   pull_up_bar: ['pull-up bar'],
   weighted_bag: ['weighted backpack'],
+  suspension_straps: ['suspension straps'],
 }
 /** An exhaustive kit: exactly these strings and the body. */
 const ownAllowed = (items: string[]) => new Set(['bodyweight', ...items.flatMap(i => OWN_ITEM_STRINGS[i] ?? [])])
@@ -181,14 +182,14 @@ async function main() {
   say('\n1. The list resolves the way the plan says')
   const resolve = (tier: EquipmentAccess, statements: Statement[]) => resolveKit(tier, statements)
   const items = (r: ReturnType<typeof resolveKit>) => (r ? [...r.items].sort() : null)
-  check('the engine\'s nine are this gate\'s nine, string for string',
+  check('the engine\'s ten are this gate\'s ten, string for string',
     Object.keys(OWN_ITEM_STRINGS).every(k => JSON.stringify([...(KIT_ITEM_EQUIPMENT[k as KitItem] ?? [])].sort()) === JSON.stringify([...OWN_ITEM_STRINGS[k]].sort()))
-    && Object.keys(KIT_ITEM_EQUIPMENT).length === 9 && KIT_ITEMS.length === 9, KIT_ITEM_EQUIPMENT)
+    && Object.keys(KIT_ITEM_EQUIPMENT).length === 10 && KIT_ITEMS.length === 10, KIT_ITEM_EQUIPMENT)
   check('each choice assumes exactly the items whose every string its own set allows',
     (['home_gym', 'minimalist', 'bodyweight'] as EquipmentAccess[]).every(tier => {
       const own = new Set(KIT_ITEMS.filter(i => KIT_ITEM_EQUIPMENT[i].filter(eq => eq !== 't-bar').every(eq => isEquipmentAllowed({ equipment: [eq] } as ExerciseEntry, tier))))
       return JSON.stringify([...TIER_KIT_ITEMS[tier]].sort()) === JSON.stringify([...own].sort())
-    }) && TIER_KIT_ITEMS.full_gym.length === 9, TIER_KIT_ITEMS)
+    }) && TIER_KIT_ITEMS.full_gym.length === 10, TIER_KIT_ITEMS)
   check('no statements means no kit list at all (the tier decides)', resolve('minimalist', []) === null && resolveKit('minimalist', undefined) === null)
   check('"I don\'t own bands" on Minimalist removes bands and nothing else',
     JSON.stringify(items(resolve('minimalist', [{ mode: 'hasnt', items: ['bands'] }]))) === JSON.stringify(['dumbbells', 'kettlebell', 'pull_up_bar', 'weighted_bag']))
@@ -277,7 +278,7 @@ async function main() {
   check('the ticks show the choice\'s assumption with nothing said, and the list once something is',
     JSON.stringify(kitItemsFor(samProfile())) === JSON.stringify(['dumbbells', 'kettlebell', 'bands', 'pull_up_bar', 'weighted_bag'])
     && JSON.stringify(kitItemsFor(withKit(samProfile(), [{ mode: 'only', items: ['bench', 'dumbbells'] }]))) === JSON.stringify(['dumbbells', 'bench'])
-    && kitItemsFor(samProfile({ equipment_access: 'full_gym' })).length === 9)
+    && kitItemsFor(samProfile({ equipment_access: 'full_gym' })).length === 10)
   check('a changed tick-list is one has and one hasn\'t, never an only; nothing changed is nothing',
     JSON.stringify(statementsForTicks(['dumbbells', 'bands'], ['dumbbells', 'bench'])) === JSON.stringify([{ mode: 'has', items: ['bench'] }, { mode: 'hasnt', items: ['bands'] }])
     && statementsForTicks(['dumbbells'], ['dumbbells']).length === 0

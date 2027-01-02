@@ -6644,6 +6644,8 @@ const MOVEMENT_FAMILIES: Record<string, string> = {
   'Deadlifts': 'deadlift',
   'Trap Bar Deadlift': 'deadlift',
   'Sumo Deadlift': 'deadlift',
+  'Dumbbell Deadlift': 'deadlift',
+  'Band-Assisted Pull-Up': 'pull_up',
   'Box Jumps': 'jump',
   'Broad Jumps': 'jump',
   'Push-Ups': 'push_up',

@@ -55,7 +55,7 @@ const DELIBERATE_SPLITS: Record<string, { why: string; families: Record<string, 
   bench_press: {
     why: 'A push-up is not a bench press (bodyweight, closed chain). And since 9 Oct 2026 a neutral-grip dumbbell press is not a flat barbell or floor press: different implement, grip, bar path and loaded range — a coach programmes a barbell/floor press and a dumbbell press in one session routinely. Decided as a CSCS coach; it is what gives a shoulder-flagged chest day a second press.',
     families: {
-      bench_press: ['Barbell Bench Press', 'Smith Machine Bench Press', 'Dumbbell Bench Press', 'Barbell Floor Press', 'Dumbbell Floor Press', 'Incline Dumbbell Press', 'Incline Machine Press', 'Incline Push-Ups', 'Deficit Push-Ups', 'Archer Push-Ups', 'Chest Press Machine', 'Knee Push-Ups', 'Wall Push-Ups', 'Wall Push-Ups (Fists)', 'Incline Push-Ups (Fists)', 'Push-Ups (Fists)', 'Wide Push-Ups', 'Single-Arm Dumbbell Bench Press', 'Incline Barbell Bench Press', 'Close-Grip Bench Press', 'Dumbbell Squeeze Press', 'Close-Grip Push-Ups', 'Decline Push-Ups'],
+      bench_press: ['Barbell Bench Press', 'Smith Machine Bench Press', 'Dumbbell Bench Press', 'Barbell Floor Press', 'Dumbbell Floor Press', 'Incline Dumbbell Press', 'Incline Machine Press', 'Incline Push-Ups', 'Deficit Push-Ups', 'Archer Push-Ups', 'Chest Press Machine', 'Knee Push-Ups', 'Wall Push-Ups', 'Wall Push-Ups (Fists)', 'Incline Push-Ups (Fists)', 'Push-Ups (Fists)', 'Wide Push-Ups', 'Single-Arm Dumbbell Bench Press', 'Incline Barbell Bench Press', 'Close-Grip Bench Press', 'Dumbbell Squeeze Press', 'Close-Grip Push-Ups', 'Decline Push-Ups', 'Kettlebell Floor Press', 'Suspension Chest Press'],
       neutral_grip_press: ['Neutral-Grip Dumbbell Press'],
       push_up: ['Push-Ups'],
     },
@@ -65,7 +65,7 @@ const DELIBERATE_SPLITS: Record<string, { why: string; families: Record<string, 
     families: {
       tricep_pushdown: ['Tricep Pushdowns', 'Rope Tricep Pushdown', 'Straight-Bar Tricep Pushdown', 'Band Tricep Pushdown'],
       tricep_kickback: ['Band Tricep Kickback', 'Dumbbell Tricep Kickback'],
-      tricep_extension: ['Lying Dumbbell Tricep Extension', 'Overhead Tricep Extension', 'Skull Crushers', 'Machine Tricep Extension'],
+      tricep_extension: ['Lying Dumbbell Tricep Extension', 'Overhead Tricep Extension', 'Skull Crushers', 'Machine Tricep Extension', 'Suspension Triceps Extension'],
       // A dip on a chair is a dip (26 Nov 2026): it sat in the extension family, so a day could hold Tricep Dips AND
       // Chair Dips. It shares the dips' family now and is listed with them below.
       dip: ['Chair Dips'],
@@ -74,14 +74,14 @@ const DELIBERATE_SPLITS: Record<string, { why: string; families: Record<string, 
   row: {
     why: 'Close-Grip Lat Pulldown is filed with rows and is a pulldown: it shares the Lat Pulldown\'s family so the two cannot share a day.',
     families: {
-      row: ['Chest-Supported Row', 'Neutral-Grip Seated Cable Row', 'Barbell Rows', 'Seated Cable Row', 'Dumbbell Rows', 'Bent-Over Dumbbell Row', 'T-Bar Rows', 'Landmine Row', 'Inverted Row', 'Towel Row', 'Backpack Row', 'Table Row', 'Seated Machine Row', 'T-Bar Row Machine', 'Single-Arm Cable Row', 'Iso-Lateral High Row', 'Renegade Row', 'Smith Machine Bent-Over Row', 'Single-Arm Kettlebell Row'],
+      row: ['Chest-Supported Row', 'Neutral-Grip Seated Cable Row', 'Barbell Rows', 'Seated Cable Row', 'Dumbbell Rows', 'Bent-Over Dumbbell Row', 'T-Bar Rows', 'Landmine Row', 'Inverted Row', 'Towel Row', 'Backpack Row', 'Table Row', 'Seated Machine Row', 'T-Bar Row Machine', 'Single-Arm Cable Row', 'Iso-Lateral High Row', 'Renegade Row', 'Smith Machine Bent-Over Row', 'Single-Arm Kettlebell Row', 'Chair-Supported Row', 'Band Row', 'Suspension Row', 'Suspension Single-Arm Row'],
       pulldown: ['Close-Grip Lat Pulldown'],
     },
   },
   vertical_pull: {
     why: 'A pull-up and its assisted form are one movement; the two wide pulldowns are one movement; the rest of the group are different pulls.',
     families: {
-      pull_up: ['Pull-Ups', 'Pull-Ups (Assisted)'],
+      pull_up: ['Pull-Ups', 'Pull-Ups (Assisted)', 'Band-Assisted Pull-Up'],
       pulldown: ['Lat Pulldown', 'Iso-Lateral Pulldown'],
       vertical_pull: ['Single-Arm Lat Pulldown', 'Kneeling Band Lat Pulldown', 'Chin-Ups', 'Band Lat Pulldown', 'Pull-Up Negatives'],
     },
@@ -89,9 +89,9 @@ const DELIBERATE_SPLITS: Record<string, { why: string; families: Record<string, 
   hip_hinge: {
     why: 'A deadlift from the floor is its own family (two bars, one lift); the heavy swing shares a family with the warm-up swing so they cannot share a session.',
     families: {
-      deadlift: ['Deadlifts', 'Trap Bar Deadlift', 'Sumo Deadlift'],
+      deadlift: ['Deadlifts', 'Trap Bar Deadlift', 'Sumo Deadlift', 'Dumbbell Deadlift'],
       kettlebell_swing: ['Kettlebell Swing (Heavy)'],
-      hip_hinge: ['Romanian Deadlifts', 'Cable Pull-Through', 'Good Mornings', 'Back Extension Machine', 'Reverse Hyper Machine', 'Glute Bridge', 'Single-Leg RDL (Bodyweight)', 'Bodyweight Good Morning', 'Bodyweight Hip Hinge to Wall', 'Single-Leg Dumbbell RDL', 'Suitcase Deadlift', 'Smith Machine Romanian Deadlift', 'Kettlebell Deadlift'],
+      hip_hinge: ['Romanian Deadlifts', 'Cable Pull-Through', 'Good Mornings', 'Back Extension Machine', 'Reverse Hyper Machine', 'Glute Bridge', 'Single-Leg RDL (Bodyweight)', 'Bodyweight Good Morning', 'Bodyweight Hip Hinge to Wall', 'Single-Leg Dumbbell RDL', 'Suitcase Deadlift', 'Smith Machine Romanian Deadlift', 'Kettlebell Deadlift', 'Dumbbell B-Stance Romanian Deadlift', 'Kettlebell Romanian Deadlift', 'Band Romanian Deadlift', 'Band Pull-Through'],
     },
   },
   calf: {

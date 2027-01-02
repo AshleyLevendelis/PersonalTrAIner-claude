@@ -654,3 +654,29 @@ The lead's spec is one page of rules a coach wrote six plans by. Following it le
 **An exercise he adds** to a sheet plan is priced off the sheet, and at the plan's own weight where the week already holds it at those reps.
 
 **Not done, and why.** Loads that read the same in weeks 3, 7 and 11 are still about a third of big lifts, because the made-up lifters gain 0.3 to 1.2% a week and a dumbbell step is 12 to 17%: their reps climb. Taking the step at ten reps instead brought it from 36% to 33% and put half as many cards again over 10% too heavy, so it was not kept. A sore joint still opens light, which is the safety price.
+
+## (v) More to choose from at home and for a sore joint (2 Jan 2027; CSCS, docs/plans/exercises-850.md, batch 1)
+
+59 exercises the old generator never sees. The sheets name one only where it is the better choice for that person; nobody in a gym with nothing sore has a different lift. The rest are found by search, added, swapped in and logged.
+
+**Dumbbells and a bench with no bar are the home kit.** The engine's word for that kit is its dumbbell one, so a bench owner was pressed off the floor and rowed bent over. The home lists are used as soon as a bench is ticked.
+
+| Slot | What is new | For whom |
+|---|---|---|
+| QUAD-2 | `Heels-Elevated Goblet Squat` first at home | the week's second squat was the first one again |
+| THRUST | `Dumbbell Glute Bridge` before the bridges | dumbbells and no bench: a weight, where there was none |
+| HINGE | `Dumbbell B-Stance Romanian Deadlift` (a second hinge where the one-leg one is out), `Kettlebell Romanian Deadlift`, `Band Romanian Deadlift` | light dumbbells and a sore ankle; one kettlebell; bands only |
+| SINGLE-LEG | `Goblet Reverse Lunge`, `Goblet Split Squat` before the low step | one weight |
+| ROW | `Chair-Supported Row`, then `Band Row`, before a table or a towel | a beginner or a sore back with no bench; bands and a sore shoulder |
+| V-PULL | `Band-Assisted Pull-Up` | a bar and a band, past a beginner, and strong enough (about nine tenths of body weight pulled once, by the engine's estimate) |
+| H-PRESS, V-PRESS | `Kettlebell Floor Press` for a sore shoulder with no dumbbells; `Single-Arm Kettlebell Press` | one kettlebell |
+| BICEPS | `Kettlebell Curl`; `Towel Curl Hold` last of all (never with a health tick: a hard hold) | one kettlebell; nothing |
+| TRICEPS | `Dumbbell Tricep Kickback` last of all | dumbbells and a sore shoulder, where the place was left out |
+| ROTATION, LAT-ISO, GLUTE-ISO | `Band Woodchop`, `Band Straight-Arm Pulldown`, `Band Pull-Through`, `Frog Pump` | bands, or nothing |
+| TRUNK | `Marching Glute Bridge` for a sore back; `Bicycle Crunch` with no kit; `Suspension Knee Tuck`, `Suspension Kneeling Rollout` with straps | a third choice where there were two |
+| CURL | `Single-Leg Hamstring Bridge`, `Long-Lever Hamstring Bridge` | after the sliding curl |
+| REAR DELT | `Suspension Face Pull`, `Suspension Y Raise` | straps and no dumbbells |
+
+**Suspension straps are a tick of their own** (no equipment choice at home assumes them) and have their own ladders, a step a block, made harder by where the feet stand: `Suspension Row` then `Suspension Single-Arm Row`; `Suspension Chest Press`; `Suspension Assisted Squat`, `Suspension Assisted Reverse Lunge`, `Suspension Assisted Single-Leg Squat`, `Suspension Split Squat`; `Suspension Hamstring Curl`; `Suspension Triceps Extension`; and `Suspension Biceps Curl`. Only where nothing with a weight does the job.
+
+**Warm-up drills for a sore joint** come from the catalogue's own marks, and there are more of them: two for the neck, which had none, two for the ankle, and small ones for the shoulder, hip and knee.

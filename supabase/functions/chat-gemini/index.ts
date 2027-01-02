@@ -1227,7 +1227,7 @@ const toolDeclarations = [
   {
     name: "propose_kit_change",
     description:
-      "PROPOSES remembering, FOR GOOD, what kit the user OWNS — their own kit list, the ticks under Equipment on their Profile. This does NOT apply anything: the app works out what it changes on their plan, shows a card, and the user taps Confirm. Use it whenever they say something lasting about their own kit: \"I don't own bands\" (mode hasnt, items [bands]); \"I've got a bench too\" (mode has, items [bench]); \"all I have is dumbbells and a flat bench\" / \"I've got dumbbells and a bench, that's it\" (mode only, items [dumbbells, bench]) — only when they give the list as their WHOLE kit. Name ONLY the items they named, from the nine below; never add one they did not say (\"dumbbells at home\" is not kettlebells and bands too). Use it instead of record_fact for kit, and instead of propose_equipment_adaptation, which is for a trip or a week somewhere else and reverts on its own. Never ban exercises one by one to get rid of a piece of kit: this removes every exercise that needs it.",
+      "PROPOSES remembering, FOR GOOD, what kit the user OWNS — their own kit list, the ticks under Equipment on their Profile. This does NOT apply anything: the app works out what it changes on their plan, shows a card, and the user taps Confirm. Use it whenever they say something lasting about their own kit: \"I don't own bands\" (mode hasnt, items [bands]); \"I've got a bench too\" (mode has, items [bench]); \"all I have is dumbbells and a flat bench\" / \"I've got dumbbells and a bench, that's it\" (mode only, items [dumbbells, bench]) — only when they give the list as their WHOLE kit. Name ONLY the items they named, from the ten below; never add one they did not say (\"dumbbells at home\" is not kettlebells and bands too). Use it instead of record_fact for kit, and instead of propose_equipment_adaptation, which is for a trip or a week somewhere else and reverts on its own. Never ban exercises one by one to get rid of a piece of kit: this removes every exercise that needs it.",
     parameters: {
       type: "object",
       properties: {
@@ -1240,9 +1240,9 @@ const toolDeclarations = [
           type: "array",
           items: {
             type: "string",
-            enum: ["dumbbells", "bench", "incline_bench", "barbell", "squat_rack", "kettlebell", "bands", "pull_up_bar", "weighted_bag"],
+            enum: ["dumbbells", "bench", "incline_bench", "barbell", "squat_rack", "kettlebell", "bands", "pull_up_bar", "weighted_bag", "suspension_straps"],
           },
-          description: "The kit they named, from these nine only. bench = a flat bench; incline_bench = an adjustable or incline bench; barbell = a barbell and plates (and an EZ or trap bar); weighted_bag = a backpack or sandbag they load.",
+          description: "The kit they named, from these ten only. bench = a flat bench; incline_bench = an adjustable or incline bench; barbell = a barbell and plates (and an EZ or trap bar); weighted_bag = a backpack or sandbag they load; suspension_straps = a strap trainer or gym rings.",
         },
         origin_verbatim_quote: {
           type: "string",

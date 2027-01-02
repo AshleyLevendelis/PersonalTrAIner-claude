@@ -834,6 +834,7 @@
     "verify:profile-sheet-top": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/profile-sheet-top.mjs",
     "verify:chat-send-scroll": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-send-scroll.mjs",
     "test:exercise-library": "PLAN_SOURCE=scored tsx scripts/test-exercise-library.ts",
+    "test:exercises-home": "tsx scripts/test-exercises-home.ts",
     "test:exercise-library-batch3": "PLAN_SOURCE=scored tsx scripts/test-exercise-library-batch3.ts",
     "test:program-calendar": "tsx scripts/test-program-calendar.ts",
     "verify:program-calendar": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/program-calendar.mjs",

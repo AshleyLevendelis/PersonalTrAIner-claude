@@ -70,7 +70,7 @@ console.log('\n[4] An indicated movement is never excluded even though it loads 
   const indicated = EXERCISE_DATABASE.filter(e => isIndicatedFor(e, shoulder))
   check('at least one indicated movement exists for shoulders', indicated.length > 0, indicated.length)
   check('none of them are excluded', indicated.every(e => !isContraindicatedFor(e, shoulder)))
-  const pool = getConstrainedPool({ ...profile, injuries: ['shoulders'] }, [])
+  const pool = getConstrainedPool({ ...profile, injuries: ['shoulders'] }, [], { sheet: true, skipStyle: true })
   const inPool = indicated.filter(e => pool.some(p => p.name === e.name)).length
   check(`all ${indicated.length} reach the constrained pool`, inPool === indicated.length, { inPool })
 }
@@ -84,7 +84,9 @@ console.log('\n[5] Injuries not yet reviewed are untouched (neck — the rest re
     const j = getFlaggedJoints([inj])
     const viaNew = EXERCISE_DATABASE.filter(e => isContraindicatedFor(e, j)).length
     const viaOld = EXERCISE_DATABASE.filter(e => e.loads_joints.some(x => j.has(x))).length
-    check(`${inj}: exclusion count unchanged (${viaNew})`, viaNew === viaOld, { viaNew, viaOld })
+    // (2 Jan 2027: the neck's two first drills, Chin Tuck and Seated Shoulder Blade Squeeze, load it and are not kept from it.)
+    const drills = EXERCISE_DATABASE.filter(e => isIndicatedFor(e, j)).map(e => e.name).sort()
+    check(`${inj}: exclusions are the old ones less its own two drills (${viaNew})`, viaNew === viaOld - 2 && drills.join() === 'Chin Tuck,Seated Shoulder Blade Squeeze', { viaNew, viaOld, drills })
   }
 }
 
@@ -120,7 +122,7 @@ console.log('\n[5b] The lower back was reviewed: the two paths diverge by exactl
   const j = getFlaggedJoints(['lower_back'])
   const viaNew = EXERCISE_DATABASE.filter(e => isContraindicatedFor(e, j))
   const viaOld = EXERCISE_DATABASE.filter(e => e.loads_joints.some(x => j.has(x)))
-  const REHAB = ['Dead Bug', 'Side Plank', 'Bird Dog']
+  const REHAB = ['Dead Bug', 'Side Plank', 'Bird Dog', 'Marching Glute Bridge']
   // 3 Nov 2026: 17 -> 18, the dumbbell pack's Bent-Over Dumbbell Row, mirroring Barbell Rows' lower_back_axial;
   // 18 -> 19 the same day, the machine pack's Cable Crunch (loaded spinal flexion, as Rotary Torso Machine).
   // 19 -> 24 the same day, the exercise library's batch 1: Sumo Deadlift, Push Press, Barbell Reverse Lunge, Landmine
@@ -133,7 +135,8 @@ console.log('\n[5b] The lower back was reviewed: the two paths diverge by exactl
   // shoulder-loaded calf raises gained the axial tag (test:bad-back). Moved on purpose, so the number is the new one.
   // 39 -> 40 on 22 Nov 2026 (his "yes fix it"): Medicine Ball Slams, fast loaded spinal flexion (test:bad-back §4).
   // 40 -> 48 on 28 Dec 2026 (the paired mark, the lead's rule): the eight jumping and landing moves (exercise-db.ts contraindicatedJoints).
-  check(`what a bad back excludes did NOT move (${viaNew.length})`, viaNew.length === 48, { viaNew: viaNew.length })
+  // (Of the catalogue the old generator reads; the sheet's own rows are held by test:exercises-home.)
+  check(`what a bad back excludes did NOT move (${viaNew.filter(e => !e.sheet_only).length})`, viaNew.filter(e => !e.sheet_only).length === 48, { viaNew: viaNew.length })
   check('...and none of the rehab movements is among the exclusions',
     REHAB.every(n => !viaNew.some(e => e.name === n)),
     viaNew.filter(e => REHAB.includes(e.name)).map(e => e.name).join(', '))
@@ -157,7 +160,7 @@ console.log('\n[5c] Hip and lower-back rehab reaches the trainee it was written 
     // The shoulder lesson, restated per joint: an injury must never remove
     // its own rehab.
     check(`${inj}: every one reaches the constrained pool`,
-      indicated.every(e => getConstrainedPool({ ...profile, injuries: [inj] }, [])
+      indicated.every(e => getConstrainedPool({ ...profile, injuries: [inj] }, [], { sheet: true, skipStyle: true })
         .some(p => p.name === e.name)), joint)
   }
 }
@@ -229,14 +232,14 @@ console.log('\n[9] An indicated knee movement is never excluded even though it l
   const indicated = EXERCISE_DATABASE.filter(e => isIndicatedFor(e, knee))
   check('at least one indicated movement exists for knees', indicated.length > 0, indicated.length)
   check('none of them are excluded', indicated.every(e => !isContraindicatedFor(e, knee)))
-  const pool = getConstrainedPool({ ...profile, injuries: ['knees'] }, [])
+  const pool = getConstrainedPool({ ...profile, injuries: ['knees'] }, [], { sheet: true, skipStyle: true })
   const inPool = indicated.filter(e => pool.some(p => p.name === e.name)).length
   check(`all ${indicated.length} reach the constrained pool`, inPool === indicated.length, { inPool })
 }
 
 console.log('\n[10] A knee injury still leaves real direct leg work available')
 {
-  const pool = getConstrainedPool({ ...profile, injuries: ['knees'] }, [])
+  const pool = getConstrainedPool({ ...profile, injuries: ['knees'] }, [], { sheet: true, skipStyle: true })
   const byPattern = (p: string) => pool.filter(e => e.movement_pattern === p).length
   // The content gap this review closed: a knee injury correctly excluded
   // every knee_dominant/single_leg/isolation_quad/isolation_hamstring

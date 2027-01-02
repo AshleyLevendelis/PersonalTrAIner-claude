@@ -202,11 +202,11 @@ export const SHEET_ROWS: CatalogueRow[] = [
     loads_joints: ['hip'], style_tags: PREP, substitution_group: 'hip_thrust', avg_duration_seconds: 26,
   },
   {
-    name: 'Superman', movement_pattern: 'hip_hinge', mechanics_tier: 'tier3_isolation', angle_vector: 'horizontal',
+    name: 'Superman', movement_pattern: 'core', mechanics_tier: 'tier3_isolation', angle_vector: 'horizontal',
     primary_muscles: ['erectors', 'glutes'], secondary_muscles: ['rear deltoid'], equipment: BODY,
     form_cues: ['Face down, arms reaching ahead', 'Lift chest and legs a few centimetres', 'Look at the floor, neck long', 'Lower slowly'],
     coach_note_swap: 'Simple lower-back endurance on the floor, for a back that is well.',
-    loads_joints: ['lower_back_axial', 'neck', 'shoulder'], style_tags: PREP, substitution_group: 'hip_hinge', avg_duration_seconds: 28,
+    loads_joints: ['lower_back_axial', 'neck', 'shoulder'], style_tags: PREP, substitution_group: 'core_dynamic', avg_duration_seconds: 28,
   },
   {
     name: 'Step-Out Jacks', movement_pattern: 'cardio', mechanics_tier: 'cardio', prescription_type: 'intervals', angle_vector: 'none',

@@ -147,7 +147,8 @@ function poolOf(profile: UserProfile, block: number, bans: string[], late: boole
   // pool drops it beside any other press, and a 47 kg novice was sent to the full one.)
   const raised = allowed.some(x => x.name === 'Pike Push-Ups') && !allowed.some(x => x.name === RAISED_PIKE) && !bans.includes(RAISED_PIKE) ? [getExerciseEntry(RAISED_PIKE)!] : []
   return new Map([...allowed, ...raised, ...machines.filter(e => e.name !== BARBELL_HINGE || allowed.some(x => x.name === e.parent || x.name === 'Romanian Deadlifts'))]
-    .filter(e => !(guess && unsaid(e)) && !(isPregnant(profile) && onTheLap.has(e.name)) && canDo(profile, e.name) && !barIsAllOfIt(e, profile)
+    // (One bell pressed off the floor is for a sore shoulder with no dumbbells: a pair does the same job with more to choose from.)
+    .filter(e => !(e.name === 'Kettlebell Floor Press' && allowed.some(x => x.name === 'Dumbbell Floor Press')) && !(guess && unsaid(e)) && !(isPregnant(profile) && onTheLap.has(e.name)) && canDo(profile, e.name) && !barIsAllOfIt(e, profile)
       // (A sore back braces: no loaded twist, hanging leg raise or ab wheel, unless his own sets stand behind it.)
       && !(soreBackTrunkOut(e, flagged) && !provenMovesOf(profile).includes(e.name))
       && !(EASIER_PUSH_UPS.has(e.name) && allowed.some(x => x.name === 'Push-Ups') && SLOTS['H-PRESS'].from![knownLevelOf(profile) ?? 'beginner'][profile.gender === 'female' ? 1 : 0] >= 3 && (profile.age ?? 0) < 50)).map(e => [e.name, e]))
@@ -198,12 +199,15 @@ const canLoad = (w: Who, slot: SlotId) => everyName(w, slot).some(n => loadable(
 const canLead = (w: Who, slot: SlotId) => orderedNames(w, slot, { slot, tier: 1 }, false).some(n => w.pool.has(n) && loadable(n) && n !== 'Dumbbell Pullover')
   || (slot === 'SINGLE-LEG' && w.pool.has('Low Box Step-Up'))
 
+/** The ladder that goes with a small piece of kit they have (Slot.ladderWith). */
+const kitLadder = (w: Who, slot: SlotId) => SLOTS[slot].ladderWith?.find(l => l.steps.some(x => { const n = x.split(': ')[0]; return w.pool.has(n) && getExerciseEntry(n)!.equipment.includes(l.kit) }))
+
 /**
  * WHERE THIS PERSON STANDS ON A SLOT'S LADDER IN THIS BLOCK: one step harder than the last, from the step their level begins on. One lower from 50, and a
  * step every second block for a learner from 60. While pregnant nobody moves up. `past`: blocks spent at the top of it, where the reps climb instead.
  */
 function rungOf(w: Who, slot: SlotId): { name: string; cue?: string; past: number } | null {
-  const s = SLOTS[slot], kit = s.ladderWith?.find(l => l.steps.some(x => { const n = x.split(': ')[0]; return w.pool.has(n) && getExerciseEntry(n)!.equipment.includes(l.kit) }))
+  const s = SLOTS[slot], kit = kitLadder(w, slot)
   const ladder = kit?.steps ?? s.ladder, start = kit?.from ?? s.from
   if (!ladder || !start) return null
   const rungs = ladder.map((x, i) => { const [name, cue] = x.split(': '); return { name, cue, i } }).filter(x => w.pool.has(x.name))
@@ -259,7 +263,7 @@ function pick(w: Who, week: Week, day: Set<string>, date: string, slot: SlotId, 
   const ordered = orderedNames(w, slot, place, paired)
   const lists = [ordered, SLOTS[slot].orElse ?? []]
   // NOTHING WITH A WEIGHT FOR IT: the ladder, whatever the kit. The same move on two days of a week is practice, and the next block's is harder.
-  const rung = place.slot === slot && place.start && w.pool.has(place.start) && free(place.start) ? null : rungOf(w, slot)
+  const rung = place.slot === slot && place.start && w.pool.has(place.start) && free(place.start) && !kitLadder(w, slot) ? null : rungOf(w, slot)
   if (rung && free(rung.name) && !canLoad(w, slot)) return { name: rung.name }
   const mostly = SLOTS[slot].trains.whole !== 'trunk' && slot !== 'V-PULL' && !(w.steady && slot === 'SINGLE-LEG')
   // (A weight before none, over both lists, even the same lift twice in a week: a second pair of names is no reason to train a lift with nothing.)
@@ -280,7 +284,7 @@ function pick(w: Who, week: Week, day: Set<string>, date: string, slot: SlotId, 
     if (place.tier > 1 && i === 0 && !w.learner && !place.same) {
       // A BIGGER LIFT STAYS FOR THE PLAN, as the main lifts do: a press or a row nobody repeats for three blocks cannot be seen to get stronger, and the last block is where it should. So do
       // the small ones, but for one a day at a new block (keptName, below). A learner keeps them all: practice is the point. (What is done with nothing in the hands has its ladder, and turns here.)
-      const k = w.steady && slot === 'SINGLE-LEG' && unloaded(can[0]) ? Math.min(1, w.block - 1) : place.tier === 2 || w.pregnant ? 0 : w.level === 'novice' ? (w.block - 1) >> 1 : w.block - 1
+      const k = w.steady && slot === 'SINGLE-LEG' && unloaded(can[0]) && !loadable(can[0]) ? Math.min(1, w.block - 1) : place.tier === 2 || w.pregnant ? 0 : w.level === 'novice' ? (w.block - 1) >> 1 : w.block - 1
       const same = mostly || slot === 'SINGLE-LEG' ? can : can.filter(n => loadable(n) === loadable(can[0])), turn = (k + (SLOTS[slot].equals && w.kit === 'gym' && !place.start ? w.own : 0)) % same.length
       can = [...same.slice(turn), ...same.slice(0, turn), ...can.filter(n => !same.includes(n))]
     }
@@ -383,7 +387,7 @@ function repsOf(w: Who, row: { slot: SlotId; name: string }, tier: 1 | 2 | 3): s
   if (entry && (!carriesExternalLoad(entry) || isBand(entry)) && !BODY_MOVES[row.name]) {
     const x = UNLOADED_REPS, upper = SLOTS[row.slot].trains.whole, rung = canLoad(w, row.slot) ? null : rungOf(w, row.slot)
     // (Off a ladder the reps climb a block and start again where the move gets harder; a band gets stronger every block.)
-    const up = (rung?.name === row.name ? rung.past : isBand(entry) || w.pregnant ? 0 : HARDER[row.name] ? (w.block - 1) % 2 : w.block - 1) * x.past
+    const up = (isBand(entry) ? 0 : rung?.name === row.name ? rung.past : w.pregnant ? 0 : HARDER[row.name] ? (w.block - 1) % 2 : w.block - 1) * x.past
     const range = isBand(entry) ? x.band : tier === 3 ? x.small : SLOTS[row.slot].legs ? (EACH_SIDE.has(row.name) ? x.oneLeg : x.legs) : w.learner ? x.oneLeg : upper === 'front delts' ? x.overhead : upper === 'chest' ? x.press : x.row
     const [lo, hi] = range.split('-').map(n => Math.min(up > x.past ? 20 : x.most, Number(n) + up))
     return `${Math.max(Math.min(lo, hi - 2), floor)}-${Math.max(hi, floor + 2)}`
@@ -423,7 +427,7 @@ function restOf(w: Who, row: { slot: SlotId; name: string }, tier: 1 | 2 | 3, ha
   if (row.slot === 'CARRY') return REST.carry
   if (row.slot === 'POWER' || row.slot === 'JUMP' || row.slot === 'ROTATION') return REST.power
   const e = getExerciseEntry(row.name)
-  if (e && (!carriesExternalLoad(e) || isBand(e)) && !BODY_MOVES[row.name] && !TIMED(e)) return tier === 3 ? REST.delts : SLOTS[row.slot].legs && !isBand(e) ? REST.unloadedLegs : REST.unloaded
+  if (e && (!carriesExternalLoad(e) || isBand(e)) && !BODY_MOVES[row.name] && !TIMED(e)) return tier === 3 ? REST.delts : SLOTS[row.slot].legs ? REST.unloadedLegs : REST.unloaded
   const t = w.learner ? (min < 30 || (w.level === 'beginner' && min < 45) ? REST.learnerShort : REST.learner) : min < 30 ? REST.quick : min < 45 ? REST.short : min < 60 ? REST.standard : REST.long
   if (e && TIMED(e) && tier < 3) return REST.unloadedLegs
   const mode = ((e = getExerciseEntry(row.name)) => e && isExternallyLoaded(e) ? loadingMode(e) : null)()

@@ -81,7 +81,7 @@ export function isOlderBeginner(profile: Pick<UserProfile, 'age' | 'training_exp
  * machine: spinal rotation against a load, seated and pinned, the combination a coach builds up to last; a standing
  * dumbbell woodchop or a dead bug trains the same trunk by turning through the hips or resisting the turn.
  */
-const OLDER_BEGINNER_TECHNIQUE = /single-leg[^,]*\b(rdl|romanian)|reverse hyper|russian twist|bent-over dumbbell row|hollow body|single-arm dumbbell bench|half-kneeling single-arm|single-arm kettlebell press|rotary torso/i
+const OLDER_BEGINNER_TECHNIQUE = /single-leg[^,]*\b(rdl|romanian)|b-stance|kettlebell floor press|reverse hyper|russian twist|bent-over dumbbell row|hollow body|single-arm dumbbell bench|half-kneeling single-arm|single-arm kettlebell press|rotary torso/i
 
 /** Kit you hang from or support your whole body on. */
 const HANGING_KIT = new Set(['pull-up bar', 'assisted pull-up machine', 'dip bars'])

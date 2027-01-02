@@ -77,12 +77,15 @@ const proven = (p: Prof, name: string) => provenMovesOf(p).includes(name)
 /** Harder than a floor push-up, or most of the body on the arms: never in these plans by the plan's own choice. */
 const HARD_PRESS = new Set(['Pike Push-Ups', 'Decline Push-Ups', 'Deficit Push-Ups', 'Archer Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups'])
 /** One foot, or a lunge: after a block of two-footed and supported work. */
-const LUNGE = new Set(['Reverse Lunge (Bodyweight)', 'Lateral Lunge (Bodyweight)', 'Dumbbell Reverse Lunge', 'Dumbbell Lateral Lunge', 'Barbell Reverse Lunge', 'Walking Lunges'])
-const ONE_LEG = new Set(['Single-Leg RDL (Bodyweight)', 'Single-Leg Dumbbell RDL', 'Step-Down (Eccentric)', 'Bulgarian Split Squats', 'Single-Leg Glute Bridge', 'Cossack Squat (Bodyweight)', 'Single-Leg Sliding Leg Curl', 'Sissy Squat', 'Reverse Nordic Curl'])
+const LUNGE = new Set(['Reverse Lunge (Bodyweight)', 'Lateral Lunge (Bodyweight)', 'Dumbbell Reverse Lunge', 'Dumbbell Lateral Lunge', 'Barbell Reverse Lunge', 'Walking Lunges',
+  'Goblet Reverse Lunge', 'Goblet Split Squat', 'Front-Foot-Elevated Split Squat', 'Split Squat Hold', 'Suspension Assisted Reverse Lunge', 'Suspension Assisted Lateral Lunge'])
+const ONE_LEG = new Set(['Single-Leg RDL (Bodyweight)', 'Single-Leg Dumbbell RDL', 'Step-Down (Eccentric)', 'Bulgarian Split Squats', 'Single-Leg Glute Bridge', 'Cossack Squat (Bodyweight)', 'Single-Leg Sliding Leg Curl', 'Sissy Squat', 'Reverse Nordic Curl',
+  'Dumbbell B-Stance Romanian Deadlift', 'Single-Leg Hamstring Bridge', 'Suspension Assisted Single-Leg Squat', 'Suspension Split Squat'])
 /** Hanging, hauling or holding the whole body: not for a 'supported' starter. */
-const WHOLE_BODY = new Set(['Pull-Ups', 'Chin-Ups', 'Pull-Up Negatives', 'Inverted Row', 'Table Row', 'Chair Dips', 'Tricep Dips', 'Chest Dips', 'Scapular Push-Ups', 'Plank Shoulder Taps', 'Hollow Body Hold', 'Copenhagen Plank', 'Bear Crawl', 'Mountain Climbers', 'Renegade Row'])
+const WHOLE_BODY = new Set(['Pull-Ups', 'Chin-Ups', 'Pull-Up Negatives', 'Inverted Row', 'Table Row', 'Chair Dips', 'Tricep Dips', 'Chest Dips', 'Scapular Push-Ups', 'Plank Shoulder Taps', 'Hollow Body Hold', 'Copenhagen Plank', 'Bear Crawl', 'Mountain Climbers', 'Renegade Row',
+  'Band-Assisted Pull-Up', 'Suspension Single-Arm Row', 'Suspension Chest Press', 'Suspension Triceps Extension', 'Suspension Kneeling Rollout', 'Suspension Knee Tuck'])
 /** A pull-up is the whole body on the arms: a machine or a row first, for a beginner and a heavy novice. */
-const PULL_UP = new Set(['Pull-Ups', 'Chin-Ups', 'Pull-Up Negatives'])
+const PULL_UP = new Set(['Pull-Ups', 'Chin-Ups', 'Pull-Up Negatives', 'Band-Assisted Pull-Up'])
 
 /** Every move a road may hold back for level or size, so his log can say he does it (plan-edit-context.ts readTrainingHistory). */
 export const HELD_BACK_MOVES: readonly string[] = [...new Set([...PUSH_LADDER.slice(1), 'Push-Ups (Fists)', 'Plyo Push-Ups', ...HARD_PRESS, ...LUNGE, ...ONE_LEG, ...WHOLE_BODY, ...PULL_UP,
