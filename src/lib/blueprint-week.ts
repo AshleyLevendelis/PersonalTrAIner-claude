@@ -745,7 +745,7 @@ function sportDays(days: readonly string[], sport: ReadonlySet<number>): DayType
 }
 
 function typeOf(w: Who, day: SplitDay): DayTypeId {
-  const version = VERSION_OF_GOAL[w.goal]
+  const version = w.profile.training_style === 'functional' ? 'perform' : VERSION_OF_GOAL[w.goal]
   if (day === 'A' || day === 'A2' || day === 'B' || day === 'C') return `${day} ${w.learner ? (w.older ? 'older' : 'learner') : w.kit === 'body' ? (w.goal === 'conditioning' && w.window === '20-30' ? 'circuit' : 'body') : version}` as DayTypeId
   const perform = version === 'perform'
   const map: Record<Exclude<SplitDay, 'A' | 'A2' | 'B' | 'C'>, DayTypeId> = {
