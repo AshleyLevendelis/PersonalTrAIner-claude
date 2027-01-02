@@ -22,6 +22,14 @@ The lead's shape (CSCS), for the build:
 - Licence: playing them inside the app, offline too, is allowed (section 3). Their files AND their text or metadata as a set must not sit in
   this public repository; both go in private storage.
 
+**The goal, his words, 2 Jan 2027: "A goal for the app is to have all 850 exercises as approved exercises."** It REPLACES "the
+generator still picks only from the coach-written list" as the end state: every exercise is reviewed and approved, and a plan may
+use any of them where it suits the person. Approved means, per exercise (CSCS, the lead's): the movement and tier; injury, pregnancy
+and landing tags; the kit; the level; how it is loaded and priced (or that it carries no weight); who it is for, and which plan
+slots may use it. In batches, the gaps in the plans first (home kit, sore joints), then the rest; a batch is not approved until
+the injury, pregnancy and load checks and `test:quality` pass with it in. One that a top coach would not prescribe is brought to
+him with the reason, never approved quietly. A plan still keeps its main lifts and few changes: 850 to choose from is not 850 used.
+
 - **Coverage, matched by NAME only** (their sitemap, 850 names): 109 of our 272 exactly, about 229 (84%) with close names, 133 of the
   148 the blueprints use (90%). Each close match must be LOOKED AT before it is wired: a wrong movement is worse than none.
 - **No match, keep the YouTube button**: Deficit Push-Ups, Table Row, Single-Leg Sliding Leg Curl, Iso-Lateral Kneeling Leg Curl,
