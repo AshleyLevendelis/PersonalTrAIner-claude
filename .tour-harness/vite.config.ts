@@ -13,6 +13,8 @@ export default defineConfig({
   root: repo,
   // The app's own list of built files (vite-asset-manifest.ts), so verify:gym-offline can run the real service worker.
   plugins: [react(), tailwindcss(), assetManifest()],
+  // (PLAN_SOURCE=scored drives a screen with the old generator, as the app's own build does.)
+  define: { __PLAN_SOURCE__: JSON.stringify(process.env.PLAN_SOURCE === 'scored' ? 'scored' : 'blueprint') },
   resolve: { alias: { '@': path.resolve(repo, 'src') } },
   build: {
     outDir: path.resolve(__dirname, 'dist'),

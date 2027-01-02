@@ -153,7 +153,7 @@
     "test:a11y": "tsx scripts/test-a11y.ts",
     "test:bundle": "tsx scripts/test-bundle.ts",
     "test:ramp-arrived": "tsx scripts/test-ramp-arrived.ts",
-    "test:rest-day-in-plan": "PLAN_SOURCE=blueprint tsx scripts/test-rest-day-in-plan.ts",
+    "test:rest-day-in-plan": "tsx scripts/test-rest-day-in-plan.ts",
     "test:rest-day-card": "tsx scripts/test-rest-day-card.ts",
     "test:rebuild-offer": "tsx scripts/test-rebuild-offer.ts",
     "test:logged-reanchor": "tsx scripts/test-logged-reanchor.ts",

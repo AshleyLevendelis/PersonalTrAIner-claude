@@ -24,7 +24,7 @@ const START = '2026-09-07T08:00:00.000Z', DAY0 = '2026-09-07', NAMES = ['Monday'
 const people = JSON.parse(readFileSync('scripts/blueprint-people.json', 'utf8')) as UserProfile[]
 const who = (name: string, over: Partial<UserProfile> = {}): UserProfile => ({ ...people.find(p => p.display_name === name)!, id: `p-${name}`, ...over })
 const planFor = (p: UserProfile, source: 'old' | 'sheet', key = p.display_name ?? '?'): MesocycleWeek[] => {
-  if (source === 'sheet') process.env.PLAN_SOURCE = 'blueprint'; else delete process.env.PLAN_SOURCE
+  if (source === 'sheet') process.env.PLAN_SOURCE = 'blueprint'; else process.env.PLAN_SOURCE = 'scored'
   setRandomSource(seededRngFromKey(key))
   const weeks = generateMesocycle(p, structuredClone(generateExercisePlan(p, []).plan), [], undefined, START)
   resetRandomSource(); delete process.env.PLAN_SOURCE

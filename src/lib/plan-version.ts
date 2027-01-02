@@ -16,7 +16,6 @@ import type { MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import type { PlanEditContext } from './plan-adaptations'
 import type { PlanUpdateTrial, PlanUpdateOutcome } from './plan-update'
 import { planDayDate } from './plan-guard'
-import { BLUEPRINTS_IN_BUILD, planSource } from './plan-source'
 
 /**
  * The version of the app's programming. 2 (11 Dec 2026): fewer exercises at three sets, a warm-up sized to the session,
@@ -40,13 +39,10 @@ import { BLUEPRINTS_IN_BUILD, planSource } from './plan-source'
  * which exercises and how many sets. A plan at 8 gets 9's weights on its own first and then this offer; one at 9, the offer alone.
  * 11 (28 Dec 2026, the paired mark): a loaded compound leaves three to four reps with high blood pressure, a heart condition or
  * diabetes, a lift he gave a weight for stays inside it, and a sore back lands on nothing. An offer for now.
+ * 12 (2 Jan 2027): the session blueprints (plan-source.ts). Each session is written as a whole, the way a coach writes one, and most exercises
+ * are new; every saved plan is older and is offered it. Never a safety fix: it changes which exercises.
  */
-export const PLAN_ENGINE_VERSION = 11
-/**
- * THE VERSION A PLAN MADE NOW IS. With the session blueprints on (plan-source.ts), one past the above: every saved plan is then older, is offered
- * "Update my plan", and is made again from the sheet (or, for somebody the sheet does not write yet, by the old generator, and stamped as done).
- */
-export const engineVersionNow = (): number => PLAN_ENGINE_VERSION + (BLUEPRINTS_IN_BUILD && planSource() === 'blueprint' ? 1 : 0)
+export const PLAN_ENGINE_VERSION = 12
 
 /**
  * SAFETY FIXES (his ruling 21 Dec 2026, "Apply safety fixes silently", over offer-only and over always-apply). A version
@@ -126,7 +122,7 @@ export function stampEngineVersion(
   weeks: MesocycleWeek[],
   at: PlanAhead,
   only?: (weekNumber: number, dayName: string) => boolean,
-  version = engineVersionNow(),
+  version = PLAN_ENGINE_VERSION,
 ): MesocycleWeek[] {
   return weeks.map(w => {
     if (w.week_number < at.liveWeek) return w
@@ -150,7 +146,7 @@ const isSessionDay = (d: WorkoutDay): boolean => d.exercises.length > 0 || !!d.p
 export function planIsOlder(weeks: readonly MesocycleWeek[], at: PlanAhead, mayChange?: (weekNumber: number, dayName: string) => boolean): boolean {
   const max = planStamp(weeks)
   return weeks.some(w => w.days.some(d => isSessionDay(d) && isAhead(at, w.week_number, d.day)
-    && (!mayChange || mayChange(w.week_number, d.day)) && dayEngineVersion(d, max) < engineVersionNow()))
+    && (!mayChange || mayChange(w.week_number, d.day)) && dayEngineVersion(d, max) < PLAN_ENGINE_VERSION))
 }
 
 /**

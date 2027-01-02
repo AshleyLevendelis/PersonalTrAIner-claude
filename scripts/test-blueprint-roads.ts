@@ -57,7 +57,7 @@ const make = (id: string, p: UserProfile, source: 'scored' | 'blueprint', bans: 
   setRandomSource(seededRngFromKey(id))
   const weeks = fromSource(source, () => generateMesocycle(p, structuredClone(generateExercisePlan(p, bans).plan), bans, undefined, START))
   resetRandomSource()
-  return stampEngineVersion(weeks, { liveWeek: 1 }, undefined, source === 'scored' ? PLAN_ENGINE_VERSION : PLAN_ENGINE_VERSION + 1)
+  return stampEngineVersion(weeks, { liveWeek: 1 }, undefined, source === 'scored' ? PLAN_ENGINE_VERSION - 1 : PLAN_ENGINE_VERSION)
 })
 const sheetPlanned = (ws: MesocycleWeek[]) => ws.some(w => w.days.some(onSheet))
 const lifting = (w: MesocycleWeek) => w.days.filter(d => d.exercises.length)
@@ -174,7 +174,7 @@ async function main() {
   check('the first session back is the same session, smaller and easier, with the full one kept behind it', back)
   check('the two weeks after take sets off the small work, pairs even, the first lift whole', eachDay([7], (x, w, d) => { const r = planEasingBack(w, d.day, '2026-10-12'); if (!r) return []; const now = r.days.find(o => o.day === d.day)!, lead = leadOf(d); return [...(names(now) === names(d) ? [] : ['lifts moved']), ...pairsOdd(now), ...(lead && working(d).length > 3 && now.exercises.find(e => e.name === lead.name)!.sets < lead.sets && working(now).some(e => e.name !== lead.name && e.sets > 2 && e.sets === d.exercises.find(o => o.name === e.name)!.sets) ? [`${lead.name} gave a set first`] : [])] }))
   const restarted = plans.map(x => { setRandomSource(seededRngFromKey('again')); const w = buildRestartedPlan(x.p, []); resetRandomSource(); return { x, w } })
-  check('starting again after twelve weeks is a new plan from the sheet, stamped as today\'s', restarted.filter(({ w }) => !w.every(o => lifting(o).every(onSheet)) || w.some(o => o.days.some(d => d.engine_version !== PLAN_ENGINE_VERSION + 1))).map(({ x }) => x.id))
+  check('starting again after twelve weeks is a new plan from the sheet, stamped as today\'s', restarted.filter(({ w }) => !w.every(o => lifting(o).every(onSheet)) || w.some(o => o.days.some(d => d.engine_version !== PLAN_ENGINE_VERSION))).map(({ x }) => x.id))
 
   console.log('\n3. A new block: the offer, and the build-up')
   const offers = eachDay([5, 9], (x, w, d) => {
