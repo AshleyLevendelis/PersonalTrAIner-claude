@@ -18,7 +18,7 @@ import type { ExerciseSetLog, UserProfile } from '../src/lib/types'
 let ran = 0, failed = 0
 const check = (what: string, ok: boolean, saw?: unknown) => { ran++; if (!ok) failed++; console.log(`  ${ok ? 'ok' : 'FAIL'}: ${what}${ok ? '' : ` -- ${JSON.stringify(saw)}`}`) }
 const person = (over: Partial<UserProfile> = {}) => ({ id: 'p', age: 30, gender: 'male', weight_kg: 80, height_cm: 180, training_experience: 'intermediate', fitness_goal: 'hypertrophy', equipment_access: 'full_gym', injuries: [], health_conditions: [], concurrent_activities: [], ...over }) as unknown as UserProfile
-const gym = person(), home = person({ equipment_access: 'home_gym' })
+const gym = person(), home = person({ equipment_access: 'minimalist' }), homeGym = person({ equipment_access: 'home_gym' })
 const e = (n: string) => getExerciseEntry(n)!
 const raise = e('Lateral Raises')
 
@@ -35,7 +35,8 @@ async function main() {
   const on = <T,>(who: UserProfile, f: () => T) => onRackOf(who, f)
   check('a gym rounds to the kilo up to 10, and to twos after', on(gym, () => [5.4, 6.6, 9.6, 10.9, 11.2, 13.1].map(k => roundToPlate(k, 'dumbbell'))).join() === '5,7,10,10,12,14', on(gym, () => [5.4, 6.6, 9.6, 10.9, 11.2, 13.1].map(k => roundToPlate(k, 'dumbbell'))))
   check('...down as well', on(gym, () => [6.9, 9.9, 11.9].map(k => roundDownToPlate(k, 'dumbbell'))).join() === '6,9,10', on(gym, () => [6.9, 9.9, 11.9].map(k => roundDownToPlate(k, 'dumbbell'))))
-  check('at home it is twos, as it was', on(home, () => [5.4, 6.6, 9.1].map(k => roundToPlate(k, 'dumbbell'))).join() === '6,6,10' && on(home, () => smallestStepKg(raise, 6)) === 2, on(home, () => [5.4, 6.6, 9.1].map(k => roundToPlate(k, 'dumbbell'))))
+  check('a home gym\'s adjustable pair goes up in ones to 10 as well', on(homeGym, () => [5.4, 6.6, 9.1].map(k => roundToPlate(k, 'dumbbell'))).join() === '5,7,9' && on(homeGym, () => smallestStepKg(raise, 12)) === 2)
+  check('a pair or two with no bench is twos, as it was', on(home, () => [5.4, 6.6, 9.1].map(k => roundToPlate(k, 'dumbbell'))).join() === '6,6,10' && on(home, () => smallestStepKg(raise, 6)) === 2, on(home, () => [5.4, 6.6, 9.1].map(k => roundToPlate(k, 'dumbbell'))))
   check('the step from 9 is one, from 10 two; down from 10 one, from 12 two', on(gym, () => [plateStepKg('dumbbell', 9), plateStepKg('dumbbell', 10), plateStepKg('dumbbell', 10, true), plateStepKg('dumbbell', 12, true)]).join() === '1,2,1,2')
   check('the earned step is the same one', on(gym, () => [6, 10, 20].map(k => getLoadIncrementKg(raise, categorize(raise), k))).join() === '1,2,2', on(gym, () => [6, 10, 20].map(k => getLoadIncrementKg(raise, categorize(raise), k))))
   check('the next set and the chips never name a dumbbell that is not there', on(gym, () => [probeNextKg(6, 'easy', raise, gym), probeNextKg(10, 'easy', raise, gym), probeNextKg(10, 'hard', raise, gym), ...nextSetRungsKg(9, raise, gym)]).join() === '7,12,9,10,12', on(gym, () => [probeNextKg(6, 'easy', raise, gym), probeNextKg(10, 'easy', raise, gym), probeNextKg(10, 'hard', raise, gym), ...nextSetRungsKg(9, raise, gym)]))
@@ -67,7 +68,7 @@ async function main() {
   const after = await card(gym, 'Lateral Raises', [three(6, 15, 8), three(7, 8, 8)], [12, 15])
   check('the session after the step is held to what it asked for, not to the 12 it never did', after.weightKg === 7 && !after.fellShort && after.repsRow![0] === 8, { kg: after.weightKg, short: after.fellShort, row: after.repsRow })
   const compound = await card(home, 'Dumbbell Shoulder Press', [three(8, 14, 8)], [9, 11]), small = await card(home, 'Lateral Raises', [three(8, 14, 8)], [9, 11])
-  check('six reps is the least a big step may leave him, on any lift', compound.weightKg === 8 && small.weightKg === 8, { c: [compound.weightKg, compound.repsRow], s: small.weightKg })
+  check('a step of a quarter waits for the reps that leave six on a big lift, seven on a small one', compound.weightKg === 8 && small.weightKg === 8 && (await card(home, 'Dumbbell Shoulder Press', [three(8, 15, 8)], [8, 12])).weightKg === 10, { c: [compound.weightKg, compound.repsRow], s: small.weightKg })
   check('...and eight while pregnant', (await card(home, 'Dumbbell Shoulder Press', [three(8, 14, 8)], [9, 11], { pregnant: true })).weightKg === 8, (await card(home, 'Dumbbell Shoulder Press', [three(8, 14, 8)], [9, 11], { pregnant: true })).weightKg)
 
   console.log('4. Too easy, on a light weight')

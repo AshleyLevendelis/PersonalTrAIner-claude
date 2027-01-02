@@ -292,7 +292,9 @@ console.log('\n[4] The weight he proved, never a heavy try')
   fresh(); log(dateOf(5, 'Monday'), BENCH, [[65, 4], [60, 8], [60, 8], [60, 7]])
   check('4d. 65 was too much and 60 was right: 60', (await card(m, 6, 'Monday', BENCH)).kg === 60)
   fresh(); log(dateOf(5, 'Monday'), BENCH, same(60, 5, 4))
-  check('4e. short on every set: the same weight again', (await card(m, 6, 'Monday', BENCH)).kg === 60)
+  check('4e. the first session at the plan\'s own weight, short on every set: one step down at once (3 Jan 2027)', (await card(m, 6, 'Monday', BENCH)).kg === 57.5)
+  log(dateOf(4, 'Monday'), BENCH, same(60, 8, 4))
+  check('4e2. ...and a weight he has done before is held for one more go', (await card(m, 6, 'Monday', BENCH)).kg === 60)
   fresh(); log(dateOf(5, 'Monday'), BENCH, [[60, 8], [60, 7], [60, 7], [60, 6]])
   const said = await card(m, 6, 'Monday', BENCH)
   check('4f. the line says what he did and today\'s target, never a rep count he did not reach', /Last time: 8, 7, 7, 6 reps\. 8 on every set moves the weight up/.test(said.note) && !/every set got|next time/.test(said.note), said.note)
@@ -369,17 +371,17 @@ console.log('\n[8] At the heaviest his kit has')
   const m = plan([{ day: 'Monday', name: THRUST, slot: w => ({ kg: cap, reps: ['12-15', '10-12', '8-10', '6-8'][Math.ceil(w / 4) - 1] }) }])
   fresh(); for (const w of [2, 3]) log(dateOf(w, 'Monday'), THRUST, same(cap, 15)); log(dateOf(4, 'Monday'), THRUST, same(16, 12, 2))
   const b2 = await card(m, 5, 'Monday', THRUST, kit)
-  check(`8a. ${cap} kg x 15, then a block printing 10-12: on from there, 15-20, not 12`, b2.kg === cap && b2.reps === '15-20' && !/then up/.test(b2.note), b2)
+  check(`8a. ${cap} kg x 15, then a block printing 10-12: the same weight with a pause, fifteen at most`, b2.kg === cap && b2.reps === '12-15' && /still for 2 seconds/.test(b2.note) && !/then up/.test(b2.note), b2)
   log(dateOf(5, 'Monday'), THRUST, same(cap, 20)); log(dateOf(6, 'Monday'), THRUST, same(cap, 20))
   const top = await card(m, 7, 'Monday', THRUST, kit)
-  check('8b. ...and never past 20', top.reps.endsWith('-20'), top)
+  check('8b. ...and never past 15', top.reps.endsWith('-15'), top)
   // BY ONE FROM WHAT HE REACHED, never by the plan's own weekly climb (E6): 12s had been answered with 17, 13s with 19.
   const climbing = plan([{ day: 'Monday', name: THRUST, slot: w => ({ kg: cap, reps: ['8-12', '10-14', '12-16', '8-12'][(w - 1) % 4] }) }])
   const after = async (did: number[], effort: LiftEffort | null, who = kit) => { fresh(); log(dateOf(6, 'Monday'), THRUST, did.map(r => [cap, r] as [number, number]), effort); return card(climbing, 7, 'Monday', THRUST, who) }
   for (const did of [[8, 8, 8], [12, 12, 12], [13, 12, 12], [15, 14, 14]]) {
     const low = Math.min(...did), good = await after(did, 'right'), hard = await after(did, 'hard')
 const row = low >= 12 ? '12-15' : '8-12'
-    check(`8c. ${did.join('/')} at ${cap} kg: ${row} next, the same weight, and no climb after Too hard`, good.kg === cap && good.reps === row && /so the reps climb: up to/.test(good.note) && hard.kg === cap && hard.reps === row && !/climb/.test(hard.note), { good, hard })
+    check(`8c. ${did.join('/')} at ${cap} kg: ${row} next, the same weight, and no climb after Too hard`, good.kg === cap && good.reps === (low >= 12 ? '8-12' : row) && (low >= 12 ? /done a harder way: hold each rep still/ : /so the reps climb: up to/).test(good.note) && hard.kg === cap && hard.reps === row && !/climb/.test(hard.note), { good, hard })
   }
   // ...and the same after five weeks off the lift with a deload in between, with no step promised that his kit does not have.
   for (const top of [24, 40]) {
@@ -388,7 +390,7 @@ const row = low >= 12 ? '12-15' : '8-12'
     fresh(); for (let w = 2; w <= 12; w++) log(dateOf(w, 'Monday'), 'Lateral Raises', same(8, 12))
     log(dateOf(6, 'Monday'), THRUST, same(heavy, 18)); log(dateOf(7, 'Monday'), THRUST, same(heavy, 18), 'easy'); log(dateOf(8, 'Monday'), THRUST, same(light, 14, 2))
     const away = await card(gap, 13, 'Monday', THRUST, has)
-    check(`8d. ${heavy} kg x 18, five weeks off it: the row holds the 18, and no line says a step comes next`, away.kg === heavy && away.reps === '15-20' && !/step you earned/.test(away.note), away)
+    check(`8d. ${heavy} kg x 18, five weeks off it: the row asks for no more than 15, and no line says a step comes next`, away.kg === heavy && away.reps === '12-15' && !/step you earned/.test(away.note), away)
   }
 }
 
@@ -505,7 +507,7 @@ console.log('\n[9b3] Stopping early does not keep a weight he cannot lift')
   check('9w3. ...60 x 5: the same 60', nearly.kg === 60, nearly)
   const good = await after(same(60, 8, 2), same(60, 8, 2))
   check('9x. two good sets and he stops, twice: held, nothing to come down for', good.kg === 60 && /stopped after 2 of 4/.test(good.note), good)
-  const fade = await after([[60, 6], [60, 6], [60, 5], [60, 2]])
+  const fade = await after(same(60, 8, 4), [[60, 6], [60, 6], [60, 5], [60, 2]])
   check('9y. 6, 6, 5 and a last set of 2: a hard day, held', fade.kg === 60, fade)
 }
 

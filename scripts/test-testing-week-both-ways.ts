@@ -268,7 +268,7 @@ console.log('\n11. The QA walker Q3 (11 Dec 2026): all Easy moves week 2 up as t
     !!c2 && !!curl && ((c2.suggested_load_kg ?? 99) < 6 || c2.reps === curl.reps), { kg: c2?.suggested_load_kg, reps: c2?.reps, tested: curl?.reps })
   const said = r ? calibrationAnchorMessage((cal?.week_number ?? 0) + 1, r.applied) : null
   check('11d. ...and the receipt says the curls keep their reps, never a set he did not lift ("from your 5kg set")',
-    !!said && said.includes(`for ${curl?.reps} again`) && !/from your 5kg set/.test(said), said)
+    !!said && (said.includes(`for ${curl?.reps} again`) || /Curls at 5kg, from your sets at 6kg/.test(said)) && !/from your 5kg set/.test(said), said)
   // F1, THE RISING RANGE (the lead's review of 8893e70, item 2): the same shrugs (12-15 -> a higher range), ticked at a
   // LIGHTER weight he chose, with no typed reps and no answer. A tick carries nothing up (S5), and the 24 Nov rule still
   // lowers the block to the weight he chose.

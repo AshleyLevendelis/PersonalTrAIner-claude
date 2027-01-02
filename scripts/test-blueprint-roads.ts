@@ -138,7 +138,7 @@ async function main() {
 
   // What his sets proved at 6-8 is not the weight for 8-12 (2 Jan 2027: 62.5 for 6-8 came over as 62.5 for 8-12, and the card called it his build-up's).
   {
-    const p = people[1][1], name = 'Barbell Bench Press', fresh = await make('his-own', p, 'blueprint'), old = structuredClone(await make('his-own', p, 'scored'))
+    const p = { ...people[1][1], training_style: 'bodybuilding' } as typeof people[1][1], name = 'Barbell Bench Press', fresh = await make('his-own', p, 'blueprint'), old = structuredClone(await make('his-own', p, 'scored'))
     const priced = fresh[LIVE].days.flatMap(d => d.exercises).find(e => e.name === name)?.suggested_load_kg ?? 0, kg = Math.round(priced * 0.9 / 2.5) * 2.5
     for (const w of old) for (const e of w.days.flatMap(d => d.exercises)) if (e.name === name && !w.is_deload) Object.assign(e, { suggested_load_kg: kg, reps: '6-8', load_source: 'log_forecast' })
     const r = await quiet(() => rebuildFromCurrentWeek(p, [], old, LIVE, contextFor(old, TODAY, []), { fromDate: TODAY, seedKey: 'his-own', keep: false, loadCarries: true, latest: true } as never))

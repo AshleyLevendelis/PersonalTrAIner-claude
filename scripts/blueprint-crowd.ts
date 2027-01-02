@@ -34,6 +34,17 @@ const body = (p: UserProfile) => p.equipment_access === 'bodyweight', well = (p:
 const across = (ws: BlueprintWeek[]) => ws[0].days.flatMap((d, i) => d.rows.map(r => ws.map(w => w.days[i].rows.find(x => x.at === r.at && x.slot === r.slot))))
 type Rule = (p: UserProfile, ws: BlueprintWeek[]) => string[]
 export const GENERAL: Record<string, Rule> = {
+  // (3 Jan 2027, from people at home and with an injury.)
+  'at a new block one small lift of a day moves on at most, and the rest stay': (p, ws) => (body(p) || (p.age ?? 0) >= 50 ? [] : ws.slice(1).flatMap((w, i) => w.days.flatMap((d, k) => {
+    const was = ws[i].days[k].rows.filter(r => r.tier === 3 && loaded(r.name)), gone = was.filter(r => !d.rows.some(x => x.name === r.name) && d.rows.some(x => x.at === r.at && x.slot === r.slot))
+    return gone.length > 1 ? [`block ${w.block} ${d.day}: ${gone.map(r => r.name).join(', ')}`] : []
+  }))),
+  'the same loaded leg lift is never on three days of a week, where the kit and the joints leave another': (p, ws) => (p.equipment_access !== 'full_gym' || p.training_experience === 'beginner' || ((p.age ?? 0) >= 60 && p.training_experience === 'novice') ? [] : ws.flatMap(w => {
+    const on = new Map<string, number>(); for (const r of w.days.flatMap(d => d.rows)) if (/Leg Press$|Squat|Lunge|Step-Ups|Hip Thrust/.test(r.name) && loaded(r.name)) on.set(r.name, (on.get(r.name) ?? 0) + 1)
+    return [...on].filter(([, n]) => n > 2).map(([name, n]) => `block ${w.block} ${name} ${n} days`)
+  })),
+  'rows and pulldowns are level with the presses, for a well person': (p, ws) => (!well(p) || low(p) || p.running_goal || minutes(p) < 30 || p.fitness_goal === 'conditioning' ? [] : ws.filter(w => sets(w, r => PRESS.includes(r.slot)) > sets(w, r => PULL.includes(r.slot) || r.slot === 'LAT-ISO') + 1).map(w => `block ${w.block} ${sets(w, r => PRESS.includes(r.slot))}:${sets(w, r => PULL.includes(r.slot) || r.slot === 'LAT-ISO')}`)),
+  'from 45 minutes, past a beginner, a day that is led by the legs has trunk work or a carry on it': (p, ws) => (low(p) || p.running_goal || minutes(p) < 45 || p.training_experience === 'beginner' || (p.age ?? 0) >= 60 ? [] : ws.flatMap(w => w.days.filter(d => d.rows.some(r => r.tier === 1 && ['SQUAT', 'HINGE', 'THRUST', 'SINGLE-LEG', 'QUAD-2'].includes(r.slot)) && !d.rows.some(r => ['TRUNK', 'ANTI-ROTATION', 'CARRY'].includes(r.slot) || ['TRUNK', 'ANTI-ROTATION', 'CARRY'].includes(r.for ?? ''))).map(d => `block ${w.block} ${d.type}`))),
   'pregnant: no hip thrust or bridge, and no bigger lift changes as the weeks go on': (p, ws) => (!pregnant(p) ? [] : [...ws.flatMap(w => w.days.flatMap(d => d.rows.filter(r => /Hip Thrust|Bridge/.test(r.name)).map(r => r.name))),
     ...across(ws).filter(x => x[0]!.tier < 3 && carriesExternalLoad(getExerciseEntry(x[0]!.name)!) && x.some(r => r && r.name !== x[0]!.name)).map(x => x.map(r => r?.name).join(' > '))]),
   'a hinge with nothing in the hands is never a working lift': (_, ws) => ws.flatMap(w => w.days.flatMap(d => d.rows.filter(r => /Good Morning|Hinge to Wall/.test(r.name)).map(r => r.name))),

@@ -166,7 +166,7 @@ console.log('\n[5] The engine asks its questions of the working sets only')
   check('the double-progression rule filters first', /const working = workingSetsOf\(sessionSets, ctx\)/.test(src))
   check('...and asks BOTH its questions of the filtered list',
     // RE-ANCHORED 22 Dec 2026: both questions go through ONE reader of a session (readSession), handed the filtered list.
-    /let last = readOf\(working\)/.test(src) && /return readSession\(sets, /.test(src) && /last\.whole && reachOf\(reps, shape\.noCatchUp\) >= lastHigh && !reps\.some\(r => repsLookImpossible/.test(src))  // and 4 Dec 2026: of its PRESCRIBED sets  // re-anchored 14 Nov 2026: an impossible count never reaches the top
+    /let last = readOf\(working\)/.test(src) && /return readSession\(sets, /.test(src) && /last\.whole && reachOf\(reps, shape\.strict \?\? shape\.noCatchUp\) >= lastHigh && !reps\.some\(r => repsLookImpossible/.test(src))  // and 4 Dec 2026: of its PRESCRIBED sets  // re-anchored 14 Nov 2026: an impossible count never reaches the top
 
   // ORDER IS THE PROPERTY, not the line. checkDoubleProgression takes the
   // first `prescribedSets` rows BY ORDER; Ashley's first three rows were her

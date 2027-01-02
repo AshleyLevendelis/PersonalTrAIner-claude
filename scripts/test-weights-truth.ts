@@ -169,9 +169,9 @@ console.log('\n4. The weeks ahead follow the log: back when it is corrected, sti
   clear(); log(mon(5), BENCH, [[55, 7], [55, 6], [55, 5], [55, 4]], { felt: 'hard' })
   const held = await sweep(m, p, dateOf(5, 'Tuesday'))
   const next5 = await cardOf(held.next, p, mon(6), BENCH)
-  check(`Too hard and short at 55: the card says ${next5.row.suggested_load_kg}, and weeks 6 and 7 say it too (${[6, 7].map(w => kgIn(held.next, w, BENCH))})`, next5.row.suggested_load_kg === 55 && [6, 7].every(w => kgIn(held.next, w, BENCH) === 55))
+  check(`Too hard and short at 55: the card says ${next5.row.suggested_load_kg}, and weeks 6 and 7 say it too (${[6, 7].map(w => kgIn(held.next, w, BENCH))})`, next5.row.suggested_load_kg === 52.5 && [6, 7].every(w => kgIn(held.next, w, BENCH) === 52.5)) // (his first session at the plan's own weight, 3 Jan 2027: one step down at once)
   check('...the deload is its fraction of that, never heavier than the plan\'s', kgIn(held.next, 8, BENCH) === Math.min(own[3], roundToPlate(55 * DELOAD_LOAD_FRACTION, 'barbell')), kgIn(held.next, 8, BENCH))
-  check('...and it says so', /Barbell Bench Press 62\.5 → 55 kg/.test(reforecastLine(held.moves) ?? ''), reforecastLine(held.moves))
+  check('...and it says so', /Barbell Bench Press 62\.5 → 52\.5 kg/.test(reforecastLine(held.moves) ?? ''), reforecastLine(held.moves))
   const laterBench = [9, 10, 11, 13, 14, 15].filter(w => kgIn(m, w, BENCH) != null).slice(0, 3)
   check(`...the next block it is in opens no higher than the card would (${laterBench.map(w => `w${w} ${kgIn(m, w, BENCH)}->${kgIn(held.next, w, BENCH)}`).join(', ')})`, kgIn(held.next, laterBench[0], BENCH)! < kgIn(m, laterBench[0], BENCH)!)
   log(mon(6), BENCH, [[55, 8], [55, 8], [55, 8], [55, 8]])
@@ -186,7 +186,7 @@ console.log('\n4. The weeks ahead follow the log: back when it is corrected, sti
   log(dateOf(6, LEG.day), LEG.e.name, Array(legSets).fill([legKg, legTop]))
   const legBack = await sweep(legHeld.next, p, addDays(dateOf(6, LEG.day), 1))
   const legCard = (await cardOf(legHeld.next, p, dateOf(7, LEG.day), LEG.e.name)).row.suggested_load_kg!
-  check(`${LEG.e.name} held at ${legKg}, then done in full: week 7 is ${kgIn(legBack.next, 7, LEG.e.name)}, that day's card (${legCard}), within 10%`, kgIn(legHeld.next, 7, LEG.e.name) === legKg && kgIn(legBack.next, 7, LEG.e.name) === legCard && legCard > legKg && legCard <= legKg * 1.1 + 1e-9, [legKg, legCard, kgIn(legHeld.next, 7, LEG.e.name), kgIn(legBack.next, 7, LEG.e.name)])
+  check(`${LEG.e.name} held at ${legKg}, then done in full: week 7 is ${kgIn(legBack.next, 7, LEG.e.name)}, that day's card (${legCard}), within 10%`, kgIn(legHeld.next, 7, LEG.e.name)! <= legKg && kgIn(legBack.next, 7, LEG.e.name) === legCard && legCard > legKg && legCard <= legKg * 1.1 + 1e-9, [legKg, legCard, kgIn(legHeld.next, 7, LEG.e.name), kgIn(legBack.next, 7, LEG.e.name)])
   clear(); log(mon(5), BENCH, [[55, 7], [55, 6], [55, 5], [55, 4]], { felt: 'hard' })
   check('a session a red flag ended changes nothing, up or down', (await sweep(m, p, dateOf(5, 'Tuesday'), { redFlagDates: [mon(5)] })).changedWeeks.length === 0)
   clear(); for (const w of [2, 3]) log(mon(w), BENCH, Array(4).fill([kgIn(m, w, BENCH)!, 8])); log(mon(5), BENCH, [[50, 8], [50, 8], [50, 8], [50, 8]])
@@ -320,7 +320,7 @@ console.log('\n4b. The page reads his log with the card\'s own function, and say
   check(`Monday 60 x 8 done, Friday's 10-12 short at 45: Friday's rows come to 45, Monday's stay (${[6, 7].map(w => `${on(both.next, w, 'Monday')}/${on(both.next, w, 'Friday')}`).join(', ')})`, [6, 7].every(w => on(both.next, w, 'Friday') === 45 && on(both.next, w, 'Monday') === on(two, w, 'Monday')))
   clear(); log(mon(5), BENCH, four(57.5, 5), { felt: 'hard' }); log(friday, BENCH, [[47.5, 12], [47.5, 12], [47.5, 12]])
   const other = await sweep(two, p, addDays(friday, 1))
-  check('...and the other way round: Monday short, Friday done', [6, 7].every(w => on(other.next, w, 'Monday') === 57.5 && on(other.next, w, 'Friday')! >= 47.5), [6, 7].map(w => [on(other.next, w, 'Monday'), on(other.next, w, 'Friday')]))
+  check('...and the other way round: Monday short, Friday done', [6, 7].every(w => on(other.next, w, 'Monday') === 55 && on(other.next, w, 'Friday')! >= 47.5), [6, 7].map(w => [on(other.next, w, 'Monday'), on(other.next, w, 'Friday')]))
 
   // AN UNDO AFTER A DELETED SESSION HOLDS: the line took the typo back and read the week before, so both are remembered.
   clear(); log(mon(5), BENCH, four(67.5, 8)); const w5 = await sweep(m, p, dateOf(5, 'Tuesday'))

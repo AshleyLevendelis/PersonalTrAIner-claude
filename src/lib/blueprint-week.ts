@@ -262,7 +262,7 @@ function pick(w: Who, week: Week, day: Set<string>, date: string, slot: SlotId, 
     const kind = can.filter(n => !unkind(w, n))
     if (kind.length) can = kind
     else if (can.length && loaded && i === 0) continue
-    if (loaded && SLOTS[slot].legs) { const fresh = can.filter(n => !spentOn(week, n, date)); if (fresh.length) can = fresh; else if (i === 0 && can.length && fitFor(w, place, lists[1]).some(n => loadable(n) && !spentOn(week, n, date))) continue }
+    if (loaded && SLOTS[slot].legs) { const fresh = can.filter(n => !spentOn(week, n, date)); if (fresh.length || (place.tier > 1 && !place.same && can.length)) can = fresh; else if (i === 0 && can.length && fitFor(w, place, lists[1]).some(n => loadable(n) && !spentOn(week, n, date))) continue }
     if (can.length === 0) continue
     let from: string[] = []
     if (place.tier === 1 || (place.tier === 2 && !w.learner && !(w.steady && slot === 'SINGLE-LEG'))) {

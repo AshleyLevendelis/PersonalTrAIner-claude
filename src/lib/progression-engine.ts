@@ -980,7 +980,8 @@ async function recommendFromLog(
     // ONE SESSION IS ENOUGH WHERE THE WEIGHT WAS OUT OF REACH (reps-first.ts outOfReach). Otherwise two Hard or short running.
     const tooHeavy = last.short && outOfReach(last.judged.filter(s => Number(s.weight_kg) === lastWeight).map(s => s.reps_completed), lastLow)
     // THE FIRST SESSION AT THE PLAN'S OWN WEIGHT FELL UNDER THE RANGE (3 Jan 2027): the weight was a guess and the guess was high, so it is not asked for twice. One step, where that is a fifth or less.
-    const guessHigh = last.short && before.length === 0 && lastPlan?.kind === 'loading' && !lastPlan.eased && !stopped && increment <= lastWeight / 5 + 1e-9
+    const first0 = last.short && !stopped && lastPlan?.kind === 'loading' && !lastPlan.eased && increment <= lastWeight / 5 + 1e-9 && lastDate ? await planRead(lastDate) : null
+    const guessHigh = first0 != null && (first0.length === 0 || planOn(first0[0].date)?.kind === 'testing')
     if (tooHeavy || guessHigh || (was && was.kg >= lastWeight && (was.effort === 'hard' || was.short))) {
       const floor = loaded ? Math.min(lastWeight, lightestStepDownKg(entry!)) : 0
       const weightKg = Math.max(floor, lastWeight - increment)
