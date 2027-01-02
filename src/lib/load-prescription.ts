@@ -1346,6 +1346,18 @@ export function plateBarKg(entry: ExerciseEntry | undefined): number {
   return first && /^ez bar$/i.test(first) ? 10 : 20
 }
 
+/**
+ * THE BAR TO DRAW, or null (2 Jan 2027): a barbell or an EZ bar with plates at both ends, and nothing else. The plate
+ * calculator is offered wider than that (a leg press, a dumbbell that may be adjustable), so its rule drew a barbell for a
+ * chest press machine and stopped − at 20 kg. Not a landmine or T-bar (one end), a Smith machine or a trap bar (their own
+ * bars, of weights the app does not know), nor a weight hung from a belt. One rule for the phone's panel and the watch.
+ */
+export function drawnBarKg(entry: ExerciseEntry | undefined): number | null {
+  if (!entry || entry.accepts_added_load || /landmine/i.test(entry.name)) return null
+  const held = entry.equipment ?? []
+  return held.some(e => /^(barbell|ez bar)$/i.test(e)) && !held.some(e => /^t-bar/i.test(e)) ? plateBarKg(entry) : null
+}
+
 export function takesPlateCalculator(entry: ExerciseEntry | undefined): boolean {
   if (!entry) return true
   const equipment = entry.equipment ?? []

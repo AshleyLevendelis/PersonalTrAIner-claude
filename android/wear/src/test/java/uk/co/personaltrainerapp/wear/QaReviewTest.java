@@ -32,7 +32,7 @@ public class QaReviewTest extends QaBase {
 
     /** The lower-body day as this build's phone sends it: the squat's sets done, its next set, and the sets it names as saved. */
     private JSONObject phone(int squats, boolean resting) throws Exception {
-        JSONObject o = today("Lower Body", arr(ex("sq", "Barbell Back Squat", 3, "6-8", "102.5 kg", 102.5, 2.5, 150, squats),
+        JSONObject o = today("Lower Body", arr(with(ex("sq", "Barbell Back Squat", 3, "6-8", "102.5 kg", 102.5, 2.5, 150, squats), "bar", 20),
                 ex("row", "Seated Cable Row", 3, "8-12", "47.5 kg", 47.5, 2.5, 90, 0), ex("lun", "Dumbbell Reverse Lunge", 3, "10-12", "20 kg per hand", 20.0, 1, 75, 0)));
         List<String> saved = new ArrayList<>();
         for (JSONObject j : got("set")) saved.add(j.getString("id"));
@@ -271,10 +271,11 @@ public class QaReviewTest extends QaBase {
         killed(); launch(); FakeHealth.update(120, -1, -1, 25, ExerciseState.ACTIVE); pump(); assertEquals(125, WorkoutService.LIVE.kcal, 1);
     }
     // ---------------------------------------------------------------- his "Build A", 31 Dec 2026
+    private Object view(String n) throws Exception { java.lang.reflect.Field v = MainActivity.class.getDeclaredField(n); v.setAccessible(true); return v.get(a); }
     private Object face(String f) throws Exception { java.lang.reflect.Field v = MainActivity.class.getDeclaredField("face"); v.setAccessible(true); java.lang.reflect.Field g = FaceView.class.getDeclaredField(f); g.setAccessible(true); return g.get(v.get(a)); }
     /** THE NUMBERS ON THE GLASS ARE THE ONES SAVED, from the screen they were changed on, once, and the rest starts. */
     @Test public void aNumberIsLoggedFromTheScreenItWasChangedOn() throws Exception {
-        begin(); tap("Weight 102.5 kg. Tap to change"); step("Increase"); tap("8 reps. Tap to change"); step("Decrease"); assertTrue(words(), words().contains("| 7 |") && words().contains("105\nKG")); tap("Log set");
+        begin(); tap("Weight 102.5 kg. Tap to change"); step("Increase"); tap("8 reps. Tap to change"); step("Decrease"); assertTrue(words(), words().contains("| 7 |") && words().contains("105\nkg")); tap("Log set");
         assertEquals("REST", scr()); assertEquals(1, got("set").size()); assertEquals(105, last("set").getDouble("kg"), 0); assertEquals(7, last("set").getInt("reps")); assertEquals("sq", last("set").getString("exerciseId"));
     }
     /** THE PHONE SAVED THAT SET WHILE HE WAS CHANGING IT: said, and on to the next one; never a second copy of it. */
@@ -293,13 +294,33 @@ public class QaReviewTest extends QaBase {
     }
     /** The colour drawn at a point of the glass, in the design's units. */
     private int glass(int x, int y) { pump(); layout(); android.view.View c = root(); int w = c.getWidth(); android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, w, android.graphics.Bitmap.Config.ARGB_8888); c.draw(new android.graphics.Canvas(b)); return b.getPixel(x * w / 480, y * w / 480); }
-    /** THE HAND SAYS WHERE HE IS: half way into the set he is on, and in cardio at his zone, in its colour, its bar lit; no reading, no hand. */
-    @Test public void theHandPointsWhereHeIs() throws Exception {
-        begin(); assertEquals(0.5f / 3, (float) face("fraction"), 0.001f); tap("Log set"); skip(); assertEquals(1.5f / 3, (float) face("fraction"), 0.001f);
-        killed(); for (String f : new String[] { "pt_live", "pt_today" }) app.getSharedPreferences(f, 0).edit().clear().commit(); FakeHealth.reset();
+    /** IN CARDIO THE GLASS TAKES HIS ZONE'S COLOUR and that zone's bar is lit; no reading, the ordinary violet. */
+    @Test public void theGlassTakesHisZone() throws Exception {
         sendToday(today("", new JSONArray())); launch(); tap("Start run");
-        for (int[] z : new int[][] { { 100, 1 }, { 138, 3 }, { 178, 5 } }) { FakeHealth.active(z[0]); pass(1_000); assertEquals("zone " + z[1], (z[1] - 0.5f) / 5, (float) face("fraction"), 0.001f); assertEquals(WatchStyle.zoneColor(z[1]), face("arcColor")); assertEquals(z[1] == 1 ? WatchStyle.LIGHT : WatchStyle.lightOf(WatchStyle.zoneColor(z[1])), face("light")); }
-        pass(40_000); assertEquals("no fresh reading", 0f, (float) face("fraction"), 0.001f);
+        for (int[] z : new int[][] { { 100, 1 }, { 138, 3 }, { 178, 5 } }) { FakeHealth.active(z[0]); pass(1_000); assertEquals("zone " + z[1], z[1] == 1 ? WatchStyle.LIGHT : WatchStyle.lightOf(WatchStyle.zoneColor(z[1])), face("light")); }
+        pass(40_000); assertEquals("no fresh reading", WatchStyle.LIGHT, face("light"));
+    }
+    // ---------------------------------------------------------------- the watch matches the phone, 1 Jan 2027
+    static JSONObject figure(String sex, String view, String region, String lit, String dim) { return o("sex", sex, "view", view, "region", region, "lit", new JSONArray(java.util.Arrays.asList(lit.split(","))), "dim", new JSONArray(java.util.Arrays.asList(dim.split(",")))); }
+    private static boolean mint(int c) { return android.graphics.Color.green(c) > 170 && android.graphics.Color.green(c) > android.graphics.Color.red(c) + 40; }
+    /** TODAY'S BODY, AS THE PHONE SENDS IT: the chest lit on a push day, the thighs on a leg day, hers for a woman, nothing for an older phone; and Cardio and Timers still one tap away. */
+    @Test public void theFigureIsTheDaysOwn() throws Exception {
+        int k = 0;
+        for (Object[] d : new Object[][] { { "Push & Press", figure("male", "front", "upper", "chest,deltoids,triceps", "abs,trapezius"), 222, 148, true }, { "Lower Body & Core", figure("male", "front", "lower", "quadriceps", "abs,calves"), 198, 150, true },
+                { "Upper Pull & Core", figure("male", "back", "upper", "upper-back,trapezius", "biceps"), 222, 148, true }, { "Push & Press", figure("female", "front", "upper", "chest,deltoids", "abs"), 218, 200, true }, { "Full Body Strength & Conditioning", null, 222, 148, false } }) {
+            killed(); app.getSharedPreferences("pt_today", 0).edit().clear().commit(); app.getSharedPreferences("pt_live", 0).edit().clear().commit(); FakeHealth.reset();
+            JSONObject t = today((String) d[0], legDay()); if (d[1] != null) with(t, "figure", d[1]); sendToday(t); launch();
+            int at = glass((int) d[2], (int) d[3]); shot("body-home-" + k++); assertEquals(d[0] + " lit at its muscle: " + Integer.toHexString(at), d[4], mint(at)); if (k == 4) assertFalse("her body, not his", mint(glass(222, 148)));
+            assertTrue(words(), words().contains("Start workout") && words().replace(" | ", " ").contains((String) d[0])); tap("Timers"); assertEquals("TIMERS", scr()); back(); tap("Cardio"); assertEquals("CARDIO_START", scr());
+        }
+    }
+    /** THE BAR IS THE WEIGHT ON THE GLASS, follows it as it is changed, and is not drawn where the plates do not make it. */
+    @Test public void theBarIsTheWeightOnTheGlass() throws Exception {
+        assertEquals("Each side: 25, 15, 1.25", LoadedBar.words(102.5, 20)); assertEquals("Just the bar", LoadedBar.words(20, 20)); assertEquals("", LoadedBar.words(103, 20)); assertEquals("", LoadedBar.words(15, 20)); assertEquals("not on a bar", "", LoadedBar.words(60, 0));
+        begin(); assertTrue(words(), words().contains("The bar at 102.5 kg. Each side: 25, 15, 1.25")); shot("body-log");
+        tap("Weight 102.5 kg. Tap to change"); step("Increase"); assertTrue(words(), words().contains("Each side: 25, 15, 2.5") && words().contains("The bar at 105 kg.") && !words().contains("Turn the bezel")); shot("body-edit");
+        tap("Log set"); assertEquals(105, last("set").getDouble("kg"), 0); shot("body-rest"); assertEquals("the rest drains on its bar", true, (float) face("trackY") > 0 && (float) face("fraction") > 0.9f); int y = Math.round((float) face("trackY")), on = glass(110, y); assertTrue("lit: " + Integer.toHexString(on), android.graphics.Color.blue(on) > 200); int once = glass(240, 30);
+        for (int i = 0; i < 2; i++) { ((FaceView) view("face")).progress(0f, WatchStyle.VIOLET); int gone = glass(110, y); assertTrue("run out: " + Integer.toHexString(gone), android.graphics.Color.blue(gone) < 190); assertEquals("an empty bar never dims the glass", once, glass(240, 30)); }
     }
     /** A LIFT'S NAME IS NEVER CUT: every word of it over one to three rows, each big enough to read, and the heart rate clear under it. */
     @Test public void aLongLiftNameIsWholeAtTheTop() throws Exception {
@@ -408,7 +429,7 @@ public class QaReviewTest extends QaBase {
                     tap("Log set"); want.computeIfAbsent(q.group(1), z -> new ArrayList<>()).add(q.group(2) + "x" + q.group(3)); log.append("LOG(" + q.group(1) + q.group(4) + " " + q.group(2) + "x" + q.group(3) + ") "); break; }
                 case "REST": if (d > 70) { openList(); log.append("List "); } else if (d > 60) { pass(200_000); log.append("Wait "); } else if (w.contains("Finish workout")) { tap("Finish workout"); log.append("Fin "); } else { skip(); log.append("Skip "); } break;
                 case "EDIT": if (r.nextInt(3) == 0) {
-                        java.util.regex.Matcher e = java.util.regex.Pattern.compile("(\\w+) \\| ([0-9.]+)\\nKG \\| (\\d+)\\nREPS \\| ([0-9.]+) \\|").matcher(w); if (!e.find()) return log + "cannot read " + w;
+                        java.util.regex.Matcher e = java.util.regex.Pattern.compile("(\\w+) \\| ([0-9.]+)\\nkg \\| (\\d+)\\nreps \\| ([0-9.]+) \\|").matcher(w); if (!e.find()) return log + "cannot read " + w;
                         String kg = e.group(2), reps = e.group(3); if (!e.group(4).equals(kg) && !e.group(4).equals(reps)) return log + "the big number is neither: " + w;
                         tap("Log set"); want.computeIfAbsent(e.group(1), z -> new ArrayList<>()).add(kg + "x" + reps); log.append("EDIT-LOG(" + e.group(1) + " " + kg + "x" + reps + ") "); break; }
                     if (r.nextInt(3) > 0) { step("Increase"); log.append("+ "); } else { back(); log.append("Back "); } break;

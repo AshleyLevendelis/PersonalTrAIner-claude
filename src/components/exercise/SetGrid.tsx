@@ -31,7 +31,7 @@ import { bodyweightEffortLine, bodyweightSetNudge, bodyweightOfferOpen, type Bod
 import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged } from '@/lib/pr-engine'
 import { getExerciseEntry, isBandEquipped } from '@/lib/exercise-db'
 import { SetStepper } from '@/components/exercise/SetStepper'
-import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, smallestStepKg, takesPlateCalculator, plateBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
+import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, smallestStepKg, takesPlateCalculator, plateBarKg, drawnBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
 import { checkLoggedSetWeight, typedWeightQuestion, MAX_LOGGABLE_SET_KG, repsLookImpossible, prescribedRepsHigh } from '@/lib/set-plausibility'
 import { blankWeightFor, blankWorkingRepsFor, carriedWeightFor, tickedRepsFor, type BlankWeight } from '@/lib/set-row'
 import type { UserProfile } from '@/lib/types'
@@ -1170,7 +1170,7 @@ export function SetGrid({
         weight={bandOnly || input.isBodyweight || (!!catalogEntry && !isExternallyLoaded(catalogEntry) && !(kg > 0)) ? undefined : kg > 0 ? kg : null}
         unit={loadUnitLabel ?? 'kg'}
         stepKg={catalogEntry ? smallestStepKg(catalogEntry) : 2.5}
-        barKg={plateButton && !takesAddedLoad && !(loadUnitLabel && loadUnitLabel !== 'kg') ? plateBarKg(catalogEntry) : undefined}
+        barKg={loadUnitLabel && loadUnitLabel !== 'kg' ? undefined : drawnBarKg(catalogEntry) ?? undefined}
         count={count > 0 ? count : null}
         countWord={seconds ? 'sec' : metres ? 'm' : 'reps'}
         countStep={seconds || metres ? 5 : 1}

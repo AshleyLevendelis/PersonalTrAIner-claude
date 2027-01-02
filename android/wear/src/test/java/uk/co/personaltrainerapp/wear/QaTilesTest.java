@@ -82,10 +82,10 @@ public class QaTilesTest extends QaBase {
     @Test public void tilesSayTheDayAsItIs() throws Exception {
         TodayTile t = Robolectric.buildService(TodayTile.class).create().get();
         sendToday(today("Lower Body & Core", legDay())); assertEquals("6 exercises · Tap to start", t.words(app)[2]);
-        launch(); tap("Start workout"); assertArrayEquals(new String[] { "IN PROGRESS", "Lower Body & Core", "Tap to open" }, t.words(app)); WorkoutService.LIVE.endTold = true; WorkoutService.end(app); pump(); FakeHealth.ended(); pump();
+        launch(); tap("Start workout"); assertArrayEquals(new String[] { "In progress", "Lower Body & Core", "Tap to open" }, t.words(app)); WorkoutService.LIVE.endTold = true; WorkoutService.end(app); pump(); FakeHealth.ended(); pump();
         sendToday(with(today("Lower Body & Core", legDay()), "finished", true)); assertEquals("Session done", t.words(app)[2]);
-        sendToday(with(today("Rest", new JSONArray()), "days", arr())); assertArrayEquals(new String[] { "TODAY", "Rest day", "Nothing planned" }, t.words(app));
-        sendToday(with(today("x", new JSONArray()), "circuit", o("key", "k", "name", "20-minute circuit", "line", "", "warmUp", ""))); assertArrayEquals(new String[] { "TODAY", "20-minute circuit", "Tap to open" }, t.words(app));
+        sendToday(with(today("Rest", new JSONArray()), "days", arr())); assertArrayEquals(new String[] { "Today", "Rest day", "Nothing planned" }, t.words(app));
+        sendToday(with(today("x", new JSONArray()), "circuit", o("key", "k", "name", "20-minute circuit", "line", "", "warmUp", ""))); assertArrayEquals(new String[] { "Today", "20-minute circuit", "Tap to open" }, t.words(app));
     }
     @Test public void theTimersFaceIconIsWhiteOnClear() throws Exception {
         launch(); note("/pt/timer", timerNote().toString());

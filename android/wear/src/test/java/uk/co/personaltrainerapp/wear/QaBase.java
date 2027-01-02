@@ -226,7 +226,7 @@ public abstract class QaBase {
     static JSONObject today(String title, JSONArray exercises) { return o("v", 1, "account", TAG, "date", TodayStore.today(), "title", title, "estimatedMax", 186, "exercises", exercises); }
     static JSONArray legDay() {
         return arr(
-            with(ex("sq", "Barbell Back Squat", 3, "6-8", "102.5 kg", 102.5, 2.5, 150, 0), "askEffort", true),
+            with(ex("sq", "Barbell Back Squat", 3, "6-8", "102.5 kg", 102.5, 2.5, 150, 0), "askEffort", true, "bar", 20),
             ex("row", "Neutral-Grip Seated Cable Row", 3, "8-12", "47.5 kg", 47.5, 2.5, 90, 0),
             ex("lun", "Dumbbell Reverse Lunge", 3, "10-12", "20 kg per hand", 20.0, 1, 75, 0),
             ex("pull", "Assisted Pull-Up Machine", 3, "8", "40 kg assist", 40.0, 5, 90, 0),

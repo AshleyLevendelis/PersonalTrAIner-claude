@@ -12,8 +12,14 @@ Newest first. One line each.
     one showed a guard that did nothing (deleted), one did not create the fault and was caught when made properly.
   - App size: 2 kB more to download; a woman's figure is 49 kB of its own, fetched only on her phone. Ceilings moved to the measured figures.
   - NOT PROVEN: a real phone, and the other browser drivers (they run in the full sweep before any merge).
-- [ ] **THE WATCH TO MATCH THE PHONE (1 JAN 2027, his "make the watch ui match the phone").** DRAWN, not built: `docs/design/watch/body-look-2027-01-01.png`. It would replace the round timer's look he picked
-  the same morning. The figure needs the phone to send today's lit muscles, so it wants a phone AND watch rebuild; an older phone sends none and no figure is drawn.
+- [x] **THE WATCH TO MATCH THE PHONE (1-2 JAN 2027, his "Build this watch look").** `docs/plans/watch-body-look.md`, real screens in `docs/design/watch/body-look/built.png`.
+  - **What changed**: today's figure on home (his or hers, as the phone's Home lights it), the loaded bar on a set and as the weight is changed, one thick draining bar for a rest, a hold and planned
+    cardio, no dial, no capitals. Same buttons, same taps, same places to log.
+  - **Found on the way**: the bar drawing read the plate calculator's rule, so a chest press machine, a leg press or a single dumbbell was drawn as a loaded barbell and − stopped at 20 kg, ON THE PHONE TOO
+    (pushed 1 Jan, never merged). One rule now, barbell and EZ bar only. A faint bar left the whole glass darker. Android cannot read curve numbers written against each other, so the figure was missing.
+  - **Decided here**: a Smith machine and a trap bar draw no bar (the app does not know theirs). The dial's "how far through the lifts" mark is gone; home says "2 of 6 lifts done".
+  - **CSCS**: nothing prescribed changes. 15 deliberate breaks, all caught, three after a check was tightened.
+  - NOT PROVEN: a real watch, or its battery.
 - [x] **THE WATCH IN HIS ROUND TIMER'S LOOK (1 JAN 2027, his "Build this look").** Every screen of the watch app, not only the ten drawn. `docs/plans/watch-round-timer-look.md`, pictures in
   `docs/design/watch/round-timer-look/`.
   - **Chosen by him** from the third drawing; C and D were turned down. It replaces the black of 31 Dec, whose layout rules stand.

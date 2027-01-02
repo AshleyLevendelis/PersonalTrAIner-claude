@@ -14,19 +14,23 @@ final class WatchStyle {
     private WatchStyle() {}
 
     /**
-     * WHAT EVERY SCREEN STANDS ON (his "Build this look", 1 Jan 2027, over the flat black of 31 Dec: his own round timer's
-     * picture, everywhere): violet, lit from a little above the middle and dark at the glass. The light leans to what he is
-     * doing: violet for a rest, teal when it is done, the heart rate's own colour in cardio. Wrist down stays black.
+     * WHAT EVERY SCREEN STANDS ON: the phone's violet light (his "make the watch ui match the phone", 1 Jan 2027, over the dial of
+     * the same morning), brightest a little above the middle and dark at the glass. It leans to what he is doing: brighter
+     * violet for a rest, teal when it is done, the heart rate's own colour in cardio. Wrist down stays black.
      */
-    static final int LIGHT = Color.parseColor("#2B2360"), LIGHT_REST = Color.parseColor("#3A2F86"), LIGHT_DONE = Color.parseColor("#1F4A58");
-    static final int GROUND_MID = Color.parseColor("#1D1740"), GROUND = Color.parseColor("#130F2C");
-    /** The dial's ticks, and a bar not lit. */
-    static final int TICK = Color.parseColor("#3E3580"), OFF = Color.parseColor("#3B3178");
+    static final int LIGHT = Color.parseColor("#41358A"), LIGHT_REST = Color.parseColor("#5444A8"), LIGHT_DONE = Color.parseColor("#215A63");
+    static final int GROUND_MID = Color.parseColor("#170F36"), GROUND = Color.parseColor("#130E2B");
+    /** The phone's figure: unlit from its head down, its edge, what only helps, and the top of what is lit. */
+    static final int BODY_HI = Color.parseColor("#5D4EAB"), BODY_LO = Color.parseColor("#2A2158"), BODY_EDGE = Color.parseColor("#59A79BF0"), BODY_DIM = Color.parseColor("#2C5E69"), BODY_ON = Color.parseColor("#9AF5DA");
+    /** The steel of the loaded bar, and a rest's words and its bar. */
+    static final int BAR = Color.parseColor("#918CC8"), LILAC = Color.parseColor("#D0C6FF");
+    /** A bar not lit. */
+    static final int OFF = Color.parseColor("#463B8C");
     /** The glass keys: lit, their body, their edge, their shadow; and the chosen one. */
-    static final int GLASS_LIT = Color.parseColor("#3A3080"), GLASS = Color.parseColor("#251D55"), GLASS_EDGE = Color.parseColor("#4D4299"), SHADOW = Color.parseColor("#80080420");
+    static final int GLASS_LIT = Color.parseColor("#54459F"), GLASS = Color.parseColor("#2D2362"), GLASS_EDGE = Color.parseColor("#6557B4"), SHADOW = Color.parseColor("#80080420");
     static final int CHOSEN_LIT = Color.parseColor("#1C6B5B"), CHOSEN = Color.parseColor("#133F3A");
     /** The curved button, upper left to lower right: mint, and the dark one. */
-    static final int GO_A = Color.parseColor("#7AF3D2"), GO_B = Color.parseColor("#3FD3AB"), WAIT_A = Color.parseColor("#33296F"), WAIT_B = Color.parseColor("#221B4E"), WAIT_EDGE = Color.parseColor("#5A4DB0");
+    static final int GO_A = Color.parseColor("#7AF3D2"), GO_B = Color.parseColor("#3FD3AB"), WAIT_A = Color.parseColor("#54459F"), WAIT_B = Color.parseColor("#2D2362"), WAIT_EDGE = Color.parseColor("#6557B4");
     /** The soft light round a big number. */
     static final int GLOW = Color.parseColor("#57C4E8FF");
 

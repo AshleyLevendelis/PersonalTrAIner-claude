@@ -85,7 +85,7 @@ async function main() {
   ] })
   const sent = JSON.parse(json ?? '{}')
   check('the payload names today, the session and the zone maximum', sent.date === '2026-11-27' && sent.title === 'Upper Push' && sent.estimatedMax === 182, sent)
-  check('each exercise: sets, reps, load, rest and done, the done never over the sets', JSON.stringify(sent.exercises?.[0]) === JSON.stringify({ id: 'bench', name: 'Barbell Bench Press', sets: 3, reps: '10', load: '100 kg', restSeconds: 120, done: 1, kg: 100, step: 2.5 }) && sent.exercises?.[1]?.done === 3, sent.exercises)
+  check('each exercise: sets, reps, load, rest and done, the done never over the sets', JSON.stringify(sent.exercises?.[0]) === JSON.stringify({ id: 'bench', name: 'Barbell Bench Press', sets: 3, reps: '10', load: '100 kg', restSeconds: 120, done: 1, kg: 100, step: 2.5, bar: 20 }) && sent.exercises?.[1]?.done === 3, sent.exercises)
   check('no zone maximum is sent as 0 (the watch shows no zone)', JSON.parse(watchTodayPayload({ date: 'd', title: 't', estimatedMax: null, rows: [{ id: 'a', name: 'A', sets: 1, reps: '5', suggestedLoad: null, restSeconds: 60, done: 0 }] }) ?? '{}').estimatedMax === 0)
   // HIS "ADJUST REPS AND WEIGHT" (27 Nov 2026): the watch steps the planned weight a notch at a time.
   const steps = JSON.parse(watchTodayPayload({ date: 'd', title: 't', estimatedMax: null, rows: [
@@ -619,7 +619,7 @@ async function main() {
   check('Space Grotesk for every word and number, bundled, and no monospace', ['space_grotesk_medium', 'space_grotesk_semibold', 'space_grotesk_bold'].every(f => existsSync(`android/wear/src/main/res/font/${f}.ttf`) && statSync(`android/wear/src/main/res/font/${f}.ttf`).size > 20_000 && style.includes(`R.font.${f}`)) && !/mono/i.test(strip(style)) && !/mono|MONOSPACE/i.test(main))
 
   const faceSrc = strip(read(`${W}FaceView.java`))
-  check('progress lives on the dial round the edge: how far through the exercises and sets, the rest draining in violet, cardio filling', /face\.segments\([^;]*exerciseStates\(s\)[^;]*MINT\)/.test(main) && /face\.segments\(setStates\(x\), MINT\)/.test(main) && /face\.progress\([^;]*left \/ \(float\) l\.restTotalMs : 0f, WatchStyle\.VIOLET/.test(main) && /drawArc/.test(faceSrc))
+  check('what runs out or fills up is one thick bar the screen places, and the dial is gone: the rest draining in violet, a planned cardio filling; the sets have bars of their own', /face\.progress\(l\.restTotalMs > 0 \? left \/ \(float\) l\.restTotalMs : 0f, WatchStyle\.VIOLET\);/.test(main) && /face\.track\(/.test(fnBody('showRest')) && /face\.track\(/.test(fnBody('showCardio')) && /SetBars\.of\(setStates\(x\)\)/.test(fnBody('showLog')) && /drawTrack\(canvas\);/.test(faceSrc) && !/TICKS|segments\(|void dial/.test(faceSrc) && !/\.caps\(\)|(?<!substring\(0, 1\))\.toUpperCase/.test(main))
 
   check('a stale heart rate is hidden, never shown as its last number', /boolean fresh = l\.running && l\.bpm > 0 && System\.currentTimeMillis\(\) - l\.bpmAt <= WorkoutService\.HR_HOLD_MS;\s*face\.heart\(heartScreen\(\) && fresh/.test(main))
   // His ruling 29 Nov 2026 ("go with Base · Tempo · Threshold · Peak", zone 1 Recovery; no "Fat Burn"): the
@@ -993,7 +993,7 @@ async function main() {
       check('W-B: the whole face takes the phase\'s colour with its own ink (a clock keeps the app\'s look); ROUND n OF 8 over the time, the phase word beside it, what is next under it; any other screen goes back to the app\'s colour',
         /face\.fill\(fill\);/.test(m2) && /int fill = clockOnly \? 0 : WatchStyle\.phaseColor\(PhoneTimer\.colour\(v\)\);/.test(m2) && /int ink = clockOnly \? NUM : WatchStyle\.phaseInk\(PhoneTimer\.colour\(v\)\);/.test(m2)
         && /timerKicker\.text\(PhoneTimer\.headline\(t, v\)\);/.test(m2) && /timerClock\.text\(LiftFlow\.duration\([^;]+, PhoneTimer\.phaseWord\(v\)\);/.test(m2) && /timerNext\.text\(PhoneTimer\.next\(t, v\)\);/.test(m2)
-        && /face\.none\(\);\s*face\.fill\(0\);/.test(m2) && /canvas\.drawColor\(ambient \? Color\.BLACK : fillColor != 0 \? fillColor : WatchStyle\.GROUND\);/.test(fv) && /face\.bare\(\);\s*face\.fill\(0\);/.test(m2) && /if \(fillColor == 0\) \{\s*drawGround\(canvas\);/.test(fv))
+        && /face\.none\(\);\s*face\.fill\(0\);/.test(m2) && /canvas\.drawColor\(ambient \? Color\.BLACK : fillColor != 0 \? fillColor : WatchStyle\.GROUND\);/.test(fv) && (m2.match(/face\.none\(\);\s*face\.fill\(0\);/g) ?? []).length === 2 && /if \(fillColor == 0\) \{\s*drawGround\(canvas\);/.test(fv))
       check('W-B: while it runs the controls are hidden behind "Hold to unlock" (a long press shows them for a few seconds); Log session tells him to finish on the phone',
         /boolean locked = PhoneTimer\.locked\(t, v\) && SystemClock\.elapsedRealtime\(\) > unlockedUntil;\s*timerControls\.setVisibility\(locked \? View\.GONE : View\.VISIBLE\);\s*timerUnlock\.setVisibility\(locked \? View\.VISIBLE : View\.GONE\);/.test(m2)
         && /timerUnlock\.setOnLongClickListener\(v -> \{ unlockedUntil = SystemClock\.elapsedRealtime\(\) \+ PhoneTimer\.UNLOCK_MS;/.test(m2) && /if \("Log session"\.equals\(c\) \|\| "End and log"\.equals\(c\)\) toast\("Finish logging it on your phone"\);/.test(m2))

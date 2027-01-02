@@ -163,6 +163,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
     acked: savedTick >= 0 ? [...new Set([...watchSavedIds(today), ...heldWatchIds(today, [...todayLogs, ...(own?.done ?? [])])])] : [], rest: phoneRestForWatch(restEndsAt, restTotalMs, restLabel),
     started: instead ? (endedOnWatch ? null : own!.started) : phoneStartForWatch(status, startedAtIso, endedOnWatch),
     // WHOSE SESSION THIS IS (W9): the watch stamps the sets logged against it with this profile, never another.
+    sex: profile?.gender === 'female' ? 'female' : 'male',
     ...(profileId ? { account: watchAccountTag(profileId) } : {}) })
   useEffect(() => {
     if (payload) void import('@/lib/watch-bridge').then(m => m.publishToday(payload)).catch(() => {})

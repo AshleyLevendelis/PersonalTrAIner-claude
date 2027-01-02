@@ -9,8 +9,12 @@
 // What is on screen is verify:body-look's.
 // ---------------------------------------------------------------------------
 import { readFileSync } from 'node:fs'
+import { spacedPath, watchBodyText, WATCH_BODY } from './gen-watch-body'
+import { watchTodayPayload } from '../src/lib/watch-session'
 import { generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
+import { drawnBarKg } from '../src/lib/load-prescription'
+import { getExerciseEntry } from '../src/lib/exercise-db'
 import { sessionFigure } from '../src/lib/session-muscles'
 import { eachSideWords } from '../src/components/LoadedBar'
 import { SHAPES_ON } from '../src/lib/muscle-map'
@@ -86,6 +90,33 @@ for (const [who, shapes] of [['his', BODY_SHAPES], ['hers', FEMALE_BODY_SHAPES]]
   const gone = [...SHAPES_ON[v]].filter(s => !drawn.has(s) && !NOT_MUSCLE.includes(s))
   check(`${who}, ${v}`, gone.length === 0, gone)
 }
+
+console.log('6. The watch is the same body (1 Jan 2027, "make the watch ui match the phone")')
+for (const sex of ['male', 'female'] as const) {
+  const text = watchBodyText(sex)
+  check(`${sex}: the watch's drawing is the phone's own`, readFileSync(WATCH_BODY(sex), 'utf8') === text, 'run npx tsx scripts/gen-watch-body.ts')
+  const drawn = new Set(text.split('\n').map(l => l.split('|').slice(0, 2).join('|')))
+  check(`${sex}: every muscle the phone lights is on it`, (['front', 'back'] as const).every(v => SHAPES_ON[v].size > 0 && [...SHAPES_ON[v]].every(x => drawn.has(`${v}|${x}`) || ['head', 'hair', 'hands', 'feet', 'ankles', 'knees'].includes(x))))
+}
+check('a curve\'s two flags are spaced out for Android, and nothing else moves', spacedPath('M1 2a.84.83 51.1 01-.9-.1z') === 'M1 2a.84 .83 51.1 0 1 -.9 -.1z', spacedPath('M1 2a.84.83 51.1 01-.9-.1z'))
+const wRow = (name: string, load: string, sets = 3) => ({ id: name, name, sets, reps: '8', suggestedLoad: load, restSeconds: 90, done: 0 })
+const note = (rows: ReturnType<typeof wRow>[], more = {}) => JSON.parse(watchTodayPayload({ date: '2027-01-01', title: 'x', estimatedMax: null, rows, ...more }) ?? '{}')
+const pushRows = [wRow('Barbell Bench Press', '~80kg'), wRow('Dumbbell Lateral Raises', '~8kg per hand'), wRow('Push-Ups', 'BW')]
+const legRows = [wRow('Barbell Squats', '~100kg')]
+const homeFigure = sessionFigure(pushRows.map(r => ({ name: r.name, sets: r.sets })))
+const wNote = note(pushRows, { sex: 'female', days: [{ date: '2027-01-02', title: 'Legs', rows: legRows }] })
+check('the watch is told exactly what Home lights, and whose body', wNote.figure?.sex === 'female' && wNote.figure.view === homeFigure.view && wNote.figure.region === homeFigure.region && wNote.figure.lit.includes('chest') && Object.entries(homeFigure.lit[homeFigure.view]).every(([m, k]) => (k === 'primary' ? wNote.figure.lit : wNote.figure.dim).includes(m)), wNote.figure)
+check('a day ahead carries its own figure', wNote.days?.[0]?.figure?.region === 'lower' && wNote.days[0].figure.lit.includes('quadriceps'), wNote.days?.[0]?.figure)
+check('nothing to lift, no figure', note([], { cardio: { name: 'Easy walk', minutes: 30, effort: 'Easy' } }).figure === undefined)
+check('a bar is named for a lift on one, never per hand or body weight', wNote.exercises[0].bar === 20 && !('bar' in wNote.exercises[1]) && !('bar' in wNote.exercises[2]), wNote.exercises)
+
+const bars = (names: string[]) => names.map(n => drawnBarKg(getExerciseEntry(n)))
+check('a barbell and an EZ bar are drawn, each at its own weight', JSON.stringify(bars(['Barbell Bench Press', 'Deadlifts', 'Barbell Squats', 'Preacher Curl (EZ bar)'])) === '[20,20,20,10]', bars(['Barbell Bench Press', 'Deadlifts', 'Barbell Squats', 'Preacher Curl (EZ bar)']))
+const notBars = ['Chest Press Machine', 'Leg Press', 'Dumbbell Pullover', 'Goblet Squats', 'Smith Machine Squat', 'Trap Bar Deadlift', 'Landmine Press', 'T-Bar Rows', 'Dips (chest-focused)']
+check('a machine, a dumbbell, one end of a bar or a belt is never drawn as a barbell', notBars.every(n => drawnBarKg(getExerciseEntry(n)) === null), bars(notBars))
+check('...and the lifts named here exist', notBars.slice(0, 8).every(n => !!getExerciseEntry(n)), notBars.filter(n => !getExerciseEntry(n)))
+check('a bar lift in the other unit (Romanian deadlifts with dumbbells) sends none', !('bar' in note([wRow('Romanian Deadlifts', '~30kg per hand')]).exercises[0]))
+check('the phone\'s panel asks the same rule', /barKg=\{[^}]*drawnBarKg\(catalogEntry\)/.test(readFileSync('src/components/exercise/SetGrid.tsx', 'utf8')))
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

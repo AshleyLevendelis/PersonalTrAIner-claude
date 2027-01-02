@@ -1,6 +1,6 @@
 import { useId, useMemo } from 'react'
 import { useBodyShapes, type BodySex } from '@/hooks/useBodyShapes'
-import type { BodyView } from '@/lib/body-paths'
+import { BODY_CROP } from '@/lib/body-crop'
 import { sessionFigure } from '@/lib/session-muscles'
 
 // ---------------------------------------------------------------------------
@@ -11,12 +11,6 @@ import { sessionFigure } from '@/lib/session-muscles'
 // session's name and lifts are words on the card, so nothing is said only by the picture. Every colour is the theme's,
 // so a theme, light ones included, draws its own figure; the lit muscles' glow follows the Glow setting.
 // ---------------------------------------------------------------------------
-
-/** Each body cropped to itself, on the library's sheet (front on the left half, back on the right). */
-const CROP: Record<BodySex, Record<BodyView, [number, number, number, number]>> = {
-  male: { front: [40, 90, 646, 1260], back: [760, 90, 646, 1260] },
-  female: { front: [-6, -6, 653, 1440], back: [816, -6, 653, 1440] },
-}
 
 export function BodyStage({ exercises, sex, place }: {
   /** The session it stands behind; none, and the body is drawn unlit. */
@@ -31,7 +25,7 @@ export function BodyStage({ exercises, sex, place }: {
   const figure = useMemo(() => sessionFigure(exercises), [key])
   const id = useId().replace(/:/g, '')
   const { shapes } = useBodyShapes(sex)
-  const [x, y, w, h] = CROP[sex][figure.view]
+  const [x, y, w, h] = BODY_CROP[sex][figure.view]
   const lit = figure.lit[figure.view]
   return (
     <div aria-hidden className="body-stage" data-place={place} data-region={figure.region} data-body-figure={figure.resting ? 'resting' : figure.view} data-sex={sex}>

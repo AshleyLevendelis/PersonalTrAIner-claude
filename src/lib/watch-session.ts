@@ -10,7 +10,8 @@
 // wait here, on the phone, until the tab is open on that day; a set the tab cannot save in one tap (a weight still to
 // be typed) waits and is said, never guessed.
 // ---------------------------------------------------------------------------
-import { splitLoadDisplay, isExternallyLoaded } from './load-prescription'
+import { splitLoadDisplay, isExternallyLoaded, drawnBarKg } from './load-prescription'
+import { sessionFigure } from './session-muscles'
 import type { WatchCardio } from './planned-rounds'
 import { tracksSteps } from './cardio-kinds'
 import { getExerciseEntry } from './exercise-db'
@@ -88,6 +89,23 @@ function watchReps(r: Pick<WatchRow, 'reps' | 'timed'>): string {
   return r.timed && reps && !/s(ec\w*)?$/i.test(reps) ? `${reps}s` : reps
 }
 
+/** The bar a lift is loaded on, for the watch to draw (1 Jan 2027): the phone's own rule for its loaded bar (SetGrid's stepper). */
+function watchBarKg(r: WatchRow): number | null {
+  const entry = getExerciseEntry(r.name)
+  return /^[\d.]+ kg$/.test(watchLoadText(r)) ? drawnBarKg(entry) : null
+}
+
+/**
+ * THE FIGURE, AS HOME DRAWS IT (his "make the watch ui match the phone", 1 Jan 2027): which side, where it is cropped, what is
+ * lit and what is dim, read by the phone's one reader (session-muscles.ts). Nothing lifted, no figure.
+ */
+function watchFigure(rows: readonly WatchRow[], sex: 'male' | 'female') {
+  const f = sessionFigure(rows.map(r => r.rampFrom ?? { name: r.name, sets: r.sets }))
+  if (f.resting) return {}
+  const lit = Object.entries(f.lit[f.view])
+  return { figure: { sex, view: f.view, region: f.region, lit: lit.filter(([, k]) => k === 'primary').map(([s]) => s), dim: lit.filter(([, k]) => k === 'secondary').map(([s]) => s) } }
+}
+
 const watchExercise = (r: WatchRow, done: number, warmDone: number) => ({
   id: r.id,
   name: r.name,
@@ -101,6 +119,7 @@ const watchExercise = (r: WatchRow, done: number, warmDone: number) => ({
   // His ruling 27 Nov 2026, "Adjust reps and weight": the watch steps the weight from here, a notch at a time.
   kg: watchKg(r),
   step: r.stepKg ?? 2.5,
+  ...(watchBarKg(r) ? { bar: watchBarKg(r) } : {}),
   ...(r.askEffort ? { askEffort: true } : {}),
   ...(r.felt ? { felt: r.felt } : {}),
   ...(r.part ? { part: r.part } : {}),
@@ -163,7 +182,9 @@ export function watchTodayPayload(p: { date: string; title: string
   circuit?: import('./watch-own').WatchCircuit | null
   /** THE PROFILE THIS SESSION IS FOR (W9, watch-account.ts): the watch stamps every set logged against it with this tag,
    *  so a set reaches only the profile whose session it was, whichever profile the phone has open when it arrives. */
-  account?: string }): string | null {
+  account?: string
+  /** Whose body the watch draws (the profile's). */
+  sex?: 'male' | 'female' }): string | null {
   const ahead = (p.days ?? []).filter(d => d.date > p.date && (d.rows.length > 0 || !!d.cardio || !!d.circuit))
   if (p.rows.length === 0 && !p.cardio && !p.circuit && ahead.length === 0) return null
   return JSON.stringify({
@@ -174,6 +195,7 @@ export function watchTodayPayload(p: { date: string; title: string
     ...(p.estimatedMax === undefined ? {} : { estimatedMax: p.estimatedMax ?? 0 }),
     ...(p.estimatedMax != null && p.restingBpm != null ? { restingBpm: p.restingBpm } : {}),
     exercises: p.rows.map(r => watchExercise(r, r.done, r.warmupsDone ?? 0)),
+    ...watchFigure(p.rows, p.sex ?? 'male'),
     ...(p.now ? { now: p.now } : {}),
     // FINISHED ON THE PHONE: the watch ends its weights workout (27 Nov 2026, the battery).
     ...(p.finished ? { finished: true } : {}),
@@ -187,7 +209,7 @@ export function watchTodayPayload(p: { date: string; title: string
     // A PLANNED CARDIO SESSION (27 Nov 2026): the watch runs its rounds or minutes and logs it under this exact name.
     ...(p.cardio ? { cardio: watchCardio(p.cardio) } : {}),
     ...(p.circuit ? { circuit: p.circuit } : {}),
-    ...(ahead.length ? { days: ahead.map(d => ({ date: d.date, title: d.title, exercises: d.rows.map(r => watchExercise(r, 0, 0)), ...(d.cardio ? { cardio: watchCardio(d.cardio) } : {}), ...(d.circuit ? { circuit: d.circuit } : {}) })) } : {}),
+    ...(ahead.length ? { days: ahead.map(d => ({ date: d.date, title: d.title, exercises: d.rows.map(r => watchExercise(r, 0, 0)), ...watchFigure(d.rows, p.sex ?? 'male'), ...(d.cardio ? { cardio: watchCardio(d.cardio) } : {}), ...(d.circuit ? { circuit: d.circuit } : {}) })) } : {}),
   })
 }
 

@@ -1,5 +1,7 @@
 # The watch: his round timer's look, everywhere (1 Jan 2027)
 
+REPLACED the same day by `watch-body-look.md` (his "Build this watch look"); the layout rules stand.
+
 His words: "use the ui ux pro max plugin and revamp the watch ui". Two drawings were turned down first ("Keep the current look" then "that wasn't very good. try again"; then "Try another
 look"). The third took its look from the one watch screen he has always liked, his round timer's setup (`docs/design/watch/round-timer-setup-2026-12-04.png`), and he said **"Build this
 look"**. It REPLACES the flat black of 31 Dec ("Build A"); that build's layout rules stand. Pictures of the built app: `docs/design/watch/round-timer-look/`.
