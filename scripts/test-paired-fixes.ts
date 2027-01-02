@@ -822,7 +822,7 @@ void (async () => {
       check('24c. each block from the one before it, the testing week no part of it, a lighter week never raised', held[1] === 40 && held[2] === 40 + st && held[3] <= held[2] && held[4] === 40 + 2 * st, held)
       check('24d. at 74 with nothing ticked, or a weight he gave us, nothing moves', go(plan3(), person('1010100', { age: 74 })).join() === '30,40,80,50,100' && go(plan3(), old, true).join() === '30,40,80,50,100')
       const small = (kg: number, next: number) => { const w = [wk(2, 1, kg), wk(5, 2, next)].map(x => ({ ...x, days: x.days.map((d: any) => ({ ...d, exercises: d.exercises.map((e: any) => ({ ...e, name: 'Lateral Raises' })) })) })); return go(w, person('1010100', { age: 30 }))[1] }
-      check('24f. at 30 a small single-joint move climbs a step and one past 12 kg is left alone', small(6, 12) === 6 + load.smallestStepKg(entry('Lateral Raises')) && small(14, 20) === 20, [small(6, 12), small(14, 20)])
+      check('24f. at 30 a small single-joint move climbs a step and one past 12 kg is left alone', small(6, 12) === 6 + load.smallestStepKg(entry('Lateral Raises'), 6) && small(14, 20) === 20, [small(6, 12), small(14, 20)])
       const goblet = [wk(2, 1, 8), wk(5, 2, 12)].map(w => ({ ...w, days: w.days.map((d: any) => ({ ...d, exercises: d.exercises.map((e: any) => ({ ...e, name: 'Goblet Squats' })) })) }))
       check('24g. at 30 a leg press is left alone, and so is a light goblet squat', go(plan3(), person('1010100', { age: 30 })).join() === '30,40,80,50,100' && go(goblet, person('1010100', { age: 30 })).join() === '8,12')
       check('24e. a weight he set himself is his', go([wk(2, 1, 40), wk(5, 2, 80, {}, { weight_set_by_user: true })], old)[1] === 80)

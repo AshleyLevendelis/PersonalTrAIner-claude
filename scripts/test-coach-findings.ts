@@ -151,7 +151,7 @@ async function main() {
     check('one set a rep short: nothing', !one(await after(MO(6)), 'all_top'))
     usual(); log(MO(6), BENCH, at(80, 8, 8, 8), { effort: 'hard' })
     check('Too hard, and the card holds: nothing', !said(one(await after(MO(6)), 'all_top'), MO(6)))
-    usual(); log(MO(6), RAISE, at(10, 15, 15, 15), { effort: 'right' })
+    usual(); log(MO(6), RAISE, at(10, 13, 13, 13), { effort: 'right' })
     const small = await shown(MO(6), RAISE)
     check('a small load whose card asks for more reps first: nothing', small.kg === 10 && !said(one(await after(MO(6)), 'all_top'), MO(6)), small)
     usual(); log(WE(6), CHIN, bw(8, 8, 8))
@@ -406,6 +406,8 @@ async function main() {
     check('...for a heaviest as well', withBest?.also?.[0].state === '102.5' && pr?.state === '102.5', { withBest, pr })
     const quietly = async (b: object) => (await week(2, 4, { recentBests: [{ ...best[0], ...b }] })).length
     check('...and by the same rule: the plan\'s own step, or a record with nothing to compare, is not news', (await quietly({ previous: 97.5 })) === 0 && (await quietly({ previous: undefined })) === 0 && (await quietly({})) > 0)
+    // (The raise is two reps off its fifteen since 2 Jan 2027, and nearer than the row: put well short, so the row is the one.)
+    db.table('exercise_set_logs').filter(r => r.exercise_name === RAISE).forEach(r => { r.reps_completed = 11 })
     db.table('exercise_set_logs').filter(r => r.exercise_name === ROW).forEach(r => { r.reps_completed = 9 })
     check('three reps to find is near', /three reps off going up/.test(said((await week(3, 3))[0], sat) ?? ''))
     db.table('exercise_set_logs').filter(r => r.exercise_name === ROW).slice(0, 1).forEach(r => { r.reps_completed = 8 })
