@@ -2,7 +2,7 @@
 
 Newest first. One line each.
 
-- [ ] **THE PHONE IN THE BODY LOOK, PART 4: RINGS, HIS SET ROWS, NUMBERED PLATES (2 JAN 2027, his comments on the design, then "Build them into the app").** `docs/plans/phone-body-look.md`, part 4. Presentation only.
+- [x] **THE PHONE IN THE BODY LOOK, PART 4: RINGS, HIS SET ROWS, NUMBERED PLATES (2 JAN 2027, his comments on the design, then "Build them into the app").** `docs/plans/phone-body-look.md`, part 4. Presentation only.
   - **Chosen by him**: "change these back to rings" (Nutrition); the plate calculator "as clear" as the full one, the whole bar kept, its numbers on the plates, "move this below the timers"; on a set "the old view
     was better", no bar "only when a user wants to open it", "add the plate calculator button". These REVERSE three picks of 1-2 Jan: the tall bars, the big − / + panel, the plate card first on Tools.
   - **Decided here**: the circle holds protein, carbs, fat and water (calories stay the big number, never twice); one Plate calculator button a lift, opening at the next set's weight, in place of a disc in every
@@ -12,8 +12,9 @@ Newest first. One line each.
   - **Independent review, six faults, all fixed**: a set the server refused, or one changed after it was logged, still looked done; the plate calculator reopened on whatever was typed for the last set (older); the button
     stood under belted pull-ups, where a belt read as "lighter than the 20 kg bar"; a ring at 97% looked closed; the tour and the coach's map still described the old Nutrition page; the plate contrast check measured a
     palette no screen drew. Full run: the next set's tick had lost its edge in every theme. Five more breaks, caught in a browser. The tour changes with the app; the coach's map needs the `chat-gemini` deploy.
+  - **Full run 2 Jan 2027**: 970 checks; seven failed: three drivers misreading the new colour format or the water row (fixed, re-run green) and the four that always fail here. Merged to `main` with part 3, his "put it live when the check is clean".
   - **CSCS**: nothing prescribed changes. The watch still draws the loaded bar while lifting: his to say.
-- [ ] **THE PHONE IN THE BODY LOOK, PART 3: SETUP AND PROFILE (2 JAN 2027, his "now do profile and setup").** `docs/plans/phone-body-look.md`, part 3. Presentation only.
+- [x] **THE PHONE IN THE BODY LOOK, PART 3: SETUP AND PROFILE (2 JAN 2027, his "now do profile and setup").** `docs/plans/phone-body-look.md`, part 3. Presentation only.
   - **Mine**: two people on the welcome screen (it cannot know who is there); no figure beside any setup question, the injuries and health ones above all; Profile's body lit by this week's plan; emojis off Profile's
     choices (he called the icon look childish, and setup has none); the summary's "Label: answer" is now two columns, so drivers that read the colon were re-aimed.
   - **CSCS**: nothing prescribed changes.
