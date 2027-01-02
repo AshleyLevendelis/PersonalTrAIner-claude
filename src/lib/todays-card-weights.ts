@@ -880,7 +880,9 @@ function planSlotReader({ today, liveWeekPlan, mesocycle, planCreatedAt, profile
   // on any day of it.
   const opensAt = (week: MesocycleWeek | undefined, day: string, name: string): Exercise | undefined => {
     const loading = week ? (mesocycle ?? []).filter(w => w.block_number === week.block_number && !w.is_deload && !w.isCalibrationWeek).sort((a, b) => a.week_number - b.week_number) : []
-    const held = (d: WorkoutDay) => d.exercises.find(e => e.name === name)
+    // (A plan made again from the session sheet part-way through a block opens there: the old plan's weeks behind it asked for other reps.)
+    const sheet = !!week?.days.some(d => d.exercises.some(e => e.name === name && e.slot))
+    const held = (d: WorkoutDay) => d.exercises.find(e => e.name === name && (!sheet || !!e.slot || !!e.added_by_person))
     return loading.flatMap(w => w.days.filter(d => d.day === day).map(held)).find(e => e != null) ?? loading.flatMap(w => w.days.map(held)).find(e => e != null)
   }
   // FROM 28 WEEKS HER ROW ONLY EVER COMES DOWN, like her weights: a new block that opens higher (or the weeks after the testing
@@ -903,12 +905,14 @@ function planSlotReader({ today, liveWeekPlan, mesocycle, planCreatedAt, profile
     if (!slot) return null
     const day = own ? todayName : WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()]
     const opens = opensAt(week, day, name), todayOpens = own ? undefined : opensAt(todayWeek, todayName, name)
+    const todayRow = todayWeek?.days.find(d => d.day === todayName)?.exercises.find(e => e.name === name)
     const mine = own ? undefined : then.days.find(d => d.day === todayName)?.exercises.find(e => e.name === name)
     return {
       ...(slot.eased_back === true && !own ? { eased: true } : {}), kind: week?.is_deload ? 'deload' : week?.isCalibrationWeek ? 'testing' : 'loading', block: week?.block_number ?? null,
       range: repRange(slot.reps), opening: herOpening(opens ? repRange(opens.reps) : null, week, day, name), sets: slot.sets, perSetKg: slot.per_set_load?.map(x => x.load_kg),
       // Another weekday's slot at other reps: that week's own slot for today's weekday says so, or, where today's was added
       // since, the reps this block opened each at.
+      ...(!own && !slot.slot && !!todayRow?.slot ? { oldPlan: true } : {}),
       otherDay: mine ? mine.reps !== slot.reps : !own && !!opens && !!todayOpens && week?.block_number === todayWeek?.block_number && opens.reps !== todayOpens.reps,
     }
   }

@@ -10,7 +10,7 @@
 // ---------------------------------------------------------------------------
 
 import { sheetChoices, sheetPick, sheetPlan, withPairsBack } from './blueprint-edit'
-import { fromHim } from './no-rise-on-rebuild'
+import { fromHim, lowerTo } from './no-rise-on-rebuild'
 import { setDumbbellRack } from './dumbbell-rack'
 import { BLUEPRINTS_IN_BUILD, fromSource, planSource } from './plan-source'
 import { gpHoldState, waitsForGp } from './gp-hold'
@@ -1129,6 +1129,11 @@ async function carryHerChoices(
         })
         if (r.patched || r.unmarked) week = r.next[0]
         if (r.patched) touched.add(day.day)
+      } else if (BLUEPRINTS_IN_BUILD && plan.newMake && was && fromHim(was.row) && kg != null && !week.is_deload && slot.slot && slot.load_source !== 'ramp_estimate') {
+        // (An old plan made again from the sheet: what his sets proved, in the sheet's own reps, speaks over the sheet's guess in both
+        // directions. 62.5 kg for 6-8 came over as 62.5 for 8-12, and the card called it his build-up's.)
+        const lower = lowerTo(slot, kg)
+        if (lower) { week = { ...week, days: week.days.map(d => (d.day === day.day ? { ...d, exercises: d.exercises.map(e => (e === slot ? lower : e)) } : d)) }; touched.add(day.day) }
       }
     }
   }

@@ -35,7 +35,7 @@ import { sheetPlan } from './blueprint-edit'
 import { BLUEPRINTS_IN_BUILD } from './plan-source'
 import { keepAfterRebuild, keepHisLifts, shapeOf, earnedMainKg, profileForWeeks } from './keep-his-lifts'
 import {
-  PLAN_ENGINE_VERSION, inTestingWeek, landingStillUndoable, planIsOlder, stampEngineVersion, pendingSafetyFix, safetyFixToApply,
+  PLAN_ENGINE_VERSION, OLD_GENERATOR_VERSION, latestVersionFor, inTestingWeek, landingStillUndoable, planIsOlder, stampEngineVersion, pendingSafetyFix, safetyFixToApply,
   rememberSafetyUndone, rememberSafetyChecked, safetyFixSettled, SAFETY_FIX_REACH, type PlanAhead, type PlanUpdateController, type PlanUpdateLive,
 } from './plan-version'
 
@@ -230,6 +230,8 @@ interface Built {
   lines: string[]
   summary: string
   counts: string
+  /** The weeks ahead are the session sheet's. */
+  sheet: boolean
 }
 
 const median = (xs: number[]): number => { const s = [...xs].sort((a, b) => a - b); return s.length === 0 ? 0 : s.length % 2 ? s[(s.length - 1) / 2] : Math.round((s[s.length / 2 - 1] + s[s.length / 2]) / 2) }
@@ -318,7 +320,7 @@ async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdat
   }
 
   const start = { fromWeek: live.liveWeek, fromDate: live.today, said: 'from today' }
-  const general = describeRebuild(plan, withoutStamps(next), { start, planCreatedAt: live.planCreatedAt, moves: context.calendar.moves, today: live.today })
+  const general = describeRebuild(withoutStamps(plan), withoutStamps(next), { start, planCreatedAt: live.planCreatedAt, moves: context.calendar.moves, today: live.today })
   const shape = describeShapeChanges(plan, next, live.planCreatedAt)
   // describeRebuild's week line stays where it says what the shape line does not: a day whose session changed.
   const weekLine = general.find(l => /^Week \d+: /.test(l))
@@ -333,7 +335,7 @@ async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdat
     ...general.slice(1).filter(l => !/^Week \d+: /.test(l) && !/^New in your plan: /.test(l) && !/^Leaves your plan: /.test(l)),
   ]
   const { summary, counts } = summariseUpdate(plan, next, { liveWeek: live.liveWeek, today: live.today, planCreatedAt: live.planCreatedAt }, new Set(arrived.map(a => a.name)).size)
-  return { next, changed, lines: changed.length > 0 ? lines : [], summary, counts }
+  return { next, changed, lines: changed.length > 0 ? lines : [], summary, counts, sheet }
 }
 
 // ---------------------------------------------------------------------------
@@ -519,7 +521,7 @@ export function makePlanUpdateController(live: PlanUpdateLive): PlanUpdateContro
     if (live.paused) return { kind: 'not_now', reason: 'paused', text: PLAN_UPDATE_WORDS.paused }
     if (inTestingWeek(live.mesocycle, live.liveWeek)) return { kind: 'not_now', reason: 'testing_week', text: PLAN_UPDATE_WORDS.testingWeek }
     if (!live.mesocycle.some(w => w.week_number >= live.liveWeek)) return { kind: 'no_weeks', text: PLAN_UPDATE_WORDS.noWeeksLeft }
-    if (!planIsOlder(live.mesocycle, ahead)) return { kind: 'up_to_date', text: PLAN_UPDATE_WORDS.upToDate }
+    if (!planIsOlder(live.mesocycle, ahead, undefined, latestVersionFor(live.profile))) return { kind: 'up_to_date', text: PLAN_UPDATE_WORDS.upToDate }
     return null
   }
   // A day the update may change: not trained, not a session moved and still owed (the road's own two guards).
@@ -612,7 +614,7 @@ export function makePlanUpdateController(live: PlanUpdateLive): PlanUpdateContro
         const context = await live.loadContext()
         if (context.readFailed) return { kind: 'error', text: PLAN_UPDATE_WORDS.couldNotCheck }
         // UP TO DATE BY VERSION: the older days must be ones the update may change (not trained, not owed).
-        if (!planIsOlder(live.mesocycle, ahead, changeable(context))) {
+        if (!planIsOlder(live.mesocycle, ahead, changeable(context), latestVersionFor(live.profile))) {
           const r: PlanUpdateTrial = { kind: 'up_to_date', text: PLAN_UPDATE_WORDS.upToDate }
           live.memory.trial = { key, result: r }
           return r
@@ -622,8 +624,9 @@ export function makePlanUpdateController(live: PlanUpdateLive): PlanUpdateContro
         if ('error' in built) return built.error === 'no_weeks' ? { kind: 'no_weeks', text: PLAN_UPDATE_WORDS.noWeeksLeft } : { kind: 'error', text: PLAN_UPDATE_WORDS.failed }
         // NOTHING HE WOULD SEE CHANGES (the lead's ruling, 11 Dec 2026): no card that does nothing. The days ahead are
         // marked current quietly (bookkeeping, not a change to his plan), so the trial does not run again every day.
-        if (built.lines.length === 0) {
-          const his = stampEngineVersion(live.mesocycle, { liveWeek: live.liveWeek, planCreatedAt: live.planCreatedAt, today: live.today })
+        // (Nor one where the sheet turns out not to write his week, and the old generator has nothing newer for him either.)
+        if (built.lines.length === 0 || (!built.sheet && !planIsOlder(live.mesocycle, ahead, changeable(context), OLD_GENERATOR_VERSION))) {
+          const his = stampEngineVersion(live.mesocycle, { liveWeek: live.liveWeek, planCreatedAt: live.planCreatedAt, today: live.today }, undefined, PLAN_ENGINE_VERSION)
           const r: PlanUpdateTrial = { kind: 'up_to_date', text: PLAN_UPDATE_WORDS.upToDate }
           live.memory.trial = { key, result: r }
           try { await live.save(his, true); live.show(his) } catch (err) { console.error('Marking the plan current did not save (it is asked again tomorrow):', err) }
@@ -653,7 +656,7 @@ export function makePlanUpdateController(live: PlanUpdateLive): PlanUpdateContro
       try {
         const context = await live.loadContext()
         if (context.readFailed) return { ok: false, text: PLAN_UPDATE_WORDS.couldNotCheck }
-        if (!planIsOlder(live.mesocycle, ahead, changeable(context))) return { ok: false, text: PLAN_UPDATE_WORDS.upToDate }
+        if (!planIsOlder(live.mesocycle, ahead, changeable(context), latestVersionFor(live.profile))) return { ok: false, text: PLAN_UPDATE_WORDS.upToDate }
         const built = await build(live, context, seedKey)
         if ('error' in built) return { ok: false, text: built.error === 'no_weeks' ? PLAN_UPDATE_WORDS.noWeeksLeft : PLAN_UPDATE_WORDS.failed }
         try {

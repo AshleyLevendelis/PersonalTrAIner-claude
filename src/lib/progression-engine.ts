@@ -217,6 +217,8 @@ export interface PlanSlotOn {
   perSetKg?: number[]
   /** The lift is on another weekday than today's, at a different rep range (the same lift twice a week). */
   otherDay: boolean
+  /** That day was the old generator's and today's is the session sheet's ("Update my plan"): its reps say nothing about today's. */
+  oldPlan?: boolean
   /** The first session back after weeks away, read as the one it stood for (eased-log.ts): one step at most, and never one of two running. */
   eased?: boolean
 }
@@ -926,7 +928,7 @@ async function recommendFromLog(
   const reps = last.judged.map(s => s.reps_completed)
   // THAT WEIGHT IN TODAY'S REPS, where last time was another block's or another day's range: his best set there, with the
   // reps he had left, taken to today's top with 2 in reserve (the reading a deload resume uses).
-  const otherRange = !!lastPlan?.range && lastPlan.kind === 'loading' && (lastPlan.otherDay || (todayPlan?.block != null && lastPlan.block !== todayPlan.block))
+  const otherRange = !!lastPlan?.range && lastPlan.kind === 'loading' && (lastPlan.otherDay || lastPlan.oldPlan || (todayPlan?.block != null && lastPlan.block !== todayPlan.block))
     && !(lastPlan.range[0] === todayRange[0] && lastPlan.range[1] === todayRange[1])
   const saidTodayKg = otherRange ? saidInReps(last.judged.map(s => ({ kg: Number(s.weight_kg), reps: s.reps_completed })), effort, todayRange[1], kg => (loaded ? roundToPlate(kg, loadingMode(entry!)) : kg)) : undefined
   const tried = last.sets.filter(s => Number(s.weight_kg) > lastWeight).sort((a, b) => Number(b.weight_kg) - Number(a.weight_kg))[0]
@@ -1007,10 +1009,10 @@ async function recommendFromLog(
   }
 
   // ANOTHER RANGE, AND NONE OF ITS OWN TO READ: that set in today's reps, never past one session's move.
-  if (saidTodayKg != null && lastPlan!.otherDay) {
+  if (saidTodayKg != null && (lastPlan!.otherDay || lastPlan!.oldPlan)) {
     const weightKg = Math.min(saidTodayKg, sessionRaiseCeilingKg(lastWeight, increment, progressionShape(exerciseName, ctx)))
     return { ...said, repsRow: aim !== todayRange ? aim : undefined, weightKg, didProgress: false,
-      note: `From your ${lastWeight}kg × ${Math.max(...reps)} on your other day: ${weightKg}kg for ${todayRange[0]}-${todayRange[1]} reps.` }
+      note: `From your ${lastWeight}kg × ${Math.max(...reps)} ${lastPlan!.otherDay ? 'on your other day' : 'on your old plan'}: ${weightKg}kg for ${todayRange[0]}-${todayRange[1]} reps.` }
   }
 
   // THE TOP OF THE RANGE THAT SESSION WAS PRESCRIBED (L5): 8 on a 6-8 is the top, even when today reads 7-9.

@@ -16,6 +16,8 @@ import type { MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import type { PlanEditContext } from './plan-adaptations'
 import type { PlanUpdateTrial, PlanUpdateOutcome } from './plan-update'
 import { planDayDate } from './plan-guard'
+import { planSource } from './plan-source'
+import { enjoyedTrainingOf } from './enjoyed-training'
 
 /**
  * The version of the app's programming. 2 (11 Dec 2026): fewer exercises at three sets, a warm-up sized to the session,
@@ -43,6 +45,19 @@ import { planDayDate } from './plan-guard'
  * are new; every saved plan is older and is offered it. Never a safety fix: it changes which exercises.
  */
 export const PLAN_ENGINE_VERSION = 12
+/**
+ * 12 IS THE SESSION SHEET, AND THE SHEET DOES NOT WRITE EVERYBODY'S WEEK (circuits, classes and jump training, the walking pathway, one day or
+ * seven). Those plans come from the old generator, which 12 did not change: 11 is the latest for them, so nobody is offered an update that
+ * would only draw the same plan again. Their plan is stamped 11, so the day the sheet does write their week they are offered it.
+ */
+export const OLD_GENERATOR_VERSION = 11
+export function latestVersionFor(profile: Pick<UserProfile, 'training_days'> & { enjoyed_training?: readonly string[] | null } | null | undefined): number {
+  const days = profile?.training_days?.filter(d => d.available).length
+  return planSource() === 'scored' || enjoyedTrainingOf(profile).length > 0 || (days != null && (days < 2 || days > 6)) ? OLD_GENERATOR_VERSION : PLAN_ENGINE_VERSION
+}
+/** What a plan made now is stamped: by who made it. */
+const versionMade = (weeks: readonly MesocycleWeek[]): number =>
+  weeks[weeks.length - 1]?.days.some(d => d.day_type && d.exercises.length > 0) ? PLAN_ENGINE_VERSION : OLD_GENERATOR_VERSION
 
 /**
  * SAFETY FIXES (his ruling 21 Dec 2026, "Apply safety fixes silently", over offer-only and over always-apply). A version
@@ -122,7 +137,7 @@ export function stampEngineVersion(
   weeks: MesocycleWeek[],
   at: PlanAhead,
   only?: (weekNumber: number, dayName: string) => boolean,
-  version = PLAN_ENGINE_VERSION,
+  version = versionMade(weeks),
 ): MesocycleWeek[] {
   return weeks.map(w => {
     if (w.week_number < at.liveWeek) return w
@@ -143,10 +158,10 @@ const isSessionDay = (d: WorkoutDay): boolean => d.exercises.length > 0 || !!d.p
  * behind him are history and never make a plan "older". `mayChange` narrows it to days the update could change (not
  * trained, not owed): the trial passes it, so a plan whose only older day is one nothing may touch is up to date.
  */
-export function planIsOlder(weeks: readonly MesocycleWeek[], at: PlanAhead, mayChange?: (weekNumber: number, dayName: string) => boolean): boolean {
+export function planIsOlder(weeks: readonly MesocycleWeek[], at: PlanAhead, mayChange?: (weekNumber: number, dayName: string) => boolean, latest = PLAN_ENGINE_VERSION): boolean {
   const max = planStamp(weeks)
   return weeks.some(w => w.days.some(d => isSessionDay(d) && isAhead(at, w.week_number, d.day)
-    && (!mayChange || mayChange(w.week_number, d.day)) && dayEngineVersion(d, max) < PLAN_ENGINE_VERSION))
+    && (!mayChange || mayChange(w.week_number, d.day)) && dayEngineVersion(d, max) < latest))
 }
 
 /**
@@ -259,9 +274,9 @@ export function inTestingWeek(weeks: readonly MesocycleWeek[], liveWeek: number)
 }
 
 /** Offered at all: a plan, running, past its testing week, with a session ahead below today's version. */
-function mayOfferUpdate(live: Pick<PlanUpdateLive, 'mesocycle' | 'liveWeek' | 'planCreatedAt' | 'today' | 'paused'>): boolean {
+function mayOfferUpdate(live: Pick<PlanUpdateLive, 'profile' | 'mesocycle' | 'liveWeek' | 'planCreatedAt' | 'today' | 'paused'>): boolean {
   return live.mesocycle.length > 0 && !live.paused && !inTestingWeek(live.mesocycle, live.liveWeek)
-    && planIsOlder(live.mesocycle, { liveWeek: live.liveWeek, planCreatedAt: live.planCreatedAt, today: live.today })
+    && planIsOlder(live.mesocycle, { liveWeek: live.liveWeek, planCreatedAt: live.planCreatedAt, today: live.today }, undefined, latestVersionFor(live.profile))
 }
 
 /** A safety fix to apply on its own: running, not undone on this phone, missing from the plan ahead (testing week or not). */

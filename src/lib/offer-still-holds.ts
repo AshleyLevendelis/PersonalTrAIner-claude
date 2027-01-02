@@ -19,7 +19,7 @@
 //
 // Pure apart from the two reads the day check needs, so a gate can ask it with a fake database.
 // ---------------------------------------------------------------------------
-import { planIsOlder } from './plan-version'
+import { latestVersionFor, planIsOlder } from './plan-version'
 import type { MesocycleWeek, WorkoutDay } from './types'
 import { addDays, resolveMoveTarget, sessionForDate, planDayChange, markedDay, type DayMark } from './session-move'
 import { dayHasSession } from './day-verbs'
@@ -166,7 +166,7 @@ export async function offerStillHolds(kind: string, payload: Record<string, unkn
       return payload.fromDate === ctx.today && planIsOlder(ctx.mesocycle, {
         liveWeek: Number(payload.fromWeek), today: ctx.today,
         planCreatedAt: typeof payload.planCreatedAt === 'string' ? payload.planCreatedAt : undefined,
-      })
+      }, undefined, latestVersionFor(ctx.liveProfile as unknown as Parameters<typeof latestVersionFor>[0]))
     // SMARTER BLOCKS (smart-blocks-controller.ts): only on the day it was worked out; the controller re-works the offer
     // at the tap and refuses one that is no longer the same. The key is scope:date:plan print (scopeOfKey): its DATE is read.
     case 'propose_block_decision':
