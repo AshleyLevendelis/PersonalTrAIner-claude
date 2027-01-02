@@ -86,7 +86,7 @@ console.log('\n5. The box, drawn')
   const clock = (shape: 'dock' | 'row') => Number(/text-\[([\d.]+)rem\][^"]*"[^>]*data-testid="t-clock"/.exec(draw(60_000, shape))?.[1] ?? 0)
   // His 19 Nov 2026 "the rest timer isn't easy to see from a distance when your phone is down": floors, never shrunk back.
   check('the clock reads from a distance: 2.25rem on the bar, 2.5rem on the row', clock('dock') >= 2.25 && clock('row') >= 2.5, { dock: clock('dock'), row: clock('row') })
-  check('the row\'s progress bar is thick enough at arm\'s length (8 px)', /mt-2\.5 h-2 /.test(draw(60_000, 'row')))
+  check('the row\'s progress bar is thick enough at arm\'s length (8 px at least)', Number(/body-rest-bar h-([\d.]+) /.exec(draw(60_000, 'row'))?.[1] ?? 0) * 4 >= 8)
   check('...and it is part-filled part-way', /width:66\.6/.test(draw(60_000, 'row')) && /width:33\.3/.test(draw(60_000, 'dock')))
 }
 
