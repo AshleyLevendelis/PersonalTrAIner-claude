@@ -3,6 +3,8 @@
  * figure: a second figure falling for the same person is not covered. test:nobody-worse fails on a line nobody needs.
  */
 export const EXCEPTIONS: { who: string[]; figures: string[]; why: string }[] = [
+  { who: ['d209', 'light45-old', 'bp-66', 'r240'], why: 'a beginner\'s first price on a machine or a pair fails safe (the weight fixes of 2 Jan 2027, docs/plans/sim-lived.md): the old one stood over what people of that size lift, and his log brings it up',
+    figures: ['end_legs', 'end_row', 'b2_push', 'end_push'] },
   { who: ['d55', 'd103', 'd218', 'd301', 'd315', 'seven-cardio2-man'], why: 'asked to train all seven days and now has one day of rest; what fell is that day\'s work',
     figures: ['days', 'sets', 'm_chest', 'm_back', 'h_shoulders', 'h_triceps', 'h_biceps', 'p_push', 'p_overhead', 'p_row', 'p_pulldown', 'd_overhead', 'd_push', 'loaded_overhead', 'loaded_row', 'loaded_pulldown', 'cardio'] },
   { who: ['r258'], why: 'the same, for an advanced lifter with two of her days cardio: four lifting days for five, squats and hinges still on two of them each (before the fix the hinge fell to 3.8 sets on one day)',
@@ -74,6 +76,7 @@ export const EXCEPTIONS: { who: string[]; figures: string[]; why: string }[] = [
  * excuses the fall that was read, not a further one: past its value test:nobody-worse fails again and it is read afresh.
  */
 export const ACCEPTED: Record<string, number> = {
+  'd209|end_legs': 52.6, 'light45-old|end_row': 8.3, 'bp-66|b2_push': 22.5, 'r240|end_push': 28.7,
   'd161|m_quads': 7.5, 'd161|p_legs': 7.5, 'd161|d_legs': 1.3, 'd242|loaded_legs': 3.6, 'd77|end_legs': 38.3,
   'd23|end_legs': 78.6, 'd23|b2_legs': 71.8,
   'd45|h_glutes': 10.4, 'd45|p_hinge': 6,
