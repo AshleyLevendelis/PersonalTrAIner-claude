@@ -531,7 +531,7 @@ const FULL_AND_MORE: Record<Exclude<DayTypeId, `A2 ${string}`>, DayType> = /* @_
   'B body': { title: 'Full Body B', named: true, warmup: 'hinge', legsLead: true, places: [
     p('HINGE', 1, E), p('SINGLE-LEG', 2, E), p('V-PRESS', 2, { ...E, pair: 'A' }), p('V-PULL', 2, { ...E, pair: 'A' }), p('TRUNK', 3, { sets: 2 }), p('CURL', 3, { pair: 'B' }), p('CALF', 3, { pair: 'B' }), p('REAR DELT', 3, { sets: 2 })] },
   'C body': { title: 'Full Body C', named: true, warmup: 'glute', legsLead: true, places: [
-    p('THRUST', 1, E), p('SQUAT', 2, { ...E, only: { notWindows: SHORT } }), p('INCLINE', 2, { ...E, pair: 'A' }), p('ROW', 2, { ...E, pair: 'A', start: 'Towel Row' }), p('ANTI-ROTATION', 3, { sets: 2 }), p('CURL', 3, { pair: 'B' }), p('TRICEPS', 3, { pair: 'B' }), p('CALF', 3, { only: { windows: LONG } })] },
+    p('THRUST', 1, E), p('SQUAT', 2, { ...E, only: { notWindows: SHORT } }), p('INCLINE', 2, { ...E, pair: 'A' }), p('ROW', 2, { ...E, pair: 'A', start: 'Towel Row' }), p('ANTI-ROTATION', 3, { ...E, sets: 2 }), p('CURL', 3, { pair: 'B' }), p('TRICEPS', 3, { pair: 'B' }), p('CALF', 3, { only: { windows: LONG } })] },
   // --- no kit, half an hour, and the goal is conditioning: four moves as two pairs on short rests, then a hard few minutes
   'A circuit': { title: 'Circuit A', named: true, warmup: 'squat', legsLead: true, places: [
     p('SQUAT', 1, { ...E, pair: 'A' }), p('H-PRESS', 2, { ...E, sets: 'lead', pair: 'A' }), p('ROW', 2, { ...E, sets: 'lead', pair: 'B' }), p('CURL', 3, { ...E, pair: 'B', sets: 'lead' })] },

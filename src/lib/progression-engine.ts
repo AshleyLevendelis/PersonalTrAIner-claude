@@ -690,7 +690,7 @@ export function catchUpBarred(exerciseName: string, ctx: Lifter): boolean {
   return heldByBody(exerciseName, ctx) || ctx.experience === 'beginner' || (ctx.experience === 'novice' && (getExerciseEntry(exerciseName)!.loads_joints ?? []).includes('lower_back_axial'))
 }
 /** The part of it that is about the body, or not known, and not about the level. */
-export function heldByBody(exerciseName: string, ctx: Lifter): boolean {
+function heldByBody(exerciseName: string, ctx: Lifter): boolean {
   const entry = getExerciseEntry(exerciseName)
   if (!entry || ctx.experience == null || ctx.experience === '' || ctx.flaggedJoints == null) return true
   // A health-conditions list not read is not known (pregnancy lives there): no catch-up (the lead's review, 18 Dec 2026).
@@ -703,7 +703,7 @@ export function repShapeFor(exerciseName: string, ctx: Lifter): RepShape {
   return !entry || !/^tier[12]_compound$/.test(entry.mechanics_tier) ? SMALL_SHAPE : ctx.experience === 'beginner' || heldByBody(exerciseName, ctx) ? BIG_SHAPE_HELD : BIG_SHAPE
 }
 /** How the same weight is made harder, in the words of the card. (Never one leg for two: at twelve good reps that is two or three.) */
-export const harderWords = (exerciseName: string): string => {
+const harderWords = (exerciseName: string): string => {
   const e = getExerciseEntry(exerciseName)
   return `hold each rep still for 2 seconds at the ${e && (/pull/.test(e.movement_pattern) || /Thrust|Bridge/.test(e.name)) ? 'top' : 'bottom'}`
 }

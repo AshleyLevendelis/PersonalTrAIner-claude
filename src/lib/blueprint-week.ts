@@ -632,8 +632,8 @@ function buildDay(w: Who, week: Week, day: string, type: DayTypeId, ctx: Ctx & {
     if (big.length) return true
     for (const tier of [3, 2] as const) for (const d of [...drafts].reverse()) {
       const both = drafts.filter(o => d.place.pair && o.place.pair === d.place.pair)
-      // (For muscle the press and the pull keep their third set while there is small work to give up instead.)
-      if (tier === 2 && w.goal === 'hypertrophy' && drafts.some(o => !o.place.must)) return false
+      // (The press and the pull keep their third set while there is small work to give up instead: two sets of a bench beside three of a calf raise is the wrong way round.)
+      if (tier === 2 && drafts.some(o => !o.place.must)) return false
       if (d.place.tier !== tier || both.length !== 2 || (w.learner && tier < 3) || both.some(o => o.extra || setsOf(w, o.place) < 3)) continue
       for (const o of both) { o.extra = -1; more.set(o.key, -1) }
       return true

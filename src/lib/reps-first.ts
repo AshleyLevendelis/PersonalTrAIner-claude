@@ -21,7 +21,7 @@
 export const REPS_FIRST_CEILING = 20
 /** What a step leaves him with two in reserve, and the fewest it ever may: seven with two in hand is eight with one. */
 const FEWEST_AFTER_STEP = 8
-export const FEWEST_EVER = 7
+const FEWEST_EVER = 7
 /** `most`: reps on every set, at most. `aimed` and `least`: what a step leaves with two in reserve, and the fewest it may. `after`: the range after a step that lands under the bottom of his own, until its top is on every set. */
 export interface RepShape { most: number; aimed: number; least: number; after: readonly [number, number] }
 export const SMALL_SHAPE: RepShape = { most: REPS_FIRST_CEILING, aimed: FEWEST_AFTER_STEP, least: FEWEST_EVER, after: [8, 12] }
