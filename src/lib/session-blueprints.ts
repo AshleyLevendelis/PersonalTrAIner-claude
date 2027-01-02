@@ -648,8 +648,8 @@ export const CARDIO = {
   piece: { rounds: 8, work: 30, rest: 30, effort: 7, easyEnds: 2, short: 6, text: 'strong, never all-out' },
   /** Fat loss or a conditioning goal for somebody who loves cardio: two real sessions a week in the plan, each at another time of a lifting day, so neither eats the lifting: these rounds after the last leg day's work, and the week's easy session. */
   loved: { rounds: 10, work: 30, rest: 30, effort: 7, easyEnds: 3 },
-  /** A beginner's muscle-gain day ends on its set cap with time over: the week's walk goes there, this long at least. */
-  walkAfter: { least: 12, most: 20 },
+  /** What is left of a session under the time asked for goes to an easy walk, this long at least. */
+  walkAfter: { least: 8, most: 20 },
   /** A conditioning goal with no sport: one session on a day of its own. */
   intervals: { rounds: 5, work: 60, rest: 60, effort: 7, easyEnds: 5 },
   /** A conditioning goal is trained inside every session, whatever the time: the lifts that fit beside it are the lifting. */

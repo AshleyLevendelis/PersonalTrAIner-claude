@@ -866,7 +866,7 @@ function weekOf(chosen: UserProfile, b: number, options: BlueprintOptions, gone:
   // (Nothing new while pregnant: theirs stays as it was, an offer.)
   const inPlan = w.goal === 'fat_loss' && !runs && !fighter && !w.pregnant
   const want = runs ? 0 : ((w.goal === 'hypertrophy' && hates) || fighter ? 0 : CARDIO.easy[w.goal].days) - own.length
-  const walks = w.level === 'beginner' && !w.lowRecovery && !inPlan, inside = w.lowRecovery || w.goal === 'fat_loss'
+  const walks = w.level === 'beginner' && !w.lowRecovery && !inPlan, inside = (walks && w.goal !== 'hypertrophy') || w.lowRecovery || w.goal === 'fat_loss'
   const beforeLegs = (d: string) => built.some(x => x.day === upcoming(d, 1) && DAY_TYPES[x.type].legsLead)
   const apart = (x: string, y: string) => { const g = Math.abs(dayIndex(x) - dayIndex(y)); return Math.min(g, 7 - g) }
   if (fighter) {
