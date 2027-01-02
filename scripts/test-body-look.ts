@@ -147,5 +147,14 @@ check('a page\'s light is on the app\'s ground, never a stack of the page\'s own
 const shouted = ['NutritionDisplay.tsx', 'nutrition/NutritionWeek.tsx', 'nutrition/MealDayStrip.tsx', 'MealPlan.tsx', 'ToolsTab.tsx', 'PlateCard.tsx', 'ChatAssistant.tsx'].filter(f => /\buppercase\b/.test(readFileSync(`src/components/${f}`, 'utf8')))
 check('no label is in capitals on these screens', shouted.length === 0, shouted)
 
+const { createElement } = await import('react')
+const { renderToStaticMarkup } = await import('react-dom/server')
+const { SetStepper } = await import('../src/components/exercise/SetStepper')
+/** The weight's − and +: which of the two can be pressed. */
+const weightKeys = (weight: number, barKg?: number) => [...renderToStaticMarkup(createElement(SetStepper, { title: 'Set 1 of 3', warm: false, weight, unit: 'kg', stepKg: 2, barKg, count: 8, countWord: 'reps', countStep: 1, onWeight: () => {}, onCount: () => {} }))
+  .matchAll(/<button[^>]*aria-label="2 kg (?:less|more)"[^>]*>/g)].map(m => !/ disabled=""/.test(m[0])).join()
+check('− never takes a light weight to nothing, which would turn both keys off', weightKeys(2) === 'false,true' && weightKeys(4) === 'true,true', [weightKeys(2), weightKeys(4)])
+check('...and on a bar it stops at the bar', weightKeys(20, 20) === 'false,true' && weightKeys(22, 20) === 'true,true', [weightKeys(20, 20), weightKeys(22, 20)])
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)
