@@ -133,7 +133,7 @@ const weekLine = async () => { await clickAt(`document.querySelector('[data-test
 const weekBefore = { mark: await todayMark(), sessions: await weekLine() }
 check('the fixture is a session day with nothing logged', weekBefore.mark === 'due' && weekBefore.sessions === 0, { weekBefore })
 // What the server already holds for other days (the fixture's history): the sets below are counted over it.
-const serverBefore = await ev(`(window.__fakeDb ?? {}).exercise_set_logs?.filter(r => !r.is_warmup).length ?? -1`)
+const serverBefore = await ev(`(window.__fakeDb ?? {}).exercise_set_logs?.length ?? -1`)
 await setOffline(true)
 await clickAt(byText('/Start session/'))
 await until(() => ev(`!!document.querySelector('[data-next-set-button]')`), v => v === true, 40)
@@ -167,7 +167,7 @@ check('the app says they are waiting to send', waiting >= planned, { waiting, pl
 check('the card counts them', new RegExp(`${planned} of ${planned} sets`).test(mid), (mid.match(/\d+ of \d+ sets/) || [])[0])
 const weekMid = await until(() => todayMark(), v => v === 'part', 30)
 check('...AND SO DOES THE WEEK, before a single one has been sent: today is marked part-done on the strip', weekMid === 'part', weekMid)
-check('nothing has reached the server yet (the fixture really is offline)', serverBefore >= 0 && (await ev(`(window.__fakeDb ?? {}).exercise_set_logs?.filter(r => !r.is_warmup).length ?? -1`)) === serverBefore, serverBefore)
+check('nothing has reached the server yet (the fixture really is offline)', serverBefore >= 0 && (await ev(`(window.__fakeDb ?? {}).exercise_set_logs?.length ?? -1`)) === serverBefore, serverBefore)
 
 await clickAt(byText('/^Finish session$/'))
 await wait(2000)
@@ -182,7 +182,7 @@ check('...and the week counts the session, 1 done (today ticked, "1 of N session
 // THE SIGNAL COMES BACK, and nobody touches the phone.
 await ev(`window.__sameLoad = 'still'`)
 await setOffline(false)
-const sent = await until(() => ev(`(window.__fakeDb ?? {}).exercise_set_logs?.filter(r => !r.is_warmup).length ?? -1`), v => v >= serverBefore + taps, 160)
+const sent = await until(() => ev(`(window.__fakeDb ?? {}).exercise_set_logs?.length ?? -1`), v => v >= serverBefore + taps, 160)
 // One row a tap: the working sets and the prep move's sets (which are logged, and are not "working sets").
 check('every set reaches the server by itself', sent === serverBefore + taps, { sent, serverBefore, taps })
 const closed = await until(() => ev(`JSON.stringify((window.__fakeDb ?? {}).workout_sessions?.map(s => ({ done: s.is_completed, at: !!s.finished_at })) ?? null)`), v => /"done":true/.test(v ?? ''), 160)
