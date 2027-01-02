@@ -76,7 +76,7 @@ check(`0. the program screen is up (week ${start})`, start != null, start)
 // this opened "every" day per week and read exactly one.
 const dayTags = () => ev(`[...document.querySelectorAll('[role="button"][aria-expanded]')]
   .map(d => (d.innerText || '').trim().split('\\n')[0])
-  .filter(t => /^(MON|TUE|WED|THU|FRI|SAT|SUN)$/.test(t))`)
+  .filter(t => /^(MON|TUE|WED|THU|FRI|SAT|SUN)$/i.test(t))`)
 
 const openDay = async (tag) => {
   const box = await ev(`(() => {
@@ -134,7 +134,7 @@ const scan = () => ev(`(() => {
     weight: kg ? (kg.textContent || '').trim() : null,
     verticalGapPx: b ? Math.round(Math.abs(a.top - b.top)) : null,
     explainersOpen: [...document.querySelectorAll('[aria-expanded="true"]')]
-      .filter(e => !/^(MON|TUE|WED|THU|FRI|SAT|SUN)\\n/.test((e.innerText || '').trim())).length,
+      .filter(e => !/^(MON|TUE|WED|THU|FRI|SAT|SUN)\\n/i.test((e.innerText || '').trim())).length,
   }
 })()`)
 

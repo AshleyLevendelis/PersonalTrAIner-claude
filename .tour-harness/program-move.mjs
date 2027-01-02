@@ -47,15 +47,15 @@ const check = (name, ok, detail) => {
 const iso = n => { const d = anchorDate(); d.setDate(d.getDate() + n); return d }
 const nameOf = n => iso(n).toLocaleDateString('en-US', { weekday: 'long' })
 const TODAY = nameOf(0), TOMORROW = nameOf(1)
-const SHORT = s => s.slice(0, 3).toUpperCase()
+const SHORT = s => s.slice(0, 3)
 
 /** Every day row on the Full Program screen, as text, keyed by weekday. */
 const rows = () => ev(`(() => {
   const out = {}
-  const names = ['MON','TUE','WED','THU','FRI','SAT','SUN']
+  const names = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
   for (const el of document.querySelectorAll('div')) {
     const txt = (el.innerText || '').trim()
-    const m = /^(MON|TUE|WED|THU|FRI|SAT|SUN)\\n/.exec(txt)
+    const m = /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\\n/.exec(txt)
     if (!m) continue
     // The tightest element that starts with the day tag is the row.
     if (out[m[1]] && out[m[1]].length <= txt.length) continue

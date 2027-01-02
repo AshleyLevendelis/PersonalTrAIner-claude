@@ -211,7 +211,7 @@ console.log('\nRAMP — the build-up has a box per set, and what is logged survi
   // build-up lives on the main lift. Open it the way a thumb would.
   const openMainLift = `(() => {
     const hdr = [...document.querySelectorAll('div,button')]
-      .find(e => /MAIN LIFT/.test(e.innerText || '') && (e.innerText || '').length < 200)
+      .find(e => /MAIN LIFT/i.test(e.innerText || '') && (e.innerText || '').length < 200)
     if (!hdr) return 'no MAIN LIFT row'
     ;(hdr.querySelector('[role="button"],button') || hdr).click()
     return 'opened'
@@ -280,7 +280,7 @@ console.log('\nRAMP — the build-up has a box per set, and what is logged survi
   await wait(1800)
   await ev(`(() => {
     const hdr = [...document.querySelectorAll('div,button')]
-      .find(e => /MAIN LIFT/.test(e.innerText || '') && (e.innerText || '').length < 200)
+      .find(e => /MAIN LIFT/i.test(e.innerText || '') && (e.innerText || '').length < 200)
     if (hdr && !/OPEN/.test(hdr.innerText || '')) (hdr.querySelector('[role="button"],button') || hdr).click()
   })()`)
   await wait(1200)

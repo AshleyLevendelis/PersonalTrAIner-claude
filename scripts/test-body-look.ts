@@ -189,6 +189,7 @@ const files = (readdirSync('src/components', { recursive: true }) as string[]).f
 const smallIn = (t: string) => [...t.matchAll(/text-\[0\.(\d+)rem\]|text-\[(\d+(?:\.\d+)?)px\]|fontSize: '0\.(\d+)rem'/g)].filter(m => (m[2] ? Number(m[2]) < 12 : Number(`0.${m[1] ?? m[3]}`) < 0.75)).map(m => m[0])
 const capsIn = (t: string) => t.split('\n').filter(l => /['"\x60 ]uppercase\b(?! ?\w* ?(micro|tier))/.test(l) && /class|['\x60]text-/.test(l) && !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(l)).map(l => l.trim().slice(0, 60))
 check('the two detectors see what they look for', smallIn('text-[0.625rem]').length === 1 && smallIn('text-[0.75rem]').length === 0 && capsIn('<p className="x uppercase y">').length === 1)
+check('the days of the program are not typed in capitals either', !/: '(MON|TUE|WED|THU|FRI|SAT|SUN)'/.test(files.map(src).join('\n')))
 const small = files.flatMap(f => smallIn(src(f)).map(x => `${f}: ${x}`)), caps = files.flatMap(f => capsIn(src(f)).map(x => `${f}: ${x}`))
 check('no words under 12px on any screen', files.length > 100 && small.length === 0, small.slice(0, 5))
 check('no label in capitals, the round timer\'s big words aside', caps.length === 0, caps.slice(0, 5))

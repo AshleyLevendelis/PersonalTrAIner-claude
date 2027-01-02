@@ -107,7 +107,7 @@ let row = await findRow()
 for (let i = 0; i < 10 && row === null; i++) {
   const opened = await ev(`(() => {
     const heads = [...document.querySelectorAll('button, [role="button"], summary')]
-      .filter(n => /^(MON|TUE|WED|THU|FRI|SAT|SUN)/.test((n.textContent || '').trim()))
+      .filter(n => /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.test((n.textContent || '').trim()))
     if (!heads[${i}]) return false
     heads[${i}].click(); return true
   })()`)

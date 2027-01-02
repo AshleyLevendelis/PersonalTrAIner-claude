@@ -112,8 +112,8 @@ const PROGRAM_VIEW_KEY = 'program-view'
 const ProgramCalendar = lazyWithReload(() => import('./ProgramCalendar').then(m => ({ default: m.ProgramCalendar })))
 const DAY_ORDER = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const DAY_ABBR: Record<string, string> = {
-  Monday: 'MON', Tuesday: 'TUE', Wednesday: 'WED', Thursday: 'THU',
-  Friday: 'FRI', Saturday: 'SAT', Sunday: 'SUN',
+  Monday: 'Mon', Tuesday: 'Tue', Wednesday: 'Wed', Thursday: 'Thu',
+  Friday: 'Fri', Saturday: 'Sat', Sunday: 'Sun',
 }
 
 const daySets = (w: WorkoutDay | undefined): number =>
