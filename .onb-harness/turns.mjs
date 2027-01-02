@@ -404,7 +404,7 @@ await section(11, 'L2 — ticks and summary rows carry their units', async () =>
   await open('review')
   const rows = (await review()).rows
   check('the summary says the same, with the same units',
-    rows.heightCm === 'Height: 178 cm' && rows.weightKg === 'Weight: 82 kg' && rows.maxDumbbellKg === 'Heaviest dumbbells: 24 kg',
+    rows.heightCm === 'Height 178 cm' && rows.weightKg === 'Weight 82 kg' && rows.maxDumbbellKg === 'Heaviest dumbbells 24 kg',
     { h: rows.heightCm, w: rows.weightKg, d: rows.maxDumbbellKg })
   check('harness: the turn reached the coach', !!told)
 })
@@ -444,7 +444,7 @@ await section(12, 'L5 — "3 meals and one snack" records the snack and says so'
   const rows = (await review()).rows
   // ...AND SAYS IT WAS NOT ASKED (15 Nov 2026, the coeliac nurse read the default as her own answer).
   check('the summary lists snacks even when nobody mentioned them, because the plan includes one by default, and says it was not asked',
-    rows.includeSnacks === 'Snacks: Snacks too (not asked, tap to change)', rows.includeSnacks)
+    rows.includeSnacks === 'Snacks Snacks too (not asked, tap to change)', rows.includeSnacks)
 })
 
 await section(13, 'L6 — one sentence saves one goal', async () => {

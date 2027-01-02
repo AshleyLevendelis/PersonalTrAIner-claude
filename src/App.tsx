@@ -112,6 +112,7 @@ import { makeMealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere
 import { setPlanPausedSince, setDueDateRest, PAUSE_WORDS, setPlanPauseHandler, isPausedOn, runPlanPause } from '@/lib/plan-pause'
 import { SignInScreen } from '@/components/SignInScreen'
 import { WelcomeScreen } from '@/components/WelcomeScreen'
+import { BodyPair } from '@/components/BodyPair'
 
 // ---------------------------------------------------------------------------
 // SPLIT OUT OF THE MAIN BUNDLE — audit §12, the 1.55 MB single chunk.
@@ -4400,10 +4401,11 @@ function App() {
   if (!profile) {
     if (isGenerating) {
       return (
-        <div className="min-h-screen bg-background flex items-center justify-center">
-          <div className="flex flex-col items-center gap-3 text-center px-4">
-            <Loader2 className="size-8 animate-spin text-primary-text" />
-            <p className="font-medium">{generatingStatus || 'Building your plan...'}</p>
+        <div className="ob-canvas relative isolate min-h-[100dvh] flex flex-col px-6 pt-[calc(env(safe-area-inset-top,0px)+3rem)]" data-building-plan>
+          <div className="relative min-h-[11rem] flex-1"><BodyPair building /></div>
+          <div className="relative flex flex-col gap-3 pb-[calc(env(safe-area-inset-bottom,0px)+8rem)]" role="status">
+            <Loader2 className="size-7 animate-spin text-primary-text" />
+            <p className="text-[1.75rem] font-bold leading-[1.12] tracking-[-.03em]">{generatingStatus || 'Building your plan...'}</p>
             <p className="text-sm text-muted-foreground">This may take a moment while we optimize your portions</p>
           </div>
         </div>

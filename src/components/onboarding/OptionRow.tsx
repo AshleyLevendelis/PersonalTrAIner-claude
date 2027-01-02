@@ -74,17 +74,17 @@ export function OptionRow({
       aria-label={accessibleLabel}
       {...a11y}
       className={cn(
-        'flex w-full min-h-[60px] items-center gap-3 rounded-2xl px-4 py-3 text-left transition-[background-color,box-shadow] duration-150',
+        'flex w-full min-h-[64px] items-center gap-3 rounded-[22px] px-[18px] py-3 text-left transition-[background-color,box-shadow] duration-150',
         className,
       )}
       style={selected
         ? { background: 'rgba(var(--glow-rgb), .10)', boxShadow: 'inset 0 0 0 1.5px var(--primary), 0 0 calc(18px * var(--glow-strength, 1)) rgba(var(--glow-rgb), .22)' }
-        : { background: 'var(--surface-raised)' }}
+        : { background: 'var(--panel)', boxShadow: 'var(--panel-edge)' }}
     >
       <span className="min-w-0 flex-1">
-        <span className={cn('block text-[0.9375rem] font-semibold', selected ? 'text-primary-text glow-mint' : 'text-foreground')}>{label}</span>
+        <span className={cn('block text-[1.0625rem] font-semibold tracking-[-.01em]', selected ? 'text-primary-text glow-mint' : 'text-foreground')}>{label}</span>
         {description && (
-          <span className="mt-0.5 block text-[0.78125rem] leading-[1.4] text-[color:var(--text-tertiary)]">
+          <span className="mt-0.5 block text-[0.84375rem] leading-[1.4] text-muted-foreground">
             {description}
           </span>
         )}
@@ -111,10 +111,10 @@ export function OptionPill({
       onClick={onClick}
       {...a11y}
       className={cn(
-        'inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 py-2.5 text-[0.84375rem] transition-colors duration-150',
+        'inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 py-2.5 text-[0.875rem] transition-colors duration-150',
         selected
           ? 'bg-primary font-semibold text-primary-foreground'
-          : 'bg-[color:var(--surface-raised)] font-medium text-foreground hover:bg-[color:var(--accent)]',
+          : 'body-key font-medium text-foreground',
       )}
       style={selected
         ? { boxShadow: '0 0 calc(18px * var(--glow-strength)) rgba(var(--glow-rgb), calc(.45 * var(--glow-strength)))' }

@@ -18,7 +18,7 @@ const ALL = ['nightshift', 'ruby', 'amethyst', 'sapphire', 'emerald', 'glacier',
 const SAMPLE = [['glacier', 'theme'], ['peach', 'theme'], ['teal', 'theme'], ['golden', 'theme']]
 const runs = process.env.THEMES === 'all' ? ALL.map(t => [t, 'theme']) : process.env.THEMES ? process.env.THEMES.split(',').map(t => [t, 'theme']) : SAMPLE
 const LIGHT = new Set(['blush', 'crimson', 'teal', 'sunset', 'nordic', 'royal', 'neutral', 'golden', 'emeraldgreen', 'azure', 'coralblush'])
-const SCREENS = [['home', ''], ['exercise', 'exercise'], ['nutrition', 'nutrition'], ['chat', 'chat'], ['tools', 'tools']]
+const SCREENS = [['home', ''], ['exercise', 'exercise'], ['nutrition', 'nutrition'], ['chat', 'chat'], ['tools', 'tools'], ['profile', ''], ['goal sheet', ''], ['welcome', ''], ['setup', '']]
 
 // The scan, run in the page: every element with its own visible text, its colour against the first opaque background
 // behind it (alpha composited down the chain), the worst colour of any gradient, skipping text over a picture and anything hidden, transparent or off screen.
@@ -57,6 +57,7 @@ const SCAN = `(() => {
     const r = el.getBoundingClientRect(); if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) continue
     const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) === 0) continue
     if (el.closest('[aria-hidden="true"]')) continue
+    const page = document.querySelector('[data-profile-page]'); if (page && !page.contains(el)) continue
     let op = 1; for (let n = el; n; n = n.parentElement) op *= parseFloat(getComputedStyle(n).opacity)
     if (op < 0.95) continue // a deliberately faded (disabled or leaving) element, not a reading surface
     const fg = parse(cs.color); const grounds = behind(el); if (!fg || !grounds) continue
@@ -114,12 +115,17 @@ for (const [theme, accent] of runs) {
   check(`${theme}: the app wears it${LIGHT.has(theme) ? ', flagged as paper' : ''}`, attrs?.theme === theme && (attrs?.canvas === 'light') === LIGHT.has(theme), attrs)
   for (const [name, tab] of process.env.ONLY === 'timer' ? [] : SCREENS) {
     if (tab) { await ev(`location.hash = '#/tab/${tab}'`); await wait(2200) }
+    // PROFILE AND ONE OF ITS SHEETS, SETUP AND THE WELCOME (2 Jan 2027): read where they are, over the page they cover.
+    if (name === 'profile') { await ev(`document.querySelector('[aria-label="Profile and settings"]')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))`); await wait(500); await ev(`[...document.querySelectorAll('[role=menuitem]')].find(b => /Profile/.test(b.textContent))?.click()`); await wait(1200) }
+    if (name === 'goal sheet') { await ev(`document.querySelector('[data-profile-row="Goal"]')?.click()`); await wait(700) }
+    if (name === 'welcome') { await go('&fresh=1&anchor-new&clear-storage'); await until(() => ev(`!!document.querySelector('[data-testid="welcome"]')`), v => v === true, 60); await wait(600); await ev(`(() => { const h = document.documentElement; h.dataset.theme = '${theme}'; ${LIGHT.has(theme) ? "h.dataset.canvas = 'light'" : 'delete h.dataset.canvas'} })()`); await wait(300) }
+    if (name === 'setup') { await ev(`document.querySelector('[data-welcome-start]')?.click()`); await wait(1500) }
     const items = (await ev(SCAN)) ?? []
     const below = items.filter(i => i.ratio < i.need)
     const worst = items.slice().sort((a, b) => a.ratio / a.need - b.ratio / b.need)[0]
     console.log(`      ${theme} ${name}: ${items.length} texts, worst ${worst ? `${worst.ratio}:1 "${worst.text}" (${worst.color}, ${worst.size}px)` : 'none'}`)
     if (worst) worstAll.push({ theme, name, ...worst })
-    check(`${theme} ${name}: every text reads (4.5:1, large 3:1) — ${items.length} measured`, items.length > 5 && below.length === 0, below.slice(0, 6))
+    check(`${theme} ${name}: every text reads (4.5:1, large 3:1) — ${items.length} measured`, items.length > (name === 'welcome' || name === 'setup' ? 3 : 5) && below.length === 0, below.slice(0, 6))
     if (!process.env.THEMES || process.env.SHOTS) await shoot(`../docs/design/themes-2026-12-19/${theme}-${name}`)
   }
   await timerScreens(theme)

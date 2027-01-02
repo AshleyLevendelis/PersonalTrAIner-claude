@@ -134,7 +134,7 @@ const SHOWS = {
   // THE GEAR AND PROFILE ARE APP.TSX'S OWN, so they are checked on the page that boots the whole app (app-boot.html):
   // the tour page draws its own copy of the gear, and checking a copy proves nothing about the app.
   settings: { app: true, words: ['Profile', 'Replay the tour'], why: 'the gear menu is open' },
-  profile: { app: true, words: ['Goal', 'Injuries'], why: 'Profile is open, the rows it names first in sight' },
+  profile: { app: true, words: ['Body & goals', 'Injuries & health'], why: 'Profile is open, the rows it names first in sight' },
   // THE TIDY-UP'S STOPS (4 Dec 2026). The shopping list and Reminders are App.tsx's own, held on the whole-app walk.
   grocery: { app: true, words: ['Shopping list', 'left'], why: 'the shopping list itself is open' },
   reminders: { app: true, words: ['Reminders'], why: 'Profile is open on its Reminders sheet' },

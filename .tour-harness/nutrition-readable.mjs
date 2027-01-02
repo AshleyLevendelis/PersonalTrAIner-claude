@@ -20,7 +20,8 @@ await clickAt(`document.querySelector('[data-tour="navNutrition"]')`); await wai
 
 const MEASURE = String.raw`(() => {
   const el = document.querySelector('[data-testid="allergen-limit"]'); if (!el) return null
-  const rgb = s => (s.match(/[\d.]+/g) || []).map(Number)
+  // color-mix answers as color(srgb r g b), from 0 to 1 (the quiet ink since 2 Jan 2027): read as 0-255 it made every word look black.
+  const rgb = s => { const n = (s.match(/[\d.]+/g) || []).map(Number); return /^color\(srgb /.test(s) ? [n[0] * 255, n[1] * 255, n[2] * 255, ...n.slice(3)] : n }
   const lum = ([r, g, b]) => { const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
   let n = el, bg = null
   while (n && n.nodeType === 1) { const c = rgb(getComputedStyle(n).backgroundColor); if (c.length >= 3 && (c[3] ?? 1) > 0.95) { bg = c; break } n = n.parentElement }

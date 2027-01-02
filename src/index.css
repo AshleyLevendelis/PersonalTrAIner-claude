@@ -1542,25 +1542,22 @@ html body[data-scroll-locked] {
    * --border IS #453C8E in Nightshift, so these are the same design expressed
    * so it survives a theme switch. */
   .ob-canvas {
-    background: linear-gradient(180deg,
-      color-mix(in oklab, var(--background) 88%, var(--border)) 0%,
-      var(--background) 30%);
+    background: radial-gradient(120% 34rem at 22% 0, color-mix(in srgb, var(--body-light) 60%, transparent) 0%, transparent 78%) no-repeat var(--background);
   }
   .ob-message-in { animation: obMessageIn .35s ease both; }
   .ob-coach-avatar {
     background: linear-gradient(135deg, var(--primary), var(--primary-2));
     animation: obCoachPulse 3s ease infinite;
   }
-  /* Setup's answer bubble (design handoff 2e, 10 Oct 2026): what she said,
-     on the right, small and quiet — the question is what the screen is for.
-     The violet wash is the AI-role accent, so it follows the theme. */
+  /* What he said, plain, as in the chat (his 28 Sep ruling): the question is what the screen is for. */
   .ob-user-bubble {
-    border-radius: 16px 16px 4px 16px;
+    border-radius: 18px 18px 4px 18px;
     padding: 10px 16px;
-    font-size: 0.84375rem;
+    font-size: 0.875rem;
     line-height: 1.45;
-    color: var(--text-tertiary);
-    background: color-mix(in srgb, var(--role-ai-accent) 22%, transparent);
+    color: var(--card-foreground);
+    background: var(--card);
+    box-shadow: inset 0 0 0 1px var(--hairline);
   }
   .ob-input {
     background: color-mix(in oklab, var(--input) 70%, transparent);
@@ -2004,11 +2001,14 @@ html body[data-scroll-locked] {
 }
 /* QUIET WORDS AND ACTION WORDS, A STEP NEARER THE PAGE'S INK (2 Jan 2027): on the lit panels and the page light they fell to
  * 3.5-4.4:1 in most themes. Here and not in each theme, so a new theme gets it too. verify:theme-screens reads it. */
-[data-app-shell] { --muted-foreground: var(--quiet-ink); --text-tertiary: var(--quiet-ink-2); --primary-text: var(--action-ink); }
+[data-app-shell], [data-profile-page], .ob-canvas { --muted-foreground: var(--quiet-ink); --text-tertiary: var(--quiet-ink-2); --primary-text: var(--action-ink); }
 @layer components { .body-panel { background: var(--panel); box-shadow: var(--panel-edge); border-radius: 26px; } }
 /* The floating tab bar: the same glass, quieter, so what is on the page leads. */
 .body-bar { background: color-mix(in srgb, var(--chart-2) 9%, var(--card)); box-shadow: var(--key-edge); }
 .body-key { background: var(--key); box-shadow: var(--key-edge); }
+/* THE ONE BIG BUTTON, as on Home: the mint pill. A disabled one is the theme's own. */
+.body-go:disabled { box-shadow: none; }
+.body-go:not(:disabled) { background: linear-gradient(180deg, color-mix(in oklab, var(--primary) 84%, white), var(--primary-2)); color: var(--primary-foreground); }
 .body-stage { position: absolute; z-index: -1; pointer-events: none; overflow: hidden; }
 .body-figure { position: absolute; display: block; width: auto; max-width: none; }
 .body-edge { stroke: color-mix(in srgb, var(--chart-2) 70%, var(--foreground)); stroke-opacity: .34; stroke-width: 1.6; }
@@ -2050,14 +2050,34 @@ html body[data-scroll-locked] {
   background-image: radial-gradient(120% 34rem at 22% 0, color-mix(in srgb, var(--body-light) 60%, transparent) 0%, transparent 78%);
   background-repeat: no-repeat;
 }
-/* THE DAY IN BARS (NutritionRings.tsx MacroBars): each in its own colour, its number on it, in the ground's colour once it
- * stands inside the fill. */
-.macro-bar { position: relative; overflow: hidden; background: color-mix(in srgb, var(--chart-2) 9%, var(--background)); box-shadow: inset 0 0 0 1px var(--hairline); }
-[data-canvas="light"] .macro-bar { background: color-mix(in srgb, var(--chart-2) 10%, var(--card)); }
-.macro-bar-fill { position: absolute; inset: auto 0 0; overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--bar) 72%, var(--foreground)), var(--bar)); transition: height 400ms ease; }
-.macro-bar-number { position: absolute; inset-inline: 0; top: .75rem; text-align: center; font-size: 1.5rem; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.macro-bar-number[data-inside] { color: var(--background); }
-@media (prefers-reduced-motion: reduce) { .macro-bar-fill { transition: none; } }
+/* SETUP AND PROFILE (2 Jan 2027, his "now do profile and setup") stand in the same light. */
+[data-profile-page]::before { content: ''; position: absolute; inset: 0 0 auto; height: 34rem; z-index: -1; pointer-events: none; background: radial-gradient(120% 100% at 78% 0, color-mix(in srgb, var(--body-light) 60%, transparent) 0%, transparent 78%); }
+/* Its keys are the app's own: glass, round. The mint ones are pills; a red one stays as it is drawn. */
+[data-profile-page] [data-slot="button"] { border-radius: 9999px; }
+[data-profile-page] :is([data-slot="button"][data-variant="outline"]:not(.text-destructive), [data-slot="select-trigger"]) { background: var(--key); box-shadow: var(--key-edge); border-color: transparent; }
+/* A long choice ("Walks, then home strength") takes a second line, never an ellipsis; the focus ring is an outline, as the key's own edge is its shadow. */
+[data-profile-page] [data-slot="select-trigger"] { border-radius: 22px; padding-inline: 1rem; font-size: .84375rem; height: auto; min-height: 44px; white-space: normal; text-align: left; line-height: 1.25; }
+[data-profile-page] [data-slot="select-value"] { -webkit-line-clamp: none; }
+[data-profile-page] :is([data-slot="select-trigger"], [data-slot="button"]):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+/* Profile: a whole body beside the name, lit by what this week's plan trains. */
+.body-stage[data-place="profile"] { z-index: 0; position: relative; flex: none; width: 120px; height: 240px; overflow: visible; }
+.body-stage[data-place="profile"] .body-figure { inset: 0; margin-inline: auto; height: 100%; }
+/* Welcome, and the wait while the plan is built: two people, one seen from the front and one from the back. */
+.body-pair { position: absolute; inset: calc(-3rem - env(safe-area-inset-top)) -1.5rem -1.75rem; pointer-events: none; overflow: hidden;
+  background: radial-gradient(75% 60% at 50% 42%, var(--body-light) 0%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 66%, rgba(0, 0, 0, .25) 88%, transparent 98%); mask-image: linear-gradient(180deg, #000 66%, rgba(0, 0, 0, .25) 88%, transparent 98%); }
+.body-stage[data-place="pair"] { z-index: 0; inset: 0; overflow: visible; }
+.body-stage[data-place="pair"] .body-figure { height: 120%; top: 7%; left: 50%; transform: translateX(-82%); }
+.body-stage[data-place="pair"][data-sex="female"] .body-figure { height: 112%; top: 13%; transform: translateX(-8%); }
+.body-pair[data-building] .body-on, .body-pair[data-building] .body-glow { animation: bodyBuilding 2.6s ease-in-out infinite alternate; }
+@keyframes bodyBuilding { from { opacity: .18; } }
+@media (prefers-reduced-motion: reduce) { .body-pair[data-building] .body-on, .body-pair[data-building] .body-glow { animation: none; } }
+/* THE DAY IN RINGS (NutritionRings.tsx MacroRings): each in its own colour, on a quiet track of it. */
+.macro-ring-track { stroke: color-mix(in srgb, var(--ring-c) 17%, var(--background)); }
+.macro-ring { transition: stroke-dashoffset 400ms ease; }
+.macro-ring-from { stop-color: color-mix(in srgb, var(--ring-c) 74%, var(--foreground)); }
+.macro-ring-to { stop-color: var(--ring-c); }
+@media (prefers-reduced-motion: reduce) { .macro-ring { transition: none; } }
 /* Tools: the whole body, small, each side. Nothing lit is the quiet drawing, never the bright rest-day one. */
 .body-stage[data-place="small"] { position: relative; z-index: 0; flex: none; width: 4.25rem; height: 8.75rem; overflow: visible; }
 .body-stage[data-place="small"] .body-figure { inset: 0; margin-inline: auto; height: 100%; }
@@ -2065,8 +2085,22 @@ html body[data-scroll-locked] {
 .body-stage[data-place="reply"] { position: relative; z-index: 0; float: right; width: 6.5rem; height: 8.5rem; margin: -.25rem -.35rem .25rem .6rem; border-radius: 14px; }
 .body-stage[data-place="reply"] .body-figure { height: 16.5rem; left: 50%; top: 0; transform: translateX(-50%); -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent 52%); mask-image: linear-gradient(180deg, #000 40%, transparent 52%); }
 .body-stage[data-place="reply"][data-region="lower"] .body-figure { height: 17rem; top: -6.5rem; -webkit-mask-image: linear-gradient(180deg, transparent 38%, #000 46%, #000 78%, transparent 88%); mask-image: linear-gradient(180deg, transparent 38%, #000 46%, #000 78%, transparent 88%); }
-/* The lift he is on: a quiet ground, so the weight panel on it is what stands out. */
-.body-open { background: color-mix(in srgb, var(--chart-2) 7%, var(--background)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chart-2) 26%, transparent); }
+/* THE SETS OF THE LIFT HE IS ON (SetGrid.tsx; his old rows in the new look, 2 Jan 2027): a row each of weight, reps and a
+ * tick. Done is tinted, the one to do now is edged with its tick filled, the rest are quiet. An edge is an outline, so a
+ * warning ring (a shadow) still shows on it. */
+.set-box { height: 50px; border-radius: 17px; background: color-mix(in srgb, var(--background) 58%, transparent); }
+[data-row-state="done"] .set-box { background: color-mix(in srgb, var(--primary) 13%, transparent); }
+[data-row-state="done"][data-row-warm] .set-box { background: color-mix(in srgb, var(--role-ai) 15%, transparent); }
+[data-row-state="now"] .set-box { outline: 1.5px solid color-mix(in srgb, var(--foreground) 72%, transparent); outline-offset: -1.5px; }
+[data-row-state="now"] .set-box::placeholder { color: var(--foreground); opacity: .86; }
+.set-tick { border: 1.5px solid color-mix(in srgb, var(--primary) 50%, transparent); color: var(--primary-text); }
+[data-row-warm] .set-tick { border-color: var(--ramp-rail); color: var(--ramp-label); }
+[data-row-state="done"] .set-tick { border-color: transparent; background: color-mix(in srgb, var(--primary) 20%, transparent); }
+[data-row-state="done"][data-row-warm] .set-tick { background: color-mix(in srgb, var(--role-ai) 22%, transparent); }
+[data-row-state="failed"] .set-box, [data-row-state="edited"] .set-box { outline: 1.5px solid var(--role-warn-text); outline-offset: -1.5px; }
+[data-row-state="failed"] .set-tick, [data-row-state="edited"] .set-tick { border-color: var(--role-warn-text); }
+[data-row-state="now"] .set-tick, [data-row-state="now"] .set-tick:hover { border-color: var(--primary-text); color: var(--primary-foreground); background: linear-gradient(180deg, color-mix(in oklab, var(--primary) 84%, white), var(--primary-2)); box-shadow: 0 0 14px rgba(var(--glow-rgb), .6); }
+[data-row-state="now"][data-row-warm] .set-tick, [data-row-state="now"][data-row-warm] .set-tick:hover { border-color: var(--ramp-label); color: var(--ramp-on); background: var(--ramp-button); box-shadow: 0 0 14px color-mix(in srgb, var(--role-ai) 60%, transparent); }
 /* The rest: the watch's violet, a bar that drains (docs/plans/phone-body-look.md). */
 .body-rest { background: linear-gradient(165deg, color-mix(in srgb, var(--role-ai) 26%, var(--card)) 0%, color-mix(in srgb, var(--role-ai) 9%, var(--card)) 100%); box-shadow: var(--panel-edge); }
 .body-rest-bar { background: linear-gradient(90deg, color-mix(in srgb, var(--role-ai) 72%, var(--background)), var(--ramp-label)); }

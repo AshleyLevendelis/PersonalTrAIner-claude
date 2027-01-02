@@ -89,16 +89,15 @@ export function PlateCalculator({ open, onOpenChange, initialWeight = 0, initial
   const achievableWeight = bar + (showing?.perSideKg ?? 0) * 2
   const hasRemainder = target > bar && achievableWeight < target
 
-  // Reset target when modal opens with new initial weight
-  const [lastInitial, setLastInitial] = useState(initialWeight)
-  const [lastBar, setLastBar] = useState(initialBarKg)
-  if (initialBarKg !== lastBar) {
-    setLastBar(initialBarKg)
-    setBarWeight(String(initialBarKg))
-  }
-  if (initialWeight !== lastInitial) {
-    setLastInitial(initialWeight)
-    setTargetWeight(String(initialWeight || ''))
+  // EVERY OPENING STARTS FROM THE SET IT WAS OPENED FOR (2 Jan 2027). It reset only when the weight handed to it changed, so
+  // a weight or a bar typed for one set was still there for the next set at the same weight.
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) {
+      setBarWeight(String(initialBarKg))
+      setTargetWeight(String(initialWeight || ''))
+    }
   }
 
   return (

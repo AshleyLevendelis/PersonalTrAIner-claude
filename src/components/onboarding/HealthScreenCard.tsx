@@ -55,7 +55,7 @@ export function HealthScreenCard({ symptoms: startSymptoms, training: startTrain
           className="h-12 w-full rounded-xl border border-[color:var(--hairline)] bg-card px-3.5 text-[0.9375rem]" />
         {sportSaid && (
           <div data-testid="hs-sport-days" className="space-y-2">
-            <div role="group" aria-label="Which days" className="grid grid-cols-7 gap-1 rounded-xl border border-[color:var(--hairline)] bg-card p-1">
+            <div role="group" aria-label="Which days" className="grid grid-cols-7 gap-1 body-panel rounded-[18px] p-1.5">
               {DAYS_OF_WEEK.map((d, i) => (
                 <OptionCell key={d} initial={d.slice(0, 1)} accessibleLabel={DAYS_FULL[i]} selected={days.includes(DAYS_FULL[i])}
                   onClick={() => setDays(v => (v.includes(DAYS_FULL[i]) ? v.filter(x => x !== DAYS_FULL[i]) : DAYS_FULL.filter(x => x === DAYS_FULL[i] || v.includes(x))))} />
@@ -69,7 +69,7 @@ export function HealthScreenCard({ symptoms: startSymptoms, training: startTrain
           </div>
         )}
       </section>
-      <Button className="h-[54px] w-full text-[0.9375rem] font-semibold glow-mint-box" disabled={busy || !ready} data-slot-next
+      <Button className="body-go glow-mint-box h-[56px] w-full rounded-full text-[1.0625rem] font-bold" disabled={busy || !ready} data-slot-next
         onClick={() => ready && onDone({
           symptoms, training: training!, sportCleared: !sportSaid && !!startSport,
           sport: sportSaid ? { ...(startSport?.name === name.trim() ? startSport : {}), name: name.trim(), days, movement_demands: demandsForSport(name), ...(hard === null ? {} : { intensity: hard ? 0.8 : 0.4 }) } : null,

@@ -150,8 +150,8 @@ export const TOUR_STEPS: TourStep[] = [
   },
   {
     key: 'meals', tab: 'nutrition', target: 'meals',
-    // BATCH 1 (4 Dec 2026): the round + logs a food or a drink yourself, under the meal you pick.
-    copy: 'Your meals for the day. Open one to log it, swap it, or regenerate it. The round + logs anything else you ate or drank — every kcal here feeds the numbers above.',
+    // BATCH 1 (4 Dec 2026): a button logs a food or a drink yourself, under the meal you pick.
+    copy: 'Your meals for the day. Open one to log it, swap it, or regenerate it. "Log food or a drink" adds anything else — every kcal here feeds the numbers above.',
     // Since 6 Sep 2026 the app hands over before the meals are built, so this
     // stop can be reached while they are still coming. `copy` promises three
     // things you can do to a meal; over an empty slot that is a promise the

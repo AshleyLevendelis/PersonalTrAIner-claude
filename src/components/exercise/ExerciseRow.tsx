@@ -326,7 +326,7 @@ export function ExerciseRow({
       // check that ticks "a working set" can find one without guessing.
       data-movement-prep={isMovementPrepRow(ex) ? '' : undefined}
       data-exercise-open
-      className="body-open relative overflow-clip rounded-[28px] px-3.5 pb-2 pt-4"
+      className="body-panel relative overflow-clip rounded-[30px] px-4 pb-2.5 pt-4"
     >
       {/* THE OPEN CARD'S HEAD (Exercise Week X1b, 12 Nov 2026): "Now" (or its tag), the name, sets × reps and rest,
           the load on the right with its blue swatch and unit, the ⋮ — then the set bar. */}
