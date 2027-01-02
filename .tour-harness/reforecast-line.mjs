@@ -23,7 +23,7 @@ const hasUndo = () => ev(`!!document.querySelector('[data-testid="reforecast-und
 /** The SAVED weight of the lift on its day in plan week N (the fake database's own row). */
 const savedKg = (week, name, day) => ev(`(() => { const r = (window.__fakeDb?.mesocycle_weeks ?? []).find(x => x.week_number === ${week}); const dd = r?.days?.find(x => x.day === ${JSON.stringify(day)}); const e = dd?.exercises?.find(x => x.name === ${JSON.stringify(name)}); return e?.suggested_load_kg ?? null })()`)
 /** The Full Program's drawn main-lift weight for a weekday, on the week it is showing ("~95kg"). */
-const programKg = day => ev(`(() => { const t = document.body.innerText; const i = t.indexOf('\\n' + ${JSON.stringify(day)} + '\\n'); if (i < 0) return null; const m = t.slice(i, i + 200).match(/MAIN LIFT [^\\n]*· ~([\\d.]+)kg/); return m ? Number(m[1]) : null })()`)
+const programKg = day => ev(`(() => { const t = document.body.innerText; const i = t.indexOf('\\n' + ${JSON.stringify(day)} + '\\n'); if (i < 0) return null; const m = t.slice(i, i + 200).match(/Main lift [^\\n]*· ~([\\d.]+)kg/); return m ? Number(m[1]) : null })()`)
 const programWeek = () => ev(`(() => { const m = document.body.innerText.match(/\\nWeek (\\d+)\\n/); return m ? Number(m[1]) : null })()`)
 
 const boot = async () => {
@@ -69,10 +69,10 @@ check('B5. next week\'s SAVED weight is the line\'s new one', toKg != null && (a
 check('B6. ...and this week\'s saved weight did not move (a trained or running week is never re-priced)', thisBefore != null && (await savedKg(WEEK, NAME, DAY)) === thisBefore, { thisBefore, now: await savedKg(WEEK, NAME, DAY) })
 await shoot('reforecast-line-after-finish')
 await clickAt(byText('/^Program/')); await wait(2000)
-const drawnThis = await programKg(DAY.slice(0, 3).toUpperCase())
+const drawnThis = await programKg(DAY.slice(0, 3))
 await clickAt(`document.querySelector('button[aria-label="Next week"]')`); await wait(1500)
 const shownWeek = await programWeek()
-const drawnNext = await programKg(DAY.slice(0, 3).toUpperCase())
+const drawnNext = await programKg(DAY.slice(0, 3))
 check('B7. the Full Program draws next week\'s new weight', shownWeek === WEEK + 1 && drawnNext === toKg, { shownWeek, drawnNext, toKg })
 check('B8. ...and this week\'s drawn weight is not the new one', drawnThis != null && drawnThis !== toKg, { drawnThis, toKg })
 await shoot('reforecast-line-program-next')
@@ -88,7 +88,7 @@ check('C4. next week\'s saved weight is the printed one again', (await until(() 
 await shoot('reforecast-line-undone')
 await clickAt(byText('/^Program/')); await wait(2000)
 await clickAt(`document.querySelector('button[aria-label="Next week"]')`); await wait(1500)
-check('C5. ...and the Full Program draws it', (await programWeek()) === WEEK + 1 && (await programKg(DAY.slice(0, 3).toUpperCase())) === nextBefore, { week: await programWeek(), drawn: await programKg(DAY.slice(0, 3).toUpperCase()) })
+check('C5. ...and the Full Program draws it', (await programWeek()) === WEEK + 1 && (await programKg(DAY.slice(0, 3))) === nextBefore, { week: await programWeek(), drawn: await programKg(DAY.slice(0, 3)) })
 // The next morning (he comes back to the app) the sweep reads yesterday's finished session again: the same log, so
 // nothing moves.
 const tomorrow = await ev(`(() => { const t = window.__nextMorning('08:00'); document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); return t })()`)
