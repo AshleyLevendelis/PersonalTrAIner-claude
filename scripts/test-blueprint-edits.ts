@@ -35,6 +35,8 @@ const check = (name: string, faults: string[] | boolean) => {
   if (!bad.length) console.log(`  ok: ${name}`)
   else { failed++; console.log(`  FAIL: ${name}: ${bad.length} e.g. ${bad.slice(0, Number(process.env.SHOW ?? 4)).join(' | ')}`) }
 }
+import { planWeekIsLate } from '../src/lib/late-pregnancy-hold'
+import { isPregnant } from '../src/lib/health-conditions'
 const START = '2026-09-07T08:00:00.000Z', WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const on = (...n: number[]) => WEEK.map((day, i) => ({ day, available: n.includes(i) }))
 const base = { age: 34, gender: 'male', height_cm: 178, weight_kg: 78, activity_level: 'moderate', fitness_goal: 'hypertrophy', start_preference: 'train', equipment_access: 'full_gym', training_days: on(0, 2, 4), preferred_time: 'morning', dietary_preferences: [], session_duration_preference: '45-60', workout_split_preference: 'ai_recommendation', macro_calculation_mode: 'STANDARD_STATIC', training_style: 'hybrid', training_experience: 'intermediate', coaching_persona: 'supportive', injuries: [], health_conditions: [], recovery_capacity: 'moderate', conditioning_preference: 'tolerate' } as unknown as UserProfile
@@ -229,6 +231,14 @@ console.log('\n8. His log wins over the climb to an advanced lifter\'s own price
   for (const e of rowsOf(marked, 'Barbell Bench Press')) { delete e.climb_from; e.climb_stopped = true }
   check('nor does a rebuild that could not read his log', rowsOf((await rebuild({ ...x, weeks: marked }, {})).now, 'Barbell Bench Press', 6).every(e => !e.climb_from))
   check('the pass that evens out a rebuilt week\'s sets leaves the sheet\'s weeks alone', plans.every(q => settleRebuiltVolume(q.weeks, q.p, [], { fromWeek: 1, mayWrite: () => true }) === q.weeks))
+  {
+    // ...but for late pregnancy's own hold: new days or a longer session never bring a block from 28 weeks more sets than the week she came into it with.
+    const q = plans.find(x => isPregnant(x.p) && x.p.due_date), total = (w: MesocycleWeek) => w.days.reduce((n, d) => n + d.exercises.reduce((m, e) => m + (e.tier === 'tier_0_primer' ? 0 : e.sets), 0), 0)
+    const grown = structuredClone(q?.weeks ?? []), from = (q?.weeks.find(w => planWeekIsLate(q.p, START, w.week_number))?.week_number ?? 99)
+    for (const w of grown) if (w.week_number >= from && !w.is_deload) for (const d of w.days) for (const e of d.exercises) if (e.tier !== 'tier_0_primer') e.sets += 1
+    const held = q ? settleRebuiltVolume(grown, q.p, [], { fromWeek: Math.max(1, from - 1), planCreatedAt: START, mayWrite: () => true }) : [], before = grown.filter(w => w.week_number < from && !w.is_deload).pop()
+    check(`from 28 weeks pregnant a rebuilt sheet never holds more sets than the week before it (from week ${from})`, !!q && !!before && held.filter(w => w.week_number >= from && !w.is_deload).every(w => total(w) <= total(before)) && total(grown[from - 1]) > total(before))
+  }
 }
 
 console.log('\n9. Every rule can fail')

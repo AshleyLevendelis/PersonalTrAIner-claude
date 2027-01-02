@@ -258,7 +258,7 @@ for (const rel of ['src/components/NutritionDisplay.tsx', 'src/components/MealPl
   check(`${rel} exists`, existsSync(join(ROOT, rel)))
   const base = rel.split('/').pop()!.replace(/\.tsx?$/, '')
   const importers = execSync(
-    `grep -rl "from '[^']*${base}'" src/ --include=*.tsx --include=*.ts || true`,
+    `grep -rlE "(from |import\\()'[^']*${base}'" src/ --include=*.tsx --include=*.ts || true`,
     { cwd: ROOT, encoding: 'utf8' },
   ).split('\n').filter(l => l.trim() && !l.endsWith(rel))
   check(`...and something imports ${base}`, importers.length > 0, importers)

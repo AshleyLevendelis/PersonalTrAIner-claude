@@ -9657,6 +9657,7 @@ export function settleRebuiltVolume(
   if (isPregnant(profile)) {
     const held = out.map(w => (w.week_number < opts.fromWeek ? w : { ...w, days: w.days.map(d => (writes(w, d) ? structuredClone(d) : d)) }))
     const late = holdLateWeekSets(held, profile, opts.planCreatedAt, (w, d) => w.week_number >= opts.fromWeek && writes(w, d))
+    if (fromSheet && late.size === 0) return weeks
     for (const [n, days] of late) {
       const i = out.findIndex(w => w.week_number === n)
       tidySettledDays([held[i]], days, profile, writes)

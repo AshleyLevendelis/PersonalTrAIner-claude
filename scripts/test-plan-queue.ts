@@ -254,7 +254,9 @@ void (async () => {
       for (const t of [0, 15, 30, 45, 60, 80]) { const x = await ended(t); if (!x.gone || x.left > 0 || !x.same || x.status !== 'expired') bad.push([t, x.gone, x.left, x.same, x.status]) }
       none('7b. an exercise he takes out while it ends stays out, and every day it had changed is back', bad)
       const failed = await ended(null, 'refuse'); mode = () => 'ok'
-      check('7c. it does not save: the ease-off is still running, nothing is said and nothing is half back', failed.status === 'active' && failed.r.messages.length === 0 && failed.left === eased.changes.length && failed.left > 0 && failed.same, [failed.status, failed.r.messages, failed.left])
+      // (As many as the ease-off left: a place on the sheet with nothing kind to the joint is emptied, and that day holds no name that is not the plan's own.)
+      const held = eased.changes.filter((c: any) => names(asStored(eased.mesocycle), c.weekNumber, c.dayName).some((n: string) => !names(PLAN, c.weekNumber, c.dayName).includes(n))).length
+      check('7c. it does not save: the ease-off is still running, nothing is said and nothing is half back', failed.status === 'active' && failed.r.messages.length === 0 && failed.left === held && failed.left > 0 && failed.same, [failed.status, failed.r.messages, failed.left])
 
       // He trains one of its days between the open's reading and the ending being worked out.
       open(); rows = new Map(asStored(eased.mesocycle).map(w => [w.week_number, { ...structuredClone(store.toRow('p', w)), created_at: AT }])); live.holdPlan('p', asStored(eased.mesocycle), true); row = { ...row, status: 'active', ended_at: null }
