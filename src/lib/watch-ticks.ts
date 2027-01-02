@@ -22,6 +22,8 @@ export function watchSetNeedsFill(tick: HTMLElement, s: Pick<WatchSet, 'reps' | 
   if (s.kg && tick.dataset.nextWeight === 'BW' && tick.dataset.nextAdded === '1') return { belt: true }
   if (s.reps != null && Number(tick.dataset.nextReps) !== s.reps) want.reps = String(s.reps)
   if (s.kg != null && tick.dataset.nextWeight !== 'BW' && Number(tick.dataset.nextWeight) !== s.kg) want.kg = String(s.kg)
+  // (A new weight in the box changes the reps the box suggests, so with a weight the reps he did are always typed too: 11 on a row that then said 10 was asked about for ever.)
+  if (want.kg != null && s.reps != null) want.reps = String(s.reps)
   return want.reps != null || want.kg != null ? want : null
 }
 
