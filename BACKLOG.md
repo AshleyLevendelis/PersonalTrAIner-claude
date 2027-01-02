@@ -2,6 +2,14 @@
 
 Newest first. One line each.
 
+- [ ] **THE PHONE IN THE BODY LOOK, PART 4: RINGS, HIS SET ROWS, NUMBERED PLATES (2 JAN 2027, his comments on the design, then "Build them into the app").** `docs/plans/phone-body-look.md`, part 4. Presentation only.
+  - **Chosen by him**: "change these back to rings" (Nutrition); the plate calculator "as clear" as the full one, the whole bar kept, its numbers on the plates, "move this below the timers"; on a set "the old view
+    was better", no bar "only when a user wants to open it", "add the plate calculator button". These REVERSE three picks of 1-2 Jan: the tall bars, the big − / + panel, the plate card first on Tools.
+  - **Decided here**: the circle holds protein, carbs, fat and water (calories stay the big number, never twice); one Plate calculator button a lift, opening at the next set's weight, in place of a disc in every
+    weight box; the one tick to press is the filled one, a logged set's is a quiet tint; a heavy bar's plates slim together and a long number turns on its side.
+  - **Checks**: `test:body-look` (69), `verify:body-look` C, `test:exercise-2a` 4, `verify:exercise-2a` B7-B9. 15 deliberate breaks: 14 caught, one missed because a check compared two places without asking whether
+    either was there (fixed, caught). The ten part-3 breaks: all caught. Not on a real phone.
+  - **CSCS**: nothing prescribed changes. The watch still draws the loaded bar while lifting: his to say.
 - [ ] **THE PHONE IN THE BODY LOOK, PART 3: SETUP AND PROFILE (2 JAN 2027, his "now do profile and setup").** `docs/plans/phone-body-look.md`, part 3. Presentation only.
   - **Mine**: two people on the welcome screen (it cannot know who is there); no figure beside any setup question, the injuries and health ones above all; Profile's body lit by this week's plan; emojis off Profile's
     choices (he called the icon look childish, and setup has none); the summary's "Label: answer" is now two columns, so drivers that read the colon were re-aimed.

@@ -43,3 +43,10 @@ The women's figure is from react-native-body-highlighter (MIT, licence in the fi
 - **Setup's questions**: no figure, by decision, and never beside injuries or health. Glass answers, the mint pill for Next, his last answer plain as in the chat, the summary as a list with its answers on the right.
 - **Profile**: the name large, the three numbers, and his body (or hers) lit by what this week's plan trains, in place of an initial in a ring. Glass groups and keys; no emoji on the injury and diet choices, as setup has none.
 - Presentation only: no question, answer, row or control added, moved or removed.
+
+## Part 4, built 2 Jan 2027: his comments on the design (then "Build them into the app")
+- **Nutrition**: one circle of rings again, protein, carbs, fat and water, each named beside it with its number and what is left. The planned day and the week rows use the same circle.
+- **Lifting**: his old rows in the new look. A row per set: weight, reps, a tick; done is tinted, the one to do is outlined and its tick filled. The big − / + panel and the bar are gone. One "Plate calculator"
+  button under the sets opens it at the next set's weight.
+- **Tools**: the timers first, the plate calculator under them, its weight written on every plate at both ends.
+- Picture: `docs/design/phone/body-look-part4-built.png`.
