@@ -57,6 +57,8 @@ const nine = async () => {
   check('...it stays that way while the weight does', !!on.paused && on.weightKg === 6, on.note)
   const top = await cardAfter('Goblet Squats', [{ kg: 24, reps: [12, 12, 12], rpe: 6 }], [8, 12], { atCeiling: (kg: number) => kg >= 24 })
   check('the heaviest he has, called too easy: no weight he does not own, the harder way instead', top.weightKg === 24 && !!top.paused, [top.weightKg, top.note])
+  const later = await cardAfter('Goblet Squats', [{ kg: 24, reps: [12, 12, 12], rpe: 6 }, { kg: 24, reps: [12, 12, 12] }], [8, 12], { atCeiling: (kg: number) => kg >= 24 })
+  check('...and its own number stands while the weight does: fifteen, not the twelve of the range', !!later.paused && later.repsTarget === 15 && later.repsRow!.join() === '12,15', [later.repsTarget, later.repsRow, later.note])
   const guess = await cardAfter('Dumbbell Bench Press', [{ kg: 12, reps: [8, 8, 7] }], [8, 12]), proved = await cardAfter('Dumbbell Bench Press', [{ kg: 12, reps: [9, 9, 9] }, { kg: 12, reps: [8, 8, 7] }], [8, 12])
   check('the first session at the plan\'s guess falls short: down at once; a weight he has done before waits', guess.weightKg === 10 && proved.weightKg === 12, [guess.weightKg, proved.weightKg])
   const squat = (reps: number[][], ctx = {}) => cardAfter('Barbell Squats', reps.map((r, i) => ({ kg: 100 + 5 * i, reps: r })), [8, 12], ctx)

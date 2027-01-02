@@ -563,7 +563,7 @@ const FULL_AND_MORE: Record<Exclude<DayTypeId, `A2 ${string}`>, DayType> = /* @_
   'Hard Gym': { title: 'Heavy Legs, Row, Carry and Rounds (the hard gym day)', warmup: 'squat', legsLead: true, places: [
     p('JUMP', 3, { sets: 3, only: { levels: UP } }), p('SQUAT', 1, { ...E, late: 3 }), p('HINGE', 2, { ...E, start: 'Barbell Romanian Deadlift (RDL)' }), p('SINGLE-LEG', 2, { sets: 2 }), p('CURL', 3, E), p('ADDUCTOR', 3, { ...E, sets: 2, pair: 'B', only: { field: true } }), p('CALF', 3, { ...E, sets: 2, pair: 'B', only: { field: true } }), p('CARRY', 3, { sets: 3, only: { field: false } }), p('ROW', 2, { only: { field: false } })] },
   'Upper and Power': { title: 'Upper Strength and Rotational Power (no loaded legs)', warmup: 'push', places: [
-    p('POWER', 3, { sets: 3, only: { levels: UP } }), p('ROTATION', 3, { sets: 3 }), p('H-PRESS', 1, E), p('V-PULL', 2, { ...E, sets: 'lead', start: 'Pull-Ups', same: true }), p('V-PRESS', 2, { only: { field: false } }), p('ROW', 2, { only: { field: true } }), p('ANTI-ROTATION', 3, { sets: 2 }), p('REAR DELT', 3)] },
+    p('POWER', 3, { sets: 3, only: { levels: UP } }), p('ROTATION', 3, { sets: 3 }), p('H-PRESS', 1, E), p('V-PULL', 2, { ...E, sets: 'lead', start: 'Pull-Ups', same: true }), p('V-PRESS', 2), p('ROW', 2, { only: { field: true } }), p('ANTI-ROTATION', 3, { sets: 2 }), p('REAR DELT', 3)] },
   'Easy Day': { title: 'Easy Day (Row, Light Press, Easy Aerobic)', warmup: 'pull', places: [
     p('ROW', 2, { ...E, sets: 'lead', easy: '3' }), p('INCLINE', 2, { ...E, easy: '3' }), p('REAR DELT', 3, { pair: 'B' }), p('TRUNK', 3, { pair: 'B', easy: '3' })] },
   'Easy Aerobic': { title: 'Easy Aerobic', warmup: 'squat', places: [] },

@@ -36,6 +36,8 @@ void (async () => {
   // TWO GENERATORS, TWO BASELINES (2 Jan 2027). The old one (PLAN_SOURCE=scored, test:nobody-worse-scored) is held against the plans of before the wave. The session
   // sheet writes another kind of week, so held against those it can only say "different": it is held against itself, as it was the day it went on
   // (baseline-sheet.json, measured once from that commit). Nobody's week may get less from a change to the sheet without being named here. It has no exceptions yet.
+  // MEASURED AGAIN 3 Jan 2027, after 45 of 229 people read as having less of something, each looked at: a functional style now trains patterns and carries in place of flyes and arms; a push-up no longer stands
+  // in for a fly with no bench or cable; rows rose to meet the presses in place of a third press; trunk work took a fly's or a calf raise's place. Nobody lost a whole pattern (blueprints.md (u)).
   const SHEET = process.env.PLAN_SOURCE !== 'scored', exceptions = SHEET ? [] : EXCEPTIONS, accepted = SHEET ? {} : ACCEPTED
   const before = JSON.parse(readFileSync(join(HERE, 'nobody-worse/baseline.json'), 'utf8')) as Record<string, Measure | null>
   const baseline = SHEET ? JSON.parse(readFileSync(join(HERE, 'nobody-worse/baseline-sheet.json'), 'utf8')) as Record<string, Measure | null> : before
