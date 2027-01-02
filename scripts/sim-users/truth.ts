@@ -13,9 +13,15 @@ import { categorize, loadingMode, isExternallyLoaded } from '../../src/lib/load-
 import { seededRngFromKey } from '../../src/lib/seeded-random'
 import type { SimPerson } from './people'
 
+/**
+ * ONE LIFT AGAINST ITS SISTER, where the category gave both the same strength (2 Jan 2027). From the published strength tables (kilos lifted once at the same body
+ * weight and level): an incline press is about 80 to 85% of the flat one, and a hip thrust is over the squat (it stood at the Romanian deadlift, under it). The
+ * Romanian deadlift itself is 75 to 80% of the deadlift: 1.47 against 1.9 (it stood at 1.2, 63%). A front squat is at 80% by the catalogue's own share.
+ */
+const SISTER: readonly (readonly [RegExp, number])[] = [[/^incline .*press/i, 0.83], [/hip thrust/i, 1.2]]
 /** One-rep max of the lift on its NATURAL implement, total load, as a multiple of body weight, reference 80 kg intermediate man. */
 const CATEGORY_RATIO: Record<string, number> = {
-  squat: 1.5, deadlift: 1.9, hinge_accessory: 1.2, bench: 1.15, overhead: 0.7, row: 1.0, pulldown: 0.9, shrug: 1.7,
+  squat: 1.5, deadlift: 1.9, hinge_accessory: 1.47, bench: 1.15, overhead: 0.7, row: 1.0, pulldown: 0.9, shrug: 1.7,
   isolation_bicep: 0.45, isolation_tricep: 0.45, isolation_shoulder: 0.4, isolation_rear_delt: 0.3, isolation_chest: 0.6,
   isolation_lat: 0.6, isolation_quad: 1.0, isolation_hamstring: 0.7, isolation_trap: 1.7, leg_press: 2.8, carry: 1.4,
   overhead_carry: 0.5, goblet_squat: 0.55, kettlebell_swing: 0.6, single_leg_dumbbell: 0.7,
@@ -92,7 +98,7 @@ export class Lifter {
     } else {
       const cat = categorize(e) ?? ''
       const ratio = CATEGORY_RATIO[cat] ?? PATTERN_RATIO[e.movement_pattern] ?? 0.5
-      let total = ratio * 80 * Math.pow(bw / 80, 0.67) * this.scale(e, typical) * (e.price_fraction ?? 1)
+      let total = ratio * 80 * Math.pow(bw / 80, 0.67) * this.scale(e, typical) * (e.price_fraction ?? 1) * (SISTER.find(x => x[0].test(e.name))?.[1] ?? 1)
       // A landmine lifts one end of a bar: the load on the sleeve is about twice what the hands feel.
       if (/landmine/i.test(e.name)) total *= 2
       // A calf raise holding a dumbbell: the body is most of the load, the dumbbell a small part of it.

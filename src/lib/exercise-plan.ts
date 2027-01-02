@@ -12254,7 +12254,7 @@ function buildMesocycle(
                     // HELD AT THE ESTIMATE, SAID SO (his 3 Dec 2026 "Never past it, ask for a set"): a week whose reps were
                     // bought at the held weight is priced through the pin, whose own basis says nothing of the hold.
                     : (load ? loadGuidance(expConfig.load_guidance, dbEntry, naturalHold === 'ceiling' && !isDeload ? ESTIMATE_CEILING_BASIS : load.basis) : ex.load_guidance)),
-            suggested_load: BLUEPRINTS_IN_BUILD && row && dbEntry && !isPrimer && !isExternallyLoaded(dbEntry) ? unloadedWords(dbEntry, blockIndex + 1) : load ? load.display : ex.suggested_load,
+            suggested_load: BLUEPRINTS_IN_BUILD && row && dbEntry && !isPrimer && !isExternallyLoaded(dbEntry) ? unloadedWords(dbEntry, row.cue) : load ? load.display : ex.suggested_load,
             suggested_load_kg: load ? load.starting_weight_kg : ex.suggested_load_kg,
             load_source: load ? load.load_source : ex.load_source,
             per_set_load: load ? load.per_set : (ex.per_set_load ?? null),
@@ -13006,7 +13006,7 @@ function buildMesocycle(
       }
       // THE RUNS, last of all, so no lifting pass sizes, trims or balances them (running.ts owns their minutes).
       if (runningGoalOf(profile) && !isStartingOut(profile)) {
-        const withRuns = withRunDays(days, ladderWeekOf(weekCounter, profile.running_start_week), profile)
+        const withRuns = withRunDays(days, ladderWeekOf(weekCounter, profile.running_start_week), profile, !!sheet)
         days.splice(0, days.length, ...withRuns)
       }
       // THE CARDIO DAYS (cardio-days.ts, his 24 Nov 2026 "A"), last too, for the same reason: their rounds and minutes

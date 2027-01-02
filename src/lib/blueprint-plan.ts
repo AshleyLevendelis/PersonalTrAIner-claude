@@ -9,7 +9,8 @@ import { blueprintBlocks, RAMP_SET_SECONDS, unitsOf, type BlueprintCardio, type 
 import { BLOCK_PHASES, BODY_MOVES, LAST_SET, LEAD_IN, LIGHT_WEEK, WEEK_IN_HAND } from './session-blueprints'
 import { resolveLoadFields, primerPrescription, type RampBlock, type WarmupBlock, type WarmupItem } from './warmup'
 import { getEquipmentFloorKg, loadingMode, prescribeLoad } from './load-prescription'
-import { healthCautionApplies } from './health-conditions'
+import { healthCautionApplies, isPregnant } from './health-conditions'
+import { PELVIC_FLOOR_WARMUP_ITEM } from './pregnancy-rules'
 import { equipmentTierFor } from './kit-list'
 import { knownLevelOf } from './training-level'
 import { variationNote } from './main-lift-variation'
@@ -119,7 +120,9 @@ export function blueprintPlanFor(whose: UserProfile, exclusions: string[] = [], 
     warmup: (i, day, who) => {
       const d = weeks[i].days.find(x => x.day === day.day)
       if (!d || !day.warmup || day.exercises.length === 0) return day
-      const made = withLeadIns({ ...day, warmup: { ...day.warmup, ...drillsOf(d) } }, d.rows, who)
+      // (The day's own drills, and while pregnant the pelvic floor work the owner asked for in every training day's warm-up.)
+      const own = drillsOf(d), mobility = isPregnant(who) ? [...own.mobility, { ...PELVIC_FLOOR_WARMUP_ITEM }] : own.mobility
+      const made = withLeadIns({ ...day, warmup: { ...day.warmup, ...own, mobility } }, d.rows, who)
       // (The app's clock counts reps a little faster than the sheet's: a day it finds short says so, in a loading week.)
       const short = !made.block_size_note && !made.exercises.some(e => /deload/.test(e.intensity ?? '')) && estimateRequiredDaySeconds(made) < getSessionMinimumSeconds(who.session_duration_preference)
       return short ? { ...made, block_size_note: 'Shorter than the time asked for: the work is done, and nothing is put in to fill the rest.' } : made

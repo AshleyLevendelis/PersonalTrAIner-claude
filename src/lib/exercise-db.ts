@@ -6386,7 +6386,13 @@ export const DESIGNER_STATIONS: readonly ExerciseEntry[] = [
 /** The catalogue by name, the first of a name winning: drawing one plan asks for a move tens of thousands of times. */
 let ownNames: Map<string, ExerciseEntry> | null = null
 function ownByLowerName(): Map<string, ExerciseEntry> {
-  if (!ownNames) { ownNames = new Map(); for (const e of [...EXERCISE_DATABASE, ...DESIGNER_STATIONS]) if (!ownNames.has(e.name.toLowerCase())) ownNames.set(e.name.toLowerCase(), e) }
+  if (!ownNames) {
+    ownNames = new Map(); for (const e of [...EXERCISE_DATABASE, ...DESIGNER_STATIONS]) if (!ownNames.has(e.name.toLowerCase())) ownNames.set(e.name.toLowerCase(), e)
+    // THE SAME LIFT WITH A BAR (2 Jan 2027; CSCS, the lead's): the session sheet's main hinge (blueprint-week.ts). Kept out of the catalogue, so no other plan
+    // or shortlist picks it; its name is the log-only copy's, so what he logs by either road is one history.
+    const rdl = ownNames.get('romanian deadlifts'), name = 'Barbell Romanian Deadlift (RDL)'
+    if (rdl) ownNames.set(name.toLowerCase(), { ...rdl, name, id: slugifyExerciseName(name), equipment: ['barbell'], equipment_alternatives: undefined })
+  }
   return ownNames
 }
 export function getExerciseEntry(name: string): ExerciseEntry | undefined {

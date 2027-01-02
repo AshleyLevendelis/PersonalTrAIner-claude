@@ -63,7 +63,7 @@ export async function sheetRow(
   const row = rowForPlace(p, block, place, entry.name), written = unitsOf(row), counted = (entry.prescription_type ?? 'reps') === 'reps'
   const rest = slot.superset_label ? slot.rest : `${row.rest}s`
   const basis = { sets: slot.sets, targetRpeLabel: slot.intensity ?? '', phase: phaseOfLabel(week.phase_label) ?? undefined, knownWorkingWeights: knownWorkingWeightsFor(p) }
-  if (!isExternallyLoaded(entry)) return { reps: counted ? raiseReps(written, week.is_deload ? 0 : w - 1) : written, rest, load: { ...prescribeLoad(entry, p, basis), display: unloadedWords(entry, block) } }
+  if (!isExternallyLoaded(entry)) return { reps: counted ? raiseReps(written, week.is_deload ? 0 : w - 1) : written, rest, load: { ...prescribeLoad(entry, p, basis), display: unloadedWords(entry, row.cue) } }
   const his = await price(written)
   const known = basis.knownWorkingWeights && Object.keys(basis.knownWorkingWeights).length > 0
   if (his.fromLog || week.isCalibrationWeek || known) return { reps: written, rest, load: week.is_deload && his.starting_weight_kg != null ? prescribeLoad(entry, p, { ...basis, repRangeLabel: written, forceStartingWeightKg: his.starting_weight_kg * DELOAD_LOAD_FRACTION }) : his }

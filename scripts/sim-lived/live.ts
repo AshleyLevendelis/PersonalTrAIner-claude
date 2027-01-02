@@ -27,6 +27,7 @@ import { lateInPregnancy } from '../../src/lib/health-conditions'
 import { setDevClockOverride } from '../../src/lib/dev-clock'
 import { dayLengthParts } from '../../src/lib/session-duration'
 import { stepsTargetFor } from '../../src/lib/steps-target'
+import { isRunDay, runForToday, walkRunOf, type LoggedRun } from '../../src/lib/running'
 
 const SEED = process.env.PLAN_SEED || 's1', SOURCE = process.env.PLAN_SOURCE!, IDX = Number(process.env.PERSON), OUT = process.env.OUT!, TICKER = process.env.HABIT === 'ticker'
 const START = '2026-09-07', CREATED = `${START}T08:00:00.000Z`, LAST = 11
@@ -59,7 +60,12 @@ const leftOf = (label: any) => { const m = /RPE\s*([\d.]+)(?:\s*[-–]\s*([\d.]+
 const restOf = (rest: any) => { const t = String(rest ?? ''), m = /(\d+)/.exec(t); return !m ? 'straight on to its pair' : `rest ${Number(m[1]) * (/min/.test(t) ? 60 : 1)} s` }
 const cardioOf = (c: any, optional: boolean) => { const n = c.rounds ?? c.format; return `${optional ? 'optional, ' : ''}${String(c.activity).split(/ — | · /)[0].toLowerCase()}, ${c.duration} min${n?.workSeconds ? `, ${n.rounds} rounds of ${n.workSeconds} s with ${n.restSeconds} s easy` : ''}${c.targetRpe != null ? `, effort ${c.targetRpe} of 10` : ''}` }
 const cardioLines = (d: any) => [d.plannedActivity && cardioOf(d.plannedActivity, false), d.recommendedCardio && cardioOf(d.recommendedCardio, !!d.recommendedCardio.is_filler || d.recommendedCardio.timing === 'rest_day' || (!d.exercises.length && !d.is_scheduled)), d.mobilityFiller && cardioOf(d.mobilityFiller, true)].filter(Boolean).map(x => `  Cardio: ${x}`)
-const weightOf = (e: any) => e.suggested_added_load_kg > 0 ? `bodyweight +${e.suggested_added_load_kg} kg` : e.suggested_assistance_kg > 0 ? `${e.suggested_assistance_kg} kg of help` : e.suggested_load_kg != null ? `${e.suggested_load_kg} kg${loadUnitWords(e.name)}` : getExerciseEntry(e.name)?.equipment.some((q: string) => /band/i.test(q)) ? 'band' : 'bodyweight'
+/** A run as the app shows it that day, held to his log (runForToday), by the name it has there; he runs it and logs it. */
+const runs: LoggedRun[] = []
+const runLine = (d: any, date: string) => { const a = d.plannedActivity, shown = runForToday(a, date, runs), w = walkRunOf(a.reason); runs.push({ date, minutes: shown.minutes, activity: a.activity }); return `  Cardio: ${String(d.focus).toLowerCase()}, ${shown.minutes} min${w ? `, ${w.rounds} rounds of ${w.run} running and ${w.walk} walking` : ''}, effort ${a.targetRpe} of 10` }
+const weightOf = (e: any) => e.suggested_added_load_kg > 0 ? `bodyweight +${e.suggested_added_load_kg} kg` : e.suggested_assistance_kg > 0 ? `${e.suggested_assistance_kg} kg of help` : e.suggested_load_kg != null ? `${e.suggested_load_kg} kg${loadUnitWords(e.name)}` : getExerciseEntry(e.name)?.equipment.some((q: string) => /band/i.test(q)) ? said(e, 'band') : said(e, 'bodyweight')
+/** What the card says where a weight would be, when it is more than the kit (a harder way of doing it). */
+const said = (e: any, kit: string) => { const t = String(e.suggested_load ?? '').toLowerCase(); return t && !/^(band|bodyweight)$|feel|kg|^n\/a/.test(t) ? `${kit}, ${t}` : kit }
 const didOf = (logs: any[]) => logs.map(l => `${l.is_bodyweight ? (l.added_load_kg ? `+${l.added_load_kg} x ` : '') : `${l.weight_kg} x `}${l.reps_completed}${l.unit === 'seconds' ? ' s' : ''}`).join(', ')
 
 async function main() {
@@ -93,6 +99,7 @@ async function main() {
       const date = addDays(START, (w - 1) * 7 + k), dn = DAYS[k]
       const readable = LIVED.includes(w), onPlan = plan.find(x => x.week_number === w).days.find((d: any) => d.day === dn)
       if (readable && k === 0) lived.push(`WEEK ${w}${plan.find(x => x.week_number === w).is_deload ? ' (lighter week)' : ''}`)
+      if (onPlan && !onPlan.exercises.length && isRunDay(onPlan)) { const line = runLine(onPlan, date); if (readable) lived.push(`${dn}: no lifting`, line); continue }
       if (!onPlan?.exercises.length) { if (readable && onPlan && cardioLines(onPlan).length) lived.push(`${dn}: no lifting`, ...cardioLines(onPlan)); continue }
       const drawn: { rowEx: any; logs: any[] }[] = []
       at(date)

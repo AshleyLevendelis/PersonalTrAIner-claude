@@ -81,6 +81,13 @@ const WALK_RUN: readonly (readonly [number, number, number])[] = [
   [300, 60, 4],
   [420, 60, 3],
 ]
+/**
+ * THE LONG ONE, FROM THE FIRST WEEK (2 Jan 2027, sheet plans only; CSCS, the lead's): three identical sessions of 26 minutes for ten weeks is no plan for
+ * 10 km. Once a week the same easy running with one or two more rounds of it: time on feet goes up by about a tenth a week (30 to 41 minutes),
+ * the running in it from 10 minutes to 30, and the walks stay. The first run without walks in the plan is the short one; the long run keeps its length.
+ */
+const LONG_WALK_RUN: readonly (readonly [number, number, number])[] = [[60, 90, 10], [90, 90, 9], [120, 90, 8], [180, 90, 7], [240, 60, 7], [300, 60, 6]]
+const LONG_AFTER_WALK_RUN = 38
 /** From 65 the walk-run stage is never skipped and lasts at least four weeks: age only adds safeguards (slice 3). */
 const WALK_RUN_WEEKS_FROM_65 = 4
 const OLDER_RUNNER_AGE = 65
@@ -105,14 +112,14 @@ function secs(s: number): string {
   return `${Math.floor(s / 60)} min ${s % 60} s`
 }
 
-function walkRunSession(step: number, lighter = false): RunSession {
-  const [run, walk, fullRounds] = WALK_RUN[Math.max(0, Math.min(WALK_RUN.length - 1, step))]
+function walkRunSession(step: number, lighter = false, long = false): RunSession {
+  const [run, walk, fullRounds] = (long ? LONG_WALK_RUN : WALK_RUN)[Math.max(0, Math.min(WALK_RUN.length - 1, step))]
   // A lighter week keeps the step he can do and drops about a third of the rounds: less time on feet, same skill.
   const rounds = lighter ? Math.max(2, Math.round(fullRounds * 0.6)) : fullRounds
   const work = Math.round((rounds * (run + walk)) / 60)
   return {
     kind: 'walk_run',
-    focus: 'Walk-run',
+    focus: long ? 'Long walk-run' : 'Walk-run',
     minutes: WARM_UP_WALK + work,
     runMinutes: Math.round((rounds * run) / 60),
     targetRpe: 4,
@@ -190,6 +197,8 @@ export interface LadderOptions {
   age?: number | null
   /** A health tick before a training base (health-conditions.ts easyCardioOnly, 25 Dec 2026): every run Easy, no steady or hard one. */
   easyOnly?: boolean
+  /** A plan from the session sheet: the week's long one is longer from the first week, in walk-run too, and grows (see LONG_WALK_RUN). */
+  longFirst?: boolean
 }
 
 interface LadderState {
@@ -211,11 +220,11 @@ function startState(goal: RunningGoal, opts: LadderOptions): LadderState {
   return { walkRunStep: firstStep, easy: FIRST_CONTINUOUS_MINUTES, long: FIRST_CONTINUOUS_MINUTES }
 }
 
-function advance(goal: RunningGoal, s: LadderState): LadderState {
+function advance(goal: RunningGoal, s: LadderState, longFirst = false): LadderState {
   if (s.walkRunStep !== null) {
     return s.walkRunStep + 1 < WALK_RUN.length
       ? { ...s, walkRunStep: s.walkRunStep + 1 }
-      : { walkRunStep: null, easy: FIRST_CONTINUOUS_MINUTES, long: FIRST_CONTINUOUS_MINUTES }
+      : { walkRunStep: null, easy: FIRST_CONTINUOUS_MINUTES, long: longFirst ? Math.min(TARGET[goal].long, LONG_AFTER_WALK_RUN) : FIRST_CONTINUOUS_MINUTES }
   }
   const t = TARGET[goal]
   // The long run grows by the 10% rule, the easy runs by two minutes, each up to the goal's own number.
@@ -277,11 +286,14 @@ export function runningWeek(goal: RunningGoal, ladderWeek: number, opts: LadderO
   let s = startState(goal, opts)
   const week = Math.max(1, Math.floor(ladderWeek))
   for (let w = 1; w < week; w++) {
-    if (w % 4 !== 0) s = advance(goal, s)
+    if (w % 4 !== 0) s = advance(goal, s, opts.longFirst)
   }
   const lighter = week % 4 === 0
-  const plain = weekFromState(goal, s, week, opts.easyOnly)
-  return { sessions: lighter ? lighten(plain, goal, s) : plain, lighter, stage: stageOf(goal, s) }
+  const plain = weekFromState(goal, s, week, opts.easyOnly), sessions = lighter ? lighten(plain, goal, s) : plain
+  if (opts.longFirst && goal !== 'run_20' && s.walkRunStep !== null) sessions[2] = walkRunSession(lighter ? Math.max(0, s.walkRunStep - 1) : s.walkRunStep, lighter, true)
+  // (A long run that kept its walks is no 5 km base yet: the steady and hard ones wait for the easy run to reach 28 minutes.)
+  if (opts.longFirst && !opts.baseMinutes && s.walkRunStep === null && s.easy < 28) sessions[1] = { ...sessions[0] }
+  return { sessions, lighter, stage: stageOf(goal, s) }
 }
 
 /** The minutes a week holds, all sessions together. */
@@ -509,12 +521,13 @@ export function withRunDays(
   days: WorkoutDay[],
   ladderWeek: number,
   profile: Pick<UserProfile, 'running_goal' | 'training_days' | 'running_base_minutes' | 'age'> & Partial<Pick<UserProfile, 'id' | 'health_conditions' | 'training_base_weeks'>>,
+  longFirst = false,
 ): WorkoutDay[] {
   const goal = runningGoalOf(profile)
   if (!goal || ladderWeek < 1) return days
   const available = (profile.training_days ?? []).filter(d => d.available).map(d => d.day)
   const split = chooseRunningDays(available, goal)
-  const week = runningWeek(goal, ladderWeek, { baseMinutes: profile.running_base_minutes, age: profile.age, easyOnly: easyCardioOnly(profile) })
+  const week = runningWeek(goal, ladderWeek, { baseMinutes: profile.running_base_minutes, age: profile.age, easyOnly: easyCardioOnly(profile), longFirst })
   const sessions = fitSessions(week, split.runDays)
   // A run day takes the whole day: whatever the lifting plan left there (an active-recovery suggestion) goes, but a
   // day carrying exercises is never dropped (lifting days are chosen apart from run days, so none should be there).
