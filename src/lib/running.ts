@@ -87,7 +87,9 @@ const WALK_RUN: readonly (readonly [number, number, number])[] = [
  * the running in it from 10 minutes to 30, and the walks stay. The first run without walks in the plan is the short one; the long run keeps its length.
  */
 const LONG_WALK_RUN: readonly (readonly [number, number, number])[] = [[60, 90, 10], [90, 90, 9], [120, 90, 8], [180, 90, 7], [240, 60, 7], [300, 60, 6]]
-const LONG_AFTER_WALK_RUN = 38
+/** ...then the walks go two at a time: four eights, three elevens, and then the same time without one (2 Jan 2027: it went from five-minute blocks to 43 minutes unbroken in a week). */
+const LONG_LAST_WALKS: readonly (readonly [number, number, number])[] = [[480, 60, 4], [660, 60, 3]]
+const LONG_AFTER_WALK_RUN = 36
 /** From 65 the walk-run stage is never skipped and lasts at least four weeks: age only adds safeguards (slice 3). */
 const WALK_RUN_WEEKS_FROM_65 = 4
 const OLDER_RUNNER_AGE = 65
@@ -113,7 +115,7 @@ function secs(s: number): string {
 }
 
 function walkRunSession(step: number, lighter = false, long = false): RunSession {
-  const [run, walk, fullRounds] = (long ? LONG_WALK_RUN : WALK_RUN)[Math.max(0, Math.min(WALK_RUN.length - 1, step))]
+  const steps = long ? [...LONG_WALK_RUN, ...LONG_LAST_WALKS] : WALK_RUN, [run, walk, fullRounds] = steps[Math.max(0, Math.min(steps.length - 1, step))]
   // A lighter week keeps the step he can do and drops about a third of the rounds: less time on feet, same skill.
   const rounds = lighter ? Math.max(2, Math.round(fullRounds * 0.6)) : fullRounds
   const work = Math.round((rounds * (run + walk)) / 60)
@@ -202,6 +204,8 @@ export interface LadderOptions {
 }
 
 interface LadderState {
+  /** The long run still has walks in it (LONG_LAST_WALKS), while the short ones no longer do. */
+  lastWalks?: number
   walkRunStep: number | null
   easy: number
   long: number
@@ -224,9 +228,10 @@ function advance(goal: RunningGoal, s: LadderState, longFirst = false): LadderSt
   if (s.walkRunStep !== null) {
     return s.walkRunStep + 1 < WALK_RUN.length
       ? { ...s, walkRunStep: s.walkRunStep + 1 }
-      : { walkRunStep: null, easy: FIRST_CONTINUOUS_MINUTES, long: longFirst ? Math.min(TARGET[goal].long, LONG_AFTER_WALK_RUN) : FIRST_CONTINUOUS_MINUTES }
+      : { walkRunStep: null, ...(longFirst && goal !== 'run_20' ? { lastWalks: 0 } : {}), easy: FIRST_CONTINUOUS_MINUTES, long: longFirst ? Math.min(TARGET[goal].long, LONG_AFTER_WALK_RUN) : FIRST_CONTINUOUS_MINUTES }
   }
   const t = TARGET[goal]
+  if (s.lastWalks != null) return { walkRunStep: null, easy: Math.min(t.easy, s.easy + 2, s.long), long: s.long, ...(s.lastWalks + 1 < LONG_LAST_WALKS.length ? { lastWalks: s.lastWalks + 1 } : {}) }
   // The long run grows by the 10% rule, the easy runs by two minutes, each up to the goal's own number.
   const long = Math.min(t.long, Math.max(s.long + 1, Math.floor(s.long * LONG_RUN_GROWTH)))
   const easy = Math.min(t.easy, s.easy + 2, long)
@@ -291,6 +296,7 @@ export function runningWeek(goal: RunningGoal, ladderWeek: number, opts: LadderO
   const lighter = week % 4 === 0
   const plain = weekFromState(goal, s, week, opts.easyOnly), sessions = lighter ? lighten(plain, goal, s) : plain
   if (opts.longFirst && goal !== 'run_20' && s.walkRunStep !== null) sessions[2] = walkRunSession(lighter ? Math.max(0, s.walkRunStep - 1) : s.walkRunStep, lighter, true)
+  if (s.lastWalks != null) sessions[2] = walkRunSession(LONG_WALK_RUN.length + s.lastWalks, lighter, true)
   // (A long run that kept its walks is no 5 km base yet: the steady and hard ones wait for the easy run to reach 28 minutes.)
   if (opts.longFirst && !opts.baseMinutes && s.walkRunStep === null && s.easy < 28) sessions[1] = { ...sessions[0] }
   return { sessions, lighter, stage: stageOf(goal, s) }

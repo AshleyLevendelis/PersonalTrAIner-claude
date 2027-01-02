@@ -122,62 +122,48 @@ Tier 1 = slot 1 of a day (the main lift). Tier 2 = the other compound slots. Tie
 
 | | Tier 1 | Tier 2 | Tier 3 |
 |---|---|---|---|
-| Muscle gain | 3-4 x 6-10 (never under 5, on any lift, in any block), rest 150-180 s, 2 left | 3 x 8-10 (novice 10-12 first), rest 90-120 s, 2 left | 2-3 x 10-12 then 12-15, rest 45-75 s, 1 left |
-| Fat loss | as muscle gain (keep the load; the deficit does the rest) | 3 x 8-12, rest 75-120 s, 2 left | 2 x 10-15, rest 45-60 s, 1-2 left |
-| Functional | 3 x 5-8, rest 150 s, 2-3 left | 3 x 8-10, rest 75-90 s, 2 left | 2 x 10-12 (carry 2-3 x 20-40 s), rest 45 s, 2 left |
-| Conditioning / combat | 3-4 x 4-6, rest 180 s, 2 left | 3 x 6-10, rest 90-120 s, 2 left | 2-3 x 8-12, rest 45-75 s, 2 left |
+| Everybody | 3-4 x 8-12, rest 120-180 s, 2 left | 3 x 8-12, rest 90-120 s, 2 left | 3 x 10-15 (shoulders' light end and calves 12-15), rest 45-75 s, 2 left, last set 1 past a beginner |
+| Advanced, conditioning goal | 4 x 4-6 | as above | as above |
 
 **Exact sets** (tier 1 / 2 / 3). A novice from 60 uses the beginner's row, and so does anyone from 60 in 20-30 minutes. *From the data.*
 
 | Goal | Level | 20-30 | 30-45 | 45-60 | 60-90 | 90+ |
 |---|---|---|---|---|---|---|
-| hypertrophy | beginner | 3/2/2 | 3/3/2 | 3/3/3 | 3/3/3 | 3/3/3 |
-| hypertrophy | novice | 3/3/2 | 3/3/2 | 3/3/3 | 4/3/3 | 4/4/3 |
-| hypertrophy | intermediate | 3/3/2 | 3/3/2 | 3/3/3 | 4/3/3 | 4/4/3 |
-| hypertrophy | advanced | 3/3/2 | 4/3/2 | 4/3/3 | 4/3/3 | 5/4/4 |
-| fat_loss | beginner | 3/2/2 | 3/3/2 | 3/3/3 | 3/3/3 | 3/3/3 |
-| fat_loss | novice | 3/3/2 | 3/3/2 | 3/3/2 | 4/3/3 | 4/4/3 |
-| fat_loss | intermediate | 3/3/2 | 3/3/2 | 3/3/2 | 4/3/3 | 4/4/3 |
-| fat_loss | advanced | 3/3/2 | 3/3/2 | 4/3/2 | 4/3/3 | 5/4/3 |
-| functional | beginner | 3/2/2 | 3/3/2 | 3/3/3 | 3/3/3 | 3/3/3 |
-| functional | novice | 3/3/2 | 3/3/2 | 3/3/3 | 3/3/3 | 4/4/3 |
-| functional | intermediate | 3/3/2 | 3/3/2 | 3/3/3 | 4/3/3 | 4/4/3 |
-| functional | advanced | 3/3/2 | 3/3/2 | 4/3/3 | 4/3/3 | 4/4/3 |
-| conditioning | beginner | 3/2/2 | 3/3/2 | 3/3/3 | 3/3/3 | 3/3/3 |
-| conditioning | novice | 3/3/2 | 3/3/2 | 3/3/3 | 4/3/3 | 4/4/3 |
-| conditioning | intermediate | 3/3/2 | 3/3/2 | 4/3/3 | 4/3/3 | 4/4/3 |
-| conditioning | advanced | 3/3/2 | 3/3/2 | 4/3/3 | 4/3/3 | 4/4/3 |
+| hypertrophy | beginner | 3/2/2 | 3/3/3 | 3/3/3 | 3/3/3 | 3/3/3 |
+| hypertrophy | novice | 3/3/2 | 3/3/3 | 3/3/3 | 4/3/3 | 4/4/3 |
+| hypertrophy | intermediate | 3/3/2 | 3/3/3 | 3/3/3 | 4/3/3 | 4/4/3 |
+| hypertrophy | advanced | 3/3/2 | 4/3/3 | 4/3/3 | 4/3/3 | 5/4/4 |
+| fat_loss | beginner | 3/2/2 | 3/3/3 | 3/3/3 | 3/3/3 | 3/3/3 |
+| fat_loss | novice | 3/3/2 | 3/3/3 | 3/3/3 | 4/3/3 | 4/4/3 |
+| fat_loss | intermediate | 3/3/2 | 3/3/3 | 3/3/3 | 4/3/3 | 4/4/3 |
+| fat_loss | advanced | 3/3/2 | 3/3/3 | 4/3/3 | 4/3/3 | 5/4/3 |
+| functional | beginner | 3/2/2 | 3/3/3 | 3/3/3 | 3/3/3 | 3/3/3 |
+| functional | novice | 3/3/2 | 3/3/3 | 3/3/3 | 3/3/3 | 4/4/3 |
+| functional | intermediate | 3/3/2 | 3/3/3 | 3/3/3 | 4/3/3 | 4/4/3 |
+| functional | advanced | 3/3/2 | 3/3/3 | 4/3/3 | 4/3/3 | 4/4/3 |
+| conditioning | beginner | 3/2/2 | 3/3/3 | 3/3/3 | 3/3/3 | 3/3/3 |
+| conditioning | novice | 3/3/2 | 3/3/3 | 3/3/3 | 4/3/3 | 4/4/3 |
+| conditioning | intermediate | 3/3/2 | 3/3/3 | 4/3/3 | 4/3/3 | 4/4/3 |
+| conditioning | advanced | 3/3/2 | 3/3/3 | 4/3/3 | 4/3/3 | 4/4/3 |
 
 A place in (b) can carry its own count, or "+1": *muscle* = muscle gain from novice, 45 minutes up; *recovery* = advanced, or intermediate at high recovery, 60 minutes up. Never past four, and the two halves of a pair always have the same sets.
 
-**Exact reps.** "Learner" is a beginner or a novice from 60. A hip thrust leads at tier 2's reps. **No range for a weight is wider than three reps.** Only a bar or a pull-up leads at tier 1's reps: a pair of dumbbells, a pin or a hip thrust leads at tier 2's, and one held in the hands rests as tier 2 does. Body weight or a band cannot get heavier, so its reps climb block by block and the third block does it a harder way ((i) 4). *From the data.*
+**Exact reps (2 Jan 2027; the tables that changed a range each block are gone, see (s)).** One range a kind of lift, the same in every block, none wider than five reps.
 
-| | Tier | Block 1 | 2 | 3 | 4 |
-|---|---|---|---|---|---|
-| learner | t1 | 10-12 | 10-12 | 8-10 | 8-10 |
-| learner | t2 | 10-12 | 10-12 | 10-12 | 10-12 |
-| learner | t3 | 10-12 | 12-15 | 10-12 | 12-15 |
-| learner | delts | 12-15 | 12-15 | 12-15 | 12-15 |
-| novice | t1 | 8-10 | 6-8 | 5-7 | 6-8 |
-| novice | t2 | 10-12 | 8-10 | 8-10 | 8-10 |
-| novice | t3 | 10-12 | 12-15 | 10-12 | 12-15 |
-| novice | delts | 12-15 | 12-15 | 12-15 | 12-15 |
-| muscle | t1 | 6-8 | 6-8 | 5-7 | 6-8 |
-| muscle | t2 | 8-10 | 8-10 | 8-10 | 8-10 |
-| muscle | t3 | 10-12 | 12-15 | 10-12 | 12-15 |
-| muscle | delts | 12-15 | 12-15 | 12-15 | 12-15 |
-| functional | t1 | 6-8 | 5-7 | 4-6 | 4-6 |
-| functional | t2 | 8-10 | 8-10 | 8-10 | 8-10 |
-| functional | t3 | 10-12 | 12-15 | 10-12 | 12-15 |
-| functional | delts | 12-15 | 12-15 | 12-15 | 12-15 |
-| conditioning | t1 | 4-6 | 3-5 | 3-5 | 3-4 |
-| conditioning | t2 | 8-10 | 6-8 | 6-8 | 6-8 |
-| conditioning | t3 | 10-12 | 10-12 | 10-12 | 10-12 |
-| conditioning | delts | 12-15 | 12-15 | 12-15 | 12-15 |
+| Kind | Range |
+|---|---|
+| Every bigger lift | 8-12 (a beginner's first block 10-12) |
+| A pull-up | 6-10 |
+| The lead of an advanced athlete with a conditioning goal | 4-6 |
+| Small lifts | 10-15 |
+| Side and rear delts, calves | 12-15 |
+| A leg lift with a sore knee, back or hip | 10-15 |
+| Body weight: two legs / one leg / press and overhead / row / small | 12-15 / 8-12 / 6-10 / 8-12 / 8-12 |
+| A band | 12-15 |
 
 Level moves it:
-- **Beginner:** every slot 2-3 x 10-12 at 3 left, rest 60-90 s (120 s on the lead lift with 45 minutes or more), nothing under 8 reps, at most 18 working sets and 5-7 slots a session, no POWER or JUMP slot. For muscle gain the small lifts take two sets each, so chest, arms and calves all fit under the 18; that cap, not the clock, is what ends a beginner's day.
-- **Novice:** tier 1 at 8-10; 3 sets on compounds, 2-3 on isolation; 2 left on everything, isolation included (a novice's "1 left" is not reliable).
+- **Beginner:** every slot 2-3 sets, 2-3 left in the first block and 2 after, rest 60-90 s (120 s on the lead lift with 45 minutes or more), nothing under 8 reps, at most 18 working sets and 5-7 slots a session, no POWER or JUMP slot. For muscle gain the small lifts take two sets each, so chest, arms and calves all fit under the 18; that cap, not the clock, is what ends a beginner's day.
+- **Novice:** 3 sets; 2 left on everything, isolation included (a novice's "1 left" is not reliable).
 - **Intermediate:** as the table.
 - **Advanced:** tier 1 takes four sets from 45 minutes and five at 90; tier 3 to 1, last set 0.
 - **60 and over:** nothing under 6 reps, a balance hold in every session. Beginners and novices: 2-3 left, 10-12 reps, everything supported. A trained lifter keeps their own level's reps.
@@ -610,3 +596,25 @@ The sheet marked 8.0 on the twelve people it was written for and **6.7 on thirty
 14. **Runners** are written here now. The runs are running.ts's; the lifting days it leaves are `Run A` and `Run B` (or one `Run One`, or an upper day as the third). On these plans the week's long run is longer from the first week, in walk-run too (30, 32, 33 ... 41, then 43 to 50 minutes by week 11), where the ladder had three sessions of 26 to 29 minutes for ten weeks. One easy optional ride where there are two runs, never a third run.
 
 Not fixed: body weight only at 60 minutes or more runs 45 to 55; a sore back's 17 sets end a long day early; dumbbells only with sore knees is led by a band-braced squat hold.
+
+## (s) The coach's page (2 Jan 2027; CSCS, from hand-written plans marked 8 to 8.5 blind beside ours at 5.25)
+
+The lead's spec is one page of rules a coach wrote six plans by. Following it let a good deal go.
+
+**Taken out.** Five families of rep rows, each with its own numbers a block. The learner's own splits. The third block's own reps on the peak lift. Dumbbell front squats as a second squat. The hybrid muscle plan's hard cardio after leg day. Low recovery losing whole places. Cardio "at another time of the day" for low recovery. And off the card (shared with today's plans): the plan's own next number raising a weight; a step over a deload for a session that only reached the bottom; "About right" twice running; "two reps past every top" before a light lift moves; three different fewest-reps-after-a-step; rows that climb two reps past last time.
+
+**One rule for a weight.** Every prescribed set at the top of its range, or Too easy: the next step. Hard, or a set short: the same again; twice running, a step down. The plan's printed number never raises it, and added weight on a pull-up obeys it too (bodyweight to the top of the range first, then the smallest plate; a chin-up and a pull-up are one strength). Where a step is big the number is the reps that leave eight at the next weight, fifteen at most; then the step is taken for six or more.
+
+**What a week holds now.**
+- Four days are upper and lower for everybody under 60, a beginner too.
+- An upper day keeps biceps, triceps and side delts at three sets before a fly or an overhead press; 30 to 45 minutes does too.
+- A full-body week for muscle trains each of those twice. Low recovery keeps every place and does two sets of the small lifts.
+- Dumbbells and no bar, past a novice: a split squat leads and the goblet squat follows. A dumbbell-only third day is led by a lunge. A goblet squat may come twice a week.
+- Functional days carry twice, work one leg twice, jump, throw and twist; a fifth day is conditioning. A sore back is taught the hinge with nothing in the hands.
+- A conditioning goal is trained in every session (a five-minute finisher at least). With no kit and half an hour it is two pairs on 30 seconds' rest and the finisher.
+- A fighter's fourth day is a steady 42 minutes at effort 6, not an easy half hour.
+- Fat loss from 30 minutes: the time left in each session is easy cardio. Under 45 minutes the clock wins over a small lift.
+- A runner's one gym day has a pulldown and trunk work. Between five-minute blocks and running without a walk come four eights and three elevens.
+- For a sore joint the kind version first: no hack squat for a knee, no flyes, pullovers, boxing or gripped pressing for an elbow, no band dislocates for a shoulder. Nobody who does push-ups is given knee push-ups.
+
+**Still off the coach's page, and why.** The owner's rulings: 18 working sets for a beginner (his session has 23), cardio on a day off is only ever optional and low recovery gets none there, accessories change at a new block, 20 to 30 minute sessions hold three or four lifts, no slowed lowering on a loaded lift. The injury stops: no pulldown of any kind for a shoulder, no loaded hinge for a back. Not done: smaller home dumbbell steps (the kit has none), rounds off the heaviest leg day for a fighter (at most three hard days a week, and the class nights are two of them).

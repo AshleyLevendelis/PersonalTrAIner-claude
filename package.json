@@ -1063,6 +1063,7 @@
     "test:card-holds": "NODE_ENV=production tsx scripts/test-card-holds.ts",
     "test:blueprint-roads": "NODE_ENV=production tsx scripts/test-blueprint-roads.ts",
     "test:blueprint-edits": "NODE_ENV=production tsx scripts/test-blueprint-edits.ts",
+    "test:steady-ranges": "NODE_ENV=production tsx scripts/test-steady-ranges.ts",
     "test:session-blueprints": "NODE_ENV=production tsx scripts/test-session-blueprints.ts",
     "print:blueprint-plans": "NODE_ENV=production tsx scripts/print-blueprint-plans.ts",
     "print:blueprint-week": "NODE_ENV=production tsx scripts/print-blueprint-week.ts",

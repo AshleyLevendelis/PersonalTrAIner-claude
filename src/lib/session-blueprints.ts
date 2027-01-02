@@ -58,11 +58,11 @@ const all = (...names: string[]): Record<Kit, readonly string[]> => ({ gym: name
 
 export const SLOTS: Record<SlotId, Slot> = {
   SQUAT: { word: 'Squat', words: { 'Leg Press': 'Leg Press', 'Hack Squat': 'Hack Squat', 'Goblet Squats': 'Goblet Squat', 'Dumbbell Front Squat': 'Front Squat', 'Box Squat (Bodyweight)': 'Box Squat', 'Wall Sit': 'Wall Sit' }, legs: true, trains: { whole: 'quads', half: ['glutes'] },
-    names: { gym: ['Barbell Squats', 'Hack Squat', 'Leg Press'], home: ['Goblet Squats', 'Dumbbell Front Squat'], dumbbell: ['Goblet Squats', 'Dumbbell Front Squat'], body: ['Tempo Air Squat', 'Split Squat (Bodyweight)'] },
+    names: { gym: ['Barbell Squats', 'Leg Press', 'Hack Squat'], home: ['Goblet Squats'], dumbbell: ['Goblet Squats'], body: ['Tempo Air Squat', 'Split Squat (Bodyweight)'] },
     lead: { home: ['Barbell Squats', 'Goblet Squats'] },
     supported: ['Leg Press', 'Goblet Squats', 'Box Squat (Bodyweight)'],
     ladder: ['Box Squat (Bodyweight)', 'Box Squat (Bodyweight): A lower seat', 'Tempo Air Squat', 'Split Squat (Bodyweight)', 'Split Squat (Bodyweight): Back foot raised', 'Split Squat (Bodyweight): Back foot raised, hold 2 s at the bottom', 'Pistol Squat Progression'],
-    from: { beginner: [0, 0], novice: [2, 2], intermediate: [3, 3], advanced: [4, 4] },
+    from: { beginner: [1, 1], novice: [3, 3], intermediate: [4, 4], advanced: [5, 5] },
     orElse: ['Goblet Squats', 'Spanish Squat', 'Box Squat (Bodyweight)', 'Wall Sit'] },
   'SIT-TO-STAND': { word: 'Box Squat', words: { 'Goblet Squats': 'Goblet Squat', 'Low Box Step-Up': 'Step-Up' }, legs: true, trains: { whole: 'quads', half: ['glutes'] },
     names: { gym: ['Goblet Squats', 'Leg Press'], home: ['Goblet Squats'], dumbbell: ['Goblet Squats'], body: ['Box Squat (Bodyweight)'] }, orElse: ['Box Squat (Bodyweight)', 'Low Box Step-Up'] },
@@ -94,7 +94,7 @@ export const SLOTS: Record<SlotId, Slot> = {
     // (Nothing for one leg with a weight in the hands, and two dumbbells that could be: a second squat.)
     standIn: ['QUAD-2'] },
   'QUAD-2': { word: 'Leg Press', words: { 'Hack Squat': 'Hack Squat', 'Goblet Squats': 'Goblet Squat', 'Dumbbell Front Squat': 'Front Squat' }, legs: true, trains: { whole: 'quads', half: ['glutes'] },
-    names: { gym: ['Leg Press', 'Hack Squat'], home: ['Dumbbell Front Squat', 'Goblet Squats'], dumbbell: ['Dumbbell Front Squat', 'Goblet Squats'], body: [] },
+    names: { gym: ['Leg Press', 'Hack Squat'], home: ['Goblet Squats'], dumbbell: ['Goblet Squats'], body: [] },
     standIn: ['SINGLE-LEG'] },
   'QUAD-ISO': { word: 'Leg Extension', trains: { whole: 'quads' },
     names: { gym: ['Leg Extensions'], home: ['Reverse Nordic Curl'], dumbbell: ['Reverse Nordic Curl'], body: ['Reverse Nordic Curl'] } },
@@ -121,7 +121,7 @@ export const SLOTS: Record<SlotId, Slot> = {
     supported: ['Shoulder Press Machine', 'Dumbbell Shoulder Press'],
     orElse: ['Half-Kneeling Single-Arm Dumbbell Press', 'Pike Push-Ups (Hands Raised)', 'Landmine Press', 'Band Shoulder Press'],
     ladder: ['Pike Push-Ups (Hands Raised)', 'Pike Push-Ups (Hands Raised): Hands one step lower', 'Pike Push-Ups', 'Pike Push-Ups: Feet on a low step', 'Pike Push-Ups: Feet on a chair'],
-    from: { beginner: [0, 0], novice: [2, 1], intermediate: [2, 2], advanced: [2, 2] },
+    from: { beginner: [0, 0], novice: [1, 0], intermediate: [2, 1], advanced: [2, 2] },
     // (Nothing to press overhead and not yet able to: another push-up, so no day goes without a press.)
     standIn: ['H-PRESS'] },
   'ONE-ARM PRESS': { word: 'One-Arm Press', trains: { whole: 'front delts', half: ['side delts', 'triceps', 'trunk'] },
@@ -177,6 +177,12 @@ export const SLOTS: Record<SlotId, Slot> = {
   BALANCE: { word: 'Balance', trains: {}, names: all('Single-Leg Balance Hold') },
 }
 
+/** ALLOWED, AND NOT THE KIND ONE: for a sore joint these are used only where the slot has nothing else. A deep upright machine for a knee; long-lever and gripping work, and a weight hung off the arms, for an elbow; the arms taken over and behind for a shoulder. */
+export const UNKIND: Readonly<Record<string, readonly string[]>> = {
+  knees: ['Hack Squat'], elbows: ['Dumbbell Flyes', 'Dumbbell Pullover', 'Shadow Boxing', 'Skull Crushers', 'Dumbbell Bench Press'], shoulders: ['Band Dislocates'],
+}
+/** Not for somebody who does the real one. */
+export const EASIER_PUSH_UPS: ReadonlySet<string> = new Set(['Wall Push-Ups', 'Incline Push-Ups', 'Knee Push-Ups'])
 /** Done a side at a time: the reps are for each side and the clock counts both. */
 export const EACH_SIDE: ReadonlySet<string> = new Set([
   'Bulgarian Split Squats', 'Walking Lunges', 'Step-Ups', 'Dumbbell Reverse Lunge', 'Reverse Lunge (Bodyweight)', 'Split Squat (Bodyweight)', 'Low Box Step-Up',
@@ -205,54 +211,51 @@ export type Goal = 'hypertrophy' | 'fat_loss' | 'functional' | 'conditioning'
 /** Working sets by goal, level and window: one digit each for tier 1, tier 2, tier 3. The beginner's row is also a novice's from 60, and anyone's from 60 in 20-30 minutes. */
 export const SETS: Record<Goal, Record<Level, Record<SessionDuration, string>>> = {
   hypertrophy: {
-    beginner:     { '20-30': '322', '30-45': '332', '45-60': '333', '60-90': '333', '90+': '333' },
-    novice:       { '20-30': '332', '30-45': '332', '45-60': '333', '60-90': '433', '90+': '443' },
-    intermediate: { '20-30': '332', '30-45': '332', '45-60': '333', '60-90': '433', '90+': '443' },
-    advanced:     { '20-30': '332', '30-45': '432', '45-60': '433', '60-90': '433', '90+': '544' },
+    beginner:     { '20-30': '322', '30-45': '333', '45-60': '333', '60-90': '333', '90+': '333' },
+    novice:       { '20-30': '332', '30-45': '333', '45-60': '333', '60-90': '433', '90+': '443' },
+    intermediate: { '20-30': '332', '30-45': '333', '45-60': '333', '60-90': '433', '90+': '443' },
+    advanced:     { '20-30': '332', '30-45': '433', '45-60': '433', '60-90': '433', '90+': '544' },
   },
   fat_loss: {
-    beginner:     { '20-30': '322', '30-45': '332', '45-60': '333', '60-90': '333', '90+': '333' },
-    novice:       { '20-30': '332', '30-45': '332', '45-60': '332', '60-90': '433', '90+': '443' },
-    intermediate: { '20-30': '332', '30-45': '332', '45-60': '332', '60-90': '433', '90+': '443' },
-    advanced:     { '20-30': '332', '30-45': '332', '45-60': '432', '60-90': '433', '90+': '543' },
+    beginner:     { '20-30': '322', '30-45': '333', '45-60': '333', '60-90': '333', '90+': '333' },
+    novice:       { '20-30': '332', '30-45': '333', '45-60': '333', '60-90': '433', '90+': '443' },
+    intermediate: { '20-30': '332', '30-45': '333', '45-60': '333', '60-90': '433', '90+': '443' },
+    advanced:     { '20-30': '332', '30-45': '333', '45-60': '433', '60-90': '433', '90+': '543' },
   },
   functional: {
-    beginner:     { '20-30': '322', '30-45': '332', '45-60': '333', '60-90': '333', '90+': '333' },
-    novice:       { '20-30': '332', '30-45': '332', '45-60': '333', '60-90': '333', '90+': '443' },
-    intermediate: { '20-30': '332', '30-45': '332', '45-60': '333', '60-90': '433', '90+': '443' },
-    advanced:     { '20-30': '332', '30-45': '332', '45-60': '433', '60-90': '433', '90+': '443' },
+    beginner:     { '20-30': '322', '30-45': '333', '45-60': '333', '60-90': '333', '90+': '333' },
+    novice:       { '20-30': '332', '30-45': '333', '45-60': '333', '60-90': '333', '90+': '443' },
+    intermediate: { '20-30': '332', '30-45': '333', '45-60': '333', '60-90': '433', '90+': '443' },
+    advanced:     { '20-30': '332', '30-45': '333', '45-60': '433', '60-90': '433', '90+': '443' },
   },
   conditioning: {
-    beginner:     { '20-30': '322', '30-45': '332', '45-60': '333', '60-90': '333', '90+': '333' },
-    novice:       { '20-30': '332', '30-45': '332', '45-60': '333', '60-90': '433', '90+': '443' },
-    intermediate: { '20-30': '332', '30-45': '332', '45-60': '433', '60-90': '433', '90+': '443' },
-    advanced:     { '20-30': '332', '30-45': '332', '45-60': '433', '60-90': '433', '90+': '443' },
+    beginner:     { '20-30': '322', '30-45': '333', '45-60': '333', '60-90': '333', '90+': '333' },
+    novice:       { '20-30': '332', '30-45': '333', '45-60': '333', '60-90': '433', '90+': '443' },
+    intermediate: { '20-30': '332', '30-45': '333', '45-60': '433', '60-90': '433', '90+': '443' },
+    advanced:     { '20-30': '332', '30-45': '333', '45-60': '433', '60-90': '433', '90+': '443' },
   },
 }
 
 /**
- * Reps for blocks 1 to 4. No range is wider than four reps, and none moves without a reason: a big lift's comes down as its weight goes up; a middle
- * lift's comes down a range a block too from intermediate (2 Jan 2027: 8 to 10 in every block was the same weight for the same reps all plan for anybody near his
- * limit), and a small lift's stays, so the weight is what climbs, and the reps go up a range only where the next real weight is too far (blueprint-load.ts). `learner`: a beginner, and a beginner or novice from 60. `delts` is the light end of tier 3. */
+ * REPS, ONE RANGE A KIND OF LIFT, THE SAME IN EVERY BLOCK (2 Jan 2027, docs/plans/session-blueprints/blueprints.md): progress is read off the card as more reps and then more weight. Big lifts 8 to 12,
+ * small ones 10 to 15, the light end of the shoulders and the calves 12 to 15, and a leg lift for a sore knee, back or hip 10 to 15. Three exceptions: a pull-up is 6 to 10 (past ten it is not heavy enough for a belt to be the answer), a beginner's first block is 10 to 12, and an
+ * advanced athlete keeping strength for a sport or a conditioning goal leads with 4 to 6. (Five families of rows, each with its own numbers a block, down to sixes on a leg press and threes on a bench: gone.) */
 export type RepRow = readonly [string, string, string, string]
-export const REPS: Record<'learner' | 'novice' | 'muscle' | 'functional' | 'conditioning', { t1: RepRow; t2: RepRow; t3: RepRow; delts: RepRow }> = {
-  learner:      { t1: ['10-12', '10-12', '8-10', '8-10'], t2: ['10-12', '10-12', '10-12', '10-12'], t3: ['10-12', '10-12', '10-12', '10-12'], delts: ['12-15', '12-15', '12-15', '12-15'] },
-  novice:       { t1: ['8-10', '6-8', '5-7', '6-8'],     t2: ['10-12', '10-12', '8-10', '8-10'], t3: ['10-12', '10-12', '10-12', '10-12'], delts: ['12-15', '12-15', '12-15', '12-15'] },
-  muscle:       { t1: ['6-8', '6-8', '6-8', '6-8'],      t2: ['10-12', '8-10', '6-8', '8-10'], t3: ['10-12', '10-12', '10-12', '10-12'], delts: ['12-15', '12-15', '12-15', '12-15'] },
-  functional:   { t1: ['6-8', '5-7', '4-6', '4-6'],      t2: ['10-12', '8-10', '6-8', '8-10'], t3: ['10-12', '10-12', '10-12', '10-12'], delts: ['12-15', '12-15', '12-15', '12-15'] },
-  conditioning: { t1: ['4-6', '3-5', '3-5', '3-4'],      t2: ['8-10', '6-8', '6-8', '6-8'],     t3: ['10-12', '10-12', '10-12', '10-12'], delts: ['12-15', '12-15', '12-15', '12-15'] },
-}
+const same = (x: string): RepRow => [x, x, x, x]
+export const REPS = { learner: ['10-12', '8-12', '8-12', '8-12'] as RepRow, big: same('8-12'), sport: same('4-6'), pull: same('6-10'), small: same('10-15'), light: same('12-15'), soreLegs: same('10-15') }
 export const DELTS: ReadonlySet<SlotId> = new Set<SlotId>(['SIDE DELT', 'REAR DELT'])
+/** Their rows are REPS.light. */
+export const LIGHT: ReadonlySet<SlotId> = new Set<SlotId>(['SIDE DELT', 'REAR DELT', 'CALF'])
 /**
  * The body's own weight or a band: the load cannot go up, so the MOVE gets harder a block at a time (Slot.ladder; a band, a stronger one) and the reps
  * start again at the bottom of the same range. `past`: what is added to both ends for each block spent at the top of a ladder. (A pull-up keeps its
  * tier's reps: it is a heavy lift.)
  */
-export const UNLOADED_REPS = { legs: '12-15', oneLeg: '8-12', press: '6-10', overhead: '5-8', row: '6-10', small: '10-15', past: 2, most: 20 } as const
+export const UNLOADED_REPS = { legs: '12-15', oneLeg: '8-12', press: '6-10', overhead: '6-10', row: '8-12', small: '8-12', band: '12-15', past: 2, most: 15 } as const
 /** What makes a move with no ladder harder, in the words the card shows where a weight would be: from the third block. */
 export const HARDER: Readonly<Record<string, string>> = {
   'Towel Row': 'Lean further back', 'Wall Sit': 'A deeper seat', 'Tempo Air Squat': 'Hold 2 s at the bottom', 'Low Box Step-Up': 'Higher step', 'Glute Bridge': 'Hold 2 s at the top', 'Box Squat (Bodyweight)': 'A lower seat',
-  'Side Plank': 'Top leg raised', 'Reverse Nordic Curl': 'Lean further back',
+  'Side Plank': 'Top leg raised', 'Hanging Leg Raises': 'Legs straight, lower for 3 s', 'Reverse Nordic Curl': 'Lean further back',
 }
 export const BAND_HARDER = 'A stronger band than last block'
 /** No set starts under this from 60, whatever the block says. */
@@ -263,7 +266,7 @@ type Left = readonly [string, string, string, string]
 /** One left on the last set only: a hard set that costs the next one nothing. */
 export const LAST_SET = '2, last set 1'
 export const EFFORT: Record<'beginner' | 'older' | 'novice' | 'intermediate' | 'advanced' | 'peak' | 'performance', readonly [Left, Left]> = {
-  beginner: [['3', '3', '2-3', '2-3'], ['3', '2', '2', '2']], older: [['3', '2-3', '2', '2-3'], ['2-3', '2', '2', '2']], novice: [['2-3', '2', '2', '2'], ['2', '2', LAST_SET, '2']],
+  beginner: [['2-3', '2', '2', '2'], ['2', '2', '2', '2']], older: [['3', '2-3', '2', '2-3'], ['2-3', '2', '2', '2']], novice: [['2-3', '2', '2', '2'], ['2', '2', LAST_SET, '2']],
   intermediate: [['2-3', '2', '2', '2'], ['2', LAST_SET, LAST_SET, LAST_SET]], advanced: [['2', '2', '2', '2'], [LAST_SET, LAST_SET, LAST_SET, LAST_SET]],
   /** Advanced, muscle gain, high recovery: the one person whose big lifts go past two left, and only in the third block. */
   peak: [['2', '2', '1-2', '2'], [LAST_SET, LAST_SET, LAST_SET, LAST_SET]],
@@ -287,6 +290,7 @@ export const PRICES: Readonly<Record<string, { m: number; f: number; start?: num
   // About 1.3 of the squat. (A dumbbell on the hips is held there by the hands: a little under the bar.) A new lifter's squat is short of skill, not of hips.
   'Hip Thrust': { m: 1.8, f: 1.8, back: 1.4 }, 'Smith Machine Hip Thrust': { m: 1.8, f: 1.8, start: 1.2, back: 1.4 }, 'Machine Hip Thrust': { m: 1.8, f: 1.8, start: 1.3, back: 1.4, most: 100 }, 'Dumbbell Hip Thrust': { m: 1.35, f: 1.4, start: 1.2, back: 1.1, most: 30 },
   // A front squat is 80 to 85% of the back squat of the same block. A straight bar starts lower and further from the hips than a trap bar: 5 to 10% under it.
+  'Kettlebell Deadlift': { m: 1.6, f: 1.5 }, 'Suitcase Carry': { m: 1.4, f: 1.3 },
   'Front Squat': { m: 1.02, f: 1.02 }, Deadlifts: { m: 0.93, f: 0.93 },
   // A bar for this is four fifths of the deadlift, a pair of dumbbells four fifths of that.
   'Romanian Deadlifts': { m: 1.12, f: 1.3, start: 1.15 }, 'Barbell Romanian Deadlift (RDL)': { m: 1.32, f: 1.4 },
@@ -444,7 +448,7 @@ const p = (slot: SlotId, tier: 1 | 2 | 3, over: Partial<Place> = {}): Place => (
 export type DayTypeId =
   | 'A learner' | 'B learner' | 'C learner' | 'A older' | 'B older' | 'C older' | 'A build' | 'B build' | 'C build' | 'A perform' | 'B perform' | 'C perform'
   | 'A2 learner' | 'A2 older' | 'A2 build' | 'A2 perform' | 'Upper A' | 'Upper B' | 'Lower A' | 'Lower B' | 'Upper A perform' | 'Upper B perform' | 'Lower A perform' | 'Lower B perform'
-  | 'A body' | 'B body' | 'C body' | 'A2 body' | 'Run A' | 'Run B' | 'Run One' | 'Arms'
+  | 'A body' | 'B body' | 'C body' | 'A2 body' | 'A circuit' | 'B circuit' | 'C circuit' | 'A2 circuit' | 'Run A' | 'Run B' | 'Run One' | 'Arms'
   | 'Push' | 'Push 2' | 'Pull' | 'Pull 2' | 'Hard Gym' | 'Upper and Power' | 'Easy Day' | 'Easy Aerobic' | 'Goal Cardio'
 
 export interface DayType {
@@ -468,43 +472,43 @@ const FULL_AND_MORE: Record<Exclude<DayTypeId, `A2 ${string}`>, DayType> = /* @_
     p('V-PULL', 2, E), p('V-PRESS', 2, E), p('SIDE DELT', 3, { sets: 2, only: { goals: BUILD } }), p('TRUNK', 3, { ...E, sets: 2, pair: 'B', vary: true, only: { goals: CUT } }), p('REAR DELT', 3, { sets: 2, pair: 'B', only: { goals: TRAIN } }), p('BICEPS', 3, { sets: 2, pair: 'B', only: { goals: BUILD } }),
     p('TRUNK', 3, { sets: 2, pair: 'B', start: 'Cable Crunch', only: { goals: BUILD, kits: ['gym'] } }), p('TRUNK', 3, { sets: 2, pair: 'B', vary: true, only: { goals: BUILD, kits: ['home', 'dumbbell', 'body'] } }), p('TRUNK', 3, { sets: 2, pair: 'B', vary: true, only: { goals: EVERYDAY } })] },
   'C learner': { title: 'Full Body C', named: true, warmup: 'glute', legsLead: true, places: [
-    p('THRUST', 1, { ...E, only: { kits: THRUSTS } }), p('SQUAT', 1, { ...E, start: 'Dumbbell Front Squat', only: { kits: NO_BENCH } }), p('INCLINE', 2, E), p('ROW', 2, { ...E, vary: true }),
+    p('THRUST', 1, { ...E, only: { kits: THRUSTS } }), p('SINGLE-LEG', 1, { ...E, start: 'Dumbbell Reverse Lunge', only: { kits: NO_BENCH } }), p('INCLINE', 2, E), p('ROW', 2, { ...E, vary: true }),
     p('SQUAT', 2, { sets: 2, same: true, easy: '4', only: { goals: TRAIN, kits: THRUSTS } }), p('THRUST', 3, { sets: 2, only: { kits: NO_BENCH } }), p('CURL', 3, { ...E, only: { goals: TRAIN } }), p('CARRY', 3, { sets: HOLD.carrySets, only: { goals: TRAIN } }),
     p('CURL', 3, { ...E, sets: 2, pair: 'B', vary: true, only: { goals: BUILD } }), p('SIDE DELT', 3, { sets: 2, pair: 'B', only: { goals: BUILD } }), p('BICEPS', 3, { sets: 2, pair: 'C', only: { goals: BUILD } }), p('TRICEPS', 3, { sets: 2, pair: 'C', only: { goals: BUILD } })] },
   // --- full body, a beginner or novice from 60: everything supported, a sit-to-stand, a carry and balance before any arm work
   'A older': { title: 'Full Body A', named: true, warmup: 'squat', legsLead: true, places: [
-    p('SQUAT', 1, E), p('H-PRESS', 2, E), p('ROW', 2, { ...E, same: true }), p('CURL', 3, { ...E, only: { notWindows: SHORT } }), p('TRUNK', 3, { ...E, sets: 2, only: { goals: CUT } }), p('TRICEPS', 3, { sets: 2, only: { goals: BUILD, notWindows: SHORT } }), p('TRUNK', 3, { sets: 2, only: { goals: NOT_CUT, windows: ROOM } }), p('REAR DELT', 3, { sets: 2 }), p('BALANCE', 3, E), p('CALF', 3, { sets: 2 })] },
+    p('SQUAT', 1, E), p('H-PRESS', 2, E), p('ROW', 2, { ...E, same: true }), p('SIT-TO-STAND', 3, { ...E, sets: 2, start: 'Box Squat (Bodyweight)', only: { goals: ['functional'], days: 'two', kits: ['gym', 'home', 'dumbbell'] } }), p('CURL', 3, { ...E, only: { notWindows: SHORT } }), p('TRUNK', 3, { ...E, sets: 2, only: { goals: CUT } }), p('TRICEPS', 3, { sets: 2, only: { goals: BUILD, notWindows: SHORT } }), p('TRUNK', 3, { sets: 2, only: { goals: NOT_CUT, windows: ROOM } }), p('REAR DELT', 3, { sets: 2 }), p('BALANCE', 3, E), p('CALF', 3, { sets: 2 })] },
   'B older': { title: 'Full Body B', named: true, warmup: 'hinge', legsLead: true, places: [
     p('HINGE', 1, E), p('SINGLE-LEG', 2, { ...E, only: { windows: ROOM } }), p('SINGLE-LEG', 2, { only: { windows: ['30-45'] } }), p('V-PULL', 2, E), p('V-PRESS', 2, E), p('BICEPS', 3, { ...E, sets: 2, only: { goals: BUILD, windows: ROOM } }), p('CARRY', 3, { ...E, sets: HOLD.carrySets }), p('BALANCE', 3, E)] },
   'C older': { title: 'Full Body C', named: true, warmup: 'glute', legsLead: true, places: [
     p('SIT-TO-STAND', 1, E), p('THRUST', 2, E), p('INCLINE', 2, E), p('ROW', 2, { ...E, vary: true }), p('CURL', 3, { sets: 2, vary: true }), p('ANTI-ROTATION', 3, { sets: 2 }), p('BALANCE', 3, E)] },
   // --- full body, muscle gain and fat loss from novice
   'A build': { title: 'Full Body A', named: true, warmup: 'squat', legsLead: true, places: [
-    p('SQUAT', 1, E), p('H-PRESS', 2, { ...E, pair: 'A', more: 'muscle' }), p('ROW', 2, { ...E, pair: 'A', more: 'muscle' }), p('CURL', 3, E),
-    p('TRICEPS', 3, { pair: 'B' }), p('SIDE DELT', 3, { pair: 'B' }), p('CHEST-ISO', 3, { pair: 'C', sets: 2, only: { goals: BUILD, windows: ['45-60'], days: 'more' } }), p('CALF', 3, { pair: 'C', sets: 2, only: { goals: BUILD, windows: ['45-60'], days: 'more' } }), p('TRUNK', 3, { ...E, sets: 2, only: { goals: CUT, notWindows: SHORT } }), p('TRUNK', 3, { pair: 'C', sets: 2, only: { goals: BUILD, notWindows: ['45-60'] } }), p('TRUNK', 3, { sets: 2, only: { goals: BUILD, windows: ['45-60'], days: 'two' } }), p('CHEST-ISO', 3, { only: { windows: LONG } }), p('CALF', 3, { only: { windows: LONG } })] },
+    p('SQUAT', 1, E), p('H-PRESS', 2, { ...E, pair: 'A' }), p('ROW', 2, { ...E, pair: 'A' }), p('CURL', 3, E),
+    p('TRICEPS', 3, { pair: 'B', only: { goals: BUILD } }), p('SIDE DELT', 3, { pair: 'B', only: { goals: BUILD } }), p('TRUNK', 3, { ...E, sets: 2, only: { goals: CUT, notWindows: SHORT } }), p('TRICEPS', 3, { pair: 'B', only: { goals: CUT } }), p('SIDE DELT', 3, { pair: 'B', only: { goals: CUT } }), p('CALF', 3, { sets: 2, only: { goals: BUILD, notWindows: SHORT } }), p('CHEST-ISO', 3, { only: { windows: LONG } }), p('TRUNK', 3, { sets: 2, only: { goals: BUILD, notWindows: SHORT } })] },
   'B build': { title: 'Full Body B', named: true, warmup: 'hinge', legsLead: true, places: [
     p('HINGE', 1, { ...E, start: 'Barbell Romanian Deadlift (RDL)' }), p('QUAD-2', 2, { ...E, only: { goals: BUILD, notWindows: SHORT } }), p('SINGLE-LEG', 2, { ...E, only: { goals: CUT, notWindows: SHORT } }), p('V-PULL', 2, { ...E, pair: 'A' }), p('INCLINE', 2, { ...E, pair: 'A', only: { goals: BUILD, windows: SHORT } }), p('V-PRESS', 2, { ...E, pair: 'A', only: { goals: BUILD, notWindows: SHORT } }), p('V-PRESS', 2, { ...E, pair: 'A', only: { goals: CUT } }),
-    p('SIDE DELT', 3, { ...E, sets: 2, only: { goals: BUILD, windows: SHORT } }), p('TRUNK', 3, { ...E, sets: 2, only: { goals: CUT, windows: SHORT } }), p('BICEPS', 3, { pair: 'B', only: { goals: BUILD } }), p('BICEPS', 3, { pair: 'B', only: { goals: CUT, styles: PHYSIQUE } }), p('REAR DELT', 3, { pair: 'B' }), p('CHEST-ISO', 3, { sets: 2, only: { days: 'two' } }), p('CARRY', 3, { sets: HOLD.carrySets, only: { goals: CUT, styles: ATHLETIC } }), p('CALF', 3, { pair: 'C', sets: 2 }), p('TRUNK', 3, { pair: 'C', sets: 2, only: { days: 'more' } })] },
+    p('SIDE DELT', 3, { ...E, sets: 2, only: { goals: BUILD, windows: SHORT } }), p('TRUNK', 3, { ...E, sets: 2, only: { goals: CUT } }), p('BICEPS', 3, { pair: 'B', only: { goals: BUILD } }), p('BICEPS', 3, { pair: 'B', only: { goals: CUT, styles: PHYSIQUE } }), p('TRICEPS', 3, { pair: 'B', only: { goals: BUILD, days: 'two' } }), p('SIDE DELT', 3, { only: { goals: BUILD, notWindows: SHORT, days: 'two' } }), p('REAR DELT', 3, { sets: 2, only: { goals: BUILD, days: 'two' } }), p('REAR DELT', 3, { pair: 'B', only: { goals: BUILD, days: 'more' } }), p('REAR DELT', 3, { pair: 'B', only: { goals: CUT } }), p('CARRY', 3, { sets: HOLD.carrySets, only: { goals: CUT, styles: ATHLETIC } }), p('CALF', 3, { sets: 2 }), p('CHEST-ISO', 3, { sets: 2, only: { days: 'two' } })] },
   'C build': { title: 'Full Body C', named: true, warmup: 'glute', legsLead: true, places: [
-    p('QUAD-2', 1, { ...E, only: { goals: BUILD, windows: SHORT } }), p('THRUST', 1, { ...E, only: { kits: THRUSTS } }), p('SQUAT', 1, { ...E, start: 'Dumbbell Front Squat', only: { kits: NO_BENCH } }), p('CURL', 3, { ...E, pair: 'B', only: { notWindows: SHORT } }), p('CURL', 3, { ...E, only: { goals: CUT, windows: SHORT } }), p('QUAD-ISO', 3, { pair: 'B', only: { notWindows: SHORT } }), p('INCLINE', 2, { ...E, pair: 'A' }), p('ROW', 2, { ...E, pair: 'A' }),
-    p('BICEPS', 3, { pair: 'C', sets: 2, only: { goals: BUILD } }), p('TRICEPS', 3, { pair: 'C', sets: 2, only: { goals: BUILD } }), p('SIDE DELT', 3), p('CALF', 3, { sets: 2 })] },
+    p('QUAD-2', 1, { ...E, only: { goals: BUILD, windows: SHORT } }), p('THRUST', 1, { ...E, only: { kits: THRUSTS } }), p('SINGLE-LEG', 1, { ...E, start: 'Dumbbell Reverse Lunge', only: { kits: NO_BENCH } }), p('INCLINE', 2, { ...E, pair: 'A' }), p('ROW', 2, { ...E, pair: 'A' }), p('CURL', 3, { ...E, only: { goals: CUT } }),
+    p('BICEPS', 3, { pair: 'C', only: { goals: BUILD } }), p('TRICEPS', 3, { pair: 'C', only: { goals: BUILD } }), p('TRUNK', 3, { ...E, sets: 2, only: { goals: CUT, notWindows: SHORT } }), p('SIDE DELT', 3), p('CURL', 3, { pair: 'B', only: { goals: BUILD, notWindows: SHORT } }), p('QUAD-ISO', 3, { pair: 'B', only: { goals: BUILD, notWindows: SHORT } }), p('CALF', 3, { sets: 2 })] },
   // --- full body, functional and conditioning goals from novice
   'A perform': { title: 'Full Body A', named: true, warmup: 'squat', legsLead: true, places: [
-    p('SQUAT', 1, E), p('H-PRESS', 2, { ...E, pair: 'A' }), p('ROW', 2, { ...E, pair: 'A' }), p('CURL', 3, E),
-    p('ANTI-ROTATION', 3, { sets: 2 }), p('REAR DELT', 3), p('CALF', 3)] },
+    p('SQUAT', 1, E), p('H-PRESS', 2, { ...E, pair: 'A' }), p('ROW', 2, { ...E, pair: 'A' }), p('CURL', 3, { ...E, only: { notWindows: SHORT } }), p('CURL', 3, { only: { windows: SHORT } }),
+    p('ANTI-ROTATION', 3, { ...E, sets: 2 }), p('REAR DELT', 3), p('CALF', 3)] },
   'B perform': { title: 'Full Body B', named: true, warmup: 'hinge', legsLead: true, places: [
     p('HINGE', 1, E), p('SINGLE-LEG', 2, { ...E, only: { notWindows: SHORT } }), p('V-PULL', 2, { ...E, pair: 'A', only: { kits: ['gym', 'body'] } }), p('V-PULL', 2, { ...E, pair: 'A', only: { kits: NO_PIN, days: 'two' } }), p('ROW', 2, { ...E, pair: 'A', only: { kits: NO_PIN, days: 'more' } }), p('V-PRESS', 2, { ...E, pair: 'A', only: { notWindows: SHORT } }),
     p('ONE-ARM PRESS', 2, { ...E, pair: 'A', only: { windows: SHORT } }), p('REAR DELT', 3, { sets: 2, only: { kits: ['gym', 'body'] } }), p('CALF', 3, { only: { windows: LONG, kits: ['gym', 'body'] } }), p('CALF', 3, { only: { windows: ROOM, kits: NO_PIN } }), p('CURL', 3, { only: { windows: ROOM, kits: NO_PIN } }), p('CARRY', 3, { ...E, sets: HOLD.carrySets })] },
   'C perform': { title: 'Full Body C', named: true, warmup: 'glute', legsLead: true, places: [
-    p('SINGLE-LEG', 1, { ...E, only: { levels: UP } }), p('THRUST', 1, { ...E, only: { levels: ['novice'], kits: THRUSTS } }), p('SQUAT', 1, { ...E, start: 'Dumbbell Front Squat', only: { levels: ['novice'], kits: NO_BENCH } }), p('CURL', 3, E), p('INCLINE', 2, { ...E, pair: 'A' }), p('ROW', 2, { ...E, pair: 'A', only: { kits: ['gym', 'body'] } }), p('V-PULL', 2, { ...E, pair: 'A', only: { kits: NO_PIN } }),
+    p('SINGLE-LEG', 1, { ...E, only: { levels: UP } }), p('THRUST', 1, { ...E, only: { levels: ['novice'], kits: THRUSTS } }), p('SINGLE-LEG', 1, { ...E, start: 'Dumbbell Reverse Lunge', only: { levels: ['novice'], kits: NO_BENCH } }), p('CURL', 3, E), p('INCLINE', 2, { ...E, pair: 'A' }), p('ROW', 2, { ...E, pair: 'A', only: { kits: ['gym', 'body'] } }), p('V-PULL', 2, { ...E, pair: 'A', only: { kits: NO_PIN } }),
     p('SIDE DELT', 3), p('ANTI-ROTATION', 3, { sets: 2 }), p('CALF', 3, { only: { windows: LONG } }), p('CARRY', 3, { ...E, sets: HOLD.carrySets, only: { notWindows: SHORT } })] },
   // --- upper and lower, muscle gain and fat loss
   'Upper A': { title: 'Upper A (Chest and Back)', warmup: 'push', places: [
-    p('H-PRESS', 1, E), p('ROW', 2, { ...E, sets: 'lead' }), p('CHEST-ISO', 3, { ...E, only: { notWindows: SHORT } }), p('V-PULL', 2, { ...E, only: { goals: BUILD, windows: ROOM } }), p('V-PULL', 2, { ...E, sets: 2, only: { goals: BUILD, windows: ['30-45'] } }), p('V-PULL', 2, { sets: 2, only: { goals: BUILD, windows: SHORT } }), p('V-PULL', 2, { ...E, sets: 2, only: { goals: CUT } }),
-    p('SIDE DELT', 3, { ...E, only: { goals: BUILD, windows: SHORT } }), p('SIDE DELT', 3, { only: { goals: CUT, windows: SHORT } }), p('BICEPS', 3, { pair: 'B', only: { notWindows: SHORT } }), p('TRICEPS', 3, { pair: 'B', only: { notWindows: SHORT } }), p('SIDE DELT', 3, { sets: 3, only: { notWindows: SHORT } }), p('REAR DELT', 3, { only: { windows: LONG, styles: PHYSIQUE } }), p('REAR DELT', 3, { only: { windows: ['90+'], styles: ATHLETIC } })] },
+    p('H-PRESS', 1, E), p('ROW', 2, { ...E, sets: 'lead' }), p('V-PULL', 2, { ...E, only: { windows: LONG } }), p('V-PULL', 2, { sets: 2, only: { goals: BUILD, windows: SHORT } }), p('CHEST-ISO', 3, { ...E, only: { windows: ['45-60'] } }),
+    p('SIDE DELT', 3, { ...E, only: { goals: BUILD, windows: SHORT } }), p('SIDE DELT', 3, { only: { goals: CUT, windows: SHORT } }), p('BICEPS', 3, { pair: 'B', only: { notWindows: SHORT } }), p('TRICEPS', 3, { pair: 'B', only: { notWindows: SHORT } }), p('SIDE DELT', 3, { only: { notWindows: SHORT } }), p('CHEST-ISO', 3, { only: { windows: LONG } }), p('REAR DELT', 3, { only: { windows: LONG } })] },
   'Upper B': { title: 'Upper B (Back and Upper Chest)', warmup: 'pull', places: [
-    p('V-PULL', 1, E), p('INCLINE', 2, { ...E, sets: 'lead' }), p('ROW', 2, E), p('V-PRESS', 2, { only: { push: false, goals: BUILD } }), p('V-PRESS', 2, { only: { push: false, goals: CUT, windows: LONG } }), p('V-PRESS', 2, { sets: 2, only: { push: false, goals: CUT, windows: ['20-30', '30-45', '45-60'] } }),
-    p('REAR DELT', 3, { pair: 'B', sets: 3, only: { push: false } }), p('SIDE DELT', 3, { pair: 'B', sets: 3, only: { push: false } }), p('REAR DELT', 3, { only: { push: true } }), p('SIDE DELT', 3, { only: { push: true } }), p('BICEPS', 3, { pair: 'C', only: { push: false } }), p('TRICEPS', 3, { pair: 'C', only: { push: false } }), p('TRICEPS', 3, { sets: 2, only: { push: true } }), p('BICEPS', 3, { sets: 2, only: { push: true } }), p('CHEST-ISO', 3, { only: { push: false, windows: ['90+'] } })] },
+    p('V-PULL', 1, E), p('INCLINE', 2, { ...E, sets: 'lead' }), p('ROW', 2, E), p('V-PRESS', 2, { only: { push: false, windows: LONG } }),
+    p('BICEPS', 3, { pair: 'C', only: { push: false } }), p('TRICEPS', 3, { pair: 'C', only: { push: false } }), p('SIDE DELT', 3, { pair: 'B', only: { push: false } }), p('REAR DELT', 3, { pair: 'B', only: { push: false } }), p('REAR DELT', 3, { only: { push: true } }), p('SIDE DELT', 3, { only: { push: true } }), p('TRICEPS', 3, { pair: 'B', only: { push: true } }), p('BICEPS', 3, { pair: 'B', only: { push: true } }), p('CHEST-ISO', 3, { only: { push: false, windows: ['90+'] } })] },
   'Lower A': { title: 'Lower A (Squat-led)', warmup: 'squat', legsLead: true, places: [
     p('JUMP', 3, { sets: 2, only: { goals: TRAIN, styles: ATHLETIC, levels: UP, windows: ROOM } }), p('SQUAT', 1, E), p('HINGE', 2, E), p('SINGLE-LEG', 2, { start: 'Walking Lunges', only: { goals: CUT, styles: ATHLETIC } }), p('QUAD-2', 2, { only: { goals: CUT, styles: PHYSIQUE } }),
     p('QUAD-2', 2, { only: { goals: BUILD, styles: ATHLETIC } }), p('QUAD-2', 2, { start: 'Hack Squat', more: 'recovery', only: { goals: BUILD, styles: PHYSIQUE } }), p('CURL', 3, E), p('QUAD-ISO', 3, { only: { goals: BUILD, styles: PHYSIQUE, windows: LONG } }), p('TRUNK', 3, { ...E, sets: 2, only: { goals: CUT } }), p('CALF', 3), p('TRUNK', 3, { only: { goals: BUILD, push: false } })] },
@@ -515,11 +519,11 @@ const FULL_AND_MORE: Record<Exclude<DayTypeId, `A2 ${string}`>, DayType> = /* @_
   'Upper A perform': { title: 'Upper A (Chest and Back)', warmup: 'push', places: [
     p('H-PRESS', 1, E), p('ROW', 2, E), p('ANTI-ROTATION', 3, { ...E, sets: 2 }), p('V-PRESS', 2), p('V-PULL', 2, { sets: 2, only: { windows: ROOM } }), p('REAR DELT', 3, { pair: 'B' }), p('SIDE DELT', 3, { pair: 'B' })] },
   'Upper B perform': { title: 'Upper B (Back and Upper Chest)', warmup: 'pull', places: [
-    p('V-PULL', 1, E), p('INCLINE', 2, E), p('ROW', 2, E), p('ONE-ARM PRESS', 2), p('CHEST-ISO', 3, { only: { windows: ROOM } }), p('REAR DELT', 3, { pair: 'B' }), p('TRUNK', 3, { pair: 'B' })] },
+    p('POWER', 3, { sets: 3, only: { levels: UP, windows: ROOM } }), p('V-PULL', 1, E), p('INCLINE', 2, E), p('ROW', 2, E), p('CARRY', 3, { ...E, sets: HOLD.carrySets, only: { notWindows: SHORT } }), p('CHEST-ISO', 3, { only: { windows: ROOM } }), p('ONE-ARM PRESS', 2), p('REAR DELT', 3)] },
   'Lower A perform': { title: 'Lower A (Squat-led)', warmup: 'squat', legsLead: true, places: [
-    p('SQUAT', 1, E), p('HINGE', 2, { ...E, start: 'Barbell Romanian Deadlift (RDL)' }), p('QUAD-2', 2), p('CURL', 3, E), p('CALF', 3), p('TRUNK', 3, { sets: 2, only: { windows: LONG } })] },
+    p('JUMP', 3, { sets: 3, only: { levels: UP, windows: ROOM } }), p('SQUAT', 1, E), p('HINGE', 2, { ...E, start: 'Barbell Romanian Deadlift (RDL)' }), p('SINGLE-LEG', 2, { ...E, start: 'Step-Ups' }), p('ANTI-ROTATION', 3, { ...E, sets: 2 }), p('CURL', 3), p('CALF', 3)] },
   'Lower B perform': { title: 'Lower B (Hip-led)', warmup: 'hinge', legsLead: true, places: [
-    p('HINGE', 1, { ...E, only: { levels: UP } }), p('HINGE', 1, { ...E, only: { kits: NO_BENCH } }), p('THRUST', 1, E), p('SINGLE-LEG', 2, E), p('THRUST', 2, { only: { levels: UP, windows: LONG } }), p('CURL', 3, E), p('QUAD-ISO', 3), p('CALF', 3), p('CARRY', 3, { ...E, sets: HOLD.carrySets, only: { notWindows: SHORT } })] },
+    p('HINGE', 1, { ...E, only: { levels: UP } }), p('HINGE', 1, { ...E, only: { kits: NO_BENCH } }), p('THRUST', 1, E), p('SINGLE-LEG', 2, E), p('THRUST', 2, { only: { levels: UP, windows: LONG } }), p('CARRY', 3, { ...E, sets: HOLD.carrySets, only: { notWindows: SHORT } }), p('ROTATION', 3, { sets: 2, only: { levels: UP, windows: ROOM } }), p('CURL', 3, E), p('CALF', 3)] },
   // --- body weight only, from novice: whole body every day, so every day pushes and pulls
   'A body': { title: 'Full Body A', named: true, warmup: 'squat', legsLead: true, places: [
     p('SQUAT', 1, E), p('H-PRESS', 2, { ...E, pair: 'A' }), p('ROW', 2, { ...E, pair: 'A' }), p('CURL', 3, E), p('TRICEPS', 3, { pair: 'B' }), p('CALF', 3, { pair: 'B' }), p('ANTI-ROTATION', 3, { ...E, sets: 2, only: { goals: CUT } }), p('ANTI-ROTATION', 3, { sets: 2, only: { goals: NOT_CUT } }), p('SINGLE-LEG', 2, { only: { windows: LONG } })] },
@@ -527,6 +531,13 @@ const FULL_AND_MORE: Record<Exclude<DayTypeId, `A2 ${string}`>, DayType> = /* @_
     p('HINGE', 1, E), p('SINGLE-LEG', 2, E), p('V-PRESS', 2, { ...E, pair: 'A' }), p('V-PULL', 2, { ...E, pair: 'A' }), p('CURL', 3, { pair: 'B' }), p('CALF', 3, { pair: 'B' }), p('TRUNK', 3, { sets: 2 }), p('REAR DELT', 3, { sets: 2 })] },
   'C body': { title: 'Full Body C', named: true, warmup: 'glute', legsLead: true, places: [
     p('THRUST', 1, E), p('SQUAT', 2, { ...E, only: { notWindows: SHORT } }), p('INCLINE', 2, { ...E, pair: 'A' }), p('ROW', 2, { ...E, pair: 'A', start: 'Towel Row' }), p('CURL', 3, { pair: 'B' }), p('TRICEPS', 3, { pair: 'B' }), p('ANTI-ROTATION', 3, { sets: 2 }), p('CALF', 3, { only: { windows: LONG } })] },
+  // --- no kit, half an hour, and the goal is conditioning: four moves as two pairs on short rests, then a hard few minutes
+  'A circuit': { title: 'Circuit A', named: true, warmup: 'squat', legsLead: true, places: [
+    p('SQUAT', 1, { ...E, pair: 'A' }), p('H-PRESS', 2, { ...E, sets: 'lead', pair: 'A' }), p('ROW', 2, { ...E, sets: 'lead', pair: 'B' }), p('CURL', 3, { ...E, pair: 'B', sets: 'lead' })] },
+  'B circuit': { title: 'Circuit B', named: true, warmup: 'hinge', legsLead: true, places: [
+    p('HINGE', 1, { ...E, pair: 'A' }), p('V-PRESS', 2, { ...E, sets: 'lead', pair: 'A' }), p('SINGLE-LEG', 2, { ...E, sets: 'lead', pair: 'B' }), p('V-PULL', 2, { ...E, sets: 'lead', pair: 'B' })] },
+  'C circuit': { title: 'Circuit C', named: true, warmup: 'glute', legsLead: true, places: [
+    p('THRUST', 1, { ...E, pair: 'A' }), p('ROW', 2, { ...E, sets: 'lead', pair: 'A', start: 'Towel Row' }), p('INCLINE', 2, { ...E, sets: 'lead', pair: 'B' }), p('TRUNK', 3, { ...E, pair: 'B', sets: 'lead' })] },
   // --- a runner's lifting: the two or three patterns the running does not train, heavy enough to matter and short enough to run on
   'Run A': { title: 'Strength for Running A', named: true, warmup: 'squat', legsLead: true, places: [
     p('SQUAT', 1, E), p('H-PRESS', 2, { ...E, pair: 'A' }), p('ROW', 2, { ...E, pair: 'A' }), p('CURL', 3, E), p('CALF', 3, E), p('ANTI-ROTATION', 3, { sets: 2 }), p('SIDE DELT', 3, { sets: 2, only: { goals: BUILD } }), p('REAR DELT', 3, { sets: 2 })] },
@@ -534,7 +545,7 @@ const FULL_AND_MORE: Record<Exclude<DayTypeId, `A2 ${string}`>, DayType> = /* @_
     p('HINGE', 1, E), p('SINGLE-LEG', 2, { ...E, only: { notWindows: SHORT } }), p('V-PULL', 2, { ...E, pair: 'A' }), p('V-PRESS', 2, { ...E, pair: 'A' }), p('CALF', 3, { start: 'Seated Calf Raises' }), p('TRUNK', 3, { sets: 2 }), p('BICEPS', 3, { sets: 2, only: { goals: BUILD } }), p('CARRY', 3, { sets: HOLD.carrySets, only: { goals: EVERYDAY } })] },
   /** The week's only lifting day, a half marathon's or a three-day week's. */
   'Run One': { title: 'Strength for Running', named: true, warmup: 'squat', legsLead: true, places: [
-    p('SQUAT', 1, E), p('HINGE', 2, { ...E, start: 'Barbell Romanian Deadlift (RDL)' }), p('H-PRESS', 2, { ...E, pair: 'A' }), p('ROW', 2, { ...E, pair: 'A' }), p('CALF', 3, { ...E, only: { notWindows: SHORT } }), p('V-PULL', 2, { sets: 2, only: { windows: LONG } }), p('CURL', 3, { sets: 2 }), p('TRUNK', 3, { sets: 2 })] },
+    p('SQUAT', 1, E), p('HINGE', 2, { ...E, start: 'Barbell Romanian Deadlift (RDL)' }), p('H-PRESS', 2, { ...E, pair: 'A' }), p('ROW', 2, { ...E, pair: 'A' }), p('V-PULL', 2, { ...E, sets: 2, only: { windows: ROOM } }), p('CALF', 3, { ...E, only: { notWindows: SHORT } }), p('TRUNK', 3, { ...E, sets: 2, only: { notWindows: SHORT } }), p('CURL', 3, { sets: 2 })] },
   // --- a learner's fifth lifting day: small work, the body's big lifts left to recover
   Arms: { title: 'Shoulders and Arms', warmup: 'push', places: [
     p('V-PRESS', 1, E), p('REAR DELT', 3, { ...E, pair: 'A' }), p('SIDE DELT', 3, { ...E, pair: 'A' }), p('BICEPS', 3, { ...E, pair: 'B' }), p('TRICEPS', 3, { ...E, pair: 'B' }), p('CALF', 3, { sets: 2 })] },
@@ -542,14 +553,14 @@ const FULL_AND_MORE: Record<Exclude<DayTypeId, `A2 ${string}`>, DayType> = /* @_
   Push: { title: 'Push (Chest, Shoulders, Triceps)', warmup: 'push', places: [
     p('H-PRESS', 1, E), p('INCLINE', 2, { start: 'Incline Machine Press' }), p('V-PRESS', 2, E), p('CHEST-ISO', 3, E), p('SIDE DELT', 3, E), p('TRICEPS', 3), p('TRICEPS', 3, { sets: 2 })] },
   'Push 2': { title: 'Push (Upper Chest-led)', warmup: 'push', places: [
-    p('INCLINE', 1, E), p('H-PRESS', 2, E), p('CHEST-ISO', 3, E), p('SIDE DELT', 3, E), p('TRICEPS', 3), p('TRICEPS', 3)] },
+    p('INCLINE', 1, E), p('H-PRESS', 2, E), p('V-PRESS', 2, { ...E, only: { kits: NO_BENCH } }), p('CHEST-ISO', 3, { ...E, only: { kits: ['gym', 'home', 'body'] } }), p('SIDE DELT', 3, E), p('TRICEPS', 3), p('TRICEPS', 3)] },
   Pull: { title: 'Pull (Back, Rear Delts, Biceps)', warmup: 'pull', places: [
-    p('ROW', 1, E), p('V-PULL', 2, { ...E, sets: 'lead' }), p('LAT-ISO', 3, { sets: 2 }), p('REAR DELT', 3, E), p('BICEPS', 3, E), p('BICEPS', 3, { sets: 2 }), p('TRUNK', 3)] },
+    p('ROW', 1, E), p('V-PULL', 2, { ...E, sets: 'lead' }), p('ROW', 2, { only: { kits: NO_BENCH } }), p('LAT-ISO', 3, { sets: 2 }), p('REAR DELT', 3, E), p('BICEPS', 3, E), p('BICEPS', 3, { only: { kits: ['gym', 'home', 'body'] } }), p('TRUNK', 3)] },
   'Pull 2': { title: 'Pull (Pull-Up-led)', warmup: 'pull', places: [
     p('V-PULL', 1, E), p('ROW', 2, E), p('LAT-ISO', 3), p('REAR DELT', 3, E), p('BICEPS', 3, E), p('BICEPS', 3)] },
   // --- a week with hard sport nights
   'Hard Gym': { title: 'Heavy Legs, Row, Carry and Rounds (the hard gym day)', warmup: 'squat', legsLead: true, places: [
-    p('JUMP', 3, { sets: 2, only: { levels: UP } }), p('SQUAT', 1, { ...E, late: 3 }), p('HINGE', 2, { ...E, start: 'Barbell Romanian Deadlift (RDL)' }), p('SINGLE-LEG', 2, { sets: 2 }), p('CURL', 3, E), p('ROW', 2), p('CARRY', 3, { sets: 3 })] },
+    p('JUMP', 3, { sets: 3, only: { levels: UP } }), p('SQUAT', 1, { ...E, late: 3 }), p('HINGE', 2, { ...E, start: 'Barbell Romanian Deadlift (RDL)' }), p('SINGLE-LEG', 2, { sets: 2 }), p('CURL', 3, E), p('CARRY', 3, { sets: 3 }), p('ROW', 2)] },
   'Upper and Power': { title: 'Upper Strength and Rotational Power (no loaded legs)', warmup: 'push', places: [
     p('POWER', 3, { sets: 3, only: { levels: UP } }), p('ROTATION', 3, { sets: 3 }), p('H-PRESS', 1, E), p('V-PULL', 2, { ...E, sets: 'lead', start: 'Pull-Ups', same: true }), p('V-PRESS', 2), p('ANTI-ROTATION', 3, { sets: 2 }), p('REAR DELT', 3)] },
   'Easy Day': { title: 'Easy Day (Row, Light Press, Easy Aerobic)', warmup: 'pull', places: [
@@ -562,7 +573,7 @@ const FULL_AND_MORE: Record<Exclude<DayTypeId, `A2 ${string}`>, DayType> = /* @_
 const secondA = (d: DayType): DayType => ({ ...d, places: d.places.map(x => (x.slot === 'ROW' ? { ...x, slot: 'V-PULL' as const, same: undefined } : x.slot === 'CHEST-ISO' && x.pair ? { ...x, slot: 'SIDE DELT' as const } : x)) })
 export const DAY_TYPES: Record<DayTypeId, DayType> = /* @__PURE__ */ allDays()
 function allDays(): Record<DayTypeId, DayType> {
-  return { ...FULL_AND_MORE, 'A2 learner': secondA(FULL_AND_MORE['A learner']), 'A2 older': secondA(FULL_AND_MORE['A older']), 'A2 build': secondA(FULL_AND_MORE['A build']), 'A2 perform': secondA(FULL_AND_MORE['A perform']), 'A2 body': secondA(FULL_AND_MORE['A body']) }
+  return { ...FULL_AND_MORE, 'A2 learner': secondA(FULL_AND_MORE['A learner']), 'A2 older': secondA(FULL_AND_MORE['A older']), 'A2 build': secondA(FULL_AND_MORE['A build']), 'A2 perform': secondA(FULL_AND_MORE['A perform']), 'A2 body': secondA(FULL_AND_MORE['A body']), 'A2 circuit': secondA(FULL_AND_MORE['A circuit']) }
 }
 
 // --------------------------------------------------------------------------------------------------------------- splits
@@ -572,17 +583,16 @@ export const VERSION_OF_GOAL: Record<Goal, 'build' | 'perform'> = { hypertrophy:
 
 export type SplitDay = 'A' | 'A2' | 'B' | 'C' | 'UA' | 'LA' | 'UB' | 'LB' | 'PUSH' | 'PUSH2' | 'PULL' | 'PULL2' | 'EASY' | 'GOAL' | 'ARMS' | 'RA' | 'RB' | 'R1'
 /**
- * In week order. `learner`: beginners, and novices from 60; `muscle`: muscle gain from intermediate, and a novice's from five days where recovery is not low: a young
- * novice who gives five or six days to muscle gets five of lifting, each part twice, not four and an elliptical. `body`: body weight only, from novice.
+ * In week order. Four days are upper and lower for everybody, a beginner too (four whole-body days put legs first on two days running); `muscle`: muscle gain from intermediate, and a novice's from five days where recovery is not low: a young
+ * novice who gives five or six days to muscle gets five of lifting, each part twice, not four and an elliptical. `body`: body weight only, and a beginner or novice from 60.
  */
-export const SPLITS: Record<'learner' | 'muscle' | 'everyone' | 'body', Record<2 | 3 | 4 | 5 | 6, readonly SplitDay[]>> = {
-  learner:  { 2: ['A', 'B'], 3: ['A', 'B', 'C'], 4: ['A', 'B', 'C', 'A2'], 5: ['A', 'B', 'EASY', 'C', 'A2'], 6: ['A', 'B', 'EASY', 'C', 'A2', 'EASY'] },
+export const SPLITS: Record<'muscle' | 'everyone' | 'body', Record<2 | 3 | 4 | 5 | 6, readonly SplitDay[]>> = {
   everyone: { 2: ['A', 'B'], 3: ['A', 'B', 'C'], 4: ['UA', 'LA', 'UB', 'LB'], 5: ['UA', 'LA', 'EASY', 'UB', 'LB'], 6: ['UA', 'LA', 'EASY', 'UB', 'LB', 'GOAL'] },
   body:     { 2: ['A', 'B'], 3: ['A', 'B', 'C'], 4: ['A', 'B', 'C', 'A2'], 5: ['A', 'B', 'EASY', 'C', 'A2'], 6: ['A', 'B', 'EASY', 'C', 'A2', 'GOAL'] },
   muscle:   { 2: ['A', 'B'], 3: ['A', 'B', 'C'], 4: ['UA', 'LA', 'UB', 'LB'], 5: ['PUSH', 'PULL', 'LA', 'UB', 'LB'], 6: ['PUSH', 'PULL', 'LA', 'PUSH2', 'PULL2', 'LB'] },
 }
 /** A novice's six days, and a beginner's at high recovery: five of lifting and one easy. */
-export const NOVICE_SIX: readonly SplitDay[] = ['PUSH', 'PULL', 'LA', 'EASY', 'UB', 'LB'], LEARNER_SIX: readonly SplitDay[] = ['A', 'B', 'EASY', 'C', 'A2', 'ARMS']
+export const NOVICE_SIX: readonly SplitDay[] = ['PUSH', 'PULL', 'LA', 'EASY', 'UB', 'LB'], LEARNER_SIX: readonly SplitDay[] = ['UA', 'LA', 'EASY', 'UB', 'LB', 'ARMS']
 /** A runner's lifting days, by how many the running leaves (running.ts). The third is upper body: the legs have run. */
 export const RUNNER_SPLITS: Readonly<Record<number, readonly SplitDay[]>> = { 1: ['R1'], 2: ['RA', 'RB'], 3: ['RA', 'UA', 'RB'] }
 /** A split the person chose. No screen offers the choice today, so only an old row can hold one; a pair not listed here stays on the old engine. */
@@ -599,8 +609,8 @@ export const WARMUPS: Record<DayType['warmup'], { pulse: readonly string[]; dril
   squat: { pulse: ['Assault Bike', 'Rowing Machine', 'Elliptical'], drills: ['Leg Swings', 'Air Squat', 'Bodyweight Good Morning', 'Glute Bridge'] },
   hinge: { pulse: ['Assault Bike', 'Elliptical', 'Rowing Machine'], drills: ['Bodyweight Good Morning', 'Glute Bridge', 'Leg Swings', 'Bird Dog'] },
   glute: { pulse: ['Rowing Machine', 'Assault Bike', 'Elliptical'], drills: ['Glute Bridge', 'Leg Swings', 'Band Pull-Aparts', 'Bird Dog'] },
-  push:  { pulse: ['Rowing Machine', 'Elliptical', 'Assault Bike'], drills: ['Band Pull-Aparts', 'Band Dislocates', 'Scapular Push-Ups', 'Wall Slides'] },
-  pull:  { pulse: ['Rowing Machine', 'Elliptical', 'Assault Bike'], drills: ['Band Dislocates', 'Wall Slides', 'Band Pull-Aparts', 'Scapular Push-Ups'] },
+  push:  { pulse: ['Rowing Machine', 'Elliptical', 'Assault Bike'], drills: ['Band Pull-Aparts', 'Wall Slides', 'Scapular Push-Ups', 'Band Dislocates'] },
+  pull:  { pulse: ['Rowing Machine', 'Elliptical', 'Assault Bike'], drills: ['Wall Slides', 'Band Pull-Aparts', 'Scapular Push-Ups', 'Band Dislocates'] },
 }
 export const WARMUP_EXTRAS = {
   /** A beginner's gentler version of a drill. */
@@ -637,9 +647,13 @@ export const CARDIO = {
   /** Fat loss or a conditioning goal for somebody who loves cardio: two real sessions a week in the plan, each at another time of a lifting day, so neither eats the lifting: these rounds after the last leg day's work, and the week's easy session. */
   loved: { rounds: 10, work: 30, rest: 30, effort: 7, easyEnds: 3 },
   /** A beginner's muscle-gain day ends on its set cap with time over: the week's walk goes there, this long at least. */
-  walkAfter: { least: 12, most: 20 },
+  walkAfter: { least: 8, most: 20 },
   /** A conditioning goal with no sport: one session on a day of its own. */
   intervals: { rounds: 5, work: 60, rest: 60, effort: 7, easyEnds: 5 },
+  /** A conditioning goal is trained inside every session, whatever the time: the lifts that fit beside it are the lifting. */
+  finisher: { rounds: 5, work: 30, rest: 30, effort: 7, easyEnds: 1 },
+  /** A fighter's fourth day, when they give one: long and steady, and not a fourth hard day. */
+  tempo: { rounds: 4, work: 360, rest: 120, effort: 6, easyEnds: 5 },
 } as const
 
 // -------------------------------------------------------------------------------------------------------- across the plan
@@ -652,8 +666,8 @@ export const BLOCK_PHASES: Record<'learner' | 'novice' | 'muscle' | 'functional'
   functional: ['hypertrophy', 'strength', 'strength', 'strength'],
   conditioning: ['strength', 'strength', 'strength', 'strength'],
 }
-/** Muscle gain from intermediate: the week's first main lift takes one more set in the third block, at these reps, where the day has the time; every other stays at four. One lift a week at five heavy sets is a peak; three are a debt. */
-export const THIRD_BLOCK_SET = { sets: 1, reps: '5-7' } as const
+/** Muscle gain from intermediate: the week's first main lift takes one more set in the third block, where the day has the time; every other stays at four. */
+export const THIRD_BLOCK_SET = { sets: 1 } as const
 /** The fourth week: two thirds of the sets, a small lift may go to one. The weight comes down by the app's own rule. */
 export const LIGHT_WEEK = { share: 2 / 3, least: 2, leastSmall: 1 } as const
 /** The build-up to a first lift the engine writes none for. */

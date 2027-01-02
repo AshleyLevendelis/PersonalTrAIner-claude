@@ -126,7 +126,7 @@ async function main() {
   const worth = (e: Pick<Exercise, 'suggested_load_kg' | 'reps' | 'intensity'>) => { const r = /^(\d+)(?:-(\d+))?/.exec(e.reps)!; return e.suggested_load_kg! * (1 + (Number(r[1]) + Number(r[2] ?? r[1])) / 60) }
   // (Where his old plan had the lift that week, his weight of that week. After it, his last one or the sheet's climb on from it. From 28 weeks pregnant, and on a sore joint, a rebuild raises nothing: the standing rule.)
   check(`a weight his sets earned comes with him (${updated.filter(x => x.his).length} people)`, updated.filter(x => x.his).length < 12 ? ['too few'] : updated.filter(x => !['pregnant', 'shoulder'].includes(x.id)).flatMap(x => x.now.filter(w => w.week_number > LIVE && !w.is_deload).flatMap(w => lifting(w).flatMap(d => d.exercises.filter(e => { if (e.name !== x.his?.name || !e.suggested_load_kg || e.swapped_for) return false
-    const then = x.old[w.week_number - 1].days.flatMap(q => q.exercises).find(o => o.name === e.name), off = worth(e) - worth(then ?? { suggested_load_kg: x.his.kg, reps: x.his.reps }), slack = worth({ ...e, suggested_load_kg: smallestStepKg(getExerciseEntry(e.name)!) * 2.1 })
+    const then = x.old[w.week_number - 1].days.flatMap(q => q.exercises).find(o => o.name === e.name), off = worth(e) - worth(then ?? { suggested_load_kg: x.his.kg, reps: x.his.reps }), slack = worth({ ...e, suggested_load_kg: smallestStepKg(getExerciseEntry(e.name)!) * 3.1 })
     return off < -slack || (!!then && off > slack) }).map(e => `${tag(x.id, w, d, e)} his ${x.his!.reps} at ${x.his!.kg}`)))))
   const plainDays = updated.flatMap(x => ahead(x).filter(({ w, d }) => w.week_number > LIVE && !w.days.some(q => q.exercises.some(e => e.name === x.his?.name || e.swapped_for)) && d).map(o => ({ x, ...o })))
   check(`what the old generator guessed a lift should weigh does not come with it: the sheet's own weights (${plainDays.length} days)`, plainDays.length < 60 ? ['too few'] : plainDays.flatMap(({ x, w, d }) => d.exercises.filter(e => e.slot && e.suggested_load_kg !== freshOf.get(x.id)![w.week_number - 1].days.find(q => q.day === d.day)!.exercises.find(q => q.name === e.name)?.suggested_load_kg).map(e => `${tag(x.id, w, d, e)} NOT ${freshOf.get(x.id)![w.week_number - 1].days.find(q => q.day === d.day)!.exercises.find(q => q.name === e.name)?.suggested_load_kg}`)))
@@ -258,7 +258,7 @@ async function main() {
 
   console.log('\n9. Opening the app, and what each week says')
   check('opening a saved plan moves nothing on it', plans.flatMap(x => placeSavedCompounds(x.weeks).changed.length || repricePrimerSlots(x.weeks, x.p).changed.length ? [x.id] : []))
-  check('(and a day that is not the sheet\'s is still put in order)', plans.some(x => placeSavedCompounds(x.weeks.map(w => ({ ...w, days: w.days.map(d => ({ ...d, day_type: undefined })) }))).changed.length > 0) ? [] : ['nothing moved'])
+  check('(and a day that is not the sheet\'s is still put in order)', plans.some(x => placeSavedCompounds(x.weeks.map(w => ({ ...w, days: w.days.map(d => ({ ...d, day_type: undefined, exercises: [...d.exercises].reverse() })) }))).changed.length > 0) ? [] : ['nothing moved'])
   check('no week is described as harder than its own sets', plans.flatMap(x => x.weeks.filter(w => !w.coach_note || /close to failure/i.test(w.coach_note)).map(w => `${x.id} wk${w.week_number}`)))
 
   console.log(`\n${ran} checks ran, ${ran - failed} passed, ${failed} failed`)

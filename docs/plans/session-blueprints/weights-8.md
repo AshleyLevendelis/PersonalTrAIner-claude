@@ -1,5 +1,7 @@
 # Weights that fit the kit and the person (2 Jan 2027)
 
+**Overtaken the same day in four places** (blueprints.md (s)): reps climb to what the next weight needs, not "three over the printed top"; a big step opens at six or more on any lift; the sheet's ranges no longer change each block; only his log raises a weight.
+
 Built on `claude/blueprints`. The lead's decisions (CSCS); the details marked "mine" are the builder's. For both plan types unless it says "sheet".
 
 ## The rules
