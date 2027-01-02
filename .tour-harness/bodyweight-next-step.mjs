@@ -98,12 +98,13 @@ console.log('\n[2] The top on 2 of 3: not moved on yet')
   check('2a. the line asks him to beat one of last time\'s numbers, and offers nothing', card.kind === 'chase' && /aim to beat one of those today/.test(card.line ?? '') && card.button === null, card)
 }
 
-console.log('\n[3] Two sets under the bottom: hold, said')
+console.log('\n[3] Two sets under the bottom: a range he can do')
 {
   const { t, card } = await load('below')
   check('harness: two sets came in under the bottom of the range', !!t.name && t.reps.filter(r => r < t.lo).length >= 2, t)
-  check('3a. the line holds it and says why', card.kind === 'hold' && new RegExp(`under ${t.lo} last time: same ${t.lo}-${t.hi} today`).test(card.line ?? ''), card.line)
-  check('3b. no offer on a hold', card.button === null)
+// (Since 2 Jan 2027 today's range is one that holds what he did, and the line says what moves him back to the plan's.)
+  check('3a. the range comes down to one he can do, and the line names his sets and what moves him on', card.button === null && !card.text.includes(`× ${t.lo}-${t.hi}`) && /^Last time [\d, ]+: aim to beat one of those today, up to \d+\. Every set at \d+ moves you on\.$/.test(card.line ?? ''), { line: card.line, text: card.text.slice(0, 80) })
+  check('3b. no offer', card.button === null)
   await shoot('bodyweight-next-step-hold')
 }
 

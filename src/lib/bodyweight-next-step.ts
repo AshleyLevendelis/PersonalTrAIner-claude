@@ -112,6 +112,8 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
     return { kind: 'add_load', rowAddedKg: capped, offerKg: next, fromKg: capped, note: `${why}: try +${kg(next)} today on ${allowance.phrase}, or keep +${kg(capped)}.` }
   }
 
+  // (One more rep is not a step: with no weight to add, the last set is beaten like the others.)
+  const all = strict || !allowance
   // THE PRESCRIBED SETS ARE THE EVIDENCE: an extra set past the plan never sets "lowest" or "under".
   const reps = last.sets.slice(0, Math.max(1, prescribedSets)).map(s => s.reps)
   const under = setsUnder(last, repLow, prescribedSets)
@@ -121,12 +123,12 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
   if (last.effort === 'hard') {
     return { kind: 'hold', note: `Too hard last time: same ${range} today, no step up.` }
   }
-  if (!movesOn(last, repHigh, prescribedSets, strict)) {
+  if (!movesOn(last, repHigh, prescribedSets, all)) {
     // From 28 weeks nothing moves on, so the line does not say it will.
     if (input.holdForPregnancy) return { kind: 'hold', note: `Last time ${reps.join(', ')}: from 28 weeks it stays as it is, and the effort stays comfortable.` }
     return { kind: 'chase', note: `Last time ${reps.join(', ')}: aim to beat one of those today, up to ${repHigh}. Every set at ${repHigh} moves you on.` }
   }
-  const why = atTop(last, repHigh, prescribedSets, strict) ? `Hit ${repHigh} a set last time` : 'Too easy last time'
+  const why = atTop(last, repHigh, prescribedSets, true) ? `Hit ${repHigh} on every set last time` : atTop(last, repHigh, prescribedSets, all) ? `${repHigh} on all but the last set last time` : 'Too easy last time'
   if (input.holdForPregnancy) {
     return { kind: 'hold', note: `${why}: from 28 weeks it stays as it is, and the effort stays comfortable.` }
   }
@@ -139,7 +141,7 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
     return { kind: 'hold', note: `${why}: ${ceiling} on every set is the most reps this lift is taken to. Keep it, and own every rep.` }
   }
   // Never below the range's top + 1 at the top, never below the range's bottom otherwise (the lead's review, SHOULD 4).
-  const floor = atTop(last, repHigh, prescribedSets, strict) ? repHigh + 1 : repLow
+  const floor = atTop(last, repHigh, prescribedSets, all) ? repHigh + 1 : repLow
   const wanted = Math.max(lowest + 1, floor)
   const targetReps = ceiling != null ? Math.min(wanted, ceiling) : wanted
   return { kind: 'add_rep', targetReps, note: `${why}: beat your lowest set by one, ${targetReps} on every set today.` }

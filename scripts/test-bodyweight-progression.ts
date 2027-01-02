@@ -68,7 +68,11 @@ const extraTired = step(s([12, 12, 12, 5]))
 check('1k4. a tired extra set past the plan does not set "lowest": 12, 12, 12 then 5 aims for 13', extraTired?.kind === 'add_rep' && extraTired.targetReps === 13, extraTired)
 const topOpen = step(s([10, 10, 10]), { allowance: OPEN })
 check('1l. at the top with added weight open: +2.5 kg OFFERED, the hang phrase named, one more rep the other choice', topOpen?.kind === 'add_load' && topOpen.offerKg === BODYWEIGHT_ADDED_OFFER_KG && BODYWEIGHT_ADDED_OFFER_KG === 2.5
-  && topOpen.rowAddedKg == null && /^Hit 10 a set last time: try \+2\.5 kg on a dip belt or a weighted vest, or aim for one more rep/.test(topOpen.note), topOpen)
+  && topOpen.rowAddedKg == null && /^Hit 10 on every set last time: try \+2\.5 kg on a dip belt or a weighted vest, or aim for one more rep/.test(topOpen.note), topOpen)
+
+const lastShort = s([10, 10, 9])
+check('1l2. the last set a rep short earns the added weight too, said as it was; held to one step at a time, or with no weight to add, it does not', step(lastShort, { allowance: OPEN, strict: false })?.kind === 'add_load' && /^10 on all but the last set last time: try/.test(step(lastShort, { allowance: OPEN, strict: false })!.note)
+  && step(lastShort, { allowance: OPEN })?.kind === 'chase' && step(lastShort, { strict: false })?.kind === 'chase', [step(lastShort, { allowance: OPEN, strict: false }), step(lastShort, { strict: false })])
 
 console.log('\n   The belt')
 const beltTop = step(s([10, 10, 10], null, 15), { allowance: OPEN })
@@ -202,7 +206,7 @@ check('4a. a chin-up and a push-up are bodyweight rep lifts; a plank (timed), a 
   && !isBodyweightRepLift({ name: 'Pull-Ups (Assisted)', sets: 3, reps: '8-10', suggested_assistance_kg: 20 } as never)
   && !isBodyweightRepLift({ name: 'Barbell Bench Press', sets: 3, reps: '6-8', suggested_load_kg: 60 } as never))
 const top = await card({ 'chin-ups': [sess(3, [10, 10, 10])] })
-check('4b. his week 3: 10 on every set of 8-10, a full gym, a loading block: +2.5 kg OFFERED', top.notes['Chin-Ups']?.bodyweight?.kind === 'add_load' && top.notes['Chin-Ups']?.bodyweight?.offerKg === 2.5 && /^Hit 10 a set last time: try \+2\.5 kg/.test(top.notes['Chin-Ups']?.note ?? ''), top.notes)
+check('4b. his week 3: 10 on every set of 8-10, a full gym, a loading block: +2.5 kg OFFERED', top.notes['Chin-Ups']?.bodyweight?.kind === 'add_load' && top.notes['Chin-Ups']?.bodyweight?.offerKg === 2.5 && /^Hit 10 on every set last time: try \+2\.5 kg/.test(top.notes['Chin-Ups']?.note ?? ''), top.notes)
 check('4c. ...and applies NOTHING: no added weight on the card until he taps', top.added['Chin-Ups'] == null && top.loads['Chin-Ups'] == null, top)
 const adapt = await card({ 'chin-ups': [sess(3, [10, 10, 10])] }, { currentWeek: { ...HYP, phase_label: 'Anatomical Adaptation' } })
 check('4d. the same session in an adaptation block: no offer, one more rep', adapt.notes['Chin-Ups']?.bodyweight?.kind === 'add_rep' && /11 on every set/.test(adapt.notes['Chin-Ups']?.note ?? ''), adapt.notes)

@@ -233,13 +233,19 @@ await shoot('calibration-search-done')
 // A WEIGHT HE COULD NOT DO TODAY IS NOT OFFERED AGAIN (2 Jan 2027): set 1 Hard and come down from, set 2 Easy at the lighter weight. Easy had gone
 // straight back up to the one he had just come down from. A fresh load with the phone's storage cleared too: the page's database starts empty,
 // and the last load's remembered session would split this one's sets between two sessions.
-await ev('localStorage.clear()')
-await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&again=1&today=${target.calibrationDate}#/tab/exercise` })
-await wait(4000)
-await ev(`(()=>{const n=[...document.querySelectorAll('*')].find(x=>x.children.length===0&&x.textContent.trim()===${MAIN});
+const fresh = async n => {
+  await ev('localStorage.clear()')
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&again=${n}&today=${target.calibrationDate}#/tab/exercise` })
+  await wait(4000)
+  await ev(`(()=>{const n=[...document.querySelectorAll('*')].find(x=>x.children.length===0&&x.textContent.trim()===${MAIN});
  if(!n) return false; let p=n; for(let i=0;i<6&&p.parentElement;i++){p=p.parentElement; if(p.tagName==='BUTTON'||p.getAttribute('role')==='button'){p.click();return true}} return false})()`)
-await wait(1500)
+  await wait(1500)
+}
+const said = () => ev(`(() => { const sec = ${SECTION}; return sec?.querySelector('[data-testid="probe-feel-result"]')?.textContent?.trim() ?? null })()`)
+await fresh(1)
 const feel = (f) => ev(`(() => { const sec = ${SECTION}; const b = sec && sec.querySelector('[data-testid="probe-feel"] button[data-feel="${f}"]'); if (!b) return null; b.click(); return Number(b.getAttribute('data-next-kg')) })()`)
+// (At the bottom of the range: Hard with reps over it is a weight that fits, 18.)
+await ev(`(() => { const sec = ${SECTION}; const r = sec && sec.querySelector('input[id$="-s1"][id^="setgrid-reps-"]'); if (!r) return false; (${setValue})(r, '8'); return true })()`); await wait(300)
 await tapSave(1); await wait(1200)
 const firstKg = parseFloat((await box(1))?.value || '0'), downKg = await feel('hard'); await wait(500)
 await tapSave(2); await wait(1200)
@@ -248,6 +254,13 @@ const tooMuchSaid = await ev(`(() => { const sec = ${SECTION}; return sec?.query
 check('17. set 1 Hard, set 2 Easy a step down: set 3 stays under the weight he came down from, and the line says why',
   downKg > 0 && backKg >= downKg && /^[\d.]+ kg was too much today: set 3 at [\d.]+ kg, add a couple of reps\.$/.test(tooMuchSaid || '') && parseFloat(tooMuchSaid) > backKg, { firstKg, downKg, backKg, tooMuchSaid })
 await scrollTo('/too much today/'); await wait(400); await shoot('calibration-search-too-much')
+// HARD WITH REPS OVER THE BOTTOM IS A WEIGHT THAT FITS (2 Jan 2027): every block's build-up had taken a step back off it.
+await fresh(2)
+await ev(`(() => { const sec = ${SECTION}; const r = sec && sec.querySelector('input[id$="-s1"][id^="setgrid-reps-"]'); if (!r) return false; (${setValue})(r, '12'); return true })()`); await wait(300)
+await tapSave(1); await wait(1200)
+const keptKg = parseFloat((await box(1))?.value || '0'), nextKg = await feel('hard'); await wait(500)
+const fits = await said()
+check('18. set 1 Hard with reps over the bottom of the range: set 2 is the same weight, and the line says a rep fewer is fine', keptKg > 0 && nextKg === keptKg && /same [\d.]+ kg\. A rep or two fewer is fine/.test(fits ?? ''), { keptKg, nextKg, fits })
 
 console.log(failures === 0 ? '\nCalibration week reads as a search on the screen.\n' : `\n${failures} check(s) FAILED.\n`)
 ws.close(); chrome.kill(); server.close()
