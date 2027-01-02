@@ -2,6 +2,10 @@
 
 Newest first. One line each.
 
+- [ ] **A SESSION CAN BE MOVED PAST THE END OF ITS WEEK (2 JAN 2027, his "I only have a choice of one day").** On a Saturday the day menu offered Saturday alone for Sunday's session: a move stays inside its own plan week, and week 8 starts Monday.
+  - That limit is not one of his four hard stops (28 Nov, "advise, then allow"), so it is advice, not a block. **To build**: the next 7 days on both surfaces through `planDayChange`; a day in the next week is offered with its cost said first
+    (that week has its own copy of the session; what it would sit beside), and trades places or does both as a busy day does now. The moved session keeps ITS week's weights and sets; each week's count says which week it belongs to.
+  - **And the sheet says why a list is short**, where a day really cannot take it (already trained, gone).
 - [x] **"MY SESSION WON'T MOVE" (2 JAN 2027, his screenshots): every chat move to a NAMED day was refused at the tap.** "This changed since I proposed it", when nothing had.
   - **Cause, read off his saved offers**: the tap plans the move again and compared it with the saved one as JSON text. The database hands keys back in its own order ({was, toDate, fromDate} for {fromDate, toDate, was}), so they never
     matched. Live since the any-day move of 31 Dec; not one dated move of his since then landed. The screen's move was never affected (it checks no saved offer).
