@@ -70,7 +70,7 @@ check('A6. a day opened from Home opens that day, at its top', deep?.y === 0 && 
 await size(390, 844)
 const pills = await ev(`(async () => { const out = []; const nav = $q('nav[aria-label="Primary"]'); const was = document.documentElement.dataset.theme
   for (const t of ${JSON.stringify(THEMES)}) { document.documentElement.dataset.theme = t; await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)))
-    const on = $q('[data-tab-pill]'), icon = on?.querySelector('svg'), b = getComputedStyle(nav).backgroundColor
+    const on = $q('[data-tab-pill]'), icon = on?.querySelector('svg'), b = getComputedStyle(nav.querySelector('[data-tab-bar]')).backgroundColor
     const barRgb = $rgb('#000', b), pill = on ? $rgb('#000', b, getComputedStyle(on).backgroundColor) : barRgb
     out.push({ t, n: $all('[data-tab-pill]').length, icon: icon ? $ratio($rgb(getComputedStyle(icon).color), pill) : 0, bar: $ratio(pill, barRgb), w: on ? on.getBoundingClientRect().width : 0 }) }
   document.documentElement.dataset.theme = was; return out })()`) ?? []
@@ -266,7 +266,7 @@ check('G2. and the tap opens the water choices on Nutrition', /nutrition/.test(w
 await tab('home')
 for (const [w, h, f, n] of [[360, 740, 16, '360 wide'], [390, 844, 20, 'large text'], [390, 844, 16, '390']]) {
   await size(w, h, f)
-  const r = await ev(`(() => { const s = $q('[data-tour="tiles"]'); if (!s) return null; const cut = [...s.querySelectorAll('span')].filter(e => e.children.length === 0 && $box(e) && ($cut(e) || e.getBoundingClientRect().right > innerWidth - 4)); return { words: ['kcal', 'protein', 'water', 'steps'].filter(w => new RegExp(w).test(s.innerText)).length, cut: cut.map(e => e.innerText), progress: $cut($q('[data-home-progress-toggle] span.flex-1')) } })()`)
+  const r = await ev(`(() => { const s = $q('[data-tour="tiles"]'); if (!s) return null; const cut = [...s.querySelectorAll('span')].filter(e => e.children.length === 0 && $box(e) && ($cut(e) || e.getBoundingClientRect().right > innerWidth - 4)); return { words: ['calories', 'protein', 'water', 'steps'].filter(w => new RegExp(w, 'i').test(s.innerText)).length, cut: cut.map(e => e.innerText), progress: $cut($q('[data-home-progress-toggle] span.flex-1')) } })()`)
   check(`G3. the four numbers and their names are whole, ${n}`, r?.words === 4 && r.cut.length === 0 && r.progress === false, r)
 }
 for (const [w, h, f] of [[390, 844, 20], [360, 740, 20], [412, 900, 20], [390, 844, 18]]) {
