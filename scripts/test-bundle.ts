@@ -335,9 +335,8 @@ console.log('\n1. The libraries are cached separately from the app')
   // AND the hold's second review the same day (one answer to what is on a date, walks until his yes, answers re-read at the front): MEASURED 676.
   // AND its third review the same day (a plan built on another phone, a returning sign, a failed read asked again): MEASURED 677.
   // MOVED 1 Jan 2027 by the lead: 680 -> 684. Measured 680 with the round's colour on the timer bar (under 1 kB); main was within 1 kB of the line.
-  // MOVED 2 Jan 2027: 696 -> 698. The card's ordinary ranges and the testing week's bigger step (under 1 kB). MEASURED 696; the commit before it 695.
-  headroom('a deploy re-downloads', appGzip, 698, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 698`, appGzip < 698, appGzip)
+  headroom('a deploy re-downloads', appGzip, 702, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 702`, appGzip < 702, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -526,9 +525,9 @@ console.log('\n2b. The coach is not on the path to first paint')
   // AND AGAIN THE SAME DAY: 819 -> 822. The second review's list (one big day, half pairs, rehab last, an unread log, the ease-off's set cap and its way back, late blocks). MEASURED 821.
   // AND the hold's second review the same day (one answer to what is on a date, walks until his yes, answers re-read at the front): MEASURED 833.
   // AND 1 Jan 2027, a round's heart rate zones and calories (timed-run.ts): MEASURED 837, from 836 the same day without it.
-  headroom('first paint fetches', firstLoadGzip, 853, 'kB gzipped')
+  headroom('first paint fetches', firstLoadGzip, 858, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 853, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 858, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -830,7 +829,8 @@ console.log('\n3. Nothing has crept back up')
   // MOVED the same day (an app write is for the person as they are now, and the queue's review): MEASURED 693 / 849 / 2274 / 4950, so 693 -> 695,
   // 849 -> 851, 2273 -> 2277 and 4949 -> 4953.
   // AND 1 Jan 2027, the round's heart rate merged on top: MEASURED 694 / 851 / 2280 / 4960, so 696, 853, 2282 and 4962.
-  const APP_CHUNK_BUDGET_KB = 2282
+  // MOVED 1 JAN 2027, the body look on Home and Exercise (the figure, the weight panel, the loaded bar) and a woman's figure, a chunk of its own fetched only on her phone. MEASURED 697 / 853 / 2286 / 5019 that day, so 702, 858, 2292 and 5028.
+  const APP_CHUNK_BUDGET_KB = 2292
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1380,7 +1380,7 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 31 Dec 2026: any session on any day from the screen and the chat (planDayChange, the day menu's swaps, the missed card's "Do it today", Undo): MEASURED 4903.
   // MOVED 1 Jan 2027: a round's heart rate zones and calories (timed-run.ts: when a timer ran and the log's own figures; the readers and the summary are fetched when one stops): MEASURED 4913, from 4904 the same day without it.
   // AND 1 Jan 2027, the crisis words and the new coach's shared checks: MEASURED 695 / 851 / 2281 / 4965, so the total is 4967.
-  const TOTAL_BUDGET_KB = 4967
+  const TOTAL_BUDGET_KB = 5028
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

@@ -94,6 +94,7 @@ export function WeekContextRow({
   expanded,
   onToggleExpanded,
   hero,
+  body,
   aboveHero,
   aboveNote,
   weekOpen = false,
@@ -144,6 +145,8 @@ export function WeekContextRow({
    * says what the week has done, and the day's own card below says the rest.
    */
   hero?: React.ReactNode
+  /** The figure behind it (BodyStage), today's muscles lit. */
+  body?: React.ReactNode
   /** Drawn between the strip and the day's card: a workout of his own that stands in for today's session. */
   aboveHero?: React.ReactNode
   /** What must be read before the week's note (the GP message). */
@@ -174,8 +177,7 @@ export function WeekContextRow({
   if (blockNumber != null) eyebrowParts.push(`B${blockNumber}`)
   if (isCalibrationWeek || isDeload) eyebrowParts.push(phaseToken!)
 
-  const pill = 'hit-slop-44 flex h-[30px] items-center gap-1 whitespace-nowrap rounded-full px-[11px] text-[0.75rem] font-semibold text-primary-text'
-  const pillStyle = { background: 'rgba(var(--glow-rgb), .12)', border: '1px solid rgba(var(--glow-rgb), .3)' }
+  const pill = 'hit-slop-44 flex h-[34px] items-center gap-1 whitespace-nowrap rounded-full px-[13px] text-[0.8125rem] font-semibold text-foreground body-key'
   // A SWIPE ACROSS THE STRIP PAGES IT: left for later days, right for earlier ones. Mostly sideways and over 40px, so a
   // scroll down the page or a tap on a day is never read as one.
   const swipeFrom = useRef<{ x: number; y: number } | null>(null)
@@ -231,7 +233,7 @@ export function WeekContextRow({
         </div>
         <div className="mb-0.5 ml-auto flex shrink-0 items-center gap-1.5">
           {onOpenProgram && (
-            <button type="button" onClick={onOpenProgram} data-testid="program-pill" className={pill} style={pillStyle}>
+            <button type="button" onClick={onOpenProgram} data-testid="program-pill" className={pill}>
               Program
               <ChevronRight className="size-3" aria-hidden />
             </button>
@@ -244,7 +246,7 @@ export function WeekContextRow({
               aria-expanded={weekOpen}
               aria-label={weekOpen ? 'Close the week view' : 'Show the whole week'}
               className={pill}
-              style={pillStyle}
+             
             >
               Week
               {weekOpen ? <ChevronUp className="size-3" aria-hidden /> : <ChevronDown className="size-3" aria-hidden />}
@@ -401,14 +403,11 @@ export function WeekContextRow({
           {aboveHero && <div className="mt-4 empty:hidden">{aboveHero}</div>}
           {hero && (
             <div
-              className="mt-4 rounded-[24px] p-5"
+              // NO BOX (the body look, 1 Jan 2027): the session's name beside the body, today's muscles lit.
+              className="relative isolate mt-4 px-1 pb-1 pt-3"
               data-exercise-hero
-              style={{
-                background: 'radial-gradient(120% 90% at 100% 0%, rgba(var(--glow-rgb), .20), transparent 55%), var(--surface-deep)',
-                border: '1px solid rgba(var(--glow-rgb), .30)',
-                boxShadow: '0 10px 30px rgba(0, 0, 0, .35)',
-              }}
             >
+              {body}
               {hero}
             </div>
           )}

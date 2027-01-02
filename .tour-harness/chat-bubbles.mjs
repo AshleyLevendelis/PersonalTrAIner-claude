@@ -271,8 +271,8 @@ const P = await call(readPage)
 // context strip, when it has a pill, sits inside the header under that row, so the header is the row plus the strip.
 // RE-ANCHORED 20 Nov 2026 (his request): no context strip and no live line any more, so the header is its 64px row.
 check('the header runs across the top of the screen: one 64px row, no context strip under it', !!P.header && near(P.header.top, 0) && near(P.header.width, P.viewport.w) && near(P.header.height, 64) && P.strip == null, { header: P.header, strip: P.strip })
-check('...with a 36px glowing avatar and one name, "Personal TrAIner" (17px, bold; his 20 Nov "just Personal TrAIner")',
-  near(P.avatar?.width, 36) && /rgba?\(/.test(P.avatarGlow) && P.title?.text === 'Personal TrAIner' && P.title?.size === 17 && Number(P.title?.weight) >= 700 && P.sub == null,
+check('...with one name, "Personal TrAIner" (22px, bold, no avatar beside it: the body look, 2 Jan 2027; his 20 Nov "just Personal TrAIner")',
+  P.avatar == null && P.title?.text === 'Personal TrAIner' && P.title?.size === 22 && Number(P.title?.weight) >= 700 && P.sub == null,
   { avatar: P.avatar?.width, glow: P.avatarGlow, title: P.title, sub: P.sub })
 check('...and no "Sees today\'s session" line', P.live == null, P.live)
 check('...then the 40px clear button, then the settings gear, both in the header', !!P.clear && !!P.gear && near(P.clear.width, 40) && P.gear.left >= P.clear.right && P.clear.top >= P.header.top && P.gear.bottom <= P.header.bottom, { clear: P.clear, gear: P.gear })
@@ -280,7 +280,7 @@ check('the thread fills everything between the header and the composer', !!P.scr
 check('...with no scrollbar showing', P.scrollbar === 'none', P.scrollbar)
 check('the composer sits straight on the tab bar — no gap, no overlap', !!P.composer && !!P.nav && near(P.composer.bottom, P.nav.top) && near(P.screen?.bottom, P.nav.top), { composer: P.composer?.bottom, nav: P.nav?.top, screen: P.screen?.bottom })
 // 2b: the pill is 52px with a 26px radius (was 22).
-check('...on the dark bottom surface, with a hairline above it and the 52px pill (26px radius) inside', P.composerBg === P.tokens.deep && P.composerBorderTop === 1 && P.pillRadius === 26 && near(P.pillH, 52), { bg: P.composerBg, deep: P.tokens.deep, border: P.composerBorderTop, pill: P.pillRadius, h: P.pillH })
+check('...on the page itself, no band or line of its own, with the 52px glass pill (26px radius) inside', P.composerBg === 'rgba(0, 0, 0, 0)' && P.composerBorderTop === 0 && P.pillRadius === 26 && near(P.pillH, 52), { bg: P.composerBg, deep: P.tokens.deep, border: P.composerBorderTop, pill: P.pillRadius, h: P.pillH })
 check('the tab bar\'s chat button lies flat (44px, inside the bar) and covers none of the composer', !!P.disc && near(P.disc.width, 44) && P.disc.top >= P.nav.top - 0.5 && P.disc.top >= P.composer.bottom - 0.5, { disc: P.disc, nav: P.nav?.top, composer: P.composer?.bottom })
 check('the newest message sits above the composer', P.lastGroupBottom !== null && P.lastGroupBottom <= P.composer.top + 0.5, { last: P.lastGroupBottom, composer: P.composer?.top })
 
@@ -618,7 +618,8 @@ for (let i = 0; i < 20 && !other; i++) {
 // Measured 26 Sep 2026: the raised disc's top sits 8px above the bar's (its
 // -24px margin inside a centred 64px row). The first version of this check
 // guessed "more than 10px" and failed on correct code.
-check('off the chat, the disc is 56px and stands proud of the bar', !!other && near(other.discWidth, 56) && other.discTop <= other.navTop - 6 && other.current === null, other)
+// RE-ANCHORED 2 Jan 2027: the bar floats (the body look), and its disc is 52px inside it, as drawn.
+check('off the chat, the disc is the larger one, 52px, whole inside the floating bar', !!other && near(other.discWidth, 52) && other.discTop >= other.navTop && other.current === null, other)
 
 chrome.kill(); server.close()
 console.log(`\n${ran} checks ran`)

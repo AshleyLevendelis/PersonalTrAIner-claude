@@ -48,6 +48,9 @@ export function stepConfig(config: RoundConfig, field: 'rounds' | 'work' | 'rest
   return withRest(base, stepThrough(REST_STEPS, base.restSeconds, dir))
 }
 
+/** What a countdown opens at with none set: its boxes, and the tile on Tools. */
+export const COUNTDOWN_OPENS_AT_MIN = 5
+
 /** "0:40", "12:00". */
 export function clock(seconds: number): string {
   const s = Math.max(0, Math.round(seconds))

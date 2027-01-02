@@ -65,20 +65,21 @@ const open = async (path, ready) => {
 }
 const click = async sel => { await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e?.scrollIntoView({ block: 'center' }); e?.click(); return !!e })()`); await wait(450) }
 
-/** The rings card's rows: eaten and target as numbers, and the "left" words, by ring. */
-const ringRows = () => ev(`Object.fromEntries([...document.querySelectorAll('[data-nutrition-hero] [data-ring-key-row]')].map(r => {
-  const mono = r.querySelector('.tabular-mono')
-  const [eaten, target] = (mono?.textContent ?? '').split('/').map(s => s.trim())
-  return [r.dataset.ringKeyRow, { eaten, target, left: r.querySelector('[data-ring-left]')?.textContent.trim() ?? '' }]
+/** RE-ANCHORED 2 Jan 2027 (the body look): the circle is now the calories left as the big number, and a bar each. The bars'
+ *  numbers and targets, and the "left" words, by bar. */
+const barRows = scope => ev(`Object.fromEntries([...document.querySelectorAll('${scope} [data-ring-key-row]')].map(r => {
+  const words = [...r.querySelectorAll('.tabular-mono')].map(e => e.textContent.trim())
+  return [r.dataset.ringKeyRow, { eaten: r.querySelector('[data-bar-value]')?.textContent.trim(), target: (words.find(w => w.startsWith('of ')) ?? '').slice(3), left: r.querySelector('[data-ring-left]')?.textContent.trim() ?? '',
+    whole: (() => { const n = r.querySelector('[data-bar-value]')?.getBoundingClientRect(), f = r.querySelector('[data-ring]')?.getBoundingClientRect(); return !!n && !!f && (n.top >= f.top - 1 || n.bottom <= f.top + 4) })() }]
 }))`)
+const ringRows = () => barRows('[data-nutrition-hero]')
 const ringShare = (scope, key) => ev(`(() => { const c = document.querySelector('${scope} [data-ring="${key}"]'); return c ? c.dataset.share : null })()`)
 
 await open('/?tour=off&week=1#/tab/nutrition', '[data-testid="meal-day-strip"]')
 
-console.log('\n[N1] Today: one circle of five rings, a row for each')
+console.log('\n[N1] Today: the calories left, and a bar each')
 const ringKeys = await ev(`[...document.querySelectorAll('[data-testid="today-rings"] [data-ring]')].map(c => c.dataset.ring)`)
-check('five rings, outside in: water, calories, protein, carbs, fat', JSON.stringify(ringKeys) === JSON.stringify(['water', 'calories', 'protein', 'carbs', 'fat']), ringKeys)
-check('the circle says what it shows, for a screen reader', /^Today so far: .+ kcal (left|over), protein .+ water .+ litres\.$/.test(await ev(`document.querySelector('[data-testid="today-rings"]')?.getAttribute('aria-label') ?? ''`)), await ev(`document.querySelector('[data-testid="today-rings"]')?.getAttribute('aria-label')`))
+check('four bars: protein, carbs, fat, water', JSON.stringify(ringKeys) === JSON.stringify(['protein', 'carbs', 'fat', 'water']), ringKeys)
 // Eat breakfast so the rings have something to show, and log half a litre.
 await ev(`document.querySelector('[data-meal-name="breakfast"]').closest('button').click()`); await wait(500)
 await click('[data-meal-log]')
@@ -90,23 +91,24 @@ const waterBefore = num(await ringShare('[data-testid="today-rings"]', 'water'))
 await click('[data-water-chip="250"]'); await click('[data-water-chip="250"]')
 await ev(`document.querySelector('[data-testid="water-sheet"] [data-slot="dialog-close"]')?.click()`); await wait(400)
 const rows = await ringRows()
-check('the water row reads the half litre logged, in litres', rows.water?.eaten === '0.5' && /L$/.test(rows.water?.target ?? ''), rows.water)
-check('...and the water ring moved with it', num(await ringShare('[data-testid="today-rings"]', 'water')) > (Number.isFinite(waterBefore) ? waterBefore : 0), [waterBefore, await ringShare('[data-testid="today-rings"]', 'water')])
-check('breakfast counted: calories eaten are above zero', num(rows.calories?.eaten) > 0, rows.calories)
-const unitOk = { calories: /^[\d,.]+$/, protein: /^[\d,.]+g$/, carbs: /^[\d,.]+g$/, fat: /^[\d,.]+g$/, water: /^[\d.]+L$/ }
-for (const k of ['calories', 'protein', 'carbs', 'fat', 'water']) {
+check('the water bar reads the half litre logged, in litres', rows.water?.eaten === '0.5' && /L$/.test(rows.water?.target ?? ''), rows.water)
+check('...and the water bar moved with it', num(await ringShare('[data-testid="today-rings"]', 'water')) > (Number.isFinite(waterBefore) ? waterBefore : 0), [waterBefore, await ringShare('[data-testid="today-rings"]', 'water')])
+const kcal = await ev(`[...['kcal-eaten', 'kcal-target', 'kcal-left-number', 'kcal-left'].map(t => document.querySelector('[data-testid="' + t + '"]')?.textContent)]`)
+check('breakfast counted: calories eaten are above zero', num(kcal?.[0]) > 0, kcal)
+const unitOk = { protein: /^[\d,.]+g$/, carbs: /^[\d,.]+g$/, fat: /^[\d,.]+g$/, water: /^[\d.]+L$/ }
+for (const k of ['protein', 'carbs', 'fat', 'water']) {
   const r = rows[k]
+  check(`${k}: its number is whole, over the fill or inside it`, r?.whole === true, r)
   const target = num(String(r?.target ?? '').replace(/[gL]$/, ''))
   const eaten = num(r?.eaten)
   const share = num(await ringShare('[data-testid="today-rings"]', k))
   // The rows are rounded (whole grams, two places of litres); the ring is not, so allow a rounding's worth.
-  check(`${k}: the ring is the row's eaten over target, capped at 100%`, near(share, Math.min(1, eaten / target), 0.01), { share, eaten, target })
-  check(`${k}: the target carries its unit (kcal by the row's name)`, unitOk[k].test(String(r?.target ?? '')), r?.target)
-  const leftUnit = k === 'calories' ? '' : k === 'water' ? 'L' : 'g'
+  check(`${k}: the bar is its eaten over target, capped at 100%`, near(share, Math.min(1, eaten / target), 0.01), { share, eaten, target })
+  check(`${k}: the target carries its unit`, unitOk[k].test(String(r?.target ?? '')), r?.target)
+  const leftUnit = k === 'water' ? 'L' : 'g'
   check(`${k}: what is left says so, with its unit`, new RegExp(`^[\\d,.]+${leftUnit} (left|over)$`).test(r?.left ?? ''), r?.left)
 }
-const centre = await ev(`[document.querySelector('[data-testid="kcal-left-number"]')?.textContent, document.querySelector('[data-testid="kcal-left"]')?.textContent]`)
-check('the middle is the calories left: target minus eaten', num(centre[0]) === num(rows.calories?.target) - num(rows.calories?.eaten) && centre[1] === 'kcal left', [centre, rows.calories])
+check('the big number is the calories left: target minus eaten', num(kcal?.[2]) === num(kcal?.[1]) - num(kcal?.[0]) && kcal?.[3] === 'calories left', kcal)
 
 console.log('\n[M2] Meal rows: the split bar is the meal\'s energy')
 const mealRows = await ev(`[...document.querySelectorAll('[data-meal-row]')].map(r => {
@@ -130,7 +132,7 @@ check('an eaten meal says "· eaten"', /Breakfast · eaten/i.test(eatenRow?.labe
 check('...and one not eaten does not', !/· eaten/i.test(mealRows.find(m => m.slot === 'dinner')?.label ?? 'x'))
 await shoot('nutrition-week-n1')
 
-console.log('\n[W1] A future day: its rings are its plan')
+console.log('\n[W1] A future day: its bars are its plan')
 const days = await ev(`[...document.querySelectorAll('[data-meal-day]')].map(b => b.dataset.mealDay)`)
 const nw = () => ev(`(() => { const n = window.__nw; return { week: n.week.map(d => ({ date: d.date, dayName: d.dayName, totals: d.totals, names: Object.values(d.chosen).map(o => o.name) })), targets: n.targets } })()`)
 const W = await nw()
@@ -145,20 +147,23 @@ const planned = await ev(`(() => { const c = document.querySelector('[data-plann
   verdictColor: c.querySelector('[data-testid="planned-verdict"]') ? getComputedStyle(c.querySelector('[data-testid="planned-verdict"]')).color : null,
   verdictIcon: !!c.querySelector('[data-verdict-icon]'),
   kicker: c.querySelector('[data-testid="planned-kicker"]')?.textContent ?? null,
-  rows: Object.fromEntries([...c.querySelectorAll('[data-planned-row]')].map(r => [r.dataset.plannedRow, r.querySelector('.tabular-mono')?.textContent ?? ''])),
+  rows: Object.fromEntries([...c.querySelectorAll('[data-planned-row]')].map(r => [r.dataset.plannedRow, r.textContent.trim()])),
+  text: c.innerText,
   addInCard: !!c.querySelector('[data-testid="meal-day-add-grocery"], [data-testid="meal-day-grocery"]'),
 } : null })()`)
 const D = W.week[pick]
 // THE CALORIES SWATCH (his comment, 12 Nov 2026): every meal row's calories has the calories ring's colour beside it.
-const swatches = await ev(`(() => { const ring = document.querySelector('[data-ring="calories"]'); const ringCol = ring ? getComputedStyle(ring).stroke : null; return { ringCol, rows: [...document.querySelectorAll('[data-meal-row]')].map(r => { const k = r.querySelector('[data-testid="meal-row-kcal"]'); const sw = k?.parentElement?.querySelector('[data-kcal-swatch]'); const b = sw?.getBoundingClientRect(); return sw ? { col: getComputedStyle(sw).backgroundColor, w: Math.round(b.width), before: !!(sw.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING) } : null }) } })()`)
+const swatches = await ev(`(() => { const probe = document.createElement('i'); probe.style.color = 'var(--primary)'; document.body.append(probe); const ringCol = getComputedStyle(probe).color; probe.remove(); return { ringCol, rows: [...document.querySelectorAll('[data-meal-row]')].map(r => { const k = r.querySelector('[data-testid="meal-row-kcal"]'); const sw = k?.parentElement?.querySelector('[data-kcal-swatch]'); const b = sw?.getBoundingClientRect(); return sw ? { col: getComputedStyle(sw).backgroundColor, w: Math.round(b.width), before: !!(sw.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING) } : null }) } })()`)
 check('every meal row has the calories swatch, 8px, in the calories ring colour, before the number', swatches.rows.length >= 3 && swatches.rows.every(r => r && r.w === 8 && r.col === swatches.ringCol && r.before), swatches)
-check('a planned card, four rings and NO water ring (water is logged, never planned)', !!planned && planned.rings.map(r => r[0]).join() === 'calories,protein,carbs,fat', planned?.rings)
+check('a planned card, three bars and NO water bar (water is logged, never planned)', !!planned && planned.rings.map(r => r[0]).join() === 'protein,carbs,fat', planned?.rings)
 check('the kicker is the day and "planned"', planned?.kicker === `${D.dayName} ${Number(D.date.slice(8))} · planned`, planned?.kicker)
 check('the verdict is the engine\'s dayVerdictLabel for that day', planned?.verdict === (await ev(`window.__nw.verdict(window.__nw.week[${pick}].totals, window.__nw.targets)`)), planned?.verdict)
-for (const k of ['calories', 'protein', 'carbs', 'fat']) {
-  check(`${k}: the row is planned/target${k === 'calories' ? '' : ' in grams'}, and the ring planned over target`,
-    planned?.rows[k] === `${fmt(D.totals[k])}/${fmt(W.targets[k])}${k === 'calories' ? '' : 'g'}` && near(planned.rings.find(r => r[0] === k)?.[1], Math.min(1, D.totals[k] / W.targets[k]), 0.001),
-    [planned?.rows[k], D.totals[k], W.targets[k]])
+check('the big number is the calories planned, out of the target', planned?.rows.calories === fmt(D.totals.calories) && (planned?.text ?? '').includes(`out of ${fmt(W.targets.calories)}`), [planned?.rows, D.totals.calories])
+const planBars = await barRows('[data-planned-card]')
+for (const k of ['protein', 'carbs', 'fat']) {
+  check(`${k}: the bar says planned of target in grams, and is filled by it`,
+    planBars?.[k]?.eaten === fmt(D.totals[k]) && planBars[k].target === `${fmt(W.targets[k])}g` && planBars[k].whole && near(planned?.rings.find(r => r[0] === k)?.[1], Math.min(1, D.totals[k] / W.targets[k]), 0.001),
+    [planBars?.[k], D.totals[k], W.targets[k]])
 }
 check('the add-to-list is in the card', planned?.addInCard === true)
 check('...and nowhere else on the page', (await ev(`[...document.querySelectorAll('[data-testid="meal-day-add-grocery"], [data-testid="meal-day-grocery"]')].filter(e => !e.closest('[data-planned-card]')).length`)) === 0)
@@ -185,7 +190,7 @@ check('every other day is "Thu 17" style', wk.rows.slice(1).every(r => /^[A-Z][a
 check('each day\'s calories are its planned total, with "kcal" beside them', wk.rows.every((r, i) => num(r.kcal) === Math.round(W.week[i].totals.calories) && /kcal$/.test(r.kcalCtx ?? '')), wk.rows.map((r, i) => [r.kcal, W.week[i].totals.calories]))
 check('each day lists its meals', wk.rows.every((r, i) => W.week[i].names.every(n => (r.meals ?? '').includes(n))), wk.rows.map(r => r.meals))
 check('every row is a thumb-sized target', wk.rows.every(r => r.h >= 64), wk.rows.map(r => r.h))
-const weekSw = await ev(`(() => { const ring = document.querySelector('[data-week-day] [data-ring="calories"]'); const ringCol = ring ? getComputedStyle(ring).stroke : null; return [...document.querySelectorAll('[data-week-day]')].map(r => { const sw = r.querySelector('[data-kcal-swatch]'); return !!sw && getComputedStyle(sw).backgroundColor === ringCol && !!(sw.compareDocumentPosition(r.querySelector('[data-week-day-kcal]')) & Node.DOCUMENT_POSITION_FOLLOWING) }) })()`)
+const weekSw = await ev(`(() => { const bar = document.querySelector('[data-week-day] [data-ring="calories"]'); const probe = document.createElement('i'); probe.style.color = bar ? getComputedStyle(bar.parentElement).getPropertyValue('--bar') : ''; document.body.append(probe); const ringCol = bar ? getComputedStyle(probe).color : null; probe.remove(); return [...document.querySelectorAll('[data-week-day]')].map(r => { const sw = r.querySelector('[data-kcal-swatch]'); return !!sw && getComputedStyle(sw).backgroundColor === ringCol && !!(sw.compareDocumentPosition(r.querySelector('[data-week-day-kcal]')) & Node.DOCUMENT_POSITION_FOLLOWING) }) })()`)
 check('each day row has the calories swatch before its calories, in the ring colour', weekSw.length === 7 && weekSw.every(Boolean), weekSw)
 check('the strip steps aside in the week view', wk.strip === false)
 // THE PLANNED WEEK ON ITS MEAN, AND EACH DAY'S BAND (11 Dec 2026, the rulebook's Decision 4).

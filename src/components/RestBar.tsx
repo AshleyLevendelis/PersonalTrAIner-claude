@@ -95,10 +95,10 @@ export function RestBar({ leftMs, totalMs, next, shape, onAdjust, onEnd, onGo, t
     <>
       {/* Readable from a phone propped down the gym: the clock is the biggest thing on the card (about 3rem). */}
       <div className="min-w-fit flex-1">
-        <span className="block text-[0.75rem] font-bold uppercase leading-4 tracking-[.14em] text-primary-text">{title}</span>
-        <div className="mt-0.5 font-mono text-[3rem] font-bold leading-none tracking-[-.03em] text-primary-text" data-testid={`${testId}-clock`}>{restClock(leftMs)}</div>
-        <div className="mt-2.5 h-2 overflow-hidden rounded-full" style={{ background: 'var(--hairline)' }}>
-          <div className="h-2 rounded-full transition-[width] duration-1000 ease-linear motion-reduce:transition-none" data-testid={`${testId}-bar`} style={{ width: `${share * 100}%`, background: 'var(--primary)', boxShadow: '0 0 8px rgba(var(--glow-rgb), .8)' }} />
+        <span className="block text-[0.875rem] font-semibold leading-4 text-[color:var(--ramp-label)]">{title}</span>
+        <div className="mt-0.5 font-mono text-[3rem] font-bold leading-none tracking-[-.045em] text-foreground" data-testid={`${testId}-clock`}>{restClock(leftMs)}</div>
+        <div className="mt-3 h-3 overflow-hidden rounded-full" style={{ background: 'var(--hairline)' }}>
+          <div className="body-rest-bar h-3 rounded-full transition-[width] duration-1000 ease-linear motion-reduce:transition-none" data-testid={`${testId}-bar`} style={{ width: `${share * 100}%` }} />
         </div>
       </div>
       {buttons}
@@ -123,9 +123,9 @@ export function RestBar({ leftMs, totalMs, next, shape, onAdjust, onEnd, onGo, t
       data-rest-state={over ? 'done' : 'counting'}
       data-rest-left={Math.max(0, Math.ceil(leftMs / 1000))}
       data-rest-kind={kind}
-      className={inList ? `relative overflow-hidden rounded-2xl ${shape === 'row' ? 'mx-0.5 mb-2 mt-1' : ''}` : 'relative mx-auto max-w-6xl overflow-hidden'}
+      className={inList ? `body-rest relative overflow-hidden rounded-[24px] ${shape === 'row' ? 'mx-0.5 mb-2 mt-1' : ''}` : 'relative mx-auto max-w-6xl overflow-hidden'}
       style={inList
-        ? { background: 'rgba(var(--glow-rgb), .08)', border: '1px solid rgba(var(--glow-rgb), .28)' }
+        ? undefined
         : {
             minHeight: shape === 'thin' ? 44 : 70,
             // --surface-raised is a 28% tint: composited over the opaque deep surface, or the page reads through the bar.

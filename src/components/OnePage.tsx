@@ -159,4 +159,4 @@ export const PRIMARY_CTA_STYLE: React.CSSProperties = {
   background: 'linear-gradient(180deg, color-mix(in oklab, var(--primary) 84%, white) 0%, var(--primary) 55%, var(--primary-2) 100%)',
   color: 'var(--primary-foreground)',
 }
-export const PRIMARY_CTA_CLASS = 'glow-mint-box h-[52px] w-full rounded-[14px] text-[0.9375rem] font-bold'
+export const PRIMARY_CTA_CLASS = 'glow-mint-box h-[58px] w-full rounded-full text-[1.0625rem] font-bold'

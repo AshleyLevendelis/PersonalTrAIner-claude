@@ -21,6 +21,13 @@ final class TodayStore {
     private TodayStore() {}
     private static final String PREFS = "pt_today";
 
+    /** As the phone sends it. */
+    static final class Lit {
+        boolean female, back, lower;
+        List<String> on, dim;
+        String key() { return female + "|" + back + "|" + lower + "|" + on + "|" + dim; }
+    }
+
     static final class Exercise {
         String id;
         String name;
@@ -30,6 +37,7 @@ final class TodayStore {
         int restSeconds;
         int phoneDone;    // sets done as the phone last saw them
         double kg = -1;   // the planned weight as a number (the "100" of "100 kg"); -1: no weight to change (BW, none)
+        double bar = 0;    // the bar it is loaded on, kg, for the drawing; 0: not a bar, or an older phone
         double step = 2.5; // the implement's notch, from the phone (2.5 a bar or a stack, 2 a dumbbell)
         int nextReps = -1;   // the phone's next set, when this is the exercise it is on: the reps its Log set would save
         double nextKg = Double.NaN; // ...and the weight; NaN: the plan's
@@ -96,6 +104,13 @@ final class TodayStore {
         String circuitName = "";
         String circuitLine = "";
         String circuitWarmUp = "";
+        Lit figure; // what today works, as the phone's Home draws it; null from an older phone, or nothing to lift
+    }
+
+    private static List<String> strings(JSONArray a) {
+        List<String> out = new ArrayList<>();
+        for (int i = 0; a != null && i < a.length(); i++) out.add(a.optString(i));
+        return out;
     }
 
     static String today() { return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()); }
@@ -345,6 +360,15 @@ final class TodayStore {
                 s.circuitLine = cc.optString("line", "");
                 s.circuitWarmUp = cc.optString("warmUp", "");
             }
+            JSONObject fg = o.optJSONObject("figure");
+            if (fg != null) {
+                s.figure = new Lit();
+                s.figure.female = "female".equals(fg.optString("sex"));
+                s.figure.back = "back".equals(fg.optString("view"));
+                s.figure.lower = "lower".equals(fg.optString("region"));
+                s.figure.on = strings(fg.optJSONArray("lit"));
+                s.figure.dim = strings(fg.optJSONArray("dim"));
+            }
             JSONObject now = o == sent ? o.optJSONObject("now") : null;
             if (now != null && !now.optString("id").isEmpty()) s.nowId = now.optString("id");
             JSONArray arr = o.optJSONArray("exercises");
@@ -361,6 +385,7 @@ final class TodayStore {
                 x.phoneDone = Math.max(0, e.optInt("done", 0));
                 x.kg = e.has("kg") && !e.isNull("kg") ? e.optDouble("kg", -1) : -1;
                 x.step = e.optDouble("step", 2.5);
+                x.bar = e.optDouble("bar", 0);
                 x.askEffort = e.optBoolean("askEffort", false);
                 x.felt = e.optString("felt", "");
                 if (x.kg < 0 && e.optBoolean("weighable", false)) { x.byFeel = true; x.feel = x.load; x.load = ""; x.kg = 0; }

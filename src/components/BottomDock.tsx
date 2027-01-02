@@ -249,6 +249,9 @@ function DockBar() {
   // sits over the bar's bottom edge instead of being cut by it. With the keyboard up it is one thin line on the keys.
   return (
     <div ref={dockRef} className="fixed inset-x-0 z-[39] border-t border-[color:var(--hairline)] bg-[color:var(--surface-deep)] shadow-[0_-6px_16px_rgba(0,0,0,.18)]" style={bottomStyle}>
+      {/* THE TAB BAR FLOATS (the body look, 1 Jan 2027), so the box's ground carries on behind it to the foot of the screen:
+          nothing of the page shows in the gap between the two. */}
+      {!isKeyboardOpen && <div aria-hidden data-rest-ground className="absolute inset-x-0 top-full bg-[color:var(--surface-deep)]" style={{ height: `calc(${TAB_BAR_HEIGHT_PX}px + env(safe-area-inset-bottom))` }} />}
       <RestBar shape={isKeyboardOpen ? 'thin' : 'dock'} testId="rest-bar" leftMs={restRemainingMs ?? 0} totalMs={restTotalMs} next={next}
         onAdjust={adjustRest} onEnd={dismissRest} onGo={goToNextSet} />
     </div>

@@ -5,7 +5,7 @@
 //   A. Home: the headline is the mean of the rings drawn; Steps in the key opens the steps entry, the other
 //      rows and the rings open Nutrition; the pill says "N of M weeks" (weeks on plan, since 13 Nov 2026); the next meal is the dish (and the kcal)
 //      Nutrition's Up next card shows; the docked button names today's session and sits above the tab bar.
-//   B. Nutrition: the day strip is above the calories; one circle of rings (11 Nov 2026); the ring is eaten over target; the water
+//   B. Nutrition: the day strip is above the calories; the calories left as the big number and a bar each (2 Jan 2027); the water
 //      cell opens the quick-add, +500 moves it by 0.5 L and Undo puts it back; Targets opens the sheet.
 //   C. Exercise: the week line's count is the strip's; no rings, no Program card, the week number opens the
 //      programme; the ⋯ menu still holds What happened?; "Start session" is docked. (Re-anchored 30 Oct 2026.)
@@ -106,14 +106,13 @@ console.log('\nB. Nutrition')
 await open('nutrition')
 const order = await ev(`(() => { const s = document.querySelector('[data-testid="meal-day-strip"], [data-meal-day-strip]') ?? [...document.querySelectorAll('button')].find(b => /^today/i.test(b.innerText.trim()))?.parentElement; const h = document.querySelector('[data-nutrition-hero]'); return s && h ? { strip: s.getBoundingClientRect().top, hero: h.getBoundingClientRect().top } : null })()`)
 check('9. "Keep it on top": the day strip is above the calories', !!order && order.strip < order.hero, order)
-// TURNED ROUND 12 Nov 2026: his Nutrition Week 3d ("one circle with all the rings inside it ... including water")
-// reverses the 17 Oct "rings on Home only" for Nutrition. One circle, five rings, outside in.
-check('10. one circle of rings on Nutrition (11 Nov 2026, 3d): water, calories, protein, carbs, fat', (await ev(`[...document.querySelectorAll('[data-testid="today-rings"] [data-ring]')].map(c => c.dataset.ring).join()`)) === 'water,calories,protein,carbs,fat')
-// RE-ANCHORED 12 Nov 2026 (3d): the calories are the circle's calorie ring, its eaten and target on the Kcal row.
-const bar = await ev(`(() => { const b = document.querySelector('[data-testid="today-rings"] [data-ring="calories"]'); return b ? { share: b.dataset.share, eaten: document.querySelector('[data-testid="kcal-eaten"]')?.innerText, target: document.querySelector('[data-testid="kcal-target"]')?.innerText } : null })()`)
+// RE-ANCHORED 2 Jan 2027 (the body look, his pick of 1 Jan): the calories left are the big number, and the rest are bars.
+check('10. a bar each on Nutrition: protein, carbs, fat, water', (await ev(`[...document.querySelectorAll('[data-testid="today-rings"] [data-ring]')].map(c => c.dataset.ring).join()`)) === 'protein,carbs,fat,water')
+const calories = () => ev(`(() => { const t = id => document.querySelector('[data-testid="' + id + '"]')?.innerText; return { left: t('kcal-left-number'), word: t('kcal-left'), eaten: t('kcal-eaten'), target: t('kcal-target') } })()`)
+const adds = c => { const gap = num(c.target) - num(c.eaten); return num(c.left) === Math.abs(gap) && c.word === `calories ${gap < 0 ? 'over' : 'left'}` }
+const bar = await calories()
 const num = s => Number(String(s).replace(/,/g, ''))
-const kcalTarget = bar ? num(bar.target) : NaN
-check('11. the calorie ring is eaten over target', !!bar && Math.abs(Number(bar.share) - Math.min(1, num(bar.eaten) / kcalTarget)) < 0.002, { bar, kcalTarget })
+check('11. the calories left are the target less what is eaten', !!bar && num(bar.target) > 0 && adds(bar), bar)
 // RE-ANCHORED 31 Oct 2026 (design 3a): one list, the next meal is the row marked next; its kcal is the row's own number.
 const nextRow = () => ev(`(() => { const r = document.querySelector('[data-meal-row][data-variant="upnext"]'); return r ? { slot: r.dataset.mealRow, kcal: r.querySelector('[data-testid="meal-row-kcal"]')?.textContent.trim() } : null })()`)
 const upnextKcal = await nextRow()
@@ -126,7 +125,7 @@ await shoot('one-page-nutrition-water')
 // RE-ANCHORED 4 Dec 2026 (batch 1): the quick-add is the water sheet's chips.
 await ev(`document.querySelector('[data-water-chip="500"]')?.click()`)
 await wait(600)
-const litres = s => Number((String(s).match(/Water\s*\+?\s*([\d.]+)/) ?? [])[1])
+const litres = s => Number((String(s).match(/^\s*([\d.]+)/) ?? [])[1])
 const waterAfter = await text('[data-ring-key-row="water"]')
 check('14. +500 ml moves the cell by 0.5 L', Math.abs(litres(waterAfter) - litres(waterBefore) - 0.5) < 0.001, { waterBefore, waterAfter })
 await ev(`document.querySelector('[data-water-undo]')?.click()`)
@@ -169,11 +168,9 @@ console.log('\nD. With breakfast logged over its plan (the rest of the day re-si
 await open('nutrition', 'refit=1&drift=1&ateover=200')
 const resized = await ev(`document.querySelector('[data-testid="around-eaten"]')?.dataset.kind ?? null`)
 const nUp = await nextRow()
-const bar2 = await ev(`Number(document.querySelector('[data-testid="today-rings"] [data-ring="calories"]')?.dataset.share ?? 'NaN')`)
-const eaten2 = num(await text('[data-testid="kcal-eaten"]'))
-const target2 = num(await text('[data-testid="kcal-target"]'))
-check('23. (the fixture binds: the day was re-sized around what was eaten, and the bar has moved)', resized === 'resized' && bar2 > 0, { resized, bar2 })
-check('23b. with food eaten, the calorie ring is eaten over target', eaten2 > 0 && Math.abs(bar2 - Math.min(1, eaten2 / target2)) < 0.002, { bar2, eaten2, target2 })
+const bar2 = await calories()
+check('23. (the fixture binds: the day was re-sized around what was eaten)', resized === 'resized', { resized })
+check('23b. with food eaten, the calories left are the target less what is eaten', num(bar2.eaten) > 0 && adds(bar2), bar2)
 const readHomeMeal = () => ev(`(() => { const r = document.querySelector('[data-home-next-meal]'); return r ? { slot: r.dataset.homeNextMeal, text: r.innerText.replace(/\\s+/g, ' ').trim() } : null })()`)
 const kcalOf = m => m ? (m.text.match(/(\d[\d,]*) kcal/) ?? [])[1] : null
 await open('dashboard', 'refit=1&drift=1')

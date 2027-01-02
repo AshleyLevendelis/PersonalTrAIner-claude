@@ -169,7 +169,7 @@ const homeLate = homeLateR.text
 // Same property, same reason as the chat check above: a named session with a
 // real exercise count where "Checking your plan…" was, whichever day it is.
 check('the block fills in once the plan arrives',
-  !/Checking your plan/.test(homeLate) && homeLateR.hero !== 'unknown' && /^TODAY[^\n]*\n[\s\S]{0,200}\d+ exercises/m.test(homeLate), { hero: homeLateR.hero, text: homeLate.slice(0, 240) })
+  !/Checking your plan/.test(homeLate) && homeLateR.hero !== 'unknown' && /^TODAY[^\n]*\n[\s\S]{0,200}\d+ exercises/im.test(homeLate), { hero: homeLateR.hero, text: homeLate.slice(0, 240) })
 // EACH SURFACE AGREES WITH THE PLAN IT IS RENDERING.
 //
 // This used to say "the coach named the same session Home shows", comparing
@@ -192,7 +192,7 @@ check('...and the coach named the session ITS plan holds for today',
   !!chatPlanFocus && chatLate.includes(chatPlanFocus), { chatPlanFocus, chat: chatLate.slice(0, 300) })
 check('...with the button to start it, by name', !!homePlanFocus && homeLate.includes(`Start ${homePlanFocus}`), homeLate.slice(-240))
 check('...and it no longer says it is checking', !/Checking your plan…/.test(homeLate))
-check('the week header knows which week it is', /WEEK 2 OF 16/.test(homeLate), homeLate.slice(0, 80))
+check('the week header knows which week it is', /Week 2 of 16/i.test(homeLate), homeLate.slice(0, 80))
 await shoot('rest-day-race-home-settled')
 
 const err = await ev('window.__err ?? null')

@@ -19,6 +19,7 @@
 // ---------------------------------------------------------------------------
 
 import { useState } from 'react'
+import { COUNTDOWN_OPENS_AT_MIN } from '@/lib/round-setup'
 import { LiveHeart } from '@/components/LiveHeart'
 import { Button } from '@/components/ui/button'
 import { useTimers } from '@/hooks/useTimers'
@@ -131,7 +132,7 @@ export function CountdownPanel() {
   const remaining = timers.countdownRemainingMs
   const inUse = timers.mode === 'countdown' && length != null && (timers.running || timers.isActive)
   const done = timers.isCountdownDone
-  const startMin = length != null ? Math.floor(length / 60000) : 5
+  const startMin = length != null ? Math.floor(length / 60000) : COUNTDOWN_OPENS_AT_MIN
   const startSec = length != null ? Math.round((length % 60000) / 1000) : 0
   const [minutes, setMinutes] = useState(String(startMin))
   const [seconds, setSeconds] = useState(startSec ? String(startSec) : '')

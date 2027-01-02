@@ -1,11 +1,8 @@
 package uk.co.personaltrainerapp.wear;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 
 /**
  * THE APP'S LOOK ON THE WATCH: the phone's Nightshift theme, as his approved watch design sets it out (28 Nov 2026,
@@ -16,8 +13,29 @@ import android.graphics.drawable.RippleDrawable;
 final class WatchStyle {
     private WatchStyle() {}
 
-    /** What every screen stands on (his "Build A", 31 Dec 2026): black, so the numbers carry and the screen sips the battery. */
-    static final int GROUND = Color.BLACK;
+    /**
+     * WHAT EVERY SCREEN STANDS ON: the phone's violet light (his "make the watch ui match the phone", 1 Jan 2027, over the dial of
+     * the same morning), brightest a little above the middle and dark at the glass. It leans to what he is doing: brighter
+     * violet for a rest, teal when it is done, the heart rate's own colour in cardio. Wrist down stays black.
+     */
+    static final int LIGHT = Color.parseColor("#41358A"), LIGHT_REST = Color.parseColor("#5444A8"), LIGHT_DONE = Color.parseColor("#215A63");
+    static final int GROUND_MID = Color.parseColor("#170F36"), GROUND = Color.parseColor("#130E2B");
+    /** The phone's figure: unlit from its head down, its edge, what only helps, and the top of what is lit. */
+    static final int BODY_HI = Color.parseColor("#5D4EAB"), BODY_LO = Color.parseColor("#2A2158"), BODY_EDGE = Color.parseColor("#59A79BF0"), BODY_DIM = Color.parseColor("#2C5E69"), BODY_ON = Color.parseColor("#9AF5DA");
+    /** The steel of the loaded bar, and a rest's words and its bar. */
+    static final int BAR = Color.parseColor("#918CC8"), LILAC = Color.parseColor("#D0C6FF");
+    /** A bar not lit. */
+    static final int OFF = Color.parseColor("#463B8C");
+    /** The glass keys: lit, their body, their edge, their shadow; and the chosen one. */
+    static final int GLASS_LIT = Color.parseColor("#54459F"), GLASS = Color.parseColor("#2D2362"), GLASS_EDGE = Color.parseColor("#6557B4"), SHADOW = Color.parseColor("#80080420");
+    static final int CHOSEN_LIT = Color.parseColor("#1C6B5B"), CHOSEN = Color.parseColor("#133F3A");
+    /** The curved button, upper left to lower right: mint, and the dark one. */
+    static final int GO_A = Color.parseColor("#7AF3D2"), GO_B = Color.parseColor("#3FD3AB"), WAIT_A = Color.parseColor("#54459F"), WAIT_B = Color.parseColor("#2D2362"), WAIT_EDGE = Color.parseColor("#6557B4");
+    /** The soft light round a big number. */
+    static final int GLOW = Color.parseColor("#57C4E8FF");
+
+    /** The ground's light leaning to a colour: a heart-rate zone's. */
+    static int lightOf(int color) { return mix(BG, color, 0.26f); }
     /** Wrist down: thin and grey-violet on black, nothing bright held in one place. */
     static final int AMBIENT = Color.parseColor("#A9A4C4"), AMBIENT_BIG = Color.parseColor("#C9C6DA"), AMBIENT_ARC = Color.parseColor("#5A5480");
     /** The app's own violet ground: the round timer's setup keeps it, exactly as he approved it (4 Dec 2026). */
@@ -96,19 +114,5 @@ final class WatchStyle {
 
     private static Typeface load(Context c, int id, Typeface fallback) {
         try { return c.getResources().getFont(id); } catch (Exception e) { return fallback; }
-    }
-
-    /** A secondary action: the card fill with the border's outline. */
-    static RippleDrawable outlinePill(float radius, float stroke, int fillColor) { return outlinePill(radius, stroke, fillColor, BORDER); }
-
-    static RippleDrawable outlinePill(float radius, float stroke, int fillColor, int border) {
-        GradientDrawable fill = new GradientDrawable();
-        fill.setCornerRadius(radius);
-        fill.setColor(fillColor);
-        fill.setStroke(Math.max(1, Math.round(stroke)), border);
-        GradientDrawable mask = new GradientDrawable();
-        mask.setCornerRadius(radius);
-        mask.setColor(Color.WHITE);
-        return new RippleDrawable(ColorStateList.valueOf(Color.argb(40, 255, 255, 255)), fill, mask);
     }
 }

@@ -18,13 +18,13 @@ const ALL = ['nightshift', 'ruby', 'amethyst', 'sapphire', 'emerald', 'glacier',
 const SAMPLE = [['glacier', 'theme'], ['peach', 'theme'], ['teal', 'theme'], ['golden', 'theme']]
 const runs = process.env.THEMES === 'all' ? ALL.map(t => [t, 'theme']) : process.env.THEMES ? process.env.THEMES.split(',').map(t => [t, 'theme']) : SAMPLE
 const LIGHT = new Set(['blush', 'crimson', 'teal', 'sunset', 'nordic', 'royal', 'neutral', 'golden', 'emeraldgreen', 'azure', 'coralblush'])
-const SCREENS = [['home', ''], ['exercise', 'exercise'], ['nutrition', 'nutrition'], ['chat', 'chat']]
+const SCREENS = [['home', ''], ['exercise', 'exercise'], ['nutrition', 'nutrition'], ['chat', 'chat'], ['tools', 'tools']]
 
 // The scan, run in the page: every element with its own visible text, its colour against the first opaque background
-// behind it (alpha composited down the chain), skipping text over an image or a gradient (measured separately by the
-// gates) and anything hidden, transparent or off screen.
+// behind it (alpha composited down the chain), the worst colour of any gradient, skipping text over a picture and anything hidden, transparent or off screen.
 const SCAN = `(() => {
   const parse = c => { const k = c.match(/^color\\(srgb ([^)]+)\\)/); if (k) { const p = k[1].split(/[ \\/]+/).filter(Boolean).map(Number); return { r: p[0] * 255, g: p[1] * 255, b: p[2] * 255, a: p.length > 3 ? p[3] : 1 } } const m = c.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const p = m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 } }
+  const paint = css => { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = css; x.fillRect(0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; return { r: d[0], g: d[1], b: d[2], a: d[3] / 255 } }
   const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
   const lum = c => 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b)
   const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 })
@@ -34,13 +34,22 @@ const SCAN = `(() => {
       const cs = getComputedStyle(n)
       // THE RUNNING TIMER'S CARD is lit in its phase colour from one corner (22% at most): read against the most lit it gets.
       if (n.matches('[data-round-card-hero]')) { const edge = parse(cs.borderTopColor); if (edge) layers.push({ ...edge, a: 0.22 }) }
-      else if (cs.backgroundImage && cs.backgroundImage !== 'none') return null
+      // A GRADIENT IS READ AT EVERY ONE OF ITS COLOURS and the worst kept (2 Jan 2027: the body look's panels are gradients,
+      // and skipping them left four texts measured in the chat). A picture is still skipped.
+      else if (cs.backgroundImage && cs.backgroundImage !== 'none') {
+        const stops = (cs.backgroundImage.match(/(?:rgba?|hsla?|color|oklab|oklch|lab)\\([^()]*\\)|transparent/g) || []).map(paint)
+        if (/url\\(/.test(cs.backgroundImage) || !stops.length) return null
+        layers.push(stops); if (stops.every(c => c.a >= 1)) break
+      }
+      // A bar's number stands on the fill drawn beside it, not on its parent.
+      if (n === el && n.hasAttribute('data-inside')) { layers.push((getComputedStyle(n.previousElementSibling).backgroundImage.match(/(?:rgba?|color|oklab|oklch)\\([^()]*\\)/g) || []).map(paint)); break }
       if (parseFloat(cs.opacity) < 1 && n !== el) return null
       const c = parse(cs.backgroundColor); if (c && c.a > 0) { layers.push(c); if (c.a >= 1) break }
     }
     let base = parse(getComputedStyle(document.body).backgroundColor) || { r: 0, g: 0, b: 0, a: 1 }
-    for (let i = layers.length - 1; i >= 0; i--) base = over(layers[i], base)
-    return base
+    let all = [base]
+    for (let i = layers.length - 1; i >= 0; i--) all = all.flatMap(b => [].concat(layers[i]).map(l => over(l, b))).slice(0, 200)
+    return all
   }
   const out = []
   for (const el of document.querySelectorAll('body *')) {
@@ -50,9 +59,9 @@ const SCAN = `(() => {
     if (el.closest('[aria-hidden="true"]')) continue
     let op = 1; for (let n = el; n; n = n.parentElement) op *= parseFloat(getComputedStyle(n).opacity)
     if (op < 0.95) continue // a deliberately faded (disabled or leaving) element, not a reading surface
-    const fg = parse(cs.color); const bg = behind(el); if (!fg || !bg) continue
-    const ink = fg.a < 1 ? over(fg, bg) : fg
-    const L1 = lum(ink), L2 = lum(bg), ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05)
+    const fg = parse(cs.color); const grounds = behind(el); if (!fg || !grounds) continue
+    const on = g => { const L1 = lum(fg.a < 1 ? over(fg, g) : fg), L2 = lum(g); return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05) }
+    const bg = grounds.reduce((a, b) => (on(b) < on(a) ? b : a)), ratio = on(bg)
     const size = parseFloat(cs.fontSize), bold = Number(cs.fontWeight) >= 700
     const large = size >= 24 || (bold && size >= 18.66)
     out.push({ ratio: Math.round(ratio * 100) / 100, need: large ? 3 : 4.5, text: el.textContent.trim().slice(0, 40), color: cs.color, size, bg: 'rgb(' + [bg.r, bg.g, bg.b].map(Math.round).join(', ') + ')' })

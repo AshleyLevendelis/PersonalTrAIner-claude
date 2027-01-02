@@ -84,6 +84,17 @@ export function exerciseNamedIn(text: string | null | undefined, opts: { wholeNa
   return null
 }
 
+/** What this text names whole from the catalogue, each once, and the words left without them; a longer name uses up its
+ *  words ("Romanian Deadlifts" is not also "Deadlifts"). */
+function takeNames(text: string): { named: string[]; rest: string } {
+  let rest = singular(norm(text.replace(GREETING, ' ')))
+  const named: string[] = []
+  for (const n of catalogue()) if (rest.includes(n.key)) { named.push(n.name); rest = rest.split(n.key).join(' | ') }
+  return { named, rest }
+}
+export const exercisesNamedIn = (text: string): string[] => takeNames(text).named
+export const withoutExerciseNames = (text: string): string => takeNames(text).rest
+
 /**
  * A SEARCH HIT MUST CONTAIN EVERY WORD HE SAID AS A WORD OF ITS OWN (his screenshot, 16 Nov 2026: "show me video for
  * all todays lifts" found "Bodyweight Hip Hinge to Wall" by the "all" inside "Wall", and "lift" found Deadlifts, so a

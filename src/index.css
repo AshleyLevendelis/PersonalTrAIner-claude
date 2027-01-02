@@ -5,6 +5,8 @@
 @custom-variant short-side (@media (orientation: landscape) and (max-height: 480px));
 
 @theme inline {
+  /* The app's own lettering everywhere: figures keep an even width (.font-mono below), never a typewriter face. */
+  --font-mono: inherit;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -1591,17 +1593,15 @@ html body[data-scroll-locked] {
     line-height: 1;
   }
   /* Section micro-labels — Nightshift type scale. */
+  /* No capitals (the body look, 2 Jan 2027): one lettering, worded as written. */
   .ds-label {
-    font-size: 0.6875rem;
-    text-transform: uppercase;
-    letter-spacing: 0.14em;
+    font-size: 0.8125rem;
+    font-weight: 500;
     color: var(--muted-foreground);
   }
   /* Compact variant for the Exercise (today) screen's denser rows. */
   .ds-label-compact {
-    font-size: 0.59375rem;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
+    font-size: 0.75rem;
     color: var(--muted-foreground);
   }
   /* Macro-tile number — one step down from .ds-num-hero, per 3a's grid. */
@@ -1710,7 +1710,8 @@ html body[data-scroll-locked] {
    * screens. Monospace so a "9" and a "0" occupy the same width (numbers
    * that change every set shouldn't visibly reflow their neighbours). */
   .tabular-mono {
-    font-family: ui-monospace, Menlo, monospace;
+    /* The app's own lettering with even-width figures (the body look): a typewriter face beside it read as another app. */
+    font-family: inherit;
     font-variant-numeric: tabular-nums;
   }
 
@@ -1963,3 +1964,112 @@ html body[data-scroll-locked] {
    icon was black on near-black. Dark themes get the dark scheme; a light canvas keeps its own light one (the light
    themes are back, 19 Dec 2026), so this rule must not apply there or it outranks the theme's own (same specificity, later). */
 :root:not([data-canvas="light"]) { color-scheme: dark; }
+
+/* ---------------------------------------------------------------------------
+ * THE BODY LOOK (his pick 1 Jan 2027, "Build the body look"; docs/plans/phone-body-look.md).
+ * The figure's colours are mixed from the theme's own tokens, so every theme draws its own, light ones included; its
+ * glow follows --glow-strength like every other glow. Panels are glass with depth: a lit top edge and a soft shadow.
+ * ------------------------------------------------------------------------- */
+:root, [data-theme] {
+  --body-light: color-mix(in srgb, var(--chart-2) 34%, var(--background));
+  --body-off-hi: color-mix(in srgb, var(--chart-2) 52%, var(--background));
+  --body-off-lo: color-mix(in srgb, var(--chart-2) 12%, var(--background));
+  --body-rest-hi: color-mix(in srgb, var(--chart-2) 68%, var(--background));
+  --body-rest-lo: color-mix(in srgb, var(--chart-2) 18%, var(--background));
+  --body-on-hi: color-mix(in srgb, var(--primary) 62%, white);
+  --body-on-lo: var(--primary-2);
+  --body-dim: color-mix(in srgb, var(--primary) 34%, var(--background));
+  --body-bar: color-mix(in srgb, var(--chart-2) 40%, #A7A9BC);
+  --panel: linear-gradient(165deg, color-mix(in srgb, var(--chart-2) 15%, var(--card)) 0%, var(--card) 62%);
+  --panel-edge: inset 0 1px 0 color-mix(in srgb, var(--foreground) 16%, transparent), 0 14px 32px rgba(0, 0, 0, .28);
+  --key: linear-gradient(165deg, color-mix(in srgb, var(--chart-2) 34%, var(--card)) 0%, var(--secondary) 100%);
+  --key-edge: inset 0 1px 0 color-mix(in srgb, var(--foreground) 22%, transparent), 0 6px 14px rgba(0, 0, 0, .28);
+  --quiet-ink: color-mix(in srgb, var(--muted-foreground) 74%, var(--foreground));
+  --quiet-ink-2: color-mix(in srgb, var(--text-tertiary) 78%, var(--foreground));
+  --action-ink: color-mix(in srgb, var(--primary-text) 78%, var(--foreground));
+}
+[data-canvas="light"] {
+  --body-light: color-mix(in srgb, var(--chart-2) 12%, var(--background));
+  --body-off-hi: color-mix(in srgb, var(--chart-2) 34%, var(--background));
+  --body-off-lo: color-mix(in srgb, var(--chart-2) 10%, var(--background));
+  --body-rest-hi: color-mix(in srgb, var(--chart-2) 42%, var(--background));
+  --body-rest-lo: color-mix(in srgb, var(--chart-2) 20%, var(--background));
+  --body-on-hi: color-mix(in srgb, var(--primary) 78%, white);
+  --body-on-lo: var(--primary);
+  --body-dim: color-mix(in srgb, var(--primary) 38%, var(--background));
+  --panel: linear-gradient(165deg, color-mix(in srgb, var(--chart-2) 6%, var(--card)) 0%, var(--card) 62%);
+  --panel-edge: inset 0 0 0 1px var(--hairline), 0 8px 22px rgba(0, 0, 0, .07);
+  --key: linear-gradient(165deg, var(--card) 0%, var(--secondary) 100%);
+  --key-edge: inset 0 0 0 1px var(--hairline), 0 3px 8px rgba(0, 0, 0, .08);
+}
+/* QUIET WORDS AND ACTION WORDS, A STEP NEARER THE PAGE'S INK (2 Jan 2027): on the lit panels and the page light they fell to
+ * 3.5-4.4:1 in most themes. Here and not in each theme, so a new theme gets it too. verify:theme-screens reads it. */
+[data-app-shell] { --muted-foreground: var(--quiet-ink); --text-tertiary: var(--quiet-ink-2); --primary-text: var(--action-ink); }
+@layer components { .body-panel { background: var(--panel); box-shadow: var(--panel-edge); border-radius: 26px; } }
+/* The floating tab bar: the same glass, quieter, so what is on the page leads. */
+.body-bar { background: color-mix(in srgb, var(--chart-2) 9%, var(--card)); box-shadow: var(--key-edge); }
+.body-key { background: var(--key); box-shadow: var(--key-edge); }
+.body-stage { position: absolute; z-index: -1; pointer-events: none; overflow: hidden; }
+.body-figure { position: absolute; display: block; width: auto; max-width: none; }
+.body-edge { stroke: color-mix(in srgb, var(--chart-2) 70%, var(--foreground)); stroke-opacity: .34; stroke-width: 1.6; }
+.body-dim { fill: var(--body-dim); stroke: var(--primary); stroke-opacity: .4; stroke-width: 1.6; }
+.body-glow { fill: var(--primary); opacity: calc(.72 * var(--glow-strength)); }
+.body-on { stroke: color-mix(in srgb, var(--primary) 30%, white); stroke-opacity: .55; stroke-width: 1.8; }
+/* THE FIGURE FADES WHERE THE WORDS BEGIN: what is lit stands above the session's name, never behind it.
+ * Home: the whole top of the page, from the screen's own top edge to its sides. */
+.body-stage[data-place="home"] {
+  top: calc(-5rem - env(safe-area-inset-top)); left: -1rem; right: -1rem; height: 37rem;
+  background: radial-gradient(110% 68% at 72% 34%, var(--body-light) 0%, transparent 72%);
+}
+.body-stage[data-place="home"] .body-figure {
+  height: 40rem; left: 50%; top: 6.25rem; transform: translateX(-32%);
+  -webkit-mask-image: linear-gradient(180deg, #000 27%, rgba(0, 0, 0, .3) 35%, transparent 54%); mask-image: linear-gradient(180deg, #000 27%, rgba(0, 0, 0, .3) 35%, transparent 54%);
+}
+.body-stage[data-place="home"][data-region="lower"] .body-figure {
+  height: 49rem; top: -11.5rem;
+  -webkit-mask-image: linear-gradient(180deg, transparent 35%, #000 42%, #000 56%, rgba(0, 0, 0, .3) 63%, transparent 74%); mask-image: linear-gradient(180deg, transparent 35%, #000 42%, #000 56%, rgba(0, 0, 0, .3) 63%, transparent 74%);
+}
+/* Exercise: beside the session's name, fading out under Start. */
+.body-stage[data-place="session"] {
+  top: -1rem; right: -1rem; width: 62%; height: 19rem;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 26%); mask-image: linear-gradient(90deg, transparent 0%, #000 26%);
+  background: radial-gradient(closest-side, var(--body-light) 0%, transparent 100%);
+}
+.body-stage[data-place="session"] .body-figure {
+  height: 33rem; left: 50%; top: .75rem; transform: translateX(-44%);
+  -webkit-mask-image: linear-gradient(180deg, #000 34%, transparent 52%); mask-image: linear-gradient(180deg, #000 34%, transparent 52%);
+}
+.body-stage[data-place="session"][data-region="lower"] .body-figure {
+  height: 36rem; top: -13.5rem;
+  -webkit-mask-image: linear-gradient(180deg, transparent 39%, #000 49%, #000 60%, transparent 76%); mask-image: linear-gradient(180deg, transparent 39%, #000 49%, #000 60%, transparent 76%);
+}
+/* A screen with no figure stands in the same light: the app's own ground, lit, while that screen is the one shown. On the
+ * ground and not a layer of the page: a layer needs the page to hold its own stack, and a sheet opened from inside such a
+ * page is trapped under the tab bar ("I ate this" could not be tapped, 2 Jan 2027). */
+[data-app-shell]:has([role="tabpanel"][data-state="active"] [data-page-light]) {
+  background-image: radial-gradient(120% 34rem at 22% 0, color-mix(in srgb, var(--body-light) 60%, transparent) 0%, transparent 78%);
+  background-repeat: no-repeat;
+}
+/* THE DAY IN BARS (NutritionRings.tsx MacroBars): each in its own colour, its number on it, in the ground's colour once it
+ * stands inside the fill. */
+.macro-bar { position: relative; overflow: hidden; background: color-mix(in srgb, var(--chart-2) 9%, var(--background)); box-shadow: inset 0 0 0 1px var(--hairline); }
+[data-canvas="light"] .macro-bar { background: color-mix(in srgb, var(--chart-2) 10%, var(--card)); }
+.macro-bar-fill { position: absolute; inset: auto 0 0; overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--bar) 72%, var(--foreground)), var(--bar)); transition: height 400ms ease; }
+.macro-bar-number { position: absolute; inset-inline: 0; top: .75rem; text-align: center; font-size: 1.5rem; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.macro-bar-number[data-inside] { color: var(--background); }
+@media (prefers-reduced-motion: reduce) { .macro-bar-fill { transition: none; } }
+/* Tools: the whole body, small, each side. Nothing lit is the quiet drawing, never the bright rest-day one. */
+.body-stage[data-place="small"] { position: relative; z-index: 0; flex: none; width: 4.25rem; height: 8.75rem; overflow: visible; }
+.body-stage[data-place="small"] .body-figure { inset: 0; margin-inline: auto; height: 100%; }
+/* The chat: the lift an answer is about, its words running beside it. */
+.body-stage[data-place="reply"] { position: relative; z-index: 0; float: right; width: 6.5rem; height: 8.5rem; margin: -.25rem -.35rem .25rem .6rem; border-radius: 14px; }
+.body-stage[data-place="reply"] .body-figure { height: 16.5rem; left: 50%; top: 0; transform: translateX(-50%); -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent 52%); mask-image: linear-gradient(180deg, #000 40%, transparent 52%); }
+.body-stage[data-place="reply"][data-region="lower"] .body-figure { height: 17rem; top: -6.5rem; -webkit-mask-image: linear-gradient(180deg, transparent 38%, #000 46%, #000 78%, transparent 88%); mask-image: linear-gradient(180deg, transparent 38%, #000 46%, #000 78%, transparent 88%); }
+/* The lift he is on: a quiet ground, so the weight panel on it is what stands out. */
+.body-open { background: color-mix(in srgb, var(--chart-2) 7%, var(--background)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chart-2) 26%, transparent); }
+/* The rest: the watch's violet, a bar that drains (docs/plans/phone-body-look.md). */
+.body-rest { background: linear-gradient(165deg, color-mix(in srgb, var(--role-ai) 26%, var(--card)) 0%, color-mix(in srgb, var(--role-ai) 9%, var(--card)) 100%); box-shadow: var(--panel-edge); }
+.body-rest-bar { background: linear-gradient(90deg, color-mix(in srgb, var(--role-ai) 72%, var(--background)), var(--ramp-label)); }
+.font-mono { font-variant-numeric: tabular-nums; }
+/* Words that stand on the figure keep the page's colour close around them. */
+.on-body { text-shadow: 0 0 2px var(--background), 0 1px 14px var(--background); }

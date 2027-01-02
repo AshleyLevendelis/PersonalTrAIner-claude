@@ -113,8 +113,8 @@ const settled = await text()
 // unchanged: at rest no round card sits on the tab, and all three timers are
 // one tap away.
 // 20 Nov 2026: a fourth timer, the countdown, on his request ("a normal timer that you can set for a set amount of time").
-check('1a. at rest Tools leads with the four timers, and no round card',
-  JSON.stringify(tilesAtRest) === '["round","countdown","stopwatch","lap"]' && !roundCardAtRest && /^TIMERS\b|\bTIMERS\b/i.test(atRest || ''),
+check('1a. at rest the four timers are on Tools, and no round card (the plate calculator leads since 2 Jan 2027)',
+  JSON.stringify(tilesAtRest) === '["round","countdown","stopwatch","lap"]' && !roundCardAtRest,
   { tilesAtRest, roundCardAtRest, text: (atRest || '').slice(0, 200) })
 // 4c (10 Oct 2026): THE IDLE CARD BECAME THE SHEET'S PREVIEW. The sheet is
 // full screen with its own top bar, cards, steppers and a docked Start.
@@ -124,7 +124,7 @@ check('1d. the six-tile grid is gone', !/Rest timer/.test(settled || ''), (settl
 // RE-ANCHORED (2a): every tool is still on the tab — the timers card, the
 // plate card and the Plan rows.
 check('1e. the tab carries every tool, timers included',
-  /Timers/i.test(atRest || '') && /Plate calculator/.test(atRest || '') && /Session history/.test(atRest || '') && /Your program/.test(atRest || ''),
+  /Round timer[\s\S]*Countdown[\s\S]*Stopwatch[\s\S]*Lap timer/.test(atRest || '') && /Plate calculator/.test(atRest || '') && /Session history/.test(atRest || '') && /Your program/.test(atRest || ''),
   (atRest || '').slice(0, 300))
 check('1f. ...and the shopping list is one of them again', /Shopping list/i.test(atRest || ''), (atRest || '').slice(0, 400))
 check('1g. there is no row to a second screen any more', !(await seen('[data-change-intervals]')))

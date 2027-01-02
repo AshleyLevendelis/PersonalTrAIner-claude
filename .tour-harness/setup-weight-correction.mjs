@@ -38,7 +38,7 @@ const nutritionKcal = async () => {
   await page.evaluate(() => { location.hash = '#/tab/nutrition' })
   await wait(2500)
   const t = await body()
-  const m = t.match(/([\d,]{4,6})\s*kcal left/)
+  const m = t.match(/([\d,]{4,6})\s*kcal left/) ?? t.match(/out of ([\d,]{4,6})/)
   return m ? Number(m[1].replace(/,/g, '')) : null
 }
 

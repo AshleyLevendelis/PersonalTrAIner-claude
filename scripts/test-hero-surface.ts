@@ -59,8 +59,9 @@ console.log('\n1. A glow is never clipped by its own box')
   // The session's name moved from Home's hero to Exercise's (one-page layout, 17 Oct 2026): Home shows the
   // session as a row now, and the glowing, unclipped name lives in TodayPanel's hero.
   const panel = readFileSync(join(ROOT, 'src/components/exercise/TodayPanel.tsx'), 'utf8')
-  check('...and the scan is looking at real files (glow-text is still used somewhere)',
-    /glow-text/.test(panel))
+  // (1 Jan 2027, the body look: no session name glows any more, so the scan proves itself on a made-up offender below.)
+  const scan = (cls: string) => /\bglow-text\b|\bglow-mint\b|\bglow-mint-lg\b/.test(cls) && /\btruncate\b|\boverflow-hidden\b/.test(cls)
+  check('...and the scan reads real files and sees an offender', files.length > 50 && scan('glow-text truncate') && !scan('glow-text break-words'))
   // FLIPPED 6 Sep 2026 by design_handoff_app_polish, which specifies the
   // focus name WITH the glow and explicitly NOT truncated. That resolves the
   // conflict this check recorded — the old fix dropped the glow to keep the
@@ -73,8 +74,8 @@ console.log('\n1. A glow is never clipped by its own box')
     const at = panel.indexOf('data-testid="hero-focus"')
     const open = panel.lastIndexOf('<p ', at)
     const name = at < 0 ? '' : panel.slice(open, panel.indexOf('</p>', at))
-    check('the session name glows and does NOT clip it',
-      /<span className="[^"]*glow-text">\{focusWords\[focusWords\.length - 1\]\}<\/span>/.test(name) && !/truncate|line-clamp/.test(name) && /break-words/.test(name), name.slice(0, 200))
+    check('the session name is whole: it wraps, and never clips (the body look: plain over the figure, its halo from .on-body)',
+      /\{focusWords\.join\(' '\)\}/.test(name) && /\bon-body\b/.test(name) && !/truncate|line-clamp/.test(name) && /break-words/.test(name), name.slice(0, 200))
   }
 }
 

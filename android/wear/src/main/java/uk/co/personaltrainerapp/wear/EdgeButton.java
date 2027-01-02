@@ -2,25 +2,29 @@ package uk.co.personaltrainerapp.wear;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.view.View;
 
 /**
  * THE ONE MAIN ACTION, A BAND THAT HUGS THE FOOT OF THE GLASS (his "Build A", 31 Dec 2026; the shape is his own round timer's
  * START). Always in the same place, so a thumb finds it without looking. Mint for the thing to do; dark for a way out of a
  * wait (Skip rest, Pause). Its words follow the curve and shrink to stay on it. Drawn in the design's units, 480 across; it
- * stands in the bottom 140 of them.
+ * stands in the bottom 140 of them. Lit mint with a glow round it, and worded as the
+ * phone's buttons are, with one capital (1 Jan 2027).
  */
 final class EdgeButton extends View {
     /** Where the view starts, and the band's own shape: outer and inner radius, half its angle, its corners. */
     static final int TOP = 340, HEIGHT = 140;
-    static final float OUTER = 230f, INNER = 146f, HALF = 38f, CORNER = 9f;
+    static final float OUTER = 230f, INNER = 146f, HALF = 38f, CORNER = 12f;
     /** The words keep this much of the band's angle, either side of the middle. */
-    private static final float WORDS_HALF = 34f;
+    private static final float WORDS_HALF = 35.5f;
 
     private final String words;
+    private final Shader fill;
     private final boolean main;
     private final float unit, size;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -31,6 +35,7 @@ final class EdgeButton extends View {
         super(c);
         this.unit = unit;
         this.words = words;
+        fill = new LinearGradient(98, 355, 268, 470, main ? WatchStyle.GO_A : WatchStyle.WAIT_A, main ? WatchStyle.GO_B : WatchStyle.WAIT_B, Shader.TileMode.CLAMP);
         this.main = main;
         paint.setTypeface(WatchStyle.bold(c));
         paint.setTextSize(size * Math.min(1.12f, Math.max(1f, c.getResources().getConfiguration().fontScale)));
@@ -80,18 +85,22 @@ final class EdgeButton extends View {
         canvas.save();
         canvas.scale(unit, unit);
         canvas.translate(0, -TOP);
-        int fill = main ? WatchStyle.MINT : WatchStyle.SECONDARY;
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(isPressed() ? WatchStyle.mix(fill, WatchStyle.FG, 0.25f) : fill);
+        paint.setColor(WatchStyle.MINT);
+        paint.setShader(fill);
+        if (main) paint.setShadowLayer(13f, 0, 0, WatchStyle.alpha(WatchStyle.MINT, 0.5f));
         canvas.drawPath(band, paint);
+        paint.setShader(null);
+        paint.clearShadowLayer();
+        if (isPressed()) { paint.setColor(WatchStyle.alpha(WatchStyle.FG, 0.25f)); canvas.drawPath(band, paint); }
         if (!main) {
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(2f);
-            paint.setColor(WatchStyle.BORDER);
+            paint.setColor(WatchStyle.WAIT_EDGE);
             canvas.drawPath(band, paint);
             paint.setStyle(Paint.Style.FILL);
         }
-        paint.setColor(main ? WatchStyle.ON_MINT : WatchStyle.FG);
+        paint.setColor(main ? WatchStyle.ON_MINT : WatchStyle.NUM);
         paint.setTextSize(drawn);
         paint.setTextAlign(Paint.Align.CENTER);
         canvas.drawTextOnPath(words, line, 0, (drawn - size) * 0.35f, paint);

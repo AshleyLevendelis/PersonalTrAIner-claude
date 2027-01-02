@@ -113,7 +113,7 @@ export function TrainerNudge({ text, actions, openChat, onOpen, compact, clamp, 
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex items-center gap-2">
-            <span className="text-[0.625rem] font-semibold uppercase tracking-[.12em] text-primary-text" data-nudge-tag>
+            <span className="text-[0.8125rem] font-semibold text-primary-text" data-nudge-tag>
               Trainer<span className="sr-only">{tag ? ` · ${tag}` : ''}</span>
             </span>
             {go && (
@@ -205,7 +205,7 @@ export function TrainerNudge({ text, actions, openChat, onOpen, compact, clamp, 
                 disabled={a.disabled}
                 onClick={() => { void a.onClick() }}
                 className="hit-slop-44 bg-transparent p-0 text-[0.78125rem] font-semibold disabled:opacity-50"
-                style={{ color: a.secondary ? 'var(--muted-foreground)' : 'var(--primary)' }}
+                style={{ color: a.secondary ? 'var(--muted-foreground)' : 'var(--primary-text)' }}
               >
                 {a.label}
               </button>
@@ -229,7 +229,7 @@ export function TrainerNudge({ text, actions, openChat, onOpen, compact, clamp, 
     >
       <div className="flex items-center gap-2">
         <Sparkles aria-hidden className="glow-violet size-[14px] shrink-0" style={{ color: 'var(--role-ai-accent)' }} />
-        <span className="min-w-0 flex-1 truncate text-[0.65625rem] font-semibold uppercase tracking-[.16em]" style={{ color: 'var(--role-ai-label)' }} data-nudge-tag>
+        <span className="min-w-0 flex-1 truncate text-[0.8125rem] font-semibold" style={{ color: 'var(--role-ai-label)' }} data-nudge-tag>
           {tag ? `Trainer · ${tag}` : 'Trainer'}
         </span>
         {openChat && (
@@ -296,7 +296,7 @@ export function TrainerNudge({ text, actions, openChat, onOpen, compact, clamp, 
               disabled={a.disabled}
               onClick={() => { void a.onClick() }}
               className="hit-slop-44 bg-transparent p-0 text-[0.78125rem] font-semibold disabled:opacity-50"
-              style={{ color: a.secondary ? 'var(--muted-foreground)' : 'var(--primary)' }}
+              style={{ color: a.secondary ? 'var(--muted-foreground)' : 'var(--primary-text)' }}
             >
               {a.label}
             </button>

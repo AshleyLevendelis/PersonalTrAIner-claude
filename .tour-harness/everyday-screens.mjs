@@ -70,7 +70,7 @@ check('A6. a day opened from Home opens that day, at its top', deep?.y === 0 && 
 await size(390, 844)
 const pills = await ev(`(async () => { const out = []; const nav = $q('nav[aria-label="Primary"]'); const was = document.documentElement.dataset.theme
   for (const t of ${JSON.stringify(THEMES)}) { document.documentElement.dataset.theme = t; await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)))
-    const on = $q('[data-tab-pill]'), icon = on?.querySelector('svg'), b = getComputedStyle(nav).backgroundColor
+    const on = $q('[data-tab-pill]'), icon = on?.querySelector('svg'), b = getComputedStyle(nav.querySelector('[data-tab-bar]')).backgroundColor
     const barRgb = $rgb('#000', b), pill = on ? $rgb('#000', b, getComputedStyle(on).backgroundColor) : barRgb
     out.push({ t, n: $all('[data-tab-pill]').length, icon: icon ? $ratio($rgb(getComputedStyle(icon).color), pill) : 0, bar: $ratio(pill, barRgb), w: on ? on.getBoundingClientRect().width : 0 }) }
   document.documentElement.dataset.theme = was; return out })()`) ?? []
@@ -203,7 +203,10 @@ const both = await offers()
 await press(`$has('[data-testid="meal-refit-offer"] button', /^Leave them$/)`); await wait(900)
 const after = await offers()
 check('D8. one offer about the meals at a time, the resize first; the other comes once it is answered', both?.resize === true && both.more === false && after?.resize === false && after.more === true, { both, after })
-const sums = await ev(`(() => $all('[data-ring-key-row]').filter(r => r.getAttribute('data-ring-key-row') !== 'water').map(r => { const m = r.innerText.replace(/,/g, '').match(/(\\d+)\\s*\\/\\s*(\\d+)g?\\s+(\\d+)\\s*(?:g|kcal)?\\s*(left|over)/); return m ? { k: r.dataset.ringKeyRow, ok: +m[2] - +m[1] === (m[4] === 'left' ? +m[3] : -m[3]), line: m[0] } : { k: r.dataset.ringKeyRow, ok: false, line: r.innerText } }))()`)
+// RE-ANCHORED 2 Jan 2027 (the body look): the calories are the big number over "N eaten, out of M", the rest a bar each.
+const sums = await ev(`(() => { const num = t => Number(String(t ?? '').replace(/[^\\d.]/g, '')); const t = id => $q('[data-testid="' + id + '"]')?.textContent; const adds = (eat, of, left, word) => of - eat === (/over/.test(word) ? -left : left)
+  return [{ k: 'calories', ok: num(t('kcal-eaten')) > 0 && adds(num(t('kcal-eaten')), num(t('kcal-target')), num(t('kcal-left-number')), t('kcal-left')) },
+    ...$all('[data-nutrition-hero] [data-ring-key-row]').filter(r => r.dataset.ringKeyRow !== 'water').map(r => { const m = r.innerText.replace(/,/g, '').match(/(\\d+)\\s+\\w+\\s+of (\\d+)g\\s+(\\d+)g (left|over)/); return { k: r.dataset.ringKeyRow, ok: !!m && adds(+m[1], +m[2], +m[3], m[4]), line: r.innerText } })] })()`)
 check('D3. what is left adds up from the two numbers beside it', sums?.length === 4 && sums.every(s => s.ok), sums)
 await scrollTo(0)
 const todays = await ev(`$all('[data-meal-row] [data-meal-status], [data-meal-row] [data-meal-tick]').length`)
@@ -213,7 +216,7 @@ check('D4. a day ahead has its meals and no circles (today has them)', todays >=
 check('D5. the list is called the shopping list, both times', /shopping list/i.test(ahead?.names ?? '') && !/grocery/i.test(ahead?.names ?? ''), (ahead?.names ?? '').match(/.*grocery.*/i)?.[0])
 for (const [w, h, f, n] of [[360, 740, 16, '360 wide'], [390, 844, 20, 'large text']]) {
   await size(w, h, f)
-  const c = await ev(`(() => { const card = $q('[data-planned-card]'), b = $box(card); if (!b) return null; const out = [...card.querySelectorAll('[data-planned-row], [data-testid="planned-verdict"], [data-planned-value]')].filter(e => { const r = e.lastElementChild ?? e; return r.getBoundingClientRect().right > b.r - 12 }); const p = $box($q('[data-grocery-pill]')); return { n: card.querySelectorAll('[data-planned-row]').length, out: out.length, pill: p?.h, line: parseFloat(getComputedStyle($q('[data-grocery-pill]')).fontSize) } })()`)
+  const c = await ev(`(() => { const card = $q('[data-planned-card]'), b = $box(card); if (!b) return null; const out = [...card.querySelectorAll('[data-planned-row], [data-testid="planned-verdict"], [data-planned-value], [data-ring-key-row]')].filter(e => { const r = e.lastElementChild ?? e; return r.getBoundingClientRect().right > b.r - 12 }); const p = $box($q('[data-grocery-pill]')); return { n: card.querySelectorAll('[data-planned-row], [data-ring-key-row]').length, out: out.length, pill: p?.h, line: parseFloat(getComputedStyle($q('[data-grocery-pill]')).fontSize) } })()`)
   check(`D6. the planned day's numbers stay inside their card, ${n}`, c?.n === 4 && c.out === 0, c)
 }
 await tap(`$has('button', /^TODAY/i)`); await wait(500)
@@ -266,7 +269,7 @@ check('G2. and the tap opens the water choices on Nutrition', /nutrition/.test(w
 await tab('home')
 for (const [w, h, f, n] of [[360, 740, 16, '360 wide'], [390, 844, 20, 'large text'], [390, 844, 16, '390']]) {
   await size(w, h, f)
-  const r = await ev(`(() => { const s = $q('[data-tour="tiles"]'); if (!s) return null; const cut = [...s.querySelectorAll('span')].filter(e => e.children.length === 0 && $box(e) && ($cut(e) || e.getBoundingClientRect().right > innerWidth - 4)); return { words: ['kcal', 'protein', 'water', 'steps'].filter(w => new RegExp(w).test(s.innerText)).length, cut: cut.map(e => e.innerText), progress: $cut($q('[data-home-progress-toggle] span.flex-1')) } })()`)
+  const r = await ev(`(() => { const s = $q('[data-tour="tiles"]'); if (!s) return null; const cut = [...s.querySelectorAll('span')].filter(e => e.children.length === 0 && $box(e) && ($cut(e) || e.getBoundingClientRect().right > innerWidth - 4)); return { words: ['calories', 'protein', 'water', 'steps'].filter(w => new RegExp(w, 'i').test(s.innerText)).length, cut: cut.map(e => e.innerText), progress: $cut($q('[data-home-progress-toggle] span.flex-1')) } })()`)
   check(`G3. the four numbers and their names are whole, ${n}`, r?.words === 4 && r.cut.length === 0 && r.progress === false, r)
 }
 for (const [w, h, f] of [[390, 844, 20], [360, 740, 20], [412, 900, 20], [390, 844, 18]]) {
@@ -354,6 +357,13 @@ for (const [w, h, f] of [[390, 844, 20], [360, 740, 20], [360, 740, 16], [390, 8
   const p = await ev(`(() => { const o = $q('[data-plate-open="title"]'), s = $q('[data-plate-stepper]'), l = $q('[data-plate-lift]'); if (!o || !s || !l) return null; const g = document.createRange(); g.selectNodeContents(o); const a = g.getBoundingClientRect(), b = s.getBoundingClientRect(), c = $box($q('[data-plate-card]')); return { over: a.left < b.right && a.right > b.left + 1 && a.top < b.bottom && a.bottom > b.top, lines: Math.round(l.getBoundingClientRect().height / parseFloat(getComputedStyle(l).lineHeight)), out: b.right > c.r || a.right > c.r, beside: Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 14 } })()`)
   check(`J3. "Plate calculator" is clear of its buttons and its lift takes two lines at most (${f}px at ${w})`, !!p && !p.over && !p.out && p.lines <= 2, p)
   if (f === 20) await shot(`j-plates-${w}`)
+}
+// A WEIGHT OF FOUR FIGURES BETWEEN ITS KEYS (the 2 Jan 2027 review): the big number neither runs under a key nor moves one.
+for (let i = 0; i < 120; i++) { const k = await ev(`Number($q('[data-plate-kg]')?.textContent)`); if (k === 102.5) break; await ev(`$q('[data-plate-step="${k < 102.5 ? 'up' : 'down'}"]')?.click()`) }
+for (const [w, h, f] of [[390, 844, 20], [320, 640, 16], [320, 640, 20]]) {
+  await size(w, h, f); await show(`$q('[data-plate-card]')`)
+  const p = await ev(`(() => { const [d, u] = ['down', 'up'].map(k => $box($q('[data-plate-step="' + k + '"]'))), n = $q('[data-plate-kg]'), t = n?.nextElementSibling, c = $box($q('[data-plate-card]')); if (!d || !u || !t || !c) return null; const a = n.getBoundingClientRect(), b = t.getBoundingClientRect(); return { kg: n.textContent, left: Math.round(a.left - d.r), right: Math.round(u.l - b.right), inside: u.r <= c.r } })()`)
+  check(`J4. 102.5 kg stands between its keys (${f}px at ${w})`, p?.kg === '102.5' && p.left >= 0 && p.right >= 0 && p.inside, p)
 }
 
 await finish('The everyday screens read as they should.')

@@ -34,7 +34,7 @@ const stored = slot => ev(`(window.__fakeDb.meal_plan_slots || []).filter(r => r
 const swapCount = () => ev(`(() => { const t = ${inDlg('/^Swap/')}; if (!t) return null; const m = /Swap · (\\d+)/.exec(t.innerText); return m ? Number(m[1]) : 0 })()`)
 const dialogText = () => ev(`([...document.querySelectorAll('[role="dialog"]')].map(x => x.innerText).join(' ') || '').replace(/\\s+/g, ' ')`)
 const openLunch = async () => {
-  await tap(`[...document.querySelectorAll('button')].find(b => /^LUNCH/.test(b.innerText.trim()) && !b.closest('[role="dialog"]'))`)
+  await tap(`[...document.querySelectorAll('button')].find(b => /^Lunch/i.test(b.innerText.trim()) && !b.closest('[role="dialog"]'))`)
   await until(() => ev(`!!document.querySelector('[role="dialog"]')`), v => v === true, 30)
   await wait(500)
 }

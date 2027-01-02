@@ -211,9 +211,11 @@ console.log('\n2. The map works with no signal, because it is drawn not fetched\
   // name the own-bundle module, and the build's asset manifest (which the service worker saves to the phone) must
   // list every built .js so the chunk is there with no signal.
   // (`typeof import('…')` in a type is erased at build and is not a load, so it is not counted.)
-  const dynamic = map.match(/(?<!typeof\s)import\(\s*(['"`])[^'"`]*\1\s*\)/g) ?? []
-  check('the one dynamic import is the shapes chunk, an own-bundle module',
-    dynamic.length === 1 && /import\(\s*'@\/lib\/body-paths'\s*\)/.test(dynamic[0]), dynamic)
+  // (1 Jan 2027: the loading moved to useBodyShapes, shared with the big figure on Home and Exercise, which adds a woman's.)
+  const shapesHook = read('src/hooks/useBodyShapes.ts').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
+  const dynamic = (map + shapesHook).match(/(?<!typeof\s)import\(\s*(['"`])[^'"`]*\1\s*\)/g) ?? []
+  check('the only dynamic imports are the two shapes chunks, own-bundle modules',
+    dynamic.length === 2 && dynamic.every(d => /import\(\s*'@\/lib\/body-paths(-female)?'\s*\)/.test(d)) && /useBodyShapes\(/.test(map), dynamic)
   check('...so the 45 kB of path data is not imported statically by the map or its mapping',
     !/from '@\/lib\/body-paths'/.test(map.replace(/import type[^\n]*\n/g, '').replace(/type Shapes[^\n]*\n/, ''))
     && !/import \{[^}]*\} from '\.\/body-paths'/.test(mapLib.replace(/import type[^\n]*\n/g, '')))

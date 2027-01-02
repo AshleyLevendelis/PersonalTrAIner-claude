@@ -2,46 +2,17 @@
 // THE NUMBERS THE NUTRITION WEEK SCREENS DRAW — his design handoff of 11 Nov 2026 ("Nutrition Week": N1 today's
 // rings card, W1 a future day tapped in the strip, W3 the week on one screen, M2 the meal rows).
 //
-// Pure, so a gate can ask them: the size of every ring, how full each one is, how a meal's split bar divides, and
+// Pure, so a gate can ask them: how full each bar is, how a meal's split bar divides, and
 // what the week view's heading says. The screens draw; this decides. docs/plans/nutrition-week.md.
 // ---------------------------------------------------------------------------
 import type { MacroTargets } from './types'
 import { ringShare } from './one-page'
 import { kcalLeftOrOver } from './coach-voice'
 
-/** The rings, outside in. Water is today's only: water is logged, never planned (W1, W3). */
+/** What the day is counted in. Water is today's only: water is logged, never planned (W1, W3). */
 export type RingKey = 'water' | 'calories' | 'protein' | 'carbs' | 'fat'
 
-export interface RingGeometry { key: RingKey; radius: number; stroke: number; glow?: boolean }
-
-/** N1's circle, 196px, as the design's table gives it: water 94/6, calories 80/13 (glowing), the macros 63, 50, 37 at 9. */
-export const TODAY_RINGS: RingGeometry[] = [
-  { key: 'water', radius: 94, stroke: 6 },
-  { key: 'calories', radius: 80, stroke: 13, glow: true },
-  { key: 'protein', radius: 63, stroke: 9 },
-  { key: 'carbs', radius: 50, stroke: 9 },
-  { key: 'fat', radius: 37, stroke: 9 },
-]
-export const TODAY_RING_SIZE = 196
-
-/**
- * THE PLANNED CIRCLE, any size (W1 at 150px, W3's mini rings at 44px): four rings, no water. The design draws both
- * sizes from one set of proportions (150: 66, 49.5, 35.2, 21 at 12.8 and 9.8; 44: 19.4, 14.5, 10.3, 6.2 at 3.7 and
- * 2.9), so one function serves both and they cannot drift apart.
- */
-export function plannedRings(size: number): RingGeometry[] {
-  const r = (f: number) => Math.round(size * f * 10) / 10
-  const outer = r(0.0853)
-  const inner = r(0.0653)
-  return [
-    { key: 'calories', radius: r(0.44), stroke: outer, glow: size >= 100 },
-    { key: 'protein', radius: r(0.33), stroke: inner },
-    { key: 'carbs', radius: r(0.2347), stroke: inner },
-    { key: 'fat', radius: r(0.14), stroke: inner },
-  ]
-}
-
-/** How full each ring is: the value over its target, capped at 100% (ringShare). Water only when it is given. */
+/** How full each bar is: the value over its target, capped at 100% (ringShare). Water only when it is given. */
 export function ringShares(values: MacroTargets, targets: MacroTargets | null, water?: { ml: number; targetMl: number }): Partial<Record<RingKey, number | null>> {
   const out: Partial<Record<RingKey, number | null>> = {
     calories: ringShare(values.calories, targets?.calories),

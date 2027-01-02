@@ -141,7 +141,7 @@ console.log('\n6. The chat harness still reproduces the container App.tsx actual
   const topPad = app.match(/paddingTop: '(calc\(3rem \+ env\(safe-area-inset-top\)\))'/)?.[1]
   check('...with the same top padding, the status bar included', !!topPad && harness.includes(`paddingTop: '${topPad}'`), topPad)
 
-  const shellClass = app.match(/<div className="(min-h-screen bg-background)">/)?.[1]
+  const shellClass = app.match(/<div className="(min-h-screen bg-background)"(?: data-app-shell)?>/)?.[1]
   check('...and the shell around it', !!shellClass && harness.includes(shellClass), shellClass)
 
   // The harness is worthless if it mounts a stub. real.tsx's chat tab was one

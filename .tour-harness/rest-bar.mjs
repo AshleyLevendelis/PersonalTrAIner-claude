@@ -78,8 +78,10 @@ const open = async (query = '', { start = true } = {}) => {
   if (start) { await ev(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Start session')?.click()`); await wait(700) }
 }
 const X = 'Incline Dumbbell Press'
-/** Where the tab bar starts, at 390 × 844. */
-const nav = { top: 780 }
+/** Where the tab bar starts, at 390 × 844. It floats (the body look, 1 Jan 2027): the box ends 8 px over its glass and the
+ *  box's own ground carries on behind it, so nothing of the page shows between the two or under them. */
+const nav = { top: 772 }
+const ground = () => ev(`(() => { const g = document.querySelector('[data-rest-ground]'); if (!g) return null; const r = g.getBoundingClientRect(); const at = document.elementsFromPoint(8, 776); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: r.left, right: r.right, solid: getComputedStyle(g).backgroundColor, covers: at.includes(g) || !at.some(e => e.closest('main')) } })()`)
 const cardOf = name => `[...document.querySelectorAll('[data-exercise-name]')].find(e => e.dataset.exerciseName === ${JSON.stringify(name)})`
 const rowTop = n => ev(`(() => { const r = ${cardOf(X)}?.querySelectorAll('[data-testid="working-row"]')[${n - 1}]; return r ? Math.round(r.getBoundingClientRect().top * 10) / 10 : null })()`)
 /** Open a lift and log its set `n` by its own tick, at a weight typed in. */
@@ -102,6 +104,8 @@ const log = await rect(NEXT)
 check('A0. a set is logged with the big button', /^Log set 1/.test(first ?? ''), first)
 check('A0b. the tab bar is where every check below takes it to be', (await rect('nav[aria-label="Primary"]'))?.top === nav.top)
 check('A1. the bar sits exactly on the tab bar, edge to edge: nothing shows through under it', !!a && Math.abs(a.bottom - nav.top) <= 1 && a.left === 0 && a.right === 390, { a, nav })
+const g1 = await ground()
+check('A1b. its ground carries on behind the floating tab bar to the foot of the screen, edge to edge', !!g1 && !!a && g1.top <= Math.ceil(a.bottom) && g1.bottom >= 844 && g1.left === 0 && g1.right === 390 && !/, 0\)$|transparent/.test(g1.solid), g1)
 check('A2. it is slim (80 px at most)', !!a && a.h <= 80, a)
 check('A3. the Log set button is above it, untouched, and is what a thumb hits', !!a && !!log && log.bottom <= a.top && await onTop(NEXT), { log, a })
 check('A4. there is one rest on screen, not two', (await ev(`document.querySelectorAll('[data-testid="rest-bar"]').length`)) === 1 && !(await ev(`(() => { const r = document.querySelector('[data-testid="inline-rest"]')?.getBoundingClientRect(); return !!r && r.bottom < ${log?.top ?? 0} && r.top > 0 })()`)))

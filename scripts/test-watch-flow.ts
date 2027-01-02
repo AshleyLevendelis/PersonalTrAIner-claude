@@ -847,8 +847,8 @@ check('W-C 6: "How did that feel?" once every working set of a lift the phone as
 check('W-C 5: the watch app is brought up for a timer the phone JUST started, not one already shown, a re-send ten minutes on, a pause, or one already over',
   is('pt.wake', 'true,false,false,false,false'), got['pt.wake'])
 check('W-C 4: today\'s tile names the session and its exercises, a cardio day its session, a rest day as one, and a session from another day is never shown as today\'s',
-  is('tile.today', 'TODAY|Push day|6 exercises · Tap to start#TODAY|Easy jog|Tap to start#TODAY|Rest day|Nothing planned#TODAY|Open the app on your phone|to send today\'s session#TODAY|Pull|1 exercise · Tap to start'), got['tile.today'])
-check('...the timer tile shows the phone\'s timer as it stands, else offers to start one', is('tile.timer', 'REST|Phone timer|Round 1 of 8#TIMERS|Start a timer|Rounds, countdowns, stopwatch'), got['tile.timer'])
+  is('tile.today', 'Today|Push day|6 exercises · Tap to start#Today|Easy jog|Tap to start#Today|Rest day|Nothing planned#Today|Open the app on your phone|to send today\'s session#Today|Pull|1 exercise · Tap to start'), got['tile.today'])
+check('...the timer tile shows the phone\'s timer as it stands, else offers to start one', is('tile.timer', 'REST|Phone timer|Round 1 of 8#Timers|Start a timer|Rounds, countdowns, stopwatch'), got['tile.timer'])
 check('W-C 2: the button pauses a running timer and resumes a paused one, nothing on a finished one; the bezel takes a lap only on a RUNNING lap timer',
   is('pt.hw', 'pause,resume,null,lap,null,null'), got['pt.hw'])
 check('W-C 1: a round starting or ending is a long triple (the session\'s end the longest), ten seconds left a sharp double, the 3-2-1 one short tick',

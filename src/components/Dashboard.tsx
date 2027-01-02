@@ -36,6 +36,8 @@ import { useTrainingWeek } from '@/hooks/useTrainingWeek'
 import { noteGpHold } from '@/lib/gp-hold-now'
 import { useOwnInstead } from '@/hooks/useOwnInstead'
 import { requestOwnWorkout } from '@/lib/open-request'
+import { BodyStage } from '@/components/BodyStage'
+import { bodyFor } from '@/hooks/useBodyShapes'
 import { HomeWeekStrip, HomeWeekBoundaryNote, sessionOrdinal } from '@/components/HomeWeekStrip'
 import { PageRow, PRIMARY_CTA_STYLE } from '@/components/OnePage'
 import { ringShare, todaySoFarPercent, compactCount, homeOffersStart, todayStartBlockedBy } from '@/lib/one-page'
@@ -707,10 +709,17 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   // The date the tile names, so a tap opens THAT day on Exercise (tidy-up, 4 Dec 2026). None when it names nothing.
   const tileDate = nextUp?.when === 'Tomorrow' ? (nextAfter?.date ?? null) : (tomorrow ? addDays(data.today, 1) : null)
 
+  const shownDay = nextUp ? week.days.find(d => d.date === nextUp.date) : todayCell
+  const nothingToLift = !nextUp && (status === 'unknown' || status === 'rest' || status === 'moved' || (!done && (!!declaredToday || !!swappedFor)))
+  const bodyWorks = nothingToLift ? null : shownDay?.session?.exercises
+
   return (
     // TAB POLISH, DESIGN 2c (31 Oct 2026, her "build, keep my rulings"): two boxes only, the session card and the
     // highlights card; the coach line and the rings sit on the page. docs/plans/tab-polish-oct31.md.
-    <div className="relative flex flex-col gap-6" data-home-page>
+    <div className="relative isolate flex flex-col gap-6" data-home-page>
+      {/* THE BODY BEHIND TODAY (his pick 1 Jan 2027): the muscles of the session this card shows, the next one's once
+          today is done, none on a day with nothing to lift. */}
+      <BodyStage place="home" sex={bodyFor(profile.gender)} exercises={bodyWorks} />
       {/* 1. WHO AND WHEN */}
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0">
@@ -722,10 +731,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
           <button
             type="button"
             onClick={() => setWeeksOpen(true)}
-            className="hit-slop-44 mb-0.5 inline-flex h-[30px] shrink-0 items-center gap-[5px] rounded-full border px-[11px]"
-            style={data.weeksOnPlan && data.weeksOnPlan.onPlan > 0
-              ? { background: 'rgba(var(--glow-rgb), .12)', borderColor: 'rgba(var(--glow-rgb), .3)', color: 'var(--primary-text)' }
-              : { background: 'var(--surface-raised)', borderColor: 'transparent', color: 'var(--muted-foreground)' }}
+            className="hit-slop-44 mb-0.5 body-key inline-flex h-[34px] shrink-0 items-center gap-[5px] rounded-full px-[13px] text-foreground"
             data-testid="home-consistency"
             aria-label={weeksOnPlanSentence(data.weeksOnPlan) ?? ''}
           >
@@ -761,7 +767,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
         onSummary={card ? () => setSummaryOpen(true) : undefined}
         cta={insteadTodo ? (
           <div className="mt-3.5" data-home-cta>
-            <Button size="cta" className="glow-bloom-once glow-mint-box h-[54px] w-full gap-2 rounded-[16px] text-base font-bold" style={PRIMARY_CTA_STYLE}
+            <Button size="cta" className="glow-bloom-once glow-mint-box h-[58px] w-full gap-2 rounded-full text-[1.0625rem] font-bold" style={PRIMARY_CTA_STYLE}
               data-testid="home-start-own" onClick={() => requestOwnWorkout(instead!.name)}>
               <Play aria-hidden className="size-4" fill="currentColor" strokeWidth={0} />
               {`${instead!.state === 'open' ? 'Continue' : 'Start'} ${instead!.name}`}
@@ -774,7 +780,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
           <div className="mt-3.5" data-home-cta>
             <Button
               size="cta"
-              className="glow-bloom-once glow-mint-box h-[54px] w-full gap-2 rounded-[16px] text-base font-bold"
+              className="glow-bloom-once glow-mint-box h-[58px] w-full gap-2 rounded-full text-[1.0625rem] font-bold"
               style={PRIMARY_CTA_STYLE}
               onClick={() => {
                 if (status === 'not_started' && activeSession.status === 'idle') activeSession.startSession()
@@ -828,16 +834,16 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
         {/* FOUR ACROSS WHILE EACH NUMBER FITS, TWO BY TWO WHEN THE TEXT IS LARGE (22 Dec 2026: "pr…", "0…"). The sum in
             RING_COLUMNS is positive only when four will not fit, and then half the row wins. Its gap is 4px in both places: in
             rem it grew with the text, two never fitted, and the four rings became one tall column. */}
-        <div className={`mt-3 grid ${showNumbers ? '[--ring-min:5.1rem] max-[380px]:[--ring-min:4.7rem]' : 'grid-cols-2'} gap-x-[4px] gap-y-2`} style={showNumbers ? { gridTemplateColumns: RING_COLUMNS } : undefined} data-home-today data-home-rings>
+        <div className={`mt-3 grid ${showNumbers ? '[--ring-min:4.5rem]' : 'grid-cols-2'} gap-x-[14px] gap-y-3`} style={showNumbers ? { gridTemplateColumns: RING_COLUMNS } : undefined} data-home-today data-home-rings>
           {showNumbers && (<>
-          <RingCell k="calories" share={calShare} color="var(--primary)" glow icon={<Flame />} value={Math.round(data.caloriesEaten).toLocaleString()} label="kcal"
+          <RingCell k="calories" share={calShare} color="var(--primary)" glow value={Math.round(data.caloriesEaten).toLocaleString()} label="Calories" of={data.hasNutritionTargets ? Math.round(data.caloriesTarget).toLocaleString() : undefined}
             onClick={toNutrition} ariaLabel={`Calories: ${Math.round(data.caloriesEaten).toLocaleString()}${data.hasNutritionTargets ? ` of ${Math.round(data.caloriesTarget).toLocaleString()}` : ''}. Open Nutrition`} />
-          <RingCell k="protein" share={proteinShare} color="var(--chart-2)" icon={<Drumstick />} value={`${Math.round(data.proteinEaten)}g`} label="protein"
+          <RingCell k="protein" share={proteinShare} color="var(--chart-2)" value={`${Math.round(data.proteinEaten)}g`} label="Protein" of={data.hasNutritionTargets ? `${Math.round(data.proteinTarget)}g` : undefined}
             onClick={toNutrition} ariaLabel={`Protein: ${Math.round(data.proteinEaten)}${data.hasNutritionTargets ? ` of ${Math.round(data.proteinTarget)}` : ''} grams. Open Nutrition`} />
           </>)}
-          <RingCell k="water" share={waterShare} color="var(--chart-3)" icon={<Droplet />} value={`${litres(data.waterMl)}L`} label="water"
+          <RingCell k="water" share={waterShare} color="var(--chart-3)" value={`${litres(data.waterMl)}L`} label="Water" of={`${litres(data.waterTargetMl)}L`}
             onClick={toNutrition} ariaLabel={`Water: ${litres(data.waterMl)} of ${litres(data.waterTargetMl)} litres. Open Nutrition to log it`} />
-          <RingCell k="steps" share={stepsShare} color="var(--chart-4)" icon={<Footprints />} value={compactCount(stepsToday)} label="steps"
+          <RingCell k="steps" share={stepsShare} color="var(--chart-4)" value={compactCount(stepsToday)} label="Steps" of={compactCount(stepsTarget)}
             onClick={() => setStepsOpen(o => !o)} ariaLabel={`Steps: ${stepsToday.toLocaleString()} of ${stepsTarget.toLocaleString()}. Tap to log today's steps.`} />
         </div>
         {stepsSourceLine(steps) && (
@@ -902,7 +908,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
 
       {/* 5. ONE CARD, TWO HALVES: the latest PR and tomorrow. Under them, one tap away, the rest of progress:
           recent PRs, the weight (its header is the door to the weigh-in) and the training volume. */}
-      <section className="overflow-hidden rounded-[20px]" style={{ background: 'var(--surface-raised)' }} data-home-highlights>
+      <section className="body-panel overflow-hidden" data-home-highlights>
         <div className="grid grid-cols-2">
           <button type="button" disabled={!latestPr} onClick={() => setPrOpen(true)} aria-label={latestPr ? `Latest PR: ${latestPr.exerciseName}. Open its history` : 'Latest PR: none this week'} className="flex min-w-0 items-center gap-2.5 border-r border-[color:var(--hairline)] px-3.5 py-4 text-left disabled:cursor-default" data-home-latest-pr>
             <span aria-hidden className="flex size-[34px] shrink-0 items-center justify-center rounded-[11px]" style={latestPr ? { background: 'rgba(var(--glow-rgb), .14)', color: 'var(--primary-text)' } : { background: 'var(--surface-raised)', color: 'var(--muted-foreground)' }}>
@@ -1101,33 +1107,25 @@ function HomeFilling({ dayName, greeting }: { dayName: string; greeting: string 
   )
 }
 
-const RING_COLUMNS = 'repeat(auto-fit, minmax(max(var(--ring-min), min(50% - 2px, (4 * var(--ring-min) + 12px - 100%) * 999)), 1fr))'
+const RING_COLUMNS = 'repeat(auto-fit, minmax(max(var(--ring-min), min(50% - 7px, (4 * var(--ring-min) + 42px - 100%) * 999)), 1fr))'
 
 /**
- * ONE RING OF THE ROW (design 2c's ring row): a 36px ring with its icon, the value and a small label beside it.
- * A ring with no target is an empty track, marked so (data-share="none"), never a full or empty verdict.
+ * ONE NUMBER OF THE ROW (the body look, 1 Jan 2027; a 36px ring before it): the value, how far to its target as a
+ * slim bar, and what the target is. One with no target is an empty track, marked so (data-share="none"), never a full or empty verdict.
  */
-export function RingCell({ k, share, color, glow, icon, value, label, onClick, ariaLabel }: {
-  k: string; share: number | null; color: string; glow?: boolean; icon: React.ReactElement; value: string; label: string; onClick: () => void; ariaLabel: string
+export function RingCell({ k, share, color, glow, value, label, of, onClick, ariaLabel }: {
+  k: string; share: number | null; color: string; glow?: boolean; value: string; label: string; of?: string; onClick: () => void; ariaLabel: string
 }) {
-  const r = 20
-  const circ = 2 * Math.PI * r
-  const s = share ?? 0
+  const s = Math.max(0, Math.min(1, share ?? 0))
   return (
-    <button type="button" onClick={onClick} aria-label={ariaLabel} className="flex min-h-[44px] min-w-0 items-center gap-1.5 text-left max-[380px]:gap-1" data-key-row={k}>
-      <span aria-hidden className="relative block size-9 shrink-0 max-[380px]:size-8">
-        <svg viewBox="0 0 48 48" className="block size-full -rotate-90">
-          <circle cx="24" cy="24" r={r} fill="none" stroke="var(--hairline)" strokeWidth="5" />
-          <circle cx="24" cy="24" r={r} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round"
-            strokeDasharray={`${circ * s} ${circ}`} opacity={s > 0 ? 1 : 0} className={glow ? 'glow-icon' : undefined}
-            data-ring={k} data-share={share == null ? 'none' : s.toFixed(3)} style={{ transition: 'stroke-dasharray 400ms ease' }} />
-        </svg>
-        <span className="absolute inset-0 flex items-center justify-center [&>svg]:size-3" style={{ color }}>{icon}</span>
+    <button type="button" onClick={onClick} aria-label={ariaLabel} className="flex min-h-[52px] min-w-0 flex-col justify-center text-left" data-key-row={k}>
+      <span className="tabular-mono block w-full truncate text-[1.0625rem] font-bold leading-none">{value}</span>
+      <span aria-hidden className="mt-2 block h-1.5 w-full overflow-hidden rounded-full" style={{ background: 'var(--hairline)' }}>
+        <span className={`block h-full rounded-full ${glow ? 'glow-icon' : ''}`} data-ring={k} data-share={share == null ? 'none' : s.toFixed(3)}
+          style={{ width: `${s * 100}%`, background: color, transition: 'width 400ms ease' }} />
       </span>
-      <span className="min-w-0">
-        <span className="tabular-mono block truncate text-[0.8125rem] font-bold leading-none">{value}</span>
-        <span className="mt-[3px] block truncate text-[0.625rem] text-muted-foreground">{label}</span>
-      </span>
+      <span className="mt-1.5 block w-full truncate text-[0.75rem] font-medium">{label}</span>
+      {of && <span className="block w-full truncate text-[0.6875rem] text-muted-foreground">of {of}</span>}
     </button>
   )
 }
@@ -1135,7 +1133,7 @@ export function RingCell({ k, share, color, glow, icon, value, label, onClick, a
 
 /**
  * TODAY'S SESSION, THE ONE GLOWING CARD (design 2c): "Today · Session N of M" and the right-hand status, the
- * session's name with its last word in mint, the glance line, the set bar once started, the Start button, and
+ * session's name, the glance line, the set bar once started, the Start button, and
  * the week under a hairline. Every state the old row had is here: not yet planned, moved, rest, done (with its
  * time, PRs and the summary), and the session itself. data-tour and data-home-hero keep their names.
  */
@@ -1225,32 +1223,23 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
         ? data.session.sessionLength && <span data-testid="home-session-length">{data.session.sessionLength}</span>
         : setsPlanned > 0 && setsLogged >= setsPlanned ? 'Every set logged' : data.session.minutesLeft != null && `~${data.session.minutesLeft} min left`
   }
-  // The name with its last word in glowing mint, as drawn.
-  const cut = title.lastIndexOf(' ')
-  const head = cut > 0 ? title.slice(0, cut + 1) : ''
-  const tail = cut > 0 ? title.slice(cut + 1) : title
-  const glowTail = status !== 'unknown'
   const pctDone = setsPlanned > 0 ? Math.min(100, Math.round((setsLogged / setsPlanned) * 100)) : 0
   return (
     <section
-      className="rounded-[24px] border p-5"
-      style={{
-        background: 'radial-gradient(120% 90% at 100% 0%, rgba(var(--glow-rgb), .20), transparent 55%), var(--card)',
-        borderColor: 'rgba(var(--glow-rgb), .30)',
-        boxShadow: '0 10px 30px rgba(0, 0, 0, .35)',
-      }}
+      // NO BOX (the body look): the session stands on the figure, which the space above its name is for.
+      className="px-1 pt-[8.5rem]"
       data-tour="hero"
       data-home-hero={nextUp ? 'next' : done ? 'done' : status}
     >
       {/* With large text the right half goes under the left, whole: it was cut to "Every …" (22 Dec 2026). */}
-      <div className="flex flex-wrap items-center justify-between gap-x-3" data-home-top-line>
-        <span className="whitespace-nowrap text-[0.625rem] font-semibold uppercase tracking-[.12em] text-primary-text" data-home-eyebrow>
+      <div className="flex flex-wrap items-center gap-x-2.5" data-home-top-line>
+        <span className="on-body whitespace-nowrap text-[0.8125rem] font-semibold text-primary-text" data-home-eyebrow>
           {nextUp
             ? `${nextUp.when}${nextOrdinal ? ` · Session ${nextOrdinal.n} of ${nextOrdinal.of}` : ''}`
             : `Today${ordinal ? ` · Session ${ordinal.n} of ${ordinal.of}` : ''}`}
         </span>
         <span className="flex min-w-0 items-center gap-1">
-          {right && <span className="min-w-0 truncate text-[0.6875rem] text-text-tertiary">{right}</span>}
+          {right && <span className="on-body min-w-0 truncate text-[0.8125rem] text-foreground">{right}</span>}
           {onDelete && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -1275,10 +1264,10 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
         onClick={() => { if (nextUp?.date) openExerciseOnDate(nextUp.date); else window.location.hash = tabHash('exercise') }}
         aria-label={nextUp ? `${title} — open ${nextUp.when}'s session` : `${title} — open Exercise`}
       >
-        <span className="block text-[2rem] font-bold leading-[1.05] tracking-[-.03em]" data-home-title>
-          {head}<span className={glowTail ? 'text-primary-text' : undefined} style={glowTail ? { textShadow: '0 0 18px rgba(var(--glow-rgb), .8)' } : undefined}>{tail}</span>
+        <span className="on-body block max-w-[19rem] text-[2.75rem] font-bold leading-[.98] tracking-[-.04em]" data-home-title>
+          {title}
         </span>
-        {sub && <span className="mt-2 block text-[0.78125rem] text-text-tertiary">{sub}</span>}
+        {sub && <span className="on-body mt-2.5 block text-[0.9375rem] leading-snug text-foreground">{sub}</span>}
       </button>
       {started && (
         <div className="mt-4" data-home-set-progress>
@@ -1305,7 +1294,7 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
       )}
       {cta}
       {week.days.length > 0 && (
-        <div className="mt-4 border-t border-[color:var(--hairline)] pt-3.5">
+        <div className="mt-5">
           <HomeWeekStrip days={week.days} todayName={data.dayName} done={week.sessionsDone} planned={week.sessionsPlanned} />
         </div>
       )}

@@ -753,7 +753,7 @@ export function MealPlan({
         // `inert` takes the old meals out of reach of a thumb, the keyboard
         // and a screen reader while they are being replaced.
         inert={regeneratingAll}
-        className={regeneratingAll ? 'pointer-events-none opacity-45 transition-opacity' : 'transition-opacity'}
+        className={`body-panel px-[18px] py-1.5 transition-opacity [&>[data-meal-row]:last-child]:!border-b-0 ${regeneratingAll ? 'pointer-events-none opacity-45' : ''}`}
       >
         {/* DESIGN 3a (31 Oct 2026): ONE LIST IN THE DAY'S ORDER, each row carrying its own state in a status
             circle: eaten (a filled tick), next (the first of today not eaten, a glowing ring and "· next"), later (a
@@ -1497,7 +1497,7 @@ function MealSlotRow({
         <span className="flex items-start gap-2">
         <span className="min-w-0 flex-1">
           {/* M2 (11 Nov 2026): "· eaten" once logged, "· leftovers" in amber when it is last night's dinner. */}
-          <span className={`block text-[0.65625rem] uppercase tracking-[.12em] ${variant === 'upnext' ? 'font-semibold text-primary-text' : 'text-muted-foreground'}`}>
+          <span className={`block text-[0.8125rem] ${variant === 'upnext' ? 'font-semibold text-primary-text' : 'text-muted-foreground'}`}>
             {SLOT_LABEL[slot]}{variant === 'upnext' ? ' · next' : ''}{shownVariant === 'eaten' && !upcoming ? ' · eaten' : ''}
             {option?.leftoverFrom === 'dinner' && !(isLogged && loggedName != null && loggedName !== option.name) && <span data-testid="meal-row-leftovers" style={{ color: 'var(--role-warn-text)' }}> · leftovers</span>}
             {expanded ? ' · open' : ''}
@@ -1505,7 +1505,7 @@ function MealSlotRow({
           {option ? (
             /* NOT a hard one-line cut: Ashley, 3 Sep 2026, could not read a
                long meal name. Two lines on the row, all of it in the sheet. */
-            <span data-meal-name={slot} className="mt-0.5 block line-clamp-2 text-[0.96875rem] font-semibold leading-[1.3]" style={{ color: soft ? 'var(--text-tertiary)' : 'var(--foreground)' }}>
+            <span data-meal-name={slot} className="mt-0.5 block line-clamp-2 text-[1.0625rem] font-semibold leading-[1.25]" style={{ color: soft ? 'var(--text-tertiary)' : 'var(--foreground)' }}>
               {displayName}
             </span>
           ) : (
@@ -1519,11 +1519,11 @@ function MealSlotRow({
             {useShowNumbersFlag && (<span className="flex min-w-[44px] flex-col items-end">
               <span className="flex items-center gap-1.5">
                 <KcalSwatch />
-                <span data-testid="meal-row-kcal" data-slot={slot} className="tabular-mono text-[1.0625rem] font-bold leading-none tracking-[-.02em]" style={{ color: kcalColor }}>
+                <span data-testid="meal-row-kcal" data-slot={slot} className="tabular-mono text-[1.25rem] font-bold leading-none tracking-[-.02em]" style={{ color: kcalColor }}>
                   {kcalShown.toLocaleString('en-GB')}{duplicated ? ` ×${loggedEvents.length}` : ''}
                 </span>
               </span>
-              <span className="mt-1 text-[0.625rem] font-semibold uppercase leading-none tracking-[.12em] text-muted-foreground">kcal</span>
+              <span className="mt-1 text-[0.8125rem] font-semibold text-muted-foreground">kcal</span>
             </span>)}
             <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
           </span>
@@ -1591,7 +1591,7 @@ function MealSlotRow({
                   close sit at its right. */}
               <div className="flex shrink-0 items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[0.625rem] font-semibold uppercase tracking-[.12em] text-muted-foreground">
+                  <p className="text-[0.8125rem] font-semibold text-muted-foreground">
                     {SLOT_LABEL[slot]} · {isLogged ? 'eaten' : 'planned'}
                   </p>
                   <h3 className="mt-1 text-[1.375rem] font-bold leading-[1.15] tracking-[-.02em]">{displayName}</h3>
@@ -1696,7 +1696,7 @@ function MealSlotRow({
                        The lines are re-rendered from formatIngredient so the string
                        handed to the builder is exactly the one on screen. */
                     <div className="flex flex-col gap-1">
-                      <span className="text-[0.625rem] font-semibold uppercase tracking-[.12em] text-muted-foreground">Ingredients</span>
+                      <span className="text-[0.8125rem] font-semibold text-muted-foreground">Ingredients</span>
                       <div className="flex flex-col">
                         {option.ingredients.map((ing, i) => {
                           const line = formatIngredient(ing)
@@ -1839,7 +1839,7 @@ function MealSlotRow({
                       genuinely have no method. */}
                   {!planMovedOn && hasMethod && (
                     <div className="flex flex-col gap-2" data-meal-method={option.name}>
-                      <span className="text-[0.625rem] font-semibold uppercase tracking-[.12em] text-muted-foreground">Method</span>
+                      <span className="text-[0.8125rem] font-semibold text-muted-foreground">Method</span>
                       <ol className="flex flex-col gap-2">
                         {methodSteps(method).map((step, i) => (
                           <li key={i} className="flex gap-2.5 text-[0.78125rem] leading-[1.45] text-foreground" data-method-step={i + 1}>
@@ -2229,10 +2229,10 @@ function ElsewhereMealRow({ slot, variant, option, upcoming, expanded, onToggle,
         <span className="min-w-0 flex-1">
         <span className="flex items-start gap-2">
         <span className="min-w-0 flex-1">
-          <span className={`block text-[0.65625rem] uppercase tracking-[.12em] ${variant === 'upnext' ? 'font-semibold text-primary-text' : 'text-muted-foreground'}`}>
+          <span className={`block text-[0.8125rem] ${variant === 'upnext' ? 'font-semibold text-primary-text' : 'text-muted-foreground'}`}>
             {SLOT_LABEL[slot]}{variant === 'upnext' ? ' · next' : ''}{variant === 'eaten' && !upcoming ? ' · eaten' : ''} · <span data-testid="elsewhere-label">{eatingOut ? EATING_OUT_WORDS.label : ELSEWHERE_WORDS.label}</span>
           </span>
-          <span data-meal-name={slot} className="mt-0.5 block line-clamp-2 text-[0.96875rem] font-semibold leading-[1.3]" style={{ color: soft ? 'var(--text-tertiary)' : 'var(--foreground)' }}>
+          <span data-meal-name={slot} className="mt-0.5 block line-clamp-2 text-[1.0625rem] font-semibold leading-[1.25]" style={{ color: soft ? 'var(--text-tertiary)' : 'var(--foreground)' }}>
             {name}
           </span>
         </span>
@@ -2240,18 +2240,18 @@ function ElsewhereMealRow({ slot, variant, option, upcoming, expanded, onToggle,
           {useShowNumbersFlag && (<span className="flex min-w-[44px] flex-col items-end">
             <span className="flex items-center gap-1.5">
               <KcalSwatch />
-              <span data-testid="meal-row-kcal" data-slot={slot} className="tabular-mono text-[1.0625rem] font-bold leading-none tracking-[-.02em]" style={{ color: variant === 'eaten' ? 'var(--primary-text)' : soft ? 'var(--text-tertiary)' : 'var(--foreground)' }}>
+              <span data-testid="meal-row-kcal" data-slot={slot} className="tabular-mono text-[1.25rem] font-bold leading-none tracking-[-.02em]" style={{ color: variant === 'eaten' ? 'var(--primary-text)' : soft ? 'var(--text-tertiary)' : 'var(--foreground)' }}>
                 {Math.round(shown.kcal).toLocaleString('en-GB')}
               </span>
             </span>
-            <span className="mt-1 text-[0.625rem] font-semibold uppercase leading-none tracking-[.12em] text-muted-foreground">kcal</span>
+            <span className="mt-1 text-[0.8125rem] font-semibold text-muted-foreground">kcal</span>
           </span>)}
           <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
         </span>
         </span>
         <MealMacros protein={shown.protein} carbs={shown.carbs} fat={shown.fat} className="mt-2" />
         {!isLogged && (
-          <span data-testid="elsewhere-badge" className="mt-1.5 inline-block rounded-full border border-border px-2 py-0.5 text-[0.625rem] font-semibold uppercase tracking-[.08em] text-muted-foreground">
+          <span data-testid="elsewhere-badge" className="mt-1.5 inline-block rounded-full border border-border px-2 py-0.5 text-[0.8125rem] font-semibold text-muted-foreground">
             {eatingOut ? EATING_OUT_WORDS.badge : state === 'assumed' ? ELSEWHERE_WORDS.assumedBadge : ELSEWHERE_WORDS.estimateBadge}
           </span>
         )}

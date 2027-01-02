@@ -2502,13 +2502,18 @@ that has not happened. "I want it to give real coaching and real value."
   says "Saved on watch" while its End waits there. `test:watch-live-sync`. Needs a phone and watch rebuild
 
 ### His requests of 27 Nov 2026
-- **The watch's look is the curved button: his ruling 31 Dec 2026, "Build A"** (over a face filled with the state's colour, and
-  over the look it had; `docs/plans/watch-edge-button.md`): black, ONE main action on every screen as a curved band at the foot of
-  the glass (mint to do it, dark to leave a wait), weight × reps side by side, a number logged from the screen it was changed on.
-  It REPLACES the violet ground, the heart badge and its zone WHILE LIFTING (cardio keeps his zone names), the "beats since your
-  set" line, the "next exercise" screen (the rest before a new lift names it) and capitals for small words; "How did that feel?"
-  is a screen of its own with 48 dp answers. The round timer's setup (next line) is untouched. A new watch screen uses
-  `EdgeButton`. `test:watch-real` measures the band's own shape and any words under a button. Needs a watch rebuild
+- **The watch matches the phone: his ruling 1 Jan 2027, "make the watch ui match the phone", then "Build this watch look"** (`docs/plans/watch-body-look.md`; it REPLACES the round timer's dial and capitals he
+  picked that morning): today's figure on the watch's home, lit by the PHONE's own reading (`watchFigure`, never worked out on the watch; an older phone sends none and none is drawn), the loaded bar
+  while lifting, a rest draining on one thick violet bar, sentence case. Wrist down is pure black. What stands from 31 Dec: ONE main action as the curved band (mint to do it, dark to leave a wait),
+  weight × reps side by side, a number logged from the screen it was changed on, no zone WHILE LIFTING, no "next exercise" screen, "How did that feel?" on a screen of its own with 48 dp answers. The
+  round timer's setup (next line) and its full-colour phases are untouched. **A BAR IS DRAWN ONLY FOR A BARBELL OR EZ BAR** (`drawnBarKg`, phone and watch), never off the plate calculator's wider rule.
+  The watch's shapes are generated: `npx tsx scripts/gen-watch-body.ts`. `test:body-look` §6, `test:watch-real`. Needs a phone and watch rebuild
+- **The phone's look is "the body": his ruling 1 Jan 2027, "Build the body look"** (after three others were turned down; `docs/plans/phone-body-look.md`): a figure at the top of Home and beside the
+  session on Exercise lights what today's lifts are aimed at (his or hers by profile, unlit on a rest day); the set he is on is big, with − and + and the loaded bar, typed into the row's own boxes; the rest is
+  violet and drains; cards are glass; one lettering, no typewriter face. It fades before the words begin, and every theme draws it in its own colours. Four bars replace Nutrition's five rings (his 11 Nov 3d); a coach answer about
+  one lift shows its muscles, never near pain or a referral (`reply-lift.ts`). **A PAGE NEVER HOLDS ITS OWN STACK (`isolate`) UNLESS IT OPENS NO SHEET OF ITS OWN**: the tab bar then covers the sheet. `test:body-look`, `verify:body-look`
+- **Outdoor records location, indoor never does: his ruling 1 Jan 2027** ("outdooe should record location and indoor shoudnt"): Run, Walk and a planned session on foot carry Outdoor / Indoor on the watch's
+  start screen; Indoor never switches location on, and the choice is kept. It NARROWS his 28 Nov "Save the route" to outdoors. `test:watch-real`, `test:watch-app`. Needs a watch rebuild
 - **The watch's round timer setup is his chosen design: his words 4 Dec 2026, "this is better"**
   (`docs/design/watch/round-timer-setup-2026-12-04.png`): three pills, the value large with − and +, the bezel arc, the
   preview bar, one summary line, a curved START that runs the phone's own round timer; it opens on the phone's last round;

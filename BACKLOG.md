@@ -133,6 +133,47 @@ Newest first. One line each.
   - `test:session-blueprints` (64 checks on 774 weeks); 30 breaks of the code, 30 caught, two only after the check or its cases were mended. `code-weeks.md` is the twelve people's weeks, for a blind mark.
   - Not done: weights, block 3's extra set, the lighter fourth week, close variations, every edit road, runners and the pathway (steps 2-7 of `build-plan.md`). Not marked by anyone yet.
 
+- [x] **THE PHONE IN THE BODY LOOK, PART 2: NUTRITION, THE CHAT AND TOOLS (2 JAN 2027, his "now do nutrition, chat and tools").** `docs/plans/phone-body-look.md`, part 2. Goes live after part 1, on its own full run.
+  - **Chosen by him** (1 Jan): bars in place of the 11 Nov circle of five rings. Nothing else he ruled on moved: + Water, the split bars, the round "I ate this" ticks, a miss never amber, outlined offers.
+  - **Decided here**: the log button sits on the first screen; a bar's number moves inside the fill before the fill can cut through it; a muscle is shown in the chat only beside an answer about one lift, and
+    never near pain, a symptom or a referral (a wrong "no" costs a picture, a wrong "yes" lights up a sore knee). Tools' figure counts seven days, by what each lift is aimed at, and says when there is nothing.
+  - **Found by the checks**: the meal sheet was trapped under the tab bar ("I ate this" could not be tapped). Fixed at the cause, with a check that no page holds its own stack again.
+  - **Quiet words were too faint on the new panels, in most themes, Nightshift's Exercise included (live since part 1)**: 3.5-4.4:1. `verify:theme-screens` skipped every text on a gradient, so it had measured
+    four texts in the chat and said nothing. It reads each gradient at its worst colour now, and Tools too; one rule on the app's shell lifts the quiet and action inks. 31 themes × 5 screens, all 4.5:1 or better.
+    **Theme contrast figures before 2 Jan 2027 left out every text on a gradient.**
+  - **Full run 2 Jan 2027**: 970 checks; the failures were 11 drivers reading the old capitals, labels or layout (re-aimed, re-run green) and the four that always fail here (no database ×3, the stale coach exam).
+  - **Independent review, five faults, all fixed**: the plate card put a per-dumbbell lift (Romanian deadlifts) on a bar; a lit figure could stand beside pain two messages back, a condition or a "health professional" (the
+    last eight messages are read now, and none is drawn in a red flag's quiet); "Nothing lifted in 7 days" over a history that was not read; an unlit figure for a move that lights nothing; 102.5 kg ran under the + on a
+    narrow phone or large text. 8 deliberate breaks, all caught. Checks: `test:body-look`, `test:tools-2a`, `verify:everyday-screens` J4. Not on a real phone.
+  - **CSCS**: nothing prescribed changes.
+- [x] **THE PHONE IN THE BODY LOOK, PART 1: HOME AND EXERCISE (1 JAN 2027, his "Build the body look").** `docs/plans/phone-body-look.md`. Merged to `main` with the watch's look 2 Jan 2027, on his "make the phone and watch live on my app".
+  - **Chosen by him** from a fourth drawing. Built: today's muscles on a figure (his or hers), the session's name unboxed, the big weight and reps with the loaded bar, a violet draining rest, a floating tab
+    bar, glass on every card, one lettering.
+  - **Decided here**: a muscle is lit in full when a lift is AIMED at it, dim when it only helps. By a share of the day's sets a push day often left the chest dim, because shoulders take more small lifts.
+    The figure is at half strength or less behind the session's name. The set rows stay under the big panel: it types into them, so edit, delete, warm-ups and drops are all where they were.
+  - **CSCS**: nothing prescribed changes. + and − move by the kit's smallest real step and never under the bar.
+  - Re-anchored on the new drawing: `test:home-2c`, `test:hero-surface`, `test:exercise-demo`, `test:appearance`. New: `test:body-look` (22), `verify:body-look` (16). 14 deliberate breaks: 12 caught,
+    one showed a guard that did nothing (deleted), one did not create the fault and was caught when made properly.
+  - App size: 2 kB more to download; a woman's figure is 49 kB of its own, fetched only on her phone. Ceilings moved to the measured figures.
+  - **Full run, 2 Jan**: 969 checks and the plan scorer. One fault in the app (a gap under the rest box, where the page showed through above the floating tab bar: fixed). The rest were checks reading the old words
+    or sizes, one overload failure that passed alone, and the four that need a database or an exam run. An independent read found one more: the big − could take a light weight to nothing, which turned both keys
+    off. It stops a step short now (`test:body-look`).
+  - NOT PROVEN: a real phone or watch.
+- [x] **THE WATCH TO MATCH THE PHONE (1-2 JAN 2027, his "Build this watch look").** `docs/plans/watch-body-look.md`, real screens in `docs/design/watch/body-look/built.png`.
+  - **What changed**: today's figure on home (his or hers, as the phone's Home lights it), the loaded bar on a set and as the weight is changed, one thick draining bar for a rest, a hold and planned
+    cardio, no dial, no capitals. Same buttons, same taps, same places to log.
+  - **Found on the way**: the bar drawing read the plate calculator's rule, so a chest press machine, a leg press or a single dumbbell was drawn as a loaded barbell and − stopped at 20 kg, ON THE PHONE TOO
+    (pushed 1 Jan, never merged). One rule now, barbell and EZ bar only. A faint bar left the whole glass darker. Android cannot read curve numbers written against each other, so the figure was missing.
+  - **Decided here**: a Smith machine and a trap bar draw no bar (the app does not know theirs). The dial's "how far through the lifts" mark is gone; home says "2 of 6 lifts done".
+  - **CSCS**: nothing prescribed changes. 15 deliberate breaks, all caught, three after a check was tightened.
+  - NOT PROVEN: a real watch, or its battery.
+- [x] **THE WATCH IN HIS ROUND TIMER'S LOOK (1 JAN 2027, his "Build this look").** Every screen of the watch app, not only the ten drawn. `docs/plans/watch-round-timer-look.md`, pictures in
+  `docs/design/watch/round-timer-look/`.
+  - **Chosen by him** from the third drawing; C and D were turned down. It replaces the black of 31 Dec, whose layout rules stand.
+  - **Decided here**: the hand stands half way into the set he is on (the drawing measured it two ways); in cardio it points at the zone; Timers is a small key at the top of the cardio screen (the drawing
+    had lost it); a long lift name takes up to three rows, and the change screen says "Set 2 of 3" where the name would be too small; "N lifts" left the summary when there are kilograms to show (still read out).
+  - **Found on the way**: the key's touch light cut its shadow square; a long workout name was drawn with one small line and one large.
+  - Nothing prescribed changes (CSCS: no). `test:watch-real` 264, three checks new, 9 deliberate breaks, 9 caught. NOT PROVEN: a real watch, and its battery (more of the screen is lit). Watch rebuild only.
 - [ ] **THE SHORT COACH, A TRIAL (1 JAN 2027, his "canned, ready responses"), on `claude/slim-coach`. NOT merged, switch off by default (`COACH_SHORT`).** `docs/plans/slim-coach.md`.
   - A rulebook of 18,400 characters (live 188,657) and 53 tools (79). Blind marks on 20 conversations: short with brief thinking beats the live coach 77%; short alone 55%. Cost a reply about
     $0.014 against $0.033. Safety 66 of 74 against 58, but worse than live in five cases, corrected and NOT re-run: the model account ran out of prepaid credit (402) after 480 calls.
@@ -179,6 +220,13 @@ Newest first. One line each.
   - **His approved words, 31 Dec 2026**: asked if the app checked their health, the coach says them exactly, only to someone who answered. Needs `onboarding-chat` too.
   - **Not done**: two asks in one message run only the first; the exam has not been run (11 cases added); it needs `chat-gemini`.
 
+- [ ] **RUN AND WALK ON THE WATCH: OUTDOOR OR INDOOR (1 JAN 2027), on `claude/clever-thompson-qgwih3`. Needs a watch rebuild; the phone is unchanged.** His words: "why do i only have outdoor walk and run why not just walk and run",
+  then "i think outdooe should record location and indoor shoudnt". The old label was only a word: location was switched on for every run and walk, a treadmill's included.
+  - **What changed**: the names are "Run" and "Walk"; two buttons under them, Outdoor (saves the route, the start) and Indoor (location never on; time, heart rate, steps and distance as ever). The same on a planned walk or jog;
+    one the plan calls a treadmill's is indoors without asking. Kept from one workout to the next, and through the app being closed mid-run. Cycling and rowing never had a route, so are not asked. Logged as "Run" or "Walk" either way.
+  - **Decided by the session**: one choice for runs and walks together; the chosen button is white, so mint stays the one that starts; with location not allowed it says "Location off, no route".
+  - **Found by looking at the pictures**: the chosen button's word was first mint on mint, and 261 checks passed. The screen check now fails on any button whose words do not stand out from it.
+  - **Checks**: `test:watch-real` 262, `test:watch-app`, `verify:watch-joined` and the other watch checks; 4 mutations, 4 caught. NOT on a real watch: how well it judges distance indoors is the watch's own estimate.
 - [ ] **THE WATCH APP REDRAWN, "BUILD A" (31 DEC 2026), merged to `main` 31 DEC 2026 on his "Merge watch app". Needs a watch rebuild; the phone is unchanged.** His words: "lets revamp the
   watch app and make the ui better". Two looks were drawn beside today's on a canvas; he picked A. Design and what it keeps: `docs/plans/watch-edge-button.md`; pictures: `docs/design/watch/edge-button/`.
   - **What changed**: black ground; one curved button at the foot of every screen; weight × reps side by side and logged from the screen they were changed on; the "next exercise" screen gone (the

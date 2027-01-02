@@ -85,7 +85,7 @@ async function main() {
   ] })
   const sent = JSON.parse(json ?? '{}')
   check('the payload names today, the session and the zone maximum', sent.date === '2026-11-27' && sent.title === 'Upper Push' && sent.estimatedMax === 182, sent)
-  check('each exercise: sets, reps, load, rest and done, the done never over the sets', JSON.stringify(sent.exercises?.[0]) === JSON.stringify({ id: 'bench', name: 'Barbell Bench Press', sets: 3, reps: '10', load: '100 kg', restSeconds: 120, done: 1, kg: 100, step: 2.5 }) && sent.exercises?.[1]?.done === 3, sent.exercises)
+  check('each exercise: sets, reps, load, rest and done, the done never over the sets', JSON.stringify(sent.exercises?.[0]) === JSON.stringify({ id: 'bench', name: 'Barbell Bench Press', sets: 3, reps: '10', load: '100 kg', restSeconds: 120, done: 1, kg: 100, step: 2.5, bar: 20 }) && sent.exercises?.[1]?.done === 3, sent.exercises)
   check('no zone maximum is sent as 0 (the watch shows no zone)', JSON.parse(watchTodayPayload({ date: 'd', title: 't', estimatedMax: null, rows: [{ id: 'a', name: 'A', sets: 1, reps: '5', suggestedLoad: null, restSeconds: 60, done: 0 }] }) ?? '{}').estimatedMax === 0)
   // HIS "ADJUST REPS AND WEIGHT" (27 Nov 2026): the watch steps the planned weight a notch at a time.
   const steps = JSON.parse(watchTodayPayload({ date: 'd', title: 't', estimatedMax: null, rows: [
@@ -502,7 +502,7 @@ async function main() {
   const logScreen = fnBody('showLog')
   check('Log set draws LiftFlow\'s set line, the weight and reps side by side as numbers to tap, the set before, and the name', /LiftFlow\.setOf\(setNumber, x\.sets\)/.test(logScreen)
     && /Line\[\] n = pair\(LiftFlow\.kgShown\(kg, x\.byFeel\), String\.valueOf\(reps\)/.test(logScreen) && /n\[0\]\.setOnClickListener\(v -> showEdit\(x, true\)\)/.test(logScreen) && /n\[1\]\.setOnClickListener\(v -> showEdit\(x, false\)\)/.test(logScreen)
-    && /big\.setOnClickListener\(v -> showEdit\(x, false\)\)/.test(logScreen) && /LiftFlow\.previousLine\(/.test(logScreen) && /name\(x\.name, [^;]*v -> showList\(\)/.test(logScreen))
+    && /big\.setOnClickListener\(v -> showEdit\(x, false\)\)/.test(logScreen) && /LiftFlow\.previousLine\(/.test(logScreen) && /head\(x\.name, v -> showList\(\),/.test(logScreen) && /underLines\(LiftFlow\.setOf\(setNumber, x\.sets\), SetBars\.of\(setStates\(x\)\), below,/.test(logScreen))
   check('a new lift is announced by name while he rests, with its weight and reps, and has no screen of its own in between (his "Build A", 31 Dec 2026)',
     !/Screen\.NEXT|showNext/.test(main) && /boolean newLift = x != null && \(was == null \|\| !x\.id\.equals\(was\.id\)\);/.test(fnBody('showRest')) && /if \(newLift\) \{\s*say\([^;]*\);\s*name\(x\.name,/.test(fnBody('showRest')) && /showLog\(\);\s*\}$/.test(fnBody('showLift'))
     && /if \(setNumber == 1\) below = LiftFlow\.exerciseOf\(s\.exercises, x\);/.test(logScreen))
@@ -550,7 +550,7 @@ async function main() {
     !/vibrate/.test(main) && /h\.postDelayed\(\(\) -> \{ if \(forKey\.equals\(PhoneTimer\.key\(TodayStore\.readTimer\(this\)\)\)\) vibrate\(pattern\); refresh\(\); \}, in\);/.test(strip(read(`${W}TimerService.java`))))
   // A PLANNED CARDIO SESSION RUNS IN THE SERVICE: every buzz of IntervalFlow scheduled with the CPU held, under the plan's name.
   check('a planned session\'s buzzes are IntervalFlow\'s, scheduled in the service with the CPU kept awake', /IntervalFlow\.buzzes\(l\.pRounds, l\.pWork, l\.pRest, l\.pMinutes\)/.test(service) && /restLock\.acquire\(total \+ 60_000L\)/.test(service) && /main\.postDelayed\(r, in\)/.test(service))
-  check('...it starts from the cardio screen under the plan\'s own activity name (so the phone marks the day done)', /if \(planned\) startPlannedCardio\(k\); else startCardio\(free\[0\]\);/.test(main) && /WorkoutService\.startPlanned\(this, k\)/.test(main) && /putExtra\(EXTRA_ACTIVITY, k\.activity\)/.test(service))
+  check('...it starts from the cardio screen under the plan\'s own activity name (so the phone marks the day done)', /if \(planned\) startPlannedCardio\(k\); else startCardio\(free\[0\]\);/.test(main) && /WorkoutService\.startPlanned\(this, k, inside\(\) \|\| treadmill\(k\)\)/.test(main) && /putExtra\(EXTRA_ACTIVITY, k\.activity\)/.test(service))
   check('...and its screen reads IntervalFlow: WORK / REST, the round, this round\'s time left', /IntervalFlow\.kicker\(ph, l\.effort\)/.test(main) && /IntervalFlow\.line\(ph, l\.pMinutes\)/.test(main) && /duration\([^;]*ph\.leftMs \+ 999\)/.test(main))
   // THE REVIEW OF 27 NOV 2026, before his first gym test (an independent read of the watch code, findings fixed):
   const manifest = read('android/wear/src/main/AndroidManifest.xml')
@@ -562,7 +562,7 @@ async function main() {
   check('Back steps back a screen: a number to the set, never out of an ended cardio session', /getOnBackPressedDispatcher\(\)\.addCallback\(this, back\)/.test(main) && /case "LOG": showLog\(\); return;/.test(back) && /case "LIFT": showLift\(\); return;/.test(back) && /case "stay": toast\([^;]*\); return;/.test(back), back.slice(0, 400))
   check('Health Services is declared, so Android does not hide it', /<package android:name="com\.google\.android\.wearable\.healthservices" \/>/.test(manifest))
   check('a buzz is an alarm, so Do Not Disturb does not swallow it', /VibrationAttributes\.USAGE_ALARM/.test(service))
-  check('a workout type the watch does not list falls back to a general workout (no crash)', /ExerciseType use = caps\.getSupportedExerciseTypes\(\)\.contains\(type\) \? type : ExerciseType\.WORKOUT;/.test(service) && /getExerciseTypeCapabilities\(use\)/.test(service))
+  check('a workout type the watch does not list falls back to a general workout (no crash)', /ExerciseType use = caps\.getSupportedExerciseTypes\(\)\.contains\(own\) \? own : ExerciseType\.WORKOUT;/.test(service) && /getExerciseTypeCapabilities\(use\)/.test(service))
   check('a start that fails ends any earlier exercise and tries once more', /exercise\.endExerciseAsync\(\), new FutureCallback<Void>\(\)[\s\S]{0,200}exercise\.startExerciseAsync\(config\)/.test(service))
   check('the last set of a session can be undone from the summary (its heading opens the list)', /kicker\.setOnClickListener\(v -> showList\(\)\)/.test(main.slice(main.indexOf('private void showSummary('), main.indexOf('private void endLift('))))
   check('a rest asked of a service with no workout stops it', /if \(LIVE\.running\) scheduleRest\([^)]*\)[^;]*;\s*else stopSelf\(\);/.test(service))
@@ -619,13 +619,13 @@ async function main() {
   check('Space Grotesk for every word and number, bundled, and no monospace', ['space_grotesk_medium', 'space_grotesk_semibold', 'space_grotesk_bold'].every(f => existsSync(`android/wear/src/main/res/font/${f}.ttf`) && statSync(`android/wear/src/main/res/font/${f}.ttf`).size > 20_000 && style.includes(`R.font.${f}`)) && !/mono/i.test(strip(style)) && !/mono|MONOSPACE/i.test(main))
 
   const faceSrc = strip(read(`${W}FaceView.java`))
-  check('progress lives on the edge ring: segments for exercises and sets, the rest draining in violet, cardio filling', /face\.segments\(exerciseStates\(s\)\)/.test(main) && /face\.segments\(setStates\(x\)\)/.test(main) && /face\.progress\([^;]*left \/ \(float\) l\.restTotalMs : 0f, WatchStyle\.VIOLET/.test(main) && /drawArc/.test(faceSrc))
+  check('what runs out or fills up is one thick bar the screen places, and the dial is gone: the rest draining in violet, a planned cardio filling; the sets have bars of their own', /face\.progress\(l\.restTotalMs > 0 \? left \/ \(float\) l\.restTotalMs : 0f, WatchStyle\.VIOLET\);/.test(main) && /face\.track\(/.test(fnBody('showRest')) && /face\.track\(/.test(fnBody('showCardio')) && /SetBars\.of\(setStates\(x\)\)/.test(fnBody('showLog')) && /drawTrack\(canvas\);/.test(faceSrc) && !/TICKS|segments\(|void dial/.test(faceSrc) && !/\.caps\(\)|(?<!substring\(0, 1\))\.toUpperCase/.test(main))
 
   check('a stale heart rate is hidden, never shown as its last number', /boolean fresh = l\.running && l\.bpm > 0 && System\.currentTimeMillis\(\) - l\.bpmAt <= WorkoutService\.HR_HOLD_MS;\s*face\.heart\(heartScreen\(\) && fresh/.test(main))
   // His ruling 29 Nov 2026 ("go with Base · Tempo · Threshold · Peak", zone 1 Recovery; no "Fat Burn"): the
   // badge draws the one word from LiftFlow's zoneLine, never a "Zone N ·" prefix that wraps the curved pill.
   check('cardio names the zone in one word (his 29 Nov names, no "fat burn") from zoneLine; WHILE LIFTING the heart rate is a number in one colour, never a zone (his "Build A")', !/fat burn/i.test(strip(read(`${W}LiftFlow.java`))) && /LiftFlow\.zoneLine\(/.test(faceSrc) && /case 2: return "Base";/.test(strip(read(`${W}LiftFlow.java`))) && !/"Zone " \+ zone \+ " · "/.test(strip(read(`${W}LiftFlow.java`)))
-    && /if \(next == Screen\.LOG \|\| next == Screen\.REST\) face\.heartAt\([^;]*, false, WatchStyle\.HEART\);/.test(main) && /face\.heartAt\([^;]*, true, 0\);/.test(fnBody('showCardio')) && (main.match(/face\.heartAt\(/g) ?? []).length === 3)
+    && /if \(next == Screen\.LOG \|\| next == Screen\.REST\) face\.heartAt\([^;]*, false, WatchStyle\.HEART\);/.test(main) && /face\.heartAt\([^;]*, true, 0\);/.test(fnBody('showCardio')) && [...main.matchAll(/face\.heartAt\(([^;]*)\);/g)].every(h => /, true, 0$|, true, clockOnly \? 0 : ink$|, false, WatchStyle\.HEART$/.test(h[1])) && (main.match(/face\.heartAt\(/g) ?? []).length === 6)
   const svcHr = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/WorkoutService.java'))
   const holdMs = Number(/HR_HOLD_MS = ([\d_]+)L?;/.exec(svcHr)?.[1]?.replace(/_/g, ''))
   check('the watch holds a reading through a sensor skip exactly as long as the phone does', holdMs === strap.WATCH_STALE_MS, { holdMs })
@@ -713,8 +713,8 @@ async function main() {
     const mainP = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java'))
     check('the watch asks for location with heart rate, and may run a location workout', /ACCESS_FINE_LOCATION/.test(man) && /FOREGROUND_SERVICE_LOCATION/.test(man) && /foregroundServiceType="health\|location"/.test(man)
       && /private void askPermissions\(\) \{[\s\S]{0,600}want\.add\(Manifest\.permission\.ACCESS_FINE_LOCATION\);/.test(mainP))
-    check('...GPS only on foot, only with his permission, and the service says so only then',
-      /gps = "cardio"\.equals\(kind\) && isOnFoot\(activity, onFootPlanned\) && locationAllowed\(\);\s*goForeground\(activity\);/.test(svcHr)
+    check('...GPS only on foot, never indoors, only with his permission, and the service says so only then',
+      /gps = "cardio"\.equals\(kind\) && !LIVE\.inside && isOnFoot\(activity, onFootPlanned\) && locationAllowed\(\);\s*goForeground\(activity\);/.test(svcHr)
       && /FOREGROUND_SERVICE_TYPE_HEALTH : 0\) \| \(gps \? ServiceInfo\.FOREGROUND_SERVICE_TYPE_LOCATION : 0\)/.test(svcHr)
       && /if \(gps\) want\.add\(DataType\.LOCATION\);/.test(svcHr) && /\.setIsGpsEnabled\(withGps\)/.test(svcHr) && !/setIsGpsEnabled\(true\)/.test(svcHr))
     check('...a point after End, nonsense, or one under 5 m from the last is not kept',
@@ -833,7 +833,7 @@ async function main() {
       /for \(String\[\] r : TodayStore\.timerRounds\(this\)\) tile\(r\[1\], r\[2\], false, false, v -> sendTimer\("start", "round", r\[0\], 0\)\);/.test(m)
       && /for \(int m : TodayStore\.timerMinutes\(this\)\) tile\(PhoneTimer\.minutesLabel\(m\), "Countdown", false, false, v -> sendTimer\("start", "countdown", null, m \* 60\)\);/.test(m)
       && /sendTimer\("start", "stopwatch"/.test(m) && /sendTimer\("start", "lap"/.test(m)
-      && /\(screen == Screen\.LIST \|\| screen == Screen\.TIMERS\) && scroll != null/.test(m) && /iconKey\([^;]*v -> showTimers\(\)\);/.test(m.slice(m.indexOf('private void homeKeys('))) && (m.match(/\bhomeKeys\([^)]*\);/g) ?? []).length === 3 && /iconKey\(RIGHT, [^;]*v -> showTimers\(\)\);/.test(m.slice(m.indexOf('private void showCardioStart('), m.indexOf('private void startPlannedCardio('))))
+      && /\(screen == Screen\.LIST \|\| screen == Screen\.TIMERS\) && scroll != null/.test(m) && /iconPill\([^;]*"Timers", \d+, v -> showTimers\(\)\), cardio \? RIGHT : BOTH\);/.test(m.slice(m.indexOf('private void homeKeys('))) && (m.match(/\bhomeKeys\([^)]*\);/g) ?? []).length === 3 && /iconPill\([^;]*"Timers", \d+, v -> showTimers\(\)\), 0, 0, 480, \d+\);/.test(m.slice(m.indexOf('private void showCardioStart('), m.indexOf('private void startPlannedCardio('))))
     {
       const ts2 = read(`${W}TodayStore.java`)
       check('N2/N5: the watch shows a timer only for the account it holds and only from today (a timer finished yesterday is never read back)',
@@ -993,7 +993,7 @@ async function main() {
       check('W-B: the whole face takes the phase\'s colour with its own ink (a clock keeps the app\'s look); ROUND n OF 8 over the time, the phase word beside it, what is next under it; any other screen goes back to the app\'s colour',
         /face\.fill\(fill\);/.test(m2) && /int fill = clockOnly \? 0 : WatchStyle\.phaseColor\(PhoneTimer\.colour\(v\)\);/.test(m2) && /int ink = clockOnly \? NUM : WatchStyle\.phaseInk\(PhoneTimer\.colour\(v\)\);/.test(m2)
         && /timerKicker\.text\(PhoneTimer\.headline\(t, v\)\);/.test(m2) && /timerClock\.text\(LiftFlow\.duration\([^;]+, PhoneTimer\.phaseWord\(v\)\);/.test(m2) && /timerNext\.text\(PhoneTimer\.next\(t, v\)\);/.test(m2)
-        && /face\.none\(\);\s*face\.fill\(0\);/.test(m2) && /canvas\.drawColor\(ambient \? Color\.BLACK : fillColor != 0 \? fillColor : WatchStyle\.GROUND\);/.test(fv) && /GROUND = Color\.BLACK;/.test(read(`${W}WatchStyle.java`)))
+        && /face\.none\(\);\s*face\.fill\(0\);/.test(m2) && /canvas\.drawColor\(ambient \? Color\.BLACK : fillColor != 0 \? fillColor : WatchStyle\.GROUND\);/.test(fv) && (m2.match(/face\.none\(\);\s*face\.fill\(0\);/g) ?? []).length === 2 && /if \(fillColor == 0\) \{\s*drawGround\(canvas\);/.test(fv))
       check('W-B: while it runs the controls are hidden behind "Hold to unlock" (a long press shows them for a few seconds); Log session tells him to finish on the phone',
         /boolean locked = PhoneTimer\.locked\(t, v\) && SystemClock\.elapsedRealtime\(\) > unlockedUntil;\s*timerControls\.setVisibility\(locked \? View\.GONE : View\.VISIBLE\);\s*timerUnlock\.setVisibility\(locked \? View\.VISIBLE : View\.GONE\);/.test(m2)
         && /timerUnlock\.setOnLongClickListener\(v -> \{ unlockedUntil = SystemClock\.elapsedRealtime\(\) \+ PhoneTimer\.UNLOCK_MS;/.test(m2) && /if \("Log session"\.equals\(c\) \|\| "End and log"\.equals\(c\)\) toast\("Finish logging it on your phone"\);/.test(m2))

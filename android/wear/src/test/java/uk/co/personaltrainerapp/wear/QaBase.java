@@ -226,7 +226,7 @@ public abstract class QaBase {
     static JSONObject today(String title, JSONArray exercises) { return o("v", 1, "account", TAG, "date", TodayStore.today(), "title", title, "estimatedMax", 186, "exercises", exercises); }
     static JSONArray legDay() {
         return arr(
-            with(ex("sq", "Barbell Back Squat", 3, "6-8", "102.5 kg", 102.5, 2.5, 150, 0), "askEffort", true),
+            with(ex("sq", "Barbell Back Squat", 3, "6-8", "102.5 kg", 102.5, 2.5, 150, 0), "askEffort", true, "bar", 20),
             ex("row", "Neutral-Grip Seated Cable Row", 3, "8-12", "47.5 kg", 47.5, 2.5, 90, 0),
             ex("lun", "Dumbbell Reverse Lunge", 3, "10-12", "20 kg per hand", 20.0, 1, 75, 0),
             ex("pull", "Assisted Pull-Up Machine", 3, "8", "40 kg assist", 40.0, 5, 90, 0),
@@ -327,6 +327,13 @@ public abstract class QaBase {
         p.setShader(s); c.drawCircle(m + w / 2f, m + w / 2f, w / 2f, p);
         return o;
     }
+    /** How far a button's words stand out from the button itself (1 Jan 2027: a chosen pill was mint words on mint, and every check passed). */
+    private static double inkOn(android.widget.TextView v) {
+        Bitmap b = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888); Canvas c = new Canvas(b); c.drawColor(Color.BLACK);
+        v.getBackground().setBounds(0, 0, v.getWidth(), v.getHeight()); v.getBackground().draw(c);
+        double x = Color.luminance(b.getPixel(v.getWidth() / 2, v.getHeight() / 2)) + 0.05, y = Color.luminance(v.getCurrentTextColor()) + 0.05;
+        return Math.round(Math.max(x, y) / Math.min(x, y) * 10) / 10.0;
+    }
     protected void save(Bitmap b, String name) {
         try { File d = new File(OUT, sizeName + (suffix.isEmpty() ? "" : "-" + suffix)); d.mkdirs(); try (FileOutputStream f = new FileOutputStream(new File(d, name + ".png"))) { b.compress(Bitmap.CompressFormat.PNG, 100, f); } }
         catch (Exception e) { throw new RuntimeException(e); }
@@ -422,6 +429,7 @@ public abstract class QaBase {
             for (int i = 0; i < tv.getLayout().getLineCount(); i++) lw = Math.max(lw, tv.getLayout().getLineWidth(i));
             float room = tv.getWidth() - tv.getCompoundPaddingLeft() - tv.getCompoundPaddingRight();
             if (!scrolls && tv.getTextSize() * 480f / w < SMALLEST) out.add("TOO SMALL TO READ \"" + t + "\" " + Math.round(tv.getTextSize() * 480f / w));
+            if (tv.getBackground() != null && tv.isClickable() && inkOn(tv) < 3) out.add("UNREADABLE \"" + t + "\" on its own button, contrast " + inkOn(tv));
             if (!banner(v) && lw > room + 0.5) out.add("CLIPPED \"" + t + "\" needs " + Math.round(lw) + " has " + Math.round(room));
             if (tv.getMaxLines() > 0 && tv.getLayout().getLineCount() > tv.getMaxLines()) out.add("CUT LINES \"" + t + "\"");
             float cx = at[0] + tv.getWidth() / 2f, cy = at[1] + tv.getHeight() / 2f, h = tv.getTextSize() * 0.36f * tv.getLayout().getLineCount();

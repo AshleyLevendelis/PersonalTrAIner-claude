@@ -10,7 +10,7 @@
 // and the week and block come off the mesocycle.
 // ---------------------------------------------------------------------------
 import { greedyPlatesPerSide } from '@/lib/plate-math'
-import { loadingMode } from '@/lib/load-prescription'
+import { drawnBarKg, loadingMode } from '@/lib/load-prescription'
 import { getExerciseEntry } from '@/lib/exercise-db'
 import { protocolNameOf, describeRoundPreset, blockShape, type RoundConfig } from '@/lib/timer-engine'
 import { clock, workingSeconds } from '@/lib/round-setup'
@@ -63,8 +63,6 @@ export const PLATE_LOOK: Record<number, { bg: string; h: number }> = {
 }
 export const PLATE_INK = '#15122B'
 
-const NOT_A_STRAIGHT_BAR = new Set(['trap bar', 't-bar', 'landmine', 'smith machine'])
-
 type DayLike ={ date: string; state: string; movedTo?: unknown; session?: WorkoutDay | null }
 
 /** A lift the card can honestly describe: a straight barbell (the 20 kg bar it assumes), loaded, not movement prep. */
@@ -74,11 +72,9 @@ function barbellLiftOf(day: WorkoutDay | null | undefined): { name: string; kg: 
     const kg = ex.suggested_load_kg
     if (kg == null || !(kg >= PLATE_CARD_BAR_KG)) continue
     const entry = getExerciseEntry(ex.name)
-    // A trap bar, a T-bar / landmine or a Smith machine is "barbell" to the load
-    // engine, but none is the 20 kg bar loaded at both ends that this card
-    // subtracts, so its plates would be wrong.
-    if (!entry || loadingMode(entry) !== 'barbell' || !entry.equipment.includes('barbell')) continue
-    if (entry.equipment.some(e => NOT_A_STRAIGHT_BAR.has(e))) continue
+    // The set panel's own rule for a bar loaded at both ends (a landmine is tagged only "barbell", and led the card as one).
+    // ...and priced as a bar: a lift that can be done with either (Romanian deadlifts) is priced per dumbbell.
+    if (!entry || loadingMode(entry) !== 'barbell' || drawnBarKg(entry) !== PLATE_CARD_BAR_KG) continue
     return { name: ex.name, kg }
   }
   return null
