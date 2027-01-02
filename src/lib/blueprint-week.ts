@@ -573,7 +573,7 @@ function buildDay(w: Who, week: Week, day: string, type: DayTypeId, ctx: Ctx & {
     const led = place.tier === 1 ? week.mains.get(day) : undefined, main = led && (week.used.get(led) === place.slot || everyName(w, place.slot).includes(led)) ? led : undefined
     const got = main ? { name: main } : pick(w, week, today, day, place.slot, place, paired)
     // (Nothing with a weight here, and the slot behind it has: that one, past a beginner. A day's lead has been chosen already.)
-    const behind = 'name' in got && !main && w.level !== 'beginner' && w.kit !== 'body' && !loadable(got.name) && place.slot !== 'V-PULL' && !(w.steady && place.slot === 'SINGLE-LEG') ? SLOTS[place.slot].standIn?.[0] : undefined
+    const behind = 'name' in got && !main && w.level !== 'beginner' && w.kit !== 'body' && !loadable(got.name) && place.slot !== 'V-PULL' && place.slot !== 'ROW' && !(w.steady && place.slot === 'SINGLE-LEG') ? SLOTS[place.slot].standIn?.[0] : undefined
     const weighted = behind && !places.some(x => x !== place && x.slot === behind) && canLoad(w, behind) ? pick(w, week, today, day, behind, { ...place, slot: behind, start: undefined }, paired) : undefined
     if (weighted && 'name' in weighted && loadable(weighted.name)) { take(place, keyOf(place), behind!, weighted.name); continue }
     if ('name' in got) { take(place, keyOf(place), place.slot, got.name); continue }

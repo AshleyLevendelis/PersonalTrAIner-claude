@@ -141,7 +141,9 @@ export function withLeadIns(day: WorkoutDay, rows: readonly Pick<BlueprintRow, '
     if (!isLead && (short || ++extra > 2)) return []
     const floor = getEquipmentFloorKg(entry), bar = loadingMode(entry) === 'barbell' || loadingMode(entry) === 'ez_bar'
     const real = block.sets.filter(s => s.load_percent > 0 && (s.load_percent * kg) / 100 >= floor - 0.01 && s.load_percent < 100)
-    let sets = isLead ? real : real.slice(-1)
+    // (A light pair or a light bell is its own warm-up: nothing first under 10 kg, one set under 20.)
+    const held = loadingMode(entry) === 'dumbbell' || loadingMode(entry) === 'single_implement'
+    let sets = held && kg < 10 ? [] : isLead && !(held && kg < 20) ? real : real.slice(-1)
     if (sets.length === 0 && bar && kg > floor) sets = [{ ...block.sets[0], load_percent: 0, reps: 8, note: 'Empty bar: the movement, not the weight' }]
     return sets.length ? [{ ...block, sets: sets.map((s, k) => ({ ...s, set_number: k + 1 })) }] : []
   })

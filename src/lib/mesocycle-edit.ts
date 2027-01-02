@@ -624,10 +624,10 @@ export function calibrates(mesocycle: readonly Pick<MesocycleWeek, 'isCalibratio
  */
 export async function priceAddedLift(
   entry: ExerciseEntry,
-  profile: UserProfile,
+  whose: UserProfile,
   programming: { intensity: string; sets: number; reps: string },
-  week: Pick<MesocycleWeek, 'isCalibrationWeek' | 'is_deload' | 'week_number' | 'phase_label'> | undefined,
-  mesocycle: readonly Pick<MesocycleWeek, 'isCalibrationWeek'>[],
+  week: Pick<MesocycleWeek, 'isCalibrationWeek' | 'is_deload' | 'week_number' | 'phase_label'> & { days?: MesocycleWeek['days'] } | undefined,
+  mesocycle: readonly (Pick<MesocycleWeek, 'isCalibrationWeek'> & { days?: MesocycleWeek['days'] })[],
   /**
    * FROM 28 WEEKS PREGNANT AN ADDITION HOLDS AS THE CARD DOES (the lead's R4, 12 Dec 2026: the add card quoted 22.5 kg
    * while the card held at 20): the hold's context for this plan (latePregnancyHold), null when she is not pregnant.
@@ -635,8 +635,13 @@ export async function priceAddedLift(
    */
   hold: LatePregnancyHold | null,
 ): Promise<LoadPrescription> {
+  // (A plan off the session sheet prices its own lifts by it, and so is what he adds: a beginner's hip thrust went in at 17.5 kg beside the plan's own at 50.)
+  const profile = pricedFor(whose, mesocycle.filter((w): w is MesocycleWeek => !!w.days))
   const late = !!week && !week.is_deload && weekIsLate(profile, hold, week.week_number)
-  return recomputeLoad(entry, profile, programming.intensity, programming.sets, programming.reps, false, week?.isCalibrationWeek === true, calibrates(mesocycle), undefined, late ? hold : null, phaseOfLabel(week?.phase_label) ?? undefined)
+  const priced = await recomputeLoad(entry, profile, programming.intensity, programming.sets, programming.reps, false, week?.isCalibrationWeek === true, calibrates(mesocycle), undefined, late ? hold : null, phaseOfLabel(week?.phase_label) ?? undefined)
+  // The plan already holds it this week at these reps or more: one lift, one weight, unless his own sets say otherwise.
+  const held = late || priced.fromLog ? undefined : week?.days?.flatMap(d => d.exercises).find(e => e.name === entry.name && e.suggested_load_kg != null && (parseRepsHigh(e.reps) ?? 0) >= (parseRepsHigh(programming.reps) ?? Infinity))
+  return held && entry.mechanics_tier !== 'primer' && held.suggested_load_kg! > (priced.starting_weight_kg ?? 0) ? { ...priced, starting_weight_kg: held.suggested_load_kg!, display: held.suggested_load ?? priced.display, per_set: held.per_set_load ?? null, basis: held.load_guidance ?? priced.basis } : priced
 }
 
 /** This effort label, no higher than a health tick allows ("RPE 8-9" is "RPE 7-8"); unchanged without one. */

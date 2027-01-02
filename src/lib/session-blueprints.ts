@@ -131,7 +131,9 @@ export const SLOTS: Record<SlotId, Slot> = {
     supported: ['Chest-Supported Row', 'Dumbbell Rows', 'Seated Machine Row'],
     ladder: ['Table Row: Knees bent, feet flat', 'Table Row: One leg straight', 'Table Row: Both legs straight', 'Table Row: Feet raised on a chair', 'Table Row: Feet raised, pause at the top'],
     from: { beginner: [0, 0], novice: [1, 0], intermediate: [2, 1], advanced: [2, 2] },
-    orElse: ['Dumbbell Rows', 'Single-Arm Cable Row', 'Table Row', 'Towel Row'] },
+    orElse: ['Dumbbell Rows', 'Single-Arm Cable Row', 'Table Row', 'Towel Row'],
+    // (Nothing left to row with: what is left for the back of the shoulders, so no week goes without a pull.)
+    standIn: ['REAR DELT'] },
   'V-PULL': { word: 'Pulldown', words: { 'Pull-Ups': 'Pull-Up', 'Chin-Ups': 'Chin-Up', 'Pull-Up Negatives': 'Pull-Up', 'Pull-Ups (Assisted)': 'Pull-Up', 'Dumbbell Pullover': 'Pullover' }, trains: { whole: 'back', half: ['biceps'] },
     names: { gym: ['Lat Pulldown', 'Close-Grip Lat Pulldown'], home: ['Band Lat Pulldown', 'Dumbbell Pullover', 'Kneeling Band Lat Pulldown'], dumbbell: ['Band Lat Pulldown', 'Kneeling Band Lat Pulldown'], body: ['Pull-Ups', 'Chin-Ups', 'Pull-Up Negatives'] },
     lead: { gym: ['Pull-Ups'], home: ['Pull-Ups'], dumbbell: ['Pull-Ups'] },

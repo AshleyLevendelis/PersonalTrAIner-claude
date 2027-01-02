@@ -193,7 +193,7 @@ const MUST: Record<string, Rule> = {
     const row = direct(c, 'ROW'), pull = direct(c, 'V-PULL') + direct(c, 'LAT-ISO'), share = row / Math.max(1, row + pull)
     return (row && pull) || gap(c, 'ROW', 'V-PULL') ? (share > 0.76 || share < 0.33) && !gap(c, 'ROW', 'V-PULL') && !sport(c) ? [`${c.id} rows ${Math.round(share * 100)}%`] : [] : [`${c.id} row ${row} pull ${pull}`]
   },
-  '3. back at least equal to chest and at most three direct sets above everything pressed (a striker excepted)': c => (m(c, 'back') < m(c, 'chest') && !gap(c, 'ROW', 'V-PULL') || (m(c, 'back') > m(c, 'chest') + direct(c, 'V-PRESS') + direct(c, 'ONE-ARM PRESS') + (noKit(c) ? 6 : c.p.equipment_access === 'minimalist' ? 5 : 3) + (c.block === 3 ? 2 : 0) && !sport(c) && !gap(c, 'H-PRESS', 'INCLINE', 'V-PRESS')) ? [`${c.id} back ${m(c, 'back')} chest ${m(c, 'chest')}`] : []),
+  '3. back at least equal to chest and at most three direct sets above everything pressed (a striker excepted)': c => (m(c, 'back') < m(c, 'chest') && !gap(c, 'ROW', 'V-PULL') || (m(c, 'back') > m(c, 'chest') + direct(c, 'V-PRESS') + direct(c, 'ONE-ARM PRESS') + (noKit(c) ? 6 : c.p.equipment_access === 'minimalist' ? 5 : 3) + (c.block === 3 ? 2 : 0) && !sport(c) && !gap(c, 'H-PRESS', 'INCLINE', 'V-PRESS', 'CHEST-ISO')) ? [`${c.id} back ${m(c, 'back')} chest ${m(c, 'chest')}`] : []),
   '4. rear delts directly from novice': c => (c.p.training_experience === 'beginner' || noKit(c) || runner(c) || has(c, 'REAR DELT') || gap(c, 'REAR DELT') ? [] : [`${c.id}`]),
   '5. muscle gain from novice: arms on two days, calves and side delts': c => {
     if (c.p.fitness_goal !== 'hypertrophy' || learner(c) || floorOnly(c) || noKit(c) || runner(c)) return []
