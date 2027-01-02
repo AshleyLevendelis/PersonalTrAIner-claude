@@ -618,7 +618,8 @@ for (let i = 0; i < 20 && !other; i++) {
 // Measured 26 Sep 2026: the raised disc's top sits 8px above the bar's (its
 // -24px margin inside a centred 64px row). The first version of this check
 // guessed "more than 10px" and failed on correct code.
-check('off the chat, the disc is 56px and stands proud of the bar', !!other && near(other.discWidth, 56) && other.discTop <= other.navTop - 6 && other.current === null, other)
+// RE-ANCHORED 2 Jan 2027: the bar floats (the body look), and its disc is 52px inside it, as drawn.
+check('off the chat, the disc is the larger one, 52px, whole inside the floating bar', !!other && near(other.discWidth, 52) && other.discTop >= other.navTop && other.current === null, other)
 
 chrome.kill(); server.close()
 console.log(`\n${ran} checks ran`)

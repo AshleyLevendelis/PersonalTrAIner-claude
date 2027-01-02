@@ -194,7 +194,8 @@ export async function randomSession(seed, h) {
     if (!s.lift && !s.lifts?.some(l => l.done > 0)) break
     if (roll < 52) await wrist(s, rnd(100))
     else if (roll < 66) { // THE PHONE'S OWN TICK, whatever is on its way
-      const l = s.lifts[rnd(s.lifts.length)]
+      // On his own small workout, a lift with a set left: most rolls landed on a full one, and some sessions never tapped the phone.
+      const left = own ? s.lifts.filter(x => x.done < x.sets) : [], from = left.length ? left : s.lifts, l = from[rnd(from.length)]
       if (rnd(3) === 0) await toPhone()
       const had = [...unsaid.values()].length > 0, v = await tick(l.name)
       if (v) { did.push({ id: null, lift: l.name, line: `${v.w === 'BW' ? 0 : Number(v.w)} x ${v.r}`, state: 'in' }); count.phone++; count.together += had ? 1 : 0; onPhone.add(l.name); if (typed?.lift === l.name) typed = null; taps.push(`phone logs ${did.at(-1).lift} ${did.at(-1).line}${had ? ' (sets on their way)' : ''}`) }
