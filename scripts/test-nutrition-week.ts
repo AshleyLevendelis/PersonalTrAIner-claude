@@ -41,7 +41,7 @@ async function main() {
   console.log('\n1. The rings (his "change these back to rings", 2 Jan 2027, in place of a day of tall bars)')
   const barsSrc = strip(readFileSync('src/components/nutrition/NutritionRings.tsx', 'utf8'))
   const barsFn = barsSrc.slice(barsSrc.indexOf('export function MacroRings'), barsSrc.indexOf('export function MealMacros'))
-  check('a ring is drawn by its share and no further than closed; no target reads "none"', /Math\.max\(0, Math\.min\(1, r\.share \?\? 0\)\)/.test(barsFn) && /strokeDasharray=\{round\} strokeDashoffset=\{round \* \(1 - fill\)\}/.test(barsFn) && /r\.share == null \? 'none'/.test(barsFn))
+  check('a ring is drawn by its share and no further than closed; no target reads "none"', /Math\.max\(0, Math\.min\(1, r\.share \?\? 0\)\)/.test(barsFn) && /strokeDasharray=\{round\} strokeDashoffset=\{round - drawn\}/.test(barsFn) && /const drawn = fill < 1 \? Math\.min\(round \* fill, round - wide \* 1\.5\) : round/.test(barsFn) && /r\.share == null \? 'none'/.test(barsFn))
   check('its colour is the one the meals\' split bars use', /'--ring-c': RING_COLOR\[r\.k\]/.test(barsFn))
 
   console.log('\n2. How full each ring is')

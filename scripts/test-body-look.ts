@@ -180,7 +180,8 @@ check('every plate drawn says its own weight, at both ends, and they make the nu
 const rectsOf = (kg: number) => [...barOf(kg).matchAll(/<rect data-plate="[\d.]+" x="([\d.]+)" y="[-\d.]+" width="([\d.]+)"/g)].map(m => [Number(m[1]), Number(m[1]) + Number(m[2])]).sort((a, b) => a[0] - b[0])
 check('...and the heaviest bar\'s plates stay on it, none over another', [82.5, 297.5].every(kg => { const r = rectsOf(kg); return r.length >= 6 && r[0][0] >= 0 && r[r.length - 1][1] <= 320 && r.every((x, i) => i === 0 || x[0] >= r[i - 1][1]) }), rectsOf(297.5).slice(0, 3))
 const gridSrc = src('exercise/SetGrid.tsx')
-check('the set he is on is a row among its rows: no second big panel, and no bar on the card', !/SetStepper|LoadedBar/.test(gridSrc) && /data-row-state=\{onCard \? \(isSaved \? 'done' : isActive \? 'now' : 'next'\) : undefined\}/.test(gridSrc))
+check('the set he is on is a row among its rows: no second big panel, and no bar on the card', !/SetStepper|LoadedBar/.test(gridSrc) && /data-row-state=\{onCard \? \(.{0,60}isSaved \? 'done' : isActive \? 'now' : 'next'\) : undefined\}/.test(gridSrc))
+check('a set the server refused, or changed since it was logged, never reads as done', /didNotSave \? 'failed' : edited \? 'edited' : isSaved \? 'done'/.test(gridSrc) && /\[data-row-state="failed"\] \.set-tick, \[data-row-state="edited"\] \.set-tick \{/.test(readFileSync('src/index.css', 'utf8')))
 check('on Tools the plate calculator stands under the timers', toolsSrc.indexOf('data-timers-card') > 0 && toolsSrc.indexOf('<PlateCard') > toolsSrc.indexOf('data-timers-card') && toolsSrc.indexOf('<PlateCard') < toolsSrc.indexOf('data-tools-plan') && !/order-[23]/.test(toolsSrc))
 
 console.log(`\n${ran} checks ran, ${failures} failed`)

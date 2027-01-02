@@ -18,14 +18,17 @@ import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import {
-  eachSidePlates, stepPlateKg, clampPlateKg, nextBarbellLift, lastRoundLine, weekEyebrow, programProgress,
-  PLATE_LOOK, PLATE_INK, PLATE_CARD_MIN_KG, PLATE_CARD_MAX_KG, PLATE_CARD_DEFAULT_KG,
+  stepPlateKg, clampPlateKg, nextBarbellLift, lastRoundLine, weekEyebrow, programProgress,
+  PLATE_CARD_MIN_KG, PLATE_CARD_MAX_KG, PLATE_CARD_DEFAULT_KG,
 } from '../src/lib/tools-card'
-import { plateCombinations } from '../src/lib/plate-math'
+import { greedyPlatesPerSide, plateCombinations } from '../src/lib/plate-math'
+import { INK, PLATE } from '../src/components/LoadedBar'
 import { ROUND_PRESETS, describeRoundPreset } from '../src/lib/timer-engine'
 import { clock, workingSeconds } from '../src/lib/round-setup'
 import { getExerciseEntry, EXERCISE_DATABASE } from '../src/lib/exercise-db'
 import { loadingMode } from '../src/lib/load-prescription'
+/** What hangs on each side of the card's 20 kg bar, by the sum the drawing uses. */
+const eachSidePlates = (kg: number) => greedyPlatesPerSide(kg, 20)
 import type { WorkoutDay, MesocycleWeek } from '../src/lib/types'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -171,7 +174,7 @@ console.log('\n5. The tab is wired to them, and to its live sources\n')
   check('...and tapping it opens the full calculator on that weight',
     /onClick=\{\(\) => onOpen\(kg\)\}/.test(card) && /<PlateCalculator open=\{plateOpen\} onOpenChange=\{setPlateOpen\} initialWeight=\{plateStartKg \?\? nextLift\?\.kg \?\? PLATE_CARD_DEFAULT_KG\}/.test(tools))
   check('no second copy of the plate list in the card or its lib',
-    !/\[\s*25,\s*20,\s*15/.test(card + lib) && /greedyPlatesPerSide\(kg, PLATE_CARD_BAR_KG\)/.test(lib))
+    !/\[\s*25,\s*20,\s*15/.test(card + lib) && /from '@\/lib\/plate-math'/.test(readFileSync('src/components/LoadedBar.tsx', 'utf8')))
 
   // 6. HOOK ORDER. A hook below `if (roundLive && timers.roundFullScreen) return`
   // runs on one render and not the next, and React throws: the whole tab went
@@ -190,11 +193,12 @@ console.log('\n7. Plate labels are readable\n')
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
   }
   const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
-  const plates = Object.keys(PLATE_LOOK).map(Number)
-  const low = plates.filter(p => ratio(PLATE_LOOK[p].bg, PLATE_INK) < 4.5).map(p => ({ p, ratio: ratio(PLATE_LOOK[p].bg, PLATE_INK).toFixed(2) }))
+  // RE-ANCHORED 2 Jan 2027: on the palette the bar is really drawn from (it measured one no screen used any more).
+  const plates = Object.keys(PLATE).map(Number)
+  const low = plates.map(p => ({ p, ratio: Number(ratio(PLATE[p][0], INK(p)).toFixed(2)) })).filter(x => x.ratio < 4.5)
   check('all seven plates have a look', plates.length === 7, plates)
-  check('the label ink is 4.5:1 or better on every plate', low.length === 0, low)
-  check('...and heavier plates are taller', plates.sort((a, b) => b - a).every((p, i, a) => i === 0 || PLATE_LOOK[p].h < PLATE_LOOK[a[i - 1]].h))
+  check('the number is 4.5:1 or better on every plate', low.length === 0, low)
+  check('...and no lighter plate is taller than a heavier one', plates.sort((a, b) => b - a).every((p, i, a) => i === 0 || PLATE[p][1] <= PLATE[a[i - 1]][1]))
 }
 
 console.log(`\n${ran} checks ran.`)

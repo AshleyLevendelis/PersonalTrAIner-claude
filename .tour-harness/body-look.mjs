@@ -83,6 +83,16 @@ const run = async () => {
   check('the tick saves what the row said', said.includes('82.5') && /\b7\b/.test(said), said)
   const s1 = await states()
   check('...that row is done, and the next is the one to do', /^done,now/.test(s1), s1)
+  const first = row.getByTestId('working-row').first()
+  await first.locator('input').nth(0).fill('90'); await leg.waitForTimeout(300)
+  const changed = [await first.getAttribute('data-row-state'), await first.locator('.set-tick').getAttribute('aria-label')]
+  check('a logged set whose box is changed stops reading as done until it is ticked again', changed[0] === 'edited' && /save it again/.test(changed[1]), changed)
+  await first.locator('.set-tick').click(); await leg.waitForTimeout(700)
+  check('...and is done again once it is', await first.getAttribute('data-row-state') === 'done', await states())
+  const calc = async () => { await row.getByTestId('card-plate-calc').click(); await leg.waitForTimeout(400); const v = await leg.locator('[role="dialog"] input').first().inputValue(); return v }
+  const before = await calc(); await leg.locator('[role="dialog"] input').first().fill('140'); await leg.keyboard.press('Escape'); await leg.waitForTimeout(400)
+  const again = await calc(); await leg.keyboard.press('Escape'); await leg.waitForTimeout(400)
+  check('the calculator starts from the set each time, never from what was typed for the last one', Number(before) > 0 && again === before, [before, again])
   const keys = await row.locator('.set-tick, [data-testid="card-plate-calc"], [data-testid="add-set"]').evaluateAll(b => b.map(x => x.offsetHeight))
   check('every tick and button is at least 44px', keys.length >= 5 && keys.every(k => k >= 44), keys)
 

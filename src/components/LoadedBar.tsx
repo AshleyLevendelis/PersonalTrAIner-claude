@@ -7,11 +7,11 @@ import { greedyPlatesPerSide } from '@/lib/plate-math'
 // ---------------------------------------------------------------------------
 
 /** Colour and height for each plate; the small ones keep a minimum so they are seen. */
-const PLATE: Record<number, [color: string, tall: number]> = {
+export const PLATE: Record<number, [color: string, tall: number]> = {
   25: ['#D93B41', 1], 20: ['#3A70E8', 1], 15: ['#F2B93B', .9], 10: ['#3FBF5F', .78], 5: ['#F2F2F5', .62], 2.5: ['#A9AFC0', .52], 1.25: ['#D5D5DE', .47],
 }
 /** White on the two dark plates, ink on the rest. */
-const INK = (p: number) => (p >= 20 ? '#FFFFFF' : '#141028')
+export const INK = (p: number) => (p >= 20 ? '#FFFFFF' : '#141028')
 
 /** "Each side: 20, 10, 1.25", or null where the plates do not make it. */
 export function eachSideWords(kg: number, barKg: number): string | null {

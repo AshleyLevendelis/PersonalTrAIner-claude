@@ -86,12 +86,14 @@ export function MacroRings({ rings, size, label, ...rest }: {
       {rings.map((r, i) => {
         const radius = 100 - wide / 2 - i * step, round = 2 * Math.PI * radius
         const fill = Math.max(0, Math.min(1, r.share ?? 0))
+        // The round end adds to the line: short of the target, the ring keeps a gap he can see, and closes only at it.
+        const drawn = fill < 1 ? Math.min(round * fill, round - wide * 1.5) : round
         return (
           <g key={r.k} style={{ '--ring-c': RING_COLOR[r.k] } as React.CSSProperties}>
             <linearGradient id={`${id}${r.k}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" className="macro-ring-from" /><stop offset="1" className="macro-ring-to" /></linearGradient>
             <circle cx="100" cy="100" r={radius} strokeWidth={wide} className="macro-ring-track" />
             <circle cx="100" cy="100" r={radius} strokeWidth={wide} strokeLinecap="round" transform="rotate(-90 100 100)" className="macro-ring"
-              stroke={`url(#${id}${r.k})`} strokeDasharray={round} strokeDashoffset={round * (1 - fill)} style={fill === 0 ? { opacity: 0 } : undefined}
+              stroke={`url(#${id}${r.k})`} strokeDasharray={round} strokeDashoffset={round - drawn} style={fill === 0 ? { opacity: 0 } : undefined}
               data-ring={r.k} data-share={r.share == null ? 'none' : fill.toFixed(3)} />
           </g>
         )

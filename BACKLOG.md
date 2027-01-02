@@ -9,6 +9,9 @@ Newest first. One line each.
     weight box; the one tick to press is the filled one, a logged set's is a quiet tint; a heavy bar's plates slim together and a long number turns on its side.
   - **Checks**: `test:body-look` (69), `verify:body-look` C, `test:exercise-2a` 4, `verify:exercise-2a` B7-B9. 15 deliberate breaks: 14 caught, one missed because a check compared two places without asking whether
     either was there (fixed, caught). The ten part-3 breaks: all caught. Not on a real phone.
+  - **Independent review, six faults, all fixed**: a set the server refused, or one changed after it was logged, still looked done; the plate calculator reopened on whatever was typed for the last set (older); the button
+    stood under belted pull-ups, where a belt read as "lighter than the 20 kg bar"; a ring at 97% looked closed; the tour and the coach's map still described the old Nutrition page; the plate contrast check measured a
+    palette no screen drew. Full run: the next set's tick had lost its edge in every theme. Five more breaks, caught in a browser. The tour changes with the app; the coach's map needs the `chat-gemini` deploy.
   - **CSCS**: nothing prescribed changes. The watch still draws the loaded bar while lifting: his to say.
 - [ ] **THE PHONE IN THE BODY LOOK, PART 3: SETUP AND PROFILE (2 JAN 2027, his "now do profile and setup").** `docs/plans/phone-body-look.md`, part 3. Presentation only.
   - **Mine**: two people on the welcome screen (it cannot know who is there); no figure beside any setup question, the injuries and health ones above all; Profile's body lit by this week's plan; emojis off Profile's

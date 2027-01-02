@@ -2097,8 +2097,10 @@ html body[data-scroll-locked] {
 [data-row-warm] .set-tick { border-color: var(--ramp-rail); color: var(--ramp-label); }
 [data-row-state="done"] .set-tick { border-color: transparent; background: color-mix(in srgb, var(--primary) 20%, transparent); }
 [data-row-state="done"][data-row-warm] .set-tick { background: color-mix(in srgb, var(--role-ai) 22%, transparent); }
-[data-row-state="now"] .set-tick, [data-row-state="now"] .set-tick:hover { border-color: transparent; color: var(--primary-foreground); background: linear-gradient(180deg, color-mix(in oklab, var(--primary) 84%, white), var(--primary-2)); box-shadow: 0 0 14px rgba(var(--glow-rgb), .6); }
-[data-row-state="now"][data-row-warm] .set-tick, [data-row-state="now"][data-row-warm] .set-tick:hover { color: var(--ramp-on); background: var(--ramp-button); box-shadow: 0 0 14px color-mix(in srgb, var(--role-ai) 60%, transparent); }
+[data-row-state="failed"] .set-box, [data-row-state="edited"] .set-box { outline: 1.5px solid var(--role-warn-text); outline-offset: -1.5px; }
+[data-row-state="failed"] .set-tick, [data-row-state="edited"] .set-tick { border-color: var(--role-warn-text); }
+[data-row-state="now"] .set-tick, [data-row-state="now"] .set-tick:hover { border-color: var(--primary-text); color: var(--primary-foreground); background: linear-gradient(180deg, color-mix(in oklab, var(--primary) 84%, white), var(--primary-2)); box-shadow: 0 0 14px rgba(var(--glow-rgb), .6); }
+[data-row-state="now"][data-row-warm] .set-tick, [data-row-state="now"][data-row-warm] .set-tick:hover { border-color: var(--ramp-label); color: var(--ramp-on); background: var(--ramp-button); box-shadow: 0 0 14px color-mix(in srgb, var(--role-ai) 60%, transparent); }
 /* The rest: the watch's violet, a bar that drains (docs/plans/phone-body-look.md). */
 .body-rest { background: linear-gradient(165deg, color-mix(in srgb, var(--role-ai) 26%, var(--card)) 0%, color-mix(in srgb, var(--role-ai) 9%, var(--card)) 100%); box-shadow: var(--panel-edge); }
 .body-rest-bar { background: linear-gradient(90deg, color-mix(in srgb, var(--role-ai) 72%, var(--background)), var(--ramp-label)); }

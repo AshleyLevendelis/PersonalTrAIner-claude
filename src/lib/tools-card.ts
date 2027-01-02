@@ -9,7 +9,6 @@
 // round's name and length are the timer engine's and the round sheet's own,
 // and the week and block come off the mesocycle.
 // ---------------------------------------------------------------------------
-import { greedyPlatesPerSide } from '@/lib/plate-math'
 import { drawnBarKg, loadingMode } from '@/lib/load-prescription'
 import { getExerciseEntry } from '@/lib/exercise-db'
 import { protocolNameOf, describeRoundPreset, blockShape, type RoundConfig } from '@/lib/timer-engine'
@@ -39,29 +38,6 @@ export function clampPlateKg(kg: number): number {
 export function stepPlateKg(kg: number, dir: 1 | -1): number {
   return clampPlateKg(Math.round((kg + dir * PLATE_CARD_STEP_KG) * 1000) / 1000)
 }
-
-/** What hangs on EACH side of the 20 kg bar, heaviest first. [] is "Bar only". */
-export function eachSidePlates(kg: number): number[] {
-  return greedyPlatesPerSide(kg, PLATE_CARD_BAR_KG)
-}
-
-/**
- * How a plate chip looks: competition (IWF) colours, taller for heavier.
- * INK IS DARK ON EVERY PLATE, a departure from the mock's white on red and
- * blue: white measures 3.9:1 on both, under the 4.5:1 a 12px label needs; the
- * dark ink is 4.65:1 or better on all seven. Real-world colours, so literal
- * values rather than theme tokens — a red 25 is red in every theme.
- */
-export const PLATE_LOOK: Record<number, { bg: string; h: number }> = {
-  25: { bg: '#E5484D', h: 40 },
-  20: { bg: '#3E7BFA', h: 38 },
-  15: { bg: '#F5C542', h: 36 },
-  10: { bg: '#3DBE6E', h: 34 },
-  5: { bg: '#F5F3FF', h: 30 },
-  2.5: { bg: '#E5484D', h: 26 },
-  1.25: { bg: '#C9CBD3', h: 24 },
-}
-export const PLATE_INK = '#15122B'
 
 type DayLike ={ date: string; state: string; movedTo?: unknown; session?: WorkoutDay | null }
 

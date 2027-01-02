@@ -159,9 +159,12 @@ check('the kicker is the day and "planned"', planned?.kicker === `${D.dayName} $
 check('the verdict is the engine\'s dayVerdictLabel for that day', planned?.verdict === (await ev(`window.__nw.verdict(window.__nw.week[${pick}].totals, window.__nw.targets)`)), planned?.verdict)
 check('the big number is the calories planned, out of the target', planned?.rows.calories === fmt(D.totals.calories) && (planned?.text ?? '').includes(`out of ${fmt(W.targets.calories)}`), [planned?.rows, D.totals.calories])
 const planBars = await barRows('[data-planned-card]')
+// The day ahead has rings at 97% of target, where a round end would close them.
+const gaps = await ev(`[...document.querySelectorAll('[data-planned-card] [data-ring]')].map(c => ({ share: Number(c.dataset.share), gap: parseFloat(c.getAttribute('stroke-dashoffset')) / Number(c.getAttribute('stroke-width')) }))`)
+check('a ring short of its target never looks closed, one that reached it is', gaps.length === 3 && gaps.some(g => g.share > 0.9 && g.share < 1) && gaps.every(g => (g.share < 1 ? g.gap >= 1.4 : g.gap === 0)), gaps)
 for (const k of ['protein', 'carbs', 'fat']) {
-  check(`${k}: the bar says planned of target in grams, and is filled by it`,
-    planBars?.[k]?.eaten === fmt(D.totals[k]) && planBars[k].target === `${fmt(W.targets[k])}g` && planBars[k].whole && near(planned?.rings.find(r => r[0] === k)?.[1], Math.min(1, D.totals[k] / W.targets[k]), 0.001),
+  check(`${k}: the row says planned of target in grams, and its ring is filled by it`,
+    planBars?.[k]?.eaten === fmt(D.totals[k]) && planBars[k].target === `${fmt(W.targets[k])}g` && near(planned?.rings.find(r => r[0] === k)?.[1], Math.min(1, D.totals[k] / W.targets[k]), 0.001),
     [planBars?.[k], D.totals[k], W.targets[k]])
 }
 check('the add-to-list is in the card', planned?.addInCard === true)
@@ -189,7 +192,7 @@ check('every other day is "Thu 17" style', wk.rows.slice(1).every(r => /^[A-Z][a
 check('each day\'s calories are its planned total, with "kcal" beside them', wk.rows.every((r, i) => num(r.kcal) === Math.round(W.week[i].totals.calories) && /kcal$/.test(r.kcalCtx ?? '')), wk.rows.map((r, i) => [r.kcal, W.week[i].totals.calories]))
 check('each day lists its meals', wk.rows.every((r, i) => W.week[i].names.every(n => (r.meals ?? '').includes(n))), wk.rows.map(r => r.meals))
 check('every row is a thumb-sized target', wk.rows.every(r => r.h >= 64), wk.rows.map(r => r.h))
-const weekSw = await ev(`(() => { const bar = document.querySelector('[data-week-day] [data-ring="calories"]'); const probe = document.createElement('i'); probe.style.color = bar ? getComputedStyle(bar.parentElement).getPropertyValue('--bar') : ''; document.body.append(probe); const ringCol = bar ? getComputedStyle(probe).color : null; probe.remove(); return [...document.querySelectorAll('[data-week-day]')].map(r => { const sw = r.querySelector('[data-kcal-swatch]'); return !!sw && getComputedStyle(sw).backgroundColor === ringCol && !!(sw.compareDocumentPosition(r.querySelector('[data-week-day-kcal]')) & Node.DOCUMENT_POSITION_FOLLOWING) }) })()`)
+const weekSw = await ev(`(() => { const bar = document.querySelector('[data-week-day] [data-ring="calories"]'); const probe = document.createElement('i'); probe.style.color = bar ? getComputedStyle(bar.parentElement).getPropertyValue('--ring-c') : ''; document.body.append(probe); const ringCol = bar ? getComputedStyle(probe).color : null; probe.remove(); return [...document.querySelectorAll('[data-week-day]')].map(r => { const sw = r.querySelector('[data-kcal-swatch]'); return !!sw && getComputedStyle(sw).backgroundColor === ringCol && !!(sw.compareDocumentPosition(r.querySelector('[data-week-day-kcal]')) & Node.DOCUMENT_POSITION_FOLLOWING) }) })()`)
 check('each day row has the calories swatch before its calories, in the ring colour', weekSw.length === 7 && weekSw.every(Boolean), weekSw)
 check('the strip steps aside in the week view', wk.strip === false)
 // THE PLANNED WEEK ON ITS MEAN, AND EACH DAY'S BAND (11 Dec 2026, the rulebook's Decision 4).
@@ -256,7 +259,7 @@ check('...and "on target" is mint, with no triangle', !!planned && planned.verdi
 console.log('\n[List] The shopping list takes the 7 days')
 const memo = () => ev(`(() => { const k = Object.keys(localStorage).find(k => k.startsWith('fitplan_grocery_built_v1:')); return k ? JSON.parse(localStorage.getItem(k)).days : null })()`)
 await open('/grocery?built=3&asked=7', '[data-testid="grocery-hero"]')
-await wait(800)
+for (let i = 0; i < 40 && (await memo()) !== 7; i++) await wait(200)
 const pill7 = await ev(`document.querySelector('[data-testid="grocery-horizon"]')?.textContent.trim()`)
 check('built over 3 days, asked for 7: the choice reads 7 days and the list was rebuilt for 7', pill7 === '7 days' && (await memo()) === 7, [pill7, await memo()])
 await open('/grocery?built=7&asked=7&n=2', '[data-testid="grocery-hero"]')

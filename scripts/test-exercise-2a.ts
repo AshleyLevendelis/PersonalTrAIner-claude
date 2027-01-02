@@ -143,7 +143,7 @@ console.log('\n4. One Plate calculator button under the sets, opening at the nex
   const at = grid.indexOf('data-testid="card-plate-calc"'), rows = grid.indexOf('{rowRefs.map('), add = grid.indexOf('data-testid="add-set"')
   check('it comes after the sets, beside Add set, and says its name', rows > 0 && add > rows && at > add && /data-testid="card-plate-calc"\s*>[\s\S]{0,140}Plate calculator\s*<\/button>/.test(grid), { at, rows, add })
   check('it opens at what the set to do next would LOG: typed, else the blank box\'s number', /const ref = activeRow \?\? /.test(grid) && /Number\(inputFor\(ref\)\.weight \|\| defaultWeightFor\(ref\)\)/.test(grid) && /onOpenPlateCalc\?\.\(kg \|\| 0, plateBarKg\(catalogEntry\)\)/.test(grid))
-  check('...only where a plate calculator means something (not a cable stack)', /const plateLift = !!onOpenPlateCalc && takesPlateCalculator\(catalogEntry\)/.test(grid) && /\{onCard && plateLift && \(/.test(grid))
+  check('...only where a plate calculator means something (not a cable stack, nor a weight hung from a belt)', /const plateLift = !!onOpenPlateCalc && takesPlateCalculator\(catalogEntry\)/.test(grid) && /\{onCard && plateLift && !catalogEntry\?\.accepts_added_load && \(/.test(grid))
   check('no weight box on the card holds one too', /const plateButton = plateLift && !onCard\b/.test(grid) && /\{plateButton && onOpenPlateCalc && \(/.test(grid))
 }
 

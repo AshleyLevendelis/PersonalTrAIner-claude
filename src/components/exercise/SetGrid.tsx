@@ -1126,8 +1126,6 @@ export function SetGrid({
   // Off today's card (Additional Work) the box keeps its disc.
   const plateLift = !!onOpenPlateCalc && takesPlateCalculator(catalogEntry)
   const plateButton = plateLift && !onCard
-  /** A lift done with or without a belt: the box holds the BW switch AND the plate button. */
-  const beltBox = plateButton && isBodyweightCapable
   const addWarmupButton = (
     <button
       type="button"
@@ -1216,6 +1214,10 @@ export function SetGrid({
         const didNotSave = sync === 'failed'
         const input = inputFor(ref)
         const isBW = input.isBodyweight
+        /** Logged, then a box changed and not ticked again: the row is no longer "done" until he ticks it. */
+        const kept = loggedRowFor(ref)
+        const edited = !!kept && (isBW !== !!(kept.is_bodyweight && !Number(kept.added_load_kg ?? 0)) || Number(input.reps) !== Number(kept.reps_completed)
+          || (!isBW && Number(input.weight) !== (Number(kept.added_load_kg ?? 0) || Number(kept.weight_kg))))
         const isPRSet = topPrRow === k
         const ghost = drivingGhostFor(ref)
         // The caption sits above the FIRST row of each block rather than
@@ -1362,8 +1364,9 @@ export function SetGrid({
           <div
             data-testid={warm ? 'warmup-row' : drop ? 'drop-row' : 'working-row'}
             data-sync={isSaved ? (sync ?? 'saved') : undefined}
-            // Done, to do now, or still to come: what the card draws its boxes and tick by (index.css, set-box).
-            data-row-state={onCard ? (isSaved ? 'done' : isActive ? 'now' : 'next') : undefined}
+            // Done, to do now, still to come, refused by the server, or changed since it was logged: what the card draws by (set-box).
+            // Only a set that is saved (or held to send itself) AND still says what was saved is "done".
+            data-row-state={onCard ? (didNotSave ? 'failed' : edited ? 'edited' : isSaved ? 'done' : isActive ? 'now' : 'next') : undefined}
             data-row-warm={onCard && warm ? '' : undefined}
             // THE TOUR'S TARGET IS THE WHOLE ROW when the weight must be typed:
             // the tour blocks every tap outside its spotlight, so a spotlight
@@ -1436,6 +1439,7 @@ export function SetGrid({
                   className="absolute right-[5px] top-1/2 h-8 w-[32px] -translate-y-1/2 px-0 text-[0.625rem] font-bold"
                   onClick={() => toggleBodyweight(ref)}
                   aria-label="Toggle bodyweight"
+                  aria-pressed={isBW}
                 >
                   BW
                 </Button>
@@ -1465,6 +1469,7 @@ export function SetGrid({
                 className="h-7 w-7 text-[0.625rem] font-bold px-0"
                 onClick={() => toggleBodyweight(ref)}
                 aria-label="Toggle bodyweight"
+                  aria-pressed={isBW}
               >
                 BW
               </Button>
@@ -1544,6 +1549,8 @@ export function SetGrid({
                   ? `Save ${setLabelLong(ref).toLowerCase()}`
                   : didNotSave
                     ? `${setLabelLong(ref)} didn't save — save it again`
+                    : edited
+                      ? `${setLabelLong(ref)} changed, save it again`
                     : sync === 'waiting'
                       ? `${setLabelLong(ref)} waiting to send`
                       : `${setLabelLong(ref)} saved`}
@@ -1617,7 +1624,7 @@ export function SetGrid({
                 <button
                   type="button"
                   onClick={() => handleDeleteSet(ref)}
-                  className={`flex shrink-0 items-center gap-1 text-[0.625rem] ${armed ? 'font-medium text-destructive' : 'text-muted-foreground'}`}
+                  className={`hit-slop-44 flex shrink-0 items-center gap-1 text-[0.625rem] ${armed ? 'font-medium text-destructive' : 'text-muted-foreground'}`}
                   aria-label={armed ? `Confirm delete ${setLabelLong(ref).toLowerCase()}` : `Delete ${setLabelLong(ref).toLowerCase()}`}
                 >
                   <Trash2 className="size-2.5" />
@@ -1796,13 +1803,15 @@ export function SetGrid({
           <Plus className={onCard ? 'size-4' : 'size-3'} aria-hidden />
           Add set
         </button>
-        {onCard && plateLift && (
+        {/* Not for a belt: one plate on a chain is not a bar, and +15 kg read as "lighter than the 20 kg bar". */}
+        {onCard && plateLift && !catalogEntry?.accepts_added_load && (
           <button
             type="button"
             className="body-key flex min-h-11 items-center gap-2 rounded-full px-4 text-[0.9375rem] font-semibold"
             onClick={() => {
               const ref = activeRow ?? rowRefs.filter(r => r.kind === 'working').pop()
-              const kg = ref ? Number(inputFor(ref).weight || defaultWeightFor(ref)) || Number(loggedRowFor(ref)?.weight_kg) : 0
+              // A set still waiting on "How was set 1?" has no weight of its own yet: the last one lifted, never an empty calculator.
+              const kg = (ref && Number(inputFor(ref).weight || defaultWeightFor(ref))) || Number(existingLogs[existingLogs.length - 1]?.weight_kg)
               onOpenPlateCalc?.(kg || 0, plateBarKg(catalogEntry))
             }}
             data-testid="card-plate-calc"
