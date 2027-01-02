@@ -12,7 +12,7 @@
 //     target a belt belongs on), never pregnant, never a rehab drill for a joint he has flagged, never over 0.35 of
 //     body weight or the heaviest implement he says he owns, and only with a way to hang it that fits the movement.
 //     It is OFFERED, never applied (his 1 Sep rule for any raise from the log), and so is every later belt step.
-//   - Otherwise the step is the rep target: beat the lowest set by one, up to 20 (the rep ceiling, 18 Nov 2026).
+//   - Otherwise the step is the rep target: beat the lowest set by one, up to 15 (20 until 2 Jan 2027); the next block brings a harder version.
 //     Nothing slows a lift the plan does not (his ruling: no tempo on chin-ups or dips).
 //   - "Too hard" holds; twice running on a belt, the belt comes down a step. Two sets under the bottom of the range
 //     hold. A set logged without the belt is not at the top. From 28 weeks pregnant nothing steps up.
@@ -25,8 +25,8 @@ import type { LiftEffort } from './lift-effort'
 
 /** The smallest added load a belt or a dumbbell takes, and every belt step after it. */
 export const BODYWEIGHT_ADDED_OFFER_KG = 2.5
-/** The rep ceiling for a lift whose resistance can be raised (18 Nov 2026): bodyweight alone is not capped. */
-export const BODYWEIGHT_REP_CEILING = 20
+/** How far reps are chased on a lift with no weight, or the plan's own top where it prints more. It was 20: sets of 19 is what that came to. */
+export const BODYWEIGHT_REP_CEILING = 15
 /** Sets under the bottom of the range that hold the lift. */
 /** Reps over the top of the range on one set that make the NEXT set the harder option (set-nudge's own margin). */
 const BODYWEIGHT_SET_NUDGE_OVER_TOP = 3

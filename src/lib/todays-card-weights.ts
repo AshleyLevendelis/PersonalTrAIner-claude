@@ -35,7 +35,7 @@ import type { TrainingExperience } from './types'
 import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import type { RelatedCardArgs, RelatedCardWeight } from './related-lift-price'
 import { MAIN_LIFT_VARIATIONS, VARIATION_SHARE } from './main-lift-variation'
-import { kitCeilingRow, heldRow, lowerOf } from './reps-first'
+import { kitCeilingRow, heldRow, lowerOf, windowTo } from './reps-first'
 
 /** The last date the lift's SLOT was trained: the lift or one of its close variations (layoff.ts slotLastDate, F1). A
  *  failed read of a variation counts as nothing logged there (the lift's own date stands, so the easing can only be the
@@ -1082,7 +1082,7 @@ async function bodyweightCard(
   // After Too hard or a session under the range, the row asks for what he got (reps-first.ts heldRow).
   const done = lastSession?.sets.slice(0, Math.max(1, Math.min(ex.sets, setsPrescribedOn(rows[0]?.date ?? null) ?? ex.sets))) ?? []
   const holding = step.kind === 'hold' && done.length > 0 && (lastSession!.effort === 'hard' || done.some(x => x.reps < range[0])) && (step.rowAddedKg ?? 0) >= Math.max(0, ...done.map(x => x.addedKg ?? 0))
-  const row = holding ? heldRow(range, Math.min(...done.map(x => x.reps))) : [range[0], Math.max(range[1], step.kind === 'add_rep' ? step.targetReps ?? 0 : 0)] as [number, number]
+  const row = holding ? heldRow(range, Math.min(...done.map(x => x.reps))) : step.kind === 'add_rep' && (step.targetReps ?? 0) > range[1] ? windowTo(range[0], step.targetReps!) : range
   return [ex.name, { ...step, holding, ...(row[0] !== printed[0] || row[1] !== printed[1] ? { row } : {}) }, 'bodyweight'] as const
 }
 

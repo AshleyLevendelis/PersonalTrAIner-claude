@@ -20,10 +20,12 @@ const STEP_BY_REPS = 15
 export const FEWEST_AFTER_STEP = 8, FEWEST_EVER = 6
 /** A row is never wider than this: 10-15, not 6-15. */
 const ROW_WIDTH = 5
-const windowTo = (low: number, top: number): [number, number] => [Math.max(low, top - ROW_WIDTH), top]
+export const windowTo = (low: number, top: number): [number, number] => [Math.max(low, top - ROW_WIDTH), top]
 
 /** Reps on every set that earn one step of `stepKg` at `kg`, for a lift that opened at `[low, high]`. */
 export function repsFirstTarget(kg: number, stepKg: number, [low, high]: readonly [number, number]): number {
+  // (One number and not a range is a fast lift's dose: it is never built on.)
+  if (low === high) return high
   // What he does now to do that much there, two in reserve both times (repsAfterStep, turned round).
   const then = Math.min(FEWEST_AFTER_STEP, low)
   const forTheStep = kg > 0 ? Math.ceil(30 * ((1 + (then + 1.5) / 30) * (1 + stepKg / kg) - 1) - 2 - 1e-9) : high
