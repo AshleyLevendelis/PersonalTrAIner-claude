@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------------------
 
 import { pickedEasyStep, easyAskAsShown, easyAskClampedNote } from './easy-ask'
-import { getDoubleProgressionRecommendation, heldBefore, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, resumeAfterDeloadFor, perSessionCap, catchUpBarred, progressionShape, isSmallLoad, achievedKg, saidForRange, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanSlotOn, type PlanWeekContext, type EasyAsk } from './progression-engine'
+import { getDoubleProgressionRecommendation, heldBefore, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, resumeAfterDeloadFor, perSessionCap, catchUpBarred, progressionShape, isSmallLoad, repShapeFor, achievedKg, saidForRange, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanSlotOn, type PlanWeekContext, type EasyAsk } from './progression-engine'
 import { lifterContextOf, knownTrainingLevel } from './lifter-context'
 import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
@@ -482,7 +482,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       const beforeDeload = afterDeload && log.lastDate ? await lastLoadingBefore(todayEx, log.lastDate) : undefined
       // A SMALL LOAD'S PROMISE SURVIVES THE DELOAD (22 Dec 2026): the number, the step it earned and the row are read from the
       // sessions before it, exactly as if the deload had not come between.
-      const onReps = beforeDeload?.date && isSmallLoad(achievedKg(beforeDeload), name)
+      const onReps = beforeDeload?.date && (isSmallLoad(achievedKg(beforeDeload), name) || atKitCeiling(name, achievedKg(beforeDeload), profile))
         ? await reads.recommendation(profileId, name, addDaysIso(beforeDeload.date, 1), parseRepsHigh(todayEx.reps), ctxFor(todayEx)) : null
       const kept = onReps != null && (onReps.repsTarget != null || !!onReps.earned)
       const load = kept ? { ...onReps!, note: `Back from your deload. ${onReps!.note}` } : log
@@ -519,7 +519,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         nextLoads[name] = eased
         nextNotes[name] = { note: `${say(last, eased)}${load.earned && eased === last && !late && !atKitCeiling(name, eased, profile) ? ' Get your reps and the step you earned comes next session.' : ''}`, didProgress: false, ...(load.holding ? { holding: true } : {}), staleEased: !!lay.perLift && eased < last,
           // At his kit's heaviest the reps he got to stand (kitCeilingRow, below); else reps first keeps its row.
-          ...(late && todayRange ? { repsRow: lateRow(load.opening ?? todayRange) } : eased === last && todayRange && reachedThen != null && atKitCeiling(name, eased, profile) ? { repsRow: kitCeilingRow(load.opening ?? todayRange, reachedThen) }
+          ...(late && todayRange ? { repsRow: lateRow(load.opening ?? todayRange) } : eased === last && todayRange && reachedThen != null && atKitCeiling(name, eased, profile) ? { repsRow: kitCeilingRow(load.opening ?? todayRange, reachedThen, repShapeFor(name, lifter ?? {})) }
             : load.repsRow && !load.earned && eased === last ? { repsRow: load.repsRow } : {}) }
         continue
       }
@@ -544,11 +544,11 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       // work than two months ago. From where he got to, up to 20 (reps-first.ts kitCeilingRow).
       const reached = reachedThen
       const shownKg = withWorkingLoadKg(todayEx, card.weightKg, profile ?? undefined).suggested_load_kg ?? card.weightKg
-      if (!currentWeek?.is_deload && todayRange && reached != null && shownKg <= (holdAnchors[name] ?? log.lastWeightKg) && atKitCeiling(name, shownKg, profile)) {
+      if (!currentWeek?.is_deload && todayRange && reached != null && shownKg <= (holdAnchors[name] ?? log.lastWeightKg) && atKitCeiling(name, shownKg, profile) && !load.paused) {
         // Hard, or short of his range or his sets: the reps he got, held (her weeks from 28 the same). Otherwise one more.
         // Read off the session before a deload, not the deload's own.
         const hold = heldThen || late
-        const row = kitCeilingRow(load.opening ?? todayRange, reached)
+        const row = kitCeilingRow(load.opening ?? todayRange, reached, repShapeFor(name, lifter ?? {}))
         nextLoads[name] = shownKg
         nextNotes[name] = { note: hold ? card.note : row[0] === row[1] ? `${shownKg}kg is as heavy as this goes for you. Same again, and make it fast.` : `${shownKg}kg is as heavy as this goes for you, so the reps climb: up to ${row[1]} on every set.`, didProgress: false, repsRow: row, ...(heldThen ? { holding: true } : {}) }
       } else if (late && !currentWeek?.is_deload && todayRange) {
@@ -867,7 +867,7 @@ export function cardCtxReader({ today, liveWeekPlan, mesocycle, planCreatedAt, p
   const rangeOnFor = (name: string) => (date: string): [number, number] | null => slotOn(name, date)?.range ?? null
   const lifter = lifterContextOf(profile)
   return (ex: Exercise): WorkingSetContext => ({ ...workingCtx(ex), offPlan: offPlanFor(ex.name), rangeOn: rangeOnFor(ex.name),
-    planOn: date => slotOn(ex.name, date), planToday: slotOn(ex.name, today, ex), ...(lifter ?? {}) })
+    planOn: date => slotOn(ex.name, date), planToday: slotOn(ex.name, today, ex), atCeiling: kg => atKitCeiling(ex.name, kg, profile), ...(lifter ?? {}) })
 }
 
 function planSlotReader({ today, liveWeekPlan, mesocycle, planCreatedAt, profile }: Pick<CardWeightsInput, 'today' | 'liveWeekPlan' | 'mesocycle' | 'planCreatedAt'> & { profile?: UserProfile | null }) {

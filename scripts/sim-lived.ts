@@ -3,6 +3,7 @@
 // does). It measures; it never fails. docs/plans/sim-lived.md says how to read it.
 //   --seeds s1,s2      how many draws of plan and person (default s1)
 //   --people FILE      another people file
+//   --source NAME      one plan source only (blueprint or scored)
 //   --save FILE        keep the records
 //   --compare FILE     an earlier --save: the same table beside it, and every card that is now heavier than it was
 //   --trace 7 "Lift"   one person's lift, session by session
@@ -19,7 +20,7 @@ import { build } from 'esbuild'
 const args = process.argv.slice(2)
 const opt = (n: string) => { const i = args.indexOf(`--${n}`); return i < 0 ? null : args[i + 1] }
 const root = fileURLToPath(new URL('..', import.meta.url)), people = resolve(opt('people') ?? join(root, 'scripts/sim-lived/people.json'))
-const seeds = (opt('seeds') ?? 's1').split(','), SOURCES = ['blueprint', 'scored'], HABITS = ['honest', 'ticker']
+const seeds = (opt('seeds') ?? 's1').split(','), SOURCES = opt('source') ? [opt('source')!] : ['blueprint', 'scored'], HABITS = ['honest', 'ticker']
 type Rec = { week: number; date: string; day: string; lift: string; deload: boolean; calib: boolean; reps: string; sets: number; intensity: string; planKg: number | null; cardKg: number | null; rightKg: number | null; aheadKg: number | null; done: [number | string, number, number | null][]; ramp: string | null; note: string | null }
 type Run = { seed: string; source: string; habit: string; idx: number; name: string; records: Rec[]; forecastMoves: { after: string; name: string; weekNumber: number; fromKg: number; toKg: number }[]; anchors: { week: number; lift: string; liftedKg: number; next: number | null }[]; fails: string[]; lived?: string[] }
 const OFF = 0.10

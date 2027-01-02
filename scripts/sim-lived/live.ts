@@ -141,6 +141,8 @@ async function main() {
         const noHeavier = late || !!note?.staleEased || !!note?.holding
         const perSet = rowEx.per_set_load?.map((s: any) => s.load_kg)
         const logs: any[] = []
+        // (The harder way: two seconds still takes about a tenth of the weight off him.)
+        const paused = /still for 2 seconds/.test(note?.note ?? '') ? 1.1 : 0
         let last = 0
         for (let s = 1; s <= (rowEx.sets ?? 0); s++) {
           let kg: number | null = external ? rowEx.suggested_load_kg! : null
@@ -158,7 +160,7 @@ async function main() {
           const band = !external && entry.equipment.some((q: string) => /band/i.test(q))
           if (!timed && !band && !isWarmupMove(rowEx)) {
             const addedKg = assist != null ? -assist : added
-            let cap = lifter.capacity(entry, kg, addedKg, s - 1)
+            let cap = lifter.capacity(entry, paused && kg ? kg * paused : kg, addedKg, s - 1)
             // Only where he cannot reach the bottom on a build-up-to weight, or cannot lift it once: he takes the heaviest step he can.
             if (external && kg! > 0 && isExternallyLoaded(entry) && (cap < 1 || (rowEx.calibration_ramp && s === 1 && cap < lo))) {
               const step = plateStepKg(loadingMode(entry)), was = kg!
@@ -180,7 +182,7 @@ async function main() {
             weight_kg: kg ?? 0, reps_completed: reps, rpe: null, is_bodyweight: kg == null, is_warmup: false, drop_index: 0, added_load_kg: added, unit: timed && !/m\b/.test(String(rowEx.reps)) ? 'seconds' : 'reps',
             completed_at: `${date}T18:${String(minute++ % 60).padStart(2, '0')}:00Z` })
         }
-        drawn.push({ rowEx, logs })
+        drawn.push({ rowEx: paused ? { ...rowEx, paused } : rowEx, logs })
         const final = logs[logs.length - 1]
         if (!TICKER && final && askEffort && !timed && !isWarmupMove(rowEx) && !(rowEx.suggested_load_kg == null && entry.equipment.some((q: string) => /band/i.test(q)))) {
           const left = last - final.reps_completed
@@ -198,7 +200,7 @@ async function main() {
       if (readable) {
         const warm = [...(day.warmup?.general?.length ? ['a few easy minutes'] : []), ...(day.warmup?.mobility ?? []).map((i: any) => i.name)].concat(drawn.filter(x => isWarmupMove(x.rowEx)).map(x => x.rowEx.name))
         lived.push(`${dn}: about ${dayLengthParts(day).workMinutes} min`, `  Warm-up: ${warm.join(', ').toLowerCase()}`)
-        drawn.filter(x => !isWarmupMove(x.rowEx)).forEach(({ rowEx: e, logs }, i) => lived.push(`  ${i + 1}. ${e.name}${e.superset_label ? ` [pair ${e.superset_label[0]}]` : ''} | ${e.sets} x ${e.reps} | ${[leftOf(e.intensity), restOf(e.rest)].filter(Boolean).join(', ')} | card: ${weightOf(e)}${rampOf(e)} | did: ${bandOnly(e) ? 'as written (a band: the app does not know its pull, and nothing here measures it)' : didOf(logs) || 'as written'}`))
+        drawn.filter(x => !isWarmupMove(x.rowEx)).forEach(({ rowEx: e, logs }, i) => lived.push(`  ${i + 1}. ${e.name}${e.superset_label ? ` [pair ${e.superset_label[0]}]` : ''} | ${e.sets} x ${e.reps} | ${[leftOf(e.intensity), restOf(e.rest)].filter(Boolean).join(', ')} | card: ${weightOf(e)}${e.paused ? ', each rep held still for 2 seconds' : ''}${rampOf(e)} | did: ${bandOnly(e) ? 'as written (a band: the app does not know its pull, and nothing here measures it)' : didOf(logs) || 'as written'}`))
         lived.push(...cardioLines(day))
       }
       // FINISH: the testing week / block build-up re-anchor, then the weeks-ahead forecast with today counted.

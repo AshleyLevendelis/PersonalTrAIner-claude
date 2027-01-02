@@ -26,6 +26,8 @@ export const PER_SESSION_CAP_OTHER = 0.05
 export interface MoveShape {
   lowerBodyCompound: boolean
   noCatchUp: boolean
+  /** Held by something about the body, or not known, and not by the level alone: every set must reach the top before a step. Absent: as noCatchUp. */
+  strict?: boolean
 }
 
 /**
