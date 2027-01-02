@@ -89,7 +89,7 @@ check('every day type is led by one tier 1 place (the easy days excepted), and o
 // ------------------------------------------------------------------------------------------------ the checks on a week
 type Rule = (c: Case) => string[]
 const onList: Rule = c => rowsOf(c.w).filter(r => !listed(r.slot).includes(r.base ?? r.name) || (r.base && !(r.tier === 1 && !learner(c) && MAIN_LIFT_VARIATIONS[r.base]?.includes(r.name)))).map(r => `${c.id} ${r.slot} ${r.name}`)
-const stoodIn: Rule = c => rowsOf(c.w).filter(r => r.for && !(SLOTS[r.for].standIn ?? []).includes(r.slot)).map(r => `${c.id} ${r.for} became ${r.slot}`)
+const stoodIn: Rule = c => rowsOf(c.w).filter(r => r.for && !(SLOTS[r.for].standIn ?? (c.p.training_days.filter(d => d.available).length === 2 ? SLOTS[r.for].twoDayStandIn : undefined) ?? []).includes(r.slot)).map(r => `${c.id} ${r.for} became ${r.slot}`)
 const FAST: SlotId[] = ['POWER', 'JUMP', 'ROTATION']
 /** A body-weight move asks for no more than the person's own strength allows, so its range may sit under the written one. */
 const brought = (c: Case, r: BlueprintRow) => { const most = bodyReps(c.p, r.name); return most != null && Number(r.reps.split('-')[1]) <= Math.max(most, 9) }
@@ -225,6 +225,19 @@ check(`a beginner's two optional walks, over every week of days (${walked.length
 check('from 60 and when pregnant it is the same two, not two more, and nothing set at another time of a lifting day', [{ age: 66, fitness_goal: 'functional' }, { age: 72, fitness_goal: 'fat_loss', session_duration_preference: '30-45' }, { gender: 'female', fitness_goal: 'fat_loss', health_conditions: ['pregnancy'] }].every(o => { const p = person({ training_experience: 'beginner', training_days: on(3), ...o } as Partial<UserProfile>), w = blueprintWeek(p, 1); return walksOf(p)?.length === 2 && w.covered && !w.cardio.some(c => c.on === 'training day') }))
 check('low recovery, said or from a hard class, gets no walk on a rest day', [{ recovery_capacity: 'low' }, { concurrent_activities: [{ name: 'Muay Thai', intensity: 0.8, days: ['Wednesday'] }] }].every(o => walksOf(person({ training_experience: 'beginner', fitness_goal: 'fat_loss', training_days: on(3), ...o } as Partial<UserProfile>))?.length === 0))
 check('broken: walks two days running, and no rest day left', [['Saturday', 'Sunday'], ['Tuesday', 'Thursday', 'Saturday', 'Sunday']].every(w => walkFaults(person({ training_days: on(3) }), w).length > 0))
+
+// THE SHORTEST WEEKS STILL PRESS AND PULL (1 Jan 2027): four hard sets of each, counted over the pressing and the pulling places; an upper limit on the clock too.
+const PRESSES: SlotId[] = ['H-PRESS', 'INCLINE', 'V-PRESS', 'ONE-ARM PRESS'], PULLS: SlotId[] = ['ROW', 'V-PULL']
+const thinIn = (c: Case) => { const of = (slots: SlotId[]) => rowsOf(c.w).filter(r => slots.includes(r.slot)).reduce((n, r) => n + r.sets, 0), press = of(PRESSES), pull = of(PULLS); return press < 4 || pull < 4 ? [`${c.id} press ${press} pull ${pull}`] : [] }
+const short = KITS.flatMap(equipment_access => LEVELS.flatMap(training_experience => GOALS.flatMap(fitness_goal => (['20-30', '30-45'] as const).flatMap(session_duration_preference => [2, 3, 4].flatMap(days => [34, 64].flatMap(age => [1, 3].flatMap(block => {
+  const p = person({ equipment_access, training_experience, fitness_goal, session_duration_preference, age, training_days: on(days), recovery_capacity: 'low' }), w = blueprintWeek(p, block)
+  return w.covered ? [{ id: `${equipment_access}/${training_experience}/${fitness_goal}/${session_duration_preference}/${days}d/${age}/b${block}`, p, w, block }] : []
+})))))))
+check(`low recovery, the two shortest sessions: four sets of pressing and four of pulling every week (${short.length} weeks)`, short.length > 1400 ? over(thinIn, short) : ['too few'])
+const second = short.filter(c => rowsOf(c.w).some(r => r.for === 'V-PRESS' || r.for === 'ONE-ARM PRESS'))
+check(`...where nothing can be pressed overhead yet, a second push-up does it, in the time asked for (${second.length} weeks)`, second.length > 0 ? second.flatMap(c => c.w.days.filter(d => d.minutes.total > d.minutes.max + 2).map(d => `${c.id} ${d.day} ${d.minutes.total}`)) : ['none'])
+check('...and only in a two-day week: three days have a third to press on', second.flatMap(c => (c.w.days.length > 2 ? [c.id] : [])))
+{ const c = structuredClone(second[0]); for (const d of c.w.days) d.rows = d.rows.filter(r => !r.for); check('broken: a week with one day\'s pressing', thinIn(c).length > 0) }
 
 console.log('\n4. Weeks the sheet does not write stay on the old engine, and say so')
 const why = (over: Partial<UserProfile>) => { const w = blueprintWeek(person(over)); return w.covered ? '' : w.why }

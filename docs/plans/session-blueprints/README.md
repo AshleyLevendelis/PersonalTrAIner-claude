@@ -31,3 +31,5 @@ was the marking's own people file, which gave them "60-75", a length the app doe
 **Step 4b, small sheet fixes (1 Jan 2027), still off.** `blueprints.md` (o). `code-plans.txt` is now made by `npm run print:blueprint-plans`, and waits for a new blind mark.
 
 **Step 5, the other roads (1 Jan 2027), still off.** "Update my plan" from an old plan, a break, a new block, the check-in, another kind of session, an ache that ends, kit and limits, a block done again: `blueprints.md` (p), `test:blueprint-roads`. The coach's reasons (`app-decisions.ts`) are now worded to be true of both generators.
+
+**Step 6, joined with the weight faults (2 Jan 2027), still off.** The six weight fixes (`docs/plans/sim-lived.md`) are in, with the weeks ahead coming down for a lift he is still finding and a first price that fails safe. `blueprints.md` (q): two short days press twice.

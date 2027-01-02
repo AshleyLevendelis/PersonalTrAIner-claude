@@ -42,6 +42,8 @@ export interface Slot {
   orElse?: readonly string[]
   /** Only when that is empty too: the slots that stand in, each once if the day does not already hold it. */
   standIn?: readonly SlotId[]
+  /** What takes the place in a two-day week that has no exercise for it: two days have no third to make it up on. */
+  twoDayStandIn?: readonly SlotId[]
   /** Working sets a week it gives: whole, then half. */
   trains: { whole?: string; half?: readonly string[] }
   /** A leg lift of more than one joint: never under 90 s rest. */
@@ -97,9 +99,11 @@ export const SLOTS: Record<SlotId, Slot> = {
   'V-PRESS': { word: 'Overhead', trains: { whole: 'front delts', half: ['side delts', 'triceps'] },
     names: { gym: ['Dumbbell Shoulder Press', 'Shoulder Press Machine'], home: ['Dumbbell Shoulder Press'], dumbbell: ['Dumbbell Shoulder Press'], body: ['Pike Push-Ups'] },
     supported: ['Shoulder Press Machine', 'Dumbbell Shoulder Press'],
-    orElse: ['Half-Kneeling Single-Arm Dumbbell Press', 'Pike Push-Ups (Hands Raised)', 'Landmine Press', 'Band Shoulder Press'] },
+    orElse: ['Half-Kneeling Single-Arm Dumbbell Press', 'Pike Push-Ups (Hands Raised)', 'Landmine Press', 'Band Shoulder Press'],
+    // (Nothing to press overhead and not yet able to: a second push-up, or the whole week's pressing is one day's two sets.)
+    twoDayStandIn: ['H-PRESS'] },
   'ONE-ARM PRESS': { word: 'One-Arm Press', trains: { whole: 'front delts', half: ['side delts', 'triceps', 'trunk'] },
-    names: all('Half-Kneeling Single-Arm Dumbbell Press'), orElse: ['Landmine Press', 'Pike Push-Ups', 'Pike Push-Ups (Hands Raised)'] },
+    names: all('Half-Kneeling Single-Arm Dumbbell Press'), orElse: ['Landmine Press', 'Pike Push-Ups', 'Pike Push-Ups (Hands Raised)'], twoDayStandIn: ['H-PRESS'] },
   ROW: { word: 'Row', trains: { whole: 'back', half: ['biceps', 'rear delts'] },
     names: { gym: ['Chest-Supported Row', 'Seated Cable Row', 'Seated Machine Row'], home: ['Dumbbell Rows', 'Chest-Supported Row'], dumbbell: ['Bent-Over Dumbbell Row', 'Single-Arm Kettlebell Row'], body: ['Table Row', 'Towel Row'] },
     lead: { gym: ['T-Bar Rows'] },

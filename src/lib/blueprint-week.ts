@@ -429,7 +429,7 @@ function buildDay(w: Who, week: Week, day: string, type: DayTypeId, ctx: Ctx & {
     const got = main ? { name: main } : pick(w, week, today, place.slot, place, paired)
     if ('name' in got) { take(place, keyOf(place), place.slot, got.name, main ? week.bases.get(day) : undefined); continue }
     let stood = false
-    for (const [i, slot] of (SLOTS[place.slot].standIn ?? []).entries()) {
+    for (const [i, slot] of (SLOTS[place.slot].standIn ?? (ctx.twoDays ? SLOTS[place.slot].twoDayStandIn : undefined) ?? []).entries()) {
       // Once on a day: a lower day that already has its curl does not get a second one.
       if (i > 0 && (places.some(x => x.slot === slot) || drafts.some(d => d.slot === slot))) continue
       if (i > 1 && drafts.some(d => d.place.slot === place.slot && d.slot === SLOTS[place.slot].standIn![i - 1])) continue
@@ -444,6 +444,9 @@ function buildDay(w: Who, week: Week, day: string, type: DayTypeId, ctx: Ctx & {
     const names = drafts.filter(d => d.place.slot === place.slot && d.slot !== place.slot).map(d => SLOTS[d.slot].word.toLowerCase())
     if (stood) leftOut[leftOut.length - 1].words += `, so ${names.join(' and ')} ${names.length > 1 ? 'take' : 'takes'} its place`
   }
+
+  // (Where a push-up had to stand in for an overhead press, the day's trunk hold is the first to go if the clock is short: a push-up is held by the trunk too.)
+  if (drafts.some(d => d.slot === 'H-PRESS' && SLOTS[d.place.slot].twoDayStandIn)) drafts = drafts.map(d => (d.slot === 'ANTI-ROTATION' ? { ...d, place: { ...d.place, must: undefined } } : d))
 
   // 2. Fit it: the most places for the window, the set cap, then the clock. The lowest non-essential place goes, whole.
   const win = WINDOWS[w.window]

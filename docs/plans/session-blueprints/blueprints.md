@@ -579,3 +579,13 @@ Held over the twelve people, off the sheet or on it, by `test:blueprint-roads`.
 - **Another kind of session** is priced by the sheet. **An ache that ends** gives back the pairs as well as the exercises.
 - **Opening the app moves nothing.** The repair that puts a late press back with the big lifts was moving a leg curl written to follow a hip thrust.
 - **A week's note never says "close to failure"**: nothing on the sheet but a small lift's last set is.
+
+## (q) Two short days still press twice (2 Jan 2027)
+
+Measured over 5,120 low-recovery 20-30 minute weeks (four goals, four levels, two to six days, four kits, two ages, all four blocks): 64 held under four hard sets of pressing, none under four of pulling. All were one week: **two days, body weight only, novice**. They cannot do a pike push-up yet, so the overhead place on the second day was empty and the week's pressing was one pair of push-up sets. The same hole was in their longer sessions too (two or three sets).
+
+- **A second push-up takes the overhead place, in a two-day week only** (`twoDayStandIn`): four sets a week at 20-30 minutes, the row beside it in a pair, so pulling is four as well. Three days have a third to press on.
+- **What gives way is the day's trunk hold, and only where the clock is short.** A push-up is held by the trunk as well; nothing else in the week presses.
+- The pair rests stay. Two sets twice a week is thin but enough to hold and, at this level, to build: four hard sets a week is the low end of what still grows a muscle (Schoenfeld 2017's under-five group, Iversen 2021 on training short of time), and frequency and effort carry it. Every other short low-recovery week was already at four to nine sets of pressing and four to eleven of pulling.
+- Not touched: 24 of those weeks have a day of 36 to 39 minutes in the last two blocks, all body weight and aged 64 with an everyday-strength or conditioning goal, where an unloaded lift takes 15 to 20 reps. The day says so.
+
