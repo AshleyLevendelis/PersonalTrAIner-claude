@@ -7,6 +7,21 @@ Gym pack (604, full list not visible), hand-picked YouTube videos, filming our o
 first and "Find a video on YouTube" under it. The button stays on every exercise, with a clip or without one; an exercise with no usable
 clip shows the button alone. The button is the existing one (his 17 Nov "YouTube search"): a search in a new tab, not a hand-picked video.
 
+**All 850 in the app: his words, 2 Jan 2027, "movekit had 850 exercises, make sure all are in"**. Measured the same day: 209 clips already
+serve 218 of our 272 exercises; of the other 641, 23 are names the app already holds (catalogue, near-copies, machine versions) and 618-619
+are new to it (196 bodyweight, 107 dumbbell, 71 barbell, 50 cable, 50 suspension straps, 44 kettlebell, 81 stretches or mobility, 37 cardio).
+The lead's shape (CSCS), for the build:
+- Every one is findable in search, opens with its clip and steps, and can be added, swapped in and logged. A clip that is the same movement
+  as one of ours joins that exercise; it never becomes a second entry (histories would split).
+- The PLANS still choose only from the coach-written list. A new movement joins that list one at a time, when a coach would pick it
+  (front runners: straps rows and presses, landmine and one-arm dumbbell work for home kits).
+- SAFETY FIRST, before any can be picked: each needs its joints, kit, level, how it is weighed and its pregnancy answer, so the hard stops
+  (injuries, load ceilings, pregnancy, "never again") hold on it exactly as on ours. One with an answer missing is view-only until it has one.
+  The maker's own tags carry none of these. Tagged by rule from a parent where there is one, by hand otherwise, then reviewed.
+- Two build steps: (1) clips on our own exercises; (2) the other 641. New kit ticks needed for step 2: suspension straps first.
+- Licence: playing them inside the app, offline too, is allowed (section 3). Their files AND their text or metadata as a set must not sit in
+  this public repository; both go in private storage.
+
 - **Coverage, matched by NAME only** (their sitemap, 850 names): 109 of our 272 exactly, about 229 (84%) with close names, 133 of the
   148 the blueprints use (90%). Each close match must be LOOKED AT before it is wired: a wrong movement is worse than none.
 - **No match, keep the YouTube button**: Deficit Push-Ups, Table Row, Single-Leg Sliding Leg Curl, Iso-Lateral Kneeling Leg Curl,
