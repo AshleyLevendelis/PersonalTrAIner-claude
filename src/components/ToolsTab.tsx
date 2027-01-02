@@ -163,8 +163,8 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
   const todaysConditioning = (todayCell?.movedTo ? null : todayCell?.session)?.recommendedCardio
 
   const [historyCount, setHistoryCount] = useState<{ sessions: number; prs: number } | null>(null)
-  /** The lifts logged in the last seven days, for the figure beside the history row. */
-  const [history, setHistory] = useState<{ date: string; lifts?: string[] }[]>([])
+  /** The lifts logged in the last seven days (null: not read, which is never "nothing"), for the figure beside the history row. */
+  const [history, setHistory] = useState<{ date: string; lifts?: string[] }[] | null>(null)
   const [groceryCount, setGroceryCount] = useState<{ total: number; checked: number } | null>(null)
   const [plateOpen, setPlateOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -429,7 +429,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
     return clock(Math.floor((timers.mode === mode ? timers.elapsedMs : 0) / 1000))
   }
 
-  const weekLifts = history.filter(h => h.date > addDays(todayDate, -7) && h.date <= todayDate).flatMap(h => h.lifts ?? []).map(name => ({ name, sets: 1 }))
+  const weekLifts = (history ?? []).filter(h => h.date > addDays(todayDate, -7) && h.date <= todayDate).flatMap(h => h.lifts ?? []).map(name => ({ name, sets: 1 }))
 
   const eyebrow = weekEyebrow(mesocycle, liveWeek)
   const progress = programProgress(mesocycle, liveWeek)
@@ -630,7 +630,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
               <BodyStage place="small" side="back" sex={bodyFor(cardProfile?.gender)} exercises={weekLifts} />
               <BodyStage place="small" side="front" sex={bodyFor(cardProfile?.gender)} exercises={weekLifts} />
             </span>
-            <figcaption className="mt-1 text-[0.75rem] text-muted-foreground">{weekLifts.length ? 'Trained in the last 7 days' : 'Nothing lifted in 7 days'}</figcaption>
+            <figcaption className="mt-1 text-[0.75rem] text-muted-foreground">{weekLifts.length ? 'Trained in the last 7 days' : history ? 'Nothing lifted in 7 days' : '\u00a0'}</figcaption>
           </figure>
           <div className="min-w-0 flex-1 basis-[9.5rem]">
             {rows.filter(r => r.group === 'Plan').map((row, i) => toolsRow(row, i > 0))}

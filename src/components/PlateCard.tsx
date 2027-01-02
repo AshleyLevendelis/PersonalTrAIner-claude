@@ -30,7 +30,7 @@ export function PlateCard({ liftName, startKg, onOpen }: {
     setLastStart(startKg)
     setKg(clampPlateKg(startKg))
   }
-  const key = 'body-key flex size-14 shrink-0 items-center justify-center rounded-full disabled:opacity-40'
+  const key = 'body-key flex size-[min(3.5rem,56px)] shrink-0 items-center justify-center rounded-full disabled:opacity-40'
 
   return (
     <div data-plate-card className="body-panel p-5">
@@ -48,7 +48,8 @@ export function PlateCard({ liftName, startKg, onOpen }: {
         </span>
         <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[0.8125rem] text-muted-foreground">{PLATE_CARD_BAR_KG} kg bar <ChevronRight className="size-3.5" aria-hidden /></span>
       </button>
-      <div data-plate-stepper className="mt-2 flex items-center justify-between gap-2">
+      {/* The number takes what its two keys leave, so "102.5" never runs under the + (large text, narrow phones). */}
+      <div data-plate-stepper className="@container mt-2 flex items-center justify-between gap-2">
         <button
           type="button"
           data-plate-step="down"
@@ -60,7 +61,7 @@ export function PlateCard({ liftName, startKg, onOpen }: {
           <Minus className="size-5" aria-hidden />
         </button>
         <p className="flex min-w-0 items-baseline gap-1.5">
-          <span data-plate-kg className="tabular-mono text-[3.25rem] font-bold leading-none tracking-[-.045em]">{fmtKg(kg)}</span>
+          <span data-plate-kg className="tabular-mono text-[length:clamp(1.25rem,calc((100cqw-112px-3.25rem)/2.75),3.25rem)] font-bold leading-none tracking-[-.045em]">{fmtKg(kg)}</span>
           <span className="text-[1.0625rem] text-muted-foreground">kg</span>
         </p>
         <button

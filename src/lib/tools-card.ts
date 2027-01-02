@@ -10,7 +10,7 @@
 // and the week and block come off the mesocycle.
 // ---------------------------------------------------------------------------
 import { greedyPlatesPerSide } from '@/lib/plate-math'
-import { drawnBarKg } from '@/lib/load-prescription'
+import { drawnBarKg, loadingMode } from '@/lib/load-prescription'
 import { getExerciseEntry } from '@/lib/exercise-db'
 import { protocolNameOf, describeRoundPreset, blockShape, type RoundConfig } from '@/lib/timer-engine'
 import { clock, workingSeconds } from '@/lib/round-setup'
@@ -73,7 +73,8 @@ function barbellLiftOf(day: WorkoutDay | null | undefined): { name: string; kg: 
     if (kg == null || !(kg >= PLATE_CARD_BAR_KG)) continue
     const entry = getExerciseEntry(ex.name)
     // The set panel's own rule for a bar loaded at both ends (a landmine is tagged only "barbell", and led the card as one).
-    if (drawnBarKg(entry) !== PLATE_CARD_BAR_KG) continue
+    // ...and priced as a bar: a lift that can be done with either (Romanian deadlifts) is priced per dumbbell.
+    if (!entry || loadingMode(entry) !== 'barbell' || drawnBarKg(entry) !== PLATE_CARD_BAR_KG) continue
     return { name: ex.name, kg }
   }
   return null

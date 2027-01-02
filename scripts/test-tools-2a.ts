@@ -106,6 +106,7 @@ console.log('\n2. Which lift the card starts on\n')
   check('past days never count, done or missed', nextBarbellLift(week.slice(0, 2), today) === null)
   check('after this week, next week\'s plan', nextBarbellLift(week.slice(0, 2), today, [day([ex(dbName, 20)]), day([ex(benchName, 70)])])?.kg === 70)
   check('a lift lighter than the bar is not a plate question', nextBarbellLift([{ date: today, state: 'due', session: day([ex(benchName, 15)]) }], today) === null)
+  check('a lift priced per dumbbell is never put on a bar', ['Romanian Deadlifts', 'Skull Crushers'].every(n => nextBarbellLift([{ date: today, state: 'due', session: day([ex(n, 28)]) }], today) === null))
   check('a bar loaded at one end is not what the card draws', ['Landmine Press', 'Landmine Rotation', 'Trap Bar Deadlift', 'T-Bar Rows'].every(n => nextBarbellLift([{ date: today, state: 'due', session: day([ex(n, 40)]) }], today) === null))
   check('nothing ahead: no lift is named', nextBarbellLift([], today, []) === null)
 }

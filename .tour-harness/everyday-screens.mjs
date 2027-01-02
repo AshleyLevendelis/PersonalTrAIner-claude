@@ -358,5 +358,12 @@ for (const [w, h, f] of [[390, 844, 20], [360, 740, 20], [360, 740, 16], [390, 8
   check(`J3. "Plate calculator" is clear of its buttons and its lift takes two lines at most (${f}px at ${w})`, !!p && !p.over && !p.out && p.lines <= 2, p)
   if (f === 20) await shot(`j-plates-${w}`)
 }
+// A WEIGHT OF FOUR FIGURES BETWEEN ITS KEYS (the 2 Jan 2027 review): the big number neither runs under a key nor moves one.
+for (let i = 0; i < 120; i++) { const k = await ev(`Number($q('[data-plate-kg]')?.textContent)`); if (k === 102.5) break; await ev(`$q('[data-plate-step="${k < 102.5 ? 'up' : 'down'}"]')?.click()`) }
+for (const [w, h, f] of [[390, 844, 20], [320, 640, 16], [320, 640, 20]]) {
+  await size(w, h, f); await show(`$q('[data-plate-card]')`)
+  const p = await ev(`(() => { const [d, u] = ['down', 'up'].map(k => $box($q('[data-plate-step="' + k + '"]'))), n = $q('[data-plate-kg]'), t = n?.nextElementSibling, c = $box($q('[data-plate-card]')); if (!d || !u || !t || !c) return null; const a = n.getBoundingClientRect(), b = t.getBoundingClientRect(); return { kg: n.textContent, left: Math.round(a.left - d.r), right: Math.round(u.l - b.right), inside: u.r <= c.r } })()`)
+  check(`J4. 102.5 kg stands between its keys (${f}px at ${w})`, p?.kg === '102.5' && p.left >= 0 && p.right >= 0 && p.inside, p)
+}
 
 await finish('The everyday screens read as they should.')

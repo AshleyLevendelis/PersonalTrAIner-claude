@@ -2,7 +2,7 @@
 
 Newest first. One line each.
 
-- [ ] **THE PHONE IN THE BODY LOOK, PART 2: NUTRITION, THE CHAT AND TOOLS (2 JAN 2027, his "now do nutrition, chat and tools").** `docs/plans/phone-body-look.md`, part 2. Goes live after part 1, on its own full run.
+- [x] **THE PHONE IN THE BODY LOOK, PART 2: NUTRITION, THE CHAT AND TOOLS (2 JAN 2027, his "now do nutrition, chat and tools").** `docs/plans/phone-body-look.md`, part 2. Goes live after part 1, on its own full run.
   - **Chosen by him** (1 Jan): bars in place of the 11 Nov circle of five rings. Nothing else he ruled on moved: + Water, the split bars, the round "I ate this" ticks, a miss never amber, outlined offers.
   - **Decided here**: the log button sits on the first screen; a bar's number moves inside the fill before the fill can cut through it; a muscle is shown in the chat only beside an answer about one lift, and
     never near pain, a symptom or a referral (a wrong "no" costs a picture, a wrong "yes" lights up a sore knee). Tools' figure counts seven days, by what each lift is aimed at, and says when there is nothing.
@@ -10,6 +10,10 @@ Newest first. One line each.
   - **Quiet words were too faint on the new panels, in most themes, Nightshift's Exercise included (live since part 1)**: 3.5-4.4:1. `verify:theme-screens` skipped every text on a gradient, so it had measured
     four texts in the chat and said nothing. It reads each gradient at its worst colour now, and Tools too; one rule on the app's shell lifts the quiet and action inks. 31 themes × 5 screens, all 4.5:1 or better.
     **Theme contrast figures before 2 Jan 2027 left out every text on a gradient.**
+  - **Full run 2 Jan 2027**: 970 checks; the failures were 11 drivers reading the old capitals, labels or layout (re-aimed, re-run green) and the four that always fail here (no database ×3, the stale coach exam).
+  - **Independent review, five faults, all fixed**: the plate card put a per-dumbbell lift (Romanian deadlifts) on a bar; a lit figure could stand beside pain two messages back, a condition or a "health professional" (the
+    last eight messages are read now, and none is drawn in a red flag's quiet); "Nothing lifted in 7 days" over a history that was not read; an unlit figure for a move that lights nothing; 102.5 kg ran under the + on a
+    narrow phone or large text. 8 deliberate breaks, all caught. Checks: `test:body-look`, `test:tools-2a`, `verify:everyday-screens` J4. Not on a real phone.
   - **CSCS**: nothing prescribed changes.
 - [x] **THE PHONE IN THE BODY LOOK, PART 1: HOME AND EXERCISE (1 JAN 2027, his "Build the body look").** `docs/plans/phone-body-look.md`. Merged to `main` with the watch's look 2 Jan 2027, on his "make the phone and watch live on my app".
   - **Chosen by him** from a fourth drawing. Built: today's muscles on a figure (his or hers), the session's name unboxed, the big weight and reps with the loaded bar, a violet draining rest, a floating tab

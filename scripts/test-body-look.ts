@@ -135,10 +135,18 @@ for (const [asked, reply] of [
   ['my knee hurts when I squat', 'Romanian deadlifts ask much less of the knee, so they are a kinder choice today than anything that bends it deeply.'],
   ['my lower back is sore', WHY], ['I felt dizzy after that set', WHY], ['why does it pull there?', `${WHY} If it gets sharper, see a physio.`],
 ]) check(`pain, a symptom or being sent to somebody never lights a muscle: "${asked}"`, turn(asked, reply) === null, turn(asked, reply))
+const LEAVE = 'I would leave Romanian deadlifts out for a few days and come back to them when it has settled, a little lighter.'
+const talk = (...said: string[]) => liftForReply(said.map((content, i) => ({ role: i % 2 ? 'assistant' : 'user', content })), said.length - 1)
+check('...nor the answer to "how long has it been there?"', talk('My back hurts', 'How long has it been there?', 'About a week, on the left side', LEAVE) === null)
+check('...nor a condition, nor a health professional', talk('I have a slipped disc, can I deadlift?', LEAVE) === null && talk('can I?', `${WHY} Ask a qualified health professional first.`) === null && talk('I have high blood pressure, what then?', WHY) === null)
+check('...and an ordinary talk before it changes nothing', talk('how was my week?', 'Good: three sessions of four.', 'what does it work?', WHY) === 'Romanian Deadlifts')
+check('a move that lights nothing has no picture, never an unlit one', turn('what is it for?', 'Kettlebell swings are there for your hips and your engine, short and quick, and they end the session well.') === null)
 const chatSrc = readFileSync('src/components/ChatAssistant.tsx', 'utf8')
 check('the chat draws it in the bubble, and only from that rule', (chatSrc.match(/place="reply"/g) ?? []).length === 1 && /\{replyLift\(i\) && <BodyStage place="reply"/.test(chatSrc))
 const toolsSrc = readFileSync('src/components/ToolsTab.tsx', 'utf8')
-check('Tools shows both sides of the last seven days, and says so, or that there is nothing', /h\.date > addDays\(todayDate, -7\) && h\.date <= todayDate/.test(toolsSrc) && /side="back"/.test(toolsSrc) && /side="front"/.test(toolsSrc) && /'Trained in the last 7 days' : 'Nothing lifted in 7 days'/.test(toolsSrc))
+check('Tools shows both sides of the last seven days, and says so, or that there is nothing', /h\.date > addDays\(todayDate, -7\) && h\.date <= todayDate/.test(toolsSrc) && /side="back"/.test(toolsSrc) && /side="front"/.test(toolsSrc) && /'Trained in the last 7 days' : history \? 'Nothing lifted in 7 days'/.test(toolsSrc))
+check('...a history that could not be read is never "nothing lifted"', /useState<[^\n]*\| null>\(null\)/.test(toolsSrc.split('\n').find(l => /\[history, setHistory\]/.test(l)) ?? ''))
+check('...and after a red flag no reply has a figure until the quiet ends', /getTime\(\) < redFlagNow\.until \? null : liftForReply/.test(chatSrc))
 check('a timer tile shows what its Start would run, never a made-up length', /COUNTDOWN_OPENS_AT_MIN \* 60_000/.test(toolsSrc) && /COUNTDOWN_OPENS_AT_MIN/.test(readFileSync('src/components/timers/TimersPanel.tsx', 'utf8')))
 const barsSrc = readFileSync('src/components/nutrition/NutritionRings.tsx', 'utf8')
 check('a bar\'s number is never cut by the edge of its fill: at the top, or inside', /const inside = tall \* \(1 - fill\) < NUMBER_FOOT_PX/.test(barsSrc) && /data-inside=\{inside \|\| undefined\} style=\{inside \?/.test(barsSrc))

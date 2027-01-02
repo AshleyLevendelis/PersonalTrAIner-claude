@@ -12148,7 +12148,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
 
   /** The video buttons for the coach message at `index`: only under a reply to his how-to or video ask (exercise-video.ts). */
   /** The one lift this answer is about, whose muscles stand beside it (reply-lift.ts). */
-  const replyLift = (index: number) => liftForReply(messages, index)
+  const redFlagNow = readRedFlag(profile.id)
+  const replyLift = (index: number) => (redFlagNow && getAppNow(profile.id).getTime() < redFlagNow.until ? null : liftForReply(messages, index))
   const videoForReply = (index: number) => videosForMessage(messages, index, todayPlan ? todayPlan.exercises.map(e => e.name) : [])
 
   const markdownComponents = {
