@@ -246,7 +246,9 @@ function pick(w: Who, week: Week, day: Set<string>, slot: SlotId, place: Place, 
   const mostly = SLOTS[slot].trains.whole !== 'trunk' && slot !== 'V-PULL' && !(w.steady && slot === 'SINGLE-LEG')
   // (A weight before none, over both lists, even the same lift twice in a week: a second pair of names is no reason to train a lift with nothing.)
   for (const loaded of mostly ? [true, false] : [null]) for (const [i, list] of lists.entries()) {
-    let can = list.filter(n => w.pool.has(n) && (loaded === null || loadable(n) === loaded) && !(n === 'Hanging Leg Raises' && healthCautionApplies(w.profile)))
+    let can = list.filter(n => w.pool.has(n) && (loaded === null || loadable(n) === loaded) && !(n === 'Hanging Leg Raises' && healthCautionApplies(w.profile))
+      // (In the shortest session a small lift is done with both sides at once: one side at a time is twice the clock, and the place would go.)
+      && !(w.window === '20-30' && place.tier === 3 && EACH_SIDE.has(n) && !list.every(x => EACH_SIDE.has(x))))
     if (can.length === 0) continue
     let from: string[] = []
     if (place.tier === 1 || (place.tier === 2 && !w.learner && !(w.steady && slot === 'SINGLE-LEG'))) {
@@ -474,7 +476,7 @@ function placesOf(w: Who, type: DayTypeId, ctx: Ctx, out: (slot: SlotId, why: Le
     const lead = at('HINGE', 1), second = at('HINGE', 2), thrust = at('THRUST', 1)
     if (lead || second) out('HINGE', 'injury')
     const curl = at('CURL'), iso = at('QUAD-ISO')
-    if (curl && !curl.sets && WINDOWS[w.window].min >= 30) swap(curl, { sets: 4, pair: undefined }); if (iso) gone(iso)
+    if (curl && !curl.sets && WINDOWS[w.window].min >= 45) swap(curl, { sets: 4, pair: undefined }); if (iso) gone(iso)
     if (lead) { const other = at('THRUST'); if (other) gone(other); swap(lead, { slot: 'THRUST', was: 'HINGE' }) }
     if (second) { if (/^Lower A/.test(type)) gone(second); else swap(second, { slot: 'THRUST', was: 'HINGE' }) }
     if (thrust && /^C /.test(type)) { const slot = canLoad(w, 'SINGLE-LEG') || !canLoad(w, 'QUAD-2') ? 'SINGLE-LEG' as const : 'QUAD-2' as const, twin = at(slot); if (twin) gone(twin); swap(thrust, { slot, vary: true }) }
@@ -513,7 +515,7 @@ function buildDay(w: Who, week: Week, day: string, type: DayTypeId, ctx: Ctx & {
   }
   for (const place of places) {
     const paired = !!place.pair && !w.learner
-    const led = place.tier === 1 ? week.mains.get(day) : undefined, main = led && week.used.get(led) === place.slot ? led : undefined
+    const led = place.tier === 1 ? week.mains.get(day) : undefined, main = led && (week.used.get(led) === place.slot || everyName(w, place.slot).includes(led)) ? led : undefined
     const got = main ? { name: main } : pick(w, week, today, place.slot, place, paired)
     // (Nothing with a weight here, and the slot behind it has: that one, past a beginner. A day's lead has been chosen already.)
     const behind = 'name' in got && !main && w.level !== 'beginner' && w.kit !== 'body' && !loadable(got.name) && place.slot !== 'V-PULL' && !(w.steady && place.slot === 'SINGLE-LEG') ? SLOTS[place.slot].standIn?.[0] : undefined
@@ -573,6 +575,8 @@ function buildDay(w: Who, week: Week, day: string, type: DayTypeId, ctx: Ctx & {
     if (big.length) return true
     for (const tier of [3, 2] as const) for (const d of [...drafts].reverse()) {
       const both = drafts.filter(o => d.place.pair && o.place.pair === d.place.pair)
+      // (For muscle the press and the pull keep their third set while there is small work to give up instead.)
+      if (tier === 2 && w.goal === 'hypertrophy' && drafts.some(o => !o.place.must)) return false
       if (d.place.tier !== tier || both.length !== 2 || (w.learner && tier < 3) || both.some(o => o.extra || setsOf(w, o.place) < 3)) continue
       for (const o of both) { o.extra = -1; more.set(o.key, -1) }
       return true

@@ -44,8 +44,8 @@ export const GENERAL: Record<string, Rule> = {
   'past a beginner the Romanian deadlift is the bar\'s, where there is a bar': (p, ws) => (p.equipment_access !== 'full_gym' || p.training_experience === 'beginner' || ((p.age ?? 0) >= 60 && p.training_experience === 'novice') ? [] : ws.filter(w => w.days.some(d => d.rows.some(r => r.name === 'Romanian Deadlifts')) && !w.days.some(d => d.rows.some(r => /^Barbell Romanian/.test(r.name)))).map(w => `block ${w.block}`)),
   'no day is five minutes under the time asked for': (p, ws) => (low(p) || p.training_experience === 'beginner' || ((p.age ?? 0) >= 60 && p.training_experience === 'novice') || !well(p) || (body(p) && minutes(p) >= 60) ? [] : ws.flatMap(w => w.days.filter(d => d.minutes.total < minutes(p) - 5).map(d => `block ${w.block} ${d.type} ${d.minutes.total}`))),
   'six days for muscle at high recovery: five of them lift': (p, ws) => (muscle(p) && p.recovery_capacity === 'high' && !low(p) && (p.age ?? 0) < 60 && !body(p) && daysOf(p) >= 6 && ws[0].days.length < 5 ? [`${ws[0].days.length}`] : []),
-  '20 to 30 minutes for muscle: six sets of chest and six of back, and an arm or a side delt': (p, ws) => {
-    if (!muscle(p) || p.session_duration_preference !== '20-30' || low(p) || daysOf(p) < 3 || body(p) || !well(p) || p.training_experience === 'beginner' || (p.age ?? 0) >= 60) return []
+  'short sessions for muscle: six sets of chest and six of back a week, and an arm or a side delt': (p, ws) => {
+    if (!muscle(p) || minutes(p) > 30 || low(p) || daysOf(p) < 3 || body(p) || !well(p) || p.training_experience === 'beginner' || (p.age ?? 0) >= 60) return []
     const chest = sets(ws[0], r => ['H-PRESS', 'INCLINE', 'CHEST-ISO'].includes(r.slot)), back = sets(ws[0], r => PULL.includes(r.slot)), small = sets(ws[0], r => ['BICEPS', 'TRICEPS', 'SIDE DELT'].includes(r.slot))
     return chest < 6 || back < 6 || !small ? [`chest ${chest} back ${back} small ${small}`] : []
   },

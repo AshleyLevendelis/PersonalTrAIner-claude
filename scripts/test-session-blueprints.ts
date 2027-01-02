@@ -208,10 +208,42 @@ console.log(`\n2. The people (${named} weeks) and the grid (${cases.length - nam
 check('every grid week is written', uncovered.filter(u => !/^\S+ block/.test(u)))
 for (const [name, rule] of RULES) check(name, over(rule, cases))
 
+const PRESSES: SlotId[] = ['H-PRESS', 'INCLINE', 'V-PRESS', 'ONE-ARM PRESS'], PULLS: SlotId[] = ['ROW', 'V-PULL']
 const many = crowd(500).map(p => ({ p, ws: blocksFor(p) })), who = (p: UserProfile) => `${p.display_name} ${p.age}${p.gender![0]} ${p.fitness_goal}/${p.training_experience}/${p.equipment_access}/${p.session_duration_preference}/${p.training_days.filter(d => d.available).length}d/${p.recovery_capacity}/${p.injuries}`
 console.log(`\n2b. People it was not written for: the general rules (${many.length} people, four blocks each)`)
 check('every one of them gets a week', many.filter(x => x.ws.length !== 4).map(x => who(x.p)))
 for (const [name, rule] of Object.entries(GENERAL)) check(name, many.flatMap(x => { const bad = rule(x.p, x.ws); return bad.length ? [`${who(x.p)}: ${[...new Set(bad)].slice(0, 2).join(', ')}`] : [] }))
+
+{
+  const rule = GENERAL['short sessions for muscle: six sets of chest and six of back a week, and an arm or a side delt']
+  const cells = (['full_gym', 'home_gym'] as const).flatMap(equipment_access => LEVELS.slice(1).flatMap(training_experience => (['20-30', '30-45'] as const).flatMap(session_duration_preference => [3, 4, 5].flatMap(n => (['male', 'female'] as const).map(gender => person({ equipment_access, training_experience, session_duration_preference, gender, training_days: on(n), height_cm: 160 + n * 3 }))))))
+  check(`...and in every one of ${cells.length} cells of level, kit, length, days and sex`, cells.flatMap(p => rule(p, blocksFor(p)).map(f => `${p.equipment_access}/${p.training_experience}/${p.session_duration_preference}/${p.training_days.filter(d => d.available).length}d/${p.gender}: ${f}`)))
+}
+// Each general rule, broken once: the property is gone from one person's blocks, and the check says so.
+{
+  const at = (f: (p: UserProfile) => boolean) => structuredClone(many.find(x => f(x.p) && x.ws.length === 4)!), rows = (x: { ws: BlueprintWeek[] }) => x.ws.flatMap(w => rowsOf(w))
+  const plainGym = (p: UserProfile) => p.equipment_access === 'full_gym' && !p.injuries.length && !p.concurrent_activities && !p.running_goal && !p.health_conditions?.length && (p.age ?? 0) < 50 && p.training_experience !== 'beginner' && p.recovery_capacity !== 'low' && p.fitness_goal === 'hypertrophy'
+  const bodyOnly = (p: UserProfile) => p.equipment_access === 'bodyweight' && !p.injuries.length && !p.concurrent_activities && !p.running_goal && !p.health_conditions?.length && (p.age ?? 0) < 50
+  const broken: Record<string, [(p: UserProfile) => boolean, (x: { p: UserProfile; ws: BlueprintWeek[] }) => void]> = {
+    'pregnant: no hip thrust or bridge, and no bigger lift changes as the weeks go on': [p => !!p.health_conditions?.includes('pregnancy'), x => { rowsOf(x.ws[0])[1].name = 'Hip Thrust' }],
+    'a hinge with nothing in the hands is never a working lift': [plainGym, x => { rows(x)[0].name = 'Bodyweight Good Morning' }],
+    'never two days led by a hip thrust, where the legs can lead one': [plainGym, x => { for (const d of x.ws[0].days) Object.assign(d.rows.find(r => r.tier === 1)!, { slot: 'THRUST' }) }],
+    'rest follows the effort: nothing in the hands, or a band, is never over 75 s': [bodyOnly, x => { rows(x).find(r => !r.reps.endsWith(' s'))!.rest = 150 }],
+    'no weight to add: the bigger moves get harder, never the same three blocks running': [bodyOnly, x => { for (const w of x.ws) w.days.forEach((d, i) => d.rows.forEach(r => { const o = x.ws[0].days[i].rows.find(q => q.at === r.at)!; Object.assign(r, { name: o.name, cue: o.cue, reps: '8-12' }) })) }],
+    'body weight only: every day pushes and pulls': [bodyOnly, x => { x.ws[0].days[0].rows = x.ws[0].days[0].rows.filter(r => !PRESSES.includes(r.slot)) }],
+    'past a beginner the Romanian deadlift is the bar\'s, where there is a bar': [plainGym, x => { for (const r of rows(x)) if (r.slot === 'HINGE') r.name = 'Romanian Deadlifts' }],
+    'no day is five minutes under the time asked for': [plainGym, x => { x.ws[1].days[0].minutes.total = 12 }],
+    'six days for muscle at high recovery: five of them lift': [p => p.fitness_goal === 'hypertrophy' && p.recovery_capacity === 'high' && p.equipment_access !== 'bodyweight' && !p.running_goal && !p.concurrent_activities && (p.age ?? 0) < 60 && p.training_days.filter(d => d.available).length === 6, x => { x.ws[0].days = x.ws[0].days.slice(0, 4) }],
+    'short sessions for muscle: six sets of chest and six of back a week, and an arm or a side delt': [p => plainGym(p) && /^[23]0/.test(p.session_duration_preference) && p.training_days.filter(d => d.available).length > 2, x => { for (const r of rows(x)) if (r.slot === 'INCLINE') r.sets = 0 }],
+    'a lift with a weight never becomes one without': [plainGym, x => { rowsOf(x.ws[2])[1].name = 'Push-Ups' }],
+    'no band or body weight leads a day where there is a weight': [plainGym, x => { rows(x).find(r => r.tier === 1)!.name = 'Band Lat Pulldown' }],
+    'a bigger lift stays for the plan': [plainGym, x => { rowsOf(x.ws[2]).find(r => r.tier === 2)!.name = 'Arnold Press' }],
+    'fat loss: trunk work every week': [p => p.fitness_goal === 'fat_loss' && !p.injuries.length && !p.running_goal, x => { for (const d of x.ws[1].days) d.rows = d.rows.filter(r => r.slot !== 'TRUNK' && r.slot !== 'ANTI-ROTATION') }],
+    'three days of a gym: not the same pull every day': [p => p.equipment_access === 'full_gym' && !p.injuries.length && !p.running_goal && !p.concurrent_activities && p.training_days.filter(d => d.available).length === 3, x => { for (const r of rows(x)) if (PULLS.includes(r.slot)) r.name = 'Seated Cable Row' }],
+    'muscle gain from 45 minutes: biceps and triceps, both, every week': [p => plainGym(p) && !/^[23]0/.test(p.session_duration_preference), x => { for (const d of x.ws[0].days) d.rows = d.rows.filter(r => r.slot !== 'TRICEPS') }],
+  }
+  for (const [name, rule] of Object.entries(GENERAL)) { const b = broken[name], x = b && at(b[0]); if (x) { const before = rule(x.p, x.ws).length; b[1](x); check(`broken: ${name}`, before === 0 && rule(x.p, x.ws).length > 0) } else check(`broken: ${name}`, false, 'nobody to break it on') }
+}
 
 console.log('\n3. Hard stops asked for directly')
 const pregnant = [1, 2, 3, 4].flatMap(block => KITS.flatMap(equipment_access => LEVELS.map(training_experience => ({ p: person({ gender: 'female', weight_kg: 66, equipment_access, training_experience, health_conditions: ['pregnancy'], training_days: on(3 + (block % 2)) }), block }))))
@@ -243,7 +275,6 @@ check('low recovery, said or from a hard class, gets no walk on a rest day', [{ 
 check('broken: walks two days running, and no rest day left', [['Saturday', 'Sunday'], ['Tuesday', 'Thursday', 'Saturday', 'Sunday']].every(w => walkFaults(person({ training_days: on(3) }), w).length > 0))
 
 // THE SHORTEST WEEKS STILL PRESS AND PULL (1 Jan 2027): four hard sets of each, counted over the pressing and the pulling places; an upper limit on the clock too.
-const PRESSES: SlotId[] = ['H-PRESS', 'INCLINE', 'V-PRESS', 'ONE-ARM PRESS'], PULLS: SlotId[] = ['ROW', 'V-PULL']
 const thinIn = (c: Case) => { const of = (slots: SlotId[]) => rowsOf(c.w).filter(r => slots.includes(r.slot)).reduce((n, r) => n + r.sets, 0), press = of(PRESSES), pull = of(PULLS); return press < 4 || pull < 4 ? [`${c.id} press ${press} pull ${pull}`] : [] }
 const short = KITS.flatMap(equipment_access => LEVELS.flatMap(training_experience => GOALS.flatMap(fitness_goal => (['20-30', '30-45'] as const).flatMap(session_duration_preference => [2, 3, 4].flatMap(days => [34, 64].flatMap(age => [1, 3].flatMap(block => {
   const p = person({ equipment_access, training_experience, fitness_goal, session_duration_preference, age, training_days: on(days), recovery_capacity: 'low' }), w = blueprintWeek(p, block)
