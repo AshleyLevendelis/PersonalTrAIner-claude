@@ -151,7 +151,7 @@ public class QaReviewTest extends QaBase {
         ac.restart().start().resume(); pump(); assertFalse(WorkoutService.LIVE.running); assertNull(TodayStore.sessionDay); assertTrue(words(), words().contains("Upper") && words().contains("Start workout"));
         assertEquals(1, got("lift-end").size()); JSONObject e = got("lift-end").get(0); assertEquals(day, e.getString("date")); assertTrue("it ended at his last set", Math.abs(e.getLong("endedAt") - acted) < 60_000); FakeHealth.ended(); pump(); assertNull(workout);
     }
-    @Test public void theTileAloneNoticesIt() throws Exception { left(true); nextDay(); app.getSharedPreferences("pt_today", 0).edit().putString("json", upper().toString()).commit(); assertEquals("TODAY", new TodayTile().words(app)[0]); assertFalse(WorkoutService.LIVE.running); }
+    @Test public void theTileAloneNoticesIt() throws Exception { left(true); nextDay(); app.getSharedPreferences("pt_today", 0).edit().putString("json", upper().toString()).commit(); assertEquals("Today", new TodayTile().words(app)[0]); assertFalse(WorkoutService.LIVE.running); }
     @Test public void theAppAloneNoticesIt() throws Exception { left(true); SystemClock.setCurrentTimeMillis(now() + 2 * 3600_000L); ac.restart().start().resume(); pump(); assertEquals("the same day: here to save", "SUMMARY", scr()); tap("Save"); assertEquals(1, got("lift-end").size()); }
     @Test public void leftOnScreenItEndsToo() throws Exception { left(false); FakeHealth.recording = false; FakeHealth.otherApp = true; back(); tap("Continue"); pass(95 * 60_000); assertEquals("SUMMARY", scr()); }
     @Test public void aKilledLiftOpenedTheNextDay() throws Exception { // 4
