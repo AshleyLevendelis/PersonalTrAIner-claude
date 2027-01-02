@@ -799,6 +799,7 @@ export const EQUIPMENT_QUALITY: Record<string, 'high' | 'medium' | 'low'> = {
   // trainee's own mass.
   bodyweight: 'medium',
   'ab wheel': 'medium',
+  'suspension straps': 'medium',
   'medicine ball': 'medium',
   'plyo box': 'medium',
   // Loadable, but by an accommodating resistance curve (lightest exactly
@@ -975,7 +976,7 @@ export function worseKitOnSession(entry: ExerciseEntry, pool: ExerciseEntry[], n
  */
 const APPARATUS_NOT_LOAD = new Set([
   'pull-up bar', 'dip bars', 'bodyweight', 'bench', 'incline bench',
-  'plyo box', 'squat rack', 'ab wheel', 'jump rope', 'assisted pull-up machine',
+  'plyo box', 'squat rack', 'ab wheel', 'jump rope', 'assisted pull-up machine', 'suspension straps',
 ])
 
 /**
@@ -7504,6 +7505,8 @@ export function getConstrainedPool(
      * meets a pool with a hole in it, and THEN each held-back move becomes the version he can do (withDayOneVersions).
      */
     template?: boolean
+    /** The session sheets' own pool, and a move asked for by name: the entries only they use are in it (exercise-sheet-rows.ts). */
+    sheet?: boolean
   } = {},
 ): ExerciseEntry[] {
   const throwaway: ConstraintTrace = {
@@ -7512,7 +7515,7 @@ export function getConstrainedPool(
     pool_size_after_each_stage: { equipment: 0, injury: 0, style: 0, skill: 0, final: 0 },
   }
   let pool = EXERCISE_DATABASE.filter(
-    e => !e.retired && !(opts.template && DAY_ONE_VERSIONS.has(e.name)) && !exclusions.some(ex => ex.toLowerCase() === e.name.toLowerCase())
+    e => !e.retired && !(e.sheet_only && !opts.sheet) && !(opts.template && DAY_ONE_VERSIONS.has(e.name)) && !exclusions.some(ex => ex.toLowerCase() === e.name.toLowerCase())
   )
   pool = stageEquipmentFilter(pool, profile, throwaway)
   const equipmentOnly = [...pool]
@@ -7901,7 +7904,7 @@ function buildExercisePlan(chosenProfile: UserProfile, exclusions: string[] = []
   // Pre-filter: retired entries, then manual exclusions
   // (A version of a move the day-one rule brought is never picked for its own sake: withDayOneVersions puts it in.)
   let pool = EXERCISE_DATABASE.filter(e => {
-    if (e.retired || DAY_ONE_VERSIONS.has(e.name)) return false
+    if (e.retired || e.sheet_only || DAY_ONE_VERSIONS.has(e.name)) return false
     const excluded = exclusions.some(ex => ex.toLowerCase() === e.name.toLowerCase())
     if (excluded) {
       trace.exclusion_filtered.push({

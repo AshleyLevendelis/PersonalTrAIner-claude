@@ -44,6 +44,12 @@ export interface Slot {
   ladder?: readonly string[]
   /** The step a man and a woman of each level begin on. */
   from?: Readonly<Record<Level, readonly [number, number]>>
+  /** ...AND WITH A SMALL PIECE OF KIT THAT TAKES NO WEIGHT, its own ladder in place of that one: the first of these the person has the kit for. */
+  ladderWith?: readonly { kit: 'suspension straps' | 'resistance band'; steps: readonly string[]; from: Readonly<Record<Level, readonly [number, number]>> }[]
+  /** At the end of the list for somebody with this joint on theirs: kind to it, and no better than the list for anybody else. */
+  sore?: Readonly<Record<string, readonly string[]>>
+  /** Only when everything above, a stand-in aside, is empty: poorer than any of it, and better than leaving the place out. */
+  last?: readonly string[]
   /** Working sets a week it gives: whole, then half. */
   trains: { whole?: string; half?: readonly string[] }
   /** A leg lift of more than one joint: never under 90 s rest. */
@@ -55,69 +61,80 @@ export interface Slot {
 const all = (...names: string[]): Record<Kit, readonly string[]> => ({ gym: names, home: names, dumbbell: names, body: names })
 
 export const SLOTS: Record<SlotId, Slot> = {
-  SQUAT: { word: 'Squat', words: { 'Leg Press': 'Leg Press', 'Hack Squat': 'Hack Squat', 'Goblet Squats': 'Goblet Squat', 'Dumbbell Front Squat': 'Front Squat', 'Box Squat (Bodyweight)': 'Box Squat', 'Wall Sit': 'Wall Sit' }, legs: true, trains: { whole: 'quads', half: ['glutes'] },
+  SQUAT: { word: 'Squat', words: { 'Leg Press': 'Leg Press', 'Hack Squat': 'Hack Squat', 'Goblet Squats': 'Goblet Squat', 'Dumbbell Front Squat': 'Front Squat', 'Box Squat (Bodyweight)': 'Box Squat', 'Wall Sit': 'Wall Sit', 'Suspension Assisted Squat': 'Strap Squat' }, legs: true, trains: { whole: 'quads', half: ['glutes'] },
     names: { gym: ['Barbell Squats', 'Leg Press', 'Hack Squat'], home: ['Goblet Squats'], dumbbell: ['Goblet Squats'], body: ['Tempo Air Squat', 'Split Squat (Bodyweight)'] },
     lead: { home: ['Barbell Squats', 'Goblet Squats'] },
     supported: ['Leg Press', 'Goblet Squats', 'Box Squat (Bodyweight)'],
     ladder: ['Box Squat (Bodyweight)', 'Box Squat (Bodyweight): A lower seat', 'Tempo Air Squat', 'Split Squat (Bodyweight)', 'Split Squat (Bodyweight): Back foot raised', 'Split Squat (Bodyweight): Back foot raised, hold 2 s at the bottom', 'Pistol Squat Progression'],
     from: { beginner: [1, 1], novice: [3, 3], intermediate: [4, 4], advanced: [5, 5] },
+    ladderWith: [{ kit: 'suspension straps', steps: ['Suspension Assisted Squat', 'Suspension Assisted Squat: Less help from the arms', 'Tempo Air Squat', 'Split Squat (Bodyweight)', 'Suspension Split Squat', 'Suspension Split Squat: Hold 2 s at the bottom', 'Pistol Squat Progression'],
+      from: { beginner: [0, 0], novice: [2, 2], intermediate: [4, 4], advanced: [4, 4] } }],
     orElse: ['Goblet Squats', 'Spanish Squat', 'Box Squat (Bodyweight)', 'Wall Sit'] },
   'SIT-TO-STAND': { word: 'Box Squat', words: { 'Goblet Squats': 'Goblet Squat', 'Low Box Step-Up': 'Step-Up' }, legs: true, trains: { whole: 'quads', half: ['glutes'] },
     names: { gym: ['Goblet Squats', 'Leg Press'], home: ['Goblet Squats'], dumbbell: ['Goblet Squats'], body: ['Box Squat (Bodyweight)'] }, orElse: ['Box Squat (Bodyweight)', 'Low Box Step-Up'] },
   HINGE: { word: 'Hinge', words: { 'Trap Bar Deadlift': 'Deadlift', Deadlifts: 'Deadlift', 'Sumo Deadlift': 'Deadlift' }, legs: true, trains: { whole: 'hamstrings', half: ['glutes'] },
-    names: { gym: ['Barbell Romanian Deadlift (RDL)', 'Romanian Deadlifts'], home: ['Barbell Romanian Deadlift (RDL)', 'Romanian Deadlifts', 'Single-Leg Dumbbell RDL'], dumbbell: ['Romanian Deadlifts', 'Single-Leg Dumbbell RDL'], body: ['Single-Leg RDL (Bodyweight)'] },
+    names: { gym: ['Barbell Romanian Deadlift (RDL)', 'Romanian Deadlifts'], home: ['Barbell Romanian Deadlift (RDL)', 'Romanian Deadlifts', 'Single-Leg Dumbbell RDL', 'Dumbbell B-Stance Romanian Deadlift'], dumbbell: ['Romanian Deadlifts', 'Single-Leg Dumbbell RDL', 'Dumbbell B-Stance Romanian Deadlift', 'Kettlebell Romanian Deadlift', 'Band Romanian Deadlift'], body: ['Single-Leg RDL (Bodyweight)'] },
     lead: { gym: ['Trap Bar Deadlift', 'Deadlifts'], home: ['Trap Bar Deadlift', 'Deadlifts'] },
     // (A bar for anybody past their first months who has one: a pair of dumbbells runs out of hand before a hamstring. A beginner learns it with the dumbbells.)
     supported: ['Romanian Deadlifts', 'Kettlebell Deadlift'],
     ladder: ['Single-Leg RDL (Bodyweight): One hand on a wall', 'Single-Leg RDL (Bodyweight)', 'Single-Leg RDL (Bodyweight): Reach to the floor', 'Single-Leg RDL (Bodyweight): Reach to the floor, hold 2 s'],
     from: { beginner: [0, 0], novice: [0, 0], intermediate: [1, 1], advanced: [1, 1] },
+    ladderWith: [{ kit: 'resistance band', steps: ['Band Romanian Deadlift'], from: { beginner: [0, 0], novice: [0, 0], intermediate: [0, 0], advanced: [0, 0] } }],
     // A sore back or hip has no loaded hinge in the catalogue (the cable pull-through is out too): a hip thrust leads one day, another day is led by
     // the legs, and every one keeps its curl (blueprint-week.ts noHinge). The hinge itself is practised in the warm-up, never as a working lift.
     standIn: ['THRUST'] },
   THRUST: { word: 'Glutes', legs: true, leadReps: 't2', trains: { whole: 'glutes', half: ['hamstrings'] },
-    names: { gym: ['Hip Thrust', 'Machine Hip Thrust', 'Smith Machine Hip Thrust'], home: ['Dumbbell Hip Thrust', 'Single-Leg Glute Bridge'], dumbbell: ['Single-Leg Glute Bridge', 'Glute Bridge'], body: ['Single-Leg Glute Bridge', 'Glute Bridge'] },
+    names: { gym: ['Hip Thrust', 'Machine Hip Thrust', 'Smith Machine Hip Thrust'], home: ['Dumbbell Hip Thrust', 'Single-Leg Glute Bridge'], dumbbell: ['Dumbbell Glute Bridge', 'Single-Leg Glute Bridge', 'Glute Bridge'], body: ['Single-Leg Glute Bridge', 'Glute Bridge'] },
     lead: { home: ['Hip Thrust', 'Dumbbell Hip Thrust'] },
-    supported: ['Machine Hip Thrust', 'Smith Machine Hip Thrust', 'Dumbbell Hip Thrust', 'Glute Bridge'],
+    supported: ['Machine Hip Thrust', 'Smith Machine Hip Thrust', 'Dumbbell Hip Thrust', 'Dumbbell Glute Bridge', 'Glute Bridge'],
     ladder: ['Glute Bridge', 'Single-Leg Glute Bridge', 'Single-Leg Glute Bridge: Shoulders raised on a low step', 'Single-Leg Glute Bridge: Shoulders raised, hold 2 s at the top', 'Single-Leg Glute Bridge: Shoulders and foot raised'],
     from: { beginner: [0, 0], novice: [1, 1], intermediate: [1, 1], advanced: [2, 2] },
     orElse: ['Glute Bridge', 'Multi-Hip Machine'] },
-  'GLUTE-ISO': { word: 'Glutes', trains: { whole: 'glutes' }, names: { gym: ['Cable Pull-Through', 'Hip Abduction Machine', 'Glute Kickback Machine'], home: [], dumbbell: [], body: [] } },
+  'GLUTE-ISO': { word: 'Glutes', trains: { whole: 'glutes' }, names: { gym: ['Cable Pull-Through', 'Hip Abduction Machine', 'Glute Kickback Machine'], home: ['Band Pull-Through', 'Frog Pump'], dumbbell: ['Band Pull-Through', 'Frog Pump'], body: ['Frog Pump'] } },
   'SINGLE-LEG': { word: 'Single-Leg', legs: true, trains: { whole: 'quads', half: ['glutes'] },
     names: { gym: ['Bulgarian Split Squats', 'Walking Lunges', 'Step-Ups'], home: ['Bulgarian Split Squats', 'Dumbbell Reverse Lunge'], dumbbell: ['Dumbbell Reverse Lunge', 'Walking Lunges'], body: ['Reverse Lunge (Bodyweight)', 'Split Squat (Bodyweight)'] },
     supported: ['Step-Ups', 'Low Box Step-Up', 'Split Squat (Bodyweight)'],
     steady: ['Step-Ups', 'Split Squat (Bodyweight)', 'Dumbbell Reverse Lunge'],
     ladder: ['Low Box Step-Up', 'Low Box Step-Up: Higher step', 'Reverse Lunge (Bodyweight)', 'Reverse Lunge (Bodyweight): Front foot on a low step', 'Step-Ups (Bodyweight): Knee-high step', 'Cossack Squat (Bodyweight)'],
     from: { beginner: [0, 0], novice: [1, 1], intermediate: [2, 2], advanced: [3, 3] },
-    orElse: ['Low Box Step-Up', 'Split Squat (Bodyweight)'],
+    ladderWith: [{ kit: 'suspension straps', steps: ['Suspension Assisted Reverse Lunge', 'Low Box Step-Up: Higher step', 'Suspension Assisted Single-Leg Squat', 'Suspension Assisted Single-Leg Squat: Less help from the arms', 'Suspension Split Squat', 'Suspension Split Squat: Hold 2 s at the bottom'],
+      from: { beginner: [0, 0], novice: [1, 1], intermediate: [2, 2], advanced: [3, 3] } }],
+    orElse: ['Goblet Reverse Lunge', 'Goblet Split Squat', 'Low Box Step-Up', 'Split Squat (Bodyweight)'],
     // (Nothing for one leg with a weight in the hands, and two dumbbells that could be: a second squat.)
     standIn: ['QUAD-2'] },
-  'QUAD-2': { word: 'Leg Press', words: { 'Hack Squat': 'Hack Squat', 'Goblet Squats': 'Goblet Squat', 'Dumbbell Front Squat': 'Front Squat' }, legs: true, trains: { whole: 'quads', half: ['glutes'] },
-    names: { gym: ['Leg Press', 'Hack Squat'], home: ['Goblet Squats'], dumbbell: ['Goblet Squats'], body: [] },
+  'QUAD-2': { word: 'Leg Press', words: { 'Hack Squat': 'Hack Squat', 'Goblet Squats': 'Goblet Squat', 'Heels-Elevated Goblet Squat': 'Goblet Squat', 'Dumbbell Front Squat': 'Front Squat' }, legs: true, trains: { whole: 'quads', half: ['glutes'] },
+    // (At home the week's other squat was the same one: with the heels up it is the thighs', and a move of its own.)
+    names: { gym: ['Leg Press', 'Hack Squat'], home: ['Heels-Elevated Goblet Squat', 'Goblet Squats'], dumbbell: ['Heels-Elevated Goblet Squat', 'Goblet Squats'], body: [] },
     standIn: ['SINGLE-LEG'] },
   'QUAD-ISO': { word: 'Leg Extension', trains: { whole: 'quads' },
     names: { gym: ['Leg Extensions'], home: ['Reverse Nordic Curl'], dumbbell: ['Reverse Nordic Curl'], body: ['Reverse Nordic Curl'] } },
   CURL: { word: 'Leg Curl', equals: true, trains: { whole: 'hamstrings' },
-    names: { gym: ['Seated Leg Curl', 'Lying Leg Curl'], home: ['Dumbbell Leg Curl', 'Seated Band Leg Curl', 'Sliding Leg Curl'], dumbbell: ['Dumbbell Leg Curl', 'Seated Band Leg Curl', 'Sliding Leg Curl'], body: ['Sliding Leg Curl', 'Prone Hamstring Curl (Bodyweight)'] },
+    names: { gym: ['Seated Leg Curl', 'Lying Leg Curl'], home: ['Dumbbell Leg Curl', 'Seated Band Leg Curl', 'Suspension Hamstring Curl', 'Sliding Leg Curl'], dumbbell: ['Dumbbell Leg Curl', 'Seated Band Leg Curl', 'Suspension Hamstring Curl', 'Sliding Leg Curl'], body: ['Suspension Hamstring Curl', 'Sliding Leg Curl', 'Prone Hamstring Curl (Bodyweight)'] },
     ladder: ['Prone Hamstring Curl (Bodyweight)', 'Sliding Leg Curl', 'Sliding Leg Curl: Hips higher, feet further out', 'Single-Leg Sliding Leg Curl', 'Nordic Hamstring Curl'],
     from: { beginner: [0, 0], novice: [1, 1], intermediate: [1, 1], advanced: [2, 2] },
-    orElse: ['Seated Band Leg Curl', 'Sliding Leg Curl'] },
+    ladderWith: [{ kit: 'suspension straps', steps: ['Suspension Hamstring Curl', 'Suspension Hamstring Curl: Hips as high as they go', 'Suspension Hamstring Curl: Hold 2 s with the heels in', 'Single-Leg Sliding Leg Curl', 'Nordic Hamstring Curl'],
+      from: { beginner: [0, 0], novice: [0, 0], intermediate: [1, 1], advanced: [2, 2] } }],
+    orElse: ['Seated Band Leg Curl', 'Sliding Leg Curl', 'Single-Leg Hamstring Bridge', 'Long-Lever Hamstring Bridge'] },
   'H-PRESS': { word: 'Press', words: { 'Push-Ups': 'Push-Up', 'Knee Push-Ups': 'Push-Up', 'Incline Push-Ups': 'Push-Up', 'Decline Push-Ups': 'Push-Up' },
     ladder: ['Wall Push-Ups', 'Incline Push-Ups', 'Knee Push-Ups', 'Knee Push-Ups: Pause at the bottom', 'Push-Ups', 'Push-Ups: Pause at the bottom', 'Decline Push-Ups: Feet on a low step', 'Decline Push-Ups: Feet on a chair', 'Decline Push-Ups: Feet on a chair, pause at the bottom', 'Archer Push-Ups'],
     from: { beginner: [2, 1], novice: [4, 2], intermediate: [6, 4], advanced: [7, 6] }, trains: { whole: 'chest', half: ['front delts', 'triceps'] },
     names: { gym: ['Dumbbell Bench Press', 'Chest Press Machine'], home: ['Dumbbell Bench Press', 'Push-Ups'], dumbbell: ['Dumbbell Floor Press', 'Push-Ups'], body: ['Push-Ups', 'Deficit Push-Ups'] },
     lead: { gym: ['Barbell Bench Press'], home: ['Barbell Bench Press', 'Dumbbell Bench Press'] },
     supported: ['Chest Press Machine', 'Dumbbell Bench Press', 'Dumbbell Floor Press', 'Incline Push-Ups'],
+    sore: { shoulders: ['Neutral-Grip Dumbbell Press', 'Dumbbell Floor Press', 'Kettlebell Floor Press'] },
     orElse: ['Neutral-Grip Dumbbell Press', 'Dumbbell Floor Press', 'Incline Push-Ups', 'Push-Ups (Fists)', 'Incline Push-Ups (Fists)', 'Incline Dumbbell Press', 'Knee Push-Ups', 'Wall Push-Ups', 'Cushion Chest Squeeze'] },
   INCLINE: { word: 'Incline Press', words: { 'Incline Push-Ups': 'Push-Up', 'Knee Push-Ups': 'Push-Up', 'Push-Ups': 'Push-Up', 'Wide Push-Ups': 'Push-Up', 'Deficit Push-Ups': 'Push-Up', 'Decline Push-Ups': 'Push-Up' },
     ladder: ['Wall Push-Ups', 'Incline Push-Ups', 'Knee Push-Ups', 'Knee Push-Ups: Pause at the bottom', 'Wide Push-Ups', 'Wide Push-Ups: Pause at the bottom', 'Deficit Push-Ups', 'Deficit Push-Ups: Hands higher, deeper', 'Deficit Push-Ups: Pause at the bottom', 'Archer Push-Ups'],
     from: { beginner: [2, 1], novice: [4, 2], intermediate: [6, 4], advanced: [7, 6] }, trains: { whole: 'chest', half: ['front delts', 'triceps'] },
     names: { gym: ['Incline Dumbbell Press', 'Incline Machine Press', 'Incline Barbell Bench Press'], home: ['Incline Dumbbell Press', 'Decline Push-Ups'], dumbbell: ['Decline Push-Ups', 'Push-Ups'], body: ['Decline Push-Ups', 'Wide Push-Ups'] },
     supported: ['Incline Dumbbell Press', 'Incline Machine Press', 'Incline Push-Ups'],
+    ladderWith: [{ kit: 'suspension straps', steps: ['Wall Push-Ups', 'Incline Push-Ups', 'Suspension Chest Press: Stand nearly upright', 'Suspension Chest Press: Feet further back', 'Suspension Chest Press: Body close to level', 'Suspension Chest Press: Body close to level, pause at the bottom', 'Archer Push-Ups'],
+      from: { beginner: [1, 1], novice: [2, 2], intermediate: [3, 2], advanced: [4, 3] } }],
     orElse: ['Push-Ups', 'Knee Push-Ups', 'Incline Push-Ups', 'Neutral-Grip Dumbbell Press', 'Dumbbell Floor Press', 'Incline Push-Ups (Fists)', 'Chest Press Machine', 'Wall Push-Ups', 'Cushion Chest Squeeze'] },
   'V-PRESS': { word: 'Overhead', trains: { whole: 'front delts', half: ['side delts', 'triceps'] },
     names: { gym: ['Dumbbell Shoulder Press', 'Shoulder Press Machine'], home: ['Dumbbell Shoulder Press'], dumbbell: ['Dumbbell Shoulder Press'], body: ['Pike Push-Ups'] },
     supported: ['Shoulder Press Machine', 'Dumbbell Shoulder Press'],
-    orElse: ['Half-Kneeling Single-Arm Dumbbell Press', 'Pike Push-Ups (Hands Raised)', 'Landmine Press', 'Band Shoulder Press'],
+    orElse: ['Half-Kneeling Single-Arm Dumbbell Press', 'Single-Arm Kettlebell Press', 'Pike Push-Ups (Hands Raised)', 'Landmine Press', 'Band Shoulder Press'],
     ladder: ['Pike Push-Ups (Hands Raised)', 'Pike Push-Ups (Hands Raised): Hands one step lower', 'Pike Push-Ups', 'Pike Push-Ups: Feet on a low step', 'Pike Push-Ups: Feet on a chair'],
     from: { beginner: [0, 0], novice: [1, 0], intermediate: [2, 1], advanced: [2, 2] },
     // (Nothing to press overhead and not yet able to: another push-up, so no day goes without a press.)
@@ -125,21 +142,23 @@ export const SLOTS: Record<SlotId, Slot> = {
   'ONE-ARM PRESS': { word: 'One-Arm Press', trains: { whole: 'front delts', half: ['side delts', 'triceps', 'trunk'] },
     names: all('Half-Kneeling Single-Arm Dumbbell Press'), orElse: ['Landmine Press', 'Pike Push-Ups (Hands Raised)', 'Pike Push-Ups'], standIn: ['H-PRESS'] },
   ROW: { word: 'Row', trains: { whole: 'back', half: ['biceps', 'rear delts'] },
-    names: { gym: ['Chest-Supported Row', 'Seated Cable Row', 'Seated Machine Row'], home: ['Dumbbell Rows', 'Chest-Supported Row'], dumbbell: ['Bent-Over Dumbbell Row', 'Single-Arm Kettlebell Row'], body: ['Table Row', 'Towel Row'] },
+    names: { gym: ['Chest-Supported Row', 'Seated Cable Row', 'Seated Machine Row'], home: ['Dumbbell Rows', 'Chest-Supported Row'], dumbbell: ['Bent-Over Dumbbell Row', 'Single-Arm Kettlebell Row'], body: ['Suspension Row', 'Table Row', 'Towel Row'] },
     lead: { gym: ['T-Bar Rows'] },
     paired: ['Seated Cable Row', 'Chest-Supported Row', 'Dumbbell Rows'],
-    supported: ['Chest-Supported Row', 'Dumbbell Rows', 'Seated Machine Row'],
+    supported: ['Chest-Supported Row', 'Dumbbell Rows', 'Seated Machine Row', 'Chair-Supported Row'],
     ladder: ['Table Row: Knees bent, feet flat', 'Table Row: One leg straight', 'Table Row: Both legs straight', 'Table Row: Feet raised on a chair', 'Table Row: Feet raised, pause at the top'],
     from: { beginner: [0, 0], novice: [1, 0], intermediate: [2, 1], advanced: [2, 2] },
-    orElse: ['Dumbbell Rows', 'Single-Arm Cable Row', 'Table Row', 'Towel Row'],
+    ladderWith: [{ kit: 'suspension straps', steps: ['Suspension Row: Stand nearly upright', 'Suspension Row: Body at halfway', 'Suspension Row: Body close to level', 'Suspension Row: Feet raised on a chair', 'Suspension Single-Arm Row: Body at halfway', 'Suspension Single-Arm Row: Body close to level'],
+      from: { beginner: [0, 0], novice: [1, 0], intermediate: [2, 1], advanced: [3, 2] } }],
+    orElse: ['Dumbbell Rows', 'Chair-Supported Row', 'Single-Arm Cable Row', 'Suspension Row', 'Band Row', 'Table Row', 'Towel Row'],
     // (Nothing left to row with: what is left for the back of the shoulders, so no week goes without a pull.)
     standIn: ['REAR DELT'] },
-  'V-PULL': { word: 'Pulldown', words: { 'Pull-Ups': 'Pull-Up', 'Chin-Ups': 'Chin-Up', 'Pull-Up Negatives': 'Pull-Up', 'Pull-Ups (Assisted)': 'Pull-Up', 'Dumbbell Pullover': 'Pullover' }, trains: { whole: 'back', half: ['biceps'] },
-    names: { gym: ['Lat Pulldown', 'Close-Grip Lat Pulldown'], home: ['Band Lat Pulldown', 'Dumbbell Pullover', 'Kneeling Band Lat Pulldown'], dumbbell: ['Band Lat Pulldown', 'Kneeling Band Lat Pulldown'], body: ['Pull-Ups', 'Chin-Ups', 'Pull-Up Negatives'] },
+  'V-PULL': { word: 'Pulldown', words: { 'Pull-Ups': 'Pull-Up', 'Chin-Ups': 'Chin-Up', 'Pull-Up Negatives': 'Pull-Up', 'Pull-Ups (Assisted)': 'Pull-Up', 'Dumbbell Pullover': 'Pullover', 'Band-Assisted Pull-Up': 'Pull-Up' }, trains: { whole: 'back', half: ['biceps'] },
+    names: { gym: ['Lat Pulldown', 'Close-Grip Lat Pulldown'], home: ['Band-Assisted Pull-Up', 'Band Lat Pulldown', 'Dumbbell Pullover', 'Kneeling Band Lat Pulldown'], dumbbell: ['Band-Assisted Pull-Up', 'Band Lat Pulldown', 'Kneeling Band Lat Pulldown'], body: ['Pull-Ups', 'Chin-Ups', 'Band-Assisted Pull-Up', 'Pull-Up Negatives'] },
     lead: { gym: ['Pull-Ups'], home: ['Pull-Ups'], dumbbell: ['Pull-Ups'] },
     orElse: ['Pull-Ups (Assisted)', 'Kneeling Band Lat Pulldown', 'Dumbbell Pullover'],
     standIn: ['ROW'] },
-  'LAT-ISO': { word: 'Lats', trains: { whole: 'back' }, names: { gym: ['Straight-Arm Pulldown', 'Single-Arm Cable Row'], home: ['Dumbbell Pullover'], dumbbell: [], body: [] } },
+  'LAT-ISO': { word: 'Lats', trains: { whole: 'back' }, names: { gym: ['Straight-Arm Pulldown', 'Single-Arm Cable Row'], home: ['Dumbbell Pullover'], dumbbell: ['Band Straight-Arm Pulldown'], body: [] }, orElse: ['Band Straight-Arm Pulldown'] },
   'CHEST-ISO': { word: 'Chest Fly', equals: true, trains: { whole: 'chest' }, names: { gym: ['Cable Flyes', 'Pec Deck Machine'], home: ['Dumbbell Flyes'], dumbbell: [], body: [] },
     supported: ['Pec Deck Machine'],
     // No fly without a bench or a cable: a wide or raised push-up is the nearest thing.
@@ -147,29 +166,31 @@ export const SLOTS: Record<SlotId, Slot> = {
   'SIDE DELT': { word: 'Side Delts', equals: true, trains: { whole: 'side delts' },
     names: { gym: ['Lateral Raises', 'Cable Lateral Raises', 'Machine Lateral Raise'], home: ['Lateral Raises', 'Band Lateral Raise'], dumbbell: ['Lateral Raises', 'Band Lateral Raise'], body: [] } },
   'REAR DELT': { word: 'Rear Delts', equals: true, trains: { whole: 'rear delts' },
-    names: { gym: ['Reverse Pec Deck', 'Face Pulls', 'Cable Rear Delt Fly'], home: ['Rear Delt Flyes'], dumbbell: ['Rear Delt Flyes'], body: ['Prone Y-T Raises'] },
-    orElse: ['Rear Delt Flyes', 'Band Pull-Aparts'] },
+    names: { gym: ['Reverse Pec Deck', 'Face Pulls', 'Cable Rear Delt Fly'], home: ['Rear Delt Flyes'], dumbbell: ['Rear Delt Flyes'], body: ['Suspension Face Pull', 'Suspension Y Raise', 'Prone Y-T Raises'] },
+    orElse: ['Rear Delt Flyes', 'Suspension Face Pull', 'Band Pull-Aparts'] },
   BICEPS: { word: 'Biceps', equals: true, trains: { whole: 'biceps' },
     names: { gym: ['Incline Dumbbell Curls', 'Cable Curls', 'Preacher Curl (EZ bar)', 'Hammer Curls'], home: ['Dumbbell Curls', 'Hammer Curls', 'Band Curl'], dumbbell: ['Dumbbell Curls', 'Hammer Curls'], body: ['Backpack Curl'] },
-    orElse: ['Cable Curls', 'Band Curl'] },
+    orElse: ['Cable Curls', 'Kettlebell Curl', 'Suspension Biceps Curl', 'Band Curl'], last: ['Towel Curl Hold'] },
   TRICEPS: { word: 'Triceps', equals: true, trains: { whole: 'triceps' },
     names: { gym: ['Rope Tricep Pushdown', 'Overhead Tricep Extension', 'Skull Crushers'], home: ['Lying Dumbbell Tricep Extension', 'Overhead Tricep Extension', 'Band Tricep Pushdown'], dumbbell: ['Overhead Tricep Extension', 'Band Tricep Pushdown'], body: ['Chair Dips', 'Close-Grip Push-Ups'] },
     ladder: ['Chair Dips: Knees bent', 'Chair Dips: Legs straight', 'Chair Dips: Heels on a chair', 'Close-Grip Push-Ups', 'Close-Grip Push-Ups: Feet on a low step'],
     from: { beginner: [0, 0], novice: [0, 0], intermediate: [1, 0], advanced: [2, 1] },
-    orElse: ['Rope Tricep Pushdown', 'Band Tricep Pushdown'] },
+    ladderWith: [{ kit: 'suspension straps', steps: ['Chair Dips: Knees bent', 'Suspension Triceps Extension: Stand nearly upright', 'Suspension Triceps Extension: Feet further back', 'Suspension Triceps Extension: Body close to level', 'Close-Grip Push-Ups: Feet on a low step'],
+      from: { beginner: [0, 0], novice: [1, 1], intermediate: [1, 1], advanced: [2, 1] } }],
+    orElse: ['Rope Tricep Pushdown', 'Band Tricep Pushdown'], last: ['Dumbbell Tricep Kickback'] },
   CALF: { word: 'Calves', trains: { whole: 'calves' },
     names: { gym: ['Standing Calf Raise Machine', 'Seated Calf Raises'], home: ['Single-Leg Dumbbell Calf Raise'], dumbbell: ['Single-Leg Dumbbell Calf Raise'], body: ['Single-Leg Calf Raise (Bodyweight)', 'Calf Raises (Bodyweight)'] },
     ladder: ['Calf Raises (Bodyweight)', 'Single-Leg Calf Raise (Bodyweight)', 'Single-Leg Calf Raise (Bodyweight): Heel off a step', 'Single-Leg Calf Raise (Bodyweight): Heel off a step, hold 2 s at the top'],
     from: { beginner: [0, 0], novice: [0, 0], intermediate: [1, 1], advanced: [1, 1] },
     supported: ['Leg Press Calf Raise', 'Seated Calf Raises'], orElse: ['Calf Raises (Bodyweight)'] },
   TRUNK: { word: 'Trunk', trains: { whole: 'trunk' },
-    names: { gym: ['Cable Crunch', 'Hanging Leg Raises', 'Reverse Crunch'], home: ['Dead Bug', 'Side Plank', 'Reverse Crunch'], dumbbell: ['Dead Bug', 'Side Plank', 'Reverse Crunch'], body: ['Dead Bug', 'Side Plank', 'Reverse Crunch'] },
-    supported: ['Dead Bug', 'Side Plank'], orElse: ['Dead Bug', 'Side Plank', 'Bird Dog'] },
+    names: { gym: ['Cable Crunch', 'Hanging Leg Raises', 'Reverse Crunch'], home: ['Dead Bug', 'Side Plank', 'Reverse Crunch', 'Suspension Knee Tuck', 'Suspension Kneeling Rollout'], dumbbell: ['Dead Bug', 'Side Plank', 'Reverse Crunch', 'Suspension Knee Tuck', 'Suspension Kneeling Rollout'], body: ['Dead Bug', 'Side Plank', 'Reverse Crunch', 'Bicycle Crunch', 'Suspension Knee Tuck', 'Suspension Kneeling Rollout'] },
+    supported: ['Dead Bug', 'Side Plank'], sore: { lower_back: ['Marching Glute Bridge'] }, orElse: ['Dead Bug', 'Side Plank', 'Bird Dog'] },
   'ANTI-ROTATION': { word: 'Anti-Rotation', trains: { whole: 'trunk' },
     names: { gym: ['Pallof Press', 'Side Plank'], home: ['Pallof Press', 'Side Plank'], dumbbell: ['Pallof Press', 'Side Plank'], body: ['Side Plank', 'Plank Shoulder Taps'] },
     orElse: ['Side Plank', 'Bird Dog'] },
   // A fast twist, light: never the slot for resisting one.
-  ROTATION: { word: 'Rotational Power', trains: { whole: 'trunk' }, names: { gym: ['Landmine Rotation'], home: ['Dumbbell Woodchop'], dumbbell: ['Dumbbell Woodchop'], body: [] }, orElse: ['Cable Woodchops'] },
+  ROTATION: { word: 'Rotational Power', trains: { whole: 'trunk' }, names: { gym: ['Landmine Rotation'], home: ['Dumbbell Woodchop'], dumbbell: ['Dumbbell Woodchop'], body: [] }, orElse: ['Cable Woodchops', 'Band Woodchop'] },
   // The groin, with the back of the thigh, is where a running field sport is hurt most (CSCS: footballers are given adductor work).
   ADDUCTOR: { word: 'Groin', trains: {}, names: { gym: ['Hip Adduction Machine', 'Copenhagen Plank'], home: ['Copenhagen Plank'], dumbbell: ['Copenhagen Plank'], body: ['Copenhagen Plank'] } },
   POWER: { word: 'Power', trains: {}, names: { ...all('Medicine Ball Slams'), home: ['Medicine Ball Slams', 'Kettlebell Swings'], dumbbell: ['Medicine Ball Slams', 'Kettlebell Swings'] }, standIn: ['ROTATION'] },
@@ -191,6 +212,8 @@ export const EACH_SIDE: ReadonlySet<string> = new Set([
   'Single-Leg Dumbbell RDL', 'Single-Leg RDL (Bodyweight)', 'Single-Leg Glute Bridge', 'Multi-Hip Machine', 'Dumbbell Rows', 'Single-Arm Kettlebell Row', 'Single-Arm Cable Row',
   'Half-Kneeling Single-Arm Dumbbell Press', 'Landmine Press', 'Landmine Rotation', 'Pallof Press', 'Cable Woodchops', 'Dumbbell Woodchop', 'Cable Lateral Raises', 'Bird Dog', 'Side Plank',
   'Single-Leg Dumbbell Calf Raise', 'Single-Leg Calf Raise (Bodyweight)', 'Suitcase Carry', 'Single-Leg Balance Hold', 'Copenhagen Plank',
+  'Goblet Split Squat', 'Goblet Reverse Lunge', 'Front-Foot-Elevated Split Squat', 'Dumbbell B-Stance Romanian Deadlift', 'Chair-Supported Row', 'Kettlebell Floor Press', 'Single-Arm Kettlebell Press', 'Band Woodchop',
+  'Single-Leg Hamstring Bridge', 'Marching Glute Bridge', 'Split Squat Hold', 'Towel Curl Hold', 'Suspension Single-Arm Row', 'Suspension Assisted Single-Leg Squat', 'Suspension Assisted Reverse Lunge', 'Suspension Split Squat', 'Suspension Assisted Lateral Lunge',
 ])
 
 /**
@@ -257,6 +280,8 @@ export const UNLOADED_REPS = { legs: '12-15', oneLeg: '8-12', press: '6-10', ove
 /** What makes a move with no ladder harder, in the words the card shows where a weight would be: from the third block. */
 export const HARDER: Readonly<Record<string, string>> = {
   'Towel Row': 'Lean further back', 'Wall Sit': 'A deeper seat', 'Tempo Air Squat': 'Hold 2 s at the bottom', 'Low Box Step-Up': 'Higher step', 'Glute Bridge': 'Hold 2 s at the top', 'Box Squat (Bodyweight)': 'A lower seat',
+  'Long-Lever Hamstring Bridge': 'Feet further away', 'Single-Leg Hamstring Bridge': 'Foot further away', 'Marching Glute Bridge': 'Hold each knee up for 2 s', 'Frog Pump': 'Hold 2 s at the top', 'Towel Curl Hold': 'Pull a little harder',
+  'Suspension Face Pull': 'Feet further forward', 'Suspension Y Raise': 'Feet further forward', 'Suspension Biceps Curl': 'Feet further forward', 'Suspension Knee Tuck': 'Hold 2 s with the knees in', 'Suspension Kneeling Rollout': 'Reach further',
   'Side Plank': 'Top leg raised', 'Hanging Leg Raises': 'Legs straight, lower for 3 s', 'Reverse Nordic Curl': 'Lean further back',
 }
 export const BAND_HARDER = 'A stronger band than last block'
@@ -298,6 +323,10 @@ export const PRICES: Readonly<Record<string, { m: number; f: number; start?: num
   'Romanian Deadlifts': { m: 1.12, f: 1.3, start: 1.15 }, 'Barbell Romanian Deadlift (RDL)': { m: 1.32, f: 1.4 },
   // Under twice the squat for a trained man; an untrained woman's first press is near one and a half times her body weight, once.
   'Leg Press': { m: 0.85, f: 1, start: 1.15, novice: 1.1 }, 'Hack Squat': { m: 0.95, f: 1 }, 'Goblet Squats': { m: 1.25, f: 1.3, back: 1, most: 40 }, 'Dumbbell Front Squat': { m: 1.3, f: 1.35 }, 'Step-Ups': { m: 1, f: 1, start: 0.7, novice: 0.7 },
+  // 2 Jan 2027: the moves for a home with little. Heels up, a little under the goblet squat; one weight at the chest for one leg, about three quarters of the pair it stands in for;
+  // with one leg doing most of it, two thirds of the pair a hinge on two takes; on the hips with no bench, just under the thrust off one.
+  'Heels-Elevated Goblet Squat': { m: 1.25, f: 1.3, back: 1, most: 40 }, 'Goblet Split Squat': { m: 1.4, f: 1.5, most: 36 }, 'Goblet Reverse Lunge': { m: 1.4, f: 1.5, most: 36 }, 'Dumbbell Glute Bridge': { m: 1.3, f: 1.5, start: 1.2, back: 1.1, most: 40 },
+  'Dumbbell B-Stance Romanian Deadlift': { m: 1.1, f: 1.25 }, 'Kettlebell Romanian Deadlift': { m: 1.3, f: 1.4 }, 'Dumbbell Deadlift': { m: 1.3, f: 1.4 },
   'Leg Extensions': { m: 1.3, f: 1.5 }, 'Seated Leg Curl': { m: 1.15, f: 1.5 }, 'Lying Leg Curl': { m: 1.05, f: 1.35 }, 'Hip Abduction Machine': { m: 1, f: 1.5 },
   // (3 Jan 2027: a calf lifts the body on one leg all day; every calf machine opened a fifth or more under what was done on it.)
   'Standing Calf Raise Machine': { m: 1.3, f: 1.55 }, 'Seated Calf Raises': { m: 1.3, f: 1.55 }, 'Leg Press Calf Raise': { m: 1.35, f: 1.85 }, 'Single-Leg Dumbbell Calf Raise': { m: 1.4, f: 1.4 },

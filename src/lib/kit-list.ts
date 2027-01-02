@@ -10,7 +10,7 @@
 // (narrowing the tier sets would change everyone's plans) does not arise,
 // because the tier sets are not touched.
 //
-// WHAT THIS FILE IS: the closed list of nine things a person can say they
+// WHAT THIS FILE IS: the closed list of ten things a person can say they
 // have, the three kinds of statement, and how statements resolve on top of the
 // tier the person picked. PURE: no I/O, no catalogue, no engine import — so
 // the load prescription, the warm-up and the engine can all read it without a
@@ -28,6 +28,8 @@ import type { EquipmentAccess, UserProfile } from './types'
 
 export const KIT_ITEMS = [
   'dumbbells', 'bench', 'incline_bench', 'barbell', 'squat_rack', 'kettlebell', 'bands', 'pull_up_bar', 'weighted_bag',
+  // (2 Jan 2027, docs/plans/exercises-850.md: his 3 Nov 2026 "Known kit + a few".) No tier at home assumes them: they are ticked or said.
+  'suspension_straps',
 ] as const
 export type KitItem = typeof KIT_ITEMS[number]
 
@@ -44,6 +46,7 @@ export const KIT_ITEM_EQUIPMENT: Record<KitItem, readonly string[]> = {
   bands: ['resistance band'],
   pull_up_bar: ['pull-up bar'],
   weighted_bag: ['weighted backpack'],
+  suspension_straps: ['suspension straps'],
 }
 
 /** What the person sees, in the middle of a sentence (read through `kitInWords` and `describeKitStatement`). */
@@ -57,9 +60,10 @@ const KIT_ITEM_WORDS: Record<KitItem, string> = {
   bands: 'resistance bands',
   pull_up_bar: 'a pull-up bar',
   weighted_bag: 'a weighted bag',
+  suspension_straps: 'suspension straps',
 }
 
-/** The same nine as a tick-list reads them (Profile). */
+/** The same ten as a tick-list reads them (Profile). */
 export const KIT_ITEM_LABELS: Record<KitItem, string> = {
   dumbbells: 'Dumbbells',
   bench: 'Flat bench',
@@ -70,6 +74,7 @@ export const KIT_ITEM_LABELS: Record<KitItem, string> = {
   bands: 'Resistance bands',
   pull_up_bar: 'Pull-up bar',
   weighted_bag: 'Weighted bag',
+  suspension_straps: 'Suspension straps or rings',
 }
 
 const EQUIPMENT_TO_ITEM = new Map<string, KitItem>(
@@ -93,7 +98,7 @@ export function isKitItem(value: unknown): value is KitItem {
  */
 export const TIER_KIT_ITEMS: Record<EquipmentAccess, readonly KitItem[]> = {
   full_gym: KIT_ITEMS,
-  home_gym: KIT_ITEMS,
+  home_gym: KIT_ITEMS.filter(i => i !== 'suspension_straps'),
   minimalist: ['dumbbells', 'kettlebell', 'bands', 'pull_up_bar', 'weighted_bag'],
   bodyweight: [],
 }
@@ -113,7 +118,7 @@ export interface KitStatement {
 }
 
 export interface ResolvedKit {
-  /** Which of the nine the person has. */
+  /** Which of the ten the person has. */
   items: ReadonlySet<KitItem>
   /**
    * True once a list was given as the WHOLE kit. Then nothing off the list is
@@ -212,7 +217,7 @@ export function equipmentTierFor(profile: KitReader | null | undefined): Equipme
 }
 
 /**
- * WHAT THE TICKS SHOW: the nine as this person has them, in list order. With
+ * WHAT THE TICKS SHOW: the ten as this person has them, in list order. With
  * nothing said, the items their equipment choice assumes — the app's own
  * assumption, shown so it can be corrected, not a claim they made.
  */
@@ -264,7 +269,7 @@ export function ownsKitItem(profile: KitReader | null | undefined, item: KitItem
  * THE ONE RULE for "may this person be given something that needs `equipment`",
  * once they have a kit list. `tierAllows` is the answer their BASE tier gives
  * for the same string (exercise-plan's EQUIPMENT_SETS).
- *   - one of the nine: they have it or they do not.
+ *   - one of the ten: they have it or they do not.
  *   - `bodyweight`: always.
  *   - anything else (a cable stack, a box, dip bars): not owned after a list
  *     given as the whole kit; otherwise as the tier has it — they said nothing
@@ -339,7 +344,7 @@ export function kitLine(items: readonly KitItem[]): string {
 }
 
 /**
- * How a person names each of the nine. Read only by `kitStatementInUserWords`;
+ * How a person names each of the ten. Read only by `kitStatementInUserWords`;
  * a word that is not here cannot be recorded from their words, which errs on
  * the side of recording nothing (the tier then decides, as before).
  */
@@ -353,6 +358,8 @@ const KIT_ITEM_MENTIONS: Record<KitItem, RegExp> = {
   bands: /\bbands?\b/gi,
   pull_up_bar: /\b(?:pull|chin)[- ]?up bar\b|\bdoor(?:way|frame)? bar\b/gi,
   weighted_bag: /\b(?:weighted |sand ?)?(?:bag|back ?pack|rucksack|ruck)\b/gi,
+  // ("Lifting straps" and "wrist straps" are not these.)
+  suspension_straps: /\bsuspension (?:straps?|trainers?)\b|\bgym(?:nastic)? rings\b|\btrx\b/gi,
 }
 const NEGATION = /\b(?:no|not|never|none|nor|without|lack(?:ing)?|don'?t|do not|haven'?t|have not|hasn'?t|has not|doesn'?t|does not|didn'?t|can'?t|cannot)\b|n't\b/i
 // A clause ends at punctuation or at a word that turns the sentence round:

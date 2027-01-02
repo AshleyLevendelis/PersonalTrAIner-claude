@@ -932,7 +932,7 @@ function picksHomeKit(values: OnboardingSlotValues): boolean {
 
 const KIT_TICK_ICONS: Record<KitItem, string> = {
   dumbbells: '🏋️', bench: '🪑', incline_bench: '📐', barbell: '🔩', squat_rack: '🗄️',
-  kettlebell: '🔔', bands: '🎗️', pull_up_bar: '🪜', weighted_bag: '🎒',
+  kettlebell: '🔔', bands: '🎗️', pull_up_bar: '🪜', weighted_bag: '🎒', suspension_straps: '🤸',
 }
 /** The nine kit items as tick options, in the words Profile's ticks use. */
 const KIT_TICK_OPTIONS: readonly SlotOption[] = KIT_ITEMS.map(item => ({ value: item, icon: KIT_TICK_ICONS[item], label: KIT_ITEM_LABELS[item] }))

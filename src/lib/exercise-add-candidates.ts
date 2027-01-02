@@ -329,7 +329,7 @@ export function resolveAdditionRequest(
 ): ExerciseEntry | null {
   const wanted = (entryByPlainName(item)?.name ?? item).trim().toLowerCase()
   if (!wanted) return null
-  const pool = getConstrainedPool(profile, exclusions)
+  const pool = getConstrainedPool(profile, exclusions, { sheet: true })
   const exact = pool.find(e => e.name.toLowerCase() === wanted)
   if (exact) return exact
 

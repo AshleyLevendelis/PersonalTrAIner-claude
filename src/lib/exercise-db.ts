@@ -1,6 +1,7 @@
 import { TrainingStyle, type TrainingExperience } from './types'
 import { isRegressionFor } from './periodization'
 import { MACHINE_VERSIONS } from './exercise-machine-versions'
+import { SHEET_ROWS, type CatalogueRow } from './exercise-sheet-rows'
 import { exerciseAliasFor, plainNameKey, SEARCH_WORDS } from './exercise-aliases'
 
 export type MovementPattern =
@@ -270,6 +271,11 @@ export interface ExerciseEntry {
    */
   retired?: boolean
   /**
+   * (docs/plans/exercises-850.md) Picked by the session sheets, never by the old generator: its pools leave it out
+   * (exercise-plan.ts), so a plan that generator made stays as it was. Searched, added, swapped, logged and stopped like any other.
+   */
+  sheet_only?: true
+  /**
    * Present only for exercises loaded by REMOVING resistance rather than
    * adding it (an assisted pull-up machine's counterweight, a resistance
    * band). Getting stronger means this number goes DOWN, the opposite of
@@ -342,7 +348,6 @@ export interface ExerciseEntry {
 const PRICE_FRACTION_KB_DEADLIFT = 0.28
 
 /** A row as it is written: what most moves share is left out of it, and filled in below. */
-type CatalogueRow = Omit<ExerciseEntry, 'id' | 'prescription_type' | 'joint_stress'> & Partial<Pick<ExerciseEntry, 'id' | 'prescription_type' | 'joint_stress'>>
 const ROWS: CatalogueRow[] = [
   // HORIZONTAL PUSH
   {
@@ -5788,7 +5793,7 @@ const ROWS: CatalogueRow[] = [
 ]
 /** Counted in reps and easy on the joints, unless its row says otherwise. ITS ID IS HIS HISTORY'S KEY: left out, it is the name's own slug, so a move that is
  *  ever RENAMED must write the old id out on its row (test:exercise-library holds every id ever used). */
-export const EXERCISE_DATABASE: ExerciseEntry[] = ROWS.map(e => ({ id: slugifyExerciseName(e.name), prescription_type: 'reps', joint_stress: 'low', ...e }))
+export const EXERCISE_DATABASE: ExerciseEntry[] = [...ROWS, ...SHEET_ROWS.map(e => ({ ...e, sheet_only: true as const }))].map(e => ({ id: slugifyExerciseName(e.name), prescription_type: 'reps', joint_stress: 'low', ...e }))
 
 /**
  * Candidates for swapping OUT `exerciseName`. `pool` must be a constraint-

@@ -44,6 +44,9 @@ export const PREGNANCY_LYING = new Set([
   'Inverted Row', 'Table Row',
   'Chest-Supported Row', 'T-Bar Row Machine', 'Reverse Hyper Machine', 'Back Extension Machine', 'Dumbbell Leg Curl',
   'Nordic Hamstring Curl',
+  // 2 Jan 2027, exercise-sheet-rows.ts, every row read by the position it is done in:
+  'Dumbbell Glute Bridge', 'Kettlebell Floor Press', 'Long-Lever Hamstring Bridge', 'Single-Leg Hamstring Bridge', 'Marching Glute Bridge', 'Frog Pump',
+  'Straight Leg Raise', 'Suspension Hamstring Curl', 'Suspension Hip Press', 'Superman', 'Prone W Raise',
 ])
 
 /**
@@ -55,6 +58,7 @@ export const PREGNANCY_LYING = new Set([
  */
 export const PREGNANCY_ABDOMINAL_STRAIN = new Set([
   'Hanging Leg Raises', 'Ab Wheel Rollout', 'Russian Twist', 'Cable Crunch', 'Ab Crunch Machine',
+  'Bicycle Crunch', 'Suspension Kneeling Rollout', 'Suspension Knee Tuck',
 ])
 
 /**
@@ -67,6 +71,8 @@ export const PREGNANCY_UNSUPPORTED = new Set([
   'Chest Dips', 'Tricep Dips', 'Chair Dips', 'Assisted Dip Machine', 'Kettlebell Swing (Heavy)', 'Kettlebell Swings', 'Good Mornings',
   // (filed as Romanian deadlifts, so their parent never said so)
   'Dumbbell Good Morning', 'Dumbbell Seated Good Morning', 'Dumbbell Single-Leg Good Morning',
+  // (2 Jan 2027: a foot in a stretched band over a bar, and the back foot hung in a strap: a fall either way.)
+  'Band-Assisted Pull-Up', 'Suspension Split Squat',
 ])
 
 export type PregnancyReason = 'impact' | 'lying' | 'abdominal' | 'unsupported'
@@ -103,6 +109,11 @@ export const PREGNANCY_LATE_EXCLUDED: ReadonlySet<string> = new Set([
   'Renegade Row', 'Reverse Nordic Curl', 'Cossack Squat (Bodyweight)',
   'Single-Leg Dumbbell Calf Raise', 'Single-Leg Calf Raise (Bodyweight)', 'Single-Leg Calf Raise Hold',
   'Landmine Rotation', 'Rotary Torso Machine',
+  // 2 Jan 2027 (exercise-sheet-rows.ts): the same kinds again. Split stance and one leg; balance on a step; and every lean hung off the arms or held like a
+  // plank in straps (the squat and nothing else in straps stays: both feet down, upright, something to hold).
+  'Goblet Split Squat', 'Goblet Reverse Lunge', 'Front-Foot-Elevated Split Squat', 'Split Squat Hold', 'Dumbbell B-Stance Romanian Deadlift', 'Standing Hip Hike',
+  'Suspension Assisted Single-Leg Squat', 'Suspension Assisted Reverse Lunge', 'Suspension Assisted Lateral Lunge',
+  'Suspension Row', 'Suspension Single-Arm Row', 'Suspension Chest Press', 'Suspension Face Pull', 'Suspension Y Raise', 'Suspension Biceps Curl', 'Suspension Triceps Extension',
 ])
 
 /** What takes a late-excluded exercise's place, first one the person's pool allows. */
@@ -146,7 +157,7 @@ export const DOMING_CUE = 'Stop if your stomach domes down the middle'
 const DOMING_WATCH: ReadonlySet<string> = new Set([
   'Plank', 'Plank Shoulder Taps', 'Copenhagen Plank', 'Mountain Climbers', 'Push-Ups', 'Decline Push-Ups', 'Archer Push-Ups',
   'Deficit Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Knee Push-Ups', 'Incline Push-Ups', 'Pike Push-Ups', 'Pike Push-Ups (Hands Raised)', 'Push-Ups (Fists)',
-  'Renegade Row', 'Bear Crawl', 'Reverse Nordic Curl',
+  'Renegade Row', 'Bear Crawl', 'Reverse Nordic Curl', 'Suspension Chest Press', 'Suspension Triceps Extension',
 ])
 /** The doming line for this exercise, or null: only while she is pregnant, on face-down and push-up work. */
 export function domingCue(profile: { health_conditions?: readonly string[] | null } | null | undefined, ex: { name: string }): string | null {

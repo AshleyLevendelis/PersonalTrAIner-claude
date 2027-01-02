@@ -108,6 +108,7 @@ export const EXERCISE_ALIASES: Readonly<Record<string, string>> = {
  */
 export const SEARCH_WORDS: Readonly<Record<string, string>> = {
   rdl: 'romanian deadlift',
+  trx: 'suspension',
 }
 
 /** Shorthand prefixes written out, so "db rdl" and "dumbbell rdl" are one key. */

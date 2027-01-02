@@ -34,7 +34,6 @@ export const NEAR_COPIES: readonly (readonly [name: string, parent: string])[] =
   ['Safety Bar Squat', 'Barbell Squats'],
   ['Pause Front Squat', 'Front Squat'],
   ['Cross-Arm Front Squat', 'Front Squat'],
-  ['Heels-Elevated Goblet Squat', 'Goblet Squats'],
   ['Goblet Box Squat', 'Goblet Squats'],
   // hinge
   ['Paused Deadlift', 'Deadlifts'],
@@ -79,7 +78,6 @@ export const NEAR_COPIES: readonly (readonly [name: string, parent: string])[] =
   ['Pendlay Row', 'Barbell Rows'],
   ['Underhand Barbell Row', 'Barbell Rows'],
   ['Kroc Row', 'Dumbbell Rows'],
-  ['Tripod Dumbbell Row', 'Dumbbell Rows'],
   ['Wide-Grip Pull-Up', 'Pull-Ups'],
   ['Neutral-Grip Pull-Up', 'Pull-Ups'],
   ['Chest-to-Bar Pull-Up', 'Pull-Ups'],
@@ -294,7 +292,6 @@ export const NEAR_COPIES: readonly (readonly [name: string, parent: string])[] =
   ["Dumbbell Single-Leg Hip Thrust", "Dumbbell Hip Thrust"],
   ["Dumbbell Elevated Single-Leg Hip Thrust", "Dumbbell Hip Thrust"],
   ["Dumbbell B-Stance Hip Thrust", "Dumbbell Hip Thrust"],
-  ["Dumbbell Glute Bridge", "Dumbbell Hip Thrust"],
   ["Dumbbell Single-Leg Glute Bridge", "Dumbbell Hip Thrust"],
   // Dumbbell Lateral Lunge
   ["Dumbbell Side / Lateral Lunge", "Dumbbell Lateral Lunge"],
@@ -539,7 +536,6 @@ export const NEAR_COPIES: readonly (readonly [name: string, parent: string])[] =
   ["Dumbbell Stiff-Legged Deadlift", "Romanian Deadlifts"],
   ["Barbell Paused Romanian Deadlift", "Romanian Deadlifts"],
   ["Barbell Elevated Heel Romanian Deadlift", "Romanian Deadlifts"],
-  ["Dumbbell B-Stance Romanian Deadlift", "Romanian Deadlifts"],
   ["Dumbbell Good Morning", "Romanian Deadlifts"],
   ["Dumbbell Seated Good Morning", "Romanian Deadlifts"],
   // Rope Tricep Pushdown

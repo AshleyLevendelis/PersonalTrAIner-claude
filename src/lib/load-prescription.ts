@@ -1687,7 +1687,7 @@ export const UNLOADED_EQUIPMENT = new Set([
   // loaded that uses one also carries its own implement string.
   'bench', 'incline bench', 'preacher bench', 'squat rack', 'box', 'plyo box',
   // Implements with no settable weight.
-  'ab wheel', 'jump rope', 'battle ropes',
+  'ab wheel', 'jump rope', 'battle ropes', 'suspension straps',
   // Cardio.
   'treadmill', 'stationary bike', 'rowing machine', 'elliptical machine',
 ])

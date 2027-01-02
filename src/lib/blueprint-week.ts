@@ -142,7 +142,7 @@ function poolOf(profile: UserProfile, block: number, bans: string[], late: boole
   // The bike and the treadmill are catalogued for the workout designer only, so they pass the same kit, joint and ban questions here.
   const flagged = getFlaggedJoints(profile.injuries ?? [])
   const machines = [...DESIGNER_STATIONS, getExerciseEntry(BARBELL_HINGE)!].filter(e => isEquipmentAllowed(e, profile) && !isContraindicatedFor(e, flagged) && !bans.includes(e.name))
-  const allowed = getConstrainedPool({ ...profile, plan_week: { block, late } }, bans, { skipStyle: true, block })
+  const allowed = getConstrainedPool({ ...profile, plan_week: { block, late } }, bans, { skipStyle: true, block, sheet: true })
   // (The bar's version goes wherever the dumbbells' may, and nowhere else. The pike push-up with the hands raised goes wherever the full one may: the engine's
   // pool drops it beside any other press, and a 47 kg novice was sent to the full one.)
   const raised = allowed.some(x => x.name === 'Pike Push-Ups') && !allowed.some(x => x.name === RAISED_PIKE) && !bans.includes(RAISED_PIKE) ? [getExerciseEntry(RAISED_PIKE)!] : []
@@ -176,8 +176,10 @@ function barIsAllOfIt(e: ExerciseEntry, profile: UserProfile): boolean {
 }
 /** No set starts under this: a health tick or a pregnancy's own floor, and six from 60. */
 const repFloorOf = (profile: UserProfile) => Math.max(healthRepFloor(profile), (profile.age ?? 0) >= 60 ? REP_FLOOR_FROM_60 : 0)
+/** A strong band takes about a third of somebody's weight off a pull-up: under that it is a band pulldown's job. */
+const BAND_HELPS_FROM = 0.9
 /** One he has logged is his. */
-const canDo = (profile: UserProfile, name: string): boolean => provenMovesOf(profile).includes(name) || (bodyReps(profile, name) ?? Infinity) >= Math.max(BODY_MOVES[name]?.reps ?? 0, repFloorOf(profile) + 2)
+const canDo = (profile: UserProfile, name: string): boolean => name === 'Band-Assisted Pull-Up' ? estimatedMaxOfBodyweight('row', profile) * BODY_LIFT_OF_BAR[profile.gender === 'female' ? 'female' : 'male'] >= BAND_HELPS_FROM : provenMovesOf(profile).includes(name) || (bodyReps(profile, name) ?? Infinity) >= Math.max(BODY_MOVES[name]?.reps ?? 0, repFloorOf(profile) + 2)
 /** A range brought down to the reps they have: never asked for more than their own strength says. */
 function withinReach(w: Who, name: string, range: string): string {
   const most = provenMovesOf(w.profile).includes(name) ? null : bodyReps(w.profile, name)
@@ -190,7 +192,7 @@ function withinReach(w: Who, name: string, range: string): string {
 /** Something a plate, a pin or a heavier pair makes harder (a low step-up and a pull-up take a weight too). */
 const loadable = (name: string) => { const e = getExerciseEntry(name); return !!e && ((carriesExternalLoad(e) && !isBand(e)) || name === 'Low Box Step-Up' || !!BODY_MOVES[name]) }
 /** Every name a slot has for this person. */
-const everyName = (w: Who, slot: SlotId) => { const s = SLOTS[slot]; return [...(w.supported ? s.supported ?? [] : []), ...(s.lead?.[w.kit] ?? []), ...s.names[w.kit], ...(s.orElse ?? [])].filter(n => w.pool.has(n)) }
+const everyName = (w: Who, slot: SlotId) => { const s = SLOTS[slot]; return [...(w.supported ? s.supported ?? [] : []), ...(s.lead?.[w.kit] ?? []), ...s.names[w.kit], ...secondChoices(slot)].filter(n => w.pool.has(n)) }
 const canLoad = (w: Who, slot: SlotId) => everyName(w, slot).some(n => loadable(n) && !(w.kit === 'body' && n === 'Low Box Step-Up'))
 /** ...and one fit to lead a day, not a second choice. */
 const canLead = (w: Who, slot: SlotId) => orderedNames(w, slot, { slot, tier: 1 }, false).some(n => w.pool.has(n) && loadable(n) && n !== 'Dumbbell Pullover')
@@ -201,11 +203,12 @@ const canLead = (w: Who, slot: SlotId) => orderedNames(w, slot, { slot, tier: 1 
  * step every second block for a learner from 60. While pregnant nobody moves up. `past`: blocks spent at the top of it, where the reps climb instead.
  */
 function rungOf(w: Who, slot: SlotId): { name: string; cue?: string; past: number } | null {
-  const s = SLOTS[slot]
-  if (!s.ladder || !s.from) return null
-  const rungs = s.ladder.map((x, i) => { const [name, cue] = x.split(': '); return { name, cue, i } }).filter(x => w.pool.has(x.name))
+  const s = SLOTS[slot], kit = s.ladderWith?.find(l => l.steps.some(x => { const n = x.split(': ')[0]; return w.pool.has(n) && getExerciseEntry(n)!.equipment.includes(l.kit) }))
+  const ladder = kit?.steps ?? s.ladder, start = kit?.from ?? s.from
+  if (!ladder || !start) return null
+  const rungs = ladder.map((x, i) => { const [name, cue] = x.split(': '); return { name, cue, i } }).filter(x => w.pool.has(x.name))
   if (rungs.length === 0) return null
-  const from = s.from[w.level][w.profile.gender === 'female' ? 1 : 0] - ((w.profile.age ?? 0) >= 50 ? 1 : 0), moved = w.pregnant ? 0 : w.older ? (w.block - 1) >> 1 : w.block - 1
+  const from = start[w.level][w.profile.gender === 'female' ? 1 : 0] - ((w.profile.age ?? 0) >= 50 ? 1 : 0), moved = w.pregnant ? 0 : w.older ? (w.block - 1) >> 1 : w.block - 1
   const at = Math.max(0, rungs.filter(x => x.i <= from).length - 1) + moved
   return { ...rungs[Math.min(at, rungs.length - 1)], past: Math.max(0, at - rungs.length + 1) }
 }
@@ -218,10 +221,14 @@ function orderedNames(w: Who, slot: SlotId, place: Place, paired: boolean): stri
     ...(place.tier === 1 && !w.supported ? s.lead?.[w.kit] ?? [] : []),
     ...(paired && !w.supported ? s.paired ?? [] : []),
     ...s.names[w.kit],
+    ...(w.profile.injuries ?? []).flatMap(j => s.sore?.[j] ?? []),
   ]
   // 'start' brings a name to the front even where the kit's own list leads with another.
   return [...new Set(place.start && (!w.supported || place.only?.kits) ? [place.start, ...list] : list)]
 }
+
+/** The names after the list, best first. */
+const secondChoices = (slot: SlotId): readonly string[] => [...(SLOTS[slot].orElse ?? []), ...(SLOTS[slot].last ?? [])]
 
 interface Week {
   used: Map<string, SlotId>
@@ -242,7 +249,7 @@ const MOST_DAYS = 2
 const spentOn = (week: Week, name: string, day: string) => [...(week.on.get(name) ?? [])].filter(d => d !== day).length >= MOST_DAYS
 
 /** Names this person can do in this place: in the pool, and (in the shortest session) not one side at a time where the list has another. */
-const fitFor = (w: Who, place: Place, list: readonly string[]): string[] => list.filter(n => w.pool.has(n) && !(n === 'Hanging Leg Raises' && healthCautionApplies(w.profile))
+const fitFor = (w: Who, place: Place, list: readonly string[]): string[] => list.filter(n => w.pool.has(n) && !((n === 'Hanging Leg Raises' || n === 'Towel Curl Hold') && healthCautionApplies(w.profile))
   && !(w.window === '20-30' && place.tier === 3 && EACH_SIDE.has(n) && !list.every(x => EACH_SIDE.has(x))))
 const unkind = (w: Who, name: string) => (w.profile.injuries ?? []).some(j => UNKIND[j]?.includes(name))
 
@@ -286,7 +293,9 @@ function pick(w: Who, week: Week, day: Set<string>, date: string, slot: SlotId, 
       ?? (SLOTS[slot].legs && loaded ? can.find(n => free(n) && !unloaded(n)) : undefined)
     if (name) return { name }
   }
-  const names = [...ordered, ...(SLOTS[slot].orElse ?? [])]
+  const last = fitFor(w, place, SLOTS[slot].last ?? []).find(free)
+  if (last) return { name: last }
+  const names = [...ordered, ...secondChoices(slot)]
   return { why: names.some(n => w.pool.has(n)) ? 'no_other_name' : whyNone(w, names) }
 }
 
@@ -341,9 +350,9 @@ const cueOf = (w: Who, slot: SlotId, name: string): string | undefined => {
   const e = getExerciseEntry(name)
   if (!e || (carriesExternalLoad(e) && !isBand(e)) || BODY_MOVES[name]) return undefined
   const rung = canLoad(w, slot) ? null : rungOf(w, slot)
-  return rung?.name === name ? rung.cue ?? (rung.past > 0 ? HARDER[name] : undefined) : (w.block >= 3 && !w.pregnant && !isBand(e) ? HARDER[name] : w.block >= 2 && isBand(e) && !w.pregnant ? BAND_HARDER : undefined)
+  return rung?.name === name && !isBand(e) ? rung.cue ?? (rung.past > 0 ? HARDER[name] : undefined) : (w.block >= 3 && !w.pregnant && !isBand(e) ? HARDER[name] : w.block >= 2 && isBand(e) && !w.pregnant ? BAND_HARDER : undefined)
 }
-function isBand(e: ExerciseEntry): boolean { return e.equipment.every(x => x === 'resistance band') }
+function isBand(e: ExerciseEntry): boolean { return e.equipment.includes('resistance band') && e.equipment.every(x => x === 'resistance band' || x === 'pull-up bar') }
 /** What a move with no weight to add says where its weight would be: what makes it harder than last block, or what it is done with. */
 export const unloadedWords = (e: ExerciseEntry, cue?: string): string => cue ?? (isBand(e) ? 'Band' : 'Bodyweight')
 /** A lift heavy enough for the lead's low reps and long rest: a bar, or a pull-up. A pair of dumbbells or a pin leads at the middle range. */
@@ -561,7 +570,7 @@ function buildDay(w: Who, week: Week, day: string, type: DayTypeId, ctx: Ctx & {
   const today = new Set<string>()
   let drafts: Draft[] = []
   const take = (place: Place, key: PlaceKey, slot: SlotId, name: string) => {
-    const next = [...orderedNames(w, slot, place, !!place.pair && !w.learner), ...(SLOTS[slot].orElse ?? [])].find(n => n !== name && w.pool.has(n) && !today.has(n))
+    const next = [...orderedNames(w, slot, place, !!place.pair && !w.learner), ...secondChoices(slot)].find(n => n !== name && w.pool.has(n) && !today.has(n))
     today.add(name); drafts.push({ place, key, slot, name, ...(next ? { next } : {}) })
   }
   const moving = movesOn(w, week, day, places, keyOf)
@@ -779,7 +788,8 @@ function whoOf(chosen: UserProfile, b: number, bans: string[], late: boolean, po
   const window: SessionDuration = WINDOWS[profile.session_duration_preference] ? profile.session_duration_preference : '45-60'
   const poolFor = (q: UserProfile, block: number) => { const key = `${block}|${late}`; const was = pools.get(key); if (was) return was; const made = poolOf(q, block, bans, late); pools.set(key, made); return made }
   const p: UserProfile = { ...profile, sheet_prices: true, plan_week: { block: b - 1, late } }
-  const kit = KIT[equipmentTierFor(profile) ?? 'full_gym'] ?? 'gym', pool = poolFor(p, b - 1), firstPool = poolFor(p, 0), everyHinge = [...SLOTS.HINGE.names[kit], ...(level === 'beginner' || older ? SLOTS.HINGE.supported! : []), ...(level === 'beginner' || older ? [] : SLOTS.HINGE.lead?.[kit] ?? [])]
+  // (Dumbbells and a bench with no bar are the sheet's home kit; the engine's own word for them is its dumbbell one, and a bench owner was pressed on the floor.)
+  const tier = KIT[equipmentTierFor(profile) ?? 'full_gym'] ?? 'gym', owns = kitOf(profile)?.items, kit: Kit = tier === 'dumbbell' && owns?.has('dumbbells') && (owns.has('bench') || owns.has('incline_bench')) ? 'home' : tier, pool = poolFor(p, b - 1), firstPool = poolFor(p, 0), everyHinge = [...SLOTS.HINGE.names[kit], ...(level === 'beginner' || older ? SLOTS.HINGE.supported! : []), ...(level === 'beginner' || older ? [] : SLOTS.HINGE.lead?.[kit] ?? [])]
   const goal = (profile.fitness_goal ?? 'hypertrophy') as Goal
   return {
     profile: p, block: b, level, goal, aim: goal === 'hypertrophy' && profile.training_style === 'functional' && (level === 'beginner' || older) ? 'functional' : goal, window, kit,
@@ -797,7 +807,7 @@ export interface SavedPlace { slot: SlotId; tier: 1 | 2 | 3; sets: number; pair?
 export function namesForPlace(chosen: UserProfile, place: SavedPlace, bans: readonly string[] = []): string[] {
   const w = whoOf(chosen, place.block ?? Math.min(4, (chosen.plan_week?.block ?? 0) + 1), withStandingExclusions([...bans]), chosen.plan_week?.late ?? isPregnant(chosen))
   const written = DAY_TYPES[place.type as DayTypeId]?.places.find(x => x.slot === place.slot && x.tier === place.tier) ?? { slot: place.slot, tier: place.tier }
-  const list = (slot: SlotId) => [...(canLoad(w, slot) ? [] : [rungOf(w, slot)?.name ?? '']), ...orderedNames(w, slot, slot === place.slot ? written : { slot, tier: place.tier }, !!place.pair && !w.learner), ...(SLOTS[slot].orElse ?? [])]
+  const list = (slot: SlotId) => [...(canLoad(w, slot) ? [] : [rungOf(w, slot)?.name ?? '']), ...orderedNames(w, slot, slot === place.slot ? written : { slot, tier: place.tier }, !!place.pair && !w.learner), ...secondChoices(slot)]
   return [...new Set([place.slot, ...(SLOTS[place.slot].standIn ?? []).slice(0, 1)].flatMap(list))].filter(n => w.pool.has(n))
 }
 /** The dose a name takes in a place: the reps, rest and effort the sheet writes for it, at the sets the place has. */
