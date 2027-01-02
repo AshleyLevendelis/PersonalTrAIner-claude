@@ -529,7 +529,7 @@ export function sessionEffort(working: ExerciseSetLog[]): LiftEffort | null {
  */
 /** Reps he can do one step up, off `reps` he called easy (four or more left). */
 const easyStepReps = (kg: number, exerciseName: string, reps: number): number => { const e = getExerciseEntry(exerciseName); return repsAfterStep(kg, reps, 4, kg + (e && isExternallyLoaded(e) ? getLoadIncrementKg(e, categorize(e), kg) : calculateIncrement(kg))) }
-const fewestFor = (exerciseName: string, ctx: Pick<WorkingSetContext, 'pregnant'>): number => fewestReps(/_compound$/.test(getExerciseEntry(exerciseName)?.mechanics_tier ?? ''), !!ctx.pregnant)
+export const fewestFor = (exerciseName: string, ctx: Pick<WorkingSetContext, 'pregnant'>): number => fewestReps(/_compound$/.test(getExerciseEntry(exerciseName)?.mechanics_tier ?? ''), !!ctx.pregnant)
 export type TooEasyMove = 'search' | 'step' | 'reps_first' | 'hold'
 export function tooEasyMove(lastWeightKg: number, exerciseName: string, ctx: Pick<WorkingSetContext, 'experience' | 'flaggedJoints' | 'otherInjury' | 'pregnant' | 'latePregnant'>,
   /** The sets just done and the number that earns the step, where known: reached, the step is his ("Too easy" never gives
@@ -980,7 +980,9 @@ async function recommendFromLog(
 
   // TOO EASY: today finds the weight, or, for a lifter held to one step, one step (or reps first, below). Said of a session
   // whose weight came down part way, it was said of the lighter sets, so it raises nothing by itself.
-  const easyMove = effort === 'easy' && last.whole ? tooEasyMove(lastWeight, exerciseName, ctx, { reps, target: first?.earned ? 0 : null, low: held[0] }) : null
+  const easySaid = effort === 'easy' && last.whole ? tooEasyMove(lastWeight, exerciseName, ctx, { reps, target: first?.earned ? 0 : null, low: held[0] }) : null
+  // (Said twice running at one weight, it is one step, short of the number or not.)
+  const easyMove = easySaid === 'reps_first' && first?.easyAgain ? 'step' : easySaid
   if (easyMove != null && easyMove !== 'reps_first' && !(shortOfCard && easyMove !== 'hold')) {
     const barredStep = tooEasyBarredStep(lastWeight, exerciseName, ctx, null, easyMove)
     if (barredStep) return { ...said, repsRow: first ? first.next : held, repsTarget: undefined, ...barredStep }
@@ -1090,7 +1092,7 @@ async function recommendFromLog(
    * is held to at this weight, the number, and whether it was reached and not yet answered. Deloads, the testing week and the
    * lift's other day are read past; a month without the lift starts it again.
    */
-  async function readClimb(): Promise<{ target: number; row: [number, number]; opening: [number, number]; next: [number, number]; earned: boolean; waits: boolean }> {
+  async function readClimb(): Promise<{ target: number; row: [number, number]; opening: [number, number]; next: [number, number]; earned: boolean; waits: boolean; easyAgain: boolean }> {
     const fewest = fewestFor(exerciseName, ctx)
     const stepFor = (kg: number) => (loaded ? smallestStepKg(entry!, kg) : calculateIncrement(kg))
     const past: { was: SessionRead; range: [number, number]; otherDay: boolean; cutShort: boolean }[] = []
@@ -1119,9 +1121,9 @@ async function recommendFromLog(
       const failed = (tooMuch != null && tooMuch <= next + 1e-9) || was.effort === 'hard' || was.judged.some(s => s.reps_completed < climb!.opening[0]) || was.judged.some(s => repsLookImpossible(s.reps_completed, climb!.target))
       const good = !failed && was.whole && !cutShort
       climb = { ...climb, best: failed ? 0 : good ? Math.max(climb.best, was.lowest) : climb.best, topped: good && was.lowest >= climb.target ? (climb.topped ?? 0) + 1 : 0 }
-      // What he showed here. The number done again with nothing called Hard is a rep more in hand each time, four at most; "Too easy" again at it is two more than
+      // What he showed here. The number done again with nothing called Hard is a rep more in hand each time, four at most; "Too easy" again at a weight is two more than
       // the four it said the first time ("four or more" is the least it can mean).
-      climb.easies = climb.topped && was.effort === 'easy' ? (climb.easies ?? 0) + 1 : 0
+      climb.easies = good && was.effort === 'easy' ? (climb.easies ?? 0) + 1 : 0
       if (good) climb.showed = { reps: was.lowest, reserve: was.effort === 'easy' ? 4 + 2 * Math.min(4, Math.max(0, climb.easies - 1)) : TARGET_RIR + Math.min(4, Math.max(0, climb.topped! - 1)) }
     }
     const now = openAt(climb, last.kg, aim, stepFor(last.kg), fewest, named.get(last.kg))
@@ -1129,7 +1131,7 @@ async function recommendFromLog(
     // A STEP HE COULD NOT USE WAITS (2 Jan 2027): 4 kg to 6 is half as much again, and nobody who does 4 for 15 does 6 for six.
     const fits = (reps: number, reserve: number) => repsAfterStep(last.kg, reps, reserve, upKg) >= Math.min(fewest, aim[0])
     const reached = now.best >= now.target, can = !now.showed || fits(Math.max(now.best, now.showed.reps), now.showed.reserve)
-    return { target: now.target, opening: now.opening, earned: reached && can, waits: reached && !can, row: repsFirstRow(now.opening, now.target, last.lowest), next }
+    return { target: now.target, opening: now.opening, earned: reached && can, waits: reached && !can, easyAgain: (now.easies ?? 0) > 1 && can, row: repsFirstRow(now.opening, now.target, last.lowest), next }
   }
 }
 
@@ -1179,7 +1181,7 @@ function readSession(working: ExerciseSetLog[], range: [number, number] | null, 
 /** The number a small load opens at, from one range; null on an ordinary load. */
 function openingTarget(kg: number, exerciseName: string, range: [number, number]): number | null {
   const entry = getExerciseEntry(exerciseName)
-  return isSmallLoad(kg, exerciseName) ? repsFirstTarget(kg, entry && isExternallyLoaded(entry) ? smallestStepKg(entry, kg) : calculateIncrement(kg), range) : null
+  return isSmallLoad(kg, exerciseName) ? repsFirstTarget(kg, entry && isExternallyLoaded(entry) ? smallestStepKg(entry, kg) : calculateIncrement(kg), range, fewestFor(exerciseName, {})) : null
 }
 
 /** A set of sessions' weight said in another range's reps (saidInReps), for one lift: its own plates. */

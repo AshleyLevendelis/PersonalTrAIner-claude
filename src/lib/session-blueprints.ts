@@ -301,8 +301,8 @@ export const PRICES: Readonly<Record<string, { m: number; f: number; start?: num
   // A pull on a pin is about the bench for a man and well over it for a woman; a pair of dumbbells rowed is near the bench bar.
   'Lat Pulldown': { m: 1.15, f: 1.2 }, 'Close-Grip Lat Pulldown': { m: 1.15, f: 1.2 }, 'Seated Cable Row': { m: 1.05, f: 1.2 }, 'Seated Machine Row': { m: 1.05, f: 1.2 }, 'Chest-Supported Row': { m: 1, f: 1.05 },
   'Pec Deck Machine': { m: 1.3, f: 1.6 }, 'Cable Flyes': { m: 1, f: 1.3 }, 'Dumbbell Flyes': { m: 1, f: 1.2 }, 'Straight-Arm Pulldown': { m: 1.35, f: 1.4 },
-  'Lateral Raises': { m: 1.05, f: 1.05 }, 'Cable Lateral Raises': { m: 0.9, f: 0.9 }, 'Machine Lateral Raise': { m: 1.4, f: 1.6 },
-  'Rear Delt Flyes': { m: 1.05, f: 1.05 }, 'Cable Rear Delt Fly': { m: 0.95, f: 1 }, 'Face Pulls': { m: 1.5, f: 2 }, 'Reverse Pec Deck': { m: 1.6, f: 2 },
+  'Lateral Raises': { m: 1.05, f: 1.05 }, 'Cable Lateral Raises': { m: 1.05, f: 1.2 }, 'Machine Lateral Raise': { m: 1.4, f: 1.6 },
+  'Rear Delt Flyes': { m: 1.05, f: 1.05 }, 'Cable Rear Delt Fly': { m: 0.95, f: 1.2 }, 'Face Pulls': { m: 1.5, f: 2 }, 'Reverse Pec Deck': { m: 1.6, f: 2 },
   // A hammer curl is the strongest, seated on an incline the weakest; the pair together is about the EZ bar. (2 Jan 2027: a dumbbell is about a quarter of the bench for
   // one lift, for a woman as for a man; hers stood at a third and opened half as heavy again as she could do.)
   'Hammer Curls': { m: 1.4, f: 1.45 }, 'Dumbbell Curls': { m: 1.35, f: 1.4 }, 'Incline Dumbbell Curls': { m: 1.2, f: 1.25 }, 'Cable Curls': { m: 1.15, f: 1.3 }, 'Preacher Curl (EZ bar)': { m: 1.05, f: 1.25 },

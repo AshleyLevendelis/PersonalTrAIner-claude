@@ -11,7 +11,7 @@ import { getExerciseEntry } from './exercise-db'
 import { categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, smallestStepKg } from './load-prescription'
 import { stuckLifts, patternSets, type PatternSet, type PrescribedFor } from './coach-patterns'
 import { readProgression, type LiftSession, type ProgressionRead, type WeekKind } from './progression-options'
-import { tooEasyMove, isSmallLoad } from './progression-engine'
+import { tooEasyMove, isSmallLoad, fewestFor } from './progression-engine'
 import { repsFirstTarget } from './reps-first'
 import type { LifterContext } from './lifter-context'
 
@@ -60,7 +60,7 @@ export function stuckLiftReads(input: {
     const asked = sessions.filter(x => Math.max(...x.sets.map(y => y.w)) === s.weightKg).map(x => input.prescribed(s.name, x.date)).filter(x => x != null)
     const p = asked.sort((a, b) => a.repsMin - b.repsMin)[0] ?? (last ? input.prescribed(s.name, input.today) : null)
     const entry = getExerciseEntry(s.name)
-    const repsTop = input.cardGoal?.(s.name) ?? (p && entry && isExternallyLoaded(entry) && isSmallLoad(s.weightKg, s.name) ? repsFirstTarget(s.weightKg, smallestStepKg(entry, s.weightKg), [p.repsMin, p.repsMax]) : p?.repsMax ?? null)
+    const repsTop = input.cardGoal?.(s.name) ?? (p && entry && isExternallyLoaded(entry) && isSmallLoad(s.weightKg, s.name) ? repsFirstTarget(s.weightKg, smallestStepKg(entry, s.weightKg), [p.repsMin, p.repsMax], fewestFor(s.name, {})) : p?.repsMax ?? null)
     const { step, floor } = stepAndFloor(s.name, s.weightKg)
     return readProgression({
       lift: s.name, sessions, repsMin: p?.repsMin ?? null, repsTop,

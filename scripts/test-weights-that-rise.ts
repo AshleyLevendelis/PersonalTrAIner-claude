@@ -144,15 +144,15 @@ console.log('\n[2] "N on every set, then up" names a number that stays, and is k
   check('2n. ...and it does', next.kg === 12.5, next)
   fresh(); log(dateOf(2, 'Tuesday'), RAISE, same(5, 12))
   const light = await card(raises(5), 3, 'Tuesday', RAISE)
-  check('2o. a 5 kg raise, where the pin is half the weight: 20, said from the start', light.kg === 5 && named(light.note) === 20, light)
+  check('2o. a 5 kg raise, where the pin is half the weight: 15, the most ever asked (it was 20), said from the start', light.kg === 5 && named(light.note) === 15, light)
   // A step earned at low reps, into a block that opens at 13: the first session is held to the range he came from.
-  const low = raises(10, [6, 13]), L = repsFirstTarget(10, 2.5, [6, 11])
-  fresh(); log(dateOf(3, 'Tuesday'), RAISE, same(10, L)); log(dateOf(4, 'Tuesday'), RAISE, same(7.5, 10, 2))
+  const low = raises(15, [6, 13]), L = repsFirstTarget(15, 2.5, [6, 11])
+  fresh(); log(dateOf(3, 'Tuesday'), RAISE, same(15, L)); log(dateOf(4, 'Tuesday'), RAISE, same(10, 10, 2))
   const crossed = await card(low, 5, 'Tuesday', RAISE)
-  check(`2q. ${L} reps earn the step over a deload into a 13-18 block: 12.5 kg from 6 reps, not 13`, crossed.kg === 12.5 && crossed.reps.startsWith('6-'), crossed)
-  log(dateOf(5, 'Tuesday'), RAISE, same(12.5, 7))
+  check(`2q. ${L} reps earn the step over a deload into a 13-18 block: 17.5 kg from the reps he can do there, not 13`, crossed.kg === 17.5 && Number(crossed.reps.split('-')[0]) < 10, crossed)
+  log(dateOf(5, 'Tuesday'), RAISE, same(17.5, Number(crossed.reps.split('-')[0])))
   const settled = await card(low, 6, 'Tuesday', RAISE)
-  check('2r. ...and doing them is not falling short', settled.kg === 12.5 && !/short/i.test(settled.note), settled)
+  check('2r. ...and doing them is not falling short', settled.kg === 17.5 && !/short/i.test(settled.note), settled)
   const rises = raises(10).map(w => (w.week_number < 7 ? w : { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => ({ ...e, suggested_load_kg: 12.5 })) })) }))
   fresh(); log(dateOf(5, 'Tuesday'), RAISE, same(10, 14)); log(dateOf(6, 'Tuesday'), RAISE, same(10, 15))
   const early = await card(rises, 7, 'Tuesday', RAISE)
@@ -251,7 +251,7 @@ console.log('\n[3] "Too easy" never gives less than any other answer')
   const BEGINNER = { experience: 'beginner', flaggedJoints: [] } as const
   check('3c. short of the number, Too easy says reps first; at it, one step', tooEasyMove(10, RAISE, BEGINNER, { reps: [18, 17, 18], target: 18 }) === 'reps_first' && tooEasyMove(10, RAISE, BEGINNER, { reps: [18, 18, 18], target: 18 }) === 'step')
   const row = readFileSync('src/components/exercise/ExerciseRow.tsx', 'utf8'), grid = readFileSync('src/components/exercise/SetGrid.tsx', 'utf8')
-  check('3d. the card hands its number to the row that asks (source)', /repsPromise=\{progressionNote\?\.promise\}/.test(row) && /target: repsPromise \}/.test(grid))
+  check('3d. the card hands its number to the row that asks (source)', /repsPromise=\{progressionNote\?\.promise\}/.test(row) && /target: repsPromise, low: /.test(grid))
   const m = raises(10)
   fresh(); for (const w of [5, 6]) log(dateOf(w, 'Tuesday'), RAISE, same(10, 14)); log(dateOf(7, 'Tuesday'), RAISE, same(10, 14))
   const onCard = named((await card(m.map(w => ({ ...w, is_deload: false })), 8, 'Tuesday', RAISE)).note)
@@ -412,7 +412,7 @@ console.log('\n[9] Coming down')
   const nudge = (kg: number, reps: number, range = '10-15') => setNudgeFor({ setNumber: 2, loggedWorkingSets: sets(kg, reps), prescribedReps: range, entry: cable, profile: person(), enabled: true })
   check('9f. 12 reps on a 14-17 at 5 kg does not halve the next set', nudge(5, 12, '14-17') === null, nudge(5, 12, '14-17'))
   check('9g. ...three reps does', nudge(5, 3, '14-17')?.kg === 2.5)
-  check('9h. 18 on a 10-15 at 5 kg does not add half again; 20 does', nudge(5, 18) === null && nudge(5, 20)?.kg === 7.5, nudge(5, 20))
+  check('9h. 20 on a 10-15 at 5 kg does not add half again (nobody who does 5 for 20 does 7.5 for ten); at 12.5 kg it adds the one pin', nudge(5, 20) === null && nudge(12.5, 20)?.kg === 15, [nudge(5, 20), nudge(12.5, 20)])
 }
 
 console.log('\n[9b] A weight he cannot lift comes down, in the session and at the next one (E1)')
@@ -437,7 +437,7 @@ console.log('\n[9b] A weight he cannot lift comes down, in the session and at th
   const m = plan([{ day: 'Tuesday', name: 'Incline Dumbbell Curls', slot: () => ({ kg: 4, reps: '8-10' }) }])
   fresh(); log(dateOf(6, 'Tuesday'), 'Incline Dumbbell Curls', same(4, 1), 'hard')
   const down = await card(m, 7, 'Tuesday', 'Incline Dumbbell Curls')
-  check('9k. 4 kg curls for 8-10, done for one: 2 kg, and the line says why', down.kg === 2 && /Well short of 8 reps last time, so down to 2kg/.test(down.note), down)
+  check('9k. 4 kg curls for 8-10, done for one: the next dumbbell down in his gym, 3 kg, and the line says why', down.kg === 3 && /Well short of 8 reps last time, so down to 3kg/.test(down.note), down)
   fresh(); log(dateOf(6, 'Tuesday'), 'Incline Dumbbell Curls', [[4, 9], [4, 8], [4, 4]])
   check('9l. one last set that fell away is a hard day, not the wrong weight: 4 kg again', (await card(m, 7, 'Tuesday', 'Incline Dumbbell Curls')).kg === 4)
   const bar = setNudgeFor({ setNumber: 2, loggedWorkingSets: [{ set_number: 1, weight_kg: 20, reps_completed: 2, is_bodyweight: false }], prescribedReps: '8-10', entry: getExerciseEntry('Barbell Bench Press'), profile: person(), enabled: true })
@@ -450,7 +450,7 @@ console.log('\n[9b2] A weight he has just failed is not back on the next card')
   // back at every session after it (57 times in the re-check's simulation).
   const back: string[] = [], lost: string[] = []
   let asked = 0
-  for (const [name, kg, lo, hi] of [['Incline Dumbbell Curls', 4, 8, 12], ['Incline Dumbbell Curls', 8, 8, 12], [RAISE, 5, 10, 15], [RAISE, 10, 10, 15], ['Front Raises', 6, 10, 15]] as [string, number, number, number][]) for (const tries of [1, 2]) for (const got of [1, 3, lo - 1]) {
+  for (const [name, kg, lo, hi] of [['Incline Dumbbell Curls', 4, 8, 12], ['Incline Dumbbell Curls', 8, 8, 12], [RAISE, 12.5, 10, 15], [RAISE, 10, 10, 15], ['Front Raises', 6, 10, 15]] as [string, number, number, number][]) for (const tries of [1, 2]) for (const got of [1, 3, lo - 1]) {
     const m = plan([{ day: 'Tuesday', name, slot: () => ({ kg, reps: `${lo}-${hi}` }) }]).map(w => ({ ...w, is_deload: false }))
     fresh(); log(dateOf(2, 'Tuesday'), name, same(kg, 20))
     const up = (await card(m, 3, 'Tuesday', name)).kg
@@ -467,9 +467,9 @@ console.log('\n[9b2] A weight he has just failed is not back on the next card')
   check(`9s. earned, tried and failed, back at the lighter weight: the card stays there and names the try (${asked} sessions)`, asked === 90 && back.length === 0, back.slice(0, 3))
   check('9t. ...and the number on every set earns the step again', lost.length === 0, lost.slice(0, 3))
   const m = plan([{ day: 'Tuesday', name: 'Incline Dumbbell Curls', slot: () => ({ kg: 4, reps: '8-12' }) }])
-  fresh(); log(dateOf(2, 'Tuesday'), 'Incline Dumbbell Curls', same(4, 20, 1)); log(dateOf(3, 'Tuesday'), 'Incline Dumbbell Curls', same(4, 15))
+  fresh(); log(dateOf(2, 'Tuesday'), 'Incline Dumbbell Curls', same(4, 20, 1)); log(dateOf(3, 'Tuesday'), 'Incline Dumbbell Curls', same(4, 13))
   const one = await card(m, 5, 'Tuesday', 'Incline Dumbbell Curls')
-  check('9u. one set of 20 and he stopped, then 15s: not "20 on every set"', one.kg === 4 && !/so up a step/.test(one.note), one)
+  check('9u. one set of 20 and he stopped, then 13s: not "15 on every set"', one.kg === 4 && !/so up a step/.test(one.note), one)
 }
 
 {

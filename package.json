@@ -137,6 +137,7 @@
     "test:quality": "NODE_ENV=production tsx scripts/run-quality-score.ts",
     "sim:users": "NODE_ENV=production TZ=UTC tsx scripts/sim-users.ts",
     "sim:lived": "tsx scripts/sim-lived.ts",
+    "test:weights-that-fit": "NODE_ENV=production tsx scripts/test-weights-that-fit.ts",
     "test:weight-faults": "NODE_ENV=production tsx scripts/test-weight-faults.ts",
     "test:sim-users": "TZ=UTC tsx scripts/test-sim-users.ts",
     "test:fixture-values": "tsx scripts/test-fixture-values.ts",

@@ -22,9 +22,11 @@ const AFTER_STEP_SLACK = 2
 const AIM_AHEAD = 2
 
 /** Reps on every set that earn one step of `stepKg` at `kg`, for a lift that opened at `[low, high]`. */
-export function repsFirstTarget(kg: number, stepKg: number, [low, high]: readonly [number, number]): number {
+export function repsFirstTarget(kg: number, stepKg: number, [low, high]: readonly [number, number], fewest = 6): number {
   const usual = high + 2
-  const forTheStep = kg > 0 ? Math.ceil(30 * ((1 + (low - AFTER_STEP_SLACK) / 30) * (1 + stepKg / kg) - 1) - 1e-9) : usual
+  // What he does now to do that much there, two in reserve both times (repsAfterStep, turned round).
+  const then = Math.max(Math.min(fewest, low), low - AFTER_STEP_SLACK)
+  const forTheStep = kg > 0 ? Math.ceil(30 * ((1 + (then + 1.5) / 30) * (1 + stepKg / kg) - 1) - 2 - 1e-9) : usual
   return Math.min(Math.max(high, Math.min(STEP_BY_REPS, high + PAST_THE_TOP)), Math.max(usual, forTheStep))
 }
 
@@ -68,12 +70,12 @@ function freshAt(was: Climb | null, kg: number, range: [number, number], stepKg:
   if (was && was.kg === kg) {
     // The same weight in a new block: a lower range counts, a higher one never moves the number away.
     const opening = lowerOf(was.opening, range)
-    return { ...was, opening, target: Math.min(was.target, repsFirstTarget(kg, stepKg, range)) }
+    return { ...was, opening, target: Math.min(was.target, repsFirstTarget(kg, stepKg, range, fewest)) }
   }
   // Up a step, the bottom of his range is what he can really do there, where that is under the block's.
   const manages = was?.showed && was.kg < kg ? repsAfterStep(was.kg, was.showed.reps, was.showed.reserve, kg) : Infinity
   const opening: [number, number] = range[0] > manages ? [Math.min(range[0], Math.max(fewest, manages)), range[1]] : range
-  return { kg, opening, target: repsFirstTarget(kg, stepKg, opening), best: 0 }
+  return { kg, opening, target: repsFirstTarget(kg, stepKg, opening, fewest), best: 0 }
 }
 
 /** The row's range while the weight holds: the opening bottom, up to today's aim, two past the lowest set he got. Never a number he is nowhere near. */

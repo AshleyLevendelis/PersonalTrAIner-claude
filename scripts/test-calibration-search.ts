@@ -260,7 +260,7 @@ check('...never off the prescription', !/suggestedLoadKg|perSetLoadKg|defaultWei
 // red on a correct change. They now hold the same properties by RUNNING the
 // ladder, plus one source check that the grid really uses it.
 // (1 Dec 2026, beta prep #1) ...and the reps that set did against today's range, so an Easy set past the range moves further.
-check('...each answer\'s weight from probeNextKg, off that logged set (its weight, and its reps against today\'s range) and nothing else', /probeNextKg\(base, a\.feel, catalogEntry, profile, probeDone, noHeavierToday\)/.test(cascade) && /const base = Number\(prev\.weight_kg\)/.test(cascade) && /const probeDone = \{ reps: Number\(prev\.reps_completed\) \|\| 0, range: repRange\(prescribedReps\) \}/.test(cascade))
+check('...each answer\'s weight from probeNextKg, off that logged set (its weight, its reps against today\'s range, and a weight he could not do before it) and nothing else', /probeNextKg\(base, a\.feel, catalogEntry, profile, probeDone, noHeavierToday, tooMuch\)/.test(cascade) && /const base = Number\(prev\.weight_kg\)/.test(cascade) && /const probeDone = \{ reps: Number\(prev\.reps_completed\) \|\| 0, range: repRange\(prescribedReps\) \}/.test(cascade))
 const barbellLift = getExerciseEntry('Barbell Bench Press')!
 const pairLift = getExerciseEntry('Romanian Deadlifts')!
 check('...snapped to the implement\'s real plate step', nextSetRungsKg(40, barbellLift, null).every(kg => (kg * 2) % 5 === 0) && nextSetRungsKg(20, pairLift, null).every(kg => kg % 2 === 0), { bar: nextSetRungsKg(40, barbellLift, null), pair: nextSetRungsKg(20, pairLift, null) })

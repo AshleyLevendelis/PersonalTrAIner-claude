@@ -150,7 +150,8 @@ async function main() {
     const FLOOR = 'Dumbbell Floor Press', beginner = man({ training_experience: 'beginner', age: 45, weight_kg: 92 } as never)
     const weeks = (two = '11-12') => plan(w => ({ Monday: [row(FLOOR, w === 1 ? 8 : 10, w === 1 ? '10-12' : two, { sets: 3 })] }))
     const week2 = (sets: Given[], two?: string, p = beginner) => kgOn(finish(weeks(two), 1, logOf(FLOOR, dateOf(1), sets), p), 2, FLOOR)
-    check('Easy at 8, Easy at 10, every rep at 12 and nothing asked: week 2 opens at 14', week2([[8, 12, 5], [10, 12, 5], [12, 12]]) === 14, week2([[8, 12, 5], [10, 12, 5], [12, 12]]))
+    check('Easy at 8, Easy at 10, every rep at 12 and nothing asked: week 2 opens at 14', week2([[8, 12, 5], [10, 12, 5], [12, 12]], '10-12') === 14, week2([[8, 12, 5], [10, 12, 5], [12, 12]], '10-12'))
+    check('...and stays at 12 where week 2 asks for more at the bottom than those sets promise at 14 (2 Jan 2027)', week2([[8, 12, 5], [10, 12, 5], [12, 12]], '11-12') === 12, week2([[8, 12, 5], [10, 12, 5], [12, 12]], '11-12'))
     check('...one step for a beginner, never two', week2([[8, 12, 5], [10, 12, 5], [12, 15]])! <= 14)
     check('an About right on the way is a weight found: 12', week2([[8, 12, 5], [10, 12, 7], [12, 12]]) === 12, week2([[8, 12, 5], [10, 12, 7], [12, 12]]))
     check('short of the top on the last set: 12', week2([[8, 12, 5], [10, 12, 5], [12, 11]]) === 12, week2([[8, 12, 5], [10, 12, 5], [12, 11]]))
@@ -239,7 +240,7 @@ async function main() {
     const PRESS = 'Leg Press', heavy = plan(w => ({ Monday: [row(PRESS, w < 6 ? 150 : 172.5, '8-10', { sets: 3 })] })), pressed = logOf(PRESS, dateOf(5), [[150, 10], [150, 10], [150, 10, 8]])
     check('150 kg for ten with two left says 157.5, and 172.5 printed is under a tenth over that: it stays', kgOn((await forecast(heavy, 5, pressed)).next, 6, PRESS) === 172.5)
     const RAISE = 'Lateral Raises', small = (kg: number) => plan(w => ({ Monday: w < 5 ? [] : [row(RAISE, kg, '12-15', { sets: 3 })] })), eight = logOf(RAISE, dateOf(5), [[8, 15], [8, 14], [8, 13, 8]])
-    check('10 kg a hand over his 8 is the one next dumbbell: it stays', kgOn((await forecast(small(10), 5, eight)).next, 6, RAISE) === 10)
+    check('9 kg a hand over his 8 is the one next dumbbell in a gym: it stays', kgOn((await forecast(small(9), 5, eight)).next, 6, RAISE) === 9)
     const raises = (await forecast(small(16), 5, eight)).next
     check('16 comes down to 8, and a block ahead waits for the reps, never 8, 10, 12', [6, 9, 10, 11].every(w => kgOn(raises, w, RAISE) === 8), [6, 9, 10, 11].map(w => kgOn(raises, w, RAISE)))
     const twice = plan(w => ({ Monday: w < 5 ? [] : [row(PULL, 72.5, '6-8', { sets: 3 })], Friday: w < 5 ? [] : [row(PULL, 60, '12-15', { sets: 3 })] })), monday = (await forecast(twice, 5, did(5, 47.5, 8, 8))).next

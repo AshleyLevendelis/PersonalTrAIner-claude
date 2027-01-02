@@ -254,16 +254,16 @@ console.log('\n11. The QA walker Q3 (11 Dec 2026): all Easy moves week 2 up as t
   } finally { console.log = lg; console.warn = wn; resetRandomSource() }
   const shrug = day?.exercises.find(e => e.name === 'Dumbbell Shrugs'), curl = day?.exercises.find(e => /Curls/.test(e.name))
   const three = (name: string, kg: number, reps: number, rpe: number) => [1, 2, 3].map(n => ({ exercise_id: getExerciseId(name), exercise_name: name, set_number: n, weight_kg: kg, reps_completed: reps, rpe, is_warmup: false }) as unknown as ExerciseSetLog)
-  const sets = shrug && curl ? [...three(shrug.name, 10, 15, PROBE_RPE.easy), ...three(curl.name, 6, 12, PROBE_RPE.hard)] : []
+  const sets = shrug && curl ? [...three(shrug.name, 20, 15, PROBE_RPE.easy), ...three(curl.name, 6, 12, PROBE_RPE.hard)] : []
   const r = cal && day ? planCalibrationAnchors(meso, jo, cal.week_number, day.day, sets) : null
   const w2 = r?.next.find(w => w.week_number === (cal?.week_number ?? 0) + 1)?.days.find(d => d.day === day?.day)
   const s2 = w2?.exercises.find(e => e.name === shrug?.name), c2 = w2?.exercises.find(e => e.name === curl?.name)
-  const cardStart = findWeightStartKg(10, 'Dumbbell Shrugs')
+  const cardStart = findWeightStartKg(20, 'Dumbbell Shrugs')
   check('11a. the fixture binds: his testing week holds both lifts, and week 2 advances the range (12-15 -> a higher one)',
     !!shrug && !!curl && !!w2 && shrug.reps !== meso.find(w => w.week_number === (cal?.week_number ?? 0) + 1)?.days.find(d => d.day === day?.day)?.exercises.find(e => e.name === shrug.name)?.reps,
     { shrug: shrug?.reps, curl: curl?.reps })
-  check(`11b. three Easy sets of 10 kg x 15 move week 2's shrugs above 10 kg, to the card's own find-your-weight start (${cardStart} kg)`,
-    s2?.suggested_load_kg === cardStart && cardStart > 10, { s2: s2?.suggested_load_kg, cardStart })
+  check(`11b. three Easy sets of 20 kg x 15 move week 2's shrugs above 20 kg, to the card's own find-your-weight start (${cardStart} kg)`,
+    s2?.suggested_load_kg === cardStart && cardStart > 20, { s2: s2?.suggested_load_kg, cardStart })
   check('11c. three Hard sets of 6 kg x 12 never give week 2 more reps at 6 kg or more: the weight comes down or the tested range holds',
     !!c2 && !!curl && ((c2.suggested_load_kg ?? 99) < 6 || c2.reps === curl.reps), { kg: c2?.suggested_load_kg, reps: c2?.reps, tested: curl?.reps })
   const said = r ? calibrationAnchorMessage((cal?.week_number ?? 0) + 1, r.applied) : null

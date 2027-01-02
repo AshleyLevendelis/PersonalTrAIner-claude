@@ -17,7 +17,7 @@
 
 import { nextSetRungsKg, probeNextKg, plateStepKg, statedCeilingKg, loadingMode, effectiveLoadingCeilingKg, getLoadingCeilingKg, categorize, smallestStepKg, lightestStepDownKg, isExternallyLoaded } from './load-prescription'
 import { outgrownWeightKg, sessionRaiseCeilingKg, type MoveShape } from './outgrown'
-import { progressionShape, isSmallLoad } from './progression-engine'
+import { progressionShape, isSmallLoad, fewestFor } from './progression-engine'
 import { stepDownFits, repsFirstTarget, repsAfterStep } from './reps-first'
 import { onRackOf } from './dumbbell-rack'
 import { lifterContextOf } from './lifter-context'
@@ -93,7 +93,7 @@ function nudgeOnTheRack(input: {
     if (input.noUp) return null
     // ...AND A STEP UP IS CHECKED FOR SIZE THE SAME WAY (reps-first.ts): where one step is a big jump, the set has to reach
     // the number that earns it. 18 reps on a 10-15 at 5 kg is not two reps at 7.5.
-    if (input.entry && isSmallLoad(carry.kg, input.entry.name) && reps < repsFirstTarget(carry.kg, smallestStepKg(input.entry, carry.kg), range)) return null
+    if (input.entry && isSmallLoad(carry.kg, input.entry.name) && reps < repsFirstTarget(carry.kg, smallestStepKg(input.entry, carry.kg), range, fewestFor(input.entry.name, {}))) return null
     const oneStep = nextSetRungsKg(carry.kg, input.entry, input.profile)[0], tooMuch = tooMuchTodayKg(input.loggedWorkingSets, carry.kg, lo)
     // (Nor to a weight he could not take the range's bottom at, or one he has already been short with today.)
     if (oneStep != null && (tooMuch != null && oneStep >= tooMuch || input.entry && isSmallLoad(carry.kg, input.entry.name) && repsAfterStep(carry.kg, reps, 2, oneStep) < lo)) return null
