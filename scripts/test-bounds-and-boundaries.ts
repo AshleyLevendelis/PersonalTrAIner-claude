@@ -129,8 +129,9 @@ const setGrid = stripComments(read('src/components/exercise/SetGrid.tsx'))
 // and the very next thing rendered is the button itself. Whatever else joins
 // the condition is free to change.
 check('the plate-calculator button only renders where a handler exists',
-  /\{onOpenPlateCalc &&[^\n]*\(\s*\n\s*<Button/.test(setGrid),
-  setGrid.match(/\{onOpenPlateCalc[^\n]*/)?.[0])
+  // Two since 2 Jan 2027: the card's under its sets, and Additional Work's in the box. Both hang on one rule.
+  /const plateLift = !!onOpenPlateCalc && /.test(setGrid) && /\{plateButton && onOpenPlateCalc && \(\s*\n\s*<Button/.test(setGrid) && /\{onCard && plateLift && \(\s*\n\s*<button/.test(setGrid),
+  setGrid.match(/const plateLift[^\n]*/)?.[0])
 check('...and Additional Work is given one', /onOpenPlateCalc=\{onOpenPlateCalc\}/.test(stripComments(read('src/components/exercise/AdditionalWorkSection.tsx'))))
 check('...threaded from the panel that has it',
   /<AdditionalWorkSection[^>]*onOpenPlateCalc=\{onOpenPlateCalc\}/.test(stripComments(read('src/components/exercise/TodayPanel.tsx'))))

@@ -549,14 +549,6 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
           place becomes the running round, because hiding a clock that is
           counting would be a worse bug than the one her ruling fixed. The
           tour stop points at this wrapper, which is drawn in both states. */}
-      <div data-tour="plates" className={roundLive ? 'order-2' : undefined}>
-        <PlateCard
-          liftName={nextLift?.name ?? null}
-          startKg={nextLift?.kg ?? PLATE_CARD_DEFAULT_KG}
-          onOpen={kg => { setPlateStartKg(kg); setPlateOpen(true) }}
-        />
-      </div>
-
       <div data-tour="toolstimer">
         {!roundLive && (
           <div data-timers-card>
@@ -618,12 +610,21 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
         )}
       </div>
 
+      {/* THE PLATE CARD SITS UNDER THE TIMERS: his comment on the design, 2 Jan 2027, "move this below the timers". */}
+      <div data-tour="plates">
+        <PlateCard
+          liftName={nextLift?.name ?? null}
+          startKg={nextLift?.kg ?? PLATE_CARD_DEFAULT_KG}
+          onOpen={kg => { setPlateStartKg(kg); setPlateOpen(true) }}
+        />
+      </div>
+
       {/* Recording a cardio workout moved to Exercise on 27 Nov 2026 (his words: "it's under tools and it's different
           to logging workouts"): Exercise, Start, pick the cardio, Start. OwnWorkoutDay. */}
 
       {/* THE TOUR'S TOOLS-ROWS STOP points at these (tidy-up, 4 Dec 2026). THE BODY IS THE LAST SEVEN DAYS: what the lifts
           he logged were aimed at, both sides, beside where they are listed. */}
-      <div className={`flex flex-col gap-3 ${roundLive ? 'order-3' : ''}`} data-tour="toolsrows">
+      <div className="flex flex-col gap-3" data-tour="toolsrows">
         <div className="body-panel flex flex-wrap items-center gap-x-3 px-[18px] py-3" data-tools-plan>
           <figure className="mx-auto flex shrink-0 flex-col items-center py-1" data-week-body>
             <span className="flex gap-1">

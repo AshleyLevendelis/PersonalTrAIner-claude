@@ -135,18 +135,16 @@ console.log('\n3. The ramp folds; its rows are the same rows, never counted')
 }
 
 // ---- 4. The plate button -------------------------------------------------------
-console.log('\n4. The plate button sits in the box and opens at the row\'s weight')
+// TURNED ROUND 2 Jan 2027 (his comments on the design: "only when a user wants to open it", "add the plate calculator
+// button"): one named button under the sets, in place of a small disc in every weight box.
+console.log('\n4. One Plate calculator button under the sets, opening at the next set\'s weight')
 {
   const grid = code('src/components/exercise/SetGrid.tsx')
-  const at = grid.indexOf('data-testid="row-plate-calc"')
-  const box = grid.lastIndexOf('id={`setgrid-weight-', at)
-  const wrap = grid.lastIndexOf('<div className={`relative min-w-0 ', at)
-  check('it is drawn inside the weight box\'s own wrapper, after the box', at > 0 && box > 0 && wrap > 0 && wrap < box && box < at && !grid.slice(wrap, at).includes('</div>'), { at, box, wrap })
-  check('it opens the calculator at what the row would LOG: typed, else the blank box\'s number', /onClick=\{\(\) => onOpenPlateCalc\(parseFloat\(input\.weight \|\| defaultWeightFor\(ref\)\) \|\| 0(, plateBarKg\(catalogEntry\))?\)\}/.test(grid))
-  // (RE-ANCHORED 2 Nov 2026: the call also hands over the lift's own bar, test:plate-math. The weight is the property here.)
-  check('...only where a plate calculator means something (not a cable stack)', /const plateButton = !!onOpenPlateCalc && takesPlateCalculator\(catalogEntry\)/.test(grid) && /\{onOpenPlateCalc && plateButton && \(/.test(grid))
-  const row = code('src/components/exercise/ExerciseRow.tsx')
-  check('the footer\'s "Plate calculator" link is gone from the card', !/>\s*Plate calculator\s*</.test(row) && !/>\s*Plate calculator\s*</.test(grid))
+  const at = grid.indexOf('data-testid="card-plate-calc"'), rows = grid.indexOf('{rowRefs.map('), add = grid.indexOf('data-testid="add-set"')
+  check('it comes after the sets, beside Add set, and says its name', rows > 0 && add > rows && at > add && /data-testid="card-plate-calc"\s*>[\s\S]{0,140}Plate calculator\s*<\/button>/.test(grid), { at, rows, add })
+  check('it opens at what the set to do next would LOG: typed, else the blank box\'s number', /const ref = activeRow \?\? /.test(grid) && /Number\(inputFor\(ref\)\.weight \|\| defaultWeightFor\(ref\)\)/.test(grid) && /onOpenPlateCalc\?\.\(kg \|\| 0, plateBarKg\(catalogEntry\)\)/.test(grid))
+  check('...only where a plate calculator means something (not a cable stack)', /const plateLift = !!onOpenPlateCalc && takesPlateCalculator\(catalogEntry\)/.test(grid) && /\{onCard && plateLift && \(/.test(grid))
+  check('no weight box on the card holds one too', /const plateButton = plateLift && !onCard\b/.test(grid) && /\{plateButton && onOpenPlateCalc && \(/.test(grid))
 }
 
 // ---- 5. Menus and the two ways to add -------------------------------------------

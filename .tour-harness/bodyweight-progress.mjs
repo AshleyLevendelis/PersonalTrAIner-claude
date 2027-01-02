@@ -279,8 +279,8 @@ const bw = await ev(`(() => {
     loadWord: card.querySelector('[data-testid="bodyweight-load"]')?.textContent?.trim() || '',
     equipment: (first.getAttribute('data-exercise-equipment') || ''),
     keepsEffortTarget: !!card.querySelector('[data-testid="effort-only"]'),
-    // RE-ANCHORED 31 Oct 2026 (Exercise 2a): the plate calculator is the button in each weight box, named by its label.
-    offersPlateCalc: !!card.querySelector('[aria-label="Plate calculator"]'),
+    // RE-ANCHORED 2 Jan 2027: the plate calculator is the one button under the sets.
+    offersPlateCalc: !!card.querySelector('[data-testid="card-plate-calc"], [aria-label="Plate calculator"]'),
     printsABareKg: /(^|[^a-z])0\s*kg/i.test(txt),
   }
 })()`)
@@ -328,7 +328,7 @@ const loaded = await ev(`(() => {
     expanded: /working sets/i.test(txt),
     showsAWeight: /[\\d.]+\\s*kg/i.test(txt),
     saysBodyweight: !!row.querySelector('[data-testid="bodyweight-load"]'),
-    offersPlateCalc: !!row.querySelector('[aria-label="Plate calculator"]'),
+    offersPlateCalc: !!row.querySelector('[data-testid="card-plate-calc"], [aria-label="Plate calculator"]'),
   }
 })()`)
 check('3f. a loaded card opened, so 3b-3e are not vacuous',

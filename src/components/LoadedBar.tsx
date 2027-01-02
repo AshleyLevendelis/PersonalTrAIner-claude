@@ -8,8 +8,10 @@ import { greedyPlatesPerSide } from '@/lib/plate-math'
 
 /** Colour and height for each plate; the small ones keep a minimum so they are seen. */
 const PLATE: Record<number, [color: string, tall: number]> = {
-  25: ['#E5484D', 1], 20: ['#3E7BFA', 1], 15: ['#F2B93B', .9], 10: ['#3FBF5F', .76], 5: ['#F2F2F5', .58], 2.5: ['#8C93A8', .48], 1.25: ['#C9CCD8', .4],
+  25: ['#D93B41', 1], 20: ['#3A70E8', 1], 15: ['#F2B93B', .9], 10: ['#3FBF5F', .78], 5: ['#F2F2F5', .62], 2.5: ['#A9AFC0', .52], 1.25: ['#D5D5DE', .47],
 }
+/** White on the two dark plates, ink on the rest. */
+const INK = (p: number) => (p >= 20 ? '#FFFFFF' : '#141028')
 
 /** "Each side: 20, 10, 1.25", or null where the plates do not make it. */
 export function eachSideWords(kg: number, barKg: number): string | null {
@@ -26,20 +28,27 @@ function platesOf(kg: number, barKg: number): number[] | null {
 export function LoadedBar({ kg, barKg, className }: { kg: number; barKg: number; className?: string }) {
   const plates = platesOf(kg, barKg)
   if (!plates) return null
-  const W = 320, H = 72, MID = H / 2, INNER = 74
-  // Ten plates a side still fit: they slim down together rather than running off the sleeve.
-  const wide = Math.min(13, (INNER - 14) / Math.max(1, plates.length) - 2)
+  const W = 320, H = 82, MID = H / 2
+  // WIDE ENOUGH TO READ (2 Jan 2027, his "its more obvious what plate is what"): each plate carries its weight. A heavy bar's
+  // plates slim down together rather than running off the sleeve, and a long number on a slim plate is turned on its side.
+  const wide = Math.min(29, 138 / Math.max(1, plates.length) - 2)
+  const INNER = Math.max(74, 10 + plates.length * (wide + 2))
   let x = INNER
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className={className} role="img" aria-label={`The bar at ${kg} kg. ${eachSideWords(kg, barKg)}`} data-loaded-bar={plates.join(',')}>
-      <rect x="62" y={MID - 3.5} width={W - 124} height="7" rx="3.5" fill="var(--body-bar)" />
-      {[6, W - 78].map(s => <rect key={s} x={s} y={MID - 5} width="72" height="10" rx="4" fill="var(--body-bar)" />)}
+      <rect x={INNER - 8} y={MID - 3.5} width={W - 2 * INNER + 16} height="7" rx="3.5" fill="var(--body-bar)" />
+      {[2, W - INNER - 2].map(s => <rect key={s} x={s} y={MID - 5} width={INNER} height="10" rx="4" fill="var(--body-bar)" />)}
       {[INNER + 1, W - INNER - 6].map(s => <rect key={s} x={s} y={MID - 9} width="5" height="18" rx="2" fill="var(--body-bar)" />)}
       {plates.map((p, i) => {
         const [color, tall] = PLATE[p] ?? PLATE[1.25]
-        const w = p >= 5 ? wide : wide * .78, h = (H - 4) * tall
-        x -= w + 2
-        return [x, W - x - w].map(at => <rect data-plate={plates[i]} key={`${i}-${at}`} x={at} y={MID - h / 2} width={w} height={h} rx={Math.min(4, w * .35)} fill={color} stroke="#fff" strokeOpacity=".28" strokeWidth="1" />)
+        const h = (H - 2) * tall, long = String(p).length > 2, turned = long && wide < 26
+        x -= wide + 2
+        return [x, W - x - wide].map(at => (
+          <g key={`${i}-${at}`}>
+            <rect data-plate={p} x={at} y={MID - h / 2} width={wide} height={h} rx={Math.min(7, wide * .3)} fill={color} stroke="#fff" strokeOpacity=".28" strokeWidth="1" />
+            <text data-plate-number x={at + wide / 2} y={MID} dy=".36em" textAnchor="middle" fontSize={turned ? 13 : long ? 13 : Math.min(18, wide * .74)} fontWeight="700" letterSpacing="-.3" fill={INK(p)} transform={turned ? `rotate(-90 ${at + wide / 2} ${MID})` : undefined}>{p}</text>
+          </g>
+        ))
       })}
     </svg>
   )

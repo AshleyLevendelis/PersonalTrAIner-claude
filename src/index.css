@@ -2072,14 +2072,12 @@ html body[data-scroll-locked] {
 .body-pair[data-building] .body-on, .body-pair[data-building] .body-glow { animation: bodyBuilding 2.6s ease-in-out infinite alternate; }
 @keyframes bodyBuilding { from { opacity: .18; } }
 @media (prefers-reduced-motion: reduce) { .body-pair[data-building] .body-on, .body-pair[data-building] .body-glow { animation: none; } }
-/* THE DAY IN BARS (NutritionRings.tsx MacroBars): each in its own colour, its number on it, in the ground's colour once it
- * stands inside the fill. */
-.macro-bar { position: relative; overflow: hidden; background: color-mix(in srgb, var(--chart-2) 9%, var(--background)); box-shadow: inset 0 0 0 1px var(--hairline); }
-[data-canvas="light"] .macro-bar { background: color-mix(in srgb, var(--chart-2) 10%, var(--card)); }
-.macro-bar-fill { position: absolute; inset: auto 0 0; overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--bar) 72%, var(--foreground)), var(--bar)); transition: height 400ms ease; }
-.macro-bar-number { position: absolute; inset-inline: 0; top: .75rem; text-align: center; font-size: 1.5rem; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.macro-bar-number[data-inside] { color: var(--background); }
-@media (prefers-reduced-motion: reduce) { .macro-bar-fill { transition: none; } }
+/* THE DAY IN RINGS (NutritionRings.tsx MacroRings): each in its own colour, on a quiet track of it. */
+.macro-ring-track { stroke: color-mix(in srgb, var(--ring-c) 17%, var(--background)); }
+.macro-ring { transition: stroke-dashoffset 400ms ease; }
+.macro-ring-from { stop-color: color-mix(in srgb, var(--ring-c) 74%, var(--foreground)); }
+.macro-ring-to { stop-color: var(--ring-c); }
+@media (prefers-reduced-motion: reduce) { .macro-ring { transition: none; } }
 /* Tools: the whole body, small, each side. Nothing lit is the quiet drawing, never the bright rest-day one. */
 .body-stage[data-place="small"] { position: relative; z-index: 0; flex: none; width: 4.25rem; height: 8.75rem; overflow: visible; }
 .body-stage[data-place="small"] .body-figure { inset: 0; margin-inline: auto; height: 100%; }
@@ -2087,8 +2085,20 @@ html body[data-scroll-locked] {
 .body-stage[data-place="reply"] { position: relative; z-index: 0; float: right; width: 6.5rem; height: 8.5rem; margin: -.25rem -.35rem .25rem .6rem; border-radius: 14px; }
 .body-stage[data-place="reply"] .body-figure { height: 16.5rem; left: 50%; top: 0; transform: translateX(-50%); -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent 52%); mask-image: linear-gradient(180deg, #000 40%, transparent 52%); }
 .body-stage[data-place="reply"][data-region="lower"] .body-figure { height: 17rem; top: -6.5rem; -webkit-mask-image: linear-gradient(180deg, transparent 38%, #000 46%, #000 78%, transparent 88%); mask-image: linear-gradient(180deg, transparent 38%, #000 46%, #000 78%, transparent 88%); }
-/* The lift he is on: a quiet ground, so the weight panel on it is what stands out. */
-.body-open { background: color-mix(in srgb, var(--chart-2) 7%, var(--background)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chart-2) 26%, transparent); }
+/* THE SETS OF THE LIFT HE IS ON (SetGrid.tsx; his old rows in the new look, 2 Jan 2027): a row each of weight, reps and a
+ * tick. Done is tinted, the one to do now is edged with its tick filled, the rest are quiet. An edge is an outline, so a
+ * warning ring (a shadow) still shows on it. */
+.set-box { height: 50px; border-radius: 17px; background: color-mix(in srgb, var(--background) 58%, transparent); }
+[data-row-state="done"] .set-box { background: color-mix(in srgb, var(--primary) 13%, transparent); }
+[data-row-state="done"][data-row-warm] .set-box { background: color-mix(in srgb, var(--role-ai) 15%, transparent); }
+[data-row-state="now"] .set-box { outline: 1.5px solid color-mix(in srgb, var(--foreground) 72%, transparent); outline-offset: -1.5px; }
+[data-row-state="now"] .set-box::placeholder { color: var(--foreground); opacity: .86; }
+.set-tick { border: 1.5px solid color-mix(in srgb, var(--primary) 50%, transparent); color: var(--primary-text); }
+[data-row-warm] .set-tick { border-color: var(--ramp-rail); color: var(--ramp-label); }
+[data-row-state="done"] .set-tick { border-color: transparent; background: color-mix(in srgb, var(--primary) 20%, transparent); }
+[data-row-state="done"][data-row-warm] .set-tick { background: color-mix(in srgb, var(--role-ai) 22%, transparent); }
+[data-row-state="now"] .set-tick, [data-row-state="now"] .set-tick:hover { border-color: transparent; color: var(--primary-foreground); background: linear-gradient(180deg, color-mix(in oklab, var(--primary) 84%, white), var(--primary-2)); box-shadow: 0 0 14px rgba(var(--glow-rgb), .6); }
+[data-row-state="now"][data-row-warm] .set-tick, [data-row-state="now"][data-row-warm] .set-tick:hover { color: var(--ramp-on); background: var(--ramp-button); box-shadow: 0 0 14px color-mix(in srgb, var(--role-ai) 60%, transparent); }
 /* The rest: the watch's violet, a bar that drains (docs/plans/phone-body-look.md). */
 .body-rest { background: linear-gradient(165deg, color-mix(in srgb, var(--role-ai) 26%, var(--card)) 0%, color-mix(in srgb, var(--role-ai) 9%, var(--card)) 100%); box-shadow: var(--panel-edge); }
 .body-rest-bar { background: linear-gradient(90deg, color-mix(in srgb, var(--role-ai) 72%, var(--background)), var(--ramp-label)); }

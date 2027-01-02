@@ -83,13 +83,13 @@ console.log('\n2. One question per screen (design handoff 2e, 10 Oct 2026)')
     && ui.indexOf('i >= turnStart && msg.isReceipt') < ui.indexOf('i < turnStart || msg.isReceipt'))
   check('...but an open card holds the screen open', /const turnStart = oldestLiveCard >= 0 && oldestLiveCard <= lastUserIdx \? oldestLiveCard : lastUserIdx \+ 1/.test(ui))
 
-  // Her reply: on the right, small and quiet, in the AI-role violet (a token,
-  // so it follows the theme), with the asymmetric corner and a 78% cap.
-  check('her reply is the answer bubble', /ob-user-bubble ml-auto w-fit max-w-\[78%\]/.test(ui))
-  check('...from the AI-role accent token, not a pasted colour',
-    /\.ob-user-bubble\s*\{[^}]*color-mix\(in srgb, var\(--role-ai-accent\) 22%, transparent\)/s.test(css))
-  check('...with the asymmetric corner', /\.ob-user-bubble\s*\{[^}]*border-radius:\s*16px 16px 4px 16px/s.test(css))
-  check('...at 13.5px in the tertiary ink', /\.ob-user-bubble\s*\{[^}]*font-size:\s*0\.84375rem[^}]*color:\s*var\(--text-tertiary\)/s.test(css))
+  // RE-ANCHORED 2 Jan 2027 (setup in the body look): his own words are PLAIN here as they are in the chat (his ruling of
+  // 28 Sep 2026): the panel's colour and ink, on the right, 78% at most, with the tail on its own side.
+  const bubble = /\.ob-user-bubble\s*\{([^}]*)\}/s.exec(css)?.[1] ?? ''
+  check('his reply is the answer bubble', /ob-user-bubble ml-auto w-fit max-w-\[78%\]/.test(ui))
+  check('...plain: the panel\'s own colour and ink, by token', /background:\s*var\(--card\)/.test(bubble) && /[^-]color:\s*var\(--card-foreground\)/.test(bubble), bubble)
+  check('...with its tail on his side', /border-radius:\s*18px 18px 4px 18px/.test(bubble))
+  check('...at 14px', /font-size:\s*0\.875rem/.test(bubble))
 }
 
 console.log('\n3. The header says who is asking, where she is, and offers Skip only where it may')
@@ -177,7 +177,8 @@ console.log('\n5. v2 — the composer')
     /\.ob-input:focus\s*\{\s*border-color:\s*var\(--primary\)/.test(css))
   // 16px is not a taste choice: iOS Safari zooms the whole page when a focused
   // input's text is smaller, so anything under it makes the composer jump.
-  const composerSize = /text-\[[0-9.]+(?:px|rem)\]/.exec(composer)
+  // Read from the box itself: the Generate button's bigger words come first in the page (2 Jan 2027).
+  const composerSize = /ob-input[^"`]*?(text-\[[0-9.]+(?:px|rem)\])/.exec(composer)?.slice(1)
   check('...at 16px, the size below which iOS zooms the page on focus',
     composerSize !== null && renderedPx(composerSize[0]) === 16, composerSize?.[0])
 
@@ -188,7 +189,7 @@ console.log('\n5. v2 — the composer')
   // do nothing on an empty box.
   check('it is dim until there is something to send', /canSend\s*$|\{canSend/m.test(composer))
   check('...lighting up in accent-on-accent when there is',
-    /bg-primary text-primary-foreground/.test(composer))
+    /canSend\s*\?\s*'body-go /.test(composer) && /\.body-go:not\(:disabled\) \{[^}]*var\(--primary\)[^}]*color: var\(--primary-foreground\)/.test(css))
   check('...and is genuinely disabled, not just dim', /disabled=\{!canSend\}/.test(composer))
 }
 

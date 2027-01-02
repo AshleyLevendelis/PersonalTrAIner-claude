@@ -38,11 +38,11 @@ async function main() {
   const nw = await import('../src/lib/nutrition-week')
   const route = await import('../src/lib/app-route')
 
-  console.log('\n1. The bars (the body look, his pick 1 Jan 2027, in place of the nested rings)')
+  console.log('\n1. The rings (his "change these back to rings", 2 Jan 2027, in place of a day of tall bars)')
   const barsSrc = strip(readFileSync('src/components/nutrition/NutritionRings.tsx', 'utf8'))
-  const barsFn = barsSrc.slice(barsSrc.indexOf('export function MacroBars'), barsSrc.indexOf('export function MealMacros'))
-  check('a bar is filled by its share and no further than full; no target reads "none"', /Math\.max\(0, Math\.min\(1, b\.share \?\? 0\)\)/.test(barsFn) && /height: `\$\{\(fill \* 100\)\.toFixed\(1\)\}%`/.test(barsFn) && /b\.share == null \? 'none'/.test(barsFn))
-  check('its colour is the one the meals\' split bars use', /'--bar': RING_COLOR\[b\.k\]/.test(barsFn))
+  const barsFn = barsSrc.slice(barsSrc.indexOf('export function MacroRings'), barsSrc.indexOf('export function MealMacros'))
+  check('a ring is drawn by its share and no further than closed; no target reads "none"', /Math\.max\(0, Math\.min\(1, r\.share \?\? 0\)\)/.test(barsFn) && /strokeDasharray=\{round\} strokeDashoffset=\{round \* \(1 - fill\)\}/.test(barsFn) && /r\.share == null \? 'none'/.test(barsFn))
+  check('its colour is the one the meals\' split bars use', /'--ring-c': RING_COLOR\[r\.k\]/.test(barsFn))
 
   console.log('\n2. How full each ring is')
   const T = { calories: 3040, protein: 160, carbs: 411, fat: 84 }
@@ -88,13 +88,13 @@ async function main() {
   console.log('\n6. The wiring')
   const nutrition = week
   const card = nutrition.slice(nutrition.indexOf('data-nutrition-hero'), nutrition.indexOf('data-ring-key>') + 1200)
-  check('today\'s card draws its bars from eaten over target, water included',
-    /<MacroBars tall=\{showNumbers \? 148 : 84\} data-testid="today-rings" bars=\{todayBars\}/.test(card) && /ringShares\(\{ calories: eaten\.kcal, protein: eaten\.protein, carbs: eaten\.carbs, fat: eaten\.fat \}, macros, \{ ml: todayWaterMl, targetMl: waterTarget \}\)/.test(nutrition), card.slice(0, 300))
-  check('...protein, carbs, fat, then water; water alone with the numbers off', /\.\.\.\(showNumbers \? \(\['protein', 'carbs', 'fat'\] as const\)\.map\(macroBar\) : \[\]\),\s*\{\s*k: 'water'/.test(nutrition))
+  check('today\'s card draws its rings from eaten over target, water included',
+    /<MacroRings size=\{showNumbers \? 204 : 120\} data-testid="today-rings" rings=\{todayRings\}/.test(card) && /ringShares\(\{ calories: eaten\.kcal, protein: eaten\.protein, carbs: eaten\.carbs, fat: eaten\.fat \}, macros, \{ ml: todayWaterMl, targetMl: waterTarget \}\)/.test(nutrition), card.slice(0, 300))
+  check('...protein, carbs, fat, then water; water alone with the numbers off', /\.\.\.\(showNumbers \? \(\['protein', 'carbs', 'fat'\] as const\)\.map\(macroRing\) : \[\]\),\s*\{\s*k: 'water'/.test(nutrition))
   check('"+ Water" opens the same quick-add (his 17 Oct "water from Nutrition")', /onClick=\{\(\) => setWaterOpen\(o => !o\)\}[\s\S]{0,800}\+ Water/.test(nutrition) && /<WaterSheet open/.test(nutrition)) // RE-ANCHORED 4 Dec 2026 (batch 1): the water sheet
   const planned = read('src/components/nutrition/NutritionWeek.tsx')
   const plannedCard = planned.slice(planned.indexOf('export function PlannedDayCard'), planned.indexOf('export interface WeekViewDay'))
-  check('W1: the planned card\'s bars are planned over target, with no water', /<MacroBars tall=\{116\}[^>]*bars=\{\(\['protein', 'carbs', 'fat'\]/.test(plannedCard) && /ringShares\(totals, targets\)/.test(plannedCard) && !/water/i.test(plannedCard.replace(/water is logged, never planned/gi, '')))
+  check('W1: the planned card\'s rings are planned over target, with no water', /<MacroRings size=\{168\}[^>]*rings=\{\(\['protein', 'carbs', 'fat'\]/.test(plannedCard) && /ringShares\(totals, targets\)/.test(plannedCard) && !/water/i.test(plannedCard.replace(/water is logged, never planned/gi, '')))
   check('W1: the verdict is the engine\'s dayVerdictLabel, never a second opinion', (/dayVerdictLabel\(totals, targets\)/.test(plannedCard) || /dayLineFor\(chosen, totals, targets\)/.test(plannedCard)) && /\{verdict\}/.test(plannedCard))
   check('W1: the add-to-list is in the card', /<AddDayToGrocery\b/.test(plannedCard))
   const meals = read('src/components/MealPlan.tsx')
@@ -112,7 +112,7 @@ async function main() {
     check('a day\'s verdict: green in mint, a miss in the text colour with its band\'s mark (the triangle for red), never amber', /green \? 'var\(--primary-text\)' : 'var\(--foreground\)'/.test(dv) && /<AlertTriangle/.test(dv) && /<BandMark band=\{band\} \/>/.test(dv) && !/role-warn|chart-4/.test(dv))
     check('...and both verdicts on the week screen are drawn by it, with no colour of their own', (planned.match(/<DayVerdict label=\{verdict\} band=/g) ?? []).length === 2 && !/verdictColor|role-warn-text\)' \}\} data-testid="(planned|week-day)-verdict/.test(planned))
   }
-  check('W3: small bars are planned over target, 44px, no water', /<MacroBars\s+tall=\{44\}\s+bars=\{\(\['calories', 'protein', 'carbs', 'fat'\]/.test(weekView) && /ringShares\(day\.totals, targets\)/.test(weekView))
+  check('W3: small rings are planned over target, 46px, no water', /<MacroRings\s+size=\{46\}\s+rings=\{\(\['calories', 'protein', 'carbs', 'fat'\]/.test(weekView) && /ringShares\(day\.totals, targets\)/.test(weekView))
   check('W3: today\'s row is the day the today list shows (its chosen meals and their total)', /d\.date === mealStrip\.today \? \{ \.\.\.d, chosen, totals: mealTotals \} : d/.test(nutrition))
   const hook = read('src/hooks/useMealDays.ts')
   check('W3: the days come off the week the strip serves', /week: weekDays/.test(hook) && /week\.map\(\(\{ date, day \}\) => \(\{ date, dayName: weekdayLong\(date\), chosen: day\.chosen, totals: sumChosenMacros\(day\.chosen\) \}\)\)/.test(hook))

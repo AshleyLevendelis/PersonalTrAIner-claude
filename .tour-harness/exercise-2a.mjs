@@ -98,14 +98,14 @@ check('B5. tapped open again, the same rows are there, saved', !!f2 && f2.open &
 await tapExpr(`${card(X)}?.querySelector('[data-testid="warmup-caption"]')`); await wait(400)
 check('B6. and tapped shut, it stays shut', (await fold())?.open === false)
 
-// The plate button in working row 1's weight box.
+// One Plate calculator button, under the sets (2 Jan 2027).
 const row1Weight = await ev(`(() => { const r = ${card(X)}?.querySelectorAll('[data-testid="working-row"]')[0]; const i = r?.querySelector('input'); return i ? (i.value || i.placeholder) : null })()`)
-check('B7. the plate button sits INSIDE working row 1\'s weight box', await ev(`(() => { const r = ${card(X)}?.querySelectorAll('[data-testid="working-row"]')[0]; const btn = r?.querySelector('[data-testid="row-plate-calc"]'); const box = r?.querySelector('input'); if (!btn || !box) return false; const a = btn.getBoundingClientRect(), b = box.getBoundingClientRect(); return a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom })()`))
-await tapExpr(`${card(X)}?.querySelectorAll('[data-testid="working-row"]')[0]?.querySelector('[data-testid="row-plate-calc"]')`); await wait(600)
+check('B7. one "Plate calculator" button, under the last set, and none in a weight box', await ev(`(() => { const c = ${card(X)}; const b = [...(c?.querySelectorAll('button') ?? [])].filter(x => /^Plate calculator$/.test(x.getAttribute('aria-label') ?? x.textContent.trim())); const last = [...(c?.querySelectorAll('[data-testid="working-row"]') ?? [])].pop()?.getBoundingClientRect(); return b.length === 1 && !!last && b[0].getBoundingClientRect().top >= last.bottom && b[0].offsetHeight >= 44 })()`))
+await tapExpr(`${card(X)}?.querySelector('[data-testid="card-plate-calc"]')`); await wait(600)
 const plateVal = await ev(`(() => { const d = [...document.querySelectorAll('[role="dialog"]')].find(x => /plate/i.test(x.innerText)); return d ? (d.querySelector('input')?.value ?? null) : null })()`)
-check('B8. ...and opens the plate calculator at that row\'s weight', plateVal != null && Number(plateVal) === Number(row1Weight) && Number(row1Weight) > 0, { plateVal, row1Weight })
+check('B8. ...and opens the plate calculator at the next set\'s weight', plateVal != null && Number(plateVal) === Number(row1Weight) && Number(row1Weight) > 0, { plateVal, row1Weight })
 await b.escape()
-check('B9. no "Plate calculator" link is left in the card', !(await ev(`[...(${card(X)}?.querySelectorAll('button') ?? [])].some(x => x.textContent.trim() === 'Plate calculator')`)))
+check('B9. no bar is drawn on the card until he opens it', !(await ev(`!!${card(X)}?.querySelector('[data-loaded-bar]')`)))
 
 // Tick working set 1: one rest row, under set 1.
 const coach0 = await coachText()

@@ -221,8 +221,8 @@ console.log('\n1. One timer surface, and every row goes somewhere\n')
   const tourAt = bare.indexOf('data-tour="toolstimer"')
   const plateAt = bare.indexOf('<PlateCard')
   check('the tour target is on an element that is always rendered',
-    // The plate card stands first since 2 Jan 2027 (the body look), last while a round runs: outside this wrapper either way.
-    tourAt >= 0 && idleAt > tourAt && liveAt > idleAt && plateAt >= 0 && plateAt < tourAt
+    // The plate card stands under the timers again (his "move this below the timers", 2 Jan 2027).
+    tourAt >= 0 && idleAt > tourAt && liveAt > idleAt && plateAt > liveAt
     && !/\{(!?)roundLive && \(\s*<div data-tour/.test(bare), { tourAt, idleAt, liveAt, plateAt })
   check('the plate calculator is really mounted', /<PlateCalculator open=\{plateOpen\}/.test(tools))
   check('the session history dialog is really mounted', /<SessionHistoryDialog open=\{historyOpen\}/.test(tools))
