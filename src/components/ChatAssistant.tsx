@@ -229,6 +229,7 @@ import { dayLengthParts, formatDayLength } from '@/lib/session-duration'
 import { planDaysForDate, liveWeekPlanOf, snapPlanStart } from '@/lib/plan-week'
 import { restoreMesocycle } from '@/lib/mesocycle-persistence'
 import { onLatestPlan, rowNow } from '@/lib/plan-live'
+import { canonical } from '@/lib/canonical'
 import { offerStillHolds, fingerprintWeeks, undoStillFits, weeksAlreadyBack, weeksUndoWrites, dayStillAsWritten, planReadsAsBefore } from '@/lib/offer-still-holds'
 import { dayHasSession } from '@/lib/day-verbs'
 import { trainingDaysAfterMove, wrongRestDayClaim } from '@/lib/rest-day-claims'
@@ -11592,7 +11593,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           // Take off what the card added that was not there before; put back what it took off that was.
           const reverse = { add: p.cuisines.remove.filter(had), remove: p.cuisines.add.filter(c => !had(c)) }
           back = { favorite_cuisines: applyCuisineChange(profile.favorite_cuisines, reverse) }
-        } else if (JSON.stringify(profile[col] ?? null) !== JSON.stringify(p.patch[col] ?? null)) return { refused: PROFILE_ANSWER_WORDS.undoStale, keep: false }
+        } else if (canonical(profile[col] ?? null) !== canonical(p.patch[col] ?? null)) return { refused: PROFILE_ANSWER_WORDS.undoStale, keep: false }
         try { await updateProfileField(profile.id, back) } catch { return { refused: PROFILE_ANSWER_WORDS.failed, keep: true } }
         const rebuild = onProfileAnswerUndone?.(back, row.id) ?? 'none'
         onProfileChanged(back)

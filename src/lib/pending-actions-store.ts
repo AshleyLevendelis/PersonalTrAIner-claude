@@ -15,6 +15,7 @@
 // logging a set mid-workout.
 // ---------------------------------------------------------------------------
 
+import { canonical } from './canonical'
 import { supabase } from './supabase'
 
 export type PendingActionClass = 'plan_mutation' | 'append' | 'clarification'
@@ -190,7 +191,7 @@ export async function createPendingAction(input: CreatePendingActionInput): Prom
     const existing = await getOpenPendingActionForScope(input.profileId, input.scopeKey)
     if (existing) {
       // THE SAME OFFER (a retried model call): return that row, so a retry never makes a second card.
-      if (samePayload(existing.payload, input.payload) || existing.status !== 'pending') return existing
+      if (canonical(existing.payload) === canonical(input.payload) || existing.status !== 'pending') return existing
       // A DIFFERENT OFFER FOR THE SAME THING ("not that one, something else") REPLACES the open one (QA walk N1,
       // 8 Nov 2026). It returned the open row, so the new card showed the OLD offer again, under the coach's new words,
       // and the old card kept its buttons. The old one is marked stale (its card says so at the tap, and the chat
@@ -202,16 +203,6 @@ export async function createPendingAction(input: CreatePendingActionInput): Prom
     }
   }
   throw error
-}
-
-/** Two payloads that say the same thing, however their keys were ordered. */
-function samePayload(a: unknown, b: unknown): boolean {
-  const canon = (v: unknown): string => Array.isArray(v)
-    ? `[${v.map(canon).join(',')}]`
-    : v && typeof v === 'object'
-      ? `{${Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined).sort(([x], [y]) => x.localeCompare(y)).map(([k, x]) => `${JSON.stringify(k)}:${canon(x)}`).join(',')}}`
-      : JSON.stringify(v ?? null)
-  return canon(a) === canon(b)
 }
 
 async function getOpenPendingActionForScope(profileId: string, scopeKey: string): Promise<PendingActionRow | null> {

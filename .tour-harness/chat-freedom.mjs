@@ -150,6 +150,9 @@ await asks("Move Monday's push session to Saturday"); await clickLast('Apply'); 
 await asks("Move Saturday's push session to today")
 const re = await ev(`document.body.innerText.replace(/\\s+/g, ' ')`)
 check("5d3. it is Saturday's Push & Press, traded with today's, and no Monday is called missed", /do Saturday's Push & Press today, and move Squat & Carry to Saturday\?/.test(re) && !/Monday won't count/.test(re.slice(re.lastIndexOf("Saturday's push session"))), re.slice(-500))
+// ...AND HIS TAP DOES IT (2 Jan 2027, "My session won't move"): the saved offer comes back with its keys re-ordered.
+await clickLast('Apply'); await wait(1500)
+check('5d4. Apply on a session already moved once moves it, and never says the plan changed', await moves() === HIS && !/This changed since I proposed it/.test(await ev('document.body.innerText')), await moves())
 check('5e. fresh page', await boot('freedom=1&n=4') === true)
 await asks('take today off')
 await asks("Move Monday's push session to today")

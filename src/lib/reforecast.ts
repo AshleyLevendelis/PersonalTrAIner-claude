@@ -43,6 +43,7 @@ import { getDoubleProgressionRecommendation, progressionShape, readSessionOn, re
 import { backsInLog, beforeDeloadOf, cardCtxReader, type CardWeightsReads } from './todays-card-weights'
 import { readAsOrdinary } from './eased-log'
 import { addDays } from './session-move'
+import { canonical } from './canonical'
 import { layoffStatus } from './layoff'
 import { holdLatePregnancyWeeks } from './late-pregnancy-hold'
 
@@ -649,7 +650,7 @@ function markUndone(weeks: readonly MesocycleWeek[], sources: readonly string[],
  * itself, so no week boundary, new block or other phone brings it back; a newer session does. All or nothing (item 7).
  */
 export async function undoReforecast(profileId: string, applied: AppliedReforecast, current: MesocycleWeek[]): Promise<{ ok: true; next: MesocycleWeek[]; text: string } | { ok: false; text: string }> {
-  const asLeft = applied.after.every(a => JSON.stringify(current.find(w => w.week_number === a.week_number)) === JSON.stringify(a))
+  const asLeft = applied.after.every(a => canonical(current.find(w => w.week_number === a.week_number) ?? null) === canonical(a))
   if (!asLeft) return { ok: false, text: 'Your plan has changed since, so there is nothing to put back.' }
   const back = new Map(applied.before.map(w => [w.week_number, w]))
   const restored = current.map(w => back.get(w.week_number) ?? w)
