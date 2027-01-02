@@ -382,7 +382,7 @@ export function SlotNumericCard({
           read as switched off with all three filled in. */}
       <Button
         variant={allBlank ? 'outline' : 'default'}
-        className={`w-full ${allBlank ? 'min-h-[54px] text-sm' : 'h-[54px] text-[0.9375rem] font-semibold glow-mint-box'}`}
+        className={`w-full rounded-full ${allBlank ? 'min-h-[56px] text-sm' : 'body-go glow-mint-box h-[56px] text-[1.0625rem] font-bold'}`}
         data-slot-save
         disabled={busy}
         onClick={() => {
