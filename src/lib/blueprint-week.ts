@@ -710,7 +710,7 @@ function whoOf(chosen: UserProfile, b: number, bans: string[], late: boolean, po
   const window: SessionDuration = WINDOWS[profile.session_duration_preference] ? profile.session_duration_preference : '45-60'
   const poolFor = (q: UserProfile, block: number) => { const key = `${block}|${late}`; const was = pools.get(key); if (was) return was; const made = poolOf(q, block, bans, late); pools.set(key, made); return made }
   const p: UserProfile = { ...profile, sheet_prices: true, plan_week: { block: b - 1, late } }
-  const kit = KIT[equipmentTierFor(profile) ?? 'full_gym'] ?? 'gym', pool = poolFor(p, b - 1), firstPool = poolFor(p, 0), everyHinge = [...SLOTS.HINGE.names[kit], ...(level === 'beginner' || older ? [] : SLOTS.HINGE.lead?.[kit] ?? [])]
+  const kit = KIT[equipmentTierFor(profile) ?? 'full_gym'] ?? 'gym', pool = poolFor(p, b - 1), firstPool = poolFor(p, 0), everyHinge = [...SLOTS.HINGE.names[kit], ...(level === 'beginner' || older ? SLOTS.HINGE.supported! : []), ...(level === 'beginner' || older ? [] : SLOTS.HINGE.lead?.[kit] ?? [])]
   return {
     profile: p, block: b, level, goal: (profile.fitness_goal ?? 'hypertrophy') as Goal, window, kit,
     pregnant: isPregnant(profile), noHinge: !everyHinge.some(n => firstPool.has(n)), learner: level === 'beginner' || older, older, supported: level === 'beginner' || older || (profile.injuries ?? []).includes('lower_back'),

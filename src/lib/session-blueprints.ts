@@ -70,7 +70,7 @@ export const SLOTS: Record<SlotId, Slot> = {
     names: { gym: ['Barbell Romanian Deadlift (RDL)', 'Romanian Deadlifts'], home: ['Barbell Romanian Deadlift (RDL)', 'Romanian Deadlifts', 'Single-Leg Dumbbell RDL'], dumbbell: ['Romanian Deadlifts', 'Single-Leg Dumbbell RDL'], body: ['Single-Leg RDL (Bodyweight)'] },
     lead: { gym: ['Trap Bar Deadlift', 'Deadlifts'], home: ['Trap Bar Deadlift', 'Deadlifts'] },
     // (A bar for anybody past their first months who has one: a pair of dumbbells runs out of hand before a hamstring. A beginner learns it with the dumbbells.)
-    supported: ['Romanian Deadlifts'],
+    supported: ['Romanian Deadlifts', 'Kettlebell Deadlift'],
     ladder: ['Single-Leg RDL (Bodyweight): One hand on a wall', 'Single-Leg RDL (Bodyweight)', 'Single-Leg RDL (Bodyweight): Reach to the floor', 'Single-Leg RDL (Bodyweight): Reach to the floor, hold 2 s'],
     from: { beginner: [0, 0], novice: [0, 0], intermediate: [1, 1], advanced: [1, 1] },
     // A sore back or hip has no loaded hinge in the catalogue (the cable pull-through is out too): a hip thrust leads one day, another day is led by

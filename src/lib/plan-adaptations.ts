@@ -316,8 +316,9 @@ async function substituteSlots(
       // A compound that took an isolation slot goes in with the compounds (withCompoundPlaced; the lead's review S6,
       // 30 Nov 2026). The put-back finds a stand-in by NAME, so moving it changes nothing the put-back reads.
       let kept = clearOrphanedSupersetLabels(exercises.filter((e): e is Exercise => e !== null))
-      for (const sl of slots) if (sl.became) kept = withCompoundPlaced(kept, kept.findIndex(e => e.name === sl.became), sl.was.name)
-      for (const sl of slots) if (sl.became) kept = withLaterCompoundsPlaced(kept, sl.became, sl.was.name)
+      // (A day from the session sheet keeps its places.)
+      for (const sl of slots) if (sl.became && !day.day_type) kept = withCompoundPlaced(kept, kept.findIndex(e => e.name === sl.became), sl.was.name)
+      for (const sl of slots) if (sl.became && !day.day_type) kept = withLaterCompoundsPlaced(kept, sl.became, sl.was.name)
       days.push({ ...day, exercises: kept })
       changes.push({ weekNumber: week.week_number, dayName: day.day, was: day, became: [], slots })
     }
