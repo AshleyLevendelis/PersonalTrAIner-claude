@@ -599,6 +599,8 @@ const PLAN_RULES: Record<string, PlanRule> = {
   },
   'every day\'s first lift is built up to, a pull-up with a belt on as well (a pair of dumbbells under 10 kg is its own warm-up)': x => loading(x).flatMap(w => gym(w).flatMap(d => {
     const e = leadOf(d), kg = e?.suggested_load_kg
+    const light = (d.warmup?.ramp_ups ?? []).filter(b => { const x = d.exercises.find(q => q.name === b.exercise), y = getExerciseEntry(b.exercise); return !!x?.suggested_load_kg && x.suggested_load_kg < 10 && !!y && ['dumbbell', 'single_implement'].includes(loadingMode(y)) && b.sets.length > 0 })
+    if (light.length) return [`${tag(x, w, d, e!)} a build-up to ${light[0].exercise}`]
     return e && (e.suggested_added_load_kg || (kg != null && kg > getEquipmentFloorKg(getExerciseEntry(e.name)!) * 1.5 && !(kg < 10 && ['dumbbell', 'single_implement'].includes(loadingMode(getExerciseEntry(e.name)!))))) && !d.warmup?.ramp_ups.some(b => b.exercise === e.name && b.sets.length) ? [tag(x, w, d, e)] : []
   })),
   'no range of a weight is wider than five reps end to end': x => x.weeks.flatMap(w => gym(w).flatMap(d => lifts(d).filter(e => { const r = range(e.reps); return !!r && !!e.suggested_load_kg && r[1] - r[0] > 5 }).map(e => tag(x, w, d, e)))),
