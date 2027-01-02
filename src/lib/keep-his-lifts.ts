@@ -162,7 +162,7 @@ export function loadableAtLeast(name: string, kg: number): number {
   if (!entry) return kg
   const mode = loadingMode(entry)
   const rounded = roundToPlate(kg, mode)
-  return rounded >= kg - 0.01 ? rounded : roundToPlate(rounded + plateStepKg(mode), mode)
+  return rounded >= kg - 0.01 ? rounded : roundToPlate(rounded + plateStepKg(mode, rounded), mode)
 }
 
 /** His main lift in this week never comes back lighter than he had earned, when his weight may carry at all. */

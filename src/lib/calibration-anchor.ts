@@ -32,7 +32,9 @@ import { getActiveMesocycleWeek } from './calculations'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
 import { isExternallyLoaded, statedCeilingKg, getLoadIncrementKg, categorize, prescribeLoad, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { outgrownWeightKg, sessionRaiseCeilingKg } from './outgrown'
-import { progressionShape, findWeightStartKg } from './progression-engine'
+import { setDumbbellRack } from './dumbbell-rack'
+import { repsAfterStep } from './reps-first'
+import { progressionShape, findWeightStartKg, isSmallLoad } from './progression-engine'
 import { lifterContextOf, type LifterContext } from './lifter-context'
 import { getSetsForDate, getSetsForDates } from './set-log-store'
 import { progressionSets, progressionSetsByDate } from './circuit-sets'
@@ -223,7 +225,9 @@ export function calibrationAnchorsFor(
     const inOrder = [...mine].sort((x, y) => x.set_number - y.set_number), rated = inOrder.slice(0, -1), lastSet = inOrder[inOrder.length - 1]
     const nextTop = repRange(nextSlot(exIndex)?.reps ?? ex.reps)?.[1] ?? Infinity
     const ranOut = range != null && lastSet.reps_completed >= nextTop && rated.length >= 2 && rated.every(x => effortFromRpe(x.rpe) === 'easy' && x.reps_completed >= range[1]) && lastSet.rpe == null && Number(lastSet.weight_kg) === lifted && lastSet.reps_completed >= range[1]
-    const easyFloor = allEasy || ranOut ? findWeightStartKg(lifted, ex.name) : 0
+    // (A light weight whose next step is half as much again: only where the reps he showed, with four left, still make the bottom of next week's range there.)
+    const start = findWeightStartKg(lifted, ex.name), asked = repRange(nextSlot(exIndex)?.reps ?? ex.reps)?.[0] ?? 0
+    const easyFloor = (allEasy || ranOut) && (!isSmallLoad(lifted, ex.name) || repsAfterStep(lifted, Math.min(...atTop), 4, start) >= asked) ? start : 0
     // ALL EASY: NO SEPARATE "FULL ESTIMATE" ROUTE (17 Dec 2026 step 4, REMOVED 18 Dec 2026 on the lead's review; CSCS, the
     // lead's). Job 1 set week 2 at the testing discount taken off the PRINTED weight, outside the one-session ceiling.
     // The review held it to what he LIFTED and never past one session's move (sessionRaiseCeilingKg). Built that way and
@@ -441,6 +445,7 @@ export function planCalibrationAnchors(
    */
   day: RampFinishFacts = RAMP_FACTS_NOT_KNOWN,
 ): CalibrationAnchorPlan {
+  setDumbbellRack(profile)
   const week = mesocycle.find(w => w.week_number === weekNumber)
   const holds: RampHolds = ex => rampHoldsToday(ex, { isDeload: !!week?.is_deload, liftEased: day.liftEased, profile: day.adaptationsKnown ? profile : null })
   const r = planBlockAnchors(mesocycle, profile, weekNumber, dayName, sets, holds)

@@ -59,6 +59,16 @@ export function carriedWeightFor(
   return { kg, isBodyweight: false, fromSet: above.set_number }
 }
 
+/**
+ * A WEIGHT HE COULD NOT DO TODAY STAYS DONE WITH TODAY (2 Jan 2027, docs/plans/session-blueprints/weights-8.md): 6 kg for 3 of 10, 4 kg for 12 called easy, and the
+ * next set went back to 6, for 2. The lightest weight over `kg` that fell two or more short of the range, or that he called Hard and came
+ * down from: no later set goes to it, or past it, this session. Null where there was none.
+ */
+export function tooMuchTodayKg(sets: readonly { weight_kg: number; reps_completed: number; rpe?: number | null }[], kg: number, low: number | null | undefined): number | null {
+  const over = sets.filter(s => Number(s.weight_kg) > kg && ((low != null && Number(s.reps_completed) <= low - 2) || (s.rpe != null && Number(s.rpe) >= 9))).map(s => Number(s.weight_kg))
+  return over.length ? Math.min(...over) : null
+}
+
 export type BlankWeightSource = 'carried' | 'plan' | 'last_time' | 'fallback'
 
 export interface BlankWeight {

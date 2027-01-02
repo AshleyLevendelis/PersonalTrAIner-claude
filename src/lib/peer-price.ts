@@ -62,5 +62,5 @@ export async function peerPriceKg(a: {
   const most = two ? sessionRaiseCeilingKg(from, getLoadIncrementKg(entry, kind, from), { ...progressionShape(a.ex.name, {}), noCatchUp: false }) : from
   // Rounded DOWN, except where a step is a big share of the weight: down from 3.6 kg a hand is 2, half of what was meant.
   const kg = Math.min(ownKg * found.share, most), mode = loadingMode(entry), down = roundDownToPlate(kg, mode)
-  return { kg: plateStepKg(mode) > kg * SMALL_LOAD_STEP_SHARE ? Math.min(roundToPlate(kg, mode), Math.max(down, a.printedKg)) : down, sameKind: !!same }
+  return { kg: plateStepKg(mode, kg) > kg * SMALL_LOAD_STEP_SHARE ? Math.min(roundToPlate(kg, mode), Math.max(down, a.printedKg)) : down, sameKind: !!same }
 }

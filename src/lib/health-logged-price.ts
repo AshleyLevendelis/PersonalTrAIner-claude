@@ -53,7 +53,7 @@ export function priceLoggedWithHealthTick(
         if (allowed == null || carried == null) return e
         const mode = loadingMode(entry), want = Math.min(allowed, carried)
         let kg = roundToPlate(want, mode)
-        if (kg > want + 0.01) kg = roundToPlate(kg - plateStepKg(mode), mode)
+        if (kg > want + 0.01) kg = roundToPlate(kg - plateStepKg(mode, kg, true), mode)
         // (The ceilings answer last: his kit, what he told us, the table's own.)
         const most = prescribeLoad(entry, profile, { forceStartingWeightKg: kg, targetRpeLabel: e.intensity, repRangeLabel: e.reps }).starting_weight_kg
         if (most == null || !(Math.min(kg, most) > 0)) return e

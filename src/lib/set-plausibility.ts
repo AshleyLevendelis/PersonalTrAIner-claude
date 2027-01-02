@@ -211,7 +211,7 @@ export function typedWeightQuestion(input: {
   const { typedKg, todaysKg, loggedTodayKg, exerciseName } = input
   if (!(typedKg > 0) || todaysKg == null || !(todaysKg > 0)) return null
   const entry = getExerciseEntry(exerciseName)
-  const notchKg = plateStepKg(entry ? loadingMode(entry) : 'stack')
+  const notchKg = plateStepKg(entry ? loadingMode(entry) : 'stack', todaysKg)
   if (![todaysKg, ...loggedTodayKg.filter(kg => kg > 0)].every(ref => farFrom(typedKg, ref, notchKg))) return null
   const unit = input.added ? ' added' : loadUnitWords(exerciseName)
   return `${trimKg(typedKg)} kg${unit}: is that right? Today's number is ${trimKg(todaysKg)} kg. Tap ✓ again to log it, or fix the number.`

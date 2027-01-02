@@ -211,6 +211,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { getActiveFacts, getActiveGoals, getActiveContextFacts, createFact, createContextFact, createGoal, type UserFactRow, type UserGoalRow, type UserContextFactRow } from '@/lib/memory-store'
 import { setStandingExclusions } from '@/lib/standing-exclusions'
 import { compileExerciseExclusions, compileFoodDislikes, compileTimingRules, compileSoftExercisePreferences, compileSoftFoodPreferences, compileTrainingDayOverrides, compileKnownLiftOverrides, compileKitStatements, kitFactsIn, resolveFoodTarget, resolveExerciseTarget } from '@/lib/fact-compiler'
+import { setDumbbellRack } from '@/lib/dumbbell-rack'
 import { profileWithKit, kitStatementFact, describeKitStatement } from '@/lib/kit-list'
 import { makeKitController, clearKitStatements, type KitController } from '@/lib/kit-change'
 import type { MyMealsSource } from '@/lib/my-meals'
@@ -289,6 +290,8 @@ function App() {
     () => (storedProfile ? profileWithKit(storedProfile, compileKitStatements(memoryFacts)) : null),
     [storedProfile, memoryFacts],
   )
+  // His dumbbells, before anything below rounds a weight to one (dumbbell-rack.ts).
+  setDumbbellRack(profile)
   // A NEW PLAN OR ANOTHER PROFILE: no Undo left over from the last one (the ⋮ menu's newest change is kept module-wide).
   const undoOwner = useRef<string | null | undefined>(undefined)
   useEffect(() => {

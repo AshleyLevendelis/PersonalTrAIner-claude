@@ -18,11 +18,11 @@
 import { nextSetRungsKg, probeNextKg, plateStepKg, statedCeilingKg, loadingMode, effectiveLoadingCeilingKg, getLoadingCeilingKg, categorize, smallestStepKg, lightestStepDownKg, isExternallyLoaded } from './load-prescription'
 import { outgrownWeightKg, sessionRaiseCeilingKg, type MoveShape } from './outgrown'
 import { progressionShape, isSmallLoad } from './progression-engine'
-import { stepDownFits, repsFirstTarget } from './reps-first'
+import { stepDownFits, repsFirstTarget, repsAfterStep } from './reps-first'
 import { lifterContextOf } from './lifter-context'
 import type { ExerciseEntry } from './exercise-db'
 import type { UserProfile } from './types'
-import { carriedWeightFor, type CarrySet } from './set-row'
+import { carriedWeightFor, tooMuchTodayKg, type CarrySet } from './set-row'
 import { repsLookImpossible } from './set-plausibility'
 
 /** Reps over the top of the range that move the next set up. */
@@ -32,6 +32,7 @@ const NUDGE_DOWN_UNDER_BOTTOM = 2
 
 export interface NudgeSet extends CarrySet {
   reps_completed: number
+  rpe?: number | null
 }
 
 export interface SetNudge {
@@ -89,16 +90,18 @@ export function setNudgeFor(input: {
     if (input.noUp) return null
     // ...AND A STEP UP IS CHECKED FOR SIZE THE SAME WAY (reps-first.ts): where one step is a big jump, the set has to reach
     // the number that earns it. 18 reps on a 10-15 at 5 kg is not two reps at 7.5.
-    if (input.entry && isSmallLoad(carry.kg, input.entry.name) && reps < repsFirstTarget(carry.kg, smallestStepKg(input.entry), range)) return null
-    const oneStep = nextSetRungsKg(carry.kg, input.entry, input.profile)[0]
+    if (input.entry && isSmallLoad(carry.kg, input.entry.name) && reps < repsFirstTarget(carry.kg, smallestStepKg(input.entry, carry.kg), range)) return null
+    const oneStep = nextSetRungsKg(carry.kg, input.entry, input.profile)[0], tooMuch = tooMuchTodayKg(input.loggedWorkingSets, carry.kg, lo)
+    // (Nor to a weight he could not take the range's bottom at, or one he has already been short with today.)
+    if (oneStep != null && (tooMuch != null && oneStep >= tooMuch || input.entry && isSmallLoad(carry.kg, input.entry.name) && repsAfterStep(carry.kg, reps, 2, oneStep) < lo)) return null
     // ONE SESSION'S CEILING (S6; outgrown.ts): the same 10% / 5% and one step for a lifter barred from catching up, from
     // the weight the session started at, so set 2, 3 and 4 nudging in turn cannot pass what the card itself allows.
     const shape: MoveShape = input.entry ? progressionShape(input.entry.name, lifterContextOf(input.profile) ?? {}) : { lowerBodyCompound: false, noCatchUp: true }
     const firstLogged = [...input.loggedWorkingSets].sort((a, b) => a.set_number - b.set_number).find(l => Number(l.weight_kg) > 0)
     const start = input.sessionStartKg != null && input.sessionStartKg > 0 ? input.sessionStartKg : Number(firstLogged?.weight_kg ?? carry.kg)
-    const sessionCeiling = sessionRaiseCeilingKg(start, plateStepKg(input.entry ? loadingMode(input.entry) : 'stack'), shape)
+    const sessionCeiling = sessionRaiseCeilingKg(start, plateStepKg(input.entry ? loadingMode(input.entry) : 'stack', start), shape)
     const followed = followUpKg(carry.kg, reps, lo, hi, oneStep, input.entry, input.profile, shape)
-    const wanted = followed == null ? null : Math.min(followed, sessionCeiling)
+    const wanted = followed == null ? null : tooMuch != null && followed >= tooMuch ? oneStep! : Math.min(followed, sessionCeiling)
     // NEVER PAST THE IMPLEMENT (the lead, 4 Dec 2026, the simulator's F4: 147 of 3,000, a dumbbell hip thrust nudged to
     // 56-60 kg over a 48 kg dumbbell, a Russian twist to 14 over 12): the nudge checked his stated limit only. Every
     // path clamps to the ceiling, and the line says it stopped there.
@@ -140,7 +143,7 @@ function followUpKg(
   profile: UserProfile | null | undefined,
   shape: MoveShape,
 ): number | null {
-  const step = plateStepKg(entry ? loadingMode(entry) : 'stack')
+  const step = plateStepKg(entry ? loadingMode(entry) : 'stack', carriedKg)
   const outgrown = outgrownWeightKg(carriedKg, [reps], lo, hi, step, shape)
   const best = Math.max(oneStep ?? 0, outgrown ?? 0)
   if (!(best > carriedKg)) return null

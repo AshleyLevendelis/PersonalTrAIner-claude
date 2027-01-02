@@ -18,7 +18,7 @@ import { rampTodayOf } from '../../src/lib/ramp-today'
 import { layoffStatus, easesWeights } from '../../src/lib/layoff'
 import { getLastWorkingSessionDate } from '../../src/lib/set-log-store'
 import { setNudgeFor, repRange } from '../../src/lib/set-nudge'
-import { blankWeightFor, carriedWeightFor } from '../../src/lib/set-row'
+import { blankWeightFor, carriedWeightFor, tooMuchTodayKg } from '../../src/lib/set-row'
 import { EFFORT_RPE, PROBE_RPE } from '../../src/lib/lift-effort'
 import { planCalibrationAnchors } from '../../src/lib/calibration-anchor'
 import { forecastFrom } from '../../src/lib/reforecast'
@@ -144,7 +144,7 @@ async function main() {
             const prev = logs[logs.length - 1], left = last - prev.reps_completed
             const feel = left >= 4.5 ? 'easy' : left >= 2.5 ? 'right' : 'hard'
             prev.rpe = PROBE_RPE[feel]
-            kg = probeNextKg(prev.weight_kg, feel, entry, profile, { reps: prev.reps_completed, range: repRange(rowEx.reps) }, noHeavier)
+            kg = probeNextKg(prev.weight_kg, feel, entry, profile, { reps: prev.reps_completed, range: repRange(rowEx.reps) }, noHeavier, tooMuchTodayKg(logs, prev.weight_kg, lo))
           } else if (external) {
             const blank = blankWeightFor({ carry: carriedWeightFor(s, logs, perSet), planKg: perSet?.[s - 1] ?? rowEx.suggested_load_kg ?? null, lastTimeKg: null, fallback: '' })
             const nudge = blank.source === 'carried' && isExternallyLoaded(entry) ? setNudgeFor({ setNumber: s, loggedWorkingSets: logs, prescribedReps: rowEx.reps, perSetLoadKg: perSet, entry, profile, enabled: askEffort && !easesWeights(layoff) && entry.prescription_type !== 'time', noUp: noHeavier, sessionStartKg: perSet?.[0] ?? rowEx.suggested_load_kg ?? null }) : null

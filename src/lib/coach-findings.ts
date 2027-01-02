@@ -297,11 +297,11 @@ function bestSaid(name: string, r: BestReading, count?: number): BestSaid {
 }
 
 /** One ordinary step up on a lift, in what its record counts. */
-function ordinaryStep(name: string, metric: SessionPRHit['result']['metric']): number {
+function ordinaryStep(name: string, metric: SessionPRHit['result']['metric'], fromKg?: number): number {
   if (metric === 'reps') return getExerciseEntry(name)?.prescription_type === 'time' ? HOLD_STEP_SECONDS : 1
   if (metric === 'added_load') return BODYWEIGHT_ADDED_OFFER_KG
   const entry = getExerciseEntry(name)
-  return entry ? plateStepKg(loadingMode(entry)) : 2.5
+  return entry ? plateStepKg(loadingMode(entry), fromKg) : 2.5
 }
 
 /** How far a record went past the one before it, in ordinary steps; a best the estimate found, by the estimate. */
@@ -494,7 +494,7 @@ async function upSince(p: PlanFacts, name: string, through: string, nowKg: numbe
   if (!p.history || !p.mesocycle || !p.planCreatedAt || block == null || !entry || mayBePregnant(p) || !(nowKg > 0)) return null
   const points = onLoadingWeeks(await p.history(name), p.mesocycle, p.planCreatedAt, block).filter(x => x.date < through && x.topSetWeightKg > 0).sort((a, b) => a.date.localeCompare(b.date))
   const from = points[0]?.topSetWeightKg
-  return from && nowKg - from >= UP_STEPS * plateStepKg(loadingMode(entry)) ? { words: kg(name, from) } : null
+  return from && nowKg - from >= UP_STEPS * plateStepKg(loadingMode(entry), from) ? { words: kg(name, from) } : null
 }
 
 /** The gap the log shows before a set, where it is clearly shorter than the lift's own rest; null where it does not say. */
@@ -769,7 +769,7 @@ async function weekFindings(p: PlanFacts, o: OtherFacts, stuck: Awaited<ReturnTy
   if (!o.week || o.week.planned < 1 || day < 2) return []
   const onPlan = weekIsOnPlan(o.week.done, o.week.planned)
   // By the same rule as after a session: a record the plan's own step made is not news, and one with nothing to compare is not known.
-  const news = (b: RecentPR) => b.previous != null && b.setReps == null && (b.value - b.previous) / ordinaryStep(b.exerciseName, b.metric) >= NEWS_STEPS
+  const news = (b: RecentPR) => b.previous != null && b.setReps == null && (b.value - b.previous) / ordinaryStep(b.exerciseName, b.metric, b.previous) >= NEWS_STEPS
   const bests = (o.recentBests ?? []).filter(b => b.date >= monday && b.date <= p.today && b.value > 0 && news(b)).slice(0, 1).map(b => {
     const s = bestSaid(b.exerciseName, bestReadingOf(b.metric, b.value, b.setReps, b.hold))
     return { said: { on: liftSaid(b.exerciseName).on, words: s.data.words, ...(s.data.count ? { count: s.data.count, unit: s.data.unit } : {}) }, also: { point: `${slugOf(b.exerciseName)}/new_best`, state: s.state } }

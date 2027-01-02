@@ -11,7 +11,7 @@ import { getDoubleProgressionRecommendation, heldBefore, sessionEffort, planSess
 import { lifterContextOf, knownTrainingLevel } from './lifter-context'
 import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
-import { testingWeekFactor, SMALLEST_TESTING_WEEK_FACTOR, LARGEST_TESTING_WEEK_FACTOR, isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad, loadingMode, roundToPlate, plateStepKg, smallestStepKg, categorize, effectiveLoadingCeilingKg, getEquipmentFloorKg, DELOAD_LOAD_FRACTION } from './load-prescription'
+import { testingWeekFactor, SMALLEST_TESTING_WEEK_FACTOR, LARGEST_TESTING_WEEK_FACTOR, isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad, loadingMode, roundToPlate, roundDownToPlate, smallestStepKg, categorize, effectiveLoadingCeilingKg, getEquipmentFloorKg, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { getFlaggedJoints } from './exercise-plan'
 import { phaseOfLabel } from './periodization'
 import { repRange } from './set-nudge'
@@ -28,6 +28,7 @@ import { prescribedRepsHigh } from './set-plausibility'
 import { getExerciseEntry, getExerciseId, isIndicatedFor, type ExerciseEntry } from './exercise-db'
 import { getLastSessionSets, getTrainingRows, lastSessionReader } from './set-log-store'
 import { rampHoldsToday, rampTodayOf, type RampToday } from './ramp-today'
+import { setDumbbellRack } from './dumbbell-rack'
 import { rampSchemeFor } from './warmup'
 import { assistanceToday, type AssistedSession } from './assistance-hold'
 import type { TrainingExperience } from './types'
@@ -204,6 +205,7 @@ export async function backsInLog(mesocycle: MesocycleWeek[] | null | undefined, 
 }
 
 export async function todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, layoff }: CardWeightsInput, given: CardWeightsReads = REAL_READS): Promise<CardWeights> {
+  setDumbbellRack(profile)
   // The first session back after weeks away is read as the session it stood for (eased-log.ts).
   const plain = readAsOrdinary(mesocycle, planCreatedAt, today, profile, workout && workout.exercises.length > 0 ? await backsInLog(mesocycle, planCreatedAt, profile, profileId, given) : [])
   if (plain.any) { mesocycle = plain.mesocycle; liveWeekPlan = plain.days(liveWeekPlan); given = readsAsOrdinary(given, plain.log) }
@@ -331,8 +333,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     const best = Math.max(...found.b.sets.filter(x => x.kg === lifted).map(x => x.reps))
     // The most cautious reading of the effort: "Too easy" adds nothing here, because the new lift finds its own weight.
     const e1 = lifted * (1 + (best + (found.b.effort === 'hard' ? 0 : 2)) / 30)
-    const step = plateStepKg(loadingMode(entry))
-    const priced = Math.floor((e1 * share) / (1 + (range[1] + 2) / 30) / step + 1e-9) * step
+    const priced = roundDownToPlate((e1 * share) / (1 + (range[1] + 2) / 30), loadingMode(entry))
     const held = catchUpBarred(ex.name, lifter ?? {}) ? Math.min(priced, ex.suggested_load_kg) : priced
     const kg = Math.max(getEquipmentFloorKg(entry), easeWeightKg(held, layoff, entry))
     return { kg, from: found.name, note: `First time on this lift: start at ${kg}kg, from your ${lifted}kg × ${best} ${found.name.toLowerCase()}, and find your weight. Go up if set 1 is easy; your best good set becomes your weight.` }
@@ -653,7 +654,7 @@ const PREGNANT_REPS_FROM = 8
 function atKitCeiling(name: string, kg: number, profile: UserProfile | null | undefined): boolean {
   const entry = getExerciseEntry(name)
   if (!entry || !profile || !isExternallyLoaded(entry)) return false
-  return kg + smallestStepKg(entry) > effectiveLoadingCeilingKg(entry, categorize(entry), profile) + 1e-9
+  return kg + smallestStepKg(entry, kg) > effectiveLoadingCeilingKg(entry, categorize(entry), profile) + 1e-9
 }
 const lowestAt = (sets: readonly { kg: number; reps: number }[], kg: number) => Math.min(...sets.filter(x => x.kg === kg).map(x => x.reps))
 

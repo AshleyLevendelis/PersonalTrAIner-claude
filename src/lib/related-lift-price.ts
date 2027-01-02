@@ -26,7 +26,7 @@ import { withWorkingLoadKg, catchUpBarred } from './progression-engine'
 import { layoffWeightFrom, liftLayoff, type LayoffStatus } from './layoff'
 import { lateInPregnancy } from './health-conditions'
 import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile } from './types'
-import { categorize, getEquipmentFloorKg, isExternallyLoaded, loadingMode, plateStepKg, statedCeilingKg, variantPriceFraction } from './load-prescription'
+import { categorize, getEquipmentFloorKg, isExternallyLoaded, loadingMode, roundDownToPlate, statedCeilingKg, variantPriceFraction } from './load-prescription'
 import { percentOf1RM, LIFT_SET_MAX_REPS } from './working-weight'
 import { lifterContextOf } from './lifter-context'
 
@@ -140,12 +140,11 @@ export function priceFromRelatedLift(
       // A lighter variant (close-grip, floor press) keeps its own discount off the parent's price (price_fraction).
       const toLimit = convert(w * (1 + r / 30)) * variantPriceFraction(target) * percentOf1RM(top, TARGET_RPE) / 100
       const raw = tick ? Math.min(convert(w) * variantPriceFraction(target), toLimit) : toLimit
-      const step = plateStepKg(tMode)
       const kitCapped = ceilingKg != null && raw > ceilingKg
       const capped = kitCapped ? ceilingKg : raw
       // NEVER UNDER THE IMPLEMENT (the simulator's D1, 5 Dec 2026): an 8 kg dumbbell press priced a close-grip bench at
       // 15 kg, under the empty bar, and the card said 15 over boxes of 20. The bar is where he starts.
-      const kg = Math.max(getEquipmentFloorKg(target), Math.floor(capped / step + 1e-9) * step)
+      const kg = Math.max(getEquipmentFloorKg(target), roundDownToPlate(capped, tMode))
       if (!best || kg > best.kg) best = { kg, fromName: s.entry.name, fromKg: w, fromReps: r, fromPerHand: mode === 'dumbbell', kitCapped }
     }
   }

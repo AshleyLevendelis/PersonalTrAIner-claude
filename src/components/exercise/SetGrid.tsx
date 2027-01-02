@@ -32,7 +32,7 @@ import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged } from '@/lib
 import { getExerciseEntry, isBandEquipped } from '@/lib/exercise-db'
 import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, takesPlateCalculator, plateBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
 import { checkLoggedSetWeight, typedWeightQuestion, MAX_LOGGABLE_SET_KG, repsLookImpossible, prescribedRepsHigh } from '@/lib/set-plausibility'
-import { blankWeightFor, blankWorkingRepsFor, carriedWeightFor, tickedRepsFor, type BlankWeight } from '@/lib/set-row'
+import { blankWeightFor, blankWorkingRepsFor, carriedWeightFor, tickedRepsFor, tooMuchTodayKg, type BlankWeight } from '@/lib/set-row'
 import type { UserProfile } from '@/lib/types'
 import { EFFORT_RPE, PROBE_RPE, effortFromRpe, type LiftEffort } from '@/lib/lift-effort'
 import { restAfterWarmupSeconds, restBetweenWarmupsSeconds, warmupRestLabel } from '@/lib/warmup-rest'
@@ -294,7 +294,7 @@ export function SetGrid({
    */
   const dropWeightFrom = (baseKg: number): number => {
     const mode = catalogEntry ? loadingMode(catalogEntry) : 'stack'
-    const step = plateStepKg(mode)
+    const step = plateStepKg(mode, baseKg, true)
     const snapped = roundToPlate(baseKg * 0.75, mode)
     return Math.max(step, Math.min(snapped, baseKg - step))
   }
@@ -1304,6 +1304,7 @@ export function SetGrid({
             const base = Number(prev.weight_kg)
             // What the set above did against today's range: an Easy set past the range moves further (probeNextKg).
             const probeDone = { reps: Number(prev.reps_completed) || 0, range: repRange(prescribedReps) }
+            const tooMuch = tooMuchTodayKg(existingLogs.filter(l => l.set_number < setNumber), base, probeDone.range?.[0])
             const chosen = probeFeel[k]
             const answers: { feel: 'easy' | 'right' | 'hard'; label: string; hint: string }[] = [
               { feel: 'easy', label: 'Easy', hint: '5 or more reps left' },
@@ -1315,7 +1316,7 @@ export function SetGrid({
                 <span className="text-xs text-foreground">How was set {setNumber - 1} at {base} kg?</span>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {answers.map(a => {
-                    const kg = probeNextKg(base, a.feel, catalogEntry, profile, probeDone, noHeavierToday)
+                    const kg = probeNextKg(base, a.feel, catalogEntry, profile, probeDone, noHeavierToday, tooMuch)
                     return (
                       <button
                         key={a.feel}
@@ -1347,9 +1348,11 @@ export function SetGrid({
                   <span className="text-[0.6875rem] text-muted-foreground" data-testid="probe-feel-result">
                     {chosen === 'easy' && noHeavierToday
                       ? `No heavier today: set ${setNumber} at ${base} kg, add a couple of reps.`
-                      : chosen === 'easy' && probeNextKg(base, 'easy', catalogEntry, profile, probeDone, noHeavierToday) === base
+                      : chosen === 'easy' && tooMuch != null && probeNextKg(base, 'easy', catalogEntry, profile, probeDone, noHeavierToday, tooMuch) === base
+                      ? `${tooMuch} kg was too much today: set ${setNumber} at ${base} kg, add a couple of reps.`
+                      : chosen === 'easy' && probeNextKg(base, 'easy', catalogEntry, profile, probeDone, noHeavierToday, tooMuch) === base
                       ? `That's the heaviest you have: set ${setNumber} at ${base} kg, add a couple of reps.`
-                      : chosen === 'easy' ? `Set ${setNumber}: go up to ${probeNextKg(base, 'easy', catalogEntry, profile, probeDone, noHeavierToday)} kg.`
+                      : chosen === 'easy' ? `Set ${setNumber}: go up to ${probeNextKg(base, 'easy', catalogEntry, profile, probeDone, noHeavierToday, tooMuch)} kg.`
                       : chosen === 'right' ? `Set ${setNumber}: stay at ${base} kg. That's your weight.`
                       : `Set ${setNumber}: come down to ${probeNextKg(base, 'hard', catalogEntry, profile)} kg.`}
                   </span>

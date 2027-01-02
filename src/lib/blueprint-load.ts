@@ -56,7 +56,7 @@ export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => bo
     if (!plain || block === 0 || logged(entry.name) || !climbsToOwnPrice(entry, profile, holds(entry))) return plain
     const end = towardOwn(entry, row, block, 3, written, ceiling)
     if (end == null) return plain
-    const carry = entry.prescription_type === 'distance_load', small = carry || smallestStepKg(entry) / end > smallLoadStepShare(entry)
+    const carry = entry.prescription_type === 'distance_load', small = carry || smallestStepKg(entry, end) / end > smallLoadStepShare(entry)
     const given = small ? end : towardOwn(entry, row, block, w, written, ceiling)!
     const id = key(entry, row), before = stood.get(id)
     if (given <= plain.kg && !(before && before.kg >= plain.kg)) return plain
@@ -75,17 +75,17 @@ export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => bo
   const sheet = {
     /** What the testing week printed (the engine's own price); the block's own weight is chosen in week 2, one step on at most. */
     note(entry: ExerciseEntry, row: BlueprintRow, kg: number | null | undefined, reps: string): void {
-      if (kg != null) was.set(key(entry, row), { block: -1, kg, reps, small: smallestStepKg(entry) / kg > smallLoadStepShare(entry), still: 0 })
+      if (kg != null) was.set(key(entry, row), { block: -1, kg, reps, small: smallestStepKg(entry, kg) / kg > smallLoadStepShare(entry), still: 0 })
     },
     /** `block` from 0, `w` 1 to 3, `written` the sheet's range. Null where the lift carries no weight. */
     at(entry: ExerciseEntry, row: BlueprintRow, block: number, w: number, written: string, ceiling: number): SheetLoad | null {
       const week = block * 3 + w - 1, id = key(entry, row), again = made.get(`${id}|${week}`)
       if (again) return again
-      const held = holds(entry), last = topFor(entry), carry = entry.prescription_type === 'distance_load', step = smallestStepKg(entry)
+      const held = holds(entry), last = topFor(entry), carry = entry.prescription_type === 'distance_load'
       const priced = (at: number, reps: string, times = 1) => prescribeLoad(entry, profile, { targetRpeLabel: effortLabel(row, (at % 3) + 1, ceiling), repRangeLabel: reps, quietTableCeiling: true, share: shareAt(at, last) * times }).starting_weight_kg
       const end = block * 3 + 2, goal = priced(end, written)
       if (goal == null) return null
-      const before = was.get(id), small = carry || slow || (before?.block === block ? before.small : step / Math.max(goal, 1) > smallLoadStepShare(entry))
+      const before = was.get(id), step = smallestStepKg(entry, before?.kg ?? goal), small = carry || slow || (before?.block === block ? before.small : step / Math.max(goal, 1) > smallLoadStepShare(entry))
       let kg: number, reps = written
       if (before?.block === block && small) { kg = before.kg; reps = before.reps }
       else if (small) {
@@ -104,7 +104,7 @@ export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => bo
         }
       } else {
         kg = priced(week, written)!
-        if (before) kg = Math.max(before.kg, Math.min(kg, roundDownToPlate(before.kg + Math.min(Math.max(unverifiedRampStepKg(entry), printedWeeklyStepKg(entry, categorize(entry), before.kg)), Math.max(step, before.kg * WEEKLY_MOST)) * Math.max(1, block - before.block), loadingMode(entry))))
+        if (before) kg = Math.max(before.kg, Math.min(kg, roundDownToPlate(before.kg + Math.min(Math.max(unverifiedRampStepKg(entry, before.kg), printedWeeklyStepKg(entry, categorize(entry), before.kg)), Math.max(step, before.kg * WEEKLY_MOST)) * Math.max(1, block - before.block), loadingMode(entry))))
       }
       kg = Math.min(kg, effectiveLoadingCeilingKg(entry, categorize(entry), profile), PRICES[entry.name]?.most ?? Infinity)
       // (Held where it stands, by its implement or by the plan: then at least the reps it had.)

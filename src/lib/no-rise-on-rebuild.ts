@@ -47,9 +47,9 @@ function heaviest(week: MesocycleWeek | undefined): Map<string, Exercise> {
 export function lowerTo(e: Exercise, kg: number): Exercise | null {
   const entry = getExerciseEntry(e.name)
   if (!entry || e.suggested_load_kg == null) return null
-  const mode = loadingMode(entry), step = plateStepKg(mode)
+  const mode = loadingMode(entry)
   let to = roundToPlate(kg, mode)
-  if (to > kg + 0.01) to = roundToPlate(to - step, mode)
+  if (to > kg + 0.01) to = roundToPlate(to - plateStepKg(mode, to, true), mode)
   if (!(to < e.suggested_load_kg)) return null
   const label = labelModeForEntry(entry), share = to / e.suggested_load_kg
   return {

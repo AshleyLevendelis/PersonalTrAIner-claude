@@ -48,6 +48,7 @@ import { getDoubleProgressionRecommendation, progressionShape, readSessionOn, re
 import { backsInLog, beforeDeloadOf, cardCtxReader, type CardWeightsReads } from './todays-card-weights'
 import { readAsOrdinary } from './eased-log'
 import { addDays } from './session-move'
+import { setDumbbellRack } from './dumbbell-rack'
 import { layoffStatus } from './layoff'
 import { dayAlreadyLightened, weekAlreadyEased } from './smart-blocks-apply'
 import { holdLatePregnancyWeeks } from './late-pregnancy-hold'
@@ -186,6 +187,7 @@ export async function planReforecast(params: {
   trainingRows?: readonly ExerciseSetLog[] | null
 }): Promise<ReforecastPlan> {
   const { profile, planCreatedAt, liveWeek, today, historyFor } = params
+  setDumbbellRack(profile)
   // READ with the first session back after weeks away as the one it stood for (eased-log.ts); WRITTEN on the plan as it is (`next`).
   const found = await backsInLog(params.mesocycle, planCreatedAt, profile, profile.id ?? 'p', readsOf(params.mesocycle, historyFor, params.trainingRows))
   const plain = readAsOrdinary(params.mesocycle, planCreatedAt, addDays(params.throughDate ?? today, 1), profile, found), mesocycle = plain.mesocycle

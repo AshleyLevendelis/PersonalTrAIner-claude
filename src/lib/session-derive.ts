@@ -379,7 +379,7 @@ export function rampToward<T extends { setNumber: number; kg?: number; reps: num
   if (!entry) return null
   const mode = loadingMode(entry)
   const floor = getEquipmentFloorKg(entry)
-  const ceiling = Math.round((workingKg - plateStepKg(mode)) * 100) / 100
+  const ceiling = Math.round((workingKg - plateStepKg(mode, workingKg, true)) * 100) / 100
   const steps = ceiling < floor
     ? sets.map(s => ({ ...s }))
     : sets.map(s => ({ ...s, kg: Math.min(roundToPlate(Math.max((workingKg * (s.percent as number)) / 100, floor), mode), ceiling) }))

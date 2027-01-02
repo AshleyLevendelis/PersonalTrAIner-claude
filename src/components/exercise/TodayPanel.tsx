@@ -155,6 +155,7 @@ import { loadOwnWorkouts, subscribeOwnWorkouts } from '@/lib/own-workout'
 import { isPlanSet } from '@/lib/own-day'
 import { ownPlans, subscribeOwnPlans } from '@/lib/own-workout-plans'
 import { getActiveSessionRecord } from '@/lib/active-session-store'
+import { setDumbbellRack } from '@/lib/dumbbell-rack'
 // THE WATCH'S PART OF THIS TAB, downloaded only in the phone app (watch-session.ts says what it does).
 // Ambient: nobody tapped for it, so a missing file draws nothing (and reloads onto a new version, as every part does).
 const WatchLink = lazyWithReload(() => import('./WatchLink'), { ambient: true })
@@ -326,6 +327,7 @@ export function TodayPanel({
   // REMEMBERED FOR TODAY'S DATE (run 5, M45): the Exercise tab is not kept
   // mounted, so a borrow held only in state was gone the moment she looked
   // at Home, and the sets she had logged on it with it.
+  setDumbbellRack(profile)
   const [borrowedDayName, setBorrowedDayState] = useState<string | null>(() => readBorrowedDay(profileId, today))
   const setBorrowedDayName = (dayName: string | null) => {
     writeBorrowedDay(profileId, today, dayName)
@@ -1982,7 +1984,7 @@ export function TodayPanel({
             id: ex.id ?? getExerciseId(ex.name), name: rowEx.name, sets: rowEx.sets, reps: rowEx.reps,
             suggestedLoad: rowEx.suggested_load, addedLoadKg: rowEx.suggested_added_load_kg ?? null,
             restSeconds: parseRestSeconds(rowEx.rest ?? '60s'), done: 0,
-            stepKg: entry ? plateStepKg(loadingMode(entry)) : undefined,
+            stepKg: entry ? plateStepKg(loadingMode(entry), rowEx.suggested_load_kg ?? undefined) : undefined,
             rampFrom: rowEx,
             ...(rowEx.prescription_type === 'time' ? { timed: true, ...(entry?.unilateral ? { perSide: true } : {}) } : {}),
           }

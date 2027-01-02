@@ -10,7 +10,7 @@ import { daysBetween } from './session-move'
 import type { ExerciseTier, ExerciseSetLog, Exercise, UserProfile } from './types'
 import { effortFromRpe, type LiftEffort } from './lift-effort'
 import { outgrownWeightKg, sessionRaiseCeilingKg, PER_SESSION_CAP_LOWER_COMPOUND, PER_SESSION_CAP_OTHER, type MoveShape } from './outgrown'
-import { repsFirstTarget, repsFirstRow, afterStepRow, stepDownFits, outOfReach, heldRow, lowerOf, openAt, type Climb } from './reps-first'
+import { repsFirstTarget, repsFirstRow, afterStepRow, stepDownFits, outOfReach, heldRow, lowerOf, openAt, repsAfterStep, fewestReps, type Climb } from './reps-first'
 
 // ---------------------------------------------------------------------------
 // All progression reads run against the unified store (exercise_set_logs via
@@ -526,6 +526,9 @@ export function sessionEffort(working: ExerciseSetLog[]): LiftEffort | null {
  * the weight; the card's hold returns it there anyway, and no sentence may promise a step it will not take.
  * One answer for the card and for every sentence that tells him what Too easy will do.
  */
+/** Reps he can do one step up, off `reps` he called easy (four or more left). */
+const easyStepReps = (kg: number, exerciseName: string, reps: number): number => { const e = getExerciseEntry(exerciseName); return repsAfterStep(kg, reps, 4, kg + (e && isExternallyLoaded(e) ? getLoadIncrementKg(e, categorize(e), kg) : calculateIncrement(kg))) }
+const fewestFor = (exerciseName: string, ctx: Pick<WorkingSetContext, 'pregnant'>): number => fewestReps(/_compound$/.test(getExerciseEntry(exerciseName)?.mechanics_tier ?? ''), !!ctx.pregnant)
 export type TooEasyMove = 'search' | 'step' | 'reps_first' | 'hold'
 export function tooEasyMove(lastWeightKg: number, exerciseName: string, ctx: Pick<WorkingSetContext, 'experience' | 'flaggedJoints' | 'otherInjury' | 'pregnant' | 'latePregnant'>,
   /** The sets just done and the number that earns the step, where known: reached, the step is his ("Too easy" never gives
@@ -533,7 +536,8 @@ export function tooEasyMove(lastWeightKg: number, exerciseName: string, ctx: Pic
   done?: { reps: readonly number[]; target: number | null | undefined },
 ): TooEasyMove {
   if (ctx.latePregnant) return 'hold'
-  if (!catchUpBarred(exerciseName, ctx)) return 'search'
+  // ON A SMALL LOAD THE SEARCH IS ONE STEP, TAKEN ONLY WHERE HE CAN USE IT (2 Jan 2027): "Too easy" at 4 kg had opened the next session at 6, three reps and back down.
+  if (!catchUpBarred(exerciseName, ctx)) return done?.reps.length && isSmallLoad(lastWeightKg, exerciseName) && easyStepReps(lastWeightKg, exerciseName, Math.min(...done.reps)) < fewestFor(exerciseName, ctx) ? 'reps_first' : 'search'
   if (!isSmallLoad(lastWeightKg, exerciseName)) return 'step'
   return done?.target != null && done.reps.length > 0 && done.reps.every(r => r >= done.target!) ? 'step' : 'reps_first'
 }
@@ -547,9 +551,11 @@ export function tooEasyMove(lastWeightKg: number, exerciseName: string, ctx: Pic
 export function isSmallLoad(kg: number, exerciseName: string): boolean {
   const entry = getExerciseEntry(exerciseName)
   const loaded = !!entry && isExternallyLoaded(entry)
-  return kg > 0 && (loaded ? smallestStepKg(entry!) : calculateIncrement(kg)) / kg > (loaded ? smallLoadStepShare(entry!) : SMALL_LOAD_STEP_SHARE)
+  return kg > 0 && (loaded ? smallestStepKg(entry!, kg) : calculateIncrement(kg)) / kg > (loaded ? smallLoadStepShare(entry!) : SMALL_LOAD_STEP_SHARE)
 }
 
+const tooEasyRepsFirstNote = (kg: number, stepKg: number, target?: number | null) =>
+  `Too easy last time, but one step (${stepKg}kg) is a big jump at ${kg}kg, so reps first: ${target != null && target > 0 ? `${target} on every set` : 'add reps on every set'}, then up.`
 export function tooEasyBarredStep(lastWeightKg: number, exerciseName: string, ctx: WorkingSetContext,
   /** The number that earns the step on a small load (reps-first.ts repsFirstTarget). */
   target?: number | null,
@@ -561,7 +567,7 @@ export function tooEasyBarredStep(lastWeightKg: number, exerciseName: string, ct
   const stepKg = entry && isExternallyLoaded(entry) ? getLoadIncrementKg(entry, categorize(entry), lastWeightKg) : calculateIncrement(lastWeightKg)
   if (move === 'reps_first') {
     return { weightKg: lastWeightKg, didProgress: false, findWeight: false, ...(target != null && target > 0 ? { repsTarget: target } : {}),
-      note: `Too easy last time, but one step (${stepKg}kg) is a big jump at ${lastWeightKg}kg, so reps first: ${target != null && target > 0 ? `${target} on every set` : 'add reps on every set'}, then up.` }
+      note: tooEasyRepsFirstNote(lastWeightKg, stepKg, target) }
   }
   const weightKg = lastWeightKg + stepKg
   return { weightKg, didProgress: true, findWeight: false,
@@ -968,12 +974,12 @@ async function recommendFromLog(
 
   // TOO EASY: today finds the weight, or, for a lifter held to one step, one step (or reps first, below). Said of a session
   // whose weight came down part way, it was said of the lighter sets, so it raises nothing by itself.
-  const easyMove = effort === 'easy' && last.whole ? tooEasyMove(lastWeight, exerciseName, ctx) : null
+  const easyMove = effort === 'easy' && last.whole ? tooEasyMove(lastWeight, exerciseName, ctx, { reps, target: null }) : null
   if (easyMove != null && easyMove !== 'reps_first' && !(shortOfCard && easyMove !== 'hold')) {
     const barredStep = tooEasyBarredStep(lastWeight, exerciseName, ctx)
     if (barredStep) return { ...said, repsRow: held, repsTarget: undefined, ...barredStep }
-    const weightKg = findWeightStartKg(lastWeight, exerciseName)
-    return { ...said, repsRow: held, repsTarget: undefined, weightKg, didProgress: true, findWeight: true,
+    const weightKg = first ? Math.round((lastWeight + increment) * 100) / 100 : findWeightStartKg(lastWeight, exerciseName)
+    return { ...said, repsRow: first ? first.next : held, repsTarget: undefined, weightKg, didProgress: true, findWeight: true,
       note: `Too easy last time, so today starts at ${weightKg}kg. Go up again if it's still easy: your heaviest good set becomes your weight.` }
   }
 
@@ -982,10 +988,14 @@ async function recommendFromLog(
     if (first.earned) {
       const weightKg = Math.round((lastWeight + increment) * 100) / 100
       return { ...said, repsRow: first.next, weightKg, didProgress: true,
-        note: `${first.target} on every set at ${lastWeight}kg, so up a step to ${weightKg}kg. Reps start again at the bottom of the range.` }
+        note: `${first.target} on every set at ${lastWeight}kg, so up a step to ${weightKg}kg. ${first.next[0] < aim[0] ? `It's a big jump at this weight, so ${first.next[0]} reps is enough today.` : 'Reps start again at the bottom of the range.'}` }
+    }
+    if (first.waits) {
+      return { ...said, weightKg: lastWeight, didProgress: false,
+        note: `Same ${lastWeight}kg: you have ${first.target} on every set, but the next weight (${Math.round((lastWeight + increment) * 100) / 100}kg) is too big a jump just yet. Keep the ${first.target}s, and say when they feel too easy.` }
     }
     return { ...said, weightKg: lastWeight, didProgress: false,
-      note: tried ? triedNote(first.target) : easyMove === 'reps_first' ? tooEasyBarredStep(lastWeight, exerciseName, ctx, first.target)!.note
+      note: tried ? triedNote(first.target) : easyMove === 'reps_first' ? tooEasyRepsFirstNote(lastWeight, increment, first.target)
         : `Same ${lastWeight}kg: one step (${increment}kg) is a big jump at this weight, so reps first. ${first.target} on every set, then up.` }
   }
 
@@ -1074,8 +1084,9 @@ async function recommendFromLog(
    * is held to at this weight, the number, and whether it was reached and not yet answered. Deloads, the testing week and the
    * lift's other day are read past; a month without the lift starts it again.
    */
-  async function readClimb(): Promise<{ target: number; row: [number, number]; opening: [number, number]; next: [number, number]; earned: boolean }> {
-    const stepFor = (kg: number) => (loaded ? smallestStepKg(entry!) : calculateIncrement(kg))
+  async function readClimb(): Promise<{ target: number; row: [number, number]; opening: [number, number]; next: [number, number]; earned: boolean; waits: boolean }> {
+    const fewest = fewestFor(exerciseName, ctx)
+    const stepFor = (kg: number) => (loaded ? smallestStepKg(entry!, kg) : calculateIncrement(kg))
     const past: { was: SessionRead; range: [number, number]; otherDay: boolean; cutShort: boolean }[] = []
     let sets = working
     for (let i = 0, after = sessionDate; i < 60 && sets.length > 0; i++) {
@@ -1092,7 +1103,7 @@ async function recommendFromLog(
     // sessions say nothing else here).
     const named = new Map<number, Climb>()
     for (const { was, range, otherDay, cutShort } of past) {
-      const at: Climb = openAt(otherDay ? null : climb, was.kg, range, stepFor(was.kg), named.get(was.kg))
+      const at: Climb = openAt(otherDay ? null : climb, was.kg, range, stepFor(was.kg), fewest, named.get(was.kg))
       named.set(was.kg, at)
       if (otherDay) continue
       climb = at
@@ -1100,11 +1111,17 @@ async function recommendFromLog(
       // to 4, said "20 on every set at 4kg, so up a step to 6kg" again every session. It is earned again at 4.
       const next = was.kg + stepAt(was.kg), tooMuch = failedAbove(was.sets.map(s => Number(s.weight_kg)), was.kg)
       const failed = (tooMuch != null && tooMuch <= next + 1e-9) || was.effort === 'hard' || was.judged.some(s => s.reps_completed < climb!.opening[0]) || was.judged.some(s => repsLookImpossible(s.reps_completed, climb!.target))
-      climb = { ...climb, best: failed ? 0 : was.whole && !cutShort ? Math.max(climb.best, was.lowest) : climb.best }
+      const good = !failed && was.whole && !cutShort
+      climb = { ...climb, best: failed ? 0 : good ? Math.max(climb.best, was.lowest) : climb.best, topped: good && was.lowest >= climb.target ? (climb.topped ?? 0) + 1 : 0 }
+      // What he showed here. The number done twice running with nothing called Hard is a rep more in hand each time, two at most.
+      if (good) climb.showed = { reps: was.lowest, reserve: (was.effort === 'easy' ? 4 : TARGET_RIR) + Math.min(2, Math.max(0, climb.topped! - 1)) }
     }
-    const now = openAt(climb, last.kg, aim, stepFor(last.kg), named.get(last.kg))
-    return { target: now.target, opening: now.opening, earned: now.best >= now.target, row: repsFirstRow(now.opening, now.target, last.lowest),
-      next: afterStepRow(openAt(now, Math.round((last.kg + stepAt(last.kg)) * 100) / 100, aim, stepFor(last.kg)).opening) }
+    const now = openAt(climb, last.kg, aim, stepFor(last.kg), fewest, named.get(last.kg))
+    const upKg = Math.round((last.kg + stepAt(last.kg)) * 100) / 100, next = afterStepRow(openAt(now, upKg, aim, stepFor(upKg), fewest).opening)
+    // A STEP HE COULD NOT USE WAITS (2 Jan 2027): 4 kg to 6 is half as much again, and nobody who does 4 for 15 does 6 for six.
+    const fits = (reps: number, reserve: number) => repsAfterStep(last.kg, reps, reserve, upKg) >= Math.min(fewest, aim[0])
+    const reached = now.best >= now.target, can = !now.showed || fits(Math.max(now.best, now.showed.reps), now.showed.reserve)
+    return { target: now.target, opening: now.opening, earned: reached && can, waits: reached && !can, row: repsFirstRow(now.opening, now.target, last.lowest), next }
   }
 }
 
@@ -1154,7 +1171,7 @@ function readSession(working: ExerciseSetLog[], range: [number, number] | null, 
 /** The number a small load opens at, from one range; null on an ordinary load. */
 function openingTarget(kg: number, exerciseName: string, range: [number, number]): number | null {
   const entry = getExerciseEntry(exerciseName)
-  return isSmallLoad(kg, exerciseName) ? repsFirstTarget(kg, entry && isExternallyLoaded(entry) ? smallestStepKg(entry) : calculateIncrement(kg), range) : null
+  return isSmallLoad(kg, exerciseName) ? repsFirstTarget(kg, entry && isExternallyLoaded(entry) ? smallestStepKg(entry, kg) : calculateIncrement(kg), range) : null
 }
 
 /** A set of sessions' weight said in another range's reps (saidInReps), for one lift: its own plates. */

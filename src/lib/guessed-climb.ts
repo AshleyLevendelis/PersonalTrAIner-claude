@@ -26,14 +26,14 @@ export function holdGuessedClimb(weeks: MesocycleWeek[], profile: Pick<UserProfi
   for (const name of names) {
     const entry = getExerciseEntry(name)
     if (!entry || entry.mechanics_tier === 'primer' || stated(entry) || !(every || /isolation/.test(entry.mechanics_tier))) continue
-    const step = smallestStepKg(entry), rowsOf = (w: MesocycleWeek) => w.days.flatMap(d => d.exercises.filter(e => e.name === name && (e.suggested_load_kg ?? 0) > 0))
+    const rowsOf = (w: MesocycleWeek) => w.days.flatMap(d => d.exercises.filter(e => e.name === name && (e.suggested_load_kg ?? 0) > 0))
     const top = (w: MesocycleWeek) => Math.max(0, ...rowsOf(w).map(e => e.suggested_load_kg!))
     let was: number | null = null
     for (const block of [...new Set(weeks.map(w => w.block_number ?? 1))].sort((a, b) => a - b)) {
       const mine = weeks.filter(w => (w.block_number ?? 1) === block), loading = mine.filter(w => !w.is_deload && !w.isCalibrationWeek && top(w) > 0)
       if (loading.length === 0) continue
       // (From the block before it that held the lift; in its first, from the block's own first loading week.)
-      const from: number = was ?? top(loading[0]), most = from + step
+      const from: number = was ?? top(loading[0]), most = from + smallestStepKg(entry, from)
       if (every || from <= SMALL_KG) for (const w of mine) {
         if (top(w) <= most + 0.01) continue
         w.days = w.days.map(d => (d.exercises.some(e => e.name === name && (e.suggested_load_kg ?? 0) > most + 0.01) ? { ...d, exercises: d.exercises.map(e => (e.name === name && !e.weight_set_by_user && (e.suggested_load_kg ?? 0) > most + 0.01 ? lowerTo(e, most) ?? e : e)) } : d))

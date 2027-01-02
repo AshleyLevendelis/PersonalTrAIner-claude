@@ -5,6 +5,7 @@ import type {
   ConstraintTrace, ConstraintTraceEntry, PlanResult, TrainingExperience,
 } from './types'
 import { BLUEPRINTS_IN_BUILD, planSource } from './plan-source'
+import { onRackOf } from './dumbbell-rack'
 import { blueprintPlanFor, effortLabel, lightSets, raiseReps, type BlueprintPlan } from './blueprint-plan'
 import { sheetLoads } from './blueprint-load'
 import { onSheet, sheetLead, sheetPlan, shorterOnSheet } from './blueprint-edit'
@@ -1788,7 +1789,7 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
       if (!loaded) return v
       if (!isExternallyLoaded(c)) return v - 6
       const kg = prescribeLoad(c, profile, { targetRpeLabel: 'RPE 7', repRangeLabel: '8-12', quietTableCeiling: true }).starting_weight_kg
-      return v - (kg ? Math.min(4, 6 * smallestStepKg(c) / kg) : 4)
+      return v - (kg ? Math.min(4, 6 * smallestStepKg(c, kg) / kg) : 4)
     }
     const best = (from: readonly ExerciseEntry[], fits: (p: MovementPattern) => boolean): string | undefined => from
       .filter(c => c.name !== name && canDo(c) && fits(c.movement_pattern) && kindOf(c) === kindOf(entry) && !others.includes(c.name)
@@ -7835,7 +7836,8 @@ export function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, ex
 /** The hamstring step of a full-body week (balanceWeeklyStructure): allowed, and whether it put anything in this time. */
 const hamstringWork = { on: true, put: false }
 /** The base week. Where the hamstring step put work in, the week drawn without it goes along (`drawn_without`), for generateMesocycle to weigh. */
-export function generateExercisePlan(chosenProfile: UserProfile, exclusions: string[] = []): PlanResult {
+export function generateExercisePlan(chosenProfile: UserProfile, exclusions: string[] = []): PlanResult { return onRackOf(chosenProfile, () => drawExercisePlan(chosenProfile, exclusions)) }
+function drawExercisePlan(chosenProfile: UserProfile, exclusions: string[]): PlanResult {
   // ENTRY POINT A (docs/plans/session-blueprints/build-plan.md): the week the session blueprints write, where the switch is on and they cover this person.
   if (BLUEPRINTS_IN_BUILD && planSource() === 'blueprint' && !buildingRecoveryReference) {
     const sheet = blueprintPlanFor(withRestDay(chosenProfile, exclusions), exclusions)
@@ -10409,7 +10411,7 @@ export function repRangeForIncomingExercise(
   let loadStepUnaffordable = false
   const start = startingKg(uncutPhaseReps)
   if (start != null && start > 0 && category != null) {
-    loadStepUnaffordable = smallestStepKg(entry) / start > smallLoadStepShare(entry)
+    loadStepUnaffordable = smallestStepKg(entry, start) / start > smallLoadStepShare(entry)
   }
   const isLoadedCompound = entry.mechanics_tier === 'tier1_compound' || entry.mechanics_tier === 'tier2_compound'
   const rampReps = isBodyweight || loadStepUnaffordable
@@ -10532,7 +10534,8 @@ const hamstringSets = (w: MesocycleWeek): number => w.days.reduce((n, d) => n + 
  * sore hips. What a swap does to blocks not yet drawn can only be known by drawing them, so where that step did something the plan is drawn
  * both ways, on the same draws of the dice, and the lift that stood there stays if any loading week would hold less.
  */
-export function generateMesocycle(chosenProfile: UserProfile, baseWorkout?: WorkoutDay[], exclusions: string[] = [], trimLog?: ConstraintTraceEntry[], planStartAt?: string | null, logged?: (name: string) => boolean): MesocycleWeek[] {
+export function generateMesocycle(chosenProfile: UserProfile, ...rest: [baseWorkout?: WorkoutDay[], exclusions?: string[], trimLog?: ConstraintTraceEntry[], planStartAt?: string | null, logged?: (name: string) => boolean]): MesocycleWeek[] { return onRackOf(chosenProfile, () => drawMesocycle(chosenProfile, ...rest)) }
+function drawMesocycle(chosenProfile: UserProfile, baseWorkout?: WorkoutDay[], exclusions: string[] = [], trimLog?: ConstraintTraceEntry[], planStartAt?: string | null, logged?: (name: string) => boolean): MesocycleWeek[] {
   const made = baseWorkout ? undefined : generateExercisePlan(withRestDay(chosenProfile, exclusions), exclusions)
   const base = baseWorkout ?? made!.plan, without = base[0]?.drawn_without
   if (!without) return buildMesocycle(chosenProfile, base, made, exclusions, trimLog, planStartAt, logged)
@@ -10691,7 +10694,7 @@ function buildMesocycle(
     // half as much again. The step only up to the app's own estimate for sets of 8 to 12, and then it holds.
     const isMain = /_compound$/.test(entry.mechanics_tier)
     if (isMain && blockIndex >= 2 && rec.lastKg <= SMALL_LOAD_KG && (rec.heldFrom === 1 || rec.heldFrom === 3)) {
-      const to = rec.heldFrom === 1 ? rec.lastKg + smallestStepKg(entry) : rec.lastKg
+      const to = rec.heldFrom === 1 ? rec.lastKg + smallestStepKg(entry, rec.lastKg) : rec.lastKg
       const own = prescribeLoad(entry, profile, { targetRpeLabel: 'RPE 7', repRangeLabel: '8-12', quietTableCeiling: true }).starting_weight_kg
       if (own != null && to <= own) return to
     }
@@ -10701,7 +10704,7 @@ function buildMesocycle(
     // (Asked of the first block, so the hand weight keeps the step it took once the bar has opened beside it.)
     if (!barTooHeavyFor(bar, profile, 0)) return null
     // (At the limit it holds where it stood: a step taken is not handed back by the next block's estimate.)
-    const next = rec.lastKg + smallestStepKg(entry), most = profile.weight_kg * rule.most / (isPerSideLoad(entry) ? 2 : 1)
+    const next = rec.lastKg + smallestStepKg(entry, rec.lastKg), most = profile.weight_kg * rule.most / (isPerSideLoad(entry) ? 2 : 1)
     return next <= most ? next : rec.lastKg <= most ? rec.lastKg : null
   }
   /** The loaded moves the day-one rule has put in a held-back move's place so far (dayOneVersionPicker). */
@@ -10740,7 +10743,7 @@ function buildMesocycle(
     // a dumbbell offers, inside limits read off her body weight (STANDS_IN) that a new lifter handles; the log still has
     // the last word. Not where the estimate stays a ceiling (an injury, a health tick, pregnancy, not read).
     const stepped = carried == null ? null : standInStepKg(entry, blockIndex)
-    if (stepped != null && carried! < stepped + smallestStepKg(entry)) return stepped
+    if (stepped != null && carried! < stepped + smallestStepKg(entry, stepped)) return stepped
     // A WEIGHT TOO SMALL TO STEP NEVER LEFT THE TESTING WEEK (25 Dec 2026, plans-to-nine wave 1; the lead's CSCS decision, no 2 kg
     // stand-ins): the smallest step on a 2 kg dumbbell doubles it, so its first block climbs reps at the testing week's
     // price, and every later block was carried from that. A 52 kg woman pressed 2 kg a hand for sixteen weeks against an
@@ -10748,13 +10751,13 @@ function buildMesocycle(
     // AND A REAL STEP A BLOCK (28 Dec 2026, the paired mark): 6 kg a hand and a 5 kg pin have the same trouble. A small lift's block's gain is
     // under half a step and rounds back, so a new block starts at the estimate, or one real step over the last one where that is more:
     // never past what any unlogged lift may print (printedClimbCapKg).
-    if (carried == null || printedCeilingHolds(entry) || carried > SMALL_LOAD_KG || smallestStepKg(entry) / carried <= smallLoadStepShare(entry)) return carried
+    if (carried == null || printedCeilingHolds(entry) || carried > SMALL_LOAD_KG || smallestStepKg(entry, carried) / carried <= smallLoadStepShare(entry)) return carried
     const mode = loadingMode(entry), last = bestMaxByLift.get(entry.name)?.lastKg ?? 0
     const fresh = prescribeLoad(entry, profile, { targetRpeLabel: rpeLabel, repRangeLabel: repsLabel, quietTableCeiling: true }).starting_weight_kg
     if (fresh == null) return carried
-    const stepUp = last + smallestStepKg(entry), stepFits = stepUp <= roundDownToPlate(printedClimbCapKg(fresh, false, profile), mode)
+    const stepUp = last + smallestStepKg(entry, last), stepFits = stepUp <= roundDownToPlate(printedClimbCapKg(fresh, false, profile), mode)
     // (The estimate in two steps at most: from a 10 kg bell to a 16 is no block's gain.)
-    return Math.max(carried, Math.min(fresh, stepUp + smallestStepKg(entry)), stepFits ? stepUp : 0)
+    return Math.max(carried, Math.min(fresh, stepUp + smallestStepKg(entry, stepUp)), stepFits ? stepUp : 0)
   }
 
   // Whether this trainee may skip the calibration week.
@@ -11534,7 +11537,7 @@ function buildMesocycle(
               // ONE REAL STEP AGAINST THE SMALL-LOAD LINE (17 Dec 2026): the implement's smallest step against the card's 8%
               // (12% for a main lift, smallLoadStepShare; it was the percentage step against 12%). Over it, reps first; at
               // or under it, the weight goes up and the reps hold.
-              loadStepUnaffordable = smallestStepKg(dbEntry) / affordabilityBaseline > smallLoadStepShare(dbEntry)
+              loadStepUnaffordable = smallestStepKg(dbEntry, affordabilityBaseline) / affordabilityBaseline > smallLoadStepShare(dbEntry)
             }
           }
           const rampLoad = rampLoadCandidate && !loadStepUnaffordable
@@ -11984,7 +11987,7 @@ function buildMesocycle(
             const heldAtEstimate = load.hold === 'ceiling' || (printedCeilingHolds(dbEntry) && !loadStepUnaffordable && naturalKg != null
               // (Within one real step under it: a cap that binds rounds DOWN to the plate (the lead's review of W3, item 10), so
               // a lift held at its estimate can sit a plate under the estimate's nearest-plate figure.)
-              && naturalKg + smallestStepKg(dbEntry) >= (prescribeLoad(dbEntry, profile, { targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase, knownWorkingWeights, repRangeLabel: reps, loadIsProgressing: rampLoad }).starting_weight_kg ?? Infinity) - 1e-9)
+              && naturalKg + smallestStepKg(dbEntry, naturalKg) >= (prescribeLoad(dbEntry, profile, { targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase, knownWorkingWeights, repRangeLabel: reps, loadIsProgressing: rampLoad }).starting_weight_kg ?? Infinity) - 1e-9)
             // A HELD TRUNK OR ISOLATION MOVE CLIMBS REPS, THEN HOLDS (the lead's CSCS decision on W3's note, 19 Dec 2026):
             // Cable Woodchops at 10 kg or a Russian Twist at 4 kg held at the cap froze with no lever at all. A small move's
             // progression is reps first, so it buys reps up to the frozen-load cap (MAX_FROZEN_LOAD_REP_BUMP: three above the

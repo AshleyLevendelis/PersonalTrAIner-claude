@@ -6,14 +6,17 @@
 // kept inside a block, measured. Now it is a function of the weight, the step and the range the lift OPENED this weight
 // at, so it stays where it was put.
 //
-// The size: the usual two reps past the top, or more where the step is bigger. After the step he should still manage
-// within two reps of the bottom at the same effort (Epley), so a 5 kg cable raise with a 2.5 kg pin goes on to 20 and a
-// 20 kg dumbbell to 14. Never past 20: beyond that more reps train endurance (the ceiling every loaded lift here keeps).
+// The size: the usual two reps past the top, or more where the step is bigger. FIFTEEN IS THE TOP (2 Jan 2027, the lead's CSCS decision; it was 20): three past
+// the range he was given at most, and never under the top the plan printed. Eight weeks of 20s at 6 kg is what 20 came to. A step that is still
+// a big jump at fifteen is taken anyway, AND THE CARD THEN ASKS FOR WHAT HE CAN REALLY DO THERE (repsAfterStep), down to six reps, five on a
+// compound, eight while pregnant. Where even that is out of reach the weight waits, and the line says so.
 // Pure and import-free.
 // ---------------------------------------------------------------------------
 
 export const REPS_FIRST_CEILING = 20
-/** Reps under the bottom of the range the first session after the step may start at. */
+/** The most reps that are ever asked for before a weight goes up, and how far past the printed top that may be. */
+const STEP_BY_REPS = 15, PAST_THE_TOP = 3
+/** Reps under the bottom of the range the first session after an ordinary small step may start at: what sizes the number. */
 const AFTER_STEP_SLACK = 2
 /** How far today's aim is past last time's lowest set, on the way to the number. */
 const AIM_AHEAD = 2
@@ -22,8 +25,15 @@ const AIM_AHEAD = 2
 export function repsFirstTarget(kg: number, stepKg: number, [low, high]: readonly [number, number]): number {
   const usual = high + 2
   const forTheStep = kg > 0 ? Math.ceil(30 * ((1 + (low - AFTER_STEP_SLACK) / 30) * (1 + stepKg / kg) - 1) - 1e-9) : usual
-  return Math.min(Math.max(REPS_FIRST_CEILING, high), Math.max(usual, forTheStep))
+  return Math.min(Math.max(high, Math.min(STEP_BY_REPS, high + PAST_THE_TOP)), Math.max(usual, forTheStep))
 }
+
+/** Reps he can do at `toKg` with two in reserve, off `reps` at `kg` with `reserve` left (Epley). */
+export function repsAfterStep(kg: number, reps: number, reserve: number, toKg: number): number {
+  return Math.round(30 * (((1 + (reps + reserve) / 30) * kg) / toKg - 1) - 2)
+}
+/** The fewest a step up may ask for. */
+export const fewestReps = (compound: boolean, pregnant: boolean): number => (pregnant ? 8 : compound ? 5 : 6)
 
 /** What the sessions on a lift come to, read in order: the weight, the range it is held to there, and the number. */
 export interface Climb {
@@ -33,6 +43,10 @@ export interface Climb {
   target: number
   /** The best lowest set at this weight since the last session that was Hard or short: at the number, the step is earned. */
   best: number
+  /** What he showed there: his lowest set, and the reps he had left. */
+  showed?: { reps: number; reserve: number }
+  /** Sessions in a row at the number. */
+  topped?: number
 }
 export const lowerOf = (a: [number, number], b: [number, number]): [number, number] => (b[0] < a[0] ? b : a)
 
@@ -42,28 +56,27 @@ export const lowerOf = (a: [number, number], b: [number, number]): [number, numb
  * lift on his other day). A number once named at a weight never rises there: 17 on every set, a try at 16 kg, and back at
  * 14 kg it had said 20.
  */
-export function openAt(was: Climb | null, kg: number, range: [number, number], stepKg: number, named?: Climb): Climb {
-  const at = freshAt(was, kg, range, stepKg)
+export function openAt(was: Climb | null, kg: number, range: [number, number], stepKg: number, fewest: number, named?: Climb): Climb {
+  const at = freshAt(was, kg, range, stepKg, fewest)
   if (!named) return at
   const opening = lowerOf(at.opening, named.opening)
   return { ...at, opening, target: Math.min(at.target, named.target) }
 }
-function freshAt(was: Climb | null, kg: number, range: [number, number], stepKg: number): Climb {
+function freshAt(was: Climb | null, kg: number, range: [number, number], stepKg: number, fewest: number): Climb {
   if (was && was.kg === kg) {
     // The same weight in a new block: a lower range counts, a higher one never moves the number away.
     const opening = lowerOf(was.opening, range)
     return { ...was, opening, target: Math.min(was.target, repsFirstTarget(kg, stepKg, range)) }
   }
-  // Up a step: the block's own range where he can still manage near its bottom, else the range he came from (a step earned
-  // at 12 reps cannot open a block that asks for 15).
-  const manages = was && was.kg < kg ? 30 * (((1 + was.target / 30) * was.kg) / kg - 1) : Infinity
-  const opening = was && range[0] > manages + AFTER_STEP_SLACK ? lowerOf(was.opening, range) : range
+  // Up a step, the bottom of his range is what he can really do there, where that is under the block's.
+  const manages = was?.showed && was.kg < kg ? repsAfterStep(was.kg, was.showed.reps, was.showed.reserve, kg) : Infinity
+  const opening: [number, number] = range[0] > manages ? [Math.min(range[0], Math.max(fewest, manages)), range[1]] : range
   return { kg, opening, target: repsFirstTarget(kg, stepKg, opening), best: 0 }
 }
 
-/** The row's range while the weight holds: the opening bottom, up to today's aim. */
-export function repsFirstRow([low, high]: readonly [number, number], target: number, reached: number): [number, number] {
-  return [low, Math.max(low, Math.min(target, Math.max(high, reached + AIM_AHEAD)))]
+/** The row's range while the weight holds: the opening bottom, up to today's aim, two past the lowest set he got. Never a number he is nowhere near. */
+export function repsFirstRow([low]: readonly [number, number], target: number, reached: number): [number, number] {
+  return [low, Math.max(low, Math.min(target, Math.max(low, reached) + AIM_AHEAD))]
 }
 
 /** The row's range on the first session after the step: reps back at the bottom. */

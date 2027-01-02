@@ -198,7 +198,7 @@ function heldForItsKind(name: string, entry: ExerciseEntry, heldByLift: Readonly
     most = heaviest(kin)
   }
   const mode = loadingMode(entry), at = roundToPlate(most, mode)
-  return Math.max(getEquipmentFloorKg(entry), at > most + 0.01 ? at - plateStepKg(mode) : at)
+  return Math.max(getEquipmentFloorKg(entry), at > most + 0.01 ? at - plateStepKg(mode, at, true) : at)
 }
 
 /**

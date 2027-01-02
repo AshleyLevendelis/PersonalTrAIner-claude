@@ -8,6 +8,7 @@ import { injuriesKnown } from './injuries-known'
 import { RAMP_PRICE_BASIS } from './coach-voice'
 import { BLUEPRINTS_IN_BUILD } from './plan-source'
 import { ON_A_PIN, PRICES } from './session-blueprints'
+import { dumbbellStepKg, onRackOf, onTheRackKg } from './dumbbell-rack'
 
 // ---------------------------------------------------------------------------
 // LOAD PRESCRIPTION
@@ -1208,8 +1209,9 @@ const PLATE_STEP_KG: Record<LoadingMode, number> = {
   ball: 1,
 }
 
-export function plateStepKg(mode: LoadingMode): number {
-  return PLATE_STEP_KG[mode]
+/** One real step of the implement from `fromKg` (up, or `down`): a gym's light dumbbells go up in ones (dumbbell-rack.ts). Without a weight, the heavy end's step. */
+export function plateStepKg(mode: LoadingMode, fromKg?: number, down = false): number {
+  return mode === 'dumbbell' ? dumbbellStepKg(fromKg, down) : PLATE_STEP_KG[mode]
 }
 
 /**
@@ -1241,11 +1243,10 @@ export function nextSetRungsKg(
 ): number[] {
   if (!(baseKg > 0)) return []
   const mode = entry ? loadingMode(entry) : 'stack'
-  const step = plateStepKg(mode)
   const stated = entry && profile ? statedCeilingKg(entry, profile) : null
   const rungs: number[] = []
   for (const target of [baseKg * 1.05, baseKg * 1.10]) {
-    const floor = (rungs[rungs.length - 1] ?? baseKg) + step
+    const last = rungs[rungs.length - 1] ?? baseKg, floor = last + plateStepKg(mode, last)
     const rung = Math.max(roundToPlate(target, mode), floor)
     if (stated != null && rung > stated) break
     rungs.push(rung)
@@ -1269,12 +1270,14 @@ export function probeNextKg(
   done?: { reps: number; range: [number, number] | null },
   /** No heavier weight today (from 28 weeks pregnant, the first session back after a break): Easy holds the weight. */
   noUp = false,
+  /** A weight he could not do earlier today (set-row.ts tooMuchTodayKg): Easy stops under it. */
+  tooMuchKg?: number | null,
 ): number {
   if (!(baseKg > 0)) return baseKg
   if (feel === 'right') return baseKg
   if (feel === 'easy' && noUp) return baseKg
   const mode = entry ? loadingMode(entry) : 'stack'
-  const step = plateStepKg(mode)
+  const step = plateStepKg(mode, baseKg)
   if (feel === 'easy') {
     // About 10%, at least one step. NOT the ladder's top rung: that is forced a step above the 5% rung, so on a light
     // bar it is two steps (25 -> 30 kg, +20%). A stated kit limit still caps it, at the same weight if it is reached.
@@ -1296,10 +1299,11 @@ export function probeNextKg(
     const cap = entry && profile
       ? Math.min(effectiveLoadingCeilingKg(entry, categorize(entry), profile), isImprovisedLoadImplement(entry) ? improvisedStrapLimitKg(profile) : Infinity)
       : Infinity
+    if (tooMuchKg != null && up >= tooMuchKg) up = baseKg + step < tooMuchKg ? baseKg + step : baseKg
     return Number((up > cap ? Math.max(baseKg, cap) : up).toFixed(2))
   }
-  const down = Math.min(roundToPlate(baseKg * 0.95, mode), baseKg - step)
-  return Number(Math.max(step, down).toFixed(2))
+  const back = plateStepKg(mode, baseKg, true), down = Math.min(roundToPlate(baseKg * 0.95, mode), baseKg - back)
+  return Number(Math.max(mode === 'dumbbell' ? LOADING_FLOOR_KG.dumbbell : back, down).toFixed(2))
 }
 
 /**
@@ -1387,6 +1391,7 @@ const NEVER_PLATE_LOADED = new Set(['medicine ball', 'kettlebell', 'weighted bac
  */
 export function roundDownToPlate(kg: number, mode: LoadingMode): number {
   const step = PLATE_STEP_KG[mode]
+  if (mode === 'dumbbell') return Math.max(LOADING_FLOOR_KG[mode], onTheRackKg(kg, n => Math.floor(n + 1e-9)))
   return Math.max(LOADING_FLOOR_KG[mode], Math.floor(kg / step + 1e-9) * step)
 }
 
@@ -1405,6 +1410,7 @@ export function roundToPlate(kg: number, mode: LoadingMode): number {
   const step = PLATE_STEP_KG[mode]
   switch (mode) {
     case 'dumbbell':
+      return Math.max(floor, onTheRackKg(kg, Math.round))
     case 'single_implement':
       return Math.max(floor, Math.round(kg / step) * step)
     case 'barbell':
@@ -1458,13 +1464,13 @@ const ACCESSORY_STEP_RATE = 0.075
 // scales with total mass moved, not the per-hand number alone; sizing the
 // percentage check off the per-hand figure would let a per-hand increment
 // silently represent double the intended relative jump.
-function realStepTotalKg(mode: LoadingMode, category: string | null): number {
+function realStepTotalKg(mode: LoadingMode, category: string | null, fromKg?: number): number {
   switch (mode) {
     case 'barbell':
     case 'ez_bar':
       return 2.5
     case 'dumbbell':
-      return 4
+      return 2 * dumbbellStepKg(fromKg)
     case 'single_implement':
       return 2
     case 'ball':
@@ -1480,9 +1486,9 @@ function realStepTotalKg(mode: LoadingMode, category: string | null): number {
  * the percentage-sized step (getLoadIncrementKg), which an accessory's 7.5% rounds up to a second plate: a 57.5 kg push
  * press read 5 kg (8.7%) as its "step" and was held as a small load (17 Dec 2026, weekly progression).
  */
-export function smallestStepKg(entry: ExerciseEntry): number {
+export function smallestStepKg(entry: ExerciseEntry, fromKg?: number): number {
   const mode = loadingMode(entry)
-  const total = realStepTotalKg(mode, categorize(entry))
+  const total = realStepTotalKg(mode, categorize(entry), fromKg)
   return mode === 'dumbbell' ? total / 2 : total
 }
 
@@ -1497,7 +1503,7 @@ export function smallestStepKg(entry: ExerciseEntry): number {
  */
 const PRINTED_MAIN_STEP_CAP_KG = { upper: 2.5, lower: 5 } as const
 export function printedWeeklyStepKg(entry: ExerciseEntry, category: string | null, fromKg: number): number {
-  const smallest = smallestStepKg(entry)
+  const smallest = smallestStepKg(entry, fromKg)
   // (A per-hand dumbbell pair needs no branch: its percentage step snaps to its smallest real step at any weight a rack
   // holds, measured 18 Dec 2026, and no main lift in the catalogue is a pair.)
   if (entry.mechanics_tier !== 'tier1_compound') return smallest
@@ -1593,7 +1599,7 @@ export function getLoadIncrementKg(entry: ExerciseEntry, category: string | null
   const isMain = entry.mechanics_tier === 'tier1_compound'
   const rate = isMain ? MAIN_LIFT_STEP_RATE : ACCESSORY_STEP_RATE
   const rawStepTotalKg = totalCurrentKg * rate
-  const stepGranularity = realStepTotalKg(mode, category)
+  const stepGranularity = realStepTotalKg(mode, category, currentWeightKg)
   const snappedTotalKg = Math.max(stepGranularity, Math.round(rawStepTotalKg / stepGranularity) * stepGranularity)
   return isDumbbellPair ? snappedTotalKg / 2 : snappedTotalKg
 }
@@ -1850,8 +1856,9 @@ const UNVERIFIED_RAMP_STEP_KG: Record<LoadingMode, number> = {
   ball: 1,
 }
 
-export function unverifiedRampStepKg(entry: ExerciseEntry): number {
-  return UNVERIFIED_RAMP_STEP_KG[loadingMode(entry)]
+export function unverifiedRampStepKg(entry: ExerciseEntry, fromKg?: number): number {
+  const mode = loadingMode(entry)
+  return mode === 'dumbbell' ? dumbbellStepKg(fromKg) : UNVERIFIED_RAMP_STEP_KG[mode]
 }
 
 // Maps a standards category onto the onboarding "known working weight" field
@@ -2572,10 +2579,13 @@ export function loadGuidance(general: string, entry: ExerciseEntry | undefined, 
   return `${general} ${basis}`
 }
 
-export function prescribeLoad(
+export function prescribeLoad(entry: ExerciseEntry, profile: UserProfile, options: LoadPrescriptionOptions = {}): LoadPrescription {
+  return onRackOf(profile, () => priceOnTheRack(entry, profile, options))
+}
+function priceOnTheRack(
   entry: ExerciseEntry,
   profile: UserProfile,
-  options: LoadPrescriptionOptions = {},
+  options: LoadPrescriptionOptions,
 ): LoadPrescription {
   profile = withReadableLevel(profile)
   // Bodyweight movements: the load is the person. Prescribing kilos here would
@@ -2803,7 +2813,7 @@ export function prescribeLoad(
       // Past the estimate, one real step a week: the main lift's percentage step (2.5 kg on a 90 kg bench, 5 on a squat),
       // an accessory's smallest real step (its 7.5% would be a second plate every week).
       const stepped = options.unverifiedPreviousLoadingWeekKg + (ceilingHolds && !options.ownHistory
-        ? unverifiedRampStepKg(entry)
+        ? unverifiedRampStepKg(entry, options.unverifiedPreviousLoadingWeekKg)
         : printedWeeklyStepKg(entry, category, options.unverifiedPreviousLoadingWeekKg))
       // WHEN THE STEP OVERSHOOTS, THE RAMP HAS ARRIVED and this weight stops
       // moving for good — there is nothing left to move it toward. Recorded
