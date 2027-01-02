@@ -136,7 +136,9 @@ console.log('\n1. A logged session raises the weeks ahead, one session\'s move a
 console.log('\n2. It only raises; nothing after today, nothing of today\'s before Finish')
 {
   const light = session(liftDate(plan, B, BENCH), [[P2 * 0.6, 8], [P2 * 0.6, 8]])
-  const r = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(light) }))
+  // (On a lift he knows: two sessions of it before this one. The first two are the exception, test:weight-faults 7.)
+  const earlier = [2, 3].map(w => session(liftDate(plan, w, BENCH), [[P2 * 0.6, 8]]))
+  const r = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: n => (n === BENCH ? [...earlier, light] : []) }))
   check('a log lighter than the plan moves nothing', r.moves.length === 0 && r.next === plan)
   const f = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(session(addDays(TODAY, 1), [[HEAVY, 9], [HEAVY, 9]])) }))
   check('a session dated after today is not read', f.moves.length === 0)

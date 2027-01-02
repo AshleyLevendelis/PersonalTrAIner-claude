@@ -9,6 +9,7 @@ import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
 import { prescribeLoad } from '../src/lib/load-prescription'
 import { addDays } from '../src/lib/session-move'
 import { layoffStatus } from '../src/lib/layoff'
+import { SMART_NOTES } from '../src/lib/smart-blocks-apply'
 import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile } from '../src/lib/types'
 
 let ran = 0, failed = 0
@@ -20,11 +21,11 @@ const man = (over: Partial<UserProfile> = {}) => ({ id: 'p', age: 34, gender: 'm
 type Given = [kg: number, reps: number, rpe?: number | null]
 const row = (name: string, kg: number, reps: string, over: Partial<Exercise> = {}): Exercise => ({ id: getExerciseId(name), name, sets: 4, reps, rest: '120s', tier: 'tier_1_primary', intensity: 'RPE 8', prescription_type: 'reps', suggested_load_kg: kg, suggested_load: `${kg}kg`, load_source: 'estimate', ...over }) as unknown as Exercise
 /** Twelve weeks, blocks of four with the last a deload; `rows` says what one week holds, by day. */
-const plan = (rows: (week: number) => Record<string, Exercise[]>): MesocycleWeek[] => Array.from({ length: 12 }, (_, i) => i + 1).map(w => ({
+const plan = (rows: (week: number) => Record<string, Exercise[]>, length = 12): MesocycleWeek[] => Array.from({ length }, (_, i) => i + 1).map(w => ({
   week_number: w, block_number: Math.ceil(w / 4), week_in_block: ((w - 1) % 4) + 1, is_deload: w % 4 === 0, isCalibrationWeek: w === 1, phase_label: 'Hypertrophy',
   days: NAMES.map(day => ({ day, focus: 'Session', exercises: rows(w)[day] ?? [] })),
 })) as unknown as MesocycleWeek[]
-const logOf = (name: string, date: string, sets: Given[]): ExerciseSetLog[] => sets.map(([kg, reps, rpe], i) => ({ user_id: 'p', session_id: `${name}|${date}`, date, exercise_name: name, exercise_id: getExerciseId(name), set_number: i + 1, weight_kg: kg, reps_completed: reps, rpe: rpe ?? null, is_bodyweight: false, is_warmup: false, drop_index: 0, completed_at: `${date}T18:0${i}:00Z` }) as unknown as ExerciseSetLog)
+const logOf = (name: string, date: string, sets: Given[]): ExerciseSetLog[] => sets.map(([kg, reps, rpe], i) => ({ user_id: 'p', session_id: `${getExerciseId(name)}|${date}`, date, exercise_name: name, exercise_id: getExerciseId(name), set_number: i + 1, weight_kg: kg, reps_completed: reps, rpe: rpe ?? null, is_bodyweight: false, is_warmup: false, drop_index: 0, completed_at: `${date}T18:0${i}:00Z` }) as unknown as ExerciseSetLog)
 const lastOf = (log: readonly ExerciseSetLog[], id: string, before: string) => { const mine = log.filter(r => r.exercise_id === id && r.date < before), d = mine.reduce((m, r) => (r.date > m ? r.date : m), ''); return mine.filter(r => r.date === d) }
 const readsOf = (log: readonly ExerciseSetLog[]): CardWeightsReads => ({
   lastSessionSets: async (_u, id, before) => lastOf(log, id, before), sessionReader: (_u, id) => async b => lastOf(log, id, b), trainingRows: async () => [...log],
@@ -35,7 +36,7 @@ const card = async (weeks: MesocycleWeek[], week: number, log: ExerciseSetLog[],
   return todaysCardWeights({ profileId: 'p', today, liveWeek: week, workout: w.days.find(d => d.day === day)!, liveWeekPlan: w.days, mesocycle: weeks, planCreatedAt: START, currentWeek: w, profile: p, layoff: layoffStatus(past[past.length - 1] ?? null, today) }, readsOf(log))
 }
 const ask = (name: string, sets: Given[], [low, high]: [number, number], more: object = {}) => getDoubleProgressionRecommendation('p', name, '2026-11-09', high, { repRangeLow: low, prescribedSets: sets.length, experience: 'intermediate', flaggedJoints: [], healthKnown: true, readSets: async b => (b > '2026-11-02' ? logOf(name, '2026-11-02', sets) : []), ...more }) as Promise<DoubleProgressionRecommendation>
-const forecast = (weeks: MesocycleWeek[], week: number, log: ExerciseSetLog[], over: { p?: UserProfile; day?: string; skip?: (n: string) => boolean } = {}) => planReforecast({
+const forecast = (weeks: MesocycleWeek[], week: number, log: ExerciseSetLog[], over: { p?: UserProfile; day?: string; skip?: (n: string) => boolean; redFlagDates?: string[]; trainingRows?: ExerciseSetLog[] } = {}) => planReforecast({ redFlagDates: over.redFlagDates, trainingRows: over.trainingRows,
   mesocycle: weeks, profile: over.p ?? man(), planCreatedAt: START, liveWeek: week, today: dateOf(week, over.day), historyFor: n => groupSetsBySession(log.filter(r => r.exercise_name === n) as never), ...(over.skip ? { skip: over.skip } : {}) })
 const kgOn = (weeks: MesocycleWeek[], week: number, name: string, day = 'Monday') => weeks[week - 1].days.find(d => d.day === day)!.exercises.find(e => e.name === name)?.suggested_load_kg
 const finish = (weeks: MesocycleWeek[], week: number, sets: ExerciseSetLog[], p = man()) => planCalibrationAnchors(weeks, p, week, 'Monday', sets, { liftEased: () => false, adaptationsKnown: true }).next
@@ -176,6 +177,76 @@ async function main() {
     const ramp = { ...row(INC, 42, '8-10'), per_set_load: [30, 34, 38, 42].map((load_kg, i) => ({ set_number: i + 1, load_kg })) } as unknown as Exercise
     check('...but a build the plan itself asked for is not a climb', resumeAfterDeloadFor(INC, beforeDeloadOf(logOf(INC, '2026-09-21', [[30, 10], [34, 10], [38, 10], [42, 8]]), ramp, [8, 10], [8, 10]), [8, 10], { lowerBodyCompound: false, noCatchUp: false })! > 42)
     check('...and a session at one weight still takes its step', resume([[42, 9], [42, 9], [42, 8], [42, 8]])! > 42)
+  }
+
+  console.log('\n7. The weeks ahead come down to a lift he is still finding, and only then')
+  {
+    const PULL = 'Close-Grip Lat Pulldown', FROM = 5, loading = [6, 7, 9, 10, 11, 13, 14, 15]
+    const guess = (w: number) => (w % 4 === 0 ? 52.5 : 72.5 + (Math.floor(w / 4) - 1) * 5 + ((w - 1) % 4) * 2.5)
+    const weeksOf = (over: (w: number) => Partial<Exercise> = () => ({}), kg = guess, from = FROM) => plan(w => ({ Monday: [row('Barbell Squats', 60, '8-10'), ...(w >= from ? [row(PULL, kg(w), '8-10', { sets: 3, ...over(w) })] : [])] }), 16)
+    const did = (w: number, kg: number, reps = 10, rpe: number | null = null, day = 'Monday') => logOf(PULL, dateOf(w, day), [[kg, reps], [kg, reps], [kg, reps, rpe]])
+    const all = (m: MesocycleWeek[]) => loading.map(w => kgOn(m, w, PULL)), same = (m: MesocycleWeek[], was: MesocycleWeek[]) => JSON.stringify(all(m)) === JSON.stringify(all(was))
+    const weeks = weeksOf(), first = did(5, 47.5, 10, 8), r = await forecast(weeks, 5, first), at = (w: number) => kgOn(r.next, w, PULL)!
+    check('harness: printed 72.5 and up from week 5', kgOn(weeks, 5, PULL) === 72.5 && kgOn(weeks, 15, PULL)! > 80, all(weeks))
+    check('47.5 x 10 on his first pulldown: next week comes down from 75 to within a step of it', at(6) >= 47.5 && at(6) <= 52.5, all(r.next))
+    const c = await card(r.next, 6, first)
+    check('...and that is what the card says on the day', c.loads[PULL] === at(6), { card: c.loads[PULL], week: at(6) })
+    check('...every block after follows, none past where a month of steps would take him, and each still climbs', at(9) <= 55 && at(13) <= 65 && at(11) >= at(9) + 5 && at(15) > at(13) && at(13) >= at(9), all(r.next))
+    check('...the lighter weeks are a share of it', [8, 12, 16].every(w => at(w) < at(w - 1) * 0.8), [8, 12, 16].map(at))
+    check('...said on one line, and Undo knows the session', r.moves.length === 1 && r.moves[0].toKg < r.moves[0].fromKg && r.sources.length === 1, [r.moves, r.sources])
+    check('opened again, nothing more moves', (await forecast(r.next, 5, first)).moves.length === 0, (await forecast(r.next, 5, first)).moves)
+    check('...nor the morning week 6 begins, nor the day block 3 does', (await forecast(r.next, 6, first)).moves.every(m => m.toKg >= m.fromKg))
+    check('the log deleted: the plan has its own numbers back', same((await forecast(r.next, 5, logOf('Barbell Squats', dateOf(4), [[60, 8]]))).next, weeks), all((await forecast(r.next, 5, logOf('Barbell Squats', dateOf(4), [[60, 8]]))).next))
+    const undone = structuredClone(weeks); for (const w of undone) for (const e of w.days[0].exercises) if (e.name === PULL) e.forecast_undone = groupSetsBySession(first as never)[0].sessionId
+    check('undone once, the same session never does it again', same((await forecast(undone, 5, first)).next, weeks))
+    const hard = await forecast(weeks, 5, did(5, 47.5, 8, 9.5))
+    check('Too hard at 47.5: held there, and the last block comes down too', kgOn(hard.next, 6, PULL)! <= 47.5 && kgOn(hard.next, 13, PULL)! <= 62.5, all(hard.next))
+    const joint = (await forecast(weeks, 5, first, { p: man({ injuries: ['shoulder'] } as never) })).next
+    check('a lifter held at the estimate: a block he has not reached stands level', kgOn(joint, 15, PULL) === kgOn(joint, 13, PULL) && kgOn(joint, 13, PULL)! < 60, all(joint))
+
+    console.log('   ...and when it does not')
+    const known = weeksOf(() => ({}), guess, 2), rest = did(4, 32.5, 10), three = [...rest, ...[2, 3, 5].flatMap(w => did(w, 47.5, 10, 8))]
+    const trained = { trainingRows: [2, 3, 4, 5].flatMap(w => logOf('Barbell Squats', dateOf(w), [[60, 8]])) } // no break is in play
+    check('a third session: a lighter log lowers nothing', same((await forecast(known, 5, three, trained)).next, known), all((await forecast(known, 5, three, trained)).next))
+    check('control: his second does (a deload is not one of them)', !same((await forecast(known, 5, [...rest, ...[3, 5].flatMap(w => did(w, 47.5, 10, 8))], trained)).next, known))
+    check('a first session at 75 and a second at 47.5: what he showed first still stands', same((await forecast(known, 5, [...rest, ...did(3, 75, 10, 8), ...did(5, 47.5, 10, 8)], trained)).next, known))
+    const near = weeksOf(() => ({}), w => (w % 4 === 0 ? 35 : 50 + ((w - 1) % 4) * 2.5 + (Math.floor(w / 4) - 1) * 2.5)), close = (await forecast(near, 5, first)).next
+    check('weeks a step or so above him are a plan, not a mistake', loading.every(w => kgOn(close, w, PULL)! >= kgOn(near, w, PULL)!), all(close))
+    for (const [why, mark] of [['made lighter', { lightened_today: true }], ['made shorter', { shortened_to_minutes: 25 }], ['made another kind', { kind_today: { kind: 'functional' } }], ['in the two weeks of fewer sets after a break', { easing_back_until: dateOf(6) }]] as const) {
+      const eased = structuredClone(weeks); Object.assign(eased[4].days[0], mark)
+      check(`a day ${why} says nothing about the weight`, same((await forecast(eased, 5, first)).next, weeks))
+    }
+    const easy = structuredClone(weeks); easy[4].coach_note = SMART_NOTES.easierWeek
+    check('nor an easier week', same((await forecast(easy, 5, first)).next, weeks))
+    const mine = structuredClone(weeks); mine[4].days[0].exercises.find(e => e.name === PULL)!.weight_set_by_user = true
+    check('nor a day he set the weight himself', same((await forecast(mine, 5, first)).next, weeks))
+    const told = weeksOf(() => ({ load_source: 'known_weight' }))
+    check('nor a lift he gave us a number for', same((await forecast(told, 5, first)).next, told))
+    check('nor his own workout on a day the plan does not hold it', same((await forecast(weeks, 5, did(5, 47.5, 10, 8, 'Wednesday'), { day: 'Wednesday' })).next, weeks))
+    check('nor his first day back after twelve away', same((await forecast(weeks, 5, first, { trainingRows: [...logOf('Barbell Squats', addDays(dateOf(5), -12), [[60, 8]]), ...first] })).next, weeks))
+    check('control: three days away is not away', !same((await forecast(weeks, 5, first, { trainingRows: [...logOf('Barbell Squats', addDays(dateOf(5), -3), [[60, 8]]), ...first] })).next, weeks))
+    check('nor a session a red flag ended', same((await forecast(weeks, 5, first, { redFlagDates: [dateOf(5)] })).next, weeks))
+    check('nor anything from a pregnancy with no date', same((await forecast(weeks, 5, first, { p: man({ gender: 'female', health_conditions: ['pregnancy'] } as never) })).next, weeks))
+    const some = structuredClone(weeks); for (const w of [6, 14]) some[w - 1].days[0].exercises.find(e => e.name === PULL)!.weight_set_by_user = true
+    const build = some[8].days[0].exercises.find(e => e.name === PULL)!; build.load_source = 'ramp_estimate'
+    const left = (await forecast(some, 5, first)).next
+    check('a week he set himself, and one his build-up priced, stay as they are; the rest come down', kgOn(left, 6, PULL) === 75 && kgOn(left, 14, PULL) === guess(14) && kgOn(left, 9, PULL) === guess(9) && kgOn(left, 7, PULL)! < 60 && kgOn(left, 15, PULL)! < 72.5, all(left))
+    some[13].days[0].exercises.find(e => e.name === PULL)!.weight_set_by_user = false; some[13].days[0].exercises.find(e => e.name === PULL)!.load_from_log = true
+    check('...nor one written from what he lifted', kgOn((await forecast(some, 5, first)).next, 14, PULL) === guess(14))
+    const start = weeksOf(() => ({}), w => (w < 5 ? 20 : guess(w)), 2), before = [...rest, ...[2, 3].flatMap(w => did(w, 20, 10))]
+    check('a new block opens as the last one left it: nothing is read twice', [6, 7].every(w => kgOn(start, w, PULL) === guess(w)) && (await forecast(start, 5, before)).moves.every(m => m.toKg > m.fromKg), (await forecast(start, 5, before)).moves)
+    const PRESS = 'Leg Press', heavy = plan(w => ({ Monday: [row(PRESS, w < 6 ? 150 : 172.5, '8-10', { sets: 3 })] })), pressed = logOf(PRESS, dateOf(5), [[150, 10], [150, 10], [150, 10, 8]])
+    check('150 kg for ten with two left says 157.5, and 172.5 printed is under a tenth over that: it stays', kgOn((await forecast(heavy, 5, pressed)).next, 6, PRESS) === 172.5)
+    const RAISE = 'Lateral Raises', small = (kg: number) => plan(w => ({ Monday: w < 5 ? [] : [row(RAISE, kg, '12-15', { sets: 3 })] })), eight = logOf(RAISE, dateOf(5), [[8, 15], [8, 14], [8, 13, 8]])
+    check('10 kg a hand over his 8 is the one next dumbbell: it stays', kgOn((await forecast(small(10), 5, eight)).next, 6, RAISE) === 10)
+    const raises = (await forecast(small(16), 5, eight)).next
+    check('16 comes down to 8, and a block ahead waits for the reps, never 8, 10, 12', [6, 9, 10, 11].every(w => kgOn(raises, w, RAISE) === 8), [6, 9, 10, 11].map(w => kgOn(raises, w, RAISE)))
+    const twice = plan(w => ({ Monday: w < 5 ? [] : [row(PULL, 72.5, '6-8', { sets: 3 })], Friday: w < 5 ? [] : [row(PULL, 60, '12-15', { sets: 3 })] })), monday = (await forecast(twice, 5, did(5, 47.5, 8, 8))).next
+    check('Monday\'s sets speak for Monday: Friday, at other reps, waits for its own', kgOn(monday, 6, PULL)! < 60 && kgOn(monday, 6, PULL, 'Friday') === 60, [kgOn(monday, 6, PULL), kgOn(monday, 6, PULL, 'Friday')])
+    const sixth = weeksOf(() => ({}), guess, 6), soon = (await forecast(sixth, 7, did(6, 47.5, 10, 8))).next
+    check('week 7 still to come: its lighter week waits for it', kgOn(soon, 8, PULL) === guess(8) && kgOn(soon, 9, PULL)! < 65, all(soon))
+    const end = await forecast(weeksOf(() => ({}), guess, 7), 7, did(7, 47.5, 10, 8)), light = kgOn(end.next, 8, PULL)!
+    check('his first session in the last loading week: the lighter week after it is a share of 47.5', light <= 35 && light >= 30, light)
   }
 
   console.log(`\n${ran} checks ran, ${failed} failed`)

@@ -15,12 +15,15 @@
 //   - a deload keeps its fraction of the block's last loading week, the kit ceilings and every clamp apply
 //     (patchBlockFromLiftedKg, through prescribeLoad);
 //   - THE NEXT BLOCK THAT HOLDS THE LIFT FOLLOWS TOO (22 Dec 2026), by generation's own rule (carriedBlockMaxKg) and caps.
-// IT RAISES A WEEK, AND BRINGS ONE DOWN IN TWO CASES ONLY (22 Dec 2026). Every row it writes keeps the plan's own number
+// IT RAISES A WEEK, AND BRINGS ONE DOWN IN THREE CASES ONLY (22 Dec 2026). Every row it writes keeps the plan's own number
 // (types.ts forecast_base), so nothing is lost either way:
 //   - the log it was worked out from was edited or deleted: the row goes back to the plan's own number and is worked out
 //     again, never under it;
 //   - the card is HOLDING the lift (its own reading, below): the weeks ahead stand where the card stands, and climb back as soon
-//     as a session earns it. A log that is merely lighter than the plan, done in full, still lowers nothing.
+//     as a session earns it;
+//   - HE IS STILL FINDING THE WEIGHT (1 Jan 2027, the lead's ruling): one or two loading sessions of the lift in this plan, and weeks far
+//     above what either showed. 47.5 kg on a first pulldown, and the week view went on saying 72.5: a guess nobody has met. Every week ahead
+//     then stands where his sets put it. From the third session on, a log that is merely lighter than the plan, done in full, lowers nothing.
 // NEVER TOUCHES A TRAINED OR RUNNING DAY: only weeks AFTER the current plan week are re-priced. Never: from 28 weeks
 // pregnant or pregnant with no due date (the weights hold), a week he set himself, a bodyweight lift; a lift block-review
 // held (block_hold_note) only once a session of this block has moved it.
@@ -32,7 +35,7 @@ import { rebuildLoadForExercise } from './late-pregnancy-hold'
 import type { MesocycleWeek, UserProfile, ExerciseSetLog, Exercise } from './types'
 import type { ExerciseHistorySession } from './exercise-history'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
-import { isExternallyLoaded, categorize, capToPlateKg, loadingMode, statedClimbKg, getLoadIncrementKg, loadUnitWords, impliedMaxKg, weightForMaxKg, printedClimbCapKg, printedWeeklyStepKg, DELOAD_LOAD_FRACTION } from './load-prescription'
+import { isExternallyLoaded, categorize, capToPlateKg, loadingMode, statedClimbKg, getLoadIncrementKg, loadUnitWords, impliedMaxKg, weightForMaxKg, printedClimbCapKg, printedWeeklyStepKg, smallLoadStepShare, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { carriedForRepRange, patchBlockFromLiftedKg, writeForecastKg, type ForecastSource } from './beat-target-offer'
 import { carriedBlockMaxKg, loadSetByAnotherRoad } from './exercise-plan'
 import { MAIN_LIFT_VARIATIONS } from './main-lift-variation'
@@ -46,6 +49,7 @@ import { backsInLog, beforeDeloadOf, cardCtxReader, type CardWeightsReads } from
 import { readAsOrdinary } from './eased-log'
 import { addDays } from './session-move'
 import { layoffStatus } from './layoff'
+import { dayAlreadyLightened, weekAlreadyEased } from './smart-blocks-apply'
 import { holdLatePregnancyWeeks } from './late-pregnancy-hold'
 
 /** One lift's weeks ahead that moved: its next week's number before and after (the line names these). */
@@ -111,6 +115,11 @@ function awayFromIt(sessions: readonly ExerciseHistorySession[], today: string):
   const last = sessions.filter(s => s.date < today).reduce<string | null>((m, s) => (m == null || s.date > m ? s.date : m), null)
   return last != null && layoffStatus(last, today).band !== 'none'
 }
+
+/** Loading sessions of a lift in this plan that make it a known one: its two-for-two (the rule a rise is earned by) has been read, and once more. */
+const ESTABLISHED_SESSIONS = 3
+/** A week is far above his sets past this share of what they support: more than one session's move may ever bring (perSessionCap's most). */
+const FAR_ABOVE = 1.1
 
 /** The lift's row on a date's own plan day, else null (his own workout). */
 function rowOnDay(mesocycle: readonly MesocycleWeek[], planCreatedAt: string, date: string, name: string): Exercise | null {
@@ -195,6 +204,9 @@ export async function planReforecast(params: {
   if (names.size === 0) return none
 
   const lifter = lifterContextOf(profile)
+  /** Was this date his first training day after ten days or more away (layoff.ts). */
+  const trained = [...new Set((params.trainingRows ?? [...names].flatMap(n => historyFor(n).map(s => ({ date: s.date })))).map(r => r.date))].sort()
+  const firstBackOn = (date: string) => { const last = [...trained].reverse().find(d => d < date); return last != null && layoffStatus(last, date).band !== 'none' }
   let next = params.mesocycle
   /** The sessions each lift's weeks were worked out from this time: an Undo is remembered against every one of them. */
   const sourceOf = new Map<string, Set<string>>()
@@ -341,6 +353,47 @@ export async function planReforecast(params: {
       return was == null ? null : resumeAfterDeloadFor(name, beforeDeloadOf(loggedSets, ownRow ?? undefined, was, opening), rangeOf(reps) ?? undefined, shape)
     }
 
+    const holds = printedCeilingHolds(lifter, entry, hasHealthCondition(profile))
+    // STILL FINDING ITS WEIGHT (1 Jan 2027, the lead's ruling, CSCS): two sessions of a lift are a search, three are a record. A guess made before he
+    // had touched it is the weaker evidence, so weeks far above what his sets show come down to them, by this same road, line and Undo. Not read
+    // off a session that was light for a reason the app knows: his first back after ten days or more, a day made lighter, shorter or another
+    // kind, an easier week, his own weight for the week, his own workout. Nor off the last block's session: these weeks were set from it then. (Deload and testing weeks, circuits and impossible sets never get this
+    // far; a lift he gave us a number for at setup is not being found.)
+    const sessionsIn = [...new Set(read.map(s => s.date))].sort(), itsWeek = weekOfDate(mesocycle, planCreatedAt, latest.date), itsDay = itsWeek?.days.find(d => d.day === weekdayOf(latest.date))
+    const finding = fromThisBlock && sessionsIn.length < ESTABLISHED_SESSIONS && !!ownRow && !ownRow.weight_set_by_user && ownRow.load_source !== 'known_weight'
+      && !(itsDay!.shortened_to_minutes != null || itsDay!.kind_today || itsDay!.easing_back_until || dayAlreadyLightened(itsDay)) && !weekAlreadyEased(itsWeek) && !firstBackOn(latest.date)
+      && on(itsWeek!.week_number, itsDay!.day)
+    /** A week on in a block he has not reached: one printed step, where that is a step and not a leap (a small load waits for its reps). */
+    const climbed = (kg: number) => { const step = printedWeeklyStepKg(entry, category, kg); return holds || step > kg * smallLoadStepShare(entry) ? kg : kg + step }
+    /** What his other session of it showed, over this one: a light second day does not undo a better first. */
+    const better = (reps: string, kg: number) => Math.max(kg, ...read.filter(s => s.date !== latest.date).map(s => { const top = rangeOf(rowOnDay(mesocycle, planCreatedAt, s.date, name)?.reps ?? sessionReps), t = readTestedSets(asRead(setsOfSession(s)), top ? `${top[0]}-${top[1]}` : sessionReps); return t ? logSupportsKg(t, top?.[1] ?? null, reps) ?? 0 : 0 }))
+    /** Far above: more than a tenth, and more than the one step a good session earns. */
+    const farAbove = (e: Exercise, kg: number) => { const his = better(e.reps, kg); return e.suggested_load_kg! > his * FAR_ABOVE && e.suggested_load_kg! > his + getLoadIncrementKg(entry, category, his) + 1e-9 }
+    const lowerRow = (w: MesocycleWeek, row: Exercise, kg: number): boolean => rewrite(w.week_number, name, e => {
+      const r = e === row && e.load_source !== 'ramp_estimate' && kg < e.suggested_load_kg! - 1e-9 ? writeForecastKg(e, profile, kg, from) : null
+      return r && r.suggested_load_kg! < e.suggested_load_kg! ? r : null
+    })
+    /** The blocks after the next one that holds it, each from the one before as it now stands: only ever down. */
+    const blocksBeyond = (after: number) => {
+      let last = ordered.filter(w => w.block_number === after && isLoading(w)).flatMap(w => slotIn(w.week_number, name)?.e ?? []), lastBlock = after
+      for (const b of [...new Set(ahead.map(w => w.block_number ?? 0))].filter(x => x > after)) {
+        const weeks = ordered.filter(w => w.block_number === b), maxes = last.flatMap(e => impliedMaxKg(e.suggested_load_kg!, e.reps, e.intensity) ?? [])
+        const rows = weeks.filter(isLoading).flatMap(w => { const at = slotIn(w.week_number, name); return at ? [{ w, e: at.e }] : [] })
+        if (rows.length === 0 || maxes.length === 0) continue
+        const maxKg = carriedBlockMaxKg({ basisKg: maxes.reduce((x, y) => x + y, 0) / maxes.length, lastBlock, block: b, partnerTrained: false, level: lifter?.experience ?? null, ceilingHolds: holds })
+        let kg = weightForMaxKg(maxKg, rows[0].e.reps, rows[0].e.intensity)
+        const at = rows.map((x, i) => (kg = kg == null ? null : i === 0 ? capToPlateKg(kg, kg, mode).kg : climbed(kg)))
+        if (rows.some((x, i) => at[i] != null && !loadSetByAnotherRoad(x.e) && farAbove(x.e, at[i]!))) {
+          const end = at[at.length - 1]!
+          for (const w of weeks) for (const d of w.days) for (const e of d.exercises) {
+            const i = rows.findIndex(x => x.w === w), to = w.is_deload ? end * DELOAD_LOAD_FRACTION : at[i]
+            if (e.name === name && e.suggested_load_kg != null && to != null && on(w.week_number, d.day) && !loadSetByAnotherRoad(e) && lowerRow(w, e, to)) from_(name, latest.sessionId)
+          }
+        }
+        last = weeks.filter(isLoading).flatMap(w => slotIn(w.week_number, name)?.e ?? []); lastBlock = b
+      }
+    }
+
     if (held) {
       // ...AND A LIFT THE CARD IS HOLDING DOES NOT KEEP CLIMBING IN THE WEEKS AHEAD (22 Dec 2026): the card said 80 again
       // while the week view read 90, 92.5, 95. The rest of the block stands at the weight the card holds (a step down, where
@@ -369,18 +422,20 @@ export async function planReforecast(params: {
         if (kg == null) break
         holdAt(w, kg)
       }
+      if (finding) blocksBeyond(later ?? block)
       continue
     }
 
     const sessionTop = heldTo?.[1] ?? null
-    const holds = printedCeilingHolds(lifter, entry, hasHealthCondition(profile))
     // ONE SESSION'S MOVE A WEEK (item 2; the ramp's later-block pricer): the first week ahead from what he LIFTED, each week
     // after from the week before, one step for a lifter barred from catching up (sessionRaiseCeilingKg).
     const oneSession = (fromKg: number) => sessionRaiseCeilingKg(fromKg, getLoadIncrementKg(entry, category, fromKg), shape)
 
     /** The loading weeks of one block, each raised to its forecast: `first` is the first week's number, each later week the
-     *  SHARED climb from the one before (statedClimbKg), under one session's move from it. */
-    const raiseWeeks = (weeks: readonly MesocycleWeek[], blockNumber: number, moveFrom: number, first: (slot: Exercise, fromLog: number) => number | null, capKg: number): void => {
+     *  SHARED climb from the one before (statedClimbKg), under one session's move from it. `way` 'ask' writes nothing and answers
+     *  whether a week stands far above its forecast; 'set' puts every week at it, up or down. */
+    const raiseWeeks = (weeks: readonly MesocycleWeek[], blockNumber: number, moveFrom: number, first: (slot: Exercise, fromLog: number) => number | null, capKg: number, way: 'raise' | 'ask' | 'set' = 'raise'): boolean => {
+      let far = false
       let previousTarget: number | null = null
       let lastLoadingWeek: number | null = null
       for (const w of weeks.filter(isLoading)) {
@@ -390,7 +445,8 @@ export async function planReforecast(params: {
         if (fromLog == null) continue
         // The first week stands where `first` says; each later loading week climbs the SHARED way (statedClimbKg: a printed
         // step, under this week's own cap over the log, a week the cap binds held at the week before exactly).
-        const asked: number | null = previousTarget == null ? first(slot.e, fromLog) : statedClimbKg(entry, category, previousTarget, 1, fromLog, holds, profile, previousTarget).kg
+        // (Brought down, a block weeks away still climbs as a block does: one session's log is no limit on a month's training.)
+        const asked: number | null = previousTarget == null ? first(slot.e, fromLog) : way !== 'raise' && blockNumber !== block && !holds ? climbed(previousTarget) : statedClimbKg(entry, category, previousTarget, 1, fromLog, holds, profile, previousTarget).kg
         if (asked == null) continue
         // Never past the reader's cap over the heaviest lifted, nor one session's move; both round DOWN to the plate.
         const target: number = capToPlateKg(asked, Math.max(Math.min(capKg, oneSession(previousTarget ?? moveFrom)), previousTarget ?? 0), mode).kg
@@ -404,12 +460,15 @@ export async function planReforecast(params: {
         // a week at 42.5 kg was printed 42.5 on Tuesday and 30 on Saturday. Never past a heaviest row that is his own or another road's.
         const to = theirs(slot.e) ? Math.min(target, slot.e.suggested_load_kg!) : target
         for (const d of next.find(x => x.week_number === w.week_number)!.days) d.exercises.forEach((e, i) => {
-          if (e.name !== name || e.reps !== slot.e.reps || e.suggested_load_kg == null || theirs(e) || !on(w.week_number, d.day) || to <= e.suggested_load_kg + 1e-9) return
-          if (rewrite(w.week_number, name, x => (x === e ? forecastRow(w, { day: d.day, i }, to) : null))) from_(name, latest.sessionId)
+          if (e.name !== name || e.reps !== slot.e.reps || e.suggested_load_kg == null || theirs(e) || !on(w.week_number, d.day)) return
+          if (way === 'ask') far ||= farAbove(e, to)
+          else if (to > e.suggested_load_kg + 1e-9 ? rewrite(w.week_number, name, x => (x === e ? forecastRow(w, { day: d.day, i }, to) : null)) : way === 'set' && lowerRow(w, e, to)) from_(name, latest.sessionId)
         })
         // The next week climbs from THIS week as printed (a real plate; never under a week left higher than the forecast).
-        previousTarget = slotIn(w.week_number, name)?.e.suggested_load_kg ?? target
+        // (Coming down, past a week that is his own or his build-up's: that one stands, and the climb does not start from it.)
+        previousTarget = way === 'ask' ? target : Math.min(slotIn(w.week_number, name)?.e.suggested_load_kg ?? target, way === 'set' ? target : Infinity)
       }
+      if (way === 'ask') return far
       // THE DELOAD KEEPS ITS FRACTION of the block's last loading week as now printed (the writer applies the fraction), and
       // only when that raises it (item 8: the deload follows the last week, never an earlier week's spread figure).
       const lastKg = lastLoadingWeek != null && weeks.some(w => written.has(w.week_number)) ? slotIn(lastLoadingWeek, name)?.e.suggested_load_kg ?? 0 : 0
@@ -417,8 +476,9 @@ export async function planReforecast(params: {
         const at = slotIn(d.week_number, name)
         if (!at || at.e.weight_set_by_user) continue
         const row = forecastRow(d, at, lastKg)
-        if (row && (row.suggested_load_kg ?? 0) > at.e.suggested_load_kg!) rewrite(d.week_number, name, e => (e === at.e ? row : null))
+        if (row && (way === 'set' || (row.suggested_load_kg ?? 0) > at.e.suggested_load_kg!)) rewrite(d.week_number, name, e => (e === at.e ? row : null))
       }
+      return far
     }
     /** One row as the one writer of a logged weight prints it (patchBlockFromLiftedKg), or null when it moves nothing. */
     const forecastRow = (w: MesocycleWeek, slot: { day: string; i: number }, liftedKg: number): Exercise | null => {
@@ -432,7 +492,17 @@ export async function planReforecast(params: {
     // the card said "Same 16kg". (Not past it on a tick: the card gives that step when the day comes, the tick still supports its own weight.)
     const heldDown = (e: Exercise) => e.load_source === 'log_forecast' && e.forecast_base != null && e.suggested_load_kg! < e.forecast_base.kg - 1e-9
     const waits = said.repsTarget != null && !said.earned && !said.didProgress, stands = Math.min(said.weightKg, said.lastWeightKg)
-    raiseWeeks(inBlock, block, said.lastWeightKg, (slot, fromLog) => (waits ? said.weightKg : Math.max(fromLog, said.didProgress && heldDown(slot) ? said.weightKg : stands)), tested.capKg)
+    /** One block's weeks at their forecast: raised, and for a lift still finding its weight brought down where one stands far above it. */
+    const follow = (weeks: readonly MesocycleWeek[], blockNumber: number, moveFrom: number, first: (down: boolean) => (slot: Exercise, fromLog: number) => number | null, capKg: number) => {
+      const down = finding && raiseWeeks(weeks, blockNumber, moveFrom, first(true), capKg, 'ask')
+      raiseWeeks(weeks, blockNumber, moveFrom, first(down), capKg, down ? 'set' : 'raise')
+    }
+    follow(inBlock, block, said.lastWeightKg, down => (slot, fromLog) => (waits ? said.weightKg : Math.max(fromLog, said.didProgress && (down || heldDown(slot)) ? said.weightKg : stands)), tested.capKg)
+    // (Only the lighter week left in this block: it is a share of what he lifted, not of a number he has never met.)
+    if (finding && itsWeek!.week_number === liveWeek && loadingAhead.every(w => !slotIn(w.week_number, name))) for (const w of inBlock) {
+      const at = slotIn(w.week_number, name), kg = said.lastWeightKg * DELOAD_LOAD_FRACTION
+      if (at && !at.e.weight_set_by_user && farAbove(at.e, kg) && lowerRow(w, at.e, kg)) from_(name, latest.sessionId)
+    }
 
     // THE NEXT BLOCK THAT HOLDS THE LIFT, BY GENERATION'S OWN RULE (22 Dec 2026): it ignored everything he lifted until its
     // first week was trained, so week 9 read 62.5 kg for 4-6 after 67.5 kg for 8. The block's AVERAGE loading week as a max
@@ -464,12 +534,13 @@ export async function planReforecast(params: {
     const loadingDone = !loadingAhead.some(w => slotIn(w.week_number, name))
     // Kept up with the plan (cardLoadFor's own test; this session is already not held): the plan's number may stand over it.
     const keptUp = ownRow?.suggested_load_kg != null && said.lastWeightKg >= ownRow.suggested_load_kg
-    raiseWeeks(laterWeeks, later, weeksNow[weeksNow.length - 1].kg, (slot, fromLog) => {
+    follow(laterWeeks, later, weeksNow[weeksNow.length - 1].kg, () => (slot, fromLog) => {
       const ruleKg = weightForMaxKg(maxKg, slot.reps, slot.intensity)
       const capped = ruleKg == null ? null : capToPlateKg(ruleKg, printedClimbCapKg(fromLog, holds, profile), mode).kg
       const resumes = loadingDone ? resumesAt(slot.reps) : null
       return resumes == null ? capped : keptUp ? Math.max(capped ?? 0, resumes) : resumes
     }, Infinity)
+    if (finding) blocksBeyond(later)
     }
   }
 

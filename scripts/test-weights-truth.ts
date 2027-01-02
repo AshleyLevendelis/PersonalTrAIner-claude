@@ -189,8 +189,8 @@ console.log('\n4. The weeks ahead follow the log: back when it is corrected, sti
   check(`${LEG.e.name} held at ${legKg}, then done in full: week 7 is ${kgIn(legBack.next, 7, LEG.e.name)}, that day's card (${legCard}), within 10%`, kgIn(legHeld.next, 7, LEG.e.name) === legKg && kgIn(legBack.next, 7, LEG.e.name) === legCard && legCard > legKg && legCard <= legKg * 1.1 + 1e-9, [legKg, legCard, kgIn(legHeld.next, 7, LEG.e.name), kgIn(legBack.next, 7, LEG.e.name)])
   clear(); log(mon(5), BENCH, [[55, 7], [55, 6], [55, 5], [55, 4]], { felt: 'hard' })
   check('a session a red flag ended changes nothing, up or down', (await sweep(m, p, dateOf(5, 'Tuesday'), { redFlagDates: [mon(5)] })).changedWeeks.length === 0)
-  clear(); log(mon(5), BENCH, [[50, 8], [50, 8], [50, 8], [50, 8]])
-  check('a session done in full, only lighter than the plan, lowers nothing', (await sweep(m, p, dateOf(5, 'Tuesday'))).moves.every(x => x.toKg > x.fromKg))
+  clear(); for (const w of [2, 3]) log(mon(w), BENCH, Array(4).fill([kgIn(m, w, BENCH)!, 8])); log(mon(5), BENCH, [[50, 8], [50, 8], [50, 8], [50, 8]])
+  check('a lift he knows (a third session), done in full and only lighter than the plan, lowers nothing', (await sweep(m, p, dateOf(5, 'Tuesday'))).moves.every(x => x.toKg > x.fromKg))
 
   // the next block
   clear(); for (const [w, kg] of [[5, 65], [6, 67.5], [7, 70]]) log(mon(w), BENCH, Array(4).fill([kg, 8]))
@@ -252,8 +252,9 @@ console.log('\n4b. The page reads his log with the card\'s own function, and say
   // DONE AS THE CARD ASKED, NO WEEK COMES DOWN: every loaded lift of the plan, two blocks, each set at the weight and the top
   // of the range on that day's card. (Machine Shrug, 12s on a card that said 10-12: "22.5 -> 20".)
   clear(); cur = m
-  const down: string[] = []
-  let done = 0
+  // (1 Jan 2027: except a lift's first two sessions in the plan, whose weeks come to what he showed, and never under it.)
+  const down: string[] = [], times = new Map<string, number>(), didKg = new Map<string, number>()
+  let done = 0, found = 0
   for (let w = 5; w <= 11; w++) for (const day of ['Monday', 'Tuesday', 'Thursday', 'Friday']) {
     const date = dateOf(w, day), wk = cur.find(x => x.week_number === w)!, d = wk.days.find(x => x.day === day)
     if (!d) continue
@@ -263,12 +264,13 @@ console.log('\n4b. The page reads his log with the card\'s own function, and say
       if (!entry || ex.suggested_load_kg == null || ex.tier === 'tier_0_primer' || !/^\d+(-\d+)?$/.test(ex.reps)) continue
       const row = liveRowExercise(ex, { progressedLoads: c.loads, progressedAddedLoads: c.added, layoff: input.layoff, profile: p, notes: c.notes }).rowEx
       log(date, ex.name, Array.from({ length: row.sets }, (_, i) => [row.per_set_load?.[i]?.load_kg ?? row.suggested_load_kg!, Number(row.reps.split('-').at(-1))] as S)); done++
+      if (!wk.is_deload) { times.set(ex.name, (times.get(ex.name) ?? 0) + 1); didKg.set(ex.name, row.suggested_load_kg!) }
     }
     const r = await sweep(cur, p, date)
-    for (const x of r.moves) if (x.toKg < x.fromKg) down.push(`w${w} ${day} ${x.name} ${x.fromKg} -> ${x.toKg} in week ${x.weekNumber}`)
+    for (const x of r.moves) if (x.toKg < x.fromKg) (times.get(x.name) ?? 0) <= 2 && (x.toKg >= didKg.get(x.name)! || r.next.find(y => y.week_number === x.weekNumber)!.is_deload) ? found++ : down.push(`w${w} ${day} ${x.name} ${x.fromKg} -> ${x.toKg} in week ${x.weekNumber}`)
     cur = r.next
   }
-  check(`every set done as the card asked, ${done} lifts over seven weeks: no line ever says a week comes down`, done >= 80 && down.length === 0, down.slice(0, 4))
+  check(`every set done as the card asked, ${done} lifts over seven weeks: no line says a week comes down past a lift's second session, or under what he did (${found} did on the first two)`, done >= 80 && found > 0 && down.length === 0, down.slice(0, 4))
 
   // WHICH SETS SPEAK, the card's answer: the page's next week is never past the card's, and a single, or his own easy or
   // heavy extra workout, changes nothing.
