@@ -30,9 +30,8 @@ import { ProfileMenu } from '@/components/ProfileMenu'
 import { BottomTabBar } from '@/components/BottomTabBar'
 import { useTabScroll, scrollTabToTop } from '@/hooks/useTabScroll'
 import { loadOnboardingDraft, clearOnboardingDraft } from '@/lib/onboarding-draft-store'
-import { NutritionDisplay } from '@/components/NutritionDisplay'
 import { ExerciseTab } from '@/components/exercise/ExerciseTab'
-import { SLOT_LABEL as MEAL_SLOT_LABEL } from '@/components/MealPlan'
+import { SLOT_LABEL as MEAL_SLOT_LABEL } from '@/lib/meal-slot-names'
 import { Dashboard } from '@/components/Dashboard'
 import { ToolsTab } from '@/components/ToolsTab'
 import { OfflineStatusIndicator } from '@/components/OfflineStatusIndicator'
@@ -170,6 +169,11 @@ const ChatAssistant = lazyWithReload(() =>
 const loadGroceryScreen = () => import('@/components/GroceryScreen')
 const GroceryScreen = lazyWithReload(() => loadGroceryScreen().then(m => ({ default: m.GroceryScreen })))
 
+// THE NUTRITION TAB, OFF THE MAIN BUNDLE (2 Jan 2027). Home is what opens first, and the plan engine carries the session sheet now. Warmed
+// with the grocery list straight after start, so the first tap on the tab finds it there, online or off.
+const loadNutrition = () => import('@/components/NutritionDisplay')
+const NutritionDisplay = lazyWithReload(() => loadNutrition().then(m => ({ default: m.NutritionDisplay })))
+
 // THE PROFILE SCREEN, OFF THE MAIN BUNDLE (27 Sep 2026). "Foods and meals I
 // like" took the app chunk 2 kB over a budget with none left, and the house
 // rule is to defer before raising. Profile is a sheet behind the gear, never
@@ -304,7 +308,7 @@ function App() {
   // it again.
   useEffect(() => {
     if (!profile?.id) return
-    const warm = () => { void loadGroceryScreen().catch(() => {}) }
+    const warm = () => { void loadNutrition().catch(() => {}); void loadGroceryScreen().catch(() => {}) }
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
     if (w.requestIdleCallback) { w.requestIdleCallback(warm, { timeout: 4000 }); return }
     const t = setTimeout(warm, 2500)
@@ -4679,6 +4683,7 @@ function App() {
               />
               </Suspense>
             ) : (
+            <Suspense fallback={<ScreenLoading />}>
             <NutritionDisplay
               profile={profile}
               macros={macros}
@@ -4733,6 +4738,7 @@ function App() {
               heldAround={mealDays.today?.day.heldAround}
               onKeepHeldSizes={mealDays.keepHeldSizes}
             />
+            </Suspense>
             )}
           </TabsContent>
 

@@ -15,7 +15,7 @@ import {
   readOwnNumbers, readRecent, rememberRecent, estimateAsk, findFood, defaultSlotFor, readExtraName, type RecentItem,
 } from '@/lib/food-quick-log'
 import { logExtraFood, queueVoidMealEvent, type MealEventRecord, type MealMacros, type MealSlotName } from '@/lib/meal-store'
-import { SLOT_ORDER, SLOT_LABEL } from '@/components/MealPlan'
+import { SLOT_ORDER, SLOT_LABEL } from '@/lib/meal-slot-names'
 import { RING_COLOR } from '@/components/nutrition/NutritionRings'
 import { setChatPrefill } from '@/lib/chat-prefill-store'
 import { setFoodLogHandoff } from '@/lib/food-log-handoff'

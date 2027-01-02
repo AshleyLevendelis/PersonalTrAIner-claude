@@ -335,8 +335,9 @@ console.log('\n1. The libraries are cached separately from the app')
   // AND the hold's second review the same day (one answer to what is on a date, walks until his yes, answers re-read at the front): MEASURED 676.
   // AND its third review the same day (a plan built on another phone, a returning sign, a failed read asked again): MEASURED 677.
   // MOVED 1 Jan 2027 by the lead: 680 -> 684. Measured 680 with the round's colour on the timer bar (under 1 kB); main was within 1 kB of the line.
-  headroom('a deploy re-downloads', appGzip, 702, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 702`, appGzip < 702, appGzip)
+  // MOVED DOWN 2 Jan 2027: 702 -> 696. The session sheet went on (725 with it) and the Nutrition tab went off into its own chunk, warmed after start. MEASURED 687.
+  headroom('a deploy re-downloads', appGzip, 696, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 696`, appGzip < 696, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -1380,7 +1381,9 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 31 Dec 2026: any session on any day from the screen and the chat (planDayChange, the day menu's swaps, the missed card's "Do it today", Undo): MEASURED 4903.
   // MOVED 1 Jan 2027: a round's heart rate zones and calories (timed-run.ts: when a timer ran and the log's own figures; the readers and the summary are fetched when one stops): MEASURED 4913, from 4904 the same day without it.
   // AND 1 Jan 2027, the crisis words and the new coach's shared checks: MEASURED 695 / 851 / 2281 / 4965, so the total is 4967.
-  const TOTAL_BUDGET_KB = 5028
+  // MOVED 2 Jan 2027: 5028 -> 5112, and for one reason only: the session sheet is on, and the old generator still serves the plans it made. MEASURED 5104;
+  // the same tree built with PLAN_SOURCE=scored is 5009. It comes down by more than it went up the day the old generator goes (build-plan.md, step 7).
+  const TOTAL_BUDGET_KB = 5112
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

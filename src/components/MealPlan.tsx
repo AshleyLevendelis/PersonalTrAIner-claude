@@ -55,18 +55,12 @@ import { revealBelowTap } from '@/components/nutrition/reveal'
 import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
 import { useBackCloses } from '@/lib/back-closes'
 import { MealMacros, KcalSwatch, BandMark } from '@/components/nutrition/NutritionRings'
+import { SLOT_LABEL, SLOT_ORDER } from '@/lib/meal-slot-names'
 import { EATING_OUT_SIZES, EATING_OUT_WORDS, eatingOutSizeOf, isEatingOut, type EatingOutController, type EatingOutSize } from '@/lib/eating-out'
 const MealMoveSheet = lazyWithReload(() => import('./nutrition/MealMoveSheet').then(m => ({ default: m.MealMoveSheet })))
 const MealFoodAddSheet = lazyWithReload(() => import('./nutrition/MealFoodAddSheet').then(m => ({ default: m.MealFoodAddSheet })))
 
-/** Exported so NutritionDisplay's shortfall nudge names slots in the same order this list renders them, rather than keeping a second copy that can drift. */
-export const SLOT_ORDER: MealSlotName[] = ['breakfast', 'lunch', 'dinner', 'snack']
-export const SLOT_LABEL: Record<MealSlotName, string> = {
-  breakfast: 'Breakfast',
-  lunch: 'Lunch',
-  dinner: 'Dinner',
-  snack: 'Snack',
-}
+export { SLOT_ORDER, SLOT_LABEL }
 
 /**
  * AN UPCOMING DAY, opened from the strip (Ashley, 27 Sep 2026). The same list,
