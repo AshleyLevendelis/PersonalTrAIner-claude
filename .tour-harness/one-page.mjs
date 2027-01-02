@@ -125,7 +125,7 @@ await shoot('one-page-nutrition-water')
 // RE-ANCHORED 4 Dec 2026 (batch 1): the quick-add is the water sheet's chips.
 await ev(`document.querySelector('[data-water-chip="500"]')?.click()`)
 await wait(600)
-const litres = s => Number((String(s).match(/^\s*([\d.]+)/) ?? [])[1])
+const litres = s => Number((String(s).match(/([\d.]+)\s+of /) ?? [])[1])  // "Water 1.5L left 0.5 of 2L"
 const waterAfter = await text('[data-ring-key-row="water"]')
 check('14. +500 ml moves the cell by 0.5 L', Math.abs(litres(waterAfter) - litres(waterBefore) - 0.5) < 0.001, { waterBefore, waterAfter })
 await ev(`document.querySelector('[data-water-undo]')?.click()`)
