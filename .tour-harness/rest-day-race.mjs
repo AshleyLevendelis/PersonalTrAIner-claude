@@ -169,7 +169,7 @@ const homeLate = homeLateR.text
 // Same property, same reason as the chat check above: a named session with a
 // real exercise count where "Checking your plan…" was, whichever day it is.
 check('the block fills in once the plan arrives',
-  !/Checking your plan/.test(homeLate) && homeLateR.hero !== 'unknown' && /^TODAY[^\n]*\n[\s\S]{0,200}\d+ exercises/m.test(homeLate), { hero: homeLateR.hero, text: homeLate.slice(0, 240) })
+  !/Checking your plan/.test(homeLate) && homeLateR.hero !== 'unknown' && /^TODAY[^\n]*\n[\s\S]{0,200}\d+ exercises/im.test(homeLate), { hero: homeLateR.hero, text: homeLate.slice(0, 240) })
 // EACH SURFACE AGREES WITH THE PLAN IT IS RENDERING.
 //
 // This used to say "the coach named the same session Home shows", comparing

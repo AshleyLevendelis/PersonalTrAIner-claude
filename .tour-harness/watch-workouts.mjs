@@ -52,6 +52,9 @@ check('B2f2. each row says its zone, its effort word, its range in beats and its
 const longest = zones ? zones.order[zones.minutes.indexOf(Math.max(...zones.minutes))] : null
 check('B2g. the bars are drawn to those minutes (more minutes, a wider bar, for every pair of zones), and it says the zones are a guide from an estimated top heart rate', zones && zones.mostly === longest && zones.widths[zones.order.indexOf(longest)] === Math.max(...zones.widths) && zmin[3] > zmin[1] && zones.minutes.every((m, i) => zones.minutes.every((n, j) => !(m >= n + 2) || zones.widths[i] > zones.widths[j])) && /Zones are tenths of an estimated top heart rate of 187, so read them as a guide/.test(zones.text), zones)
 // A finger on the graph reads the moment under it.
+// Brought on screen first, as he would: the chart sits lower under the body look's taller cards.
+await ev(`document.querySelector('[data-heart-chart] svg')?.scrollIntoView({ block: 'center' })`)
+await wait(300)
 const box = await ev(`(() => { const r = document.querySelector('[data-heart-chart] svg').getBoundingClientRect(); return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.5 } })()`)
 await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x, y: box.y, pointerType: 'mouse' })
 await wait(250)
