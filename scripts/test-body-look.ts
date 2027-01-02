@@ -8,7 +8,7 @@
 //   5. Both bodies hold every muscle the map can light.
 // What is on screen is verify:body-look's.
 // ---------------------------------------------------------------------------
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { spacedPath, watchBodyText, WATCH_BODY } from './gen-watch-body'
 import { watchTodayPayload } from '../src/lib/watch-session'
 import { generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
@@ -183,6 +183,20 @@ const gridSrc = src('exercise/SetGrid.tsx')
 check('the set he is on is a row among its rows: no second big panel, and no bar on the card', !/SetStepper|LoadedBar/.test(gridSrc) && /data-row-state=\{onCard \? \(.{0,60}isSaved \? 'done' : isActive \? 'now' : 'next'\) : undefined\}/.test(gridSrc))
 check('a set the server refused, or changed since it was logged, never reads as done', /didNotSave \? 'failed' : edited \? 'edited' : isSaved \? 'done'/.test(gridSrc) && /\[data-row-state="failed"\] \.set-tick, \[data-row-state="edited"\] \.set-tick \{/.test(readFileSync('src/index.css', 'utf8')))
 check('on Tools the plate calculator stands under the timers', toolsSrc.indexOf('data-timers-card') > 0 && toolsSrc.indexOf('<PlateCard') > toolsSrc.indexOf('data-timers-card') && toolsSrc.indexOf('<PlateCard') < toolsSrc.indexOf('data-tools-plan') && !/order-[23]/.test(toolsSrc))
+
+// THE REVIEW'S EIGHT (his "fix all eight", 2 Jan 2027).
+const files = (readdirSync('src/components', { recursive: true }) as string[]).filter(f => f.endsWith('.tsx') && !/^ui\/|DevTest|Round(Field|Card)\.tsx$/.test(f))
+const smallIn = (t: string) => [...t.matchAll(/text-\[0\.(\d+)rem\]|text-\[(\d+(?:\.\d+)?)px\]|fontSize: '0\.(\d+)rem'/g)].filter(m => (m[2] ? Number(m[2]) < 12 : Number(`0.${m[1] ?? m[3]}`) < 0.75)).map(m => m[0])
+const capsIn = (t: string) => t.split('\n').filter(l => /['"\x60 ]uppercase\b(?! ?\w* ?(micro|tier))/.test(l) && /class|['\x60]text-/.test(l) && !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(l)).map(l => l.trim().slice(0, 60))
+check('the two detectors see what they look for', smallIn('text-[0.625rem]').length === 1 && smallIn('text-[0.75rem]').length === 0 && capsIn('<p className="x uppercase y">').length === 1)
+const small = files.flatMap(f => smallIn(src(f)).map(x => `${f}: ${x}`)), caps = files.flatMap(f => capsIn(src(f)).map(x => `${f}: ${x}`))
+check('no words under 12px on any screen', files.length > 100 && small.length === 0, small.slice(0, 5))
+check('no label in capitals, the round timer\'s big words aside', caps.length === 0, caps.slice(0, 5))
+const { firstSentence } = await import('../src/components/exercise/WeekContextRow')
+check('the week\'s note shows its first whole sentence, never cut: "2.5 kg" is not an end, and no full stop is the whole note', firstSentence('Add 2.5 kg a set. Then rest.') === 'Add 2.5 kg a set.' && firstSentence('Keep it easy') === 'Keep it easy')
+check('the Trainer speaks once before a session starts, and always about the sets once it has', /const offerSpeaks = trainerOffering && status === 'idle'/.test(src('exercise/TodayPanel.tsx')) && /\{coachLine && !offerSpeaks && \(/.test(src('exercise/TodayPanel.tsx')))
+const mealPlanSrc = src('MealPlan.tsx')
+check('a gap the resize offer does not name (protein short, calories fine) is still said on the total', /const gapSaid = offered && \/\\bkcal \(under\|over\)\\b\/\.test\(deltaLabel\)/.test(mealPlanSrc) && /\{!gapSaid && <span data-testid="day-verdict"/.test(mealPlanSrc) && !/!offered &&/.test(mealPlanSrc))
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

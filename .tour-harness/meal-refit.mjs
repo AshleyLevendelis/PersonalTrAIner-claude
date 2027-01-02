@@ -111,6 +111,8 @@ check('1b. ...and says the meals do not match the target', /add up to/i.test(off
 check('1c. ...with both numbers in it', ((offer ?? '').match(/[\d,]{3,}/g) ?? []).length >= 2, offer)
 check('1d. ...and offers the resize without demanding it',
   /Resize them/.test(offer ?? '') && /Leave them/.test(offer ?? ''), offer)
+check('1d2. ...its meals one tap away, behind Details', (await text('[data-testid="meal-refit-rows"]')) == null && await tapLabel('Details'))
+await wait2(300)
 check('1e. ...naming at least one meal it would change, before and after',
   /\d+\s*→\s*\d+ kcal/.test(await text('[data-testid="meal-refit-rows"]') ?? ''),
   await text('[data-testid="meal-refit-rows"]'))

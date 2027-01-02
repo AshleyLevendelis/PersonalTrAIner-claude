@@ -68,12 +68,12 @@ export function ProgramCalendar({ rows, todayDate, liveCells, loggedDays, browse
               style={holdsToday ? { background: 'color-mix(in srgb, var(--primary) 6%, transparent)', borderRadius: 10 } : undefined}
             >
               <span
-                className={`self-center text-center text-[0.75rem] font-semibold tabular-nums ${weeks.includes(browseWeek) ? '' : 'text-muted-foreground'}`}
+                className={`self-center text-center text-[min(0.75rem,2.8vw)] font-semibold tabular-nums ${weeks.includes(browseWeek) ? '' : 'text-muted-foreground'}`}
                 style={weeks.includes(browseWeek) ? { color: 'var(--primary-text)' } : undefined}
               >
                 <span className="flex flex-col items-center leading-tight" data-calendar-row-label={rowLabel.kind} aria-label={rowLabel.spoken || undefined}>
                   <span>{rowLabel.text}</span>
-                  {rowLabel.sub && <span className="text-[0.75rem] font-medium">{rowLabel.sub}</span>}
+                  {rowLabel.sub && <span className="text-[min(0.75rem,2.5vw)] font-medium">{rowLabel.sub}</span>}
                 </span>
               </span>
               {row.cells.map(cell => {
@@ -127,7 +127,7 @@ export function ProgramCalendar({ rows, todayDate, liveCells, loggedDays, browse
                     </span>
                     {optional && <span aria-hidden data-calendar-optional className="mt-[7px] size-[5px] rounded-full" style={{ background: 'var(--role-ai-text)' }} />}
                     {label && (
-                      <span className={`mt-1 w-full truncate text-center text-[0.75rem] leading-tight ${trains ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
+                      <span className={`mt-1 w-full truncate text-center text-[min(0.75rem,2.8vw)] leading-tight ${trains ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
                         {label}
                       </span>
                     )}

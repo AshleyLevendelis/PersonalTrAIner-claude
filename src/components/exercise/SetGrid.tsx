@@ -1421,7 +1421,7 @@ export function SetGrid({
                 // THE BOX'S SPOKEN NAME (QA walker Q4, 12 Dec 2026): a box with no label is announced as its placeholder
                 // ("enter", "after set 1"); the lift, the set and the unit are what a screen reader needs.
                 aria-label={`${exerciseName} ${setLabelLong(ref).toLowerCase()} weight in kg`}
-                placeholder={isBW ? 'BW' : noWeight ? 'No weight' : weightPlaceholderFor(ref)}
+                placeholder={isBW ? 'BW' : noWeight ? (/\bassisted\b/i.test(exerciseName) ? 'Assisted' : 'No weight') : weightPlaceholderFor(ref)}
                 // A WORDED PROMPT ("after set 1", "enter") in the small plain face: in the big number face it was cut
                 // off ("after s") at 390px (15 Nov 2026).
                 value={isBW ? '' : input.weight}

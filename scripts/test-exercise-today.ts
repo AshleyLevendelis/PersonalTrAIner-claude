@@ -128,7 +128,7 @@ console.log('\n2. The coaching line: the most specific true thing, or nothing')
   // RE-ANCHORED 31 Oct 2026 (Exercise 2a): the line on screen is the coach line by logged set, whose fallback IS
   // this rule's line (test:exercise-2a holds that); it is still drawn only through the shared nudge.
   check('...and renders it through the shared nudge, never bare text',
-    /\{coachLine && \(/.test(today) && /fallback: todayNudge\?\.text \?\? null/.test(today) && (today.match(/<TrainerNudge/g) ?? []).length === 2)
+    /\{coachLine && !offerSpeaks && \(/.test(today) && /fallback: todayNudge\?\.text \?\? null/.test(today) && (today.match(/<TrainerNudge/g) ?? []).length === 2)
   // The cue is ONE string with two renderers, not two copies that drift.
   check('the calibration copy has a single source', /export function calibrationCueText/.test(cue))
   // RE-ANCHORED 12 Dec 2026 (B5g): the row may carry the calibration ramp's own words instead (rampCueFor, its single
@@ -227,7 +227,7 @@ console.log('\n2. The coaching line: the most specific true thing, or nothing')
   // The placeholder shows the SAME default the tick would log, where one
   // exists — routed through one helper so the two cannot drift apart.
   check('...and the box shows that same number, so the tick keeps its promise',
-    /placeholder=\{isBW \? 'BW' : weightPlaceholderFor\((\w+)\)\}/.test(setGrid)
+    /placeholder=\{isBW \? 'BW' : noWeight \? \(.{0,70}'Assisted' : 'No weight'\) : weightPlaceholderFor\((\w+)\)\}/.test(setGrid)
     && /const d = defaultWeightFor\((\w+)\)\s*\n\s*if \(d !== ''\) return d/.test(setGrid))
 }
 
@@ -241,7 +241,7 @@ check('...and suppresses its own copy when it is',
 // RE-ANCHORED 31 Oct 2026 (Exercise 2a): the line on screen is the week note only when the coach line fell back AND
 // the fallback was the week note — a per-set line leaves the note to the week row.
 check('...and TodayPanel tells it, from the source that actually won',
-  /const lineIsWeekNote = coachLine\?\.source === 'fallback' && todayNudge\?\.source === 'week-note'/.test(today) && /coachNoteShownBelow=\{lineIsWeekNote\}/.test(today))
+  /const lineIsWeekNote = coachLine\?\.source === 'fallback' && todayNudge\?\.source === 'week-note'/.test(today) && /coachNoteShownBelow=\{lineIsWeekNote && !offerSpeaks\}/.test(today))
 // The other direction: with the nudge saying something else, the note must
 // still be on screen untapped. Ashley, 3 Sep 2026: "the notes section doesn't
 // populate" — that fix is not allowed to regress into "only behind a chevron".
@@ -299,7 +299,7 @@ const rowOnly = contextRowCode.slice(0, contextRowCode.indexOf('export function 
 check('...and so is the rounded panel it sat in', !/rounded-2xl/.test(contextRowCode))
 // One-page Exercise (5c·4, 17 Oct 2026): the page is titled "Exercise"; the plan position is the quiet line.
 // RE-ANCHORED 31 Oct 2026 (Exercise 2a): the plan position is the small muted eyebrow over "Exercise".
-check('the plan position is a quiet line, not foreground', /className="hit-slop-44 min-w-0 text-\[0\.625rem\][^"]*text-muted-foreground"[\s\S]{0,120}data-testid="week-context-header"/.test(contextRow))
+check('the plan position is a quiet line, not foreground', /className="hit-slop-44 min-w-0 text-\[0\.75rem\][^"]*text-muted-foreground"[\s\S]{0,120}data-testid="week-context-header"/.test(contextRow))
 check('the tour anchor survived the restyle', /data-tour="extoday"/.test(contextRow))
 // RE-ANCHORED 30 Oct 2026: the week's rings and key became one line, and the strip sits under it.
 {

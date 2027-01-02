@@ -59,9 +59,13 @@ async function main() {
   check('seven cells, each spoken by its state', (html.match(/<button type="button"/g) ?? []).length === 7 && html.includes('aria-label="Monday: done"'))
   check('today is outlined (marked) while still due, and holds the small dot', /data-today=""/.test(cell(html, 'Wednesday')) && /data-look="today"/.test(cell(html, 'Wednesday')) && /border-color:rgba\(var\(--glow-rgb\), \.45\)/.test(cell(html, 'Wednesday')), cell(html, 'Wednesday'))
   const doneToday = render(week(['done', 'rest', 'done', 'rest', 'due', 'rest', 'rest']))
-  check('...and still outlined once done, while its content says done (not today\'s due dot)', /data-today=""/.test(cell(doneToday, 'Wednesday')) && /data-look="done"/.test(cell(doneToday, 'Wednesday')) && /●/.test(cell(doneToday, 'Wednesday')), cell(doneToday, 'Wednesday'))
+  check('...and still outlined once done, while its content says done (not today\'s due dot)', /data-today=""/.test(cell(doneToday, 'Wednesday')) && /data-look="done"/.test(cell(doneToday, 'Wednesday')) && /data-mark="done"/.test(cell(doneToday, 'Wednesday')), cell(doneToday, 'Wednesday'))
   check('only today is outlined', (html.match(/data-today=""/g) ?? []).length === 1)
   check('a rest day holds a dash', /–/.test(cell(html, 'Tuesday')) && !/●/.test(cell(html, 'Tuesday')), cell(html, 'Tuesday'))
+  // TOLD APART WITHOUT COLOUR (2 Jan 2027): done, missed and to come were one dot in three colours.
+  const three = render(week(['done', 'missed', 'due', 'rest', 'due', 'rest', 'rest']))
+  const marks = ['Monday', 'Tuesday', 'Friday', 'Thursday'].map(d => (/data-mark="(\w+)"/.exec(cell(three, d))?.[1]) ?? (/●/.test(cell(three, d)) ? 'dot' : /–/.test(cell(three, d)) ? 'dash' : 'none'))
+  check('done, missed, to come and rest each have a mark of their own', marks.join() === 'done,missed,dot,dash', marks)
   check('a training day ahead holds a dot', /●/.test(cell(html, 'Friday')) && /data-look="due"/.test(cell(html, 'Friday')), cell(html, 'Friday'))
   const letters = [...html.matchAll(/<span(?: class="([^"]*)")?>([MTWFS])<\/span>/g)]
   check('the letters M T W T F S S sit under the cells, today\'s in mint', letters.map(m => m[2]).join('') === 'MTWTFSS' && /text-primary-text/.test(letters[2]?.[1] ?? '') && !/text-primary-text/.test(letters[0]?.[1] ?? ''), letters.map(m => m[0]))

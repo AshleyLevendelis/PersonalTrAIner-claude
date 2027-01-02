@@ -194,7 +194,9 @@ check('C9. the add sheet says the weight too, from his log, and the card then sh
 console.log('\n  D. NUTRITION')
 await open(); await size(390, 844); await tab('nutrition')
 await press(`$q('[data-meal-tick]')`); await wait(1200)
-const nut = await ev(`(() => { const t = document.body.innerText; const offer = $q('[data-testid="meal-refit-offer"]'); return { offers: /I can resize/.test(t), tooFar: /too far to fix/.test(t), offer: offer?.innerText ?? '', eaten: $has('[data-meal-row]', /EATEN/i)?.innerText.split('\\n')[1] ?? null } })()`)
+// Its meals sit behind "Details" since 2 Jan 2027.
+await press(`[...document.querySelectorAll('[data-testid="meal-refit-offer"] button')].find(b => b.textContent.trim() === 'Details')`); await wait(400)
+const nut = await ev(`(() => { const t = document.body.innerText; const offer = $q('[data-testid="meal-refit-offer"]'); return { offers: /I can resize/.test(t), tooFar: /too far to fix/.test(t), offer: (offer?.innerText ?? '') + ' ' + ($q('[data-testid="meal-refit-rows"]')?.innerText ?? ''), eaten: $has('[data-meal-row]', /EATEN/i)?.innerText.split('\\n')[1] ?? null } })()`)
 check('D1. an offer to resize the meals never sits beside "too far to fix"', nut?.offers === true && nut.tooFar === false, nut)
 check('D2. ...and never lists the meal already eaten', !!nut?.eaten && /lunch|dinner/i.test(nut.offer) && !/breakfast/i.test(nut.offer), { eaten: nut?.eaten, offer: nut?.offer })
 await tab('home'); await tab('nutrition')

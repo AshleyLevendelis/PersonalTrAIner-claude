@@ -89,7 +89,7 @@ async function main() {
   const nutrition = week
   const card = nutrition.slice(nutrition.indexOf('data-nutrition-hero'), nutrition.indexOf('data-ring-key>') + 1200)
   check('today\'s card draws its rings from eaten over target, water included',
-    /<MacroRings size=\{showNumbers \? 204 : 120\} data-testid="today-rings" rings=\{todayRings\}/.test(card) && /ringShares\(\{ calories: eaten\.kcal, protein: eaten\.protein, carbs: eaten\.carbs, fat: eaten\.fat \}, macros, \{ ml: todayWaterMl, targetMl: waterTarget \}\)/.test(nutrition), card.slice(0, 300))
+    /<MacroRings size=\{showNumbers \? 176 : 120\} data-testid="today-rings" rings=\{todayRings\}/.test(card) && /ringShares\(\{ calories: eaten\.kcal, protein: eaten\.protein, carbs: eaten\.carbs, fat: eaten\.fat \}, macros, \{ ml: todayWaterMl, targetMl: waterTarget \}\)/.test(nutrition), card.slice(0, 300))
   check('...protein, carbs, fat, then water; water alone with the numbers off', /\.\.\.\(showNumbers \? \(\['protein', 'carbs', 'fat'\] as const\)\.map\(macroRing\) : \[\]\),\s*\{\s*k: 'water'/.test(nutrition))
   check('"+ Water" opens the same quick-add (his 17 Oct "water from Nutrition")', /onClick=\{\(\) => setWaterOpen\(o => !o\)\}[\s\S]{0,800}\+ Water/.test(nutrition) && /<WaterSheet open/.test(nutrition)) // RE-ANCHORED 4 Dec 2026 (batch 1): the water sheet
   const planned = read('src/components/nutrition/NutritionWeek.tsx')

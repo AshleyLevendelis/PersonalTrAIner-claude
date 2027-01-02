@@ -110,6 +110,17 @@ const run = async () => {
     await r.getByTestId('working-row').first().evaluate(x => scrollTo(0, x.getBoundingClientRect().top + scrollY - 200)); await shot(p, `lifting-${width}-${text}`)
     check(`${width}px, text ${text}%: nothing runs off Home, Exercise or the set rows`, h <= 0 && e <= 0 && over === 0 && four.length === 0, { h, e, over, four })
   }
+  {
+    // The largest text on a small phone: the fifth tab ran off the screen and the chat's own name was cut (2 Jan 2027).
+    const p = await open('session-day&strength-week', { width: 360, text: 131 })
+    const bar = await p.evaluate(() => { const b = document.querySelector('[data-tab-bar]').getBoundingClientRect(); return [...document.querySelectorAll('[data-tab-bar] button')].map(x => { const r = x.getBoundingClientRect(), s = x.querySelector('span:last-of-type'); return r.left >= b.left - 1 && r.right <= b.right + 1 && (!s || s.scrollWidth <= x.clientWidth + 1) }) })
+    await p.evaluate(() => { location.hash = '#/tab/chat' }); await p.waitForTimeout(900)
+    const name = await p.evaluate(() => { const h = [...document.querySelectorAll('h2')].find(x => x.textContent === 'Personal TrAIner' && x.offsetParent); return !!h && h.scrollWidth <= h.clientWidth })
+    check('360px at the largest text: five tabs inside the bar, and the chat says its whole name', bar.length === 5 && bar.every(Boolean) && name, { bar, name })
+    await p.evaluate(() => { location.hash = '#/tab/nutrition' }); await p.waitForTimeout(1500)
+    const split = await p.evaluate(() => { const t = id => document.querySelector(`[data-testid="${id}"]`).getBoundingClientRect(); const w = document.querySelector('[data-water-add]').getBoundingClientRect(); return w.top >= t('kcal-left').bottom || w.bottom <= t('kcal-left-number').bottom })
+    check('...and "+ Water" never stands between the calories and what they are', split, split)
+  }
   check('no error on any page', [push, leg, rest, her].every(p => p.errs.length === 0), [push, leg, rest, her].flatMap(p => p.errs))
 }
 await run().catch(e => check('the run reached its end', false, e.message))

@@ -113,8 +113,9 @@ console.log('\n[3] The two strips use the one rule for today')
     // RE-ANCHORED 31 Oct 2026 (Exercise 2a): the day on screen is a boxed cell with a FILLED accent dot (the design's).
     // RE-ANCHORED 12 Nov 2026 (his Exercise Week handoff, X1): a DONE day carries a tick (before the selected branch, so
     // the day on screen keeps its tick too), and a session still to come a mint dot, the design's; the day on screen
+    // RE-ANCHORED 2 Jan 2027: a missed day is a CROSS, before the selected branch, so it never rests on colour.
     // is told apart by its box and today's outline, not by the dot. The rest-dash and missed-stays-missed rules hold.
-    /\{isSelected && \(rest \|\| dot === 'away'\) \? \(\s*<span data-selected-dot=\{rest \? 'rest' : 'away'\}>–<\/span>\s*\) : dot === 'done' \? \(\s*<Check [^>]*\/>\s*\) : isSelected \? \(\s*<span className="size-1\.5 rounded-full"[^>]*style=\{dot === 'missed' \? DOT_STYLE\.missed! : \{ background: 'var\(--primary\)' \}\}/.test(ex)
+    /\{isSelected && \(rest \|\| dot === 'away'\) \? \(\s*<span data-selected-dot=\{rest \? 'rest' : 'away'\}>–<\/span>\s*\) : dot === 'done' \? \(\s*<Check [^>]*\/>\s*\) : dot === 'missed' \? \([\s\S]{0,160}<X [^>]*data-selected-dot=\{isSelected \? 'missed' : undefined\}[^>]*\/>\s*\) : isSelected \? \(\s*<span className="size-1\.5 rounded-full"[^>]*style=\{\{ background: 'var\(--primary\)' \}\}/.test(ex)
     && /due: \{ background: 'color-mix\(in srgb, var\(--primary\) 75%, transparent\)' \}/.test(ex))
   check('...and never the bare today test the old Home strip had', !/\{isToday \? \(/.test(ex))
 }

@@ -983,6 +983,7 @@ function TotalsHero({ totals, targets, chosen, eaten, offered = false }: { offer
   const proteinAchieved = targets.protein > 0 && proteinMet(totals.protein, targets.protein)
   // The day's band (green / amber / red), carried by the line's mark. A freestyle day keeps its own line and no mark.
   const band = dayBandFor(chosen, totals, targets, eaten)
+  const gapSaid = offered && /\bkcal (under|over)\b/.test(deltaLabel)
 
   // COMPACT SINCE 2b (10 Oct 2026): the kcal LEFT is the hero now, so the
   // planned day is one quiet panel under it — still the engine's own verdict
@@ -999,9 +1000,10 @@ function TotalsHero({ totals, targets, chosen, eaten, offered = false }: { offer
           Meals planned <span className="tabular-mono font-semibold text-foreground" data-testid="day-kcal">{Math.round(totals.calories).toLocaleString('en-GB')}</span> kcal
         </span>
         <span className="flex items-center gap-1 text-[0.75rem] text-muted-foreground">
-          {/* Said once: while the offer above names the gap, this row is the total alone. */}
-          {!offered && band && <BandMark band={band} />}
-          {!offered && <span data-testid="day-verdict" data-band={band ?? undefined}>{deltaLabel}</span>}
+          {/* Said once: while the offer above names the calorie gap, this row is the total alone. A gap the offer does NOT name
+              (protein short on a day whose calories are fine) is still said here. */}
+          {!gapSaid && band && <BandMark band={band} />}
+          {!gapSaid && <span data-testid="day-verdict" data-band={band ?? undefined}>{deltaLabel}</span>}
           <ChevronDown aria-hidden className={`size-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
         </span>
       </button>

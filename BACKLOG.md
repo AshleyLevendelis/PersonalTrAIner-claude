@@ -2,6 +2,12 @@
 
 Newest first. One line each.
 
+- [x] **THE REVIEW'S EIGHT FIXES (2 JAN 2027, his "fix all eight and show me pictures first", then "Put them live").** `docs/plans/phone-body-look.md`, part 5. Presentation only.
+  - **Measured** (390 x 844, a leg day with offers up): Exercise list 964 -> 781px, first meal 1118 -> 809px; the tab bar at 360px and the largest text ended at 367 (off the screen), now 339.
+  - **Decided here**: before a session starts the plan's offer speaks and the line about the sets waits (testing week and first session back are their own lines, never hidden); Freestyle and the planned total go under the meals.
+  - **Independent review, five faults, all fixed**: a day short only on protein had lost the line saying so; an assisted lift read "No weight"; a queued round preset's badge covered its name; the program calendar's words at
+    360px; the coach's map still said "seven dots" (needs the `chat-gemini` deploy).
+  - **Left**: the hand beside Home's leg-day figure. Not on a real phone.
 - [x] **THE PHONE IN THE BODY LOOK, PART 4: RINGS, HIS SET ROWS, NUMBERED PLATES (2 JAN 2027, his comments on the design, then "Build them into the app").** `docs/plans/phone-body-look.md`, part 4. Presentation only.
   - **Chosen by him**: "change these back to rings" (Nutrition); the plate calculator "as clear" as the full one, the whole bar kept, its numbers on the plates, "move this below the timers"; on a set "the old view
     was better", no bar "only when a user wants to open it", "add the plate calculator button". These REVERSE three picks of 1-2 Jan: the tall bars, the big − / + panel, the plate card first on Tools.

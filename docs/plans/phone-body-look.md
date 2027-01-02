@@ -50,3 +50,14 @@ The women's figure is from react-native-body-highlighter (MIT, licence in the fi
   button under the sets opens it at the next set's weight.
 - **Tools**: the timers first, the plate calculator under them, its weight written on every plate at both ends.
 - Picture: `docs/design/phone/body-look-part4-built.png`.
+
+## Part 5, built 2 Jan 2027: the review's eight (his "fix all eight and show me pictures first", then "Put them live")
+Pictures: `docs/design/phone/review-exercise.png`, `review-nutrition.png`, `review-home-large-text.png`.
+- **The list comes sooner.** Exercise: one Trainer at a time before a session starts (the plan's offer, else the line about the sets), the week's note as
+  its first whole sentence with "More", the other notes inside it. Nutrition: "+ Water" beside the number, smaller rings, a slim resize offer with its
+  meals behind "Details", the planned total and Freestyle under the meals.
+- **A gap is said once.** While the offer names the calorie gap the total says none; a gap the offer does not name (protein) is still said.
+- **No label under 12px, none in capitals** (the round timer's big words aside). Five tabs and the chat's name fit 360px at the largest text.
+- **Not by colour alone**: a tick is done, a cross missed, a dot to come, a dash rest, on Home and Exercise.
+- **"Bodyweight" said once**; an empty box reads "No weight", or "Assisted" on an assisted lift.
+Held by `test:body-look` ("the review's eight"), `verify:body-look`, `test:home-2c`, `verify:day-verdict` 4, `verify:meal-refit` 1d2.

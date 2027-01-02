@@ -39,7 +39,7 @@ async function main() {
   const graduated = wk.exerciseLoadBadge({ suggested_assistance_kg: 5, assistance_ready_to_graduate: true } as never, null)
   check('assistance ready to drop says so', graduated?.value === 'BW' && graduated?.qualifier === 'no assist', graduated)
   const bw = wk.exerciseLoadBadge({} as never, 'Bodyweight')
-  check('bodyweight is "BW" with "bodyweight" under it', bw?.value === 'BW' && bw?.unit === '' && bw?.qualifier === 'bodyweight', bw)
+  check('bodyweight is said once, in full (2 Jan 2027: it was "BW" with "bodyweight" under it)', bw?.value === 'Bodyweight' && !bw?.unit && !bw?.qualifier, bw)
   const band = wk.exerciseLoadBadge({} as never, 'Band')
   check('a band is said as a word', band?.value === 'Band' && band?.unit === '', band)
   check('a row with no load says nothing', wk.exerciseLoadBadge({} as never, null) === null)

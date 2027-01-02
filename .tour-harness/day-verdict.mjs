@@ -80,7 +80,12 @@ await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, devi
 /** The header as it is on screen: the planned figure, the target, the words beside it, and each macro with whether it is lit. */
 // RE-ANCHORED 30 Oct 2026 ("less is more", her "Move things"): the planned day is ONE line ("Meals planned 1980 kcal ·
 // 1060 under"), and the planned macros and the target open under it on a tap. This opens it, then reads the same parts.
+const seenOffered = []
 const header = async () => {
+  // WHILE THE RESIZE OFFER NAMES THE CALORIE GAP, THE ROW IS THE TOTAL ALONE (2 Jan 2027: said once). Answering the offer
+  // ("Leave them") puts the day's line back, which is what the rest of this file reads.
+  const offered = await ev(`(() => { const o = document.querySelector('[data-testid="meal-refit-offer"]'); if (!o) return null; const was = /\\bkcal (under|over)\\b/.test(document.querySelector('[data-testid="day-verdict"]')?.textContent ?? ''); [...o.querySelectorAll('button')].find(b => /^Leave them$/.test(b.textContent.trim()))?.click(); return { twice: was } })()`)
+  if (offered) { seenOffered.push(offered); await new Promise(r => setTimeout(r, 500)) }
   await ev(`(() => { const b = document.querySelector('[data-planned-day] > button[aria-expanded]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click() })()`)
   await new Promise(r => setTimeout(r, 300))
   return ev(`(() => {
@@ -102,9 +107,9 @@ const header = async () => {
   const mark = hero.querySelector('[data-band-mark]')
   const markStyle = mark ? getComputedStyle(mark) : null
   // RE-ANCHORED 12 Nov 2026 (Nutrition Week): the rings card is taller than the old one, so this line now sits just
-  // under the first screen. It is held where it belongs instead: under "Today's meals", above the first meal.
+  // under the first screen. MOVED 2 Jan 2027 (his "fix all eight"): the total stands under the meals it adds up.
   const mh = document.querySelector('[data-meals-header]')?.getBoundingClientRect()
-  const first = document.querySelector('[data-meal-row]')?.getBoundingClientRect()
+  const first = [...document.querySelectorAll('[data-meal-row]')].pop()?.getBoundingClientRect()
   return m && macros.P && macros.C && macros.F ? {
     text, label: m[2], plannedText: (hero.querySelector('[data-testid="day-kcal"]')?.textContent || '').trim(), targetText: m[1],
     totals: { calories: planned, protein: macros.P.actual, carbs: macros.C.actual, fat: macros.F.actual },
@@ -115,7 +120,7 @@ const header = async () => {
     // colour, the transparent background). An open ring is its border; the triangle is its stroke and colour.
     lineColour: getComputedStyle(verdict).color,
     markPaint: markStyle ? { background: markStyle.backgroundColor, border: markStyle.borderTopColor, borderWidth: markStyle.borderTopWidth, color: markStyle.color, stroke: markStyle.stroke } : null,
-    atHeadOfMeals: !!mh && !!first && r.top >= mh.bottom - 1 && r.bottom <= first.top + 1,
+    atHeadOfMeals: !!mh && !!first && r.top >= first.bottom - 1,
   } : null
 })()`)
 }
@@ -202,6 +207,7 @@ console.log('\n3. The bands: green, amber and red, each its own mark, none in th
   check('3g. no paint of either mark is an amber or orange colour', !!ap && !!rp && ![ap.background, ap.border, ap.color, rp.color, rp.stroke].some(warm), [ap, rp])
 }
 
+check('4. while the resize offer stands, the calorie gap is not said a second time under the meals', seenOffered.length > 0 && seenOffered.every(o => o.twice === false), seenOffered)
 console.log(`\n${ran} checks ran.`)
 clearTimeout(watchdog)
 finishing = true
