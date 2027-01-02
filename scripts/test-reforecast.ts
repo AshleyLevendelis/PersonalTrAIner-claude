@@ -401,13 +401,13 @@ console.log('\n10. The card (item 2): the kept-up path never jumps past one sess
   const ahead = { printedKg: 110, printedThenKg: 100, todayIsDeload: false, lastWasDeload: false }
   const rec = { weightKg: 100, lastWeightKg: 100, didProgress: false, effort: null, fellShort: false, note: 'Held.' } as never
   const free = cardLoadFor(rec, { ...ahead, move: { lowerBodyCompound: false, noCatchUp: false } }, BENCH)
-  check(`a re-forecast week at 110 over a kept-up 100: today ${free.weightKg}, at most 5% (105)`, free.weightKg <= 105 && free.weightKg > 100, free)
+  check(`a re-forecast week at 110 over a kept-up 100: today still ${free.weightKg}: his log moves the card, the plan does not`, free.weightKg === 100, free)
   const barredCard = cardLoadFor(rec, { ...ahead, move: { lowerBodyCompound: false, noCatchUp: true } }, BENCH)
-  check(`...barred from catching up: one step (${barredCard.weightKg})`, barredCard.weightKg === 100 + getLoadIncrementKg(bench, categorize(bench), 100), barredCard)
+  check('...barred from catching up: the same', barredCard.weightKg === 100, barredCard)
   const noMove = cardLoadFor(rec, ahead, BENCH)
-  check('...no lifter shape given: one step (fails safe)', noMove.weightKg === 100 + getLoadIncrementKg(bench, categorize(bench), 100))
+  check('...no lifter shape given: the same', noMove.weightKg === 100)
   const near = cardLoadFor(rec, { printedKg: 102.5, printedThenKg: 100, todayIsDeload: false, lastWasDeload: false, move: { lowerBodyCompound: false, noCatchUp: false } }, BENCH)
-  check('...a plan one step ahead is taken whole (102.5), as before', near.weightKg === 102.5 && /this week's 102.5kg/.test(near.note), near)
+  check('...nor by a plan one step ahead', near.weightKg === 100, near)
   const ctx = { experience: 'advanced', flaggedJoints: [] as string[], otherInjury: false, pregnant: false, healthKnown: true }
   check('item 11: a known health condition is barred from catch-up; none is not', catchUpBarred(BENCH, { ...ctx, healthCondition: true }) && !catchUpBarred(BENCH, ctx))
   check('item 11: lifterContextOf carries it', lifterContextOf({ ...p, health_conditions: ['high_blood_pressure'] })?.healthCondition === true && lifterContextOf(p)?.healthCondition === false)

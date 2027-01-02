@@ -195,12 +195,24 @@ export function cappedAtPrescribedTop(reps: string, prescribedReps: string | nul
   return top != null && Number.isFinite(n) && n > top ? String(top) : reps
 }
 
+/** How far past last time's reps, or past the bottom of the range at a weight new to him, an untouched box aims. */
+const AIM_AHEAD = 2
+/**
+ * IN A WIDE RANGE THE BOX AIMS WHERE HE IS (2 Jan 2027, with the sheets' steady 8-12): the weight has just gone up and 12 is four reps past what he will do, so the box says 10; he did 10 there last time, so
+ * it says 12. A tick still logs the number in the box, and the top of the range still earns the step. In a range three wide or less that is the top anyway. Null (the top) with nothing to read.
+ */
+function firstSetReps(input: { blank: BlankWeight; typedKg?: number | null; lastTimeReps?: number | null; lastTimeKg?: number | null; prescribedReps: string | null | undefined }): string | null {
+  const m = /^(\d+)\s*-\s*(\d+)$/.exec((input.prescribedReps ?? '').trim()), today = input.typedKg ?? Number(input.blank.text), then = Number(input.lastTimeKg), reps = Number(input.lastTimeReps)
+  if (!m || !(today > 0) || !(then > 0) || !(reps > 0) || today < then) return null
+  return String(Math.min(Number(m[2]), Math.max(Number(m[1]), today > then ? Number(m[1]) : reps) + AIM_AHEAD))
+}
+
 /**
  * WHAT A WORKING SET'S EMPTY REPS BOX HOLDS, ONE RULE (22 Dec 2026, docs/plans/weights-that-rise.md) for the box, its tick,
  * the Log set button, the watch (they read the row) and the measuring script. The first set offers the TOP of today's
  * range (his 11 Dec "a ticked set counts as the prescribed reps"); a later set at the same weight copies the set just done
  * (his 27 Nov "Copy the last set"), never past the top and NEVER UNDER THE BOTTOM of today's range. Last time's reps are the
- * hint under the row, not the offer: at the same weight as last week they were under this week's range (187 sessions in
+ * hint under the row, not the offer (but see firstSetReps: where the range is five reps or wider they say how far up it to aim): at the same weight as last week they were under this week's range (187 sessions in
  * the audit's simulation), the tick saved them and the next set was cut for being short. A time or a distance has no range
  * to aim at, so it keeps last time's own.
  */
@@ -213,12 +225,13 @@ export function blankWorkingRepsFor(input: {
   typedKg?: number | null
   loggedWorkingSets: readonly { set_number: number; weight_kg?: number | null; reps_completed?: number | null }[]
   lastTimeReps?: number | null
+  lastTimeKg?: number | null
   prescribedReps: string | null | undefined
 }): string {
   const range = /^(\d+)(?:\s*-\s*(\d+))?$/.exec((input.prescribedReps ?? '').trim())
   if (!range && input.blank.source === 'last_time' && Number(input.lastTimeReps) > 0) return String(input.lastTimeReps)
   const copied = carriedRepsFor(input)
     ?? (input.typedKg != null ? sameWeightRepsFor({ weightKg: input.typedKg, setNumber: input.setNumber, loggedWorkingSets: input.loggedWorkingSets, prescribedReps: input.prescribedReps }) : null)
-  if (copied == null) return tickedRepsFor(input.prescribedReps)
+  if (copied == null) return firstSetReps(input) ?? tickedRepsFor(input.prescribedReps)
   return range && Number(copied) < Number(range[1]) ? range[1] : copied
 }

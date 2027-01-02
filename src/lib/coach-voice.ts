@@ -1677,7 +1677,7 @@ export function effortLine(effort: 'easy' | 'right' | 'hard',
     if (easyMove === 'reps_first') return 'Next time: reps first, then the weight. One step is a big jump here.'
     return 'Next time starts heavier and finds your weight.'
   }
-  if (effort === 'right') return 'Good. Keep this up and the weight goes up.'
+  if (effort === 'right') return 'Good. Every set at the top of the range moves the weight up.'
   return 'Next time holds this weight.'
 }
 

@@ -674,7 +674,7 @@ export function SetGrid({
     const ghost = ghostFor(ref)
     const blank = plainWorkingBlankFor(ref)
     return blankWorkingRepsFor({ setNumber: ref.setNumber, blank, nudged: blank.source === 'carried' && !!nudgeFor(ref), typedKg: typedKg ? Number(typedKg) : null,
-      loggedWorkingSets: existingLogs, lastTimeReps: ghost ? Number(ghost.reps_completed) : null, prescribedReps })
+      loggedWorkingSets: existingLogs, lastTimeReps: ghost ? Number(ghost.reps_completed) : null, lastTimeKg: ghost ? Number(ghost.weight_kg) : null, prescribedReps })
   }
   const drivingGhostFor = (ref: SetRef) => {
     const g = ghostFor(ref)

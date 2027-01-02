@@ -68,8 +68,11 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
     if (under >= HOLD_SETS_UNDER) {
       return { kind: 'hold', rowAddedKg: 0, note: `${under} of ${Math.max(prescribedSets, last.sets.length)} sets came in under ${repLow} last time: bodyweight today, and get every set to ${repLow} before any added weight.` }
     }
-    // THE PLAN'S OWN BELT STANDS until his log carries one (one rule for both routes, the lead's review MUST 1).
-    return null
+    // ADDED WEIGHT IS EARNED LIKE ANY OTHER (2 Jan 2027): every set at the top at bodyweight first, and then the smallest plate. The plan's own belt had
+    // stood until his log carried one: 6, 6, 6, 5 at bodyweight and +5 kg the week after.
+    return movesOn(last, repHigh, prescribedSets) && last.effort !== 'hard'
+      ? { kind: 'chase', rowAddedKg: Math.min(BODYWEIGHT_ADDED_OFFER_KG, input.planAddedKg, allowance!.maxKg), note: `${repHigh} on every set at bodyweight, so +${kg(Math.min(BODYWEIGHT_ADDED_OFFER_KG, input.planAddedKg, allowance!.maxKg))} today on ${allowance!.phrase}.` }
+      : { kind: 'hold', rowAddedKg: 0, note: `Bodyweight today: ${repHigh} on every set earns the first added weight.` }
   }
 
   if (belt != null) {
@@ -81,9 +84,11 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
     const cap = capped < belt ? ` (+${kg(capped)}, the most for this lift)` : ''
     // A BELT OUT OF REACH COMES DOWN AT ONCE, whatever he answered (22 Dec 2026, the loaded lifts' rule, outOfReach): three single reps at +12.5 kg on a 6-8 had read "+12.5 again" for ever.
     const tooHeavy = outOfReach(last.sets.slice(0, Math.max(1, prescribedSets)).filter(x => (x.addedKg ?? 0) >= belt).map(x => x.reps), repLow)
-    if (tooHeavy || (last.effort === 'hard' && before?.effort === 'hard' && beltOf(before) != null)) {
+    // (Hard or short two sessions running comes down, the loaded lifts' rule. Short twice had held for ever: +10 kg x 5, 4, 4, 3 three weeks running.)
+    const missed = (s: BodyweightSession) => s.effort === 'hard' || setsUnder(s, repLow, prescribedSets) >= HOLD_SETS_UNDER
+    if (tooHeavy || (missed(last) && before != null && beltOf(before) != null && beltOf(before)! >= belt && missed(before))) {
       const down = Math.max(0, capped - BODYWEIGHT_ADDED_OFFER_KG)
-      const why = tooHeavy ? `Well short of ${repLow} reps last time` : 'Too hard twice running'
+      const why = tooHeavy ? `Well short of ${repLow} reps last time` : last.effort === 'hard' && before!.effort === 'hard' ? 'Too hard twice running' : 'Hard two sessions running'
       return down > 0
         ? { kind: 'down', rowAddedKg: down, note: `${why}: down to +${kg(down)} today, same ${range}.` }
         : { kind: 'down', rowAddedKg: noBelt, note: `${why}: bodyweight today, same ${range}.` }

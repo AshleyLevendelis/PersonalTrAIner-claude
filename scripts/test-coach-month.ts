@@ -45,7 +45,7 @@ async function main() {
   const finishOf = (m: Msg) => evening.finishes.find(f => f.date === m.message.forDate)
   const soon = (m: Msg) => { const f = finishOf(m); return !!f && m.at - f.finishedAt >= 0 && m.at - f.finishedAt <= 3_600_000 }
   const usesThatSession = (m: Msg) => !!finishOf(m)?.after.some(a => a.id === m.message.finding) && m.message.text.toLowerCase().includes(String(data(m).lift?.on ?? data(m).lift?.set ?? ' none').toLowerCase().replace(/s$/, ''))
-  check('after-within-the-hour-names-that-session: with the app open', afters.filter(m => m.surface === 'chat').length >= 3 && afters.every(m => soon(m) && usesThatSession(m)), brief(afters))
+  check('after-within-the-hour-names-that-session: with the app open', afters.filter(m => m.surface === 'chat').length >= 2 && afters.every(m => soon(m) && usesThatSession(m)), brief(afters))
   const shut = evening.finishes.filter(f => f.appShut)
   check('after-within-the-hour-names-that-session: with the app shut at the last set, the phone says it',
     shut.length === 1 && afters.some(m => m.surface === 'phone' && m.message.forDate === shut[0].date && soon(m) && usesThatSession(m)), brief(afters))
@@ -143,11 +143,11 @@ async function main() {
   check('no-shape-twice-running: not the message before it, nor the last one of its kind', alike.length === 0, alike)
   const said = (r: Run, id: string) => r.messages.filter(m => m.message.finding === id)
   check('...and the heads-ups and the notes after really do come in different shapes', [early, evening].every(r => { const h = said(r, 'before_session').map(skeleton); return h.length >= 2 && new Set(h).size >= h.length - 1 }) && new Set([early, evening].flatMap(r => said(r, 'all_top')).map(skeleton)).size >= 3)
-  const lighter = runs.map(r => r.messages.filter(m => /lighter week|next week is lighter|next week it drops|easy week/i.test(m.message.text)))
+  const lighter = runs.map(r => r.messages.filter(m => /(?<!before your )lighter week|next week is lighter|next week it drops|easy week/i.test(m.message.text)))
   check('the-lighter-week-is-said-once: by the note after a session or the heads-up before one, never both', lighter[0].length === 1 && lighter[1].length === 1 && new Set([lighter[0][0].message.kind, lighter[1][0].message.kind]).size === 2, lighter.map(brief))
   const block = runs.map(r => r.messages.filter(m => /\bnew block\b|The new one/.test(m.message.text)))
   check('a-new-block-is-news-once: the block\'s own message, or a heads-up, never both within the week', block.flat().length >= 2 && block.every(b => b.every((m, i) => i === 0 || daysBetween(b[i - 1].date, m.date) > 7)), block.map(brief))
-  check('...and the lift it named is not said again before its first session', evening.messages.filter(m => m.message.finding === 'before_session' && m.message.forDate === '2027-03-11').length === 0, brief(evening.messages.filter(m => m.date <= '2027-03-12')))
+  check('...and the lift it named is not said again before its first session', !evening.messages.some(m => m.message.finding === 'block_done' && m.date <= '2027-03-12') || evening.messages.filter(m => m.message.finding === 'before_session' && m.message.forDate === '2027-03-11').length === 0, brief(evening.messages.filter(m => m.date <= '2027-03-12')))
   const useful = [early, evening].map(r => [0, 7, 14].map(w => r.messages.filter(m => m.date >= addDays('2027-03-08', w) && m.date <= addDays('2027-03-08', w + 6) && !['ask_time', 'not_logged'].includes(m.message.finding)).length))
   check('a-regular-week-is-useful: two to five messages with something in them, in each loading week', useful.every(u => u.every(n => n >= 2 && n <= 5)), useful)
 

@@ -18,7 +18,7 @@ import { rampTodayOf } from '../../src/lib/ramp-today'
 import { layoffStatus, easesWeights } from '../../src/lib/layoff'
 import { getLastWorkingSessionDate } from '../../src/lib/set-log-store'
 import { setNudgeFor, repRange } from '../../src/lib/set-nudge'
-import { blankWeightFor, carriedWeightFor, tooMuchTodayKg } from '../../src/lib/set-row'
+import { blankWeightFor, blankWorkingRepsFor, carriedWeightFor, tooMuchTodayKg } from '../../src/lib/set-row'
 import { EFFORT_RPE, PROBE_RPE } from '../../src/lib/lift-effort'
 import { planCalibrationAnchors } from '../../src/lib/calibration-anchor'
 import { forecastFrom } from '../../src/lib/reforecast'
@@ -165,7 +165,11 @@ async function main() {
             last = cap
             reps = Math.min(hi, Math.floor(cap) - 1)
             if (reps < lo) reps = Math.min(lo, Math.floor(cap))
-            if (TICKER && cap >= lo) reps = hi
+            // (He ticks: what is saved is the number in the box, set-row.ts; a later set copies the one before.)
+            if (TICKER && cap >= lo) {
+              const before = rows.filter(r => r.exercise_name === ex.name && r.date < date && !(plan.find(x => x.week_number === r.week_number)?.is_deload)), on = before.at(-1)?.date, ghost = before.find(r => r.date === on && r.set_number === s)
+              reps = Math.max(lo, Number(blankWorkingRepsFor({ setNumber: s, blank: { text: String(kg ?? ''), source: s > 1 ? 'carried' : 'plan', fromSet: s > 1 ? s - 1 : undefined } as any, nudged: false, loggedWorkingSets: logs, lastTimeReps: ghost?.reps_completed ?? null, lastTimeKg: ghost?.weight_kg ?? null, prescribedReps: String(rowEx.reps) })))
+            }
             if (reps < 1) { fails.push(`w${w} ${ex.name}: 0 reps at ${kg ?? 'bodyweight'}`); continue }
           } else { last = hi + 3 } // timed holds, bands and warm-up moves: as prescribed, nothing to model
           logs.push({ session_id: `${pid}|${date}`, user_id: pid, date, exercise_name: ex.name, exercise_id: getExerciseId(ex.name), week_number: w, day: dn, set_number: s,

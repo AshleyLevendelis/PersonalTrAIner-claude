@@ -56,7 +56,7 @@ async function main() {
     const PRESS = 'Chest Press Machine', down: Given[] = [[67.5, 7, 9.5], [65, 8, 9.5], [62.5, 8, 8]], flat: Given[] = [[62.5, 9], [62.5, 9], [62.5, 9, 8]]
     const twice = (first: Given[]) => ask(PRESS, flat, [8, 10], { readSets: async (b: string) => (b > '2026-11-02' ? logOf(PRESS, '2026-11-02', flat) : b > '2026-10-26' ? logOf(PRESS, '2026-10-26', first) : []) })
     check('the session he came down in is not the first of two About rights: 62.5 stays, not 67.5 again', (await twice(down)).weightKg === 62.5, await twice(down))
-    check('...where two sessions at 62.5 are', (await twice(flat)).weightKg > 62.5, await twice(flat))
+    check('...nor do two sessions at 62.5, short of the top: only every set there moves it', (await twice(flat)).weightKg === 62.5, await twice(flat))
     const slot = row(TRAP, 137.5, '6-8'), before = beforeDeloadOf(logOf(TRAP, '2026-10-19', HARD_DAY), slot, [6, 8], [6, 8])
     const back = resumeAfterDeloadFor(TRAP, before, [6, 8], { lowerBodyCompound: true, noCatchUp: false })
     check('after a deload the same: a step from 122.5, never back at the 130 he called Hard', back! >= 122.5 && back! < 130, back)
@@ -177,8 +177,8 @@ async function main() {
     const INC = 'Incline Dumbbell Press', resume = (sets: Given[]) => resumeAfterDeloadFor(INC, beforeDeloadOf(logOf(INC, '2026-09-21', sets), row(INC, 30, '8-10'), [8, 10], [8, 10]), [8, 10], { lowerBodyCompound: false, noCatchUp: false })
     check('the same over a deload: 30 up to 42 x 8, then back at 42', resume([[30, 10], [34, 10], [38, 10], [42, 8]]) === 42, resume([[30, 10], [34, 10], [38, 10], [42, 8]]))
     const ramp = { ...row(INC, 42, '8-10'), per_set_load: [30, 34, 38, 42].map((load_kg, i) => ({ set_number: i + 1, load_kg })) } as unknown as Exercise
-    check('...but a build the plan itself asked for is not a climb', resumeAfterDeloadFor(INC, beforeDeloadOf(logOf(INC, '2026-09-21', [[30, 10], [34, 10], [38, 10], [42, 8]]), ramp, [8, 10], [8, 10]), [8, 10], { lowerBodyCompound: false, noCatchUp: false })! > 42)
-    check('...and a session at one weight still takes its step', resume([[42, 9], [42, 9], [42, 8], [42, 8]])! > 42)
+    check('...but a build the plan itself asked for is not a climb', resumeAfterDeloadFor(INC, beforeDeloadOf(logOf(INC, '2026-09-21', [[30, 10], [34, 10], [38, 10], [42, 10]]), ramp, [8, 10], [8, 10]), [8, 10], { lowerBodyCompound: false, noCatchUp: false })! > 42)
+    check('...and a session at one weight takes its step at the top of the range, and not short of it', resume([[42, 10], [42, 10], [42, 10], [42, 10]])! > 42 && resume([[42, 9], [42, 9], [42, 8], [42, 8]]) === 42)
   }
 
   console.log('\n7. The weeks ahead come down to a lift he is still finding, and only then')

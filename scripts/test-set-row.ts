@@ -92,10 +92,10 @@ console.log('\n4. The grid asks the one decision everywhere')
   // RE-ANCHORED 2 Nov 2026: the call also passes the bar for this lift (an EZ bar is 10 kg). The weight is the property.
   check('the plate calculator opens on that same value', /onOpenPlateCalc\(parseFloat\(input\.weight \|\| defaultWeightFor\(ref\)\) \|\| 0(, plateBarKg\(catalogEntry\))?\)/.test(grid))
   // ONE read of last session's weight in the whole grid: the blank decision's
-  // own input. Any second read is a second route into a box or a save.
+  // own input, and the reps box's (which only asks whether the weight went up). Any third read is a second route into a box or a save.
   const ghostWeightReads = grid.match(/ghost(?:For\([^)]*\))?!?\??\.weight_kg/g) ?? []
   check('nothing reads last session\'s weight straight into a box or a save',
-    ghostWeightReads.length === 1 && /lastTimeKg: ghost \? Number\(ghost\.weight_kg\)/.test(fn), ghostWeightReads)
+    ghostWeightReads.length === 2 && /lastTimeReps: [^\n]*lastTimeKg: ghost \? Number\(ghost\.weight_kg\) : null, prescribedReps/.test(grid) && /lastTimeKg: ghost \? Number\(ghost\.weight_kg\)/.test(fn), ghostWeightReads)
   check('last session drives a row only when the blank box says so, and as a whole',
     /return g && workingBlankFor\(ref\)\.source === 'last_time' \? g : undefined/.test(grid)
     && (grid.match(/const ghost = drivingGhostFor\(ref\)/g) ?? []).length === 2)

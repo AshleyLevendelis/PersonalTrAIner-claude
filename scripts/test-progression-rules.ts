@@ -60,7 +60,8 @@ const UPPER = { lowerBodyCompound: false, noCatchUp: false }
 const LOWER = { lowerBodyCompound: true, noCatchUp: false }
 const BARRED = { lowerBodyCompound: true, noCatchUp: true }
 const pre = { sets: [{ kg: 100, reps: 10 }, { kg: 100, reps: 10 }, { kg: 100, reps: 9 }], low: 8, high: 10, effort: null, printedThenKg: 95, prescribedSets: 3 }
-check('2a. the same range, the session done: what he lifted plus one step', resumeAfterDeloadKg(pre, [8, 10], 2.5, plate, UPPER) === 102.5)
+check('2a. the same range, short of the top: what he lifted, no more', resumeAfterDeloadKg(pre, [8, 10], 2.5, plate, UPPER) === 100)
+check('2a2. ...and every set at the top: one step', resumeAfterDeloadKg({ ...pre, sets: pre.sets.map(x => ({ ...x, reps: 10 })) }, [8, 10], 2.5, plate, UPPER) === 102.5)
 check('2b. ...a Hard session: what he lifted, no step', resumeAfterDeloadKg({ ...pre, effort: 'hard' }, [8, 10], 2.5, plate, UPPER) === 100)
 check('2c. ...a set short of the range: no step', resumeAfterDeloadKg({ ...pre, sets: [...pre.sets, { kg: 100, reps: 6 }], prescribedSets: 4 }, [8, 10], 2.5, plate, UPPER) === 100)
 const toFive = resumeAfterDeloadKg(pre, [4, 6], 2.5, plate, UPPER)
@@ -80,17 +81,17 @@ check('2e2. a session cut short before the deload holds (L8): 100 on the same ra
 const ctx = { printedKg: 90, printedThenKg: 95, todayIsDeload: false, lastWasDeload: true, todayRange: [8, 10] as [number, number], move: UPPER }
 const rec = { weightKg: 70, lastWeightKg: 70, didProgress: false, note: '' }
 const back = cardLoadFor(rec, { ...ctx, beforeDeload: pre }, 'Barbell Bench Press')
-check('2f. the card resumes at 102.5, never the printed 90 (the old cap)', back.weightKg === 102.5 && /100kg before it/.test(back.note), back)
+check('2f. the card resumes at 100, never the printed 90 (the old cap)', back.weightKg === 100 && /100kg you lifted before it/.test(back.note), back)
 const keptUp = cardLoadFor(rec, { ...ctx, printedKg: 105, beforeDeload: pre }, 'Barbell Bench Press')
-check('2g. the printed number wins where it is higher and he kept up with the plan', keptUp.weightKg === 105, keptUp)
+check('2g. a higher printed number does not raise it: his log does', keptUp.weightKg === 100, keptUp)
 const keptUpFar = cardLoadFor(rec, { ...ctx, printedKg: 110, beforeDeload: pre }, 'Barbell Bench Press')
-check('2g2. ...but no further than one session moves it (110 printed, 105 the 5% ceiling from his 100)', keptUpFar.weightKg === 105, keptUpFar)
+check('2g2. ...however much higher', keptUpFar.weightKg === 100, keptUpFar)
 const keptUpCut = cardLoadFor(rec, { ...ctx, printedKg: 105, beforeDeload: cut }, 'Barbell Bench Press')
 check('2g3. ...and never off a session cut short before the deload (L8): 100', keptUpCut.weightKg === 100, keptUpCut)
 const noMove = cardLoadFor(rec, { ...ctx, move: undefined, printedKg: 105, beforeDeload: pre }, 'Barbell Bench Press')
-check('2g4. with no lifter context the card moves one step at most (not known is no catch-up, S1)', noMove.weightKg === 102.5, noMove)
+check('2g4. ...nor with no lifter context', noMove.weightKg === 100, noMove)
 const behind = cardLoadFor(rec, { ...ctx, printedKg: 110, beforeDeload: { ...pre, printedThenKg: 105 } }, 'Barbell Bench Press')
-check('2h. ...and not where he was under the plan before the deload', behind.weightKg === 102.5, behind)
+check('2h. ...nor where he was under the plan before the deload', behind.weightKg === 100, behind)
 const nothing = cardLoadFor(rec, { ...ctx, printedKg: 90 }, 'Barbell Bench Press')
 check('2i. nothing before the deload to read: the old estimate from the deload\'s own weight', nothing.weightKg === 90, nothing)
 

@@ -108,7 +108,9 @@ check('1af. from +2.5: bodyweight, no belt on the row', beltLight?.kind === 'dow
 
 console.log('\n   The plan\'s own belt and a belt carried over')
 const planNoHistory = step(s([10, 10, 10]), { allowance: OPEN, planAddedKg: 10 })
-check('1v. the plan prints +10 and he has no belt history: the plan\'s number stands (no rule of the card over it)', planNoHistory === null, planNoHistory)
+check('1v. the plan prints +10 and he has no belt history: every set at the top earns the smallest plate, not the +10', planNoHistory?.rowAddedKg === 2.5, planNoHistory)
+const planShort = step(s([9, 8, 7]), { allowance: OPEN, planAddedKg: 10 })
+check('1v2. ...and short of the top, none of it', planShort?.rowAddedKg === 0, planShort)
 const planBelt = step(s([10, 10, 10], null, 7.5), { allowance: OPEN, planAddedKg: 12.5 })
 check('1w. the plan prints +12.5, he did +7.5 at the top: OFFERED the plan\'s +12.5 (never applied), the row keeps +7.5', planBelt?.kind === 'add_load' && planBelt.offerKg === 12.5 && planBelt.rowAddedKg === 7.5, planBelt)
 const planHard = step(s([10, 10, 10], 'hard', 7.5), { allowance: OPEN, planAddedKg: 10 })

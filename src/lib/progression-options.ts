@@ -14,7 +14,7 @@
 //
 //   tell_effort   The Too easy / About right / Too hard answer after a lift's last set (his 11 Nov ruling, "One tap per
 //                 lift"), or told to the coach (propose_lift_effort). Too easy: the next session STARTS about 10% up and
-//                 finds his weight. About right two sessions running at one weight: up a step. Too hard: held; two
+//                 finds his weight. About right: reps to the top of the range, then a step. Too hard: held; two
 //                 running come down a step. A session ticked through with no answer records the TOP of the range (his 11 Dec
 //                 2026 ruling: a ticked set counts as the prescribed reps), so a lift done as written earns its step.
 //   add_a_rep     Double progression, the plan's own rule: the weight stays until every set reaches the top of the range,
@@ -184,7 +184,7 @@ export function readProgression(input: {
 
   const tellEffort: ProgressionOption = {
     key: 'tell_effort', tool: 'propose_lift_effort',
-    how: `Answer how it felt after the last set (or tell me): ${tooEasyHow(input.easyMove)}; About right two sessions running moves it up a step.`,
+    how: `Answer how it felt after the last set (or tell me): ${tooEasyHow(input.easyMove)}; every set at the top of the range moves it up a step.`,
   }
   const addRep: ProgressionOption = {
     key: 'add_a_rep', tool: null,

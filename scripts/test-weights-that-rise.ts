@@ -249,7 +249,7 @@ console.log('\n[3] "Too easy" never gives less than any other answer')
 {
   // THE LINE UNDER THE ANSWER AND THE COACH SAY THE SAME THING AS THE CARD.
   const BEGINNER = { experience: 'beginner', flaggedJoints: [] } as const
-  check('3c. short of the number, Too easy says reps first; at it, one step', tooEasyMove(10, RAISE, BEGINNER, { reps: [18, 17, 18], target: 18 }) === 'reps_first' && tooEasyMove(10, RAISE, BEGINNER, { reps: [18, 18, 18], target: 18 }) === 'step')
+  check('3c. where a step would not leave eight reps, Too easy says reps first; where it would, one step', tooEasyMove(10, RAISE, BEGINNER, { reps: [10, 10, 10], target: 18 }) === 'reps_first' && tooEasyMove(10, RAISE, BEGINNER, { reps: [18, 18, 18], target: 18 }) === 'step')
   const row = readFileSync('src/components/exercise/ExerciseRow.tsx', 'utf8'), grid = readFileSync('src/components/exercise/SetGrid.tsx', 'utf8')
   check('3d. the card hands its number to the row that asks (source)', /repsPromise=\{progressionNote\?\.promise\}/.test(row) && /target: repsPromise, low: /.test(grid))
   const m = raises(10)
@@ -480,7 +480,7 @@ console.log('\n[9b2] A weight he has just failed is not back on the next card')
   const bar = await next(5, [[62.5, 2], [60, 8], [60, 8], [60, 8]])
   check('9u2. 62.5 x 2, then 60 x 8, and the plan prints 62.5 next: 60, naming the try', bar.kg === 60 && /62.5kg stopped at 2/.test(bar.note), bar)
   const far = await next(5, [[60, 8], [60, 8], [60, 8], [70, 3]])
-  check('9u3. ...a try at 70 says nothing about 62.5: the plan\'s 62.5 stands', far.kg === 62.5, far)
+  check('9u3. ...a try at 70 leaves him at the 60 he did: only every set at the top moves it', far.kg === 60, far)
   const over = await next(7, [[65, 3], [62.5, 8], [62.5, 8], [62.5, 8]]), near = await next(7, [[65, 5], [62.5, 8], [62.5, 8], [62.5, 8]])
   check('9u4. 65 x 3 in the last week, then a deload and a block of 4-6: 62.5, not the 65 he failed', over.kg === 62.5, over)
   check('9u5. ...65 x 5 is no failure of 4-6: 65', near.kg === 65, near)

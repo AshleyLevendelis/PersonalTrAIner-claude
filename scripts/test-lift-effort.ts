@@ -153,7 +153,7 @@ console.log('\n[5] About right: a step after two sessions running, so ticking al
   const once = await ask(session('2026-09-23', ticked(40), 'right'))
   check('5a. about right once: held', once?.weightKg === 40 && once.effort === 'right', once)
   const twice = await ask(session('2026-09-16', ticked(40), 'right'), session('2026-09-23', ticked(40), 'right'))
-  check('5b. about right twice running at one weight, every set done: one step', twice?.weightKg === 42.5 && twice.didProgress === true, twice)
+  check('5b. about right twice running short of the top: held, only every set at the top moves it (it was a step until 2 Jan 2027)', twice?.weightKg === 40 && twice.didProgress === false, twice)
   const other = await ask(session('2026-09-16', ticked(37.5), 'right'), session('2026-09-23', ticked(40), 'right'))
   check('5c. ...not when the two sessions were at different weights', other?.weightKg === 40, other)
   const noAnswerBefore = await ask(session('2026-09-16', ticked(40)), session('2026-09-23', ticked(40), 'right'))
@@ -213,8 +213,8 @@ console.log('\n[8] Today\'s weight against the plan\'s own week')
   const followed = cardLoadFor(rec({}), plan({}), BENCH)
   // RE-ANCHORED 19 Dec 2026 (W6, the lead's review of W4+W5, item 2): the plan's number is taken only up to one session's
   // move from what he lifted (sessionRaiseCeilingKg; no lifter shape given reads as barred: one step). 40 -> 45 is 12.5%.
-  check('8a. a session done as written follows the plan, one session\'s move at a time: held at 40 by the log, the plan says 45, the card says 42.5', followed.weightKg === 42.5 && followed.didProgress === true && /on the way to this week's 45kg/.test(followed.note), followed)
-  check('8b. ...and says why', /done as planned/.test(followed.note) && /45kg/.test(followed.note), followed.note)
+  check('8a. held at 40 by the log, the plan says 45: the card says 40 (the plan\'s number had raised it until 2 Jan 2027)', followed.weightKg === 40 && followed.didProgress === false, followed)
+  check('8b. ...and the log\'s own line says why', followed.note === 'Held', followed.note)
   const under = cardLoadFor(rec({ weightKg: 35, lastWeightKg: 35 }), plan({}), BENCH)
   check('8c. a session lifted UNDER the plan stays on the log (her 14 Sep one-number ruling): 35, not 45', under.weightKg === 35, under)
   const hard = cardLoadFor(rec({ effort: 'hard' }), plan({}), BENCH)
@@ -236,8 +236,7 @@ console.log('\n[8] Today\'s weight against the plan\'s own week')
   check('8h2. too easy below the plan\'s next number, the plan out of one session\'s reach: the search starts at its own 44, and says it was too easy',
     easyBelowPlan.weightKg === 44 && easyBelowPlan.findWeight === true && /^Too easy last time, so today starts at 44kg\./.test(easyBelowPlan.note) && !/done as planned/.test(easyBelowPlan.note), easyBelowPlan)
   const easyNearPlan = cardLoadFor(rec({ weightKg: 41, findWeight: true, effort: 'easy', didProgress: true, note: easyNote.replace('44kg', '41kg') }), plan({ printedKg: 42.5 }), BENCH)
-  check('8h3. ...the plan\'s number within one session\'s move (42.5) starts the search there, and still says it was too easy',
-    easyNearPlan.weightKg === 42.5 && easyNearPlan.findWeight === true && /^Too easy last time, so today starts at 42\.5kg\./.test(easyNearPlan.note), easyNearPlan)
+  check('8h3. ...and a plan number just over his own search weight does not move it', easyNearPlan.weightKg === 41 && easyNearPlan.findWeight === true && /^Too easy last time/.test(easyNearPlan.note), easyNearPlan)
 
   // DELOAD WEEKS. The old card took the log's number whatever the week was.
   const deloadFollowed = cardLoadFor(rec({ weightKg: 102.5, lastWeightKg: 100, didProgress: true }), plan({ printedKg: 70, printedThenKg: 100, todayIsDeload: true }), BENCH)
@@ -274,7 +273,7 @@ console.log('\n[9] The words say what the rule does')
   const hard = await ask(session('2026-09-23', topped(40), 'hard'))
   check('9c. "Too hard" says next time holds this weight, and it does', /holds this weight/.test(effortLine('hard')) && hard?.weightKg === 40, effortLine('hard'))
   const right = await ask(session('2026-09-16', ticked(40), 'right'), session('2026-09-23', ticked(40), 'right'))
-  check('9d. "About right" says keeping it up raises the weight, and two running do', /Keep this up and the weight goes up/.test(effortLine('right')) && right?.weightKg === 42.5, effortLine('right'))
+  check('9d. "About right" says what raises the weight, and two running short of it do not', /Every set at the top of the range moves the weight up/.test(effortLine('right')) && right?.weightKg === 40, effortLine('right'))
   check('9e. no line promises a number', (['easy', 'right', 'hard'] as const).every(e => !/\d/.test(effortLine(e))))
 }
 
@@ -392,7 +391,7 @@ console.log('\n[B5b] Too easy, barred, on a small weight: reps first, and every 
   check('B5g. a beginner\'s Too easy on a 6 kg raise: the weight stays and the reps go to 15 before a +33% jump (20 until 2 Jan 2027)',
     rec?.weightKg === 6 && rec.didProgress === false && rec.repsTarget === 15 && /reps first/.test(rec.note) && !/up a step/.test(rec.note), rec)
   const card = cardLoadFor(rec!, { printedKg: 6, printedThenKg: 6, todayIsDeload: false, lastWasDeload: false }, LAT)
-  check('B5h. through the card: 6 kg, the row aims two past last time\'s 12 on the way to 15', card.weightKg === 6 && card.repsTarget === 15 && card.repsRow?.join() === '10,14', card)
+  check('B5h. through the card: 6 kg, the row is his range up to the 15', card.weightKg === 6 && card.repsTarget === 15 && card.repsRow?.join() === '10,15', card)
   // R5b (the lead's second review): the plan's next number one step up is the kept-up branch's raise; reps first wins.
   const stepUp = 6 + stepAt6
   const cardUp = cardLoadFor(rec!, { printedKg: stepUp, printedThenKg: 6, todayIsDeload: false, lastWasDeload: false }, LAT)

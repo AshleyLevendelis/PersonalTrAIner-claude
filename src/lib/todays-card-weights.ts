@@ -248,8 +248,10 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
   /** The same, asked once a lift however many new lifts are priced from it today. */
   const loadingRead = new Map<string, ReturnType<typeof lastLoadingBefore>>()
   const lastLoadingOnce = (ex: Exercise, before: string) => loadingRead.get(ex.name) ?? loadingRead.set(ex.name, lastLoadingBefore(ex, before)).get(ex.name)!
-  const planLast = (ex: Exercise, id: string, before: string) =>
-    planSessionSets(b => reads.lastSessionSets(profileId, id, b).catch(() => []), before, offPlanFor(ex.name), parseRepsLow(ex.reps), { prescribedSets: ex.sets, name: ex.name })
+  const planLast = (ex: Exercise, id: string, before: string) => {
+    const twin = PULL_TWIN[ex.name], name = twin && id === getExerciseId(twin) ? twin : ex.name
+    return planSessionSets(b => reads.lastSessionSets(profileId, id, b).catch(() => []), before, offPlanFor(name), parseRepsLow(ex.reps), { prescribedSets: ex.sets, name })
+  }
   // A LIFT'S FIRST SESSION IS A FIND-YOUR-WEIGHT SESSION (the lead, 4 Dec 2026, the simulator's F8: "says advanced, is
   // really novice" started at a median 1.37 x his true 10-rep weight). CSCS (the lead's): a first exposure to a loaded lift
   // with no log and no testing week must not exceed what a mis-rated lifter can do safely, so it opens at no more than
@@ -994,6 +996,7 @@ export function bodyweightAllowanceOf(ex: Exercise, ctx: { profile: UserProfile 
  * week or first session back reads nothing (the plan's own week stands, bodyweight, its own sets), and a last session
  * from a deload, a testing week or a different rep range is no history (the loaded path's lastWasDeload rule).
  */
+const PULL_TWIN: Readonly<Record<string, string>> = { 'Pull-Ups': 'Chin-Ups', 'Chin-Ups': 'Pull-Ups' }
 async function bodyweightCard(
   lastSessionSets: (exerciseId: string, before: string) => Promise<ExerciseSetLog[]>,
   { profileId, ex, today, profile, mesocycle, currentWeek, layoff, liveWeekPlan, planCreatedAt }: { profileId: string; ex: Exercise; today: string; profile: UserProfile | null | undefined; mesocycle: MesocycleWeek[] | null | undefined; currentWeek: MesocycleWeek | undefined; layoff: LayoffStatus; liveWeekPlan: CardWeightsInput['liveWeekPlan']; planCreatedAt: CardWeightsInput['planCreatedAt'] },
@@ -1004,10 +1007,13 @@ async function bodyweightCard(
   // nines, by "every set at 10", because the plan's week had climbed. The row, the reading and the promise use one range.
   const range = repRange(openingRepsOf(ex, mesocycle, currentWeek)) ?? printed
   const id = ex.id ?? getExerciseId(ex.name)
-  const last = await lastSessionSets(id, today)
+  // (A PULL-UP AND A CHIN-UP ARE ONE STRENGTH: where the plan prints added weight, whichever he did last speaks. A block of chin-ups, and his pull-ups had opened at the plan's +10 kg.)
+  const own = await lastSessionSets(id, today), twin = ex.suggested_added_load_kg != null ? PULL_TWIN[ex.name] : undefined
+  const other = twin ? await lastSessionSets(getExerciseId(twin), today) : []
+  const byTwin = other.length > 0 && (own[0]?.date ?? '') < (other[0].date ?? ''), last = byTwin ? other : own, readId = byTwin ? getExerciseId(twin!) : id, readName = byTwin ? twin! : ex.name
   if (last.length === 0) return [ex.name, null, 'bodyweight'] as const
   const lastDate = last[0]?.date ?? null
-  if (liftLayoff(layoff, await mainSlotLastDate(lastSessionSets, ex.name, lastDate, today), today).band !== 'none') return [ex.name, null, 'bodyweight'] as const
+  if (liftLayoff(layoff, await mainSlotLastDate(lastSessionSets, readName, lastDate, today), today).band !== 'none') return [ex.name, null, 'bodyweight'] as const
   // WHICH SESSIONS SPEAK FOR TODAY: one in this block is read against today's range ('same'; inside a block the plan
   // moves the range up a rep a week, 13-15, 14-16, 15-17, so the ramp is never counted twice); a deload or testing
   // week is read past ('paused'); a previous block is no history for the reps ('older': its range was reset on
@@ -1016,13 +1022,15 @@ async function bodyweightCard(
     if (!date) return 'older'
     const then = planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
     const thenWeek = then?.week != null ? mesocycle?.find(w => w.week_number === then.week) : undefined
+    // (Where the plan prints added weight, his testing week and the block before are what earn it: only a deload is read past.)
+    if (ex.suggested_added_load_kg != null) return thenWeek?.is_deload ? 'paused' : 'same'
     if (thenWeek?.is_deload || thenWeek?.isCalibrationWeek) return 'paused'
     return thenWeek?.block_number == null || currentWeek?.block_number == null || thenWeek.block_number === currentWeek.block_number ? 'same' : 'older'
   }
   const setsPrescribedOn = (date: string | null): number | null => {
     if (!date) return null
     const then = planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
-    return then?.days.flatMap(d => d.exercises).find(e => e.name === ex.name)?.sets ?? null
+    return then?.days.flatMap(d => d.exercises).find(e => e.name === readName)?.sets ?? null
   }
   const session = (rows: typeof last): BodyweightSession | null => rows.length === 0 ? null : {
     sets: [...rows].sort((a, b) => a.set_number - b.set_number)
@@ -1034,7 +1042,7 @@ async function bodyweightCard(
   let rows = last
   let kind = kindOf(lastDate)
   for (let i = 0; i < 6 && kind === 'paused' && rows.length > 0; i++) {
-    rows = await lastSessionSets(id, rows[0].date).catch(() => [])
+    rows = await lastSessionSets(readId, rows[0].date).catch(() => [])
     kind = rows.length > 0 ? kindOf(rows[0].date) : 'older'
   }
   const beltIn = (r: typeof last) => { const kg = r.map(x => x.added_load_kg ?? 0).filter(v => v > 0); return kg.length ? Math.max(...kg) : null }
@@ -1045,7 +1053,7 @@ async function bodyweightCard(
   const older = kind === 'older' && rows.length > 0 ? session(rows) : null
   const outgrew = !!older && older.sets.length > 0 && older.sets.every(x => x.reps >= range[1])
   const lastSession = kind === 'same' ? session(rows) : outgrew ? older : null
-  const beforeRows = kind === 'same' && rows[0]?.date ? await lastSessionSets(id, rows[0].date).catch(() => []) : []
+  const beforeRows = kind === 'same' && rows[0]?.date ? await lastSessionSets(readId, rows[0].date).catch(() => []) : []
   const entry = getExerciseEntry(ex.name)
   // The rule itself loads on demand, off the first paint (the lead's re-review).
   const { bodyweightNextStep } = await import('./bodyweight-next-step')
