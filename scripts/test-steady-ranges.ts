@@ -1,11 +1,14 @@
 // test:steady-ranges: one range a kind of lift, one rule for a weight, and added weight that is earned (2 Jan 2027, docs/plans/session-blueprints/blueprints.md (k)).
 import { REPS, SPLITS } from '../src/lib/session-blueprints'
 import { blueprintBlocks, type BlueprintWeek } from '../src/lib/blueprint-week'
-import { repsFirstRow, repsFirstTarget, kitCeilingRow, heldRow } from '../src/lib/reps-first'
+import { repsFirstRow, repsFirstTarget, kitCeilingRow, reachOf, openAt } from '../src/lib/reps-first'
 import { resumeAfterDeloadKg, cardLoadFor } from '../src/lib/progression-engine'
 import { bodyweightNextStep } from '../src/lib/bodyweight-next-step'
 import { blankWorkingRepsFor } from '../src/lib/set-row'
 import { runningWeek } from '../src/lib/running'
+import { probeNextKg } from '../src/lib/load-prescription'
+import { testingWeekEvidence } from '../src/lib/calibration-anchor'
+import { getExerciseEntry } from '../src/lib/exercise-db'
 import { crowd } from './blueprint-crowd'
 
 let ran = 0, failures = 0
@@ -19,13 +22,20 @@ const rows = people.flatMap(({ p, ws }) => ws.flatMap(w => w.days.flatMap(d => d
 const heavy = rows.filter(({ r }) => /^[1-7]-\d+$/.test(r.reps) && /Squats$|Deadlift|Bench|Leg Press|Row|Curl|Raise/.test(r.name) && !/Bodyweight|Table|Towel|Pike/.test(r.name))
 check('nothing but an advanced conditioning lead goes under eight', heavy.every(({ p, r }) => r.tier === 1 && p.fitness_goal === 'conditioning' && p.training_experience === 'advanced'), heavy.slice(0, 2).map(x => `${x.r.name} ${x.r.reps}`))
 check('...and that is there to see', heavy.length > 0)
-check('a row never shows more than six numbers', [[2, 2], [5, 2.5], [20, 2]].every(([kg, st]) => ([[8, 12], [10, 15], [6, 12]] as [number, number][]).every(r => { const t = repsFirstTarget(kg, st, r); return [repsFirstRow(r, t, 0), repsFirstRow(r, t, 14), kitCeilingRow(r, 19), heldRow([6, 15], 13)].every(([a, b]) => b - a <= 5) })))
+check('a row never shows more than six numbers', [[2, 2], [5, 2.5], [20, 2]].every(([kg, st]) => ([[8, 12], [10, 15], [6, 10]] as [number, number][]).every(r => { const t = repsFirstTarget(kg, st, r); return [repsFirstRow(r, t, 0), repsFirstRow(r, t, 14), kitCeilingRow(r, 19), kitCeilingRow(r, 30)].every(([a, b]) => b - a <= 5) })))
 
 console.log('2. One rule for a weight')
 const pre = (reps: number[]) => ({ sets: reps.map(n => ({ kg: 60, reps: n })), low: 8, high: 12, effort: null, prescribedSets: 3 })
 const resume = (reps: number[]) => resumeAfterDeloadKg(pre(reps), [8, 12], 2.5, kg => Math.round(kg / 2.5) * 2.5, { lowerBodyCompound: false, noCatchUp: false })
 check('over a deload: every set at the top goes up, short of it holds', resume([12, 12, 12]) === 62.5 && resume([12, 11, 10]) === 60, [resume([12, 12, 12]), resume([12, 11, 10])])
 check('the plan\'s own next number never raises the card', cardLoadFor({ weightKg: 60, lastWeightKg: 60, didProgress: false, note: '' }, { printedKg: 65, printedThenKg: 60, todayIsDeload: false, lastWasDeload: false }, 'Barbell Bench Press').weightKg === 60)
+// The last set is the tired one: a rep short of the top on it alone is the step, and two short, or anybody held to one step at a time, is not.
+check('over a deload the last set a rep short still goes up, two short does not', resume([12, 12, 11]) === 62.5 && resume([12, 12, 10]) === 60 && resume([12, 11, 12]) === 60, [resume([12, 12, 11]), resume([12, 12, 10]), resume([12, 11, 12])])
+check('...and not for somebody held to one step at a time', resumeAfterDeloadKg(pre([12, 12, 11]), [8, 12], 2.5, kg => kg, { lowerBodyCompound: false, noCatchUp: true }) === 60)
+check('what he reached: the lowest set, or the others where the last is one short', reachOf([12, 12, 11], false) === 12 && reachOf([12, 12, 11], true) === 11 && reachOf([12, 12, 9], false) === 10 && reachOf([12], false) === 12, [reachOf([12, 12, 11], false), reachOf([12, 12, 9], false)])
+const AT = (best: number) => ({ kg: 12, opening: [8, 12] as [number, number], target: 15, best })
+check('a step that lands under his range is 8-12 until twelve is on every set, and then his own again', openAt({ kg: 10, opening: [12, 15], target: 15, best: 15, showed: { reps: 15, reserve: 2 } }, 12, [12, 15], 2).opening.join() === '8,12' && openAt(AT(11), 12, [12, 15], 2).opening.join() === '8,12' && openAt(AT(12), 12, [12, 15], 2).opening.join() === '12,15')
+check('past his range it is the next ordinary one, never a number of its own, and a fast lift\'s one number never grows', repsFirstRow([8, 12], 16, 12).join() === '12,15' && repsFirstRow([8, 12], 20, 15).join() === '15,20' && repsFirstRow([8, 12], 16, 11).join() === '8,12' && kitCeilingRow([5, 5], 9).join() === '5,5')
 
 console.log('3. Added weight is earned')
 const belt = (reps: number[], added: number | null, before: number[] | null = null) => bodyweightNextStep({ last: { sets: reps.map(n => ({ reps: n, addedKg: added })), effort: null }, before: before && { sets: before.map(n => ({ reps: n, addedKg: added })), effort: null }, prescribedSets: 4, repLow: 6, repHigh: 10, allowance: { maxKg: 30, phrase: 'a dip belt' }, planAddedKg: 10 } as never)
@@ -35,8 +45,17 @@ check('short of the range once holds, twice running comes down', belt([6, 5, 5, 
 
 console.log('4. The box aims where he is')
 const box = (kg: number, lastKg: number, lastReps: number, range = '8-12') => blankWorkingRepsFor({ setNumber: 1, blank: { text: String(kg), source: 'plan' } as never, nudged: false, loggedWorkingSets: [], lastTimeReps: lastReps, lastTimeKg: lastKg, prescribedReps: range })
-check('a new weight: two over the bottom; the same one: two over last time, never past the top', box(62.5, 60, 12) === '10' && box(60, 60, 8) === '10' && box(60, 60, 11) === '12', [box(62.5, 60, 12), box(60, 60, 8), box(60, 60, 11)])
+check('a new weight: two over the bottom; the same one: one over last time, never past the top', box(62.5, 60, 12) === '10' && box(60, 60, 8) === '9' && box(60, 60, 11) === '12', [box(62.5, 60, 12), box(60, 60, 8), box(60, 60, 11)])
 check('a narrow range offers its top, as before', box(62.5, 60, 8, '6-8') === '8')
+
+console.log('4b. The testing week, and a body-weight range')
+const gymer = { id: 'p', age: 30, gender: 'male', weight_kg: 80, height_cm: 180, training_experience: 'beginner', fitness_goal: 'hypertrophy', equipment_access: 'full_gym', injuries: [], health_conditions: [], concurrent_activities: [] } as unknown as typeof people[0]['p']
+const probe = (feel: 'easy' | 'hard', kg: number, lift: string, reps: number, who = gymer) => probeNextKg(kg, feel, getExerciseEntry(lift)!, who, { reps, range: [8, 12] })
+check('Easy at the top is a fifth more, and 5 kg at least on a heavy leg lift', probe('easy', 50, 'Leg Press', 12) === 60 && probe('easy', 20, 'Leg Press', 12) === 25, [probe('easy', 50, 'Leg Press', 12), probe('easy', 20, 'Leg Press', 12)])
+check('...and a tenth for somebody held back: a sore knee, a health tick, pregnancy', [{ injuries: ['knees'] }, { health_conditions: ['high_blood_pressure'] }, { gender: 'female', health_conditions: ['pregnancy'] }].every(o => probe('easy', 50, 'Leg Press', 12, { ...gymer, ...o } as never) === 55), probe('easy', 50, 'Leg Press', 12, { ...gymer, injuries: ['knees'] } as never))
+check('Hard at the top keeps the weight, Hard at the bottom takes some off', probe('hard', 50, 'Leg Press', 12) === 50 && probe('hard', 50, 'Leg Press', 8) < 50, [probe('hard', 50, 'Leg Press', 12), probe('hard', 50, 'Leg Press', 8)])
+const ev = (reps: number, rpe: number | null) => testingWeekEvidence([{ weight_kg: 60, reps_completed: reps, rpe, set_number: 1, exercise_name: 'Leg Press' }] as never, '8-12', '8-12')?.provenKg
+check('a Hard twelve proves the weight for the week after; a Hard nine, or nine nobody rated, does not', ev(12, 9.5) === 60 && ev(9, 9.5) === 0 && ev(9, null) === 0 && ev(9, 8) === 60, [ev(12, 9.5), ev(9, 9.5), ev(9, null), ev(9, 8)])
 
 console.log('5. The week')
 check('everybody\'s four days are upper and lower past the older sheet', SPLITS.everyone[4].join() === 'UA,LA,UB,LB' && !('learner' in SPLITS))
@@ -52,6 +71,21 @@ check('half an hour with no kit: two pairs on short rests and a hard finisher, e
 const long = [1, 2, 3, 5, 6, 7, 9, 10, 11, 13].map(n => runningWeek('5k', n, { longFirst: true }).sessions[2])
 const unbroken = long.map(s => Math.max(0, ...[...s.detail.matchAll(/run (\d+) minutes?/g)].map(m => Number(m[1]))) || (s.kind === 'walk_run' ? 2 : s.minutes - 5))
 check('a new runner\'s longest stretch without a walk never more than doubles, or adds over three times from eleven', unbroken.every((m, i) => i === 0 || m <= Math.max(unbroken[i - 1] * 2, unbroken[i - 1] >= 11 ? unbroken[i - 1] * 3.3 : 4)), unbroken)
+
+const names = (w: BlueprintWeek) => w.days.flatMap(d => d.rows.filter(r => r.tier === 1).map(r => `${d.day} ${r.slot} ${r.name}`)).join()
+const strong = people.filter(({ p }) => p.training_experience === 'advanced' && !p.injuries?.length && !p.due_date && !/pregnancy/.test(String(p.health_conditions)))
+check(`the big lifts are the same names all plan, for an advanced lifter too (${strong.length} people)`, strong.length > 8 && strong.every(({ ws }) => names(ws[1]) === names(ws[2]) && names(ws[2]) === names(ws[3])), strong.filter(({ ws }) => names(ws[1]) !== names(ws[2])).slice(0, 1).map(({ ws }) => [names(ws[1]), names(ws[2])]))
+const player = (o: object = {}) => blueprintBlocks({ ...gymer, id: 'f', training_experience: 'intermediate', fitness_goal: 'conditioning', session_duration_preference: '45-60', recovery_capacity: 'high', training_style: 'hybrid', conditioning_preference: 'tolerate', training_days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => ({ day, available: ['Monday', 'Tuesday', 'Thursday', 'Friday'].includes(day) })), concurrent_activities: [{ name: 'Football', intensity: 0.85, days: ['Saturday'] }], ...o } as never) as BlueprintWeek[]
+const rounds = (w: BlueprintWeek) => [...w.days.flatMap(d => d.cardio ? [d.cardio] : []), ...w.cardio].filter(c => (c.effort ?? 0) >= 8).map(c => c.activity ?? '')
+const hardDay = player()[0].days.find(d => d.type === 'Hard Gym')
+check('a footballer\'s hard rounds are run, and the hard gym day trains the hamstrings and the groin, with no carry', rounds(player()[1]).length > 0 && rounds(player()[1]).every(a => /^Running/.test(a)) && !!hardDay && hardDay.rows.some(r => r.slot === 'CURL') && hardDay.rows.some(r => r.slot === 'ADDUCTOR') && !hardDay.rows.some(r => r.slot === 'CARRY'), [rounds(player()[1]), hardDay?.rows.map(r => r.name)])
+check('...on a machine with a knee or an ankle on the list, or for a fighter', [{ injuries: ['knees'] }, { injuries: ['ankles'] }, { concurrent_activities: [{ name: 'Muay Thai', intensity: 0.8, days: ['Tuesday', 'Thursday', 'Saturday'] }] }].every(o => !rounds(player(o)[1]).some(a => /^Running/.test(a))), [{ injuries: ['knees'] }, { concurrent_activities: [{ name: 'Muay Thai', intensity: 0.8, days: ['Tuesday', 'Thursday', 'Saturday'] }] }].map(o => rounds(player(o)[1])))
+const before = player()[1].days.find(d => d.day === 'Friday')
+check('the day before the match is the easy one', /Easy/.test(before?.type ?? ''), player()[1].days.map(d => [d.day, d.type]))
+const shoulder = people.filter(({ p }) => p.injuries?.includes('shoulders'))
+check(`a sore shoulder never gets an incline curl or a front squat (${shoulder.length} people)`, shoulder.length > 5 && shoulder.every(({ ws }) => ws.every(w => w.days.every(d => d.rows.every(r => !/Incline Dumbbell Curls|Front Squat/.test(r.name))))))
+const half = people.filter(({ p }) => p.session_duration_preference === '20-30' && p.fitness_goal === 'hypertrophy' && p.equipment_access !== 'bodyweight' && p.training_days.filter(t => t.available).length === 4)
+check(`four half-hour days for muscle train the biceps and the triceps in the week (${half.length} people)`, half.length > 2 && half.every(({ ws }) => ws.every(w => ['BICEPS', 'TRICEPS'].every(slot => w.days.some(d => d.rows.some(r => r.slot === slot))))), half.map(({ ws }) => ws[0].days.map(d => d.rows.map(r => r.slot))).slice(0, 1))
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures) process.exit(1)

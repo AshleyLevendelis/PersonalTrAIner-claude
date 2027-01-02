@@ -29,6 +29,7 @@ import './fake-strap'
 import { makeFakeSupabase, type Db } from './fake-supabase'
 import { setDevClockOverride } from '@/lib/dev-clock'
 import { generateMesocycle, setRandomSource } from '@/lib/exercise-plan'
+import { fromSource } from '@/lib/plan-source'
 
 // main.tsx's first line, so a saved theme is worn from the first frame here as on the phone (19 Dec 2026, verify:theme-screens).
 applyAppearance(getAppearance())
@@ -266,7 +267,8 @@ const profileRow = {
 
 // The plan the app's own generator makes for this profile, seeded so a re-run is comparable.
 setRandomSource(seededRngFromKey('app-boot'))
-const weeks = generateMesocycle(profileRow as unknown as UserProfile)
+// &sheet=1 (2 Jan 2027, verify:rest-day-in-plan): made off the session sheets, whose fat-loss week holds its easy cardio as part of the plan.
+const weeks = new URLSearchParams(location.search).has('sheet') ? fromSource('blueprint', () => generateMesocycle(profileRow as unknown as UserProfile)) : generateMesocycle(profileRow as unknown as UserProfile)
 
 // ?testing-day-unfinished: last week was the plan's testing week, and on its Thursday he lifted the day's first loaded
 // lift 20 kg over the printed guess and never tapped Finish (INPUTS: the date, the lift by its place in that day, what

@@ -896,6 +896,7 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
       // A WALK IS A SESSION (day-verbs.ts dayHasSession; 27 Dec 2026): the walking plan's tomorrow read "Rest day".
       : tomorrowWorkoutDay && dayHasSession(tomorrowWorkoutDay) && tomorrowWorkoutDay.exercises.length === 0
         ? { rest: false, focus: tomorrowWorkoutDay.plannedActivity!.activity, minutes: tomorrowWorkoutDay.plannedActivity!.duration ?? null }
+      : tomorrowWorkoutDay?.recommendedCardio?.in_plan && tomorrowWorkoutDay.exercises.length === 0 ? { rest: false, focus: tomorrowWorkoutDay.focus, minutes: tomorrowWorkoutDay.recommendedCardio.duration }
       : tomorrowWorkoutDay && tomorrowWorkoutDay.exercises.length > 0
         // Its length off the same estimator as today's (dayLengthParts), for Home's Tomorrow half (tab polish 2c).
         // A day the estimator cannot read gives no minutes, never a Home that fails to load.

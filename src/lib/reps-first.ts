@@ -6,21 +6,30 @@
 // kept inside a block, measured. Now it is a function of the weight, the step and the range the lift OPENED this weight
 // at, so it stays where it was put.
 //
-// The size: THE TOP OF HIS RANGE, or the reps that leave him EIGHT at the next weight with two in reserve, where that is more. FIFTEEN IS THE MOST
-// (2 Jan 2027, the lead's CSCS decision; it was 20). Where fifteen does not buy eight he takes the step at the reps he can really do there (repsAfterStep), six at the
-// least, and builds them back. Where even that is out of reach the weight waits, and the line says so. (It also asked two reps past
-// every top, stopped three past it, and let a step land at five or six by kind of lift: three sizes for one question, gone 2 Jan 2027.)
+// The size: THE TOP OF HIS RANGE, or the reps that leave him EIGHT at the next weight with two in reserve, where that is more: small work is not
+// trained under eight (2 Jan 2027, the coach's page, after a second blind mark: "3 x 6" on a curl, a rear delt, a 69-year-old's press). Twenty is the most. Where
+// twenty does not buy the step the weight waits, and the line says so.
+//
+// THE ROW IS A RANGE A COACH WOULD WRITE, NEVER A NUMBER OF ITS OWN: the lift's own range; 8-12 for as long as it takes after a big step; or, with the top done on
+// every set and the next weight still too far, the next ordinary range up, 12-15 and then 15-20. (It had shown 3 x 6, 3 x 13, 3 x 7-12 and 3 x 14-15: what he got, what he opened at, what was left.)
 // Pure and import-free.
 // ---------------------------------------------------------------------------
 
 export const REPS_FIRST_CEILING = 20
-/** The most reps that are ever asked for before a weight goes up, and how far past the printed top that may be. */
-const STEP_BY_REPS = 15
-/** What an ordinary step leaves him, and the fewest a big one may (six to ten for a block, then back to his range). */
-export const FEWEST_AFTER_STEP = 8, FEWEST_EVER = 6
-/** A row is never wider than this: 10-15, not 6-15. */
-const ROW_WIDTH = 5
-export const windowTo = (low: number, top: number): [number, number] => [Math.max(low, top - ROW_WIDTH), top]
+/** What a step leaves him with two in reserve, and the fewest it ever may: seven with two in hand is eight with one. */
+const FEWEST_AFTER_STEP = 8
+export const FEWEST_EVER = 7
+/** The range after a step that lands under the bottom of his own: until its top is done on every set. */
+const AFTER_STEP: [number, number] = [8, 12]
+/** The ranges past a lift's own. */
+const NEXT_RANGES: readonly [number, number][] = [AFTER_STEP, [12, 15], [15, REPS_FIRST_CEILING]]
+
+/**
+ * WHAT HE REACHED ON EVERY SET: the lowest, or with the last set a rep short, the others' (the last is the tired one, and waiting for it had held a bench for a month).
+ * `strict`, the lowest whatever it is, for somebody held to one step at a time (catchUpBarred).
+ */
+export const reachOf = (reps: readonly number[], strict: boolean): number =>
+  strict || reps.length < 2 ? Math.min(...reps) : Math.min(...reps.slice(0, -1), reps[reps.length - 1] + 1)
 
 /** Reps on every set that earn one step of `stepKg` at `kg`, for a lift that opened at `[low, high]`. */
 export function repsFirstTarget(kg: number, stepKg: number, [low, high]: readonly [number, number]): number {
@@ -29,7 +38,7 @@ export function repsFirstTarget(kg: number, stepKg: number, [low, high]: readonl
   // What he does now to do that much there, two in reserve both times (repsAfterStep, turned round).
   const then = Math.min(FEWEST_AFTER_STEP, low)
   const forTheStep = kg > 0 ? Math.ceil(30 * ((1 + (then + 1.5) / 30) * (1 + stepKg / kg) - 1) - 2 - 1e-9) : high
-  return Math.max(high, Math.min(STEP_BY_REPS, forTheStep))
+  return Math.max(high, Math.min(REPS_FIRST_CEILING, forTheStep))
 }
 
 /** Reps he can do at `toKg` with two in reserve, off `reps` at `kg` with `reserve` left (Epley). */
@@ -63,46 +72,29 @@ export const lowerOf = (a: [number, number], b: [number, number]): [number, numb
 export function openAt(was: Climb | null, kg: number, range: [number, number], stepKg: number, named?: Climb): Climb {
   const at = freshAt(was, kg, range, stepKg)
   if (!named) return at
-  const opening = lowerOf(at.opening, named.opening)
-  return { ...at, opening, target: Math.min(at.target, named.target) }
+  return { ...at, opening: was?.kg === kg ? at.opening : lowerOf(at.opening, named.opening), target: Math.min(at.target, named.target) }
 }
 function freshAt(was: Climb | null, kg: number, range: [number, number], stepKg: number): Climb {
+  const target = repsFirstTarget(kg, stepKg, range)
   if (was && was.kg === kg) {
-    // The same weight in a new block: a lower range counts, a higher one never moves the number away.
-    const opening = lowerOf(was.opening, range)
-    return { ...was, opening, target: Math.min(was.target, repsFirstTarget(kg, stepKg, range)) }
+    // The same weight in a new block: a lower range counts, a higher one never moves the number away. (The range of a big step has done its work once its top is on every set.)
+    const done = was.opening[0] < range[0] && was.opening[1] < range[1] && was.best >= was.opening[1]
+    return { ...was, opening: done ? range : lowerOf(was.opening, range), target: Math.min(was.target, target) }
   }
-  // Up a step, the bottom of his range is what he can really do there, where that is under the block's.
+  // Up a step that lands under his range: 8-12 until he is through it.
   const manages = was?.showed && was.kg < kg ? repsAfterStep(was.kg, was.showed.reps, was.showed.reserve, kg) : Infinity
-  const opening: [number, number] = range[0] > manages ? [Math.min(range[0], Math.max(FEWEST_EVER, manages)), range[1]] : range
-  return { kg, opening, target: repsFirstTarget(kg, stepKg, opening), best: 0 }
+  return { kg, opening: manages < range[0] && range[0] > AFTER_STEP[0] ? AFTER_STEP : range, target, best: 0 }
 }
 
-/**
- * The row's range while the weight holds: THE SAME ONE EVERY WEEK, from the bottom he opened at to the number. Where that is wider than a row may be (8 to 15 on the way to a big step),
- * it is the lower half until every set is in the upper one. (It had climbed two reps past last time's lowest set each week, so no two weeks read alike.)
- */
+/** The row while the weight holds: the range, or once every set has reached its top and the number is past it, the next ordinary range up. The number itself is in the line under it. */
 export function repsFirstRow([low, high]: readonly [number, number], target: number, reached: number): [number, number] {
-  return target - low <= ROW_WIDTH ? [low, target] : reached >= target - ROW_WIDTH ? [target - ROW_WIDTH, target] : windowTo(low, Math.min(high, low + ROW_WIDTH))
+  if (target <= high || reached < high) return [low, high]
+  return NEXT_RANGES.find(r => r[1] > reached) ?? NEXT_RANGES[NEXT_RANGES.length - 1]
 }
 
-/**
- * AFTER TOO HARD, OR A SESSION SHORT OF ITS RANGE OR ITS SETS, THE ROW ASKS FOR WHAT HE GOT: his lowest set, inside the
- * range, never more. The number that moves the weight stands in the line as the goal; the box does not ask for it.
- */
-export function heldRow([low, high]: readonly [number, number], reached: number): [number, number] {
-  return windowTo(low, Math.max(low, Math.min(high, reached)))
-}
-
-/**
- * AT THE HEAVIEST THE KIT HAS, the weight cannot answer more reps, so the reps carry on from the lowest set he got last
- * time, by one, from the range his block opened at, up to 20 (or the plan's own top where that is higher). `top` is that
- * one more, or, after Too hard or a short session, what he got.
- */
-export function kitCeilingRow([low, high]: readonly [number, number], top: number): [number, number] {
-  const to = Math.max(low, Math.min(Math.max(REPS_FIRST_CEILING, high), top))
-  return windowTo(low, to)
-}
+/** AT THE HEAVIEST THE KIT HAS the weight cannot answer more reps, so they carry on past the top, to 20 (or the plan's own top). One number and not a range is a fast lift's dose, and stays. */
+export const kitCeilingRow = (range: readonly [number, number], reached: number): [number, number] =>
+  range[0] === range[1] ? [range[0], range[1]] : repsFirstRow(range, Math.max(REPS_FIRST_CEILING, range[1]), reached)
 
 /** FAR SHORT OF THE RANGE: three or more reps under its bottom, or half of it or fewer. The weight is not his today. */
 function farShort(reps: number, low: number): boolean {

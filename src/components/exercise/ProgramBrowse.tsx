@@ -564,7 +564,7 @@ export function ProgramBrowse({
                   ? prescriptionLine(drawn!.plannedActivity)
                   : drawn?.recommendedCardio
                   // OPTIONAL, SAID AS SUCH (Sal/Margaret, 14 Nov 2026): a rest day's cardio is a suggestion.
-                  ? `Optional: ${prescriptionLine(drawn!.recommendedCardio)}`
+                  ? `${drawn!.recommendedCardio.in_plan ? '' : 'Optional: '}${prescriptionLine(drawn!.recommendedCardio)}`
                   : 'Light movement and mobility.')
               : null
 

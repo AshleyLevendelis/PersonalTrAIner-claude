@@ -47,12 +47,12 @@ async function main() {
   const odd = [...new Set(['beginner', 'novice', 'intermediate'].flatMap(l => (['male', 'female'] as const).flatMap(g => prescribeLoad(raise, person({ training_experience: l as never, gender: g, weight_kg: g === 'male' ? 92 : 71 }), { repRangeLabel: '12-15', targetRpeLabel: 'RPE 8' }).starting_weight_kg ?? 0)))]
   check('a first price in a gym can be an odd kilo, with the rack not set by anybody', odd.some(k => k % 2 === 1), odd)
 
-  console.log('2. Fifteen is the top')
+  console.log('2. Twenty is the top')
   const ranges: [number, number][] = [[6, 8], [8, 10], [10, 12], [12, 15], [8, 15]]
-  check('the top of his range, or the reps a big step needs, and never past fifteen', ranges.every(r => [[2, 2], [5, 2.5], [6, 1], [20, 2]].every(([kg, st]) => repsFirstTarget(kg, st, r) <= 15 && repsFirstTarget(kg, st, r) >= r[1])), ranges.map(r => repsFirstTarget(2, 2, r)))
+  check('the top of his range, or the reps a big step needs, and never past twenty', ranges.every(r => [[2, 2], [5, 2.5], [6, 1], [20, 2]].every(([kg, st]) => repsFirstTarget(kg, st, r) <= 20 && repsFirstTarget(kg, st, r) >= r[1])), ranges.map(r => repsFirstTarget(2, 2, r)))
   check('a sheet that printed twenty keeps it', repsFirstTarget(5, 2.5, [15, 20]) === 20)
   const row = await card(gym, 'Lateral Raises', [three(6, 12)], [10, 12])
-  check('the row is the whole of his range, the same every week', row.repsRow![1] === 15 && row.repsRow![0] === 10, row.repsRow)
+  check('the row is his own range until its top is done on every set, then the next ordinary one', row.repsRow!.join() === '12,15' && (await card(gym, 'Lateral Raises', [three(6, 11)], [10, 12])).repsRow!.join() === '10,12', row.repsRow)
   check("...whatever he got in it", (await card(gym, 'Lateral Raises', [three(6, 10)], [10, 15])).repsRow![1] === 15, (await card(gym, 'Lateral Raises', [three(6, 10)], [10, 15])).repsRow)
 
   console.log('3. A big step is asked for at what he can do there')
@@ -60,8 +60,8 @@ async function main() {
   check('15s at 6 kg: 7 kg today, for 8 to 10 and not 12 to 15', up.weightKg === 7 && up.repsRow![0] === repsAfterStep(6, 15, 2, 7) && up.repsRow![0] === 8 && up.repsRow![1] <= 13, { kg: up.weightKg, row: up.repsRow })
   check('...and the line says so', /big jump/.test(up.note) && /8 reps is enough today/.test(up.note), up.note)
   const wait = await card(home, 'Lateral Raises', [three(4, 15, 8)], [12, 15])
-  check('15s at 4 kg at home: 6 is half as much again, so 4 stays, and the line says why', wait.weightKg === 4 && /too big a jump just yet/.test(wait.note) && !wait.didProgress, { kg: wait.weightKg, note: wait.note })
-  check('...and it asks for no more than the fifteen', wait.repsRow![1] === 15, wait.repsRow)
+  check('15s at 4 kg at home: 6 is half as much again, so 4 stays, and the line says why', wait.weightKg === 4 && /is a big jump at this weight, so reps first/.test(wait.note) && !wait.didProgress, { kg: wait.weightKg, note: wait.note })
+  check('...and it asks for no more than twenty', wait.repsRow!.join() === '15,20', wait.repsRow)
   const later = await card(home, 'Lateral Raises', [three(6, 15, 5), three(6, 15, 5), three(6, 15, 5)], [12, 15])
   check('6 kg for 15 called too easy three times over takes the 8', later.weightKg === 8 && later.repsRow![0] >= 6 && later.repsRow![0] < 12, { kg: later.weightKg, row: later.repsRow, note: later.note })
   const after = await card(gym, 'Lateral Raises', [three(6, 15, 8), three(7, 8, 8)], [12, 15])
@@ -73,8 +73,10 @@ async function main() {
   console.log('4. Too easy, on a light weight')
   const easy = await card(home, 'Lateral Raises', [three(4, 12, 5)], [10, 12])
   check('12s at 4 kg called too easy: not 6 next time', easy.weightKg === 4 && /reps first/.test(easy.note), { kg: easy.weightKg, note: easy.note })
-  const twice = await card(home, 'Lateral Raises', [three(8, 10, 5), three(8, 11, 5)], [10, 12]), once = await card(home, 'Lateral Raises', [three(8, 10, 8), three(8, 11, 5)], [10, 12], { experience: 'beginner' }), again = await card(home, 'Lateral Raises', [three(8, 10, 5), three(8, 11, 5)], [10, 12], { experience: 'beginner' })
+  const twice = await card(home, 'Lateral Raises', [three(8, 14, 5), three(8, 14, 5)], [12, 15]), once = await card(home, 'Lateral Raises', [three(8, 14, 8), three(8, 14, 5)], [12, 15], { experience: 'beginner' }), again = await card(home, 'Lateral Raises', [three(8, 14, 5), three(8, 14, 5)], [12, 15], { experience: 'beginner' })
   check('said twice running it is the one step, for a beginner too, short of the number or not', twice.weightKg === 10 && once.weightKg === 8 && again.weightKg === 10, [twice.weightKg, once.weightKg, again.weightKg])
+  const few = await card(home, 'Lateral Raises', [three(8, 10, 5), three(8, 11, 5)], [10, 12])
+  check('...and never where it would leave him under seven', few.weightKg === 8, few.weightKg)
   const can = await card(gym, 'Lateral Raises', [three(8, 12, 5)], [10, 12])
   check('...and 8 called too easy in a gym is 9', can.weightKg === 9 && !!can.findWeight, { kg: can.weightKg, find: can.findWeight })
   check("the tap's own line is told the same", on(home, () => tooEasyMove(4, 'Lateral Raises', { experience: 'intermediate', flaggedJoints: [] }, { reps: [12, 12, 12], target: null })) === 'reps_first' && on(gym, () => tooEasyMove(8, 'Lateral Raises', { experience: 'intermediate', flaggedJoints: [] }, { reps: [12, 12, 12], target: null })) === 'search')

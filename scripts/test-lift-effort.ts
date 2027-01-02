@@ -388,15 +388,15 @@ console.log('\n[B5b] Too easy, barred, on a small weight: reps first, and every 
     && tooEasyMove(6, LAT, { experience: 'beginner', flaggedJoints: [] }) === 'reps_first' && tooEasyMove(6, LAT, {}) === 'reps_first')
   rows = session('2026-09-23', [[6, 12], [6, 12], [6, 12]], 'easy', lat)
   const rec = await getDoubleProgressionRecommendation('p1', LAT, TODAY, 12, { repRangeLow: 10, prescribedSets: 3, experience: 'beginner', flaggedJoints: [] } as never)
-  check('B5g. a beginner\'s Too easy on a 6 kg raise: the weight stays and the reps go to 15 before a +33% jump (20 until 2 Jan 2027)',
-    rec?.weightKg === 6 && rec.didProgress === false && rec.repsTarget === 15 && /reps first/.test(rec.note) && !/up a step/.test(rec.note), rec)
+  check('B5g. a beginner\'s Too easy on a 6 kg raise: the weight stays and the reps go to 20 before a +33% jump',
+    rec?.weightKg === 6 && rec.didProgress === false && rec.repsTarget === 20 && /reps first/.test(rec.note) && !/up a step/.test(rec.note), rec)
   const card = cardLoadFor(rec!, { printedKg: 6, printedThenKg: 6, todayIsDeload: false, lastWasDeload: false }, LAT)
-  check('B5h. through the card: 6 kg, the row is his range up to the 15', card.weightKg === 6 && card.repsTarget === 15 && card.repsRow?.join() === '10,15', card)
+  check('B5h. through the card: 6 kg, the row is the next range up to the 20', card.weightKg === 6 && card.repsTarget === 20 && card.repsRow?.join() === '12,15', card)
   // R5b (the lead's second review): the plan's next number one step up is the kept-up branch's raise; reps first wins.
   const stepUp = 6 + stepAt6
   const cardUp = cardLoadFor(rec!, { printedKg: stepUp, printedThenKg: 6, todayIsDeload: false, lastWasDeload: false }, LAT)
-  check('B5r. R5b: with the plan printing one step up and the last session kept up, reps first still wins: 6 kg, 15 reps (the kept-up branch binds)',
-    cardUp.weightKg === 6 && cardUp.repsTarget === 15, { stepUp, cardUp })
+  check('B5r. R5b: with the plan printing one step up and the last session kept up, reps first still wins: 6 kg, 20 reps (the kept-up branch binds)',
+    cardUp.weightKg === 6 && cardUp.repsTarget === 20, { stepUp, cardUp })
   // R5a: from 28 weeks pregnant, Too easy holds, and every sentence says so.
   const late = { experience: 'intermediate', flaggedJoints: [], otherInjury: false, pregnant: true, latePregnant: true }
   const heldStep = tooEasyBarredStep(100, BENCH, late as never, 10)

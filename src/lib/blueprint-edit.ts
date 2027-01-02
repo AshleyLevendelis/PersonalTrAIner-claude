@@ -6,7 +6,7 @@ import { BLUEPRINTS_IN_BUILD } from './plan-source'
 import { getExerciseEntry, isContraindicatedFor, type ExerciseEntry } from './exercise-db'
 import { estimateHolds, getFlaggedJoints, knownWorkingWeightsFor } from './exercise-plan'
 import { namesForPlace, RAMP_SET_SECONDS, rowForPlace, unitsOf, unloadedWords, type SavedPlace } from './blueprint-week'
-import { effortLabel, raiseReps, withLeadIns } from './blueprint-plan'
+import { effortLabel, withLeadIns } from './blueprint-plan'
 import { sheetLoads } from './blueprint-load'
 import { DAY_TYPES, SLOTS, type DayTypeId, type SlotId } from './session-blueprints'
 import { categorize, DELOAD_LOAD_FRACTION, isExternallyLoaded, prescribeLoad, type LoadPrescription } from './load-prescription'
@@ -60,10 +60,10 @@ export async function sheetRow(
   const place = placeOf(slot)
   if (!place || entry.mechanics_tier === 'primer' || entry.prescription_type === 'intervals' || entry.prescription_type === 'steady_state') return null
   const block = sheetBlockOf(week), w = Math.min(3, week.week_in_block ?? 1), p = { ...profile, sheet_prices: true as const, plan_week: { block: block - 1, late } }
-  const row = rowForPlace(p, block, place, entry.name), written = unitsOf(row), counted = (entry.prescription_type ?? 'reps') === 'reps'
+  const row = rowForPlace(p, block, place, entry.name), written = unitsOf(row)
   const rest = slot.superset_label ? slot.rest : `${row.rest}s`
   const basis = { sets: slot.sets, targetRpeLabel: slot.intensity ?? '', phase: phaseOfLabel(week.phase_label) ?? undefined, knownWorkingWeights: knownWorkingWeightsFor(p) }
-  if (!isExternallyLoaded(entry)) return { reps: counted ? raiseReps(written, week.is_deload ? 0 : w - 1) : written, rest, load: { ...prescribeLoad(entry, p, basis), display: unloadedWords(entry, row.cue) } }
+  if (!isExternallyLoaded(entry)) return { reps: written, rest, load: { ...prescribeLoad(entry, p, basis), display: unloadedWords(entry, row.cue) } }
   const his = await price(written)
   const known = basis.knownWorkingWeights && Object.keys(basis.knownWorkingWeights).length > 0
   if (his.fromLog || week.isCalibrationWeek || known) return { reps: written, rest, load: week.is_deload && his.starting_weight_kg != null ? prescribeLoad(entry, p, { ...basis, repRangeLabel: written, forceStartingWeightKg: his.starting_weight_kg * DELOAD_LOAD_FRACTION }) : his }
@@ -74,12 +74,11 @@ export async function sheetRow(
   let at: ReturnType<typeof loads.at> = null
   for (let n = 1; n <= block; n++) {
     const r = n === block ? row : rowForPlace(p, n, place, entry.name), range = unitsOf(r)
-    if (n === 1) loads.note(entry, r, prescribeLoad(entry, p, { targetRpeLabel: effortLabel(r, 1, ceiling), isFirstBlock: true, isCalibrationWeek: true, sets: r.sets, repRangeLabel: range }).starting_weight_kg, range)
+    if (n === 1) loads.note(entry, r, prescribeLoad(entry, p, { targetRpeLabel: effortLabel(r, 1, ceiling), isFirstBlock: true, isCalibrationWeek: true, sets: r.sets, repRangeLabel: range }).starting_weight_kg)
     for (let k = n === 1 ? 2 : 1; k <= (n === block ? last : 3); k++) at = loads.at(entry, r, n - 1, k, range, ceiling)
   }
   if (!at) return { reps: written, rest, load: his }
-  const reps = week.is_deload ? written : at.reps
-  return { ...(at.from && !week.is_deload ? { climb_from: at.from } : {}), reps, rest, load: prescribeLoad(entry, p, { ...basis, repRangeLabel: reps, forceStartingWeightKg: week.is_deload ? at.kg * DELOAD_LOAD_FRACTION : at.kg, loadIsProgressing: !at.small }) }
+  return { ...(at.from && !week.is_deload ? { climb_from: at.from } : {}), reps: written, rest, load: prescribeLoad(entry, p, { ...basis, repRangeLabel: written, forceStartingWeightKg: week.is_deload ? at.kg * DELOAD_LOAD_FRACTION : at.kg, loadIsProgressing: !at.small }) }
 }
 
 /** A pair whose other half an ease-off took off is a pair again once that half is back. */

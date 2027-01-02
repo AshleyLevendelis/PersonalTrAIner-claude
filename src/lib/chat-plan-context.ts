@@ -142,7 +142,7 @@ function describeNonLiftingDay(d: WorkoutDay): string {
   }
   const cardio = d.recommendedCardio
   if (cardio) {
-    bits.push(`${cardio.activity}, ${cardio.duration} min at RPE ${cardio.targetRpe}/10 (${cardio.timing.replace(/_/g, ' ')})`
+    bits.push(`${cardio.activity}, ${cardio.duration} min at RPE ${cardio.targetRpe}/10 (${cardio.in_plan ? 'part of the plan, on a day off the weights; skipping it is never a missed workout' : cardio.timing.replace(/_/g, ' ')})`
       + (cardio.reason ? ` — ${cardio.reason}` : ''))
   }
   const mobility = d.mobilityFiller

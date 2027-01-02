@@ -101,7 +101,7 @@ export function whyCardioInPlan(day: WorkoutDay, profile: Who | null | undefined
     const name = cardioLabel(rc.activity)
     if (rc.reason && OWN_REASON_WALK.test(rc.reason)) out.push({ name, cardio, specific: true, reason: rc.reason })
     else {
-      const where = placeOf(day, rc.timing)
+      const where = rc.in_plan ? 'It sits on a day off the weights as part of your plan, and easy enough to do any time that day.' : placeOf(day, rc.timing)
       out.push({ name, cardio, specific: true, reason: `${goalConditioningReason(profile?.fitness_goal)}${where ? ` ${where}` : ''}` })
     }
   }

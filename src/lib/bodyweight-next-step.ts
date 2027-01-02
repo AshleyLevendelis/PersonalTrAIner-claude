@@ -3,7 +3,7 @@
 // CSCS basis are documented at the top of bodyweight-progression.ts, which holds the small, synchronous pieces the
 // set rows draw (the allowance's hang phrase, the next-set line, the effort words).
 // ---------------------------------------------------------------------------
-import { outOfReach } from './reps-first'
+import { outOfReach, reachOf } from './reps-first'
 import { BODYWEIGHT_ADDED_OFFER_KG, type BodyweightSession, type BodyweightStep, type BodyweightStepInput } from './bodyweight-progression'
 
 const HOLD_SETS_UNDER = 2
@@ -16,12 +16,12 @@ function beltOf(s: BodyweightSession): number | null {
   return kg.length ? Math.max(...kg) : null
 }
 
-/** Every prescribed set logged at the top of the range, and at the belt when there was one. */
-function atTop(s: BodyweightSession, repHigh: number, prescribedSets: number): boolean {
+/** Every prescribed set logged at the top of the range (the last a rep short at most, reachOf), and at the belt when there was one. */
+function atTop(s: BodyweightSession, repHigh: number, prescribedSets: number, strict: boolean): boolean {
   const belt = beltOf(s)
   // The prescribed sets, in order: an extra set past the plan never stands in for one he could not do (F9).
-  const done = s.sets.slice(0, Math.max(1, prescribedSets)).filter(x => x.reps >= repHigh && (belt == null || (x.addedKg ?? 0) >= belt))
-  return prescribedSets > 0 && done.length >= prescribedSets
+  const done = s.sets.slice(0, Math.max(1, prescribedSets)).filter(x => belt == null || (x.addedKg ?? 0) >= belt)
+  return prescribedSets > 0 && done.length >= prescribedSets && reachOf(done.map(x => x.reps), strict) >= repHigh
 }
 
 /**
@@ -34,8 +34,8 @@ function setsUnder(s: BodyweightSession, repLow: number, prescribedSets: number)
   return prescribed.filter(x => x.reps < repLow).length + Math.max(0, prescribedSets - prescribed.length)
 }
 
-function movesOn(s: BodyweightSession, repHigh: number, prescribedSets: number): boolean {
-  return atTop(s, repHigh, prescribedSets) || s.effort === 'easy'
+function movesOn(s: BodyweightSession, repHigh: number, prescribedSets: number, strict: boolean): boolean {
+  return atTop(s, repHigh, prescribedSets, strict) || s.effort === 'easy'
 }
 
 /**
@@ -43,7 +43,7 @@ function movesOn(s: BodyweightSession, repHigh: number, prescribedSets: number):
  * session, or no reps to read.
  */
 export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep | null {
-  const { last, before, repLow, repHigh, allowance, prescribedSets } = input
+  const { last, before, repLow, repHigh, allowance, prescribedSets } = input, strict = input.strict ?? true
   if (!(repHigh >= repLow) || repLow <= 0) return null
   const range = `${repLow}-${repHigh}`
   // A CARD-BUILT BELT CARRIES OVER A DELOAD AND INTO A NEW BLOCK (the lead's review, SHOULD 3): no session to judge
@@ -70,8 +70,8 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
     }
     // ADDED WEIGHT IS EARNED LIKE ANY OTHER (2 Jan 2027): every set at the top at bodyweight first, and then the smallest plate. The plan's own belt had
     // stood until his log carried one: 6, 6, 6, 5 at bodyweight and +5 kg the week after.
-    return movesOn(last, repHigh, prescribedSets) && last.effort !== 'hard'
-      ? { kind: 'chase', rowAddedKg: Math.min(BODYWEIGHT_ADDED_OFFER_KG, input.planAddedKg, allowance!.maxKg), note: `${repHigh} on every set at bodyweight, so +${kg(Math.min(BODYWEIGHT_ADDED_OFFER_KG, input.planAddedKg, allowance!.maxKg))} today on ${allowance!.phrase}.` }
+    return movesOn(last, repHigh, prescribedSets, strict) && last.effort !== 'hard'
+      ? { kind: 'chase', rowAddedKg: Math.min(BODYWEIGHT_ADDED_OFFER_KG, input.planAddedKg, allowance!.maxKg), note: `${repHigh} a set at bodyweight, so +${kg(Math.min(BODYWEIGHT_ADDED_OFFER_KG, input.planAddedKg, allowance!.maxKg))} today on ${allowance!.phrase}.` }
       : { kind: 'hold', rowAddedKg: 0, note: `Bodyweight today: ${repHigh} on every set earns the first added weight.` }
   }
 
@@ -100,7 +100,7 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
     if (under >= HOLD_SETS_UNDER) {
       return { kind: 'hold', rowAddedKg: capped, note: `${under} sets came in under ${repLow} last time: +${kg(capped)} again${cap}, and get every set to ${repLow} first.` }
     }
-    if (!movesOn(last, repHigh, prescribedSets) || input.holdForPregnancy) {
+    if (!movesOn(last, repHigh, prescribedSets, strict) || input.holdForPregnancy) {
       return { kind: 'chase', rowAddedKg: capped, note: `Holding at +${kg(capped)}${cap}: every set at ${repHigh} with it moves you on.` }
     }
     // The next step is offered, never applied: a plate pair, or the plan's own figure where it prints a heavier one.
@@ -108,7 +108,7 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
     if (next <= capped) {
       return { kind: 'hold', rowAddedKg: capped, note: `+${kg(capped)} is the most for this lift: keep it, and own every rep.` }
     }
-    const why = last.effort === 'easy' && !atTop(last, repHigh, prescribedSets) ? 'Too easy last time' : `${repHigh} on every set at +${kg(belt)} last time`
+    const why = last.effort === 'easy' && !atTop(last, repHigh, prescribedSets, strict) ? 'Too easy last time' : `${repHigh} a set at +${kg(belt)} last time`
     return { kind: 'add_load', rowAddedKg: capped, offerKg: next, fromKg: capped, note: `${why}: try +${kg(next)} today on ${allowance.phrase}, or keep +${kg(capped)}.` }
   }
 
@@ -121,12 +121,12 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
   if (last.effort === 'hard') {
     return { kind: 'hold', note: `Too hard last time: same ${range} today, no step up.` }
   }
-  if (!movesOn(last, repHigh, prescribedSets)) {
+  if (!movesOn(last, repHigh, prescribedSets, strict)) {
     // From 28 weeks nothing moves on, so the line does not say it will.
     if (input.holdForPregnancy) return { kind: 'hold', note: `Last time ${reps.join(', ')}: from 28 weeks it stays as it is, and the effort stays comfortable.` }
     return { kind: 'chase', note: `Last time ${reps.join(', ')}: aim to beat one of those today, up to ${repHigh}. Every set at ${repHigh} moves you on.` }
   }
-  const why = atTop(last, repHigh, prescribedSets) ? `Hit ${repHigh} on every set last time` : 'Too easy last time'
+  const why = atTop(last, repHigh, prescribedSets, strict) ? `Hit ${repHigh} a set last time` : 'Too easy last time'
   if (input.holdForPregnancy) {
     return { kind: 'hold', note: `${why}: from 28 weeks it stays as it is, and the effort stays comfortable.` }
   }
@@ -139,7 +139,7 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
     return { kind: 'hold', note: `${why}: ${ceiling} on every set is the most reps this lift is taken to. Keep it, and own every rep.` }
   }
   // Never below the range's top + 1 at the top, never below the range's bottom otherwise (the lead's review, SHOULD 4).
-  const floor = atTop(last, repHigh, prescribedSets) ? repHigh + 1 : repLow
+  const floor = atTop(last, repHigh, prescribedSets, strict) ? repHigh + 1 : repLow
   const wanted = Math.max(lowest + 1, floor)
   const targetReps = ceiling != null ? Math.min(wanted, ceiling) : wanted
   return { kind: 'add_rep', targetReps, note: `${why}: beat your lowest set by one, ${targetReps} on every set today.` }

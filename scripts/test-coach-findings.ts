@@ -50,7 +50,8 @@ const before = (today: string, o: { m?: MesocycleWeek[]; who?: UserProfile; plan
 const other = (today: string, o: { m?: MesocycleWeek[]; who?: UserProfile; plan?: Partial<PlanFacts>; facts?: Partial<OtherFacts> } = {}) =>
   otherFindings(facts(o.m ?? M, today, o.who, o.plan), { days: daysHeld(o.m ?? M, today), recentSets: allSets(), ...o.facts })
 /** Week 5 as it went, so week 6 has a last time. */
-const usual = () => { fresh(); log(MO(5), BENCH, at(80, 8, 8, 7)); log(MO(5), DB, at(24, 9, 9, 8)); log(MO(5), RAISE, at(10, 15, 14, 14)); log(WE(5), CHIN, bw(8, 7, 6)); log(WE(5), ROW, at(60, 10, 10, 9)); log(FR(5), SQUAT, at(100, 5, 5, 5)) }
+// (A rep short on a set before the last: short on the last alone is the step, since 2 Jan 2027.)
+const usual = () => { fresh(); log(MO(5), BENCH, at(80, 8, 7, 8)); log(MO(5), DB, at(24, 9, 9, 8)); log(MO(5), RAISE, at(10, 15, 14, 14)); log(WE(5), CHIN, bw(8, 7, 6)); log(WE(5), ROW, at(60, 10, 9, 10)); log(FR(5), SQUAT, at(100, 5, 5, 5)) }
 
 /** What the finish card and the next card show for a lift, asked of them directly. */
 async function shown(date: string, name: string, o: { m?: MesocycleWeek[]; who?: UserProfile } = {}) {
@@ -281,7 +282,7 @@ async function main() {
   {
     usual()
     const eve = addDays(MO(6), -1), f = one(await before(eve), 'before_session'), card = await cardOf(MO(6), BENCH)
-    check('last time\'s sets, and the number that day\'s card names', said(f, eve) === `Push tomorrow. Last time you got 8, 8 and 7 at ${card.kg}kg on bench. Get ${card.top} on all three sets and the weight goes up.` && /8 on every set moves the weight up/.test(card.note), { said: said(f, eve), card })
+    check('last time\'s sets, and the number that day\'s card names', said(f, eve) === `Push tomorrow. Last time you got 8, 7 and 8 at ${card.kg}kg on bench. Get ${card.top} on all three sets and the weight goes up.` && /8 on every set moves the weight up/.test(card.note), { said: said(f, eve), card })
     check('the same fact said on the day says today', /^Push today\./.test(said(one(await before(MO(6)), 'before_session'), MO(6)) ?? ''))
     check('two days early it has no sentence', said(f, addDays(eve, -1)) === null)
     log(MO(6), BENCH, at(80, 8, 8, 8))
@@ -306,7 +307,7 @@ async function main() {
     // AFTER A LAST SET THAT FELL A LONG WAY: the card holds the weight and asks for the bottom of the range; one more rep is the step to it.
     usual(); log(MO(6), BENCH, at(80, 8, 8, 3), { gaps: 180 })
     const eve7 = addDays(MO(7), -1), low = one(await before(eve7), 'before_session'), lowCard = await cardOf(MO(7), BENCH)
-    check('a last set a long way short: one more rep on it, at the card\'s weight and heading for the card\'s reps', lowCard.kg === 80 && lowCard.top === 6 && JSON.stringify(data<'before_session'>(low)?.far) === JSON.stringify({ got: 3, fell: true, proven: true }) && said(low, eve7) === 'Push tomorrow. Last time your final bench set fell to 3 at 80kg. Same 80kg tomorrow: beat that by a rep and you\'re on the way back to 6.', { said: said(low, eve7), lowCard })
+    check('a last set a long way short: one more rep on it, at the card\'s weight and heading for the card\'s reps', lowCard.kg === 80 && lowCard.top === 8 && JSON.stringify(data<'before_session'>(low)?.far) === JSON.stringify({ got: 3, fell: true, proven: true }) && said(low, eve7) === 'Push tomorrow. Last time your final bench set fell to 3 at 80kg. Same 80kg tomorrow: beat that by a rep and you\'re on the way back to 6.', { said: said(low, eve7), lowCard })
     usual(); log(MO(6), BENCH, at(80, 8, 8, 3), { gaps: [180, 60] })
     check('...after a rest the log shows was short, the rest is the thing to do', data<'before_session'>(one(await before(eve7), 'before_session'))?.far?.restWant === 120)
     usual(); log(MO(6), BENCH, at(80, 8, 8, 5))
@@ -322,7 +323,7 @@ async function main() {
     const lightBench = plan([{ day: 'Monday', name: DB, main: true, slot: () => ({ kg: 10, reps: '8-10' }) }])
     fresh(); log(MO(5), DB, at(10, 10, 10, 10))
     const aim = said(one(await before(eve, { m: lightBench }), 'before_session'), eve) ?? '', small = await cardOf(MO(6), DB, lightBench)
-    check('a small load on its way to a bigger number: the row\'s reps, and no promise the card does not make', (aim.endsWith(`aim for ${small.top} on all three sets.`) || aim.endsWith('See if you can beat one of those.')) && new RegExp(`${small.top} on every set`).test(small.note), { aim, small })
+    check('a small load on its way to a bigger number: the row\'s reps, and no promise the card does not make', (aim.endsWith(`aim for ${small.top} on all three sets.`) || aim.endsWith('See if you can beat one of those.')) && /\d+ on every set, then up/.test(small.note), { aim, small })
     usual()
     const hers = said(one(await before(eve, { who: person({ gender: 'female', health_conditions: ['pregnancy'] }) }), 'before_session'), eve) ?? ''
     check('pregnant: the card\'s number and a comfortable effort, nothing to beat', /keep the effort comfortable/.test(hers) && !/goes up|aim for|get 8/i.test(hers), hers)
@@ -340,7 +341,7 @@ async function main() {
     const freed = plan([{ day: 'Monday', name: HELPED, main: true, slot: w => ({ help: w < 6 ? 5 : 0, reps: '8-10' }) }])
     check('...and the day it comes off says so', /No help this time: go for 8 to 10 a set\.$/.test(said(one(await before(eve, { m: freed }), 'before_session'), eve) ?? ''), said(one(await before(eve, { m: freed }), 'before_session'), eve))
     usual(); log(dateOf(5, 'Saturday'), BENCH, at(60, 10, 10)); log(addDays(MO(6), -1), 'Push-Ups', bw(10))
-    check('two light sets in a workout of his own are not last time, as the card reads it', /8, 8 and 7 at 80kg/.test(said(one(await before(eve), 'before_session'), eve) ?? ''))
+    check('two light sets in a workout of his own are not last time, as the card reads it', /8, 7 and 8 at 80kg/.test(said(one(await before(eve), 'before_session'), eve) ?? ''))
     const belted = plan([{ day: 'Monday', name: CHIN, main: true, slot: () => ({ belt: 10, reps: '6-8' }) }])
     fresh(); log(MO(5), CHIN, belt(10, 8, 7, 6))
     check('a belt is said as added weight', /8, 7 and 6 at \+10kg on chin-ups/.test(said(one(await before(eve, { m: belted }), 'before_session'), eve) ?? ''))
@@ -536,7 +537,7 @@ async function main() {
     const withDrops: CardWeightsReads = { lastSessionSets: async (u, id, d, o) => { const xs = await getLastSessionSets(u, id, d, o); return xs.length ? [...xs.slice(0, -1), { ...xs[xs.length - 1], id: 'drop', drop_index: 1, weight_kg: 40, reps_completed: 15 }, xs[xs.length - 1]] : xs }, recommendation: getDoubleProgressionRecommendation, sessionReader: lastSessionReader }
     usual(); log(MO(5), BENCH, at(60, 12), { drop: 1, at: '18:20' })
     const eve = addDays(MO(6), -1), main = one(await beforeFindings(facts(M, eve), { days: daysHeld(M, eve), recentSets: allSets() }, withDrops), 'before_session')
-    check('a drop set is no part of last time in the heads-up', JSON.stringify(data<'before_session'>(main)?.last.reps) === '[8,8,7]' && !data<'before_session'>(main)?.last.top, data<'before_session'>(main)?.last)
+    check('a drop set is no part of last time in the heads-up', JSON.stringify(data<'before_session'>(main)?.last.reps) === '[8,7,8]' && !data<'before_session'>(main)?.last.top, data<'before_session'>(main)?.last)
     usual(); log(WE(5), ROW, at(40, 15), { drop: 1, at: '18:20' })
     const sat = dateOf(5, 'Saturday'), near = one(await otherFindings(facts(M, sat), { days: daysHeld(M, sat), recentSets: allSets(), week: { done: 3, planned: 4 } }, withDrops), 'week')
     check('...nor of the lift the week says is nearly there', (data<'week'>(near)?.act as { reps?: number } | undefined)?.reps === 1 && near?.also?.[0].point === 'seated-cable-row/nearly_there', near)

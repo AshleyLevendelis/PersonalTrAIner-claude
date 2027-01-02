@@ -668,7 +668,7 @@ export function PeekRecoveryDay({
   dayName: string
   date: string
   today: string
-  cardio: { activity: string; duration: number; targetRpe?: number; reason?: string }
+  cardio: { activity: string; duration: number; targetRpe?: number; reason?: string; in_plan?: true }
   back: ReactNode
 }) {
   const mode = optionalCardioMode(date, today)
@@ -688,10 +688,10 @@ export function PeekRecoveryDay({
   )
 }
 
-/** A rest day's optional cardio as a session hero: its name as the title, its choices and pace under it, the banner first. */
+/** A rest day's cardio as a session hero: its name as the title, its choices and pace under it, and the banner first where it is optional (not part of the plan, RecommendedCardio.in_plan). */
 function OptionalCardioHero({ dayName, cardio, kicker, onDate, previewNote }: {
   dayName: string
-  cardio: { activity: string; duration: number; targetRpe?: number; reason?: string }
+  cardio: { activity: string; duration: number; targetRpe?: number; reason?: string; in_plan?: true }
   kicker?: string
   onDate?: string
   previewNote?: string
@@ -701,7 +701,7 @@ function OptionalCardioHero({ dayName, cardio, kicker, onDate, previewNote }: {
   const reason = /recovery-compatible conditioning/i.test(cardio.reason ?? '') ? undefined : cardio.reason
   return (
     <PlannedSessionHero
-      optional
+      optional={!cardio.in_plan}
       testid="optional-cardio"
       dayName={dayName}
       focus={title}

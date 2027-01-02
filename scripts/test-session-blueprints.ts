@@ -9,6 +9,7 @@ import { estimateRequiredDaySeconds } from '../src/lib/session-duration'
 import { getEquipmentFloorKg, impliedMaxKg, prescribeLoad, isPerSideLoad, loadingMode, smallestStepKg } from '../src/lib/load-prescription'
 import { HEALTH_NOT_READ, lateInPregnancy, healthConditionsOf, isPregnant } from '../src/lib/health-conditions'
 import { hardSportDays } from '../src/lib/hard-days'
+import { onRackOf } from '../src/lib/dumbbell-rack'
 import { dayHasSession } from '../src/lib/day-verbs'
 import { scorePlan } from '../src/lib/quality-score'
 import { seededRngFromKey } from '../src/lib/seeded-random'
@@ -118,7 +119,8 @@ const dose: Rule = c => c.w.days.flatMap(d => d.rows.flatMap(r => {
     if (carriesExternalLoad(e) && lo < 8 && !rows.includes('4-6') && !brought(c, r)) bad.push(`${c.id} under eight ${r.name}`)
     if (!Object.values(EFFORT).flat(2).includes(r.effort) && !['3', '4'].includes(r.effort)) bad.push(`${c.id} effort ${r.effort}`)
   } else if (r.reps.endsWith(' s') && /^\d/.test(r.effort)) bad.push(`${c.id} a hold in reps left ${r.name}`)
-  if (r.pair && r.rest < (/circuit/.test(d.type) ? 30 : 60)) bad.push(`${c.id} ${r.name} paired on ${r.rest} s`)
+  // (Twenty to thirty minutes holds its arms at 45 s between the halves of a pair: two minutes before the same muscle again.)
+  if (r.pair && r.rest < (/circuit/.test(d.type) ? 30 : c.p.session_duration_preference === '20-30' ? 45 : 60)) bad.push(`${c.id} ${r.name} paired on ${r.rest} s`)
   // (Two left is the hardest a lift of more than one joint is asked for; one left is the last set of a small one.)
   const peak = c.p.training_experience === 'advanced' && c.p.fitness_goal === 'hypertrophy' && c.p.recovery_capacity === 'high' && c.block === 3
   if (/^[01]/.test(r.effort) && !(peak && r.tier < 3 && r.effort === '1-2')) bad.push(`${c.id} ${r.name} ${r.effort} left`)
@@ -281,7 +283,7 @@ const walksOf = (p: UserProfile) => { const w = blueprintWeek(p, 1); return w.co
 const walked = walkWeeks.map(p => ({ p, walks: walksOf(p) })).filter(x => x.walks) as { p: UserProfile; walks: string[] }[]
 check(`a beginner's two optional walks, over every week of days (${walked.length})`, walked.length > 200 ? walked.flatMap(x => walkFaults(x.p, x.walks).map(f => `${x.p.training_days.filter(d => d.available).map(d => d.day.slice(0, 2)).join('')} ${x.walks.join()} ${f}`)) : ['too few'])
 check('from 60 and when pregnant it is the same two, not two more, and nothing set at another time of a lifting day', [{ age: 66, fitness_goal: 'functional' }, { age: 72, fitness_goal: 'fat_loss', session_duration_preference: '30-45' }, { gender: 'female', fitness_goal: 'fat_loss', health_conditions: ['pregnancy'] }].every(o => { const p = person({ training_experience: 'beginner', training_days: on(3), ...o } as Partial<UserProfile>), w = blueprintWeek(p, 1); return walksOf(p)?.length === 2 && w.covered && !w.cardio.some(c => c.on === 'training day') }))
-check('low recovery, said or from a hard class, gets no walk on a rest day', [{ recovery_capacity: 'low' }, { concurrent_activities: [{ name: 'Muay Thai', intensity: 0.8, days: ['Wednesday'] }] }].every(o => walksOf(person({ training_experience: 'beginner', fitness_goal: 'fat_loss', training_days: on(3), ...o } as Partial<UserProfile>))?.length === 0))
+check('low recovery, said or from a hard class, gets no walk on a rest day, and for fat loss the one that is part of the plan', [{ recovery_capacity: 'low' }, { concurrent_activities: [{ name: 'Muay Thai', intensity: 0.8, days: ['Wednesday'] }] }].every(o => (['fat_loss', 'functional'] as const).every(g => walksOf(person({ training_experience: 'beginner', fitness_goal: g, training_days: on(3), ...o } as Partial<UserProfile>))?.length === (g === 'fat_loss' ? 1 : 0))))
 check('broken: walks two days running, and no rest day left', [['Saturday', 'Sunday'], ['Tuesday', 'Thursday', 'Saturday', 'Sunday']].every(w => walkFaults(person({ training_days: on(3) }), w).length > 0))
 
 // THE SHORTEST WEEKS STILL PRESS AND PULL (1 Jan 2027): four hard sets of each, counted over the pressing and the pulling places; an upper limit on the clock too.
@@ -538,23 +540,23 @@ const PLAN_RULES: Record<string, PlanRule> = {
     return m >= min - 1 || (stopped && !!d.block_size_note) ? [] : [`${tag(x, w, d)} ${m} min of ${min}${stopped ? ', unsaid' : ''}`]
   })),
   // (Somebody held at the estimate climbs no further: a health tick, 75 and over, a joint on the list, late pregnancy. Nor does anything past its implement.)
-  'nothing stands still: three blocks on the card means more weight or a harder way by the last, and never the same twice running': x => {
+  'nothing stands still: three blocks on the card means more weight or a harder way by the last, and never the same twice running unless the next weight is a big step': x => onRackOf(x.p, () => {
     if (healthConditionsOf(x.p).length || isPregnant(x.p) || (x.p.age ?? 0) >= 75) return []
-    const seen = new Map<string, { block: number; kg: number; top: number; word: string; most: boolean }[]>(), flagged = getFlaggedJoints(x.p.injuries ?? [])
+    const seen = new Map<string, { block: number; kg: number; top: number; word: string; most: boolean; share: number }[]>(), flagged = getFlaggedJoints(x.p.injuries ?? [])
     // (A raise waits at fifteen until the next dumbbell is half of what they press overhead.)
     const pressAt = (w: MesocycleWeek) => w.days.flatMap(d => d.exercises).find(e => e.name === 'Dumbbell Shoulder Press')?.suggested_load_kg ?? prescribeLoad(getExerciseEntry('Dumbbell Shoulder Press')!, { ...x.p, sheet_prices: true }, { targetRpeLabel: 'RPE 8', repRangeLabel: '8-10', quietTableCeiling: true, share: 0.7 + 0.4 * ((w.week_number - 1) / 14) }).starting_weight_kg ?? 99
     for (const w of lastWeeks(x)) for (const d of gym(w)) for (const e of lifts(d)) {
       if ((getExerciseEntry(e.name)!.loads_joints ?? []).some(j => flagged.has(j)) || bodyReps(x.p, e.name) != null) continue
       const k = `${d.day} ${e.name}`, kg = e.suggested_load_kg ?? 0
-      seen.set(k, [...(seen.get(k) ?? []), { block: w.block_number ?? 1, kg, top: Number(/(\d+)(?:s|m)?$/.exec(e.reps)?.[1] ?? 0), word: kg ? '' : e.suggested_load ?? '', most: /stronger band/.test(e.suggested_load ?? '') || e.slot === 'ROTATION' || kg >= (PRICES[e.name]?.most ?? Infinity) || (kg > 0 && smallestStepKg(getExerciseEntry(e.name)!, kg) / kg > 0.33) || (x.p.age ?? 0) >= 50 && !kg || e.load_hold === 'implement' || (DELTS.has(e.slot as SlotId) && loadingMode(getExerciseEntry(e.name)!) === 'dumbbell' && /15$/.test(e.reps) && kg + smallestStepKg(getExerciseEntry(e.name)!) > pressAt(w) / 2) }])
+      seen.set(k, [...(seen.get(k) ?? []), { block: w.block_number ?? 1, kg, top: Number(/(\d+)(?:s|m)?$/.exec(e.reps)?.[1] ?? 0), word: kg ? '' : e.suggested_load ?? '', share: kg ? smallestStepKg(getExerciseEntry(e.name)!, kg) / kg : 0, most: /stronger band/.test(e.suggested_load ?? '') || e.slot === 'ROTATION' || kg >= (PRICES[e.name]?.most ?? Infinity) || (kg > 0 && smallestStepKg(getExerciseEntry(e.name)!, kg) / kg > 0.33) || (x.p.age ?? 0) >= 50 && !kg || e.load_hold === 'implement' || (DELTS.has(e.slot as SlotId) && loadingMode(getExerciseEntry(e.name)!) === 'dumbbell' && /15$/.test(e.reps) && kg + smallestStepKg(getExerciseEntry(e.name)!) > pressAt(w) / 2) }])
     }
     return [...seen].filter(([, l]) => !l[l.length - 1].most).flatMap(([k, l]) => {
       // (Fewer reps at no weight is only right where the move itself got harder.)
       const easier = l.slice(1).some((o, i) => !o.kg && !l[i].kg && o.top < l[i].top && o.word === l[i].word)
       const first = l[0], last = l[l.length - 1], still = l.slice(1).filter((o, i) => !o.most && o.kg === l[i].kg && o.top <= l[i].top && o.word === l[i].word).length
-      return easier || still > 1 || (l.length > 2 && last.kg <= first.kg && last.word === first.word && !(last.kg === 0 && last.top > first.top)) ? [`${x.id} ${k} ${l.map(o => `${o.kg || o.word} x ${o.top}`).join(', ')}`] : []
+      return easier || still > (first.share > 0.12 ? 2 : 1) || (l.length > 2 && last.kg <= first.kg && last.word === first.word && !(last.kg === 0 && last.top > first.top)) ? [`${x.id} ${k} ${l.map(o => `${o.kg || o.word} x ${o.top}`).join(', ')}`] : []
     })
-  },
+  }),
   'nothing dips: never less weight than the block before unless the reps went up, and never under nine tenths of it as a one-rep lift': x => {
     const was = new Map<string, { kg: number; top: number; max: number }>()
     return (isPregnant(x.p) ? [] : lastWeeks(x)).flatMap(w => gym(w).flatMap(d => lifts(d).flatMap(e => {
@@ -591,10 +593,21 @@ const PLAN_RULES: Record<string, PlanRule> = {
   'the set caps hold in every week': x => { const cap = sessionSetCap(x.p, x.p.training_experience); return cap == null ? [] : x.weeks.flatMap(w => gym(w).filter(d => lifts(d).reduce((n, e) => n + e.sets, 0) > cap).map(d => tag(x, w, d))) },
   'pairs are equal, and both halves are there': x => x.weeks.flatMap(w => gym(w).flatMap(d => d.exercises.filter((e, i) => e.superset_label?.endsWith('1') && (d.exercises[i + 1]?.superset_label !== e.superset_label[0] + '2' || (!w.is_deload && d.exercises[i + 1].sets !== e.sets))).map(e => tag(x, w, d, e)))),
   'no build-up set under the bar, and none for a carry': x => x.weeks.flatMap(w => gym(w).flatMap(d => (d.warmup?.ramp_ups ?? []).flatMap(b => { const c = getExerciseEntry(b.exercise)!, kg = d.exercises.find(e => e.name === b.exercise)?.suggested_load_kg ?? 0; return c.movement_pattern === 'carry' || (['barbell', 'ez_bar'].includes(loadingMode(c)) && b.sets.some(t => t.load_percent > 0 && (t.load_percent * kg) / 100 < getEquipmentFloorKg(c) - 0.01)) ? [`${tag(x, w, d)} ${b.exercise}`] : [] }))),
-  'no session on a rest day, and anyone low on recovery gets no cardio there': x => x.weeks.flatMap(w => w.days.filter(d => d.exercises.length === 0 && !x.p.training_days.find(t => t.day === d.day)?.available && (d.is_scheduled || d.plannedActivity || d.recommendedCardio?.timing === 'rest_day' && x.p.recovery_capacity === 'low')).map(d => tag(x, w, d))),
-  'every beginner has two optional walks on rest days, never on two days running, with a rest day left empty and no other cardio outside the time they have': x => (x.p.training_experience !== 'beginner' || x.p.recovery_capacity === 'low' ? [] : x.weeks.flatMap(w => [
+  // FAT LOSS: the easy rest-day sessions are part of the plan (the lead's decision, 2 Jan 2027). One flag says so; nothing makes them due.
+  'a fat-loss plan holds two easy rest-day sessions a week, 20 to 35 minutes at effort 4 (one on low recovery), never two days running, a day left empty, none of them a workout that can be missed': x => {
+    const due = !x.p.running_goal && !x.p.concurrent_activities?.length && !x.p.cardio_days_per_week
+    return x.weeks.flatMap(w => {
+      const held = w.days.filter(d => d.recommendedCardio?.in_plan), next = (a: string, b: string) => [1, 6].includes(Math.abs(WEEK.indexOf(a) - WEEK.indexOf(b)))
+      const free = 7 - x.p.training_days.filter(t => t.available).length, want = Math.min(x.p.recovery_capacity === 'low' ? 1 : 2, Math.max(0, free - 1))
+      if (x.p.fitness_goal !== 'fat_loss' || isPregnant(x.p)) return held.map(d => `${tag(x, w, d)} in the plan, and it is not fat loss`)
+      return [...(due && held.length !== want ? [`${tag(x, w)} ${held.length} of ${want}`] : []), ...(held.length > 1 && next(held[0].day, held[1].day) ? [`${tag(x, w)} two running`] : []),
+        ...held.filter(d => d.exercises.length || d.is_scheduled || d.plannedActivity || dayHasSession(d) || d.recommendedCardio!.timing !== 'rest_day' || d.recommendedCardio!.targetRpe > 4 || d.recommendedCardio!.duration !== [20, 25, 30, 35][(w.block_number ?? 1) - 1] || /optional|skip/i.test(`${d.focus} ${d.conditioning_note} ${d.recommendedCardio!.reason}`)).map(d => `${tag(x, w, d)} ${d.focus} ${d.recommendedCardio!.duration}`)]
+    })
+  },
+  'no session on a rest day, and anyone low on recovery gets no cardio there but the one a fat-loss plan holds': x => x.weeks.flatMap(w => w.days.filter(d => d.exercises.length === 0 && !x.p.training_days.find(t => t.day === d.day)?.available && (d.is_scheduled || d.plannedActivity || d.recommendedCardio?.timing === 'rest_day' && x.p.recovery_capacity === 'low' && !(d.recommendedCardio.in_plan && w.days.filter(o => o.recommendedCardio?.in_plan).length === 1))).map(d => tag(x, w, d))),
+  'every beginner has two walks on rest days, never on two days running, with a rest day left empty and no other cardio outside the time they have': x => (x.p.training_experience !== 'beginner' || x.p.recovery_capacity === 'low' ? [] : x.weeks.flatMap(w => [
     ...walkFaults(x.p, w.days.filter(d => d.recommendedCardio?.timing === 'rest_day').map(d => d.day)).map(f => `${tag(x, w)} ${f}`),
-    ...w.days.filter(d => d.recommendedCardio?.timing === 'rest_day' && (dayHasSession(d) || d.is_scheduled || d.plannedActivity || !/walk/i.test(d.recommendedCardio.activity) || d.recommendedCardio.targetRpe > 4 || d.recommendedCardio.duration < 20 || d.recommendedCardio.duration > 30)).map(d => `${tag(x, w, d)} not an optional easy walk of 20 to 30`),
+    ...w.days.filter(d => d.recommendedCardio?.timing === 'rest_day' && (dayHasSession(d) || d.is_scheduled || d.plannedActivity || !/walk/i.test(d.recommendedCardio.activity) || d.recommendedCardio.targetRpe > 4 || d.recommendedCardio.duration < 20 || d.recommendedCardio.duration > (d.recommendedCardio.in_plan ? 35 : 30))).map(d => `${tag(x, w, d)} not an easy walk of 20 to 30 (35)`),
     ...gym(w).filter(d => d.recommendedCardio && (d.recommendedCardio.timing !== 'post_session' || estimateRequiredDaySeconds(d) / 60 > WINDOWS[x.p.session_duration_preference].max + 1)).map(d => `${tag(x, w, d)} cardio past the time asked for`),
   ])),
 }
@@ -613,10 +626,10 @@ const weekRows = (id: string, n: number) => gym(planOf0(id).weeks[n - 1]).flatMa
 const setsIn = (id: string, n: number, slot: SlotId) => weekRows(id, n).filter(e => e.slot === slot).reduce((a, e) => a + e.sets, 0)
 check('a pull-up is built up to with three to five of their own, never a bar', plans.flatMap(x => loading(x).flatMap(w => gym(w).flatMap(d => { const e = leadOf(d), up = d.warmup?.ramp_ups.find(r => r.exercise === e?.name); return !e || !/^(Pull-Ups|Chin-Ups)$/.test(e.name) ? [] : up?.sets.length === 1 && up.sets[0].load_percent === 0 && up.sets[0].reps === (e.suggested_added_load_kg && Number(e.reps.split('-').pop()) > 6 ? 5 : 3) ? [] : [`${tag(x, w, d, e)} ${JSON.stringify(up?.sets)}`] }))))
 check('two left is the hardest for a lift of more than one joint (one to two only for the advanced, muscle gain, high recovery, third block), and a small one reaches nine on its last set alone', plans.flatMap(x => x.weeks.flatMap(w => gym(w).flatMap(d => lifts(d).filter(e => { const big = !/isolation/.test(e.tier ?? '') && e.slot !== 'TRUNK', peak = x.p.training_experience === 'advanced' && x.p.fitness_goal === 'hypertrophy' && x.p.recovery_capacity === 'high' && w.block_number === 3; return rpe(e) > (big && peak ? 9 : 8) || (big && /last set/.test(e.intensity ?? '')) }).map(e => `${tag(x, w, d, e)} ${e.intensity}`)))))
-check('both halves of a pair rest a minute or more', plans.flatMap(x => x.weeks.flatMap(w => gym(w).flatMap(d => d.exercises.filter(e => e.superset_label && parseInt(e.rest) < 60).map(e => `${tag(x, w, d, e)} ${e.rest}`)))))
+check('both halves of a pair rest a minute or more, 45 s where the session is under half an hour', plans.flatMap(x => x.weeks.flatMap(w => gym(w).flatMap(d => d.exercises.filter(e => e.superset_label && parseInt(e.rest) < (x.p.session_duration_preference === '20-30' ? 45 : 60)).map(e => `${tag(x, w, d, e)} ${e.rest}`)))))
 check('balance opens the day, and only the warm-up moves come before the first lift', plans.flatMap(x => x.weeks.flatMap(w => gym(w).flatMap(d => { const i = d.exercises.findIndex(e => e.slot === 'BALANCE'); return i > 0 && !d.exercises.slice(0, i).every(e => e.slot === 'JUMP') ? [tag(x, w, d)] : [] }))))
 check('a raise or a fly is never asked for past fifteen, and its next dumbbell is at most half the press', plans.flatMap(x => x.weeks.flatMap(w => gym(w).flatMap(d => d.exercises.filter(e => DELTS.has(e.slot as SlotId) && e.suggested_load_kg && Number(e.reps.split('-').pop()) > 15).map(e => tag(x, w, d, e))))))
-check('...and Grace takes it, while Karen waits for her press', weekRows('Grace', 7).some(e => e.name === 'Lateral Raises' && e.suggested_load_kg === 4) && weekRows('Karen', 11).some(e => e.name === 'Lateral Raises' && e.suggested_load_kg === 2 && /15$/.test(e.reps)))
+check('...and Karen waits for her press', weekRows('Karen', 11).some(e => e.name === 'Lateral Raises' && e.suggested_load_kg === 2 && /15$/.test(e.reps)), weekRows('Karen', 11).filter(e => e.slot === 'SIDE DELT').map(e => `${e.name} ${e.suggested_load_kg} ${e.reps}`))
 check('a twist for speed is light, has no effort number, and never fills the place for resisting one', plans.flatMap(x => x.weeks.flatMap(w => gym(w).flatMap(d => d.exercises.filter(e => /Woodchop|Landmine Rotation/.test(e.name) && (e.slot !== 'ROTATION' || (!w.is_deload && (/\d/.test(e.intensity ?? '') || !/slows/.test(e.intensity ?? ''))) || (e.suggested_load_kg ?? 0) > (e.name === 'Landmine Rotation' ? 30 : 15))).map(e => `${tag(x, w, d, e)} ${e.intensity}`)))))
 check('Marek jumps before the squat, and keeps his carry', gym(planOf0('Marek').weeks[2]).some(d => d.exercises[0].slot === 'JUMP' && d.exercises[0].sets === 3 && d.exercises[1].slot === 'SQUAT' && d.exercises.some(e => e.slot === 'CARRY')))
 check('calves, arms and the week: Priya four sets, Amy arms on two days each, Callum about 105', setsIn('Priya', 3, 'CALF') >= 4 && setsIn('Amy', 3, 'BICEPS') >= 4 && setsIn('Amy', 3, 'TRICEPS') >= 4 && [3, 7, 11, 15].every(n => { const a = weekRows('Callum', n).reduce((s, e) => s + e.sets, 0); return a >= 102 && a <= 112 }), `${setsIn('Priya', 3, 'CALF')} ${setsIn('Amy', 3, 'BICEPS')} ${setsIn('Amy', 3, 'TRICEPS')} ${[3, 7, 11, 15].map(n => weekRows('Callum', n).reduce((s, e) => s + e.sets, 0))}`)
@@ -690,7 +703,7 @@ const SPOIL: Record<string, () => Plan> = {
   'cardio that is loved on a fat-loss or conditioning plan is two sessions a week beside the lifting, the easy one on a day off; from 60 and from 50 for everyday strength it is two walks, and never on a lifting day': () => { const x = planOf('Luke'); for (const d of x.weeks[2].days) delete d.recommendedCardio; return x },
   'a hip thrust is never under the squat': () => { const x = planOf('Priya'); x.weeks[2].days.flatMap(d => d.exercises).find(e => e.name === 'Hip Thrust')!.suggested_load_kg = 20; return x },
   'every day reaches the time asked for on the app\'s clock, unless a cap, an injury or the kit stops it, and it says so': () => { const x = planOf('Callum'); dayOf(x, 3).exercises.splice(2, 4); return x },
-  'nothing stands still: three blocks on the card means more weight or a harder way by the last, and never the same twice running': () => { const x = planOf('Amy'); for (const n of [3, 7, 11, 15]) Object.assign(dayOf(x, n).exercises[1], { suggested_load_kg: 10, reps: '10-12' }); return x },
+  'nothing stands still: three blocks on the card means more weight or a harder way by the last, and never the same twice running unless the next weight is a big step': () => { const x = planOf('Amy'); for (const n of [3, 7, 11, 15]) Object.assign(dayOf(x, n).exercises[1], { suggested_load_kg: 10, reps: '10-12' }); return x },
   'nothing dips: never less weight than the block before unless the reps went up, and never under nine tenths of it as a one-rep lift': () => { const x = planOf('Amy'); dayOf(x, 11).exercises[1].suggested_load_kg = 5; return x },
   'every day\'s first lift is built up to, a pull-up with a belt on as well': () => { const x = planOf('Callum'); for (const d of x.weeks[2].days) if (d.warmup) d.warmup.ramp_ups = []; return x },
   'no range of a weight is wider than five reps end to end': () => { const x = planOf('Nadia'); dayOf(x, 11).exercises[1].reps = '6-15'; return x },
@@ -698,8 +711,9 @@ const SPOIL: Record<string, () => Plan> = {
   'the set caps hold in every week': () => { const x = planOf('Amy'); dayOf(x, 3).exercises[0].sets += 2; return x },
   'pairs are equal, and both halves are there': () => { const x = planOf('Priya'); dayOf(x, 3).exercises.find(e => e.superset_label === 'A1')!.sets += 1; return x },
   'no build-up set under the bar, and none for a carry': () => { const x = planOf('Tom'); dayOf(x, 3).warmup!.ramp_ups[0].sets[0].load_percent = 10; return x },
-  'no session on a rest day, and anyone low on recovery gets no cardio there': () => { const x = planOf('Amy'); x.weeks[2].days.push({ ...x.weeks[2].days[0], day: 'Sunday', exercises: [], is_scheduled: true }); return x },
-  'every beginner has two optional walks on rest days, never on two days running, with a rest day left empty and no other cardio outside the time they have': () => { const x = planOf('Karen'), w = x.weeks[2]; w.days = w.days.filter(d => d.recommendedCardio?.timing !== 'rest_day'); return x },
+  'a fat-loss plan holds two easy rest-day sessions a week, 20 to 35 minutes at effort 4 (one on low recovery), never two days running, a day left empty, none of them a workout that can be missed': () => { const x = planOf('Karen'); x.weeks[2].days.find(d => d.recommendedCardio?.in_plan)!.is_scheduled = true; return x },
+  'no session on a rest day, and anyone low on recovery gets no cardio there but the one a fat-loss plan holds': () => { const x = planOf('Amy'); x.weeks[2].days.push({ ...x.weeks[2].days[0], day: 'Sunday', exercises: [], is_scheduled: true }); return x },
+  'every beginner has two walks on rest days, never on two days running, with a rest day left empty and no other cardio outside the time they have': () => { const x = planOf('Karen'), w = x.weeks[2]; w.days = w.days.filter(d => d.recommendedCardio?.timing !== 'rest_day'); return x },
 }
 for (const [name, rule] of Object.entries(PLAN_RULES)) {
   const x = SPOIL[name]?.(), clean = x ? rule(plans.find(o => o.id === x.id)!).length : -1

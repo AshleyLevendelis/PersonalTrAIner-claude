@@ -678,6 +678,12 @@ export interface RecommendedCardio {
    * any user whose conditioning_preference expected fewer (or zero) sessions.
    */
   is_filler?: boolean
+  /**
+   * EASY CARDIO ON A REST DAY THAT IS PART OF THE PLAN (fat loss on the session sheets, the lead's ruling 2 Jan 2027, left to them by the owner). The one flag: screens and the coach stop
+   * calling it optional. Everything else about the day is a rest day's, on purpose (no exercises, no plannedActivity, timing 'rest_day'), so skipping it is never a missed
+   * workout, a session due, or a word from the coach.
+   */
+  in_plan?: true
   /** His picked format (workout-types.ts): the stations and the numbers the card and the round timer read. */
   format?: TrainingFormat
 }

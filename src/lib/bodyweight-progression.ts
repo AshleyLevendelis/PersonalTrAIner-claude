@@ -81,6 +81,8 @@ export interface BodyweightStepInput {
   allowance: BodyweightAllowance | null
   /** From 28 weeks pregnant: no step up. */
   holdForPregnancy?: boolean
+  /** Held to one step at a time (catchUpBarred), or not known: every set at the top, the last one too. */
+  strict?: boolean
   /** Pregnant: no added weight at all, a printed belt included, and the line says so (the lead's review, S7). */
   pregnant?: boolean
   /**

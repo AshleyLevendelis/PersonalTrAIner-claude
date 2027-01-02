@@ -112,7 +112,7 @@ export function calendarDayKind(day: Pick<WorkoutDay, 'exercises' | 'plannedActi
   if (!day) return 'rest'
   if (day.exercises.length > 0) return 'train'
   if (day.plannedActivity) return 'activity'
-  return day.recommendedCardio ? 'optional' : 'rest'
+  return !day.recommendedCardio ? 'rest' : day.recommendedCardio.in_plan ? 'activity' : 'optional'
 }
 
 /** "Nov", for the cell of a 1st that is not under its own month's heading. */

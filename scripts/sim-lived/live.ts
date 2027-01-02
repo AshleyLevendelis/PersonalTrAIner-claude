@@ -55,17 +55,21 @@ const r1 = (n: number) => Math.round(n * 10) / 10
 // THE WEEK AS HE LIVED IT, TO READ (sim:lived --lived): one wording for both plan sources, so the text never says which made it. No session titles, no
 // coach's words; effort is always "reps left", a rest always seconds, and the two kinds of warm-up are one line.
 const LIVED = (process.env.LIVED ?? '').split(',').filter(Boolean).map(Number)
-const leftOf = (label: any) => { const m = /RPE\s*([\d.]+)(?:\s*[-–]\s*([\d.]+))?(?:, last set (\d+))?/i.exec(String(label ?? '')); if (!m) return ''
+const leftOf = (label: any) => { const m = /RPE\s*([\d.]+)(?:\s*[-–]\s*([\d.]+))?(?:, last set (\d+))?/i.exec(String(label ?? '')); if (!m) return /^fast/i.test(String(label ?? '')) ? 'fast, stop when it slows' : ''
   const hi = 10 - Number(m[1]), lo = 10 - Number(m[2] ?? m[1]); return `${lo === hi ? lo : `${lo}-${hi}`} left${m[3] ? ` (last set ${10 - Number(m[3])})` : ''}` }
 const restOf = (rest: any) => { const t = String(rest ?? ''), m = /(\d+)/.exec(t); return !m ? 'straight on to its pair' : `rest ${Number(m[1]) * (/min/.test(t) ? 60 : 1)} s` }
-const cardioOf = (c: any, optional: boolean) => { const n = c.rounds ?? c.format; return `${optional ? 'optional, ' : ''}${String(c.activity).split(/ — | · /)[0].toLowerCase()}, ${c.duration} min${n?.workSeconds ? `, ${n.rounds} rounds of ${n.workSeconds} s with ${n.restSeconds} s easy` : ''}${c.targetRpe != null ? `, effort ${c.targetRpe} of 10` : ''}` }
-const cardioLines = (d: any) => [d.plannedActivity && cardioOf(d.plannedActivity, false), d.recommendedCardio && cardioOf(d.recommendedCardio, !!d.recommendedCardio.is_filler || d.recommendedCardio.timing === 'rest_day' || (!d.exercises.length && !d.is_scheduled)), d.mobilityFiller && cardioOf(d.mobilityFiller, true)].filter(Boolean).map(x => `  Cardio: ${x}`)
+const cardioOf = (c: any, optional: boolean) => { const said = /— (\d+) rounds of (\d+)s \w+ \/ (\d+)s/.exec(String(c.activity)), n = c.rounds ?? c.format ?? (said ? { rounds: Number(said[1]), workSeconds: Number(said[2]), restSeconds: Number(said[3]) } : null); return `${optional ? 'optional, ' : ''}${String(c.activity).split(/ — | · /)[0].toLowerCase()}, ${c.duration} min${n?.workSeconds ? `, ${n.rounds} rounds of ${n.workSeconds} s with ${n.restSeconds} s easy` : ''}${c.targetRpe != null ? `, effort ${c.targetRpe} of 10` : ''}` }
+const cardioLines = (d: any) => [d.plannedActivity && cardioOf(d.plannedActivity, false), d.recommendedCardio && cardioOf(d.recommendedCardio, !d.recommendedCardio.in_plan && (!!d.recommendedCardio.is_filler || d.recommendedCardio.timing === 'rest_day' || (!d.exercises.length && !d.is_scheduled))), d.mobilityFiller && cardioOf(d.mobilityFiller, true)].filter(Boolean).map(x => `  Cardio: ${x}`)
 /** A run as the app shows it that day, held to his log (runForToday), by the name it has there; he runs it and logs it. */
 const runs: LoggedRun[] = []
 const runLine = (d: any, date: string) => { const a = d.plannedActivity, shown = runForToday(a, date, runs), w = walkRunOf(a.reason); runs.push({ date, minutes: shown.minutes, activity: a.activity }); return `  Cardio: ${String(d.focus).toLowerCase()}, ${shown.minutes} min${w ? `, ${w.rounds} rounds of ${w.run} running and ${w.walk} walking` : ''}, effort ${a.targetRpe} of 10` }
 const weightOf = (e: any) => e.suggested_added_load_kg > 0 ? `bodyweight +${e.suggested_added_load_kg} kg` : e.suggested_assistance_kg > 0 ? `${e.suggested_assistance_kg} kg of help` : e.suggested_load_kg != null ? `${e.suggested_load_kg} kg${loadUnitWords(e.name)}` : getExerciseEntry(e.name)?.equipment.some((q: string) => /band/i.test(q)) ? said(e, 'band') : said(e, 'bodyweight')
 /** What the card says where a weight would be, when it is more than the kit (a harder way of doing it). */
 const said = (e: any, kit: string) => { const t = String(e.suggested_load ?? '').toLowerCase(); return t && !/^(band|bodyweight)$|feel|kg|^n\/a/.test(t) ? `${kit}, ${t}` : kit }
+/** Nothing but a band: no number for it anywhere, so its reps are not evidence of anything. */
+const bandOnly = (e: any) => e.suggested_load_kg == null && !!getExerciseEntry(e.name)?.equipment.some((q: string) => /band/i.test(q))
+/** The build-up sets the card draws before a lift. */
+const rampOf = (e: any) => { const s = (e.ramp_up?.sets ?? []).map((x: any) => x.load_percent > 0 && e.suggested_load_kg ? `${Math.round(e.suggested_load_kg * x.load_percent / 100 / 2.5) * 2.5} kg x ${x.reps}` : `${e.suggested_load_kg ? 'empty bar' : 'bodyweight'} x ${x.reps}`); return s.length ? ` | build-up first: ${s.join(', ')}` : '' }
 const didOf = (logs: any[]) => logs.map(l => `${l.is_bodyweight ? (l.added_load_kg ? `+${l.added_load_kg} x ` : '') : `${l.weight_kg} x `}${l.reps_completed}${l.unit === 'seconds' ? ' s' : ''}`).join(', ')
 
 async function main() {
@@ -168,7 +172,7 @@ async function main() {
             // (He ticks: what is saved is the number in the box, set-row.ts; a later set copies the one before.)
             if (TICKER && cap >= lo) {
               const before = rows.filter(r => r.exercise_name === ex.name && r.date < date && !(plan.find(x => x.week_number === r.week_number)?.is_deload)), on = before.at(-1)?.date, ghost = before.find(r => r.date === on && r.set_number === s)
-              reps = Math.max(lo, Number(blankWorkingRepsFor({ setNumber: s, blank: { text: String(kg ?? ''), source: s > 1 ? 'carried' : 'plan', fromSet: s > 1 ? s - 1 : undefined } as any, nudged: false, loggedWorkingSets: logs, lastTimeReps: ghost?.reps_completed ?? null, lastTimeKg: ghost?.weight_kg ?? null, prescribedReps: String(rowEx.reps) })))
+              reps = Math.max(lo, Number(blankWorkingRepsFor({ setNumber: s, blank: { text: String(kg ?? ''), source: s > 1 ? 'carried' : 'plan', fromSet: s > 1 ? s - 1 : undefined } as any, nudged: false, loggedWorkingSets: logs, lastTimeReps: ghost?.reps_completed ?? null, lastTimeKg: ghost?.weight_kg ?? null, prescribedReps: String(rowEx.reps), hold: noHeavier })))
             }
             if (reps < 1) { fails.push(`w${w} ${ex.name}: 0 reps at ${kg ?? 'bodyweight'}`); continue }
           } else { last = hi + 3 } // timed holds, bands and warm-up moves: as prescribed, nothing to model
@@ -194,7 +198,7 @@ async function main() {
       if (readable) {
         const warm = [...(day.warmup?.general?.length ? ['a few easy minutes'] : []), ...(day.warmup?.mobility ?? []).map((i: any) => i.name)].concat(drawn.filter(x => isWarmupMove(x.rowEx)).map(x => x.rowEx.name))
         lived.push(`${dn}: about ${dayLengthParts(day).workMinutes} min`, `  Warm-up: ${warm.join(', ').toLowerCase()}`)
-        drawn.filter(x => !isWarmupMove(x.rowEx)).forEach(({ rowEx: e, logs }, i) => lived.push(`  ${i + 1}. ${e.name}${e.superset_label ? ` [pair ${e.superset_label[0]}]` : ''} | ${e.sets} x ${e.reps} | ${[leftOf(e.intensity), restOf(e.rest)].filter(Boolean).join(', ')} | card: ${weightOf(e)} | did: ${didOf(logs) || 'as written'}`))
+        drawn.filter(x => !isWarmupMove(x.rowEx)).forEach(({ rowEx: e, logs }, i) => lived.push(`  ${i + 1}. ${e.name}${e.superset_label ? ` [pair ${e.superset_label[0]}]` : ''} | ${e.sets} x ${e.reps} | ${[leftOf(e.intensity), restOf(e.rest)].filter(Boolean).join(', ')} | card: ${weightOf(e)}${rampOf(e)} | did: ${bandOnly(e) ? 'as written (a band: the app does not know its pull, and nothing here measures it)' : didOf(logs) || 'as written'}`))
         lived.push(...cardioLines(day))
       }
       // FINISH: the testing week / block build-up re-anchor, then the weeks-ahead forecast with today counted.

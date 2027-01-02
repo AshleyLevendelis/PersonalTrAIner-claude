@@ -415,7 +415,7 @@ console.log('\n6. The help on an assisted lift')
     }
     const first = seen[0].kg, rest = seen.slice(1)
     check(`four reps every week${felt ? ', Too hard' : ''}, ${seen.length} weeks: ${first} kg of help in every one, though the plan ends at ${on.at(-1)!.kg}`, seen.length >= 7 && rest.every(x => x.kg === first) && on.at(-1)!.kg < first, seen.map(x => x.kg))
-    check('...and every line that says "same" is true, with the row at the bottom of its range, never past what he could do', rest.every(x => x.note === '' || new RegExp(`Same ${first} kg of help as last time`).test(x.note)) && rest.filter(x => !m.find(w => w.week_number === x.w)!.is_deload).every(x => !x.reps.includes('-')), rest)
+    check('...and every line that says "same" is true, with the row never over the plan\'s own range', rest.every(x => x.note === '' || new RegExp(`Same ${first} kg of help as last time`).test(x.note)) && rest.filter(x => !m.find(w => w.week_number === x.w)!.is_deload).every(x => parseInt(x.reps) <= parseInt(rowIn(m, x.w, ASSIST)!.reps)), rest)
   }
   // The first session back after ten days or more takes nothing off.
   const wk = on.filter(x => x.b === blocks[1]).map(x => x.w), dayOfA = m.find(w => w.week_number === wk[0])!.days.find(d => d.exercises.some(e => e.name === ASSIST))!.day

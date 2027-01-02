@@ -59,7 +59,7 @@ const plate = (kg: number) => Math.round(kg / 2.5) * 2.5
 const UPPER = { lowerBodyCompound: false, noCatchUp: false }
 const LOWER = { lowerBodyCompound: true, noCatchUp: false }
 const BARRED = { lowerBodyCompound: true, noCatchUp: true }
-const pre = { sets: [{ kg: 100, reps: 10 }, { kg: 100, reps: 10 }, { kg: 100, reps: 9 }], low: 8, high: 10, effort: null, printedThenKg: 95, prescribedSets: 3 }
+const pre = { sets: [{ kg: 100, reps: 10 }, { kg: 100, reps: 9 }, { kg: 100, reps: 10 }], low: 8, high: 10, effort: null, printedThenKg: 95, prescribedSets: 3 }
 check('2a. the same range, short of the top: what he lifted, no more', resumeAfterDeloadKg(pre, [8, 10], 2.5, plate, UPPER) === 100)
 check('2a2. ...and every set at the top: one step', resumeAfterDeloadKg({ ...pre, sets: pre.sets.map(x => ({ ...x, reps: 10 })) }, [8, 10], 2.5, plate, UPPER) === 102.5)
 check('2b. ...a Hard session: what he lifted, no step', resumeAfterDeloadKg({ ...pre, effort: 'hard' }, [8, 10], 2.5, plate, UPPER) === 100)

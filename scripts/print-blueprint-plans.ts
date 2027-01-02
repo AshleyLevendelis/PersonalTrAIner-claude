@@ -35,7 +35,7 @@ function setSec(e: any): number {
   return mid * (tempo ? Math.max(3, Number(tempo[1]) + Number(tempo[2]) + Number(tempo[3])) : 3.5)
 }
 const warmSec = (w: any) => w ? [...(w.general ?? []), ...(w.mobility ?? [])].reduce((a: number, i: any) => a + (i.duration_seconds ?? 60), 0) + (w.ramp_ups ?? []).reduce((a: number, r: any) => a + r.sets.length * 75, 0) : 0
-const optionalCardio = (c: any, d: any) => !!c && (c.is_filler || c.timing === 'rest_day' || (d.exercises.length === 0 && !d.is_scheduled))
+const optionalCardio = (c: any, d: any) => !!c && !c.in_plan && (c.is_filler || c.timing === 'rest_day' || (d.exercises.length === 0 && !d.is_scheduled))
 const setUp = (e: any) => (isWarmupMove(e) ? 15 : moveOf(e.name).kind === 'tier1_compound' ? 50 : 30)
 function minutesOf(d: any): { needed: number; optional: number; apart: number } {
   const lifts = d.exercises.reduce((a: number, e: any) => a + setUp(e) + e.sets * (setSec(e) + restSec(e.rest)), 0)

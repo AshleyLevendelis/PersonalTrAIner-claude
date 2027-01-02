@@ -1302,6 +1302,13 @@ function probeOnTheRack(
       const stepped = baseKg + Math.floor((target - baseKg) / step + 1e-9) * step
       if (stepped > up) up = Number(stepped.toFixed(2))
     }
+    // ...AND EASY ON EVERY REP ASKED FOR IS ONLY "AT LEAST THIS MUCH": a fifth up, which is the top of the published testing step for the legs (10 to 20%, or 14 to 18 kg;
+    // upper body 5 to 10%, or 4 to 9 kg, and a fifth of a light weight is inside that), and never under 5 kg on a leg lift from 15. Three sets of 15, 17.5 and 20 on a
+    // leg press had left a beginner at under half her weight until week 6 (2 Jan 2027). Somebody the app holds back (a joint on the list, a health tick, pregnancy, not known) keeps the tenth.
+    if (done?.range && done.reps >= done.range[1] && entry && profile && !startsHeldBack(entry, profile)) {
+      const legs = isLoadedCompoundEntry(entry) && ['hip_hinge', 'knee_dominant', 'single_leg'].includes(entry.movement_pattern)
+      up = Math.max(up, roundDownToPlate(baseKg * 1.2, mode), legs && mode !== 'dumbbell' && baseKg >= 15 ? baseKg + 5 : 0)
+    }
     // EVERY CEILING (the lead's review of b1575ff, MUST 2): the table and his stated kit limit (effectiveLoadingCeilingKg)
     // and the improvised-implement cap, never below the set just done. A level not known takes the lowest cap (the lead's
     // third review: never a NaN from a mis-cased or unknown level), and a level NOT READ is not known (improvisedStrapLimitKg,
@@ -1312,6 +1319,8 @@ function probeOnTheRack(
     if (tooMuchKg != null && up >= tooMuchKg) up = baseKg + step < tooMuchKg ? baseKg + step : baseKg
     return Number((up > cap ? Math.max(baseKg, cap) : up).toFixed(2))
   }
+  // HARD WITH REPS TO SPARE IN THE RANGE IS A WEIGHT THAT FITS: 12 on an 8-12 and Hard is ten done right, so the next set is the same weight for fewer. (2 Jan 2027.)
+  if (done?.range && done.reps >= done.range[0] + 2) return baseKg
   const back = plateStepKg(mode, baseKg, true), down = Math.min(roundToPlate(baseKg * 0.95, mode), baseKg - back)
   return Number(Math.max(mode === 'dumbbell' ? LOADING_FLOOR_KG.dumbbell : back, down).toFixed(2))
 }

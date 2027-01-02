@@ -39,6 +39,7 @@ import { createRoot } from 'react-dom/client'
 
 import { setSupabaseClient } from '@/lib/supabase'
 import { makeFakeSupabase, type Db } from './fake-supabase'
+import { fromSource } from '@/lib/plan-source'
 import { generateMesocycle, setRandomSource, resetRandomSource } from '@/lib/exercise-plan'
 import { seededRngFromKey } from '@/lib/seeded-random'
 import { resolveLoadFields } from '@/lib/warmup'
@@ -450,7 +451,9 @@ setRandomSource(seededRngFromKey(MOBILITY ? `tour-real-screens|mobility|${MSEED}
 const KEPT_FOUR = new URLSearchParams(location.search).get('kept') === '4'
 // (Today among them, or the card that carries the line is not on screen at all; Sunday not.)
 const KEPT_DAYS = [...new Set([todayIdx, 1, 2, 4, 5])].filter(i => i !== 0).slice(0, 4)
-const generated0 = generateMesocycle(KEPT_FOUR ? { ...profile, training_days: DAYS.map((day, i) => ({ day, available: KEPT_DAYS.includes(i) })) } : profile, undefined, LAST_PULL ? ['Table Row'] : undefined)
+// &sheet=1&fatloss=1 (2 Jan 2027, verify:rest-day-in-plan): the same person's plan made off the session sheets, whose fat-loss week holds its easy cardio as part of the plan.
+const onSheet = <T,>(make: () => T): T => (new URLSearchParams(location.search).get('sheet') === '1' ? fromSource('blueprint', make) : make())
+const generated0 = onSheet(() => generateMesocycle(KEPT_FOUR ? { ...profile, training_days: DAYS.map((day, i) => ({ day, available: KEPT_DAYS.includes(i) })) } : profile, undefined, LAST_PULL ? ['Table Row'] : undefined))
 // Where the generator put them in week 1, as dates the driver can stand on (read off the plan, never typed).
 // Where his picks landed in the plan's second week (the testing week holds no jumps), as dates the driver can stand on.
 ;(window as unknown as { __typeDays: unknown }).__typeDays = ENJOY.length

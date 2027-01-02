@@ -88,7 +88,7 @@ const kgIn = (w: typeof week1) => w.days.find(d => d.day === day.day)!.exercises
 
 const log = (setNumber: number, kg: number, extra: Partial<ExerciseSetLog> = {}, name = ex.name): ExerciseSetLog => ({
   user_id: 'u', date: '2026-09-07', exercise_name: name, exercise_id: getExerciseId(name),
-  set_number: setNumber, weight_kg: kg, reps_completed: 10, is_bodyweight: false, ...extra,
+  set_number: setNumber, weight_kg: kg, reps_completed: 12, is_bodyweight: false, ...extra,
 })
 
 /**

@@ -4,7 +4,7 @@
 import type { Exercise, UserProfile, WorkoutDay } from './types'
 import type { TrainingPhase } from './periodization'
 import { getExerciseEntry } from './exercise-db'
-import { mapTier, OPTIONAL_CARDIO_FOCUS } from './exercise-plan'
+import { mapTier, OPTIONAL_CARDIO_FOCUS, PLANNED_CARDIO_FOCUS } from './exercise-plan'
 import { blueprintBlocks, RAMP_SET_SECONDS, unitsOf, type BlueprintCardio, type BlueprintDay, type BlueprintRow, type BlueprintWeek } from './blueprint-week'
 import { BLOCK_PHASES, BODY_MOVES, LAST_SET, LEAD_IN, LIGHT_WEEK, WEEK_IN_HAND } from './session-blueprints'
 import { resolveLoadFields, primerPrescription, type RampBlock, type WarmupBlock, type WarmupItem } from './warmup'
@@ -13,7 +13,6 @@ import { healthCautionApplies, isPregnant } from './health-conditions'
 import { PELVIC_FLOOR_WARMUP_ITEM } from './pregnancy-rules'
 import { equipmentTierFor } from './kit-list'
 import { knownLevelOf } from './training-level'
-import { variationNote } from './main-lift-variation'
 import { dayIndex } from './hard-days'
 import { estimateRequiredDaySeconds, getSessionMinimumSeconds } from './session-duration'
 
@@ -30,14 +29,6 @@ export function effortLabel(r: BlueprintRow, weekInBlock: number, ceiling = 10):
   return `RPE ${from === to ? to : `${from}-${to}`}${r.effort === LAST_SET && to < ceiling ? `, last set ${to + 1}` : ''}`
 }
 
-/** The range for a lift whose weight cannot move: its bottom comes up, its top never passes the written one. */
-export function raiseReps(range: string, steps: number): string {
-  const m = /^(\d+)-(\d+)$/.exec(range)
-  if (!m || steps <= 0) return range
-  const lo = Number(m[1]), hi = Number(m[2])
-  return `${Math.max(lo, Math.min(hi - 1, lo + steps * Math.max(1, Math.round((hi - lo) / 4))))}-${hi}`
-}
-
 /** The fourth week's sets. */
 export const lightSets = (r: BlueprintRow): number =>
   isPrimer(r) ? r.sets : Math.min(r.sets, Math.max(r.tier === 3 ? LIGHT_WEEK.leastSmall : LIGHT_WEEK.least, Math.round(r.sets * LIGHT_WEEK.share)))
@@ -49,7 +40,6 @@ function exerciseOf(r: BlueprintRow, profile: UserProfile): Exercise {
   return {
     id: entry.id, name: r.name, slot: r.slot, sets: r.sets, reps: unitsOf(r), rest: `${r.rest}s`, substitution: r.next ?? '', intensity, prescription_type: entry.prescription_type, tier,
     ...(r.pair ? { superset_label: r.pair } : {}), ...(r.tier === 1 && tier !== 'tier_1_primary' ? { in_main_place: true as const } : {}),
-    ...(r.base ? { selection_note: variationNote(r.name, r.base) } : {}),
     load_guidance: primer ? 'Crisp and controlled. This gets you ready for the work; it is not a working set.' : load.basis, ...resolveLoadFields(entry, primer, load),
   }
 }
@@ -87,7 +77,7 @@ function daysOf(w: BlueprintWeek, profile: UserProfile, cardioDays: ReadonlySet<
       if (cardioDays.has(day)) continue
       const at = days.find(d => d.day === day)
       if (c.on === 'own day') days.push({ day, focus: c.activity!, day_type: 'Goal Cardio', is_scheduled: true, exercises: [], plannedActivity: { activity: c.activity!, duration: c.minutes, targetRpe: c.effort, reason: c.text, ...(c.rounds ? { rounds: { rounds: c.rounds.rounds, workSeconds: c.rounds.work, restSeconds: c.rounds.rest } } : {}) } })
-      else if (c.on === 'rest day') days.push({ day, focus: OPTIONAL_CARDIO_FOCUS, exercises: [], conditioning_note: `${activity} (~${c.minutes} min)`, recommendedCardio: { activity, duration: c.minutes, targetRpe: c.effort, timing: 'rest_day', reason: c.text } })
+      else if (c.on === 'rest day') days.push({ day, focus: c.inPlan ? PLANNED_CARDIO_FOCUS : OPTIONAL_CARDIO_FOCUS, exercises: [], conditioning_note: `${activity} (~${c.minutes} min)`, recommendedCardio: { activity, duration: c.minutes, targetRpe: c.effort, timing: 'rest_day', reason: c.text, ...(c.inPlan ? { in_plan: true } : {}) } })
       else if (at && !at.recommendedCardio) Object.assign(at, { conditioning_note: `Independent session: ${activity} (${c.minutes} min)`, recommendedCardio: { activity, duration: c.minutes, targetRpe: c.effort, timing: 'independent_session', reason: c.text } })
     }
   }

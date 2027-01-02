@@ -30,7 +30,7 @@ import { onSheet } from './blueprint-edit'
 import type { MesocycleWeek, UserProfile, WorkoutDay, ExerciseSetLog, Exercise } from './types'
 import { getActiveMesocycleWeek } from './calculations'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
-import { isExternallyLoaded, statedCeilingKg, getLoadIncrementKg, categorize, prescribeLoad, DELOAD_LOAD_FRACTION } from './load-prescription'
+import { isExternallyLoaded, statedCeilingKg, getLoadIncrementKg, categorize, prescribeLoad, DELOAD_LOAD_FRACTION, roundToPlate, loadingMode } from './load-prescription'
 import { outgrownWeightKg, sessionRaiseCeilingKg } from './outgrown'
 import { setDumbbellRack } from './dumbbell-rack'
 import { repsAfterStep } from './reps-first'
@@ -120,8 +120,11 @@ export function testingWeekEvidence(
   const low2 = range2?.[0] ?? low1
   const heaviestKg = t.heaviestKg
   const hard = (s: ExerciseSetLog) => effortFromRpe(s.rpe) === 'hard'
-  // PROVEN: the heaviest weight lifted for next week's reps without it being Hard. Next week can start there.
-  const provenKg = sets.filter(s => s.reps_completed >= low2 && !hard(s)).reduce((m, s) => Math.max(m, Number(s.weight_kg)), 0)
+  // PROVEN: the heaviest weight lifted for next week's reps. Next week can start there. A Hard set proves two reps fewer than it did (the reps a loading week leaves): 12 at
+  // the top of 8-12 and Hard is a good ten, not a weight to come down from (2 Jan 2027: every block's build-up had taken back the step the block before earned).
+  // (So does one nobody rated that stopped under the top of its range: the last set of a search is done to where he stopped.)
+  const spent = (s: ExerciseSetLog) => hard(s) || (s.rpe == null && range1 != null && s.reps_completed < range1[1])
+  const provenKg = sets.filter(s => s.reps_completed - (spent(s) ? TESTING_TARGET_RIR : 0) >= low2).reduce((m, s) => Math.max(m, Number(s.weight_kg)), 0)
   // AN UNTYPED TICK IS "DONE AS PRESCRIBED", NEVER 0-IN-RESERVE EVIDENCE (the lead's review S5, 11 Dec 2026): a tick logs
   // the top of the range (L4), so its reps are the APP'S number, not a count he made. Read as taken to the limit, it
   // priced week 2 off the top of the range (a 40 x 12 tick before a 6-8 week supported about 42). A set at exactly this
@@ -236,10 +239,12 @@ export function calibrationAnchorsFor(
     // its "lifted" read, its estimate cap or its floor guard out changed nothing; only removing the session cap did. One
     // mechanism, not two: week 2 after an all-Easy testing week is one session's move up (bench 70 -> 72.5, squat
     // 100 -> 110), from what he lifted, never the discount taken off the printed number.
-    const up = Math.min(Math.max(ev.provenKg, outgrown ?? 0, ev.supportedKg ?? 0, easyFloor), Math.max(ev.provenKg, sessionRaiseCeilingKg(lifted, step, shape)))
+    const worth = Math.min(Math.max(ev.provenKg, outgrown ?? 0, ev.supportedKg ?? 0, easyFloor), Math.max(ev.provenKg, sessionRaiseCeilingKg(lifted, step, shape)))
+    // (Worked out to within a plate of what he lifted, it is what he lifted.)
+    const up = !ev.tooHeavy && roundToPlate(worth, loadingMode(entry)) === lifted ? lifted : worth
     // EVIDENCE IS USED ONCE (18 Nov 2026): a weight this slot was already anchored from does not anchor again.
     if (up > Math.max(ex.suggested_load_kg, ex.calibration_anchored_kg ?? 0)) {
-      out.push({ exIndex, exerciseName: ex.name, plannedKg: ex.suggested_load_kg, liftedKg: up, ...(ev.tooHeavy ? { hardEvidence: true } : {}), ...(up > ev.provenKg && up > lifted ? { fromRepsAtKg: lifted, fromEasySets: atLifted.length > 0 && atLifted.every(x => effortFromRpe(x.rpe) === 'easy') } : {}) })
+      out.push({ exIndex, exerciseName: ex.name, plannedKg: ex.suggested_load_kg, liftedKg: up, ...(ev.tooHeavy ? { hardEvidence: true } : {}), ...(up > ev.provenKg && up !== lifted ? { fromRepsAtKg: lifted, fromEasySets: atLifted.length > 0 && atLifted.every(x => effortFromRpe(x.rpe) === 'easy') } : {}) })
     }
   })
   return out

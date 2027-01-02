@@ -90,7 +90,8 @@ console.log('\n2. "Easy" past the range moves the next set by what it showed, up
   check(`in the range, an Easy set moves as before (${plain} -> ${inRange})`, inRange === plain, { plain, inRange })
   check(`16 reps on a 9-11 range moves further than one step (${past} kg from 60)`, past > plain, { plain, past })
   check(`...never more than 20% in one go (${wayPast} kg from 60)`, wayPast <= 72 && wayPast > plain, wayPast)
-  check('About right holds and Hard comes down, as before', probeNextKg(60, 'right', row, null, { reps: 16, range: [9, 11] }) === 60 && probeNextKg(60, 'hard', row, null, { reps: 16, range: [9, 11] }) < 60)
+  check('About right holds and Hard at the bottom of the range comes down', probeNextKg(60, 'right', row, null, { reps: 16, range: [9, 11] }) === 60 && probeNextKg(60, 'hard', row, null, { reps: 9, range: [9, 11] }) < 60)
+  check('...though not where he did two reps or more over the bottom: that weight fits', probeNextKg(60, 'hard', row, null, { reps: 11, range: [9, 11] }) === 60 && probeNextKg(60, 'hard', row, null, { reps: 10, range: [9, 11] }) < 60)
   const capped = person('female', 63, 'intermediate', { equipment_access: 'minimalist', max_dumbbell_kg: 12 })
   check('...and a stated kit limit still caps it', probeNextKg(10, 'easy', g('Bent-Over Dumbbell Row'), capped, { reps: 25, range: [9, 11] }) <= 12)
 }

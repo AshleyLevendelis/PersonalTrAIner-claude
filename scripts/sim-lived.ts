@@ -56,7 +56,7 @@ function writeLived(runs: Run[], dir: string): void {
         `PERSON ${i + 1}, PLAN ${letter}`,
         `${p.age}, ${p.gender}, ${p.height_cm} cm, ${p.weight_kg} kg. ${p.training_experience}. Goal: ${String(p.fitness_goal).replace(/_/g, ' ')}. Kit: ${String(p.equipment_access).replace(/_/g, ' ')}. ${p.session_duration_preference} minutes on ${days.join(', ')}. Recovery: ${p.recovery_capacity ?? 'moderate'}.`,
         `Injuries: ${list(p.injuries)}. Health: ${list(p.health_conditions)}. Other sport: ${list(p.concurrent_activities)}.`,
-        'Each line: sets x reps | reps left in the tank, rest | the weight the card showed | what was logged, set by set. He says honestly how hard a lift felt and moves the weight as he is told.', '', ...run.lived!].join('\n') + '\n')
+        'Each line: sets x reps | reps left in the tank, rest | the weight the card showed | what was logged, set by set. A pair is done turn about, and its rest follows each half. He says honestly how hard a lift felt and moves the weight as he is told.', '', ...run.lived!].join('\n') + '\n')
     }
   }
   writeFileSync(join(dir, 'key.json'), JSON.stringify(key, null, 2) + '\n')

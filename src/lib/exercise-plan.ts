@@ -6,7 +6,7 @@ import type {
 } from './types'
 import { BLUEPRINTS_IN_BUILD, planSource } from './plan-source'
 import { setDumbbellRack } from './dumbbell-rack'
-import { blueprintPlanFor, effortLabel, lightSets, raiseReps, type BlueprintPlan } from './blueprint-plan'
+import { blueprintPlanFor, effortLabel, lightSets, type BlueprintPlan } from './blueprint-plan'
 import { sheetLoads } from './blueprint-load'
 import { onSheet, sheetLead, sheetPlan, shorterOnSheet } from './blueprint-edit'
 import { unloadedWords } from './blueprint-week'
@@ -7246,6 +7246,8 @@ function conditioningForGoal(goal: FitnessGoal): ConditioningProfile {
  * optional wherever it appears.
  */
 export const OPTIONAL_CARDIO_FOCUS = 'Rest day · optional cardio'
+/** ...and the same day where the cardio is part of the plan (RecommendedCardio.in_plan). */
+export const PLANNED_CARDIO_FOCUS = 'Easy cardio'
 
 function assignConditioningNotes(days: WorkoutDay[], profile: UserProfile, policy: GoalPolicy): void {
   const duration = profile.session_duration_preference || '45-60'
@@ -11596,8 +11598,8 @@ function buildMesocycle(
           let reps: string
           let restForWeek: string
           if (BLUEPRINTS_IN_BUILD && row && (!dbEntry || (dbEntry.prescription_type ?? 'reps') === 'reps' || isPrimer || isCarry)) {
-            // The written range. Where the weight cannot move, its bottom comes up week by week and its top stays (raiseReps).
-            reps = (dbEntry?.name === 'Pull-Up Negatives' && ladderReps(profile, dbEntry.name, blockIndex, w, isDeload)) || (isPrimer || isCarry || !dbEntry ? ex.reps : raiseReps(ex.reps, isDeload || !rampReps ? 0 : w - 1))
+            // The written range, the same in every week.
+            reps = (dbEntry?.name === 'Pull-Up Negatives' && ladderReps(profile, dbEntry.name, blockIndex, w, isDeload)) || ex.reps
             restForWeek = ex.rest
           } else if (dbEntry?.prescription_type === 'intervals') {
             const workBase = parseIntervalSeconds(baseReps)
@@ -12177,7 +12179,7 @@ function buildMesocycle(
             }
           }
 
-          if (sheetWeights && row && dbEntry && isCalibrationWeek) sheetWeights.note(dbEntry, row, load?.starting_weight_kg, reps)
+          if (sheetWeights && row && dbEntry && isCalibrationWeek) sheetWeights.note(dbEntry, row, load?.starting_weight_kg)
 
           // ONE LIFT, ONE WEIGHT, IN A GIVEN WEEK.
           //

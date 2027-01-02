@@ -674,7 +674,7 @@ export function SetGrid({
     const ghost = ghostFor(ref)
     const blank = plainWorkingBlankFor(ref)
     return blankWorkingRepsFor({ setNumber: ref.setNumber, blank, nudged: blank.source === 'carried' && !!nudgeFor(ref), typedKg: typedKg ? Number(typedKg) : null,
-      loggedWorkingSets: existingLogs, lastTimeReps: ghost ? Number(ghost.reps_completed) : null, lastTimeKg: ghost ? Number(ghost.weight_kg) : null, prescribedReps })
+      loggedWorkingSets: existingLogs, lastTimeReps: ghost ? Number(ghost.reps_completed) : null, lastTimeKg: ghost ? Number(ghost.weight_kg) : null, prescribedReps, hold: noHeavierToday })
   }
   const drivingGhostFor = (ref: SetRef) => {
     const g = ghostFor(ref)
@@ -1354,7 +1354,8 @@ export function SetGrid({
                       ? `That's the heaviest you have: set ${setNumber} at ${base} kg, add a couple of reps.`
                       : chosen === 'easy' ? `Set ${setNumber}: go up to ${probeNextKg(base, 'easy', catalogEntry, profile, probeDone, noHeavierToday, tooMuch)} kg.`
                       : chosen === 'right' ? `Set ${setNumber}: stay at ${base} kg. That's your weight.`
-                      : `Set ${setNumber}: come down to ${probeNextKg(base, 'hard', catalogEntry, profile)} kg.`}
+                      : probeNextKg(base, 'hard', catalogEntry, profile, probeDone) === base ? `Set ${setNumber}: same ${base} kg. A rep or two fewer is fine.`
+                      : `Set ${setNumber}: come down to ${probeNextKg(base, 'hard', catalogEntry, profile, probeDone)} kg.`}
                   </span>
                 )}
               </div>

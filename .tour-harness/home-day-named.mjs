@@ -57,6 +57,12 @@ check('2c2. ..."What changed?" only under a note about something that moved (W13
 check('2d. ...and offers no "Adjust today": nothing to adjust', !restChips.includes('Adjust today'), restChips)
 await shoot('home-day-named-rest')
 
+// --- 2e. Easy cardio that is part of the plan (2 Jan 2027: a fat-loss week made off the session sheets; verify:rest-day-in-plan has Exercise's half) ---
+check('2e. the app is up, a fat-loss rest day off the sheets', await up('&goal=fat_loss&sheet=1'))
+const planned = await hero()
+check('2e2. Home names it by its cardio, with the minutes, and never as optional', planned?.title === 'Easy cardio' && /\d+ min/.test(planned?.sub ?? '') && !/optional/i.test(`${planned?.title} ${planned?.sub}`), planned)
+await shoot('home-day-named-in-plan')
+
 // --- 3. The weight, on Home and on Profile ------------------------------------------------------------------------
 check('3a. the app is up, weighed 79.55 yesterday', await up('&weigh=79.55'))
 await clickAt(`document.querySelector('[data-home-progress-toggle]')`); await wait(700)
