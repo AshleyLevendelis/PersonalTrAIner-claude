@@ -118,5 +118,14 @@ check('...and the lifts named here exist', notBars.slice(0, 8).every(n => !!getE
 check('a bar lift in the other unit (Romanian deadlifts with dumbbells) sends none', !('bar' in note([wRow('Romanian Deadlifts', '~30kg per hand')]).exercises[0]))
 check('the phone\'s panel asks the same rule', /barKg=\{[^}]*drawnBarKg\(catalogEntry\)/.test(readFileSync('src/components/exercise/SetGrid.tsx', 'utf8')))
 
+const { createElement } = await import('react')
+const { renderToStaticMarkup } = await import('react-dom/server')
+const { SetStepper } = await import('../src/components/exercise/SetStepper')
+/** The weight's − and +: which of the two can be pressed. */
+const weightKeys = (weight: number, barKg?: number) => [...renderToStaticMarkup(createElement(SetStepper, { title: 'Set 1 of 3', warm: false, weight, unit: 'kg', stepKg: 2, barKg, count: 8, countWord: 'reps', countStep: 1, onWeight: () => {}, onCount: () => {} }))
+  .matchAll(/<button[^>]*aria-label="2 kg (?:less|more)"[^>]*>/g)].map(m => !/ disabled=""/.test(m[0])).join()
+check('− never takes a light weight to nothing, which would turn both keys off', weightKeys(2) === 'false,true' && weightKeys(4) === 'true,true', [weightKeys(2), weightKeys(4)])
+check('...and on a bar it stops at the bar', weightKeys(20, 20) === 'false,true' && weightKeys(22, 20) === 'true,true', [weightKeys(20, 20), weightKeys(22, 20)])
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

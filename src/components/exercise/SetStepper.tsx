@@ -33,6 +33,8 @@ export function SetStepper({ title, warm, weight, unit, stepKg, barKg, count, co
   onCount: (n: number) => void
 }) {
   const floor = barKg ?? 0
+  // − STOPS BEFORE ZERO off a bar: an empty weight is "no weight yet", which turned both keys off with no way back but typing.
+  const least = barKg ?? stepKg
   const up = (n: number) => Math.round(n * 100) / 100
   return (
     <div className="body-panel mb-2 mt-3 px-4 pb-4 pt-3.5" data-testid="set-stepper">
@@ -40,7 +42,7 @@ export function SetStepper({ title, warm, weight, unit, stepKg, barKg, count, co
       {weight !== undefined && (
         <>
           <div className="mt-1.5 flex items-center justify-between gap-2">
-            <Step label={`${stepKg} kg less`} disabled={weight == null || weight <= floor} onClick={() => onWeight(up(Math.max(floor, (weight ?? 0) - stepKg)))}><Minus className="size-[22px]" /></Step>
+            <Step label={`${stepKg} kg less`} disabled={weight == null || weight <= least} onClick={() => onWeight(up(Math.max(floor, (weight ?? 0) - stepKg)))}><Minus className="size-[22px]" /></Step>
             <span className="min-w-0 text-center">
               <span className="tabular-mono text-[3.25rem] font-bold leading-none tracking-[-.045em]" data-testid="stepper-weight">{weight ?? '–'}</span>
               <span className="ml-1.5 text-[1rem] font-semibold text-muted-foreground">{unit}</span>

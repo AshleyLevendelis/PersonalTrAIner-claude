@@ -2,7 +2,7 @@
 
 Newest first. One line each.
 
-- [ ] **THE PHONE IN THE BODY LOOK, PART 1: HOME AND EXERCISE (1 JAN 2027, his "Build the body look").** `docs/plans/phone-body-look.md`. Nutrition, the chat and Tools are still to do; NOT merged.
+- [x] **THE PHONE IN THE BODY LOOK, PART 1: HOME AND EXERCISE (1 JAN 2027, his "Build the body look").** `docs/plans/phone-body-look.md`. Merged to `main` with the watch's look 2 Jan 2027, on his "make the phone and watch live on my app".
   - **Chosen by him** from a fourth drawing. Built: today's muscles on a figure (his or hers), the session's name unboxed, the big weight and reps with the loaded bar, a violet draining rest, a floating tab
     bar, glass on every card, one lettering.
   - **Decided here**: a muscle is lit in full when a lift is AIMED at it, dim when it only helps. By a share of the day's sets a push day often left the chest dim, because shoulders take more small lifts.
@@ -11,7 +11,10 @@ Newest first. One line each.
   - Re-anchored on the new drawing: `test:home-2c`, `test:hero-surface`, `test:exercise-demo`, `test:appearance`. New: `test:body-look` (22), `verify:body-look` (16). 14 deliberate breaks: 12 caught,
     one showed a guard that did nothing (deleted), one did not create the fault and was caught when made properly.
   - App size: 2 kB more to download; a woman's figure is 49 kB of its own, fetched only on her phone. Ceilings moved to the measured figures.
-  - NOT PROVEN: a real phone, and the other browser drivers (they run in the full sweep before any merge).
+  - **Full run, 2 Jan**: 969 checks and the plan scorer. One fault in the app (a gap under the rest box, where the page showed through above the floating tab bar: fixed). The rest were checks reading the old words
+    or sizes, one overload failure that passed alone, and the four that need a database or an exam run. An independent read found one more: the big − could take a light weight to nothing, which turned both keys
+    off. It stops a step short now (`test:body-look`).
+  - NOT PROVEN: a real phone or watch.
 - [x] **THE WATCH TO MATCH THE PHONE (1-2 JAN 2027, his "Build this watch look").** `docs/plans/watch-body-look.md`, real screens in `docs/design/watch/body-look/built.png`.
   - **What changed**: today's figure on home (his or hers, as the phone's Home lights it), the loaded bar on a set and as the weight is changed, one thick draining bar for a rest, a hold and planned
     cardio, no dial, no capitals. Same buttons, same taps, same places to log.
