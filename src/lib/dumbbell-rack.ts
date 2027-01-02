@@ -5,8 +5,9 @@
 //
 // ONE ANSWER FOR EVERY READER: the price, the rounding, the next set, the chips, the weeks ahead and the watch all ask load-prescription.ts, which
 // asks here. The rack is the person's, and there is one person on a phone, so it is set once for them (setDumbbellRack) rather than handed
-// through a hundred functions where one forgotten argument is two different weights on one screen. A price worked out for somebody else, or for a kit not
-// saved yet, is worked out on that rack and the phone's own is put back (onRackOf). Not set, or a kit not known: twos, as before.
+// through a hundred functions where one forgotten argument is two different weights on one screen. Building or editing a plan sets it to the person the plan
+// is for, because the work goes on after a rebuild's first pass; every draw of the app and of the Exercise tab sets it back to the profile as saved. One
+// price or one next set is worked out on the rack of the person it is asked for (onRackOf). Not set, or a kit not known: twos, as before.
 // ---------------------------------------------------------------------------
 import { equipmentTierFor } from './kit-list'
 import type { UserProfile } from './types'
@@ -18,7 +19,7 @@ type Kit = Pick<UserProfile, 'equipment_access' | 'kit_statements'>
 let gymRack = false
 const isGym = (profile: Kit): boolean => equipmentTierFor(profile) === 'full_gym'
 
-/** Whose phone it is. Called with the live profile; a profile not read yet changes nothing. */
+/** Whose dumbbells these are. A profile not read yet changes nothing. */
 export function setDumbbellRack(profile: Kit | null | undefined): void {
   if (profile) gymRack = isGym(profile)
 }

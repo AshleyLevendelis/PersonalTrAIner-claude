@@ -5,7 +5,7 @@ import type {
   ConstraintTrace, ConstraintTraceEntry, PlanResult, TrainingExperience,
 } from './types'
 import { BLUEPRINTS_IN_BUILD, planSource } from './plan-source'
-import { onRackOf } from './dumbbell-rack'
+import { setDumbbellRack } from './dumbbell-rack'
 import { blueprintPlanFor, effortLabel, lightSets, raiseReps, type BlueprintPlan } from './blueprint-plan'
 import { sheetLoads } from './blueprint-load'
 import { onSheet, sheetLead, sheetPlan, shorterOnSheet } from './blueprint-edit'
@@ -7836,7 +7836,7 @@ export function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, ex
 /** The hamstring step of a full-body week (balanceWeeklyStructure): allowed, and whether it put anything in this time. */
 const hamstringWork = { on: true, put: false }
 /** The base week. Where the hamstring step put work in, the week drawn without it goes along (`drawn_without`), for generateMesocycle to weigh. */
-export function generateExercisePlan(chosenProfile: UserProfile, exclusions: string[] = []): PlanResult { return onRackOf(chosenProfile, () => drawExercisePlan(chosenProfile, exclusions)) }
+export function generateExercisePlan(chosenProfile: UserProfile, exclusions: string[] = []): PlanResult { setDumbbellRack(chosenProfile); return drawExercisePlan(chosenProfile, exclusions) }
 function drawExercisePlan(chosenProfile: UserProfile, exclusions: string[]): PlanResult {
   // ENTRY POINT A (docs/plans/session-blueprints/build-plan.md): the week the session blueprints write, where the switch is on and they cover this person.
   if (BLUEPRINTS_IN_BUILD && planSource() === 'blueprint' && !buildingRecoveryReference) {
@@ -10534,7 +10534,7 @@ const hamstringSets = (w: MesocycleWeek): number => w.days.reduce((n, d) => n + 
  * sore hips. What a swap does to blocks not yet drawn can only be known by drawing them, so where that step did something the plan is drawn
  * both ways, on the same draws of the dice, and the lift that stood there stays if any loading week would hold less.
  */
-export function generateMesocycle(chosenProfile: UserProfile, ...rest: [baseWorkout?: WorkoutDay[], exclusions?: string[], trimLog?: ConstraintTraceEntry[], planStartAt?: string | null, logged?: (name: string) => boolean]): MesocycleWeek[] { return onRackOf(chosenProfile, () => drawMesocycle(chosenProfile, ...rest)) }
+export function generateMesocycle(chosenProfile: UserProfile, ...rest: [baseWorkout?: WorkoutDay[], exclusions?: string[], trimLog?: ConstraintTraceEntry[], planStartAt?: string | null, logged?: (name: string) => boolean]): MesocycleWeek[] { setDumbbellRack(chosenProfile); return drawMesocycle(chosenProfile, ...rest) }
 function drawMesocycle(chosenProfile: UserProfile, baseWorkout?: WorkoutDay[], exclusions: string[] = [], trimLog?: ConstraintTraceEntry[], planStartAt?: string | null, logged?: (name: string) => boolean): MesocycleWeek[] {
   const made = baseWorkout ? undefined : generateExercisePlan(withRestDay(chosenProfile, exclusions), exclusions)
   const base = baseWorkout ?? made!.plan, without = base[0]?.drawn_without

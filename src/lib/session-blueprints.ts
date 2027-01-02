@@ -232,7 +232,8 @@ export const SETS: Record<Goal, Record<Level, Record<SessionDuration, string>>> 
 
 /**
  * Reps for blocks 1 to 4. No range is wider than four reps, and none moves without a reason: a big lift's comes down as its weight goes up; a middle
- * lift's and a small lift's stay, so the weight is what climbs, and the reps go up a range only where the next real weight is too far (blueprint-load.ts). `learner`: a beginner, and a beginner or novice from 60. `delts` is the light end of tier 3. */
+ * lift's comes down a range a block too from intermediate (2 Jan 2027: 8 to 10 in every block was the same weight for the same reps all plan for anybody near his
+ * limit), and a small lift's stays, so the weight is what climbs, and the reps go up a range only where the next real weight is too far (blueprint-load.ts). `learner`: a beginner, and a beginner or novice from 60. `delts` is the light end of tier 3. */
 export type RepRow = readonly [string, string, string, string]
 export const REPS: Record<'learner' | 'novice' | 'muscle' | 'functional' | 'conditioning', { t1: RepRow; t2: RepRow; t3: RepRow; delts: RepRow }> = {
   learner:      { t1: ['10-12', '10-12', '8-10', '8-10'], t2: ['10-12', '10-12', '10-12', '10-12'], t3: ['10-12', '10-12', '10-12', '10-12'], delts: ['12-15', '12-15', '12-15', '12-15'] },
@@ -301,7 +302,7 @@ export const PRICES: Readonly<Record<string, { m: number; f: number; start?: num
   'Lat Pulldown': { m: 1.15, f: 1.2 }, 'Close-Grip Lat Pulldown': { m: 1.15, f: 1.2 }, 'Seated Cable Row': { m: 1.05, f: 1.2 }, 'Seated Machine Row': { m: 1.05, f: 1.2 }, 'Chest-Supported Row': { m: 1, f: 1.05 },
   'Pec Deck Machine': { m: 1.3, f: 1.6 }, 'Cable Flyes': { m: 1, f: 1.3 }, 'Dumbbell Flyes': { m: 1, f: 1.2 }, 'Straight-Arm Pulldown': { m: 1.35, f: 1.4 },
   'Lateral Raises': { m: 1.05, f: 1.05 }, 'Cable Lateral Raises': { m: 0.9, f: 0.9 }, 'Machine Lateral Raise': { m: 1.4, f: 1.6 },
-  'Rear Delt Flyes': { m: 1.05, f: 1.05 }, 'Cable Rear Delt Fly': { m: 0.95, f: 1 }, 'Face Pulls': { m: 1.5, f: 2 }, 'Reverse Pec Deck': { m: 1.5, f: 1.8 },
+  'Rear Delt Flyes': { m: 1.05, f: 1.05 }, 'Cable Rear Delt Fly': { m: 0.95, f: 1 }, 'Face Pulls': { m: 1.5, f: 2 }, 'Reverse Pec Deck': { m: 1.6, f: 2 },
   // A hammer curl is the strongest, seated on an incline the weakest; the pair together is about the EZ bar. (2 Jan 2027: a dumbbell is about a quarter of the bench for
   // one lift, for a woman as for a man; hers stood at a third and opened half as heavy again as she could do.)
   'Hammer Curls': { m: 1.4, f: 1.45 }, 'Dumbbell Curls': { m: 1.35, f: 1.4 }, 'Incline Dumbbell Curls': { m: 1.2, f: 1.25 }, 'Cable Curls': { m: 1.15, f: 1.3 }, 'Preacher Curl (EZ bar)': { m: 1.05, f: 1.25 },

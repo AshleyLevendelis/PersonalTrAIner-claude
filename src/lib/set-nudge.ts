@@ -19,6 +19,7 @@ import { nextSetRungsKg, probeNextKg, plateStepKg, statedCeilingKg, loadingMode,
 import { outgrownWeightKg, sessionRaiseCeilingKg, type MoveShape } from './outgrown'
 import { progressionShape, isSmallLoad } from './progression-engine'
 import { stepDownFits, repsFirstTarget, repsAfterStep } from './reps-first'
+import { onRackOf } from './dumbbell-rack'
 import { lifterContextOf } from './lifter-context'
 import type { ExerciseEntry } from './exercise-db'
 import type { UserProfile } from './types'
@@ -55,7 +56,9 @@ export function repRange(prescribedReps: string | null | undefined): [number, nu
   return lo > 0 && hi >= lo ? [lo, hi] : null
 }
 
-export function setNudgeFor(input: {
+export function setNudgeFor(input: NudgeAsk): SetNudge | null { return onRackOf(input.profile, () => nudgeOnTheRack(input)) }
+type NudgeAsk = Parameters<typeof nudgeOnTheRack>[0]
+function nudgeOnTheRack(input: {
   setNumber: number
   loggedWorkingSets: readonly NudgeSet[]
   prescribedReps: string | null | undefined

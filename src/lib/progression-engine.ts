@@ -7,6 +7,7 @@ import type { BodyweightAllowance } from './bodyweight-progression'
 import { categorize, getLoadIncrementKg, isExternallyLoaded, getLoadingCeilingKg, loadingMode, roundToPlate, labelModeForEntry, formatLoad, effectiveLoadingCeilingKg, lightestStepDownKg, DELOAD_LOAD_FRACTION, SMALL_LOAD_STEP_SHARE, smallLoadStepShare, smallestStepKg } from './load-prescription'
 import { getLastSessionSets, lastSessionReader, getSetsForDate, isMalformedZeroWeight } from './set-log-store'
 import { daysBetween } from './session-move'
+import { onRackOf } from './dumbbell-rack'
 import type { ExerciseTier, ExerciseSetLog, Exercise, UserProfile } from './types'
 import { effortFromRpe, type LiftEffort } from './lift-effort'
 import { outgrownWeightKg, sessionRaiseCeilingKg, PER_SESSION_CAP_LOWER_COMPOUND, PER_SESSION_CAP_OTHER, type MoveShape } from './outgrown'
@@ -738,7 +739,8 @@ export function progressionShape(exerciseName: string, ctx: WorkingSetContext): 
  * who hit their reps on the heaviest dumbbell they own would be shown a
  * weight they cannot load.
  */
-export function withWorkingLoadKg<T extends Exercise>(ex: T, targetKg: number, profile?: UserProfile): T {
+export function withWorkingLoadKg<T extends Exercise>(ex: T, targetKg: number, profile?: UserProfile): T { return onRackOf(profile, () => workingLoadOnTheRack(ex, targetKg, profile)) }
+function workingLoadOnTheRack<T extends Exercise>(ex: T, targetKg: number, profile?: UserProfile): T {
   const entry = getExerciseEntry(ex.name)
   // No catalogue entry means no loading mode, no plate step and no ceiling —
   // nothing to round or clamp against. Returning the exercise untouched keeps

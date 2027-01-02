@@ -69,6 +69,7 @@ export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => bo
       range = next && (prescribeLoad(entry, profile, { targetRpeLabel: effortLabel(row, 3, ceiling), repRangeLabel: next, quietTableCeiling: true, share: 1, ownLevel: true }).starting_weight_kg ?? 0) >= before.kg ? next : before.range
     }
     const kg = before && before.block !== block ? Math.max(given, small ? before.kg : 0) : small && before ? before.kg : given
+    if (kg < plain.kg) return plain
     stood.set(id, { block, kg, range })
     return { kg, small, reps: carry ? plain.reps : raiseReps(range, small ? w - 1 : same ? 1 : 0), from: { kg: plain.kg, reps: plain.reps } }
   }
@@ -86,12 +87,15 @@ export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => bo
       const end = block * 3 + 2, goal = priced(end, written)
       if (goal == null) return null
       const before = was.get(id), step = smallestStepKg(entry, before?.kg ?? goal), small = carry || slow || (before?.block === block ? before.small : step / Math.max(goal, 1) > smallLoadStepShare(entry))
+      // MORE REPS THAN LAST BLOCK, AND THE WEIGHT IS THE ONE FOR THOSE REPS: a lift that came down to sixes does not do them again for tens.
+      const lighter = !small && !!before && before.block !== block && top(written) > top(before.reps) && goal < before.kg
       let kg: number, reps = written
       if (before?.block === block && small) { kg = before.kg; reps = before.reps }
       else if (small) {
         kg = goal
         // ONE REAL STEP A BLOCK (two for a lift last done two blocks ago), never a jump to the price.
-        if (before && kg > before.kg) kg = Math.min(kg, before.kg + step * (slow ? 1 : Math.max(1, block - before.block)))
+        if (lighter) kg = goal
+        else if (before && kg > before.kg) kg = Math.min(kg, before.kg + step * (slow ? 1 : Math.max(1, block - before.block)))
         else if (before) {
           // THE WEIGHT GOES UP BEFORE THE REPS DO: the next real weight is taken where it is near its price, at the same reps. Only where it is too far
           // (a 2 kg step on a small dumbbell) do the reps climb a range at a time first. (A carry has its distance; a lift held at the estimate waits for his log.)
@@ -104,11 +108,11 @@ export function sheetLoads(profile: UserProfile, holds: (e: ExerciseEntry) => bo
         }
       } else {
         kg = priced(week, written)!
-        if (before) kg = Math.max(before.kg, Math.min(kg, roundDownToPlate(before.kg + Math.min(Math.max(unverifiedRampStepKg(entry, before.kg), printedWeeklyStepKg(entry, categorize(entry), before.kg)), Math.max(step, before.kg * WEEKLY_MOST)) * Math.max(1, block - before.block), loadingMode(entry))))
+        if (before && !lighter) kg = Math.max(before.kg, Math.min(kg, roundDownToPlate(before.kg + Math.min(Math.max(unverifiedRampStepKg(entry, before.kg), printedWeeklyStepKg(entry, categorize(entry), before.kg)), Math.max(step, before.kg * WEEKLY_MOST)) * Math.max(1, block - before.block), loadingMode(entry))))
       }
       kg = Math.min(kg, effectiveLoadingCeilingKg(entry, categorize(entry), profile), PRICES[entry.name]?.most ?? Infinity)
       // (Held where it stands, by its implement or by the plan: then at least the reps it had.)
-      if (before && !carry && kg <= before.kg && top(reps) < top(before.reps)) reps = before.reps
+      if (before && !carry && !lighter && kg <= before.kg && top(reps) < top(before.reps)) reps = before.reps
       const stood = before && before.block !== block && before.kg === kg && top(before.reps) >= top(reps)
       was.set(id, { block, kg, reps, small, still: before?.block === block ? before.still : stood ? before!.still + 1 : 0 })
       const same = before?.block === block && before.kg === kg

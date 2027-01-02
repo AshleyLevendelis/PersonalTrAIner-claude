@@ -13,7 +13,7 @@
 // number; where two lifts or more say so, by one session's move, and two of the same kind speak over the printed number too. Still a find-your-weight session. Null: nothing to compare with.
 // ---------------------------------------------------------------------------
 import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
-import { categorize, getLoadIncrementKg, isExternallyLoaded, lightestPinKg, loadingMode, plateStepKg, prescribeLoad, roundDownToPlate, roundToPlate, SMALL_LOAD_STEP_SHARE } from './load-prescription'
+import { categorize, getLoadIncrementKg, isExternallyLoaded, loadingMode, plateStepKg, prescribeLoad, roundDownToPlate, roundToPlate, SMALL_LOAD_STEP_SHARE } from './load-prescription'
 import { sessionRaiseCeilingKg } from './outgrown'
 import { achievedKg, progressionShape, type PlanWeekContext } from './progression-engine'
 import { daysBetween } from './session-move'
@@ -62,7 +62,5 @@ export async function peerPriceKg(a: {
   const most = two ? sessionRaiseCeilingKg(from, getLoadIncrementKg(entry, kind, from), { ...progressionShape(a.ex.name, {}), noCatchUp: false }) : from
   // Rounded DOWN, except where a step is a big share of the weight: down from 3.6 kg a hand is 2, half of what was meant.
   const kg = Math.min(ownKg * found.share, most), mode = loadingMode(entry), down = roundDownToPlate(kg, mode)
-  const pin = lightestPinKg(entry)
-  if (pin != null && kg < 2 * pin) return { kg: pin, sameKind: !!same }
   return { kg: plateStepKg(mode, kg) > kg * SMALL_LOAD_STEP_SHARE ? Math.min(roundToPlate(kg, mode), Math.max(down, a.printedKg)) : down, sameKind: !!same }
 }

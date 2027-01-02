@@ -1,6 +1,7 @@
 // test:blueprint-roads. The roads that change a plan from the session blueprints, or turn an old plan into one, beyond the edits in test:blueprint-edits
 // (docs/plans/session-blueprints/blueprints.md (p)). Above all "Update my plan": how everybody who already has a plan gets the new one.
 process.env.PLAN_SOURCE = 'blueprint'
+import { setDumbbellRack } from '../src/lib/dumbbell-rack'
 import { readFileSync } from 'fs'
 import { generateExercisePlan, generateMesocycle, getFlaggedJoints, isEquipmentAllowed, resetRandomSource, setRandomSource } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
@@ -159,7 +160,7 @@ async function main() {
   const pairsOdd = (d: WorkoutDay) => d.exercises.filter(e => e.superset_label?.endsWith('1') && d.exercises.find(o => o.superset_label === e.superset_label![0] + '2')?.sets !== e.sets).map(e => e.name)
   const names = (d: WorkoutDay) => d.exercises.map(e => e.name).join()
   const top = (e: Exercise) => Math.max(0, ...[...(/^RPE [^:]*/.exec(e.intensity ?? '')?.[0] ?? '').matchAll(/\d+/g)].map(m => Number(m[0])))
-  const eachDay = (weeks: number[], f: (x: Plan, w: MesocycleWeek, d: WorkoutDay) => string[]) => plans.flatMap(x => weeks.flatMap(n => lifting(x.weeks[n - 1]).flatMap(d => f(x, x.weeks[n - 1], d).map(t => `${tag(x.id, x.weeks[n - 1], d)} ${t}`))))
+  const eachDay = (weeks: number[], f: (x: Plan, w: MesocycleWeek, d: WorkoutDay) => string[]) => plans.flatMap(x => (setDumbbellRack(x.p), weeks).flatMap(n => lifting(x.weeks[n - 1]).flatMap(d => f(x, x.weeks[n - 1], d).map(t => `${tag(x.id, x.weeks[n - 1], d)} ${t}`))))
   /** Smaller, and nothing else: the same lifts in the same order, no heavier, no harder than seven, pairs even, the first lift never under two sets. */
   const smaller = (was: WorkoutDay, now: WorkoutDay): string[] => [
     ...(names(was) === names(now) ? [] : [`lifts moved: ${names(now)}`]), ...pairsOdd(now).map(n => `uneven pair at ${n}`),

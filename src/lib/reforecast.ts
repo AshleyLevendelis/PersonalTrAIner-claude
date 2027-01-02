@@ -44,7 +44,7 @@ import { printedCeilingHolds, lifterContextOf } from './lifter-context'
 import { isPregnant, lateInPregnancy, hasHealthCondition, healthConditionsKnown } from './health-conditions'
 import { readTestedSets, type TestedSets } from './calibration-ramp'
 import { sessionRaiseCeilingKg } from './outgrown'
-import { getDoubleProgressionRecommendation, progressionShape, readSessionOn, resumeAfterDeloadFor } from './progression-engine'
+import { getDoubleProgressionRecommendation, isSmallLoad, progressionShape, readSessionOn, resumeAfterDeloadFor } from './progression-engine'
 import { backsInLog, beforeDeloadOf, cardCtxReader, type CardWeightsReads } from './todays-card-weights'
 import { readAsOrdinary } from './eased-log'
 import { addDays } from './session-move'
@@ -540,7 +540,9 @@ export async function planReforecast(params: {
       const ruleKg = weightForMaxKg(maxKg, slot.reps, slot.intensity)
       const capped = ruleKg == null ? null : capToPlateKg(ruleKg, printedClimbCapKg(fromLog, holds, profile), mode).kg
       const resumes = loadingDone ? resumesAt(slot.reps) : null
-      return resumes == null ? capped : keptUp ? Math.max(capped ?? 0, resumes) : resumes
+      const kg = resumes == null ? capped : keptUp ? Math.max(capped ?? 0, resumes) : resumes
+      // (A light weight does not go back a whole dumbbell for two more reps: the card keeps it and the reps climb, so the page does.)
+      return kg == null || !isSmallLoad(said.lastWeightKg, name) ? kg : Math.max(kg, said.lastWeightKg)
     }, Infinity)
     if (finding) blocksBeyond(later)
     }

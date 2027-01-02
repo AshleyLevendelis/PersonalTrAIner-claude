@@ -1,3 +1,4 @@
+import { setDumbbellRack } from './dumbbell-rack'
 import { blockSwapWeeks } from './block-swap-until'
 import { forWeek } from './edit-week'
 import type { MesocycleWeek, Exercise, UserProfile, WorkoutDay } from './types'
@@ -1011,6 +1012,7 @@ export interface SwapExerciseParams {
  * edit.
  */
 export async function swapExerciseInMesocycle(params: SwapExerciseParams): Promise<MesocycleWeek[]> {
+  setDumbbellRack(params.profile)
   const { mesocycle, currentWeekNumber, dayName, exIndex, newExercise, scope, planCreatedAt } = params, profile = pricedFor(params.profile, mesocycle)
   const hold = latePregnancyHold(profile, mesocycle, planCreatedAt)
   // A NEAR-COPY GOES IN WHEN HE PICKS IT (his ruling 28 Nov 2026, "Yes, with a note", reversing 3 Nov's "Searchable,
@@ -1130,6 +1132,7 @@ export interface BanExerciseParams {
  * than keeping the banned exercise around.
  */
 export async function banExerciseFromMesocycle(params: BanExerciseParams): Promise<MesocycleWeek[]> {
+  setDumbbellRack(params.profile)
   const { mesocycle, bannedName, exclusions, isProtected, planCreatedAt } = params, profile = pricedFor(params.profile, mesocycle)
   const lowerBanned = bannedName.toLowerCase()
   const hold = latePregnancyHold(profile, mesocycle, planCreatedAt)

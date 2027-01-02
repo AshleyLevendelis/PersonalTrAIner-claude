@@ -926,17 +926,14 @@ const LOADING_FLOOR_KG: Record<LoadingMode, number> = {
   single_implement: 2,
   barbell: 20,
   ez_bar: 10,
-  stack: 5,
+  // (The lightest pin: 2.5 kg, 2 Jan 2027. It was 5, twice what some can raise on one arm of a cable, while a step down already went to 2.5.)
+  stack: 2.5,
   ball: 2,
 }
 
 export function getEquipmentFloorKg(entry: ExerciseEntry): number {
   return LOADING_FLOOR_KG[loadingMode(entry)]
 }
-
-/** One arm of a cable on a small muscle starts at its lightest pin where that is nearer his number: 5 kg was the lightest a pulley was ever priced at, and twice what some can raise. */
-export const lightestPinKg = (entry: ExerciseEntry): number | null =>
-  loadingMode(entry) === 'stack' && isPerSideLoad(entry) && entry.mechanics_tier === 'tier3_isolation' && entry.equipment.some(e => /cable/.test(e)) ? 2.5 : null
 
 /** The lightest weight a step DOWN may reach: the implement's floor, or, on a stack, its lightest pin (a stack starts at
  *  5 kg and is not stuck there: the set nudge already came down to 2.5). An empty bar is as light as a bar gets. */
@@ -1273,7 +1270,8 @@ export function nextSetRungsKg(
  * answer); hard (2 or fewer left) comes down about 5%, at least one plate step and never below one step. Every
  * figure is a real step of the implement, and a climb never passes a stated kit limit.
  */
-export function probeNextKg(
+export function probeNextKg(...a: Parameters<typeof probeOnTheRack>): number { return onRackOf(a[3], () => probeOnTheRack(...a)) }
+function probeOnTheRack(
   baseKg: number,
   feel: 'easy' | 'right' | 'hard',
   entry: ExerciseEntry | undefined,
@@ -2859,8 +2857,7 @@ function priceOnTheRack(
     // that week holds (a real drop of the estimate, a plate or more, still comes down).
     const prevPlate = options.unverifiedPreviousLoadingWeekKg != null ? roundToPlate(options.unverifiedPreviousLoadingWeekKg, mode) : null
     const arrivedDown = roundDownToPlate(estimate, mode)
-    const pin = lightestPinKg(entry)
-    rounded = pin != null && estimate < (pin + LOADING_FLOOR_KG.stack) / 2 && options.unverifiedPreviousLoadingWeekKg == null ? pin : backstopBinds ? roundDownToPlate(estimate, mode)
+    rounded = backstopBinds ? roundDownToPlate(estimate, mode)
       : rampArrived ? (prevPlate != null && arrivedDown < prevPlate && roundToPlate(estimate, mode) >= prevPlate ? prevPlate : arrivedDown)
       : roundToPlate(estimate, mode)
     // A HELD WEEK EQUALS THE WEEK BEFORE (pinHeldWeek, the lead's review of W3, item 6): a cap that still lets the weight

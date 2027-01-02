@@ -11,6 +11,7 @@
 
 import { sheetChoices, sheetPick, sheetPlan, withPairsBack } from './blueprint-edit'
 import { fromHim } from './no-rise-on-rebuild'
+import { setDumbbellRack } from './dumbbell-rack'
 import { BLUEPRINTS_IN_BUILD, fromSource, planSource } from './plan-source'
 import { gpHoldState, waitsForGp } from './gp-hold'
 import { isHeldWeek, walksOnly } from './gp-walks'
@@ -369,6 +370,7 @@ export interface SubstituteForInjuryParams {
  */
 export async function substituteForInjury(params: SubstituteForInjuryParams): Promise<SubstitutionResult> {
   const { mesocycle, profile, injuryCode, targetDays, exclusions, context } = params
+  setDumbbellRack(profile)
   const flaggedJoints = getFlaggedJoints([injuryCode])
   const base = constraintProfile(profile, context.constraints)
   const candidateProfile: UserProfile = base.injuries.includes(injuryCode) ? base : { ...base, injuries: [...base.injuries, injuryCode] }

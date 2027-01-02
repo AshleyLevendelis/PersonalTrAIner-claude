@@ -2,6 +2,7 @@ import { assistanceGuidance, categorize, DELOAD_LOAD_FRACTION, formatLoad, getEq
 import { isPregnant, lateExerciseSwapsApply, lateInPregnancy } from './health-conditions'
 import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import { getActiveMesocycleWeek } from './calculations'
+import { setDumbbellRack } from './dumbbell-rack'
 import { planWeekStartDate } from './plan-week'
 import { planDayDate } from './plan-guard'
 import { warmupAsDrawn } from './session-derive'
@@ -298,6 +299,7 @@ export function holdLatePregnancyWeeks(
   /** The road BUILT the weeks it may write (a rebuild), so their work holds too. An edit of one move leaves every other set alone. */
   builtTheWeeks = false,
 ): MesocycleWeek[] {
+  setDumbbellRack(profile)
   if (!hold) return mesocycle
   const heldByLift = new Map<string, number>()
   const byNumber = new Map<number, MesocycleWeek>()

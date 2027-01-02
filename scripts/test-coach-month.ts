@@ -133,7 +133,9 @@ async function main() {
   console.log('\n12. News, not a template (his complaint: "preset and repeat")')
   const isBest = (m: Msg) => m.message.finding === 'new_best' || !!m.message.also?.some(a => a.point.endsWith('/new_best'))
   const bests = runs.map(r => r.messages.filter(isBest))
-  check('a-best-is-rare: one in any seven days, and never most of what follows a session', bests.flat().length >= 2 && bests.every(b => b.every((m, i) => i === 0 || daysBetween(b[i - 1].date, m.date) >= 7)) && [early, evening].every((r, i) => bests[i].length * 3 <= r.messages.filter(m => m.message.kind === 'after').length), bests.map(brief))
+  // ("Most" is more than half. It had asked for a third, which one month's weights happened to give: a person with two bests a week apart and five notes after
+  // a session failed it on a coach that had kept his own seven days, once the weights behind the notes were put right.)
+  check('a-best-is-rare: one in any seven days, and never most of what follows a session', bests.flat().length >= 2 && bests.every(b => b.every((m, i) => i === 0 || daysBetween(b[i - 1].date, m.date) >= 7)) && [early, evening].every((r, i) => bests[i].length * 2 <= r.messages.filter(m => m.message.kind === 'after').length), bests.map(brief))
   const alike = runs.flatMap(r => r.messages.flatMap((m, i) => {
     const before = r.messages.slice(0, i), last = before[before.length - 1], sameKind = before.filter(p => p.message.finding === m.message.finding).pop()
     return [last, sameKind].some(p => p && skeleton(p) === skeleton(m)) ? [m.message.text] : []

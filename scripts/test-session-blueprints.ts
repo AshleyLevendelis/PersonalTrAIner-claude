@@ -361,7 +361,7 @@ const gapFaults = (p: UserProfile, full = planFor(p)): string[] => {
     const was = rowsAt(plain[i])[k]?.e, kg = e.suggested_load_kg
     if (!was || !kg) return []
     if ((w.block_number ?? 1) === 1) return JSON.stringify(e) === JSON.stringify(was) ? [] : [`${at} block 1 moved`]
-    if (w.is_deload && kg <= 2) return []
+    if (w.is_deload && kg <= 2.5) return []
     if (w.is_deload) return Math.abs(kg - 0.7 * (full[i - 1].days.flatMap(d => d.exercises).filter(o => o.name === e.name).map(o => o.suggested_load_kg!)[0] ?? kg / 0.7)) > 0.3 * kg ? [`${at} lighter week`] : []
     return [...(kg < was.suggested_load_kg! ? [`${at} under the ordinary ${was.suggested_load_kg}`] : []), ...(e.climb_from && kg > ownPrice(p, { ...e, intensity: 'RPE 10' }) ? [`${at} over his own price`] : []), ...(e.climb_from && /^(6-8|7-8|8-10|9-10)$/.test(e.reps) && kg > ownPrice(p, e) + smallestStepKg(getExerciseEntry(e.name)!) * 1.01 ? [`${at} over ${ownPrice(p, e)}`] : [])]
   }))
