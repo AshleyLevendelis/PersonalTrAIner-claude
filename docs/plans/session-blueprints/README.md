@@ -33,3 +33,5 @@ was the marking's own people file, which gave them "60-75", a length the app doe
 **Step 5, the other roads (1 Jan 2027), still off.** "Update my plan" from an old plan, a break, a new block, the check-in, another kind of session, an ache that ends, kit and limits, a block done again: `blueprints.md` (p), `test:blueprint-roads`. The coach's reasons (`app-decisions.ts`) are now worded to be true of both generators.
 
 **Step 6, joined with the weight faults (2 Jan 2027), still off.** The six weight fixes (`docs/plans/sim-lived.md`) are in, with the weeks ahead coming down for a lift he is still finding and a first price that fails safe. `blueprints.md` (q): two short days press twice.
+
+**Step 8, made general (2 Jan 2027), still off.** On thirty people it had never seen the sheet marked 6.7 (old engine 5.2). `blueprints.md` (r): the rules that came of it, held over a seeded crowd of 500. Runners are written now. Waits for a blind mark on new people; the weight half is a separate builder's.

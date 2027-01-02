@@ -588,7 +588,7 @@ function buildDay(w: Who, week: Week, day: string, type: DayTypeId, ctx: Ctx & {
     if (time().total <= room + TRIM_FOR && trim()) continue
     if (cardio && ctx.cardio?.least && cardio.minutes > ctx.cardio.least) { cardio = { ...cardio, minutes: cardio.minutes - 1 }; continue }
     // (The sport week's hard day keeps five lifts: past that its rounds are a session of their own, later the same day.)
-    if (ctx.fighter && cardio && ctx.cardio?.rounds && drafts.length <= 5) { cardio = undefined; continue }
+    if (ctx.fighter && cardio && ctx.cardio?.rounds && drafts.filter(d => d.slot !== 'JUMP').length <= 5) { cardio = undefined; continue }
     // (The lifts a day cannot do without, and its cardio, do not always fit one hour: the cardio is then a session of its own.)
     if (!drop('time')) { if (cardio && ctx.cardio?.rounds) { cardio = undefined; continue } break }
   }

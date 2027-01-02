@@ -219,6 +219,13 @@ for (const [name, rule] of Object.entries(GENERAL)) check(name, many.flatMap(x =
   const cells = (['full_gym', 'home_gym'] as const).flatMap(equipment_access => LEVELS.slice(1).flatMap(training_experience => (['20-30', '30-45'] as const).flatMap(session_duration_preference => [3, 4, 5].flatMap(n => (['male', 'female'] as const).map(gender => person({ equipment_access, training_experience, session_duration_preference, gender, training_days: on(n), height_cm: 160 + n * 3 }))))))
   check(`...and in every one of ${cells.length} cells of level, kit, length, days and sex`, cells.flatMap(p => rule(p, blocksFor(p)).map(f => `${p.equipment_access}/${p.training_experience}/${p.session_duration_preference}/${p.training_days.filter(d => d.available).length}d/${p.gender}: ${f}`)))
 }
+{
+  const liftsIn = (over: Partial<UserProfile>) => blocksFor(person(over))[0]?.days.length ?? 0, HIGH = { recovery_capacity: 'high' } as const
+  const short = [...LEVELS.map(l => [`${l}, six days, high`, liftsIn({ ...HIGH, training_experience: l, training_days: on(6) }), 5] as const), ...LEVELS.slice(1).map(l => [`${l}, five days, moderate`, liftsIn({ training_experience: l, training_days: on(5) }), 5] as const)]
+  check('muscle gain: five of five or six days asked for are lifting days, at every level that can (a beginner at six and high recovery)', short.filter(([, n, want]) => n < want).map(([id, n]) => `${id}: ${n}`))
+  const fighters = (['intermediate', 'advanced'] as const).flatMap(training_experience => (['45-60', '60-90'] as const).flatMap(session_duration_preference => [['Wednesday'], ['Tuesday', 'Thursday'], ['Tuesday', 'Thursday', 'Saturday']].map(days => person({ ...HIGH, fitness_goal: 'conditioning', training_style: 'combat', training_experience, session_duration_preference, concurrent_activities: [{ name: 'Boxing', intensity: 0.85, days }] as UserProfile['concurrent_activities'] }))))
+  check(`a fighter's hard gym day holds five lifts besides the jumps, whatever its rounds take (${fighters.length} people)`, fighters.flatMap(p => blocksFor(p).slice(0, 1).flatMap(w => w.days.filter(d => d.type === 'Hard Gym' && d.rows.filter(r => r.slot !== 'JUMP').length < 5).map(d => `${p.training_experience} ${p.session_duration_preference} ${d.rows.map(r => r.slot)} ${d.cardio?.minutes ?? 0} min of rounds`))))
+}
 // Each general rule, broken once: the property is gone from one person's blocks, and the check says so.
 {
   const at = (f: (p: UserProfile) => boolean) => structuredClone(many.find(x => f(x.p) && x.ws.length === 4)!), rows = (x: { ws: BlueprintWeek[] }) => x.ws.flatMap(w => rowsOf(w))
