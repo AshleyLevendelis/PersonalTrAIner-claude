@@ -207,8 +207,10 @@ console.log('\n5. End to end: a declined profile never out-prescribes a stated o
   let overshoots: string[] = []
   for (let i = 0; i < Math.min(mS.length, mD.length); i++) {
     const byName = new Map<string, number>()
-    for (const day of mS[i].days) for (const ex of day.exercises) {
-      if (ex.suggested_load_kg != null && !byName.has(ex.name)) byName.set(ex.name, ex.suggested_load_kg)
+    // (Against the most the stated person is given in that block, 2 Jan 2027: where one step is a big share of a light lift the session sheet takes the
+    // block's one step in its second week, and for the heavier of two people it may come in the third. Nobody is ever given more than that block's top.)
+    for (const w of mS.filter(x => x.block_number === mS[i].block_number && !!x.is_deload === !!mS[i].is_deload)) for (const day of w.days) for (const ex of day.exercises) {
+      if (ex.suggested_load_kg != null) byName.set(ex.name, Math.max(byName.get(ex.name) ?? 0, ex.suggested_load_kg))
     }
     for (const day of mD[i].days) for (const ex of day.exercises) {
       const s = byName.get(ex.name)

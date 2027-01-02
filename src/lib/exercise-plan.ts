@@ -9514,7 +9514,7 @@ function tidySettledDays(weeks: MesocycleWeek[], changed: ReadonlySet<string>, p
   for (const w of weeks) {
     const touched = new Set<number>()
     w.days.forEach((d, i) => { if (changed.has(d.day) && d.exercises.length > 0 && (!mayWrite || mayWrite(w, d))) { touched.add(i); if (!w.is_deload) w.days[i] = withoutFiller(d) } })
-    if (!w.is_deload) applyDurationFiller(w.days.filter((_, i) => touched.has(i)), profile, getGoalPolicy(profile.fitness_goal || 'hypertrophy'), getDurationBudgetSeconds(length), getSessionMinimumSeconds(length))
+    if (!w.is_deload) applyDurationFiller(w.days.filter((d, i) => touched.has(i) && !onSheet(d)), profile, getGoalPolicy(profile.fitness_goal || 'hypertrophy'), getDurationBudgetSeconds(length), getSessionMinimumSeconds(length))
     reconcilePerSetLoads(w.days.filter((_, i) => touched.has(i)))
   }
 }
@@ -9611,11 +9611,13 @@ export function settleRebuiltVolume(
   weeks: MesocycleWeek[], profile: UserProfile, exclusions: string[],
   opts: { fromWeek: number; /** The weeks as generation settled them, before his lifts went back on: a week that still trains every muscle the same is left alone. */ fresh?: readonly MesocycleWeek[]; planCreatedAt?: string; mayWrite: (weekNumber: number, dayName: string) => boolean; profileFor?: (weekNumber: number) => UserProfile },
 ): MesocycleWeek[] {
-  // (A week from the session sheet has its volume from the sheet.)
-  if (isStartingOut(profile) || (BLUEPRINTS_IN_BUILD && sheetPlan(weeks.slice(-1)))) return weeks
+  if (isStartingOut(profile)) return weeks
+  // (A week from the session sheet has its volume from the sheet: nothing is settled, and late pregnancy's own hold below still has the last word.)
+  const fromSheet = BLUEPRINTS_IN_BUILD && sheetPlan(weeks.slice(-1))
+  if (fromSheet && !isPregnant(profile)) return weeks
   const writes = (w: MesocycleWeek, d: WorkoutDay) => !d.lightened_today && opts.mayWrite(w.week_number, d.day)
   const out = [...weeks]
-  for (const block of new Set(weeks.filter(w => w.week_number >= opts.fromWeek).map(w => w.block_number))) {
+  for (const block of fromSheet ? [] : new Set(weeks.filter(w => w.week_number >= opts.fromWeek).map(w => w.block_number))) {
     // (A day this road may not write is handed over as the object it is, and comes back as it: the plan update tells a kept day by that.)
     const ahead = weeks.filter(w => w.block_number === block && w.week_number >= opts.fromWeek).map(w => ({ ...w, days: w.days.map(d => (writes(w, d) ? structuredClone(d) : d)) }))
     const loading = ahead.filter(w => !w.is_deload), changed = new Set<string>(), who = opts.profileFor?.(ahead[ahead.length - 1].week_number) ?? profile

@@ -123,7 +123,7 @@ export const SLOTS: Record<SlotId, Slot> = {
     // (Nothing to press overhead and not yet able to: another push-up, so no day goes without a press.)
     standIn: ['H-PRESS'] },
   'ONE-ARM PRESS': { word: 'One-Arm Press', trains: { whole: 'front delts', half: ['side delts', 'triceps', 'trunk'] },
-    names: all('Half-Kneeling Single-Arm Dumbbell Press'), orElse: ['Landmine Press', 'Pike Push-Ups', 'Pike Push-Ups (Hands Raised)'], standIn: ['H-PRESS'] },
+    names: all('Half-Kneeling Single-Arm Dumbbell Press'), orElse: ['Landmine Press', 'Pike Push-Ups (Hands Raised)', 'Pike Push-Ups'], standIn: ['H-PRESS'] },
   ROW: { word: 'Row', trains: { whole: 'back', half: ['biceps', 'rear delts'] },
     names: { gym: ['Chest-Supported Row', 'Seated Cable Row', 'Seated Machine Row'], home: ['Dumbbell Rows', 'Chest-Supported Row'], dumbbell: ['Bent-Over Dumbbell Row', 'Single-Arm Kettlebell Row'], body: ['Table Row', 'Towel Row'] },
     lead: { gym: ['T-Bar Rows'] },
@@ -660,13 +660,17 @@ export const CARDIO = {
 
 // -------------------------------------------------------------------------------------------------------- across the plan
 
-/** What each block is called, and how the app's own belt rule reads it. True to the reps above: no block is called strength that is not done for sixes or fewer. */
+/**
+ * What each block is called, and how the app's own belt and ramp rules read it. TRUE TO THE REPS: every lift keeps one range all plan (2 Jan 2027), so a block is
+ * called strength only for somebody whose lead is done for sixes or fewer in it (blueprint-plan.ts asks the rows); for everybody else the same block is consolidation,
+ * the same lifts with more intent. "Maximal Strength: heavier and lower rep" had stood over four blocks of 8-12.
+ */
 export const BLOCK_PHASES: Record<'learner' | 'novice' | 'muscle' | 'functional' | 'conditioning', readonly [TrainingPhase, TrainingPhase, TrainingPhase, TrainingPhase]> = {
   learner: ['anatomical_adaptation', 'hypertrophy', 'consolidation', 'hypertrophy'],
-  novice: ['hypertrophy', 'hypertrophy', 'strength', 'hypertrophy'],
+  novice: ['hypertrophy', 'hypertrophy', 'consolidation', 'hypertrophy'],
   muscle: ['hypertrophy', 'hypertrophy', 'strength', 'hypertrophy'],
   functional: ['hypertrophy', 'strength', 'strength', 'strength'],
-  conditioning: ['strength', 'strength', 'strength', 'strength'],
+  conditioning: ['hypertrophy', 'strength', 'strength', 'strength'],
 }
 /** Muscle gain from intermediate: the week's first main lift takes one more set in the third block, where the day has the time; every other stays at four. */
 export const THIRD_BLOCK_SET = { sets: 1 } as const

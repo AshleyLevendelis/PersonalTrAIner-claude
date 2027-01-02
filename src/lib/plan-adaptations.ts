@@ -272,8 +272,8 @@ async function substituteSlots(
         const pick: AutomaticPick | null = place !== undefined ? (place && { exercise: place, kind: 'same', note: '' }) : (isLegPattern(entry.movement_pattern) && !isLegDay(day.focus)
           ? pickDaysOwnWork(day.focus, entry, inWeek, exclusions, onDay, usedThisWeek)
           : pickAutomaticReplacement(slot.name, inWeek, exclusions, onDay, usedThisWeek, dayLiftPatterns(day.exercises.map(e => e.name))))
-        // (A trunk move that only gives way, never one the joint rules out, stays where nothing replaces it.)
-        if (!pick && soreBackTrunkOut(entry, getFlaggedJoints(candidateProfile.injuries ?? [])) && !isContraindicatedFor(entry, getFlaggedJoints(candidateProfile.injuries ?? []))) { exercises.push(slot); continue }
+        // (A trunk move that only gives way, never one the joint rules out, stays where nothing replaces it. On the sheet the place is left empty: its twist is a fast one.)
+        if (!pick && place === undefined && soreBackTrunkOut(entry, getFlaggedJoints(candidateProfile.injuries ?? [])) && !isContraindicatedFor(entry, getFlaggedJoints(candidateProfile.injuries ?? []))) { exercises.push(slot); continue }
         if (!pick) {
           // Dropping is the honest outcome — a session listing the same lift
           // twice, or a squat where a kickback was, is not an extra exercise.

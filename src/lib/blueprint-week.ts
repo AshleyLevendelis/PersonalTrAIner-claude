@@ -10,7 +10,7 @@
 import type { Exercise, SessionDuration, UserProfile, WorkoutDay, WorkoutSplit } from './types'
 import { estimateRequiredDaySeconds } from './session-duration'
 import { DESIGNER_STATIONS, getExerciseEntry, isContraindicatedFor, isIndicatedFor, type ExerciseEntry } from './exercise-db'
-import { carriesExternalLoad, daysDroppedForRecovery, getConstrainedPool, getFlaggedJoints, isEquipmentAllowed, knownWorkingWeightsFor, sessionSetCap, withRestDay } from './exercise-plan'
+import { carriesExternalLoad, daysDroppedForRecovery, getConstrainedPool, getFlaggedJoints, isEquipmentAllowed, knownWorkingWeightsFor, sessionSetCap, soreBackTrunkOut, withRestDay } from './exercise-plan'
 import { chooseRunningDays, liftingDaysFor, runningGoalOf } from './running'
 import { isStartingOut } from './starting-out'
 import { enjoyedTrainingOf } from './enjoyed-training'
@@ -24,6 +24,7 @@ import { stepsTargetFor } from './steps-target'
 import { equipmentTierFor, kitOf } from './kit-list'
 import { BODY_LIFT_OF_BAR, categorize, estimatedMaxOfBodyweight, getEquipmentFloorKg, isExternallyLoaded, isolationTargetBelowFloor, loadingMode, prescribeLoad } from './load-prescription'
 import { provenMovesOf } from './training-base'
+import { RAISED_PIKE } from './first-block'
 import {
   EASIER_PUSH_UPS, FIELD_SPORT, LIGHT, UNKIND, BAND_HARDER, BODY_MOVES, CARDIO, CHOSEN_SPLITS, CLOCK, DAY_TYPES, DELTS, EACH_SIDE, EASIER_START, EFFORT, HARDER, HOLD, LAST_SET, MOST_PLACES_FIGHTER, MOST_PLACES_LEARNER, MUST_BE_TICKED, REP_FLOOR_FROM_60,
   LEARNER_SIX, NOVICE_SIX, REPS, REST, RUNNER_SPLITS, SETS, SLOTS, SPLITS, THIRD_BLOCK_SET, UNLOADED_REPS, VERSION_OF_GOAL, WARMUP_EXTRAS, WARMUPS, WINDOWS,
@@ -140,9 +141,13 @@ function poolOf(profile: UserProfile, block: number, bans: string[], late: boole
   const flagged = getFlaggedJoints(profile.injuries ?? [])
   const machines = [...DESIGNER_STATIONS, getExerciseEntry(BARBELL_HINGE)!].filter(e => isEquipmentAllowed(e, profile) && !isContraindicatedFor(e, flagged) && !bans.includes(e.name))
   const allowed = getConstrainedPool({ ...profile, plan_week: { block, late } }, bans, { skipStyle: true, block })
-  // (The bar's version goes wherever the dumbbells' may, and nowhere else.)
-  return new Map([...allowed, ...machines.filter(e => e.name !== BARBELL_HINGE || allowed.some(x => x.name === e.parent || x.name === 'Romanian Deadlifts'))]
+  // (The bar's version goes wherever the dumbbells' may, and nowhere else. The pike push-up with the hands raised goes wherever the full one may: the engine's
+  // pool drops it beside any other press, and a 47 kg novice was sent to the full one.)
+  const raised = allowed.some(x => x.name === 'Pike Push-Ups') && !allowed.some(x => x.name === RAISED_PIKE) && !bans.includes(RAISED_PIKE) ? [getExerciseEntry(RAISED_PIKE)!] : []
+  return new Map([...allowed, ...raised, ...machines.filter(e => e.name !== BARBELL_HINGE || allowed.some(x => x.name === e.parent || x.name === 'Romanian Deadlifts'))]
     .filter(e => !(guess && unsaid(e)) && !(isPregnant(profile) && onTheLap.has(e.name)) && canDo(profile, e.name) && !barIsAllOfIt(e, profile)
+      // (A sore back braces: no loaded twist, hanging leg raise or ab wheel, unless his own sets stand behind it.)
+      && !(soreBackTrunkOut(e, flagged) && !provenMovesOf(profile).includes(e.name))
       && !(EASIER_PUSH_UPS.has(e.name) && allowed.some(x => x.name === 'Push-Ups') && SLOTS['H-PRESS'].from![knownLevelOf(profile) ?? 'beginner'][profile.gender === 'female' ? 1 : 0] >= 3 && (profile.age ?? 0) < 50)).map(e => [e.name, e]))
 }
 
@@ -874,14 +879,15 @@ function weekOf(chosen: UserProfile, b: number, options: BlueprintOptions, gone:
     cardio.push({ days: off, on: 'rest day', text: 'Rest, or an easy half hour. The classes and the hard gym day are the week\'s hard work.' })
     if (off.length && !w.lowRecovery && w.level !== 'beginner') cardio.push({ ...aSession(), days: off.slice(-1), on: 'rest day', text: `Optional. ${said('')}` })
   } else if (inside) {
-    // (After the lifting only where the time asked for has room for it: never more time on a lifting day than they said.)
+    // (After the lifting only where the time asked for has room for it: never more time on a lifting day than they said. A hard class is that day's cardio.)
     let left = minutes * want
-    for (const d of min >= 30 && want > 0 ? built.filter(roomFor).sort((x, y) => x.minutes.total - y.minutes.total) : []) {
+    for (const d of min >= 30 && want > 0 ? built.filter(d => roomFor(d) && !sport.has(dayIndex(d.day))).sort((x, y) => x.minutes.total - y.minutes.total) : []) {
       if (left <= 0) break
       const walk = Math.min(CARDIO.walkAfter.most, roomOn(d))
       d.cardio = outdoors ? { ...easy(walk, null), text: `An easy walk to finish, ${CARDIO.talk}` } : easy(walk)
       d.minutes = { ...d.minutes, cardio: walk, total: d.minutes.total + walk }; delete d.timeNote; left -= walk
     }
+    for (const d of built) if (d.timeNote && sport.has(dayIndex(d.day)) && !/^Shorter on purpose/.test(d.timeNote)) d.timeNote = 'Shorter on purpose: your class that day is the rest of the work.'
   }
   if (want > 0 && !fighter && !walks && !inPlan && !w.lowRecovery) {
     // Spread round the week, never a hard sport night, the day before a leg day last.

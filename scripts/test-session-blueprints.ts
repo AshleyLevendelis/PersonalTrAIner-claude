@@ -4,11 +4,11 @@
 // whole 16-week plans with their weights, made by the app's own generator with PLAN_SOURCE=blueprint.
 import { readFileSync } from 'fs'
 import { EXERCISE_DATABASE, getExerciseEntry, isContraindicatedFor, isIndicatedFor } from '../src/lib/exercise-db'
-import { carriesExternalLoad, generateExercisePlan, generateMesocycle, getConstrainedPool, getFlaggedJoints, resetRandomSource, sessionSetCap, setRandomSource } from '../src/lib/exercise-plan'
+import { carriesExternalLoad, generateExercisePlan, generateMesocycle, getConstrainedPool, getFlaggedJoints, resetRandomSource, sessionSetCap, setRandomSource, soreBackTrunkOut } from '../src/lib/exercise-plan'
 import { estimateRequiredDaySeconds } from '../src/lib/session-duration'
 import { getEquipmentFloorKg, impliedMaxKg, prescribeLoad, isPerSideLoad, loadingMode, smallestStepKg } from '../src/lib/load-prescription'
 import { HEALTH_NOT_READ, lateInPregnancy, healthConditionsOf, isPregnant } from '../src/lib/health-conditions'
-import { hardSportDays } from '../src/lib/hard-days'
+import { dayIndex, hardSportDays } from '../src/lib/hard-days'
 import { onRackOf } from '../src/lib/dumbbell-rack'
 import { dayHasSession } from '../src/lib/day-verbs'
 import { scorePlan } from '../src/lib/quality-score'
@@ -166,10 +166,12 @@ const minutes: Rule = c => c.w.days.flatMap(d => {
   return bad
 })
 const caps: Rule = c => { const cap = sessionSetCap(c.p, c.p.training_experience); return cap == null ? [] : c.w.days.filter(d => d.rows.some(r => !r.essential) && d.rows.reduce((n, r) => n + (r.slot === 'BALANCE' ? 0 : r.sets), 0) > cap).map(d => `${c.id} ${d.day} over ${cap} sets`) }
+/** The sheet's own two, beside the engine's pool: each goes only where the version the pool holds may. */
+const SAME_AS: Record<string, string> = { 'Barbell Romanian Deadlift (RDL)': 'Romanian Deadlifts', 'Pike Push-Ups (Hands Raised)': 'Pike Push-Ups' }
 const stops: Rule = c => {
   const late = !!c.p.plan_week?.late || (!!c.p.health_conditions?.includes('pregnancy') && !c.p.due_date)
   const pool = new Set(getConstrainedPool({ ...c.p, plan_week: { block: c.block - 1, late } }, [], { skipStyle: true, block: c.block - 1 }).map(e => e.name)), joints = getFlaggedJoints(c.p.injuries ?? [])
-  return rowsOf(c.w).filter(r => { const e = getExerciseEntry(r.name)!; return !(pool.has(r.name) || (/^Barbell Romanian/.test(r.name) && pool.has('Romanian Deadlifts'))) || (isContraindicatedFor(e, joints) && !(e.indicated_joints ?? []).some(j => joints.has(j))) }).map(r => `${c.id} ${r.name}`)
+  return rowsOf(c.w).filter(r => { const e = getExerciseEntry(r.name)!; return !(pool.has(r.name) || pool.has(SAME_AS[r.name] ?? r.name)) || soreBackTrunkOut(e, joints) || (isContraindicatedFor(e, joints) && !(e.indicated_joints ?? []).some(j => joints.has(j))) }).map(r => `${c.id} ${r.name}`)
 }
 const gaps: Rule = c => c.w.days.flatMap(d => DAY_TYPES[d.type].places.filter(x => x.must && !x.only && x.tier > 1 && !d.rows.some(r => (r.for ?? r.slot) === x.slot) && !c.w.leftOut.some(l => l.day === d.day && l.slot === x.slot)).map(x => `${c.id} ${d.day} ${x.slot} gone, unsaid`))
 
@@ -401,6 +403,8 @@ const makePlan = (id: string, p: UserProfile, bans: string[] = []): Plan => {
   return { id, p, bans, weeks }
 }
 const plans: Plan[] = people.map(p => makePlan(p.display_name ?? '?', p))
+// Hard classes on two of the lifting days, a muscle goal and room left in the hour.
+plans.push(makePlan('classes on lifting days', person({ training_days: WEEK.map((day, i) => ({ day, available: [0, 1, 3, 4].includes(i) })), fitness_goal: 'fat_loss', recovery_capacity: 'high', conditioning_preference: 'love', session_duration_preference: '60-90', concurrent_activities: [{ name: 'Muay Thai', intensity: 0.85, days: ['Tuesday', 'Thursday'], movement_demands: ['striking'], timeOfDay: 'evening' }] } as unknown as Partial<UserProfile>)))
 turn = 0
 for (const equipment_access of KITS) for (const injury of ['', 'lower_back', 'shoulders', 'knees', 'hips', 'wrists']) for (const training_experience of LEVELS) {
   const k = turn++
@@ -536,7 +540,7 @@ const PLAN_RULES: Record<string, PlanRule> = {
   },
   'every day reaches the time asked for on the app\'s clock, unless a cap, an injury or the kit stops it, and it says so': x => loading(x).flatMap(w => gym(w).flatMap(d => {
     const min = WINDOWS[x.p.session_duration_preference].min, m = Math.round(estimateRequiredDaySeconds(d) / 60)
-    const stopped = x.p.training_experience === 'beginner' || x.p.recovery_capacity === 'low' || !freely(x) || x.p.equipment_access !== 'full_gym' || min >= 90 || x.bans.length > 0
+    const stopped = hardSportDays(x.p.concurrent_activities).has(dayIndex(d.day)) || x.p.training_experience === 'beginner' || x.p.recovery_capacity === 'low' || !freely(x) || x.p.equipment_access !== 'full_gym' || min >= 90 || x.bans.length > 0
     return m >= min - 1 || (stopped && !!d.block_size_note) ? [] : [`${tag(x, w, d)} ${m} min of ${min}${stopped ? ', unsaid' : ''}`]
   })),
   // (Somebody held at the estimate climbs no further: a health tick, 75 and over, a joint on the list, late pregnancy. Nor does anything past its implement.)
@@ -574,8 +578,10 @@ const PLAN_RULES: Record<string, PlanRule> = {
   'no range of a weight is wider than five reps end to end': x => x.weeks.flatMap(w => gym(w).flatMap(d => lifts(d).filter(e => { const r = range(e.reps); return !!r && !!e.suggested_load_kg && r[1] - r[0] > 5 }).map(e => tag(x, w, d, e)))),
   'hard stops hold on the date of every week: injury, pregnancy, age, level, kit, bans': x => x.weeks.flatMap(w => {
     const late = isPregnant(x.p) && (!x.p.due_date || lateInPregnancy(x.p, weekDate(w))), joints = getFlaggedJoints(x.p.injuries ?? []), pool = poolAt(x, w)
-    return gym(w).flatMap(d => d.exercises.filter(e => { const c = getExerciseEntry(e.name); return !c || !pool.has(/^Barbell Romanian/.test(e.name) ? 'Romanian Deadlifts' : e.name) || x.bans.includes(e.name) || (isContraindicatedFor(c, joints) && !(c.indicated_joints ?? []).some(j => joints.has(j))) || (isPregnant(x.p) && (!!pregnancyExclusion(c) || (late && PREGNANCY_LATE_EXCLUDED.has(e.name)))) }).map(e => tag(x, w, d, e)))
+    return gym(w).flatMap(d => d.exercises.filter(e => { const c = getExerciseEntry(e.name); return !c || !(pool.has(e.name) || pool.has(SAME_AS[e.name] ?? '')) || soreBackTrunkOut(c, joints) || x.bans.includes(e.name) || (isContraindicatedFor(c, joints) && !(c.indicated_joints ?? []).some(j => joints.has(j))) || (isPregnant(x.p) && (!!pregnancyExclusion(c) || (late && PREGNANCY_LATE_EXCLUDED.has(e.name)))) }).map(e => tag(x, w, d, e)))
   }),
+  'a block is called strength only where a lead is done for sixes or fewer': x => x.weeks.filter(w => /strength/i.test(w.phase_label ?? '') && !gym(w).some(d => d.exercises.some(e => e.tier === 'tier_1_primary' && Number(/(\d+)\D*$/.exec(e.reps)?.[1]) <= 6))).map(w => tag(x, w)),
+  'nothing easy is put on the end of the lifting on a hard class day': x => { const hard = hardSportDays(x.p.concurrent_activities); return x.weeks.flatMap(w => gym(w).filter(d => hard.has(dayIndex(d.day)) && d.recommendedCardio?.timing === 'post_session' && (d.recommendedCardio.targetRpe ?? 0) <= 5 && !/Hard Gym|Power|Easy Day/.test(d.day_type ?? '')).map(d => tag(x, w, d))) },
   'from 28 weeks pregnant the weights hold and the effort stays at 7': x => {
     if (!x.p.due_date) return []
     const before = new Map<string, number>()
@@ -695,6 +701,8 @@ const SPOIL: Record<string, () => Plan> = {
   'nobody presses heavier dumbbells than they row': () => { const x = planOf('Karen'); dayOf(x, 11).exercises.find(e => e.name === 'Dumbbell Bench Press')!.suggested_load_kg = 14; return x },
   'a new block is never less work on a lift than the block before, and never fewer reps at the same weight': () => { const x = planOf('Priya'); dayOf(x, 7).exercises[0].suggested_load_kg = 20; return x },
   'hard stops hold on the date of every week: injury, pregnancy, age, level, kit, bans': () => { const x = planOf('due in February, novice'); dayOf(x, 14).exercises[0].name = 'Bulgarian Split Squats'; return x },
+  'a block is called strength only where a lead is done for sixes or fewer': () => { const x = structuredClone(plans.find(o => !o.weeks.some(w => /strength/i.test(w.phase_label ?? '')))!); x.weeks[8].phase_label = 'Maximal Strength'; for (const d of x.weeks[8].days) for (const e of d.exercises) e.reps = '8-12'; return x },
+  'nothing easy is put on the end of the lifting on a hard class day': () => { const x = structuredClone(plans.find(o => hardSportDays(o.p.concurrent_activities).size > 0 && gym(o.weeks[4]).some(d => hardSportDays(o.p.concurrent_activities).has(dayIndex(d.day))))!), d = gym(x.weeks[4]).find(o => hardSportDays(x.p.concurrent_activities).has(dayIndex(o.day)))!; d.day_type = 'Upper A'; d.recommendedCardio = { activity: 'Easy Elliptical', duration: 15, targetRpe: 4, timing: 'post_session', reason: '' }; return x },
   'from 28 weeks pregnant the weights hold and the effort stays at 7': () => { const x = planOf('due in February, novice'); for (const e of dayOf(x, 15).exercises) if (e.suggested_load_kg) e.suggested_load_kg += 10; return x },
   'a health tick holds the big lifts at 8 and the cardio at 7, with no rounds': () => { const x = planOf('blood pressure, advanced'); dayOf(x, 11).exercises[0].intensity = 'RPE 9'; return x },
   'related lifts of one person agree (RELATED), and a pulldown is no step back from a loaded pull-up': () => { const x = planOf('Priya'); for (const d of x.weeks[10].days) for (const e of d.exercises) if (RELATED.some(r => r.lift.includes(e.name)) && e.suggested_load_kg) { e.suggested_load_kg *= 3; e.per_set_load = undefined }; return x },

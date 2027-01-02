@@ -102,9 +102,11 @@ export function blueprintPlanFor(whose: UserProfile, exclusions: string[] = [], 
   const kind = level === 'beginner' || (older && level === 'novice') ? 'learner' : profile.fitness_goal === 'conditioning' || profile.fitness_goal === 'functional' ? (level === 'novice' ? 'novice' : profile.fitness_goal) : level === 'novice' ? 'novice' : 'muscle'
   // (No block is called strength for somebody who cannot add load, or whom a health tick holds back.)
   const held = equipmentTierFor(profile) === 'bodyweight' || healthCautionApplies(profile)
+  // (Strength is a block whose lead is done for sixes or fewer.)
+  const heavy = (i: number) => weeks[i].days.some(d => d.rows.some(r => r.tier === 1 && Number(/(\d+)\D*$/.exec(unitsOf(r))?.[1]) <= 6))
   const made = new Map<number, WorkoutDay[]>()
   return {
-    phases: BLOCK_PHASES[kind].map(p => (held && (p === 'strength' || p === 'consolidation') ? 'hypertrophy' : p)),
+    phases: BLOCK_PHASES[kind].map((p, i) => (held && (p === 'strength' || p === 'consolidation') ? 'hypertrophy' : p === 'strength' && !heavy(i) ? 'consolidation' : p)),
     block: i => { if (!made.has(i)) made.set(i, daysOf(weeks[i], profile, cardioDays)); return structuredClone(made.get(i)!) },
     row: (i, day, name) => weeks[i].days.find(d => d.day === day)?.rows.find(r => r.name === name),
     warmup: (i, day, who) => {

@@ -21,7 +21,7 @@
  */
 import { setRandomSource, resetRandomSource, generateExercisePlan, getFlaggedJoints, isEquipmentAllowed } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
-import { EXERCISE_DATABASE, contraindicatedJoints, isIndicatedFor } from '../src/lib/exercise-db'
+import { EXERCISE_DATABASE, contraindicatedJoints, getExerciseEntry, isContraindicatedFor, isIndicatedFor } from '../src/lib/exercise-db'
 import { INJURY_OPTIONS } from '../src/lib/onboarding-slots'
 import type { UserProfile, EquipmentAccess } from '../src/lib/types'
 import { readFileSync } from 'fs'
@@ -75,11 +75,15 @@ console.log('\n2. ...and every one of them visibly CHANGES the plan')
   // still a no-op, which is exactly what hip (1 tagged exercise) and elbow (2)
   // were before this.
   const healthy = namesFor([])
+  // (A plan that already holds nothing the joint rules out has nothing to change: the session sheet writes no shrug and no push press, so a sore neck is
+  // kept before it is ticked. What must never happen is a plan that holds one and keeps it.)
+  const ruledOut = (code: string) => healthy.filter(n => { const e = getExerciseEntry(n); return !!e && isContraindicatedFor(e, getFlaggedJoints([code])) })
   const inert: string[] = []
   for (const code of CODES) {
     const injured = namesFor([code])
     const removed = healthy.filter(n => !injured.includes(n))
-    if (JSON.stringify(healthy) === JSON.stringify(injured)) inert.push(code)
+    if (JSON.stringify(healthy) === JSON.stringify(injured) && ruledOut(code).length > 0) inert.push(code)
+    else if (JSON.stringify(healthy) === JSON.stringify(injured)) console.log(`     ${code.padEnd(12)} the plan already holds nothing it rules out`)
     else console.log(`     ${code.padEnd(12)} removes ${removed.length}`)
   }
   check('no injury leaves the plan untouched', inert.length === 0, inert)
