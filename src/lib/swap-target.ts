@@ -1,4 +1,4 @@
-import { exerciseAliasFor, normaliseAliasPhrase } from './exercise-aliases'
+import { exerciseAliasFor, normaliseAliasPhrase, romanianHeMeans } from './exercise-aliases'
 import { EXERCISE_DATABASE, logOnlyExercises, machineVersions } from './exercise-db'
 // ---------------------------------------------------------------------------
 // WHICH EXERCISE, ON WHICH DAY — resolved the way a person means it.
@@ -93,7 +93,7 @@ export function resolveExerciseOnDay(arg: string, exercises: { name: string }[])
   // is a different lift, with its own load and pattern), and he is asked, never given one. Only words that name no one
   // catalogue lift ("squats", "the presses") are matched loosely against the day, which is what disambiguates them.
   const spoken = a.replace(/^(?:the|my|those|these|that|this|your)\s+/, '')
-  const named = catalogueLiftFor(spoken)
+  const named = romanianHeMeans(spoken, exercises.map(e => e.name)) ?? catalogueLiftFor(spoken)
   if (named) {
     const itself = names.map((n, i) => ({ n, i })).filter(({ n }) => sameLift(n, named)).map(({ i }) => i)
     if (itself.length === 1) return { index: itself[0] }

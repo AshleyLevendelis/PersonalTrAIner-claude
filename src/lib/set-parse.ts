@@ -9,7 +9,7 @@
 import { EXERCISE_DATABASE, entryByPlainName, getExerciseEntry, searchExerciseCatalog, slugifyExerciseName, type ExerciseEntry } from './exercise-db'
 import { isExternallyLoaded } from './load-prescription'
 import { effortFromWords, EFFORTS, type EffortKey } from './cardio-effort'
-import { exerciseAliasFor, normaliseAliasPhrase, plainNameKey } from './exercise-aliases'
+import { exerciseAliasFor, normaliseAliasPhrase, plainNameKey, romanianHeMeans } from './exercise-aliases'
 import { PUSH_LADDER, FIST_LADDER } from './first-block'
 
 export interface ParsedSet {
@@ -380,8 +380,9 @@ export function resolveExerciseName(phrase: string, todaysPlanExerciseNames: str
     if (mine.length > 1) return { resolution: 'ambiguous', candidates: mine.slice(0, 4) }
   }
 
+  const romanian = romanianHeMeans(trimmed, todaysPlanExerciseNames)
   // Exact catalog match.
-  const exact = getExerciseEntry(trimmed)
+  const exact = getExerciseEntry(romanian ?? trimmed)
   if (exact) return { resolution: 'resolved', exerciseId: exact.id, exerciseName: exact.name, via: 'exact' }
 
   const lower = trimmed.toLowerCase()

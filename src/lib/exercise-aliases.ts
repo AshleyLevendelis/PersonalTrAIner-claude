@@ -150,3 +150,15 @@ export function exerciseAliasFor(phrase: string): string | undefined {
   const key = normaliseAliasPhrase(phrase)
   return key ? EXERCISE_ALIASES[key] : undefined
 }
+
+/**
+ * THE ROMANIAN DEADLIFT HAS TWO ROWS SINCE THE SESSION SHEET (2 Jan 2027): a pair of dumbbells, and the bar. "Barbell RDL" went to the dumbbell one, so 80 on the bar
+ * was filed as 80 in each hand and his bar's history had a hole in it. Said with a bar it is the bar's, unless today's card holds only the dumbbell row (then that
+ * row is what he was asked to do); said bare it is the one on his card. Null: not this lift, or the dumbbells'.
+ */
+const BAR_RDL = 'Barbell Romanian Deadlift (RDL)', PAIR_RDL = 'Romanian Deadlifts'
+export function romanianHeMeans(phrase: string, planNames: readonly string[]): string | null {
+  if (exerciseAliasFor(phrase) !== PAIR_RDL || /\b(?:db|dumbbells?)\b/i.test(phrase)) return null
+  const bar = planNames.includes(BAR_RDL), pair = planNames.includes(PAIR_RDL), said = /\b(?:bb|barbell)\b/i.test(phrase)
+  return (said ? bar || !pair : bar && !pair) ? BAR_RDL : null
+}
