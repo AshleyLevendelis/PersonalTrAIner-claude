@@ -1,4 +1,5 @@
 import type { OfferCheckContext } from './offer-still-holds'
+import { canonical } from './canonical'
 import { isEatenEvent } from './meal-store'
 
 // THE BATCH 2 CARDS, CHECKED AT THE TAP (the lead's review, 5 Dec 2026): the water target, a Profile answer, a set and a
@@ -17,7 +18,7 @@ export async function batch2OfferStillHolds(kind: string, payload: Record<string
       if (payload.cuisines) return true
       const before = (payload.before ?? {}) as Record<string, unknown>
       const col = Object.keys(before)[0]
-      return !!col && JSON.stringify(ctx.liveProfile[col] ?? null) === JSON.stringify(before[col] ?? null)
+      return !!col && canonical(ctx.liveProfile[col] ?? null) === canonical(before[col] ?? null)
     }
     case 'propose_set_delete': {
       if (payload.date !== ctx.today) return false

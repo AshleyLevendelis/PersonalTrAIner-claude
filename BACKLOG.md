@@ -2,6 +2,12 @@
 
 Newest first. One line each.
 
+- [x] **"MY SESSION WON'T MOVE" (2 JAN 2027, his screenshots): every chat move to a NAMED day was refused at the tap.** "This changed since I proposed it", when nothing had.
+  - **Cause, read off his saved offers**: the tap plans the move again and compared it with the saved one as JSON text. The database hands keys back in its own order ({was, toDate, fromDate} for {fromDate, toDate, was}), so they never
+    matched. Live since the any-day move of 31 Dec; not one dated move of his since then landed. The screen's move was never affected (it checks no saved offer).
+  - **Fixed**: compared with `canonical`, the helper that already existed for this. Same weakness closed in the Profile answer card, its Undo, and the weights re-forecast's Undo.
+  - **Why no check saw it**: the test database kept the writer's key order. It now re-orders nested keys as the real one does, for every driver. `test:workout-scenarios` (2 new), `verify:chat-freedom` 5d4; the fault put back is caught by both.
+  - Frontend only: no deploy, no migration.
 - [x] **THE PHONE IN THE BODY LOOK, PART 2: NUTRITION, THE CHAT AND TOOLS (2 JAN 2027, his "now do nutrition, chat and tools").** `docs/plans/phone-body-look.md`, part 2. Goes live after part 1, on its own full run.
   - **Chosen by him** (1 Jan): bars in place of the 11 Nov circle of five rings. Nothing else he ruled on moved: + Water, the split bars, the round "I ate this" ticks, a miss never amber, outlined offers.
   - **Decided here**: the log button sits on the first screen; a bar's number moves inside the fill before the fill can cut through it; a muscle is shown in the chat only beside an answer about one lift, and

@@ -192,6 +192,13 @@ function authCall(name: string, args: Record<string, unknown>): void {
   } catch { /* a page with no storage records nothing */ }
 }
 
+/** What jsonb does to a stored value: nested keys re-ordered, shorter first, then bytewise. The row's own columns keep theirs. */
+const jsonb = (v: unknown): unknown => Array.isArray(v) ? v.map(jsonb)
+  : v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype
+    ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0)).map(([k, x]) => [k, jsonb(x)]))
+    : v
+const asJsonb = (r: Row): Row => Object.fromEntries(Object.entries(r ?? {}).map(([k, v]) => [k, jsonb(v)]))
+
 export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string; email: string | null; new_email?: string | null } }; slowMs?: number; alwaysUp?: boolean; confirmEmail?: boolean } = {}) {
   const down = () => !opts.alwaysUp && netDown()
   const slowMs = opts.slowMs ?? SLOW_MS
@@ -224,6 +231,10 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
 
     const exec = () => {
       if (down()) return DEAD()
+      // KEYS COME BACK IN THE DATABASE'S ORDER, NOT THE WRITER'S (2 Jan 2027, his "my session won't move"): a fake that
+      // kept the writer's order let every dated move in the chat pass here and fail on his phone.
+      payload = payload.map(asJsonb)
+      updateObj = asJsonb(updateObj)
       if (unknown) return { data: null, error: { code: '42703', message: `column ${name}.${unknown} does not exist`, details: null, hint: null } }
       // ...or from a moment a driver chooses: `window.__failRead = table => boolean`, asked on every read.
       const failRead = (window as unknown as { __failRead?: (t: string) => boolean }).__failRead

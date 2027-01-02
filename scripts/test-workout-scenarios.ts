@@ -389,6 +389,11 @@ async function main() {
   fresh()
   await track.setSessionMove(PID, MON, WED)
   check('a re-move offer (recorded from the session\'s first day) holds', await holds.offerStillHolds('propose_session_move', { fromDate: MON, toDate: FRI }, ctx(MON)) === true)
+  // THE SAME OFFER READ BACK FROM THE DATABASE (2 Jan 2027, his "My session won't move"): jsonb gives the keys back in its
+  // own order, and a card that writes its own rows was refused as changed on every tap.
+  const saved = (writes: unknown[], toDate: string, sitsOn: string) => ({ fromDate: MON, toDate, sitsOn, clears: null, writes })
+  check('an any-day move holds with its saved keys in the database\'s order', await holds.offerStillHolds('propose_session_move', saved([{ was: WED, toDate: FRI, fromDate: MON }], FRI, WED), ctx(MON)) === true)
+  check('...and not when a saved row really says something else', await holds.offerStillHolds('propose_session_move', saved([{ was: null, toDate: FRI, fromDate: MON }], FRI, WED), ctx(MON)) === false)
   // An exercise swap offered, then the same slot swapped on the screen.
   const realWeeks = meso(PLAN)
   const changed = realWeeks.map(w => w.week_number !== 2 ? w : { ...w, days: w.days.map(d => d.day !== 'Monday' ? d : { ...d, exercises: [ex('Upper Z'), ...d.exercises.slice(1)] }) })

@@ -226,7 +226,8 @@ export async function offerStillHolds(kind: string, payload: Record<string, unkn
     // WHERE THE SESSION SITS NOW: a session already moved once is moved again from the day it sits on, and the card
     // recorded its ORIGINAL day (a re-move rewrites the original record).
     const sitting = moves.find(m => m.fromDate === date)?.toDate ?? date
-    // A CARD THAT WRITES ITS OWN ROWS (31 Dec 2026, any day): planned again now, it must come to the same rows, and no
+    // A CARD THAT WRITES ITS OWN ROWS (31 Dec 2026, any day; compared as `canonical`, since the saved offer comes back
+    // from the database with its keys re-ordered and every such move read as "changed", his report 2 Jan 2027): planned again now, it must come to the same rows, and no
     // day it touches may have been trained since.
     if (Array.isArray(payload.writes)) {
       const from = String(payload.sitsOn ?? sitting)
@@ -237,7 +238,7 @@ export async function offerStillHolds(kind: string, payload: Record<string, unkn
         marks.set(d, markedDay({ date: d, swappedForActivity: r?.session?.swapped_for_activity ?? null, markedMissed: !!r?.session?.marked_missed, state: r?.session?.deliberate_rest ? 'rest_chosen' : '' }))
       }
       const again = planDayChange({ fromDate: from, toDate: String(payload.toDate), todayDate: ctx.today, planFor: ctx.planForDate, weekOf: ctx.weekOf, existing: moves, trainedOn: d => trained.has(d), markOn: d => marks.get(d) ?? null })
-      return again.ok && JSON.stringify([again.writes, again.clears?.date ?? null]) === JSON.stringify([payload.writes, (payload.clears as DayMark | null)?.date ?? null])
+      return again.ok && canonical([again.writes, again.clears?.date ?? null]) === canonical([payload.writes, (payload.clears as DayMark | null)?.date ?? null])
     }
     const toDate = String(payload.toDate)
     if (sitting === toDate) return false
