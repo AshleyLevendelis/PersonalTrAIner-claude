@@ -6,7 +6,8 @@ import { startDriver } from './driver-kit.mjs'
 console.log('\n  D. THE LIVE NUMBER WHILE HE TRAINS (the whole app)')
 const A = await startDriver({ port: 9980, page: 'app-boot.html', name: 'heart-strap-app' })
 const btn = re => `[...document.querySelectorAll('button')].find(b => ${re}.test((b.textContent || '').trim()))`
-const heart = () => A.ev(`(() => { const n = document.querySelector('[data-live-heart]'); return n ? { bpm: n.getAttribute('data-live-heart'), text: n.textContent.trim(), visible: n.getBoundingClientRect().bottom <= innerHeight && n.getBoundingClientRect().top >= 0 } : null })()`)
+// The open timer's own number, where one is open: the one beside the gear comes first on the page and scrolls with it.
+const heart = () => A.ev(`(() => { const all = [...document.querySelectorAll('[data-live-heart]')], n = all.find(e => e.closest('[role="dialog"]')) ?? all[0]; return n ? { bpm: n.getAttribute('data-live-heart'), text: n.textContent.trim(), visible: n.getBoundingClientRect().bottom <= innerHeight && n.getBoundingClientRect().top >= 0 } : null })()`)
 await A.go('&strap=1&strappaired=1')
 A.check('D0. the app is up', (await A.until(() => A.ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)) === true)
 await A.wait(1200)

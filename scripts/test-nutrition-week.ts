@@ -120,7 +120,7 @@ async function main() {
   check('M2: every meal row draws the split bar (the plan\'s and a meal cooked for him)', (rows.match(/<MealMacros\b/g) ?? []).length === 2 && !/<MacroLine protein=\{rowMacros/.test(rows))
   check('M2: "· eaten" once logged and "· leftovers" on last night\'s dinner', /variant === 'eaten' && !upcoming \? ' · eaten' : ''/.test(rows) && /option\?\.leftoverFrom === 'dinner'[\s\S]{0,160}· leftovers/.test(rows))
   const stripSrc = read('src/components/nutrition/MealDayStrip.tsx')
-  check('W1: a selected future day is violet, today selected mint', /isSelected && isToday\s*\?\s*\{ background: 'rgba\(var\(--glow-rgb\),\.14\)'/.test(stripSrc) && /var\(--chart-2\) 16%/.test(stripSrc))
+  check('W1: a selected future day is violet, today selected mint', /isSelected && isToday\s*\?\s*\{ background: 'rgba\(var\(--glow-rgb\),\.11\)'/.test(stripSrc) && /var\(--chart-2\) 16%/.test(stripSrc))
 
   // ONE EXIT: a gate that can print FAIL and exit 0 is worse than none.
   console.log(`\n${ran} checks ran, ${failures} failed.`)

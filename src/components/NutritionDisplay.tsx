@@ -595,7 +595,7 @@ export function NutritionDisplay({
               aria-expanded={waterOpen}
               aria-label={`Log water. ${litres(todayWaterMl)} of ${litres(waterTarget)} litres so far.`}
               className="body-key hit-slop-44 flex h-9 shrink-0 items-center rounded-full px-3.5 text-[0.8125rem] font-semibold"
-              style={{ color: 'color-mix(in srgb, var(--chart-3) 60%, var(--foreground))' }}
+              style={{ color: 'color-mix(in srgb, var(--chart-3) 40%, var(--foreground))' }}
               data-water-add
             >
               + Water
@@ -659,7 +659,7 @@ export function NutritionDisplay({
         <button
           type="button"
           onClick={() => { setFoodLogLine(null); setFoodOpen(true) }}
-          className="glow-mint-box flex min-h-[54px] w-full items-center justify-center rounded-[27px] px-4 text-[1.0625rem] font-bold"
+          className="glow-mint-box flex min-h-[54px] w-full items-center justify-center rounded-[27px] px-4 text-[1.1875rem] font-bold"
           style={PRIMARY_CTA_STYLE}
           data-log-something-else
         >

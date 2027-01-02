@@ -1980,10 +1980,13 @@ html body[data-scroll-locked] {
   --body-on-lo: var(--primary-2);
   --body-dim: color-mix(in srgb, var(--primary) 34%, var(--background));
   --body-bar: color-mix(in srgb, var(--chart-2) 40%, #A7A9BC);
-  --panel: linear-gradient(165deg, color-mix(in srgb, var(--chart-2) 20%, var(--card)) 0%, var(--card) 62%);
+  --panel: linear-gradient(165deg, color-mix(in srgb, var(--chart-2) 15%, var(--card)) 0%, var(--card) 62%);
   --panel-edge: inset 0 1px 0 color-mix(in srgb, var(--foreground) 16%, transparent), 0 14px 32px rgba(0, 0, 0, .28);
   --key: linear-gradient(165deg, color-mix(in srgb, var(--chart-2) 34%, var(--card)) 0%, var(--secondary) 100%);
   --key-edge: inset 0 1px 0 color-mix(in srgb, var(--foreground) 22%, transparent), 0 6px 14px rgba(0, 0, 0, .28);
+  --quiet-ink: color-mix(in srgb, var(--muted-foreground) 74%, var(--foreground));
+  --quiet-ink-2: color-mix(in srgb, var(--text-tertiary) 78%, var(--foreground));
+  --action-ink: color-mix(in srgb, var(--primary-text) 78%, var(--foreground));
 }
 [data-canvas="light"] {
   --body-light: color-mix(in srgb, var(--chart-2) 12%, var(--background));
@@ -1999,6 +2002,9 @@ html body[data-scroll-locked] {
   --key: linear-gradient(165deg, var(--card) 0%, var(--secondary) 100%);
   --key-edge: inset 0 0 0 1px var(--hairline), 0 3px 8px rgba(0, 0, 0, .08);
 }
+/* QUIET WORDS AND ACTION WORDS, A STEP NEARER THE PAGE'S INK (2 Jan 2027): on the lit panels and the page light they fell to
+ * 3.5-4.4:1 in most themes. Here and not in each theme, so a new theme gets it too. verify:theme-screens reads it. */
+[data-app-shell] { --muted-foreground: var(--quiet-ink); --text-tertiary: var(--quiet-ink-2); --primary-text: var(--action-ink); }
 @layer components { .body-panel { background: var(--panel); box-shadow: var(--panel-edge); border-radius: 26px; } }
 /* The floating tab bar: the same glass, quieter, so what is on the page leads. */
 .body-bar { background: color-mix(in srgb, var(--chart-2) 9%, var(--card)); box-shadow: var(--key-edge); }
@@ -2043,7 +2049,7 @@ html body[data-scroll-locked] {
  * ground and not a layer of the page: a layer needs the page to hold its own stack, and a sheet opened from inside such a
  * page is trapped under the tab bar ("I ate this" could not be tapped, 2 Jan 2027). */
 [data-app-shell]:has([role="tabpanel"][data-state="active"] [data-page-light]) {
-  background-image: radial-gradient(120% 34rem at 22% 0, var(--body-light) 0%, transparent 78%);
+  background-image: radial-gradient(120% 34rem at 22% 0, color-mix(in srgb, var(--body-light) 60%, transparent) 0%, transparent 78%);
   background-repeat: no-repeat;
 }
 /* THE DAY IN BARS (NutritionRings.tsx MacroBars): each in its own colour, its number on it, in the ground's colour once it

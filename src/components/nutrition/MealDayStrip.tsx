@@ -46,7 +46,7 @@ export function MealDayStrip({
             // TODAY SELECTED IS MINT; A FUTURE DAY SELECTED IS VIOLET (W1, 11 Nov 2026), the colour of a planned day,
             // so a day that has not happened never looks like today. Today keeps its mint text either way.
             style={isSelected && isToday
-              ? { background: 'rgba(var(--glow-rgb),.14)', border: '1px solid rgba(var(--glow-rgb),.45)' }
+              ? { background: 'rgba(var(--glow-rgb),.11)', border: '1px solid rgba(var(--glow-rgb),.45)' }
               : isSelected
                 ? { background: 'color-mix(in srgb, var(--chart-2) 16%, transparent)', border: '1px solid color-mix(in srgb, var(--chart-2) 70%, var(--foreground))' }
                 : { border: '1px solid transparent' }}

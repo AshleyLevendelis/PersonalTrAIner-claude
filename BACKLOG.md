@@ -7,6 +7,9 @@ Newest first. One line each.
   - **Decided here**: the log button sits on the first screen; a bar's number moves inside the fill before the fill can cut through it; a muscle is shown in the chat only beside an answer about one lift, and
     never near pain, a symptom or a referral (a wrong "no" costs a picture, a wrong "yes" lights up a sore knee). Tools' figure counts seven days, by what each lift is aimed at, and says when there is nothing.
   - **Found by the checks**: the meal sheet was trapped under the tab bar ("I ate this" could not be tapped). Fixed at the cause, with a check that no page holds its own stack again.
+  - **Quiet words were too faint on the new panels, in most themes, Nightshift's Exercise included (live since part 1)**: 3.5-4.4:1. `verify:theme-screens` skipped every text on a gradient, so it had measured
+    four texts in the chat and said nothing. It reads each gradient at its worst colour now, and Tools too; one rule on the app's shell lifts the quiet and action inks. 31 themes × 5 screens, all 4.5:1 or better.
+    **Theme contrast figures before 2 Jan 2027 left out every text on a gradient.**
   - **CSCS**: nothing prescribed changes.
 - [x] **THE PHONE IN THE BODY LOOK, PART 1: HOME AND EXERCISE (1 JAN 2027, his "Build the body look").** `docs/plans/phone-body-look.md`. Merged to `main` with the watch's look 2 Jan 2027, on his "make the phone and watch live on my app".
   - **Chosen by him** from a fourth drawing. Built: today's muscles on a figure (his or hers), the session's name unboxed, the big weight and reps with the loaded bar, a violet draining rest, a floating tab

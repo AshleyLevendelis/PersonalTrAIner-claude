@@ -136,9 +136,9 @@ await wait(3000)
 await shot('nutrition')
 const nut = await body()
 // The binding case is real only when the day has a lunch at all.
-check('harness: today\'s meals include a lunch', /\bLUNCH\b/.test(nut), nut.slice(0, 400))
-const lunchLine = nut.match(/LUNCH[^\n]*/)?.[0] ?? ''
-check('day one\'s lunch is cooked fresh, never "leftovers" of a dinner nobody had', /LUNCH/.test(lunchLine) && !/LEFTOVERS/i.test(lunchLine), lunchLine)
+check('harness: today\'s meals include a lunch', /\bLunch\b/.test(nut), nut.slice(0, 400))
+const lunchLine = nut.match(/\bLunch\b[^\n]*/)?.[0] ?? ''
+check('day one\'s lunch is cooked fresh, never "leftovers" of a dinner nobody had', /Lunch/.test(lunchLine) && !/LEFTOVERS/i.test(lunchLine), lunchLine)
 check('Nutrition says nothing about protein being behind on the sign-up day', !/Protein is behind/.test(nut), nut.match(/[^\n]*behind[^\n]*/)?.[0])
 // A BREAKFAST SWAP KEEPS THE DAY'S OTHER DISHES (the testers' report, 4 Dec 2026, S2 #4; his 10 Oct "Resize, else leave"):
 // on a new plan, swapping breakfast replaced lunch's dish. Every other meal keeps its dish (a size may change).

@@ -205,7 +205,7 @@ export function TrainerNudge({ text, actions, openChat, onOpen, compact, clamp, 
                 disabled={a.disabled}
                 onClick={() => { void a.onClick() }}
                 className="hit-slop-44 bg-transparent p-0 text-[0.78125rem] font-semibold disabled:opacity-50"
-                style={{ color: a.secondary ? 'var(--muted-foreground)' : 'var(--primary)' }}
+                style={{ color: a.secondary ? 'var(--muted-foreground)' : 'var(--primary-text)' }}
               >
                 {a.label}
               </button>
@@ -296,7 +296,7 @@ export function TrainerNudge({ text, actions, openChat, onOpen, compact, clamp, 
               disabled={a.disabled}
               onClick={() => { void a.onClick() }}
               className="hit-slop-44 bg-transparent p-0 text-[0.78125rem] font-semibold disabled:opacity-50"
-              style={{ color: a.secondary ? 'var(--muted-foreground)' : 'var(--primary)' }}
+              style={{ color: a.secondary ? 'var(--muted-foreground)' : 'var(--primary-text)' }}
             >
               {a.label}
             </button>
