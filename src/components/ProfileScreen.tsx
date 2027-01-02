@@ -342,7 +342,7 @@ function ProfileGroup({ label, children }: { label: string; children: React.Reac
   return (
     // min-w-0: a row's summary is one line that truncates, and a long one (a running ease-off, 19 Oct 2026) must not
     // widen the whole group past the phone's edge.
-    <section className="min-w-0 space-y-2" data-profile-group={label}>
+    <section className="min-w-0 scroll-mt-4 space-y-2" data-profile-group={label}>
       <h3 className="text-[1.1875rem] font-semibold tracking-[-.02em]">{label}</h3>
       <div className="body-panel px-[18px]">{children}</div>
     </section>
@@ -1422,6 +1422,13 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
     else if (tourStage === TOUR_OPENS.phoneWatch) setSheet(healthPlatform ? 'watch' : 'phoneapp')
     else if (tourStage === TOUR_OPENS.profile) setSheet(null)
   }, [open, tourStage]) // eslint-disable-line react-hooks/exhaustive-deps
+  // THE TOUR'S PROFILE STOP names Goal and Injuries: its card covers the foot of the screen, so those rows come to the top
+  // (the name and figure above them take the first screen since 2 Jan 2027).
+  useEffect(() => {
+    if (!open || sheet || tourStage !== TOUR_OPENS.profile) return
+    const t = setTimeout(() => document.querySelector('[data-profile-group="Body & goals"]')?.scrollIntoView({ block: 'start' }), 60)
+    return () => clearTimeout(t)
+  }, [open, sheet, tourStage])
 
   // To one decimal everywhere Profile prints it, as Home does (2 Nov 2026; whole-app test §4).
   const nowKg = latestWeightKg != null && latestWeightKg > 0 ? Number(latestWeightKg.toFixed(1)) : profile.weight_kg ?? null

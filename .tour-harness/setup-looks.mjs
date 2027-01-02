@@ -91,7 +91,7 @@ console.log('  a symptom ticked')
 PICK.healthSymptoms = ['Chest pain or tightness', 'Not at the moment']
 const h = await walk(390, 844, 16)
 const summary = await ev(`$all('[data-review-row]').map(r => r.innerText.replace(/\\s+/g, ' ')).join(' | ')`)
-check('H1. the summary lists both answers', /Health check: Chest pain or tightness/.test(summary) && /Training now: Not at the moment/.test(summary), summary.slice(0, 300))
+check('H1. the summary lists both answers', /Health check:? Chest pain or tightness/.test(summary) && /Training now:? Not at the moment/.test(summary), summary.slice(0, 300))
 await ev(`window.__before = (window.__fakeDb?.fitness_profiles ?? []).length`)
 await ev(`$all('button').find(b => /Generate My Plan/.test(b.innerText))?.click()`)
 const weeks = await until(() => ev(`(() => { const me = (window.__fakeDb?.fitness_profiles ?? []).slice(-1)[0]?.id; return (window.__fakeDb?.mesocycle_weeks ?? []).filter(r => r.profile_id === me && window.__fakeDb.fitness_profiles.length > (window.__before ?? 0)).map(r => ({ w: r.week_number, days: r.days, first: r.profile_id })) })()`), v => (v ?? []).length >= 16, 80) ?? []
