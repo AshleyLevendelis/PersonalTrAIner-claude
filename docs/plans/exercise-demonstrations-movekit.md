@@ -3,6 +3,10 @@
 **His decision, 1 Jan 2027: "Yes" to MoveKit's Complete Pack** ($319 in that day's sale, $399 normally; he buys it himself). Over the
 Gym pack (604, full list not visible), hand-picked YouTube videos, filming our own and AI-made video. NOT BUILT, not yet confirmed bought.
 
+**Both, on every exercise: his decision, 2 Jan 2027, "have the movekit and a youtube video, both options"**. How to shows the MoveKit clip
+first and "Find a video on YouTube" under it. The button stays on every exercise, with a clip or without one; an exercise with no usable
+clip shows the button alone. The button is the existing one (his 17 Nov "YouTube search"): a search in a new tab, not a hand-picked video.
+
 - **Coverage, matched by NAME only** (their sitemap, 850 names): 109 of our 272 exactly, about 229 (84%) with close names, 133 of the
   148 the blueprints use (90%). Each close match must be LOOKED AT before it is wired: a wrong movement is worse than none.
 - **No match, keep the YouTube button**: Deficit Push-Ups, Table Row, Single-Leg Sliding Leg Curl, Iso-Lateral Kneeling Leg Curl,
