@@ -700,7 +700,7 @@ export function heldByBody(exerciseName: string, ctx: Lifter): boolean {
 /** A lift of more than one joint climbs to fifteen and no further; the rest of them to twenty (reps-first.ts). */
 export function repShapeFor(exerciseName: string, ctx: Lifter): RepShape {
   const entry = getExerciseEntry(exerciseName)
-  return !entry || !/^tier[12]_compound$/.test(entry.mechanics_tier) ? SMALL_SHAPE : heldByBody(exerciseName, ctx) ? BIG_SHAPE_HELD : BIG_SHAPE
+  return !entry || !/^tier[12]_compound$/.test(entry.mechanics_tier) ? SMALL_SHAPE : ctx.experience === 'beginner' || heldByBody(exerciseName, ctx) ? BIG_SHAPE_HELD : BIG_SHAPE
 }
 /** How the same weight is made harder, in the words of the card. (Never one leg for two: at twelve good reps that is two or three.) */
 export const harderWords = (exerciseName: string): string => {
@@ -1146,7 +1146,7 @@ async function recommendFromLog(
       climb.easies = good && was.effort === 'easy' ? (climb.easies ?? 0) + 1 : 0
       if (good) climb.showed = { reps: got, reserve: was.effort === 'easy' ? 4 + 2 * Math.min(4, Math.max(0, climb.easies - 1)) : TARGET_RIR + Math.min(4, Math.max(0, climb.topped! - 1)) }
       // FIFTEEN ON EVERY SET AND THE WEIGHT STILL CANNOT GO UP (at his kit's heaviest, the top of his range): a lift of more than one joint is done with a pause from the next session, and starts its reps again.
-      if (form === BIG_SHAPE && good && !climb.paused && got >= (ctx.atCeiling?.(was.kg) ? climb.opening[1] : form.most) && !fits(climb, got, climb.showed!.reserve)) climb = { ...climb, paused: true, opening: [8, 12], target: form.most, best: 0, topped: 0, easies: 0, showed: undefined }
+      if (form !== SMALL_SHAPE && !heldByBody(exerciseName, ctx) && good && !climb.paused && got >= (ctx.atCeiling?.(was.kg) ? climb.opening[1] : form.most) && !fits(climb, got, climb.showed!.reserve)) climb = { ...climb, paused: true, opening: [8, 12], target: form.most, best: 0, topped: 0, easies: 0, showed: undefined }
     }
     const now = openAt(climb, last.kg, aim, stepFor(last.kg), named.get(last.kg), form)
     const upKg = Math.round((last.kg + stepAt(last.kg)) * 100) / 100, there = openAt(now, upKg, aim, stepFor(upKg), undefined, form), next = repsFirstRow(there.opening, there.target, 0, form)

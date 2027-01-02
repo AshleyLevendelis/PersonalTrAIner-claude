@@ -27,7 +27,7 @@ export interface RepShape { most: number; aimed: number; least: number; after: r
 export const SMALL_SHAPE: RepShape = { most: REPS_FIRST_CEILING, aimed: FEWEST_AFTER_STEP, least: FEWEST_EVER, after: [8, 12] }
 /** More than one joint: fifteen at most, and six at the next weight is enough. */
 export const BIG_SHAPE: RepShape = { most: 15, aimed: 6, least: 6, after: [6, 10] }
-/** ...and for anybody whose sets are never under eight (a pregnancy, a health tick, a joint on the list, anything not read). */
+/** ...and for anybody whose sets are never under eight (a beginner, a pregnancy, a health tick, a joint on the list, anything not read). */
 export const BIG_SHAPE_HELD: RepShape = { most: 15, aimed: 8, least: 7, after: [8, 12] }
 /** The ranges past a lift's own. */
 const NEXT_RANGES: readonly [number, number][] = [[8, 12], [12, 15], [15, REPS_FIRST_CEILING]]

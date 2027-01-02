@@ -75,7 +75,7 @@ First name that the person can do wins. "Home gym" is dumbbells, bench and bands
 | TRUNK | `Cable Crunch`, `Hanging Leg Raises`, `Reverse Crunch` | `Dead Bug`, `Side Plank`, `Reverse Crunch` | `Dead Bug`, `Side Plank`, `Reverse Crunch` | `Dead Bug`, `Side Plank`, `Reverse Crunch` |
 | ANTI-ROTATION | `Pallof Press`, `Side Plank` | `Pallof Press`, `Side Plank` | `Pallof Press`, `Side Plank` | `Side Plank`, `Bird Dog` |
 | ROTATION | `Landmine Rotation`, `Cable Woodchops` | `Dumbbell Woodchop` | `Dumbbell Woodchop` | none |
-| POWER | `Medicine Ball Slams` | `Medicine Ball Slams` | `Medicine Ball Slams` | `Medicine Ball Slams` |
+| POWER | `Medicine Ball Slams` | `Medicine Ball Slams`, `Kettlebell Swings` | `Medicine Ball Slams`, `Kettlebell Swings` | `Medicine Ball Slams` |
 | JUMP | `Box Jumps`, `Broad Jumps` | `Broad Jumps` | `Broad Jumps` | `Broad Jumps` |
 | CARRY | `Suitcase Carry` | `Suitcase Carry` | `Suitcase Carry` | `Loaded Backpack Walk` |
 | BALANCE | `Single-Leg Balance Hold` | `Single-Leg Balance Hold` | `Single-Leg Balance Hold` | `Single-Leg Balance Hold` |
