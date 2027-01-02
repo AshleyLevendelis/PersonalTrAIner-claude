@@ -21,6 +21,13 @@ final class TodayStore {
     private TodayStore() {}
     private static final String PREFS = "pt_today";
 
+    /** As the phone sends it. */
+    static final class Lit {
+        boolean female, back, lower;
+        List<String> on, dim;
+        String key() { return female + "|" + back + "|" + lower + "|" + on + "|" + dim; }
+    }
+
     static final class Exercise {
         String id;
         String name;
@@ -97,7 +104,7 @@ final class TodayStore {
         String circuitName = "";
         String circuitLine = "";
         String circuitWarmUp = "";
-        BodyFigure.Lit figure; // what today works, as the phone's Home draws it; null from an older phone, or nothing to lift
+        Lit figure; // what today works, as the phone's Home draws it; null from an older phone, or nothing to lift
     }
 
     private static List<String> strings(JSONArray a) {
@@ -355,7 +362,7 @@ final class TodayStore {
             }
             JSONObject fg = o.optJSONObject("figure");
             if (fg != null) {
-                s.figure = new BodyFigure.Lit();
+                s.figure = new Lit();
                 s.figure.female = "female".equals(fg.optString("sex"));
                 s.figure.back = "back".equals(fg.optString("view"));
                 s.figure.lower = "lower".equals(fg.optString("region"));

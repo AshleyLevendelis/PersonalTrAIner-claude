@@ -37,7 +37,7 @@ public class FaceView extends View {
     private boolean heartOn, heartNamed, ambient;
     /** The bar's middle and width, design units; 0: this screen has none. */
     private float trackY, trackW;
-    private BodyFigure.Lit figure;
+    private TodayStore.Lit figure;
     /** The whole face in one colour (the round timer's phase, W-B); 0 for the app's own ground. */
     private int fillColor;
     private RadialGradient ground;
@@ -69,7 +69,7 @@ public class FaceView extends View {
     void track(float y, float w) { trackY = y; trackW = w; invalidate(); }
 
     /** Today's body over the name; null for none. */
-    void figure(BodyFigure.Lit lit) { figure = lit; invalidate(); }
+    void figure(TodayStore.Lit lit) { figure = lit; invalidate(); }
 
     void fill(int color) { if (color != fillColor) { fillColor = color; invalidate(); } }
 

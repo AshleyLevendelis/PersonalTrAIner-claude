@@ -22,13 +22,6 @@ import java.util.List;
  * works it out. Its shapes are written from the phone's own (scripts/gen-watch-body.ts). Drawn once to a picture, then shown.
  */
 final class BodyFigure {
-    /** As the phone sends it. */
-    static final class Lit {
-        boolean female, back, lower;
-        List<String> on, dim;
-        String key() { return female + "|" + back + "|" + lower + "|" + on + "|" + dim; }
-    }
-
     private BodyFigure() {}
 
     /** The whole body this tall, in the design's 480 units: shoulders to hips, or the legs, fill the room over the name. */
@@ -40,7 +33,7 @@ final class BodyFigure {
     private static Bitmap made;
 
     /** The picture, `unit` pixels to a design unit; null when the shapes cannot be read (the screen then has none). */
-    static Bitmap of(Context c, Lit lit, float unit) {
+    static Bitmap of(Context c, TodayStore.Lit lit, float unit) {
         String key = lit.key() + "|" + unit;
         if (key.equals(madeFor)) return made;
         Bitmap b = null;
@@ -49,7 +42,7 @@ final class BodyFigure {
         return b;
     }
 
-    private static Bitmap draw(Context c, Lit lit, float unit) throws Exception {
+    private static Bitmap draw(Context c, TodayStore.Lit lit, float unit) throws Exception {
         String view = lit.back ? "back" : "front";
         Path off = new Path(), dim = new Path(), on = new Path();
         float cx = 0, top = 0, tall = 1;
@@ -89,7 +82,7 @@ final class BodyFigure {
         p.setShadowLayer(34f, 0, 0, WatchStyle.alpha(WatchStyle.MINT, 0.75f));
         to.drawPath(on, p);
         p.clearShadowLayer();
-        // Lit from above, over the part of the body in view.
+        // TodayStore.Lit from above, over the part of the body in view.
         float seen = top - startY / s;
         p.setShader(new LinearGradient(0, seen, 0, seen + 260f / s, WatchStyle.BODY_ON, WatchStyle.GO_B, Shader.TileMode.CLAMP));
         to.drawPath(on, p);
