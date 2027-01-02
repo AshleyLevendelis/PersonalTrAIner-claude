@@ -361,10 +361,13 @@ function SheetRow({ label, value, onOpen, health = false }: { label: string; val
       data-tester-private={health ? '' : undefined}
       data-no-log={health ? '' : undefined}
     >
-      <span className="shrink-0 text-[1rem]">{label}</span>
+      {/* LARGE TEXT (2 Jan 2027): a value left less than 7rem beside its label takes the line under it, never a word cut in two. */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 py-1.5">
+      <span className="text-[1rem]">{label}</span>
       {/* TWO LINES, NOT ONE (4 Dec 2026): "Injuries & health" is a longer label, and a running ease-off ("Easing off
           your knees until 22 Sep") must stay readable beside it, not be cut off (verify:profile-temporary 2c). */}
-      <span className="ml-auto line-clamp-3 min-w-0 break-words py-1.5 text-right text-[0.875rem] leading-snug text-muted-foreground">{value}</span>
+      <span className="line-clamp-3 min-w-0 flex-[1_1_7rem] break-words text-right text-[0.875rem] leading-snug text-muted-foreground">{value}</span>
+      </span>
       <ChevronRight className="size-4 shrink-0 text-[color:var(--text-dim)]" aria-hidden />
     </button>
   )
