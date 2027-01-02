@@ -71,3 +71,7 @@ Three draws of the twelve people, loading weeks 2-11 (too heavy / too light by o
 `npm run sim:lived -- --people FILE --lived DIR` writes weeks 3, 7 and 11 (`--weeks` for others) of each person as they lived them: every lift's sets, reps, reps left, rest, the
 weight the card showed and what was logged, with the cardio and the steps. `p01-A.txt` and `p01-B.txt` are the same person on the two kinds of plan, in an order drawn per person;
 session titles and the coach's words are left out so the text does not say which is which, and `key.json` does. It is the first draw, the honest habit.
+
+## The next round (2 Jan 2027)
+
+Small weights, a miss answered, first prices and stalls: `docs/plans/session-blueprints/weights-8.md`, with its own table.
