@@ -147,7 +147,7 @@ export function SlotChipsCard({
       {shape === 'strip' && (
         <div
           {...groupRole}
-          className="grid grid-cols-7 gap-1 rounded-xl border border-[color:var(--hairline)] bg-card p-1"
+          className="grid grid-cols-7 gap-1 body-panel rounded-[18px] p-1.5"
         >
           {options.map(opt => (
             <OptionCell
@@ -237,7 +237,7 @@ export function SlotChipsCard({
           single-choice question is still answered by its one tap. */}
       {companionOn && companionDef && companionDef.control === 'single' && (
         <div data-companion={companionDef.key} className="space-y-2 pt-2">
-          <p className="text-[0.8125rem] font-medium">{companionDef.question}</p>
+          <p className="text-[1.0625rem] font-semibold">{companionDef.question}</p>
           <div role="radiogroup" aria-label={companionDef.question} className="flex flex-wrap gap-2">
             {(offeredOptionsFor(companionDef) ?? []).map(opt => (
               <OptionPill
@@ -253,7 +253,7 @@ export function SlotChipsCard({
       )}
       {companionOn && companionDef && companionDef.control === 'text' && (
         <div data-companion={companionDef.key} className="space-y-1.5 pt-2">
-          <label htmlFor={`companion-${companionDef.key}`} className="block text-[0.8125rem] font-medium">{companionDef.question}</label>
+          <label htmlFor={`companion-${companionDef.key}`} className="block text-[1.0625rem] font-semibold">{companionDef.question}</label>
           <input
             id={`companion-${companionDef.key}`}
             type="text"
@@ -273,7 +273,7 @@ export function SlotChipsCard({
       )}
       {def.control === 'multi' && (
         <Button
-          className="h-[54px] w-full text-[0.9375rem] font-semibold glow-mint-box"
+          className="body-go glow-mint-box h-[56px] w-full rounded-full text-[1.0625rem] font-bold"
           disabled={busy || (def.required && selectedMulti.length === 0) || (companionOn && companionDef?.control === 'single' && companionValue === '')}
           onClick={() => onResolveMulti(def.key, companionOn && companionKey ? { key: companionKey, value: companionValue } : undefined)}
           data-slot-next

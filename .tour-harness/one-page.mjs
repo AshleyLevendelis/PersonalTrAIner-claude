@@ -5,7 +5,7 @@
 //   A. Home: the headline is the mean of the rings drawn; Steps in the key opens the steps entry, the other
 //      rows and the rings open Nutrition; the pill says "N of M weeks" (weeks on plan, since 13 Nov 2026); the next meal is the dish (and the kcal)
 //      Nutrition's Up next card shows; the docked button names today's session and sits above the tab bar.
-//   B. Nutrition: the day strip is above the calories; the calories left as the big number and a bar each (2 Jan 2027); the water
+//   B. Nutrition: the day strip is above the calories; the calories left as the big number and a ring each (2 Jan 2027); the water
 //      cell opens the quick-add, +500 moves it by 0.5 L and Undo puts it back; Targets opens the sheet.
 //   C. Exercise: the week line's count is the strip's; no rings, no Program card, the week number opens the
 //      programme; the ⋯ menu still holds What happened?; "Start session" is docked. (Re-anchored 30 Oct 2026.)
@@ -106,8 +106,8 @@ console.log('\nB. Nutrition')
 await open('nutrition')
 const order = await ev(`(() => { const s = document.querySelector('[data-testid="meal-day-strip"], [data-meal-day-strip]') ?? [...document.querySelectorAll('button')].find(b => /^today/i.test(b.innerText.trim()))?.parentElement; const h = document.querySelector('[data-nutrition-hero]'); return s && h ? { strip: s.getBoundingClientRect().top, hero: h.getBoundingClientRect().top } : null })()`)
 check('9. "Keep it on top": the day strip is above the calories', !!order && order.strip < order.hero, order)
-// RE-ANCHORED 2 Jan 2027 (the body look, his pick of 1 Jan): the calories left are the big number, and the rest are bars.
-check('10. a bar each on Nutrition: protein, carbs, fat, water', (await ev(`[...document.querySelectorAll('[data-testid="today-rings"] [data-ring]')].map(c => c.dataset.ring).join()`)) === 'protein,carbs,fat,water')
+// RE-ANCHORED 2 Jan 2027 (the body look, his pick of 1 Jan): the calories left are the big number, and the rest are rings.
+check('10. a ring each on Nutrition: protein, carbs, fat, water', (await ev(`[...document.querySelectorAll('[data-testid="today-rings"] [data-ring]')].map(c => c.dataset.ring).join()`)) === 'protein,carbs,fat,water')
 const calories = () => ev(`(() => { const t = id => document.querySelector('[data-testid="' + id + '"]')?.innerText; return { left: t('kcal-left-number'), word: t('kcal-left'), eaten: t('kcal-eaten'), target: t('kcal-target') } })()`)
 const adds = c => { const gap = num(c.target) - num(c.eaten); return num(c.left) === Math.abs(gap) && c.word === `calories ${gap < 0 ? 'over' : 'left'}` }
 const bar = await calories()
@@ -125,7 +125,7 @@ await shoot('one-page-nutrition-water')
 // RE-ANCHORED 4 Dec 2026 (batch 1): the quick-add is the water sheet's chips.
 await ev(`document.querySelector('[data-water-chip="500"]')?.click()`)
 await wait(600)
-const litres = s => Number((String(s).match(/^\s*([\d.]+)/) ?? [])[1])
+const litres = s => Number((String(s).match(/([\d.]+)\s+of /) ?? [])[1])  // "Water 1.5L left 0.5 of 2L"
 const waterAfter = await text('[data-ring-key-row="water"]')
 check('14. +500 ml moves the cell by 0.5 L', Math.abs(litres(waterAfter) - litres(waterBefore) - 0.5) < 0.001, { waterBefore, waterAfter })
 await ev(`document.querySelector('[data-water-undo]')?.click()`)

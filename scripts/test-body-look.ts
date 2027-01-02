@@ -116,7 +116,7 @@ const notBars = ['Chest Press Machine', 'Leg Press', 'Dumbbell Pullover', 'Goble
 check('a machine, a dumbbell, one end of a bar or a belt is never drawn as a barbell', notBars.every(n => drawnBarKg(getExerciseEntry(n)) === null), bars(notBars))
 check('...and the lifts named here exist', notBars.slice(0, 8).every(n => !!getExerciseEntry(n)), notBars.filter(n => !getExerciseEntry(n)))
 check('a bar lift in the other unit (Romanian deadlifts with dumbbells) sends none', !('bar' in note([wRow('Romanian Deadlifts', '~30kg per hand')]).exercises[0]))
-check('the phone\'s panel asks the same rule', /barKg=\{[^}]*drawnBarKg\(catalogEntry\)/.test(readFileSync('src/components/exercise/SetGrid.tsx', 'utf8')))
+check('the phone\'s plate card asks the same rule', /drawnBarKg\(entry\) !== PLATE_CARD_BAR_KG/.test(readFileSync('src/lib/tools-card.ts', 'utf8')))
 
 // ---------------------------------------------------------------------------
 console.log('\n7. Nutrition, the chat and Tools (2 Jan 2027)')
@@ -151,20 +151,38 @@ check('...a history that could not be read is never "nothing lifted"', /useState
 check('...and after a red flag no reply has a figure until the quiet ends', /getTime\(\) < redFlagNow\.until \? null : liftForReply/.test(chatSrc))
 check('a timer tile shows what its Start would run, never a made-up length', /COUNTDOWN_OPENS_AT_MIN \* 60_000/.test(toolsSrc) && /COUNTDOWN_OPENS_AT_MIN/.test(readFileSync('src/components/timers/TimersPanel.tsx', 'utf8')))
 const barsSrc = readFileSync('src/components/nutrition/NutritionRings.tsx', 'utf8')
-check('a bar\'s number is never cut by the edge of its fill: at the top, or inside', /const inside = tall \* \(1 - fill\) < NUMBER_FOOT_PX/.test(barsSrc) && /data-inside=\{inside \|\| undefined\} style=\{inside \?/.test(barsSrc))
+check('a ring\'s number is said beside the circle, never drawn on it', /data-bar-value/.test(barsSrc) && !/<text\b/.test(barsSrc) && barsSrc.indexOf('data-bar-value') > barsSrc.indexOf('</svg>'))
 check('a page\'s light is on the app\'s ground, never a stack of the page\'s own (a sheet opened in one is trapped under the tab bar)',
   ['ToolsTab.tsx', 'NutritionDisplay.tsx'].every(f => { const t = readFileSync(`src/components/${f}`, 'utf8'); return /data-page-light/.test(t) && !/\bisolate\b/.test(t) }) && /data-app-shell>/.test(readFileSync('src/App.tsx', 'utf8')))
-const shouted = ['NutritionDisplay.tsx', 'nutrition/NutritionWeek.tsx', 'nutrition/MealDayStrip.tsx', 'MealPlan.tsx', 'ToolsTab.tsx', 'PlateCard.tsx', 'ChatAssistant.tsx'].filter(f => /\buppercase\b/.test(readFileSync(`src/components/${f}`, 'utf8')))
+// SETUP AND PROFILE (2 Jan 2027, his "now do profile and setup").
+const { PAIR_FRONT, PAIR_BACK } = await import('../src/components/BodyPair')
+const { sessionFigure: figureOf } = await import('../src/lib/session-muscles')
+check('the welcome screen\'s two people are lit by lifts the app holds, front and back',
+  ([[PAIR_FRONT, 'front'], [PAIR_BACK, 'back']] as const).every(([lifts, side]) => lifts.every(l => !figureOf([l]).resting) && Object.values(figureOf([...lifts]).lit[side]).filter(v => v === 'primary').length >= 3))
+const src = (f: string) => readFileSync(`src/components/${f}`, 'utf8')
+check('...on the welcome screen and while the plan is built', /<BodyPair \/>/.test(src('WelcomeScreen.tsx')) && /<BodyPair building \/>/.test(readFileSync('src/App.tsx', 'utf8')))
+check('no figure stands beside a setup question: the injuries and health ones among them', ['ConversationalOnboarding', 'SlotChipsCard', 'SlotNumericCard', 'HealthScreenCard', 'OptionRow', 'UnderAgeScreen'].every(f => !/Body(?:Stage|Pair)/.test(src(`onboarding/${f}.tsx`))))
+const profileSrc = src('ProfileScreen.tsx')
+check('Profile\'s figure is lit by this week\'s plan, once, beside the name', /const weekLifts = \(exercisePlan \?\? \[\]\)\.flatMap/.test(profileSrc) && (profileSrc.match(/<BodyStage place="profile"[^>]*exercises=\{weekLifts\}/g) ?? []).length === 1 && (profileSrc.match(/<BodyStage/g) ?? []).length === 1)
+check('a long name on Profile is sized by its longest word, and a long choice is never cut', /100cqw \/ \$\{\(Math\.max/.test(profileSrc) && /\[data-slot="select-value"\] \{ -webkit-line-clamp: none/.test(readFileSync('src/index.css', 'utf8')))
+check('no pictures on Profile\'s choices', !/\{o\.icon\}/.test(profileSrc))
+check('quiet words are lifted on setup and Profile too, which stand outside the app\'s shell', /\[data-app-shell\], \[data-profile-page\], \.ob-canvas \{ --muted-foreground: var\(--quiet-ink\)/.test(readFileSync('src/index.css', 'utf8')))
+const shouted = ['NutritionDisplay.tsx', 'nutrition/NutritionWeek.tsx', 'nutrition/MealDayStrip.tsx', 'MealPlan.tsx', 'ToolsTab.tsx', 'PlateCard.tsx', 'ChatAssistant.tsx', 'ProfileScreen.tsx', 'AppearanceSection.tsx', 'WelcomeScreen.tsx', 'onboarding/ConversationalOnboarding.tsx'].filter(f => /\buppercase\b/.test(readFileSync(`src/components/${f}`, 'utf8')))
 check('no label is in capitals on these screens', shouted.length === 0, shouted)
 
 const { createElement } = await import('react')
 const { renderToStaticMarkup } = await import('react-dom/server')
-const { SetStepper } = await import('../src/components/exercise/SetStepper')
-/** The weight's − and +: which of the two can be pressed. */
-const weightKeys = (weight: number, barKg?: number) => [...renderToStaticMarkup(createElement(SetStepper, { title: 'Set 1 of 3', warm: false, weight, unit: 'kg', stepKg: 2, barKg, count: 8, countWord: 'reps', countStep: 1, onWeight: () => {}, onCount: () => {} }))
-  .matchAll(/<button[^>]*aria-label="2 kg (?:less|more)"[^>]*>/g)].map(m => !/ disabled=""/.test(m[0])).join()
-check('− never takes a light weight to nothing, which would turn both keys off', weightKeys(2) === 'false,true' && weightKeys(4) === 'true,true', [weightKeys(2), weightKeys(4)])
-check('...and on a bar it stops at the bar', weightKeys(20, 20) === 'false,true' && weightKeys(22, 20) === 'true,true', [weightKeys(20, 20), weightKeys(22, 20)])
+// HIS OLD SET ROWS IN THE NEW LOOK, NUMBERED PLATES, THE CALCULATOR UNDER THE TIMERS (his comments on the design, 2 Jan 2027).
+const { LoadedBar } = await import('../src/components/LoadedBar')
+const barOf = (kg: number) => renderToStaticMarkup(createElement(LoadedBar, { kg, barKg: 20 }))
+const numbersOn = (kg: number) => [...barOf(kg).matchAll(/<text[^>]*>([\d.]+)<\/text>/g)].map(m => Number(m[1]))
+check('every plate drawn says its own weight, at both ends, and they make the number', numbersOn(82.5).join() === '25,25,5,5,1.25,1.25' && [60, 82.5, 142.5, 297.5].every(kg => numbersOn(kg).reduce((s, n) => s + n, 20) === kg), numbersOn(82.5))
+const rectsOf = (kg: number) => [...barOf(kg).matchAll(/<rect data-plate="[\d.]+" x="([\d.]+)" y="[-\d.]+" width="([\d.]+)"/g)].map(m => [Number(m[1]), Number(m[1]) + Number(m[2])]).sort((a, b) => a[0] - b[0])
+check('...and the heaviest bar\'s plates stay on it, none over another', [82.5, 297.5].every(kg => { const r = rectsOf(kg); return r.length >= 6 && r[0][0] >= 0 && r[r.length - 1][1] <= 320 && r.every((x, i) => i === 0 || x[0] >= r[i - 1][1]) }), rectsOf(297.5).slice(0, 3))
+const gridSrc = src('exercise/SetGrid.tsx')
+check('the set he is on is a row among its rows: no second big panel, and no bar on the card', !/SetStepper|LoadedBar/.test(gridSrc) && /data-row-state=\{onCard \? \(.{0,60}isSaved \? 'done' : isActive \? 'now' : 'next'\) : undefined\}/.test(gridSrc))
+check('a set the server refused, or changed since it was logged, never reads as done', /didNotSave \? 'failed' : edited \? 'edited' : isSaved \? 'done'/.test(gridSrc) && /\[data-row-state="failed"\] \.set-tick, \[data-row-state="edited"\] \.set-tick \{/.test(readFileSync('src/index.css', 'utf8')))
+check('on Tools the plate calculator stands under the timers', toolsSrc.indexOf('data-timers-card') > 0 && toolsSrc.indexOf('<PlateCard') > toolsSrc.indexOf('data-timers-card') && toolsSrc.indexOf('<PlateCard') < toolsSrc.indexOf('data-tools-plan') && !/order-[23]/.test(toolsSrc))
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

@@ -176,12 +176,12 @@ for (const [w, h, f] of [[390, 844, null], [360, 740, 20]]) {
   await d.type(kg, '102.5'); await ev(`${kg}?.scrollIntoView({ block: 'center' })`); await wait(400)
   const boxAt = await ev(`(() => { const i = ${kg}; if (!i) return null; const r = i.getBoundingClientRect(), y = r.top + r.height / 2
     const on = x => { const e = document.elementFromPoint(x, y); return e === i ? 'types' : (e?.closest('button')?.getAttribute('aria-label') || e?.tagName || '') }
-    // How far a tap reaches the plate icon: every point along the box's middle that lands on it.
-    const reach = []; for (let x = Math.ceil(r.left); x < r.right + 12; x++) if (on(x) === 'Plate calculator') reach.push(x)
+    // The whole box is for typing since 2 Jan 2027 (the plate button is under the sets), and its number ends before its kg.
+    const unit = i.parentElement.querySelector('[data-unit="kg"]'), u = unit?.getClientRects().length ? unit.getBoundingClientRect() : null, points = []; for (let x = Math.ceil(r.left) + 2; x < r.right - 2; x += 3) points.push(on(x))
     const s = document.createElement('span'); const c = getComputedStyle(i); s.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font-family:' + c.fontFamily + ';font-size:' + c.fontSize + ';font-weight:' + c.fontWeight; s.textContent = i.value; document.body.append(s); const words = s.getBoundingClientRect().width; s.remove()
-    return { value: i.value, box: Math.round(r.width), middle: on(r.left + r.width / 2), left: on(r.left + r.width * .15), reach: reach.length, from: reach[0] ?? null, wordsEnd: Math.round(r.left + parseFloat(c.paddingLeft) + words) } })()`)
+    return { value: i.value, box: Math.round(r.width), middle: on(r.left + r.width / 2), left: on(r.left + r.width * .15), types: points.every(p => p === 'types'), from: u ? Math.round(u.left) : Math.round(r.right), wordsEnd: Math.round((r.left + parseFloat(c.paddingLeft) + r.right - parseFloat(c.paddingRight) + words) / 2) } })()`)
   check(`7h. ${at}: a tap in the middle of the weight box types`, boxAt?.middle === 'types' && boxAt?.left === 'types', boxAt)
-  check(`7i. ...the plate icon keeps its own 44 px, clear of "102.5"`, boxAt?.value === '102.5' && boxAt.reach >= 42 && boxAt.wordsEnd <= boxAt.from, boxAt)
+  check(`7i. ...so does every other point of it, and "102.5" ends before its kg`, boxAt?.value === '102.5' && boxAt.types && boxAt.wordsEnd <= boxAt.from, boxAt)
   const heads = await ev(`[...document.querySelectorAll('[data-testid="set-columns"] > *')].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.textContent.trim()).map(e => { const s = document.createRange(); s.selectNodeContents(e); const t = s.getBoundingClientRect(); return [e.textContent.trim(), Math.round(t.left), Math.round(t.right), Math.round(t.top)] })`)
   check(`7j. ...and the headings over the boxes never run into each other`, heads.length >= 2 && heads.every((h, k) => { const n = heads[k + 1]; return !n || Math.abs(n[3] - h[3]) > 4 || n[1] >= h[2] + 4 }), heads)
   await shot(`phone-faults-7-weight-${tag}`)

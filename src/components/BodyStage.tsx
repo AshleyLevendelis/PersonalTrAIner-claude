@@ -18,8 +18,8 @@ export function BodyStage({ exercises, sex, place, side }: {
   exercises: Parameters<typeof sessionFigure>[0]
   sex: BodySex
   /** Home: the whole top of the page. Session: beside the session's name. Small: a whole body in a panel (Tools). Reply: the
-   *  lift a coach's answer is about, in its bubble. */
-  place: 'home' | 'session' | 'small' | 'reply'
+   *  lift a coach's answer is about, in its bubble. Profile: a whole body beside the name. Pair: the welcome screen's two. */
+  place: 'home' | 'session' | 'small' | 'reply' | 'profile' | 'pair'
   /** Draw this side; else the one that shows more of the work. */
   side?: BodyView
 }) {

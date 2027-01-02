@@ -65,21 +65,21 @@ const open = async (path, ready) => {
 }
 const click = async sel => { await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e?.scrollIntoView({ block: 'center' }); e?.click(); return !!e })()`); await wait(450) }
 
-/** RE-ANCHORED 2 Jan 2027 (the body look): the circle is now the calories left as the big number, and a bar each. The bars'
- *  numbers and targets, and the "left" words, by bar. */
+/** RE-ANCHORED 2 Jan 2027 (the body look): the circle is now the calories left as the big number, and a ring each (rings again that day). The
+ *  rows' numbers and targets, and the "left" words, by ring. */
 const barRows = scope => ev(`Object.fromEntries([...document.querySelectorAll('${scope} [data-ring-key-row]')].map(r => {
   const words = [...r.querySelectorAll('.tabular-mono')].map(e => e.textContent.trim())
-  return [r.dataset.ringKeyRow, { eaten: r.querySelector('[data-bar-value]')?.textContent.trim(), target: (words.find(w => w.startsWith('of ')) ?? '').slice(3), left: r.querySelector('[data-ring-left]')?.textContent.trim() ?? '',
-    whole: (() => { const n = r.querySelector('[data-bar-value]')?.getBoundingClientRect(), f = r.querySelector('[data-ring]')?.getBoundingClientRect(); return !!n && !!f && (n.top >= f.top - 1 || n.bottom <= f.top + 4) })() }]
+  return [r.dataset.ringKeyRow, { eaten: r.querySelector('[data-bar-value]')?.textContent.trim(), target: (words.find(w => w.startsWith('of ')) ?? '').slice(3), left: r.querySelector('[data-ring-left]')?.textContent.trim() ?? '' }]
 }))`)
 const ringRows = () => barRows('[data-nutrition-hero]')
 const ringShare = (scope, key) => ev(`(() => { const c = document.querySelector('${scope} [data-ring="${key}"]'); return c ? c.dataset.share : null })()`)
 
 await open('/?tour=off&week=1#/tab/nutrition', '[data-testid="meal-day-strip"]')
 
-console.log('\n[N1] Today: the calories left, and a bar each')
+console.log('\n[N1] Today: the calories left, and a ring each')
 const ringKeys = await ev(`[...document.querySelectorAll('[data-testid="today-rings"] [data-ring]')].map(c => c.dataset.ring)`)
-check('four bars: protein, carbs, fat, water', JSON.stringify(ringKeys) === JSON.stringify(['protein', 'carbs', 'fat', 'water']), ringKeys)
+check('four rings in one circle: protein, carbs, fat, water', JSON.stringify(ringKeys) === JSON.stringify(['protein', 'carbs', 'fat', 'water']), ringKeys)
+check('...one circle, each row beside it, none over it', await ev(`(() => { const c = document.querySelector('[data-testid="today-rings"] svg')?.getBoundingClientRect(); const r = [...document.querySelectorAll('[data-testid="today-rings"] [data-ring-key-row]')].map(e => e.getBoundingClientRect()); return !!c && Math.abs(c.width - c.height) < 2 && c.width >= 150 && r.length === 4 && r.every(b => b.left >= c.right && b.right <= innerWidth) })()`))
 // Eat breakfast so the rings have something to show, and log half a litre.
 await ev(`document.querySelector('[data-meal-name="breakfast"]').closest('button').click()`); await wait(500)
 await click('[data-meal-log]')
@@ -91,19 +91,18 @@ const waterBefore = num(await ringShare('[data-testid="today-rings"]', 'water'))
 await click('[data-water-chip="250"]'); await click('[data-water-chip="250"]')
 await ev(`document.querySelector('[data-testid="water-sheet"] [data-slot="dialog-close"]')?.click()`); await wait(400)
 const rows = await ringRows()
-check('the water bar reads the half litre logged, in litres', rows.water?.eaten === '0.5' && /L$/.test(rows.water?.target ?? ''), rows.water)
-check('...and the water bar moved with it', num(await ringShare('[data-testid="today-rings"]', 'water')) > (Number.isFinite(waterBefore) ? waterBefore : 0), [waterBefore, await ringShare('[data-testid="today-rings"]', 'water')])
+check('the water row reads the half litre logged, in litres', rows.water?.eaten === '0.5' && /L$/.test(rows.water?.target ?? ''), rows.water)
+check('...and the water ring moved with it', num(await ringShare('[data-testid="today-rings"]', 'water')) > (Number.isFinite(waterBefore) ? waterBefore : 0), [waterBefore, await ringShare('[data-testid="today-rings"]', 'water')])
 const kcal = await ev(`[...['kcal-eaten', 'kcal-target', 'kcal-left-number', 'kcal-left'].map(t => document.querySelector('[data-testid="' + t + '"]')?.textContent)]`)
 check('breakfast counted: calories eaten are above zero', num(kcal?.[0]) > 0, kcal)
 const unitOk = { protein: /^[\d,.]+g$/, carbs: /^[\d,.]+g$/, fat: /^[\d,.]+g$/, water: /^[\d.]+L$/ }
 for (const k of ['protein', 'carbs', 'fat', 'water']) {
   const r = rows[k]
-  check(`${k}: its number is whole, over the fill or inside it`, r?.whole === true, r)
   const target = num(String(r?.target ?? '').replace(/[gL]$/, ''))
   const eaten = num(r?.eaten)
   const share = num(await ringShare('[data-testid="today-rings"]', k))
   // The rows are rounded (whole grams, two places of litres); the ring is not, so allow a rounding's worth.
-  check(`${k}: the bar is its eaten over target, capped at 100%`, near(share, Math.min(1, eaten / target), 0.01), { share, eaten, target })
+  check(`${k}: the ring is its eaten over target, capped at 100%`, near(share, Math.min(1, eaten / target), 0.01), { share, eaten, target })
   check(`${k}: the target carries its unit`, unitOk[k].test(String(r?.target ?? '')), r?.target)
   const leftUnit = k === 'water' ? 'L' : 'g'
   check(`${k}: what is left says so, with its unit`, new RegExp(`^[\\d,.]+${leftUnit} (left|over)$`).test(r?.left ?? ''), r?.left)
@@ -160,9 +159,12 @@ check('the kicker is the day and "planned"', planned?.kicker === `${D.dayName} $
 check('the verdict is the engine\'s dayVerdictLabel for that day', planned?.verdict === (await ev(`window.__nw.verdict(window.__nw.week[${pick}].totals, window.__nw.targets)`)), planned?.verdict)
 check('the big number is the calories planned, out of the target', planned?.rows.calories === fmt(D.totals.calories) && (planned?.text ?? '').includes(`out of ${fmt(W.targets.calories)}`), [planned?.rows, D.totals.calories])
 const planBars = await barRows('[data-planned-card]')
+// The day ahead has rings at 97% of target, where a round end would close them.
+const gaps = await ev(`[...document.querySelectorAll('[data-planned-card] [data-ring]')].map(c => ({ share: Number(c.dataset.share), gap: parseFloat(c.getAttribute('stroke-dashoffset')) / Number(c.getAttribute('stroke-width')) }))`)
+check('a ring short of its target never looks closed, one that reached it is', gaps.length === 3 && gaps.some(g => g.share > 0.9 && g.share < 1) && gaps.every(g => (g.share < 1 ? g.gap >= 1.4 : g.gap === 0)), gaps)
 for (const k of ['protein', 'carbs', 'fat']) {
-  check(`${k}: the bar says planned of target in grams, and is filled by it`,
-    planBars?.[k]?.eaten === fmt(D.totals[k]) && planBars[k].target === `${fmt(W.targets[k])}g` && planBars[k].whole && near(planned?.rings.find(r => r[0] === k)?.[1], Math.min(1, D.totals[k] / W.targets[k]), 0.001),
+  check(`${k}: the row says planned of target in grams, and its ring is filled by it`,
+    planBars?.[k]?.eaten === fmt(D.totals[k]) && planBars[k].target === `${fmt(W.targets[k])}g` && near(planned?.rings.find(r => r[0] === k)?.[1], Math.min(1, D.totals[k] / W.targets[k]), 0.001),
     [planBars?.[k], D.totals[k], W.targets[k]])
 }
 check('the add-to-list is in the card', planned?.addInCard === true)
@@ -190,7 +192,7 @@ check('every other day is "Thu 17" style', wk.rows.slice(1).every(r => /^[A-Z][a
 check('each day\'s calories are its planned total, with "kcal" beside them', wk.rows.every((r, i) => num(r.kcal) === Math.round(W.week[i].totals.calories) && /kcal$/.test(r.kcalCtx ?? '')), wk.rows.map((r, i) => [r.kcal, W.week[i].totals.calories]))
 check('each day lists its meals', wk.rows.every((r, i) => W.week[i].names.every(n => (r.meals ?? '').includes(n))), wk.rows.map(r => r.meals))
 check('every row is a thumb-sized target', wk.rows.every(r => r.h >= 64), wk.rows.map(r => r.h))
-const weekSw = await ev(`(() => { const bar = document.querySelector('[data-week-day] [data-ring="calories"]'); const probe = document.createElement('i'); probe.style.color = bar ? getComputedStyle(bar.parentElement).getPropertyValue('--bar') : ''; document.body.append(probe); const ringCol = bar ? getComputedStyle(probe).color : null; probe.remove(); return [...document.querySelectorAll('[data-week-day]')].map(r => { const sw = r.querySelector('[data-kcal-swatch]'); return !!sw && getComputedStyle(sw).backgroundColor === ringCol && !!(sw.compareDocumentPosition(r.querySelector('[data-week-day-kcal]')) & Node.DOCUMENT_POSITION_FOLLOWING) }) })()`)
+const weekSw = await ev(`(() => { const bar = document.querySelector('[data-week-day] [data-ring="calories"]'); const probe = document.createElement('i'); probe.style.color = bar ? getComputedStyle(bar.parentElement).getPropertyValue('--ring-c') : ''; document.body.append(probe); const ringCol = bar ? getComputedStyle(probe).color : null; probe.remove(); return [...document.querySelectorAll('[data-week-day]')].map(r => { const sw = r.querySelector('[data-kcal-swatch]'); return !!sw && getComputedStyle(sw).backgroundColor === ringCol && !!(sw.compareDocumentPosition(r.querySelector('[data-week-day-kcal]')) & Node.DOCUMENT_POSITION_FOLLOWING) }) })()`)
 check('each day row has the calories swatch before its calories, in the ring colour', weekSw.length === 7 && weekSw.every(Boolean), weekSw)
 check('the strip steps aside in the week view', wk.strip === false)
 // THE PLANNED WEEK ON ITS MEAN, AND EACH DAY'S BAND (11 Dec 2026, the rulebook's Decision 4).
@@ -257,7 +259,7 @@ check('...and "on target" is mint, with no triangle', !!planned && planned.verdi
 console.log('\n[List] The shopping list takes the 7 days')
 const memo = () => ev(`(() => { const k = Object.keys(localStorage).find(k => k.startsWith('fitplan_grocery_built_v1:')); return k ? JSON.parse(localStorage.getItem(k)).days : null })()`)
 await open('/grocery?built=3&asked=7', '[data-testid="grocery-hero"]')
-await wait(800)
+for (let i = 0; i < 40 && (await memo()) !== 7; i++) await wait(200)
 const pill7 = await ev(`document.querySelector('[data-testid="grocery-horizon"]')?.textContent.trim()`)
 check('built over 3 days, asked for 7: the choice reads 7 days and the list was rebuilt for 7', pill7 === '7 days' && (await memo()) === 7, [pill7, await memo()])
 await open('/grocery?built=7&asked=7&n=2', '[data-testid="grocery-hero"]')

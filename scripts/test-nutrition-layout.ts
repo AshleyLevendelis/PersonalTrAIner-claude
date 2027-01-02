@@ -204,14 +204,14 @@ console.log('\n3. The numbers of the day: the calories left, and a bar each')
 // ring under it, in that order. The property this section always held — every macro and water named in full with
 // its own number on the card, the left figure through the phrasebook — holds on the new card.
 // RE-ANCHORED 2 Jan 2027 (the body look, his pick of 1 Jan): the circle of five rings is now the big number and tall bars.
-check('a bar each holds it: protein, carbs, fat, water',
-  /data-ring-key>/.test(nutrition) && /\['protein', 'carbs', 'fat'\] as const\)\.map\(macroBar\) : \[\]\),\s*\{\s*k: 'water'/.test(nutrition))
+check('a ring each holds it: protein, carbs, fat, water',
+  /data-ring-key>/.test(nutrition) && /\['protein', 'carbs', 'fat'\] as const\)\.map\(macroRing\) : \[\]\),\s*\{\s*k: 'water'/.test(nutrition))
 const ringLabels = readFileSync(join(ROOT, 'src/components/nutrition/NutritionRings.tsx'), 'utf8')
 for (const label of ["calories: 'Kcal'", "protein: 'Protein'", "carbs: 'Carbs'", "fat: 'Fat'", "water: 'Water'"]) {
   check(`each row is named in full: ${label}`, ringLabels.includes(label))
 }
-check('the bars are drawn from eaten over target', /bars=\{todayBars\}/.test(nutrition) && /ringShares\(\{ calories: eaten\.kcal/.test(nutrition))
-check('what is LEFT is the big number, what is EATEN of the target is under it, and both stand before the bars',
+check('the rings are drawn from eaten over target', /rings=\{todayRings\}/.test(nutrition) && /ringShares\(\{ calories: eaten\.kcal/.test(nutrition))
+check('what is LEFT is the big number, what is EATEN of the target is under it, and both stand before the rings',
   (order => order.every((n, i) => n > -1 && (i === 0 || n > order[i - 1])))(['data-testid="kcal-left-number"', 'data-testid="kcal-eaten"', 'data-testid="kcal-target"', 'data-ring-key>'].map(t => nutrition.indexOf(t))))
 check('the big number says left or over, from the phrasebook', /leftOrOverLabel\(macros\.calories, eaten\.kcal\)/.test(nutrition) && /data-testid="kcal-left">\{kcalLeft \? `calories \$\{kcalLeft\.word\}`/.test(nutrition)
   && /kcalLeftOrOver\(Math\.round\(target\) - Math\.round\(value\)\)/.test(readFileSync(join(ROOT, 'src/lib/nutrition-week.ts'), 'utf8')))

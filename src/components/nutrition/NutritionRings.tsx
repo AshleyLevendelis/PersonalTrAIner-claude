@@ -1,16 +1,17 @@
 import { useShowNumbers } from '@/lib/show-numbers'
+import { useId } from 'react'
 import type * as React from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { macroEnergySplit, type RingKey } from '@/lib/nutrition-week'
 import type { DayBand } from '@/lib/meal-day-grade'
 
 // ---------------------------------------------------------------------------
-// THE NUTRITION WEEK'S DRAWN PARTS (his handoff of 11 Nov 2026): the day's tall bars (since 1 Jan 2027, in place of the nested rings), and a meal's split bar
+// THE NUTRITION WEEK'S DRAWN PARTS (his handoff of 11 Nov 2026): the day's circle of rings (his again since 2 Jan 2027), and a meal's split bar
 // with its legend line. Tokens only, so all nine themes keep working; the sizes and shares come from
 // nutrition-week.ts, which a gate can ask.
 // ---------------------------------------------------------------------------
 
-/** Each one's colour, the same on the day's bar and a meal's split bar. */
+/** Each one's colour, the same on the day's ring and a meal's split bar. */
 export const RING_COLOR: Record<RingKey, string> = {
   water: 'var(--chart-3)',
   calories: 'var(--primary)',
@@ -62,46 +63,66 @@ export function DayVerdict({ label, band, ...rest }: { label: string; band?: Day
 /** The name of each ring as a row says it. */
 export const RING_LABEL: Record<RingKey, string> = { water: 'Water', calories: 'Kcal', protein: 'Protein', carbs: 'Carbs', fat: 'Fat' }
 
-/** Where a bar's number ends when it stands at the top: a fill that comes this high has the number moved inside it. */
-const NUMBER_FOOT_PX = 46
-
 /**
- * THE DAY IN BARS (the body look, his pick 1 Jan 2027: it replaces the circle of five rings of 11 Nov). One bar each,
- * filling from the foot with what is eaten (or planned) over its target, full at the target. Its number stands at the
- * top in the page's ink until the fill would reach it, then just inside the fill in the ground's colour: never across the
- * edge, where it was cut in two. A bar with no target is empty, `data-share="none"`.
+ * THE DAY IN RINGS (his comment on the design, 2 Jan 2027: "change these back to rings"; it replaces the tall bars of a day
+ * earlier). One circle holding a ring each, outermost first, drawn from the top with what is eaten (or planned) over its
+ * target and closed at the target. Each is named beside it with its number: the circle shows, the rows say. A ring with no
+ * target is its track alone, `data-share="none"`.
  */
-export function MacroBars({ bars, tall, label, ...rest }: {
-  bars: { k: RingKey; share: number | null | undefined; value?: string; of?: string; left?: string | null; over?: boolean; extra?: React.ReactNode }[]
-  /** Pixels: 148 for today, less for a day ahead, 44 for a week row (bare bars, no words). */
-  tall: number
-  /** What the bars show, for a screen reader where they carry no words of their own. */
+export function MacroRings({ rings, size, label, ...rest }: {
+  rings: { k: RingKey; share: number | null | undefined; value?: string; of?: string; left?: string | null; over?: boolean; extra?: React.ReactNode }[]
+  /** Pixels across, at most: 204 for today, less for a day ahead, 46 for a week row (the circle alone, no words). */
+  size: number
+  /** What the circle shows, for a screen reader where no rows say it. */
   label?: string
   'data-testid'?: string
 }) {
-  const words = bars.some(b => b.value != null)
-  return (
-    <div className={`flex ${words ? 'w-full flex-wrap gap-2.5' : 'shrink-0 gap-1'}`} data-testid={rest['data-testid']} {...(label ? { role: 'img', 'aria-label': label } : {})}>
-      {bars.map(b => {
-        const fill = Math.max(0, Math.min(1, b.share ?? 0))
-        const inside = tall * (1 - fill) < NUMBER_FOOT_PX
+  const id = useId().replace(/[^\w-]/g, '')
+  const words = rings.some(r => r.value != null)
+  const step = rings.length > 1 ? Math.min(24, 80 / rings.length) : 24, wide = step * (words ? 0.75 : 0.72)
+  const circle = (
+    <svg viewBox="0 0 200 200" className={words ? 'block h-auto min-w-[7.5rem] shrink' : 'block shrink-0'} style={{ width: size, ...(words ? { flexBasis: size } : { height: size }) }} fill="none"
+      {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>
+      {rings.map((r, i) => {
+        const radius = 100 - wide / 2 - i * step, round = 2 * Math.PI * radius
+        const fill = Math.max(0, Math.min(1, r.share ?? 0))
+        // The round end adds to the line: short of the target, the ring keeps a gap he can see, and closes only at it.
+        const drawn = fill < 1 ? Math.min(round * fill, round - wide * 1.5) : round
         return (
-          <div key={b.k} className={words ? 'relative min-w-[4.25rem] flex-1 text-center' : ''} data-ring-key-row={words ? b.k : undefined}>
-            <div className="macro-bar" style={{ height: tall, width: words ? '100%' : 7, borderRadius: words ? 24 : 4, '--bar': RING_COLOR[b.k] } as React.CSSProperties}>
-              <span aria-hidden className="macro-bar-fill" data-ring={b.k} data-share={b.share == null ? 'none' : fill.toFixed(3)} style={{ height: `${(fill * 100).toFixed(1)}%` }} />
-              {b.value != null && <span className="macro-bar-number" data-bar-value data-inside={inside || undefined} style={inside ? { top: `calc(${((1 - fill) * 100).toFixed(1)}% + .6rem)` } : undefined}>{b.value}</span>}
-            </div>
-            {words && (
-              <>
-                <span className="mt-2 block text-[0.875rem] font-semibold leading-tight">{RING_LABEL[b.k]}</span>
-                {b.of && <span className="tabular-mono mt-0.5 block text-[0.78125rem] leading-tight text-muted-foreground">{b.of}</span>}
-                {b.left && <span className={`tabular-mono mt-0.5 block text-[0.75rem] leading-tight ${b.over ? 'font-semibold text-foreground' : 'text-text-tertiary'}`} data-ring-left={b.k}>{b.left}</span>}
-              </>
-            )}
-            {b.extra}
-          </div>
+          <g key={r.k} style={{ '--ring-c': RING_COLOR[r.k] } as React.CSSProperties}>
+            <linearGradient id={`${id}${r.k}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" className="macro-ring-from" /><stop offset="1" className="macro-ring-to" /></linearGradient>
+            <circle cx="100" cy="100" r={radius} strokeWidth={wide} className="macro-ring-track" />
+            <circle cx="100" cy="100" r={radius} strokeWidth={wide} strokeLinecap="round" transform="rotate(-90 100 100)" className="macro-ring"
+              stroke={`url(#${id}${r.k})`} strokeDasharray={round} strokeDashoffset={round - drawn} style={fill === 0 ? { opacity: 0 } : undefined}
+              data-ring={r.k} data-share={r.share == null ? 'none' : fill.toFixed(3)} />
+          </g>
         )
       })}
+    </svg>
+  )
+  if (!words) return circle
+  return (
+    <div className="flex w-full flex-wrap items-center gap-x-5 gap-y-4" data-testid={rest['data-testid']}>
+      {circle}
+      {/* Beside the circle; under it where large text leaves no room. */}
+      <div className="flex min-w-[7.5rem] flex-1 flex-col gap-3">
+        {rings.map(r => (
+          <div key={r.k} className="relative flex items-start gap-2.5" data-ring-key-row={r.k}>
+            <span aria-hidden className="mt-[.3rem] block size-3 shrink-0 rounded-full" style={{ background: RING_COLOR[r.k] }} />
+            <div className="min-w-0">
+              <p className="flex flex-wrap items-baseline gap-x-1.5 text-[0.875rem] font-semibold leading-tight">
+                {RING_LABEL[r.k]}
+                {r.left && <span className={`tabular-mono text-[0.75rem] ${r.over ? 'text-foreground' : 'font-normal text-text-tertiary'}`} data-ring-left={r.k}>{r.left}</span>}
+              </p>
+              <p className="tabular-mono mt-0.5 flex flex-wrap items-baseline gap-x-1.5 leading-tight">
+                <span className="text-[1.25rem] font-bold tracking-[-.02em]" data-bar-value>{r.value}</span>
+                {r.of && <span className="tabular-mono whitespace-nowrap text-[0.78125rem] text-muted-foreground">{r.of}</span>}
+              </p>
+            </div>
+            {r.extra}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

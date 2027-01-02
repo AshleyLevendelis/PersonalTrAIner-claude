@@ -59,7 +59,7 @@ function HomePreview({ theme, accent, glow }: { theme: ThemeName; accent: typeof
       aria-hidden="true"
     >
       <div className="flex items-center justify-between">
-        <span className="text-[0.625rem] uppercase tracking-widest" style={{ color: t.muted }}>Wednesday</span>
+        <span className="text-[0.6875rem] font-medium" style={{ color: t.muted }}>Wednesday</span>
         <span className="inline-flex items-center gap-1 rounded-full px-2 py-[3px] text-[0.625rem]" style={{ background: t.surface }}>
           <span className="inline-block size-[5px] rounded-full" style={{ background: a }} />
           <span style={{ color: t.text }}>9 of 12 weeks</span>
@@ -114,11 +114,10 @@ export function AppearanceSection({ appearance }: { appearance: AppearanceContro
 
   return (
     <div className="space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Appearance</h3>
-      <div className="space-y-4 rounded-md bg-[color:var(--surface-deep)] p-3">
+      <div className="body-panel space-y-4 p-[18px]">
 
         <div>
-          <p className="text-[0.6875rem] uppercase tracking-wide text-muted-foreground">Preview</p>
+          <p className="text-[0.84375rem] font-semibold text-muted-foreground">Preview</p>
           <div className="mt-2">
             <HomePreview theme={theme} accent={accent} glow={effectiveGlow} />
           </div>

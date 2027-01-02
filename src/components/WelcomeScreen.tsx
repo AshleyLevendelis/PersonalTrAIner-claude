@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { BodyPair } from '@/components/BodyPair'
 
 // ---------------------------------------------------------------------------
 // THE WELCOME PAGE (his request 24 Nov 2026, option 1, "build it. Make the one line good. Something that really sells
@@ -17,20 +18,21 @@ export const WELCOME_LINE =
 export function WelcomeScreen({ onStart, onSignIn }: { onStart: () => void; onSignIn: () => void }) {
   return (
     <div
-      className="min-h-screen bg-background flex flex-col px-6 pt-[calc(env(safe-area-inset-top,0px)+3rem)] pb-[calc(env(safe-area-inset-bottom,0px)+2rem)]"
+      className="ob-canvas relative isolate min-h-[100dvh] flex flex-col px-6 pt-[calc(env(safe-area-inset-top,0px)+3rem)] pb-[calc(env(safe-area-inset-bottom,0px)+2rem)]"
       data-testid="welcome"
     >
-      <div className="flex-1 flex flex-col items-center justify-center text-center gap-5 max-w-sm w-full mx-auto">
-        <img src="/icon-192.png" alt="" width={88} height={88} className="rounded-[22px] shadow-lg" />
-        <p className="text-sm font-semibold tracking-[.02em] text-primary-text">Personal TrAIner</p>
-        <h1 className="text-[2rem] font-bold leading-[1.1] tracking-[-.03em] text-balance">{WELCOME_HEADLINE}</h1>
+      {/* The figures take the room the words leave, so they have faded where the words begin on any phone or text size. */}
+      <div className="relative min-h-[11rem] flex-1"><BodyPair /></div>
+      <div className="relative flex flex-col gap-3 max-w-sm w-full mx-auto pb-7">
+        <p className="text-base font-semibold text-primary-text">Personal TrAIner</p>
+        <h1 className="text-[min(2.5rem,10vw)] font-bold leading-[1.04] tracking-[-.035em] text-balance">{WELCOME_HEADLINE}</h1>
         <p className="text-base text-muted-foreground leading-relaxed">{WELCOME_LINE}</p>
       </div>
-      <div className="max-w-sm w-full mx-auto flex flex-col gap-3">
-        <Button className="w-full min-h-[52px] text-base font-semibold" onClick={onStart} data-welcome-start>
+      <div className="relative max-w-sm w-full mx-auto flex flex-col gap-3">
+        <Button className="body-go glow-mint-box w-full min-h-[56px] rounded-full text-[1.1875rem] font-bold" onClick={onStart} data-welcome-start>
           Get started
         </Button>
-        <Button variant="outline" className="w-full min-h-[48px]" onClick={onSignIn} data-welcome-signin>
+        <Button variant="outline" className="body-key w-full min-h-[50px] rounded-full border-0" onClick={onSignIn} data-welcome-signin>
           I already have an account
         </Button>
       </div>

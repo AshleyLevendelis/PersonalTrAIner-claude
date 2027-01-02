@@ -169,10 +169,10 @@ console.log('\n5. The top card keeps her rulings')
 // here ("no rings") would now pass vacuously (the circle is drawn by a component in its own file), so it is turned
 // round: the rings ARE here, and the two rulings that stand — water logged from Nutrition, left or over through the
 // phrasebook — are held on the new card.
-// RE-ANCHORED 2 Jan 2027 (the body look, his pick of 1 Jan): the circle of five rings is now the big number and tall bars.
-check('the day is on Nutrition: its bars, from its own component', /<MacroBars [^>]*data-testid="today-rings"/.test(nut))
+// RE-ANCHORED 2 Jan 2027: the calories are the big number, and the circle holds protein, carbs, fat and water ("change these back to rings").
+check('the day is on Nutrition: its rings, from its own component', /<MacroRings [^>]*data-testid="today-rings"/.test(nut))
 check('the calories lead, then protein, carbs, fat and water last',
-  /\['protein', 'carbs', 'fat'\] as const\)\.map\(macroBar\) : \[\]\),\s*\{\s*k: 'water'/.test(nut) && nut.indexOf('kcal-left-number') > 0 && nut.indexOf('kcal-left-number') < nut.indexOf('data-testid="today-rings"'))
+  /\['protein', 'carbs', 'fat'\] as const\)\.map\(macroRing\) : \[\]\),\s*\{\s*k: 'water'/.test(nut) && nut.indexOf('kcal-left-number') > 0 && nut.indexOf('kcal-left-number') < nut.indexOf('data-testid="today-rings"'))
 // RE-ANCHORED 4 Dec 2026 (batch 1): the quick-add is the water sheet's, opened from here.
 check('water is still logged here (her 17 Oct ruling): "+ Water" opens the water sheet', /onClick=\{\(\) => setWaterOpen\(o => !o\)\}[\s\S]{0,800}\+ Water/.test(nut) && /<WaterSheet open/.test(nut) && /data-water-quick-add/.test(read('src/components/nutrition/WaterSheet.tsx')))
 check('the calories left (or over) come from the phrasebook', /leftOrOverLabel\(macros\.calories, eaten\.kcal\)/.test(nut) && /data-testid="kcal-left">\{kcalLeft \? `calories \$\{kcalLeft\.word\}`/.test(nut))

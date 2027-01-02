@@ -22,7 +22,7 @@ import { getLogsForDate as getWaterLogsForDate, setWaterTargetMl, logWater, dele
 import { lazyWithReload } from '@/lib/chunk-reload'
 import { getFoodLogLine, setFoodLogLine, subscribeFoodLogLine } from '@/lib/food-log-line'
 import { ringShares, leftOrOverLabel, litres, weekRangeLabel } from '@/lib/nutrition-week'
-import { MacroBars, RING_COLOR } from '@/components/nutrition/NutritionRings'
+import { MacroRings, RING_COLOR } from '@/components/nutrition/NutritionRings'
 import { NutritionWeekView, PlannedDayCard, type WeekViewDay } from '@/components/nutrition/NutritionWeek'
 import type { MacroTargets, UserProfile } from '@/lib/types'
 import type { MealSlotName } from '@/lib/meal-store'
@@ -494,17 +494,17 @@ export function NutritionDisplay({
   // The big number: the day's calories left, or over, in the phrasebook's words.
   const kcalLeft = macros ? leftOrOverLabel(macros.calories, eaten.kcal) : null
 
-  // ONE BAR EACH, its number, its target and what is left (or over), worked out from the numbers SHOWN, so they add up:
+  // ONE RING EACH, its number, its target and what is left (or over), worked out from the numbers SHOWN, so they add up:
   // "23 of 160g" and "138g left" did not (22 Dec 2026).
   const shares = ringShares({ calories: eaten.kcal, protein: eaten.protein, carbs: eaten.carbs, fat: eaten.fat }, macros, { ml: todayWaterMl, targetMl: waterTarget })
-  const macroBar = (k: 'protein' | 'carbs' | 'fat') => {
+  const macroRing = (k: 'protein' | 'carbs' | 'fat') => {
     const target = macros?.[k]
     const has = target != null && target > 0
     const left = has ? leftOrOverLabel(target, eaten[k], 'g') : null
     return { k, share: shares[k], value: Math.round(eaten[k]).toLocaleString('en-GB'), of: has ? `of ${Math.round(target).toLocaleString('en-GB')}g` : 'g', left: left?.text, over: left?.word === 'over' }
   }
-  const todayBars: Parameters<typeof MacroBars>[0]['bars'] = [
-    ...(showNumbers ? (['protein', 'carbs', 'fat'] as const).map(macroBar) : []),
+  const todayRings: Parameters<typeof MacroRings>[0]['rings'] = [
+    ...(showNumbers ? (['protein', 'carbs', 'fat'] as const).map(macroRing) : []),
     {
       k: 'water', share: shares.water, value: litres(todayWaterMl), of: waterTarget > 0 ? `of ${litres(waterTarget)}L` : 'L',
       left: waterTarget > 0 ? leftOrOverLitres(waterTarget, todayWaterMl) : null,
@@ -649,7 +649,7 @@ export function NutritionDisplay({
           )}
 
           <div className="mt-5" data-ring-key>
-            <MacroBars tall={showNumbers ? 148 : 84} data-testid="today-rings" bars={todayBars} />
+            <MacroRings size={showNumbers ? 204 : 120} data-testid="today-rings" rings={todayRings} />
           </div>
           {!macros && <p className="mt-2 text-[0.71875rem] text-text-tertiary">Add your weight on Profile for your targets.</p>}
         </div>

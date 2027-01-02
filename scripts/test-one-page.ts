@@ -136,7 +136,7 @@ async function main() {
   })())
   // TURNED ROUND 11 Nov 2026: his 3d ruling ("one circle with all the rings inside it like I used to have before,
   // including water") reverses the 17 Oct "rings live on Home only" for Nutrition. Home keeps its own rings.
-  check('the day on Nutrition is bars of its own (the body look, 1 Jan 2027), not Home\'s rings', /<MacroBars\b/.test(nut) && !/<RingMeter/.test(nut))
+  check('the day on Nutrition is rings of its own (his "back to rings", 2 Jan 2027), not Home\'s rings', /<MacroRings\b/.test(nut) && !/<RingMeter/.test(nut))
   check('one coach voice: an offer showing takes the macro line\'s place', /\{macroNudge && (\(showNumbers \|\| !holdsNutritionFigure\(macroNudge\)\) && )?!mealRefit && (?:!\(fatLossTrend && !fatLossDone\) && )?!\(mealTopUp && !mealTopUpNote\) && <TrainerNudge/.test(nut))
 
   console.log('\n5. Nothing the old screens carried is gone')
@@ -212,7 +212,7 @@ async function main() {
   }
   // RE-ANCHORED 31 Oct 2026 (design 3a): the legend of the top card, one row each, the rings still left out.
   // RE-ANCHORED 11 Nov 2026 (3d): one named row per ring under the circle, calories included.
-  check('Nutrition: the calories are the big number, the macros and water a named bar each', /data-ring-key>\s*<MacroBars/.test(nut) && /\['protein', 'carbs', 'fat'\] as const\)\.map\(macroBar\)/.test(nut) && /k: 'water'/.test(nut))
+  check('Nutrition: the calories are the big number, the macros and water a named ring each', /data-ring-key>\s*<MacroRings/.test(nut) && /\['protein', 'carbs', 'fat'\] as const\)\.map\(macroRing\)/.test(nut) && /k: 'water'/.test(nut))
   const mealPlan = read('src/components/MealPlan.tsx')
   {
     const heroAt = mealPlan.indexOf('function TotalsHero')

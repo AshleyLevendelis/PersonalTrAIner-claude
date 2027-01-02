@@ -182,7 +182,7 @@ check('0. the Profile screen mounts', await dialogReady())
 // with an `available` flag — so it said "7 days/week" for everybody. Pinned
 // on the count matching the picker below it rather than on the literal "4",
 // so changing the fixture cannot make this pass by accident.
-const summary = await text('[data-slot="dialog-content"]')
+const summary = (await text('[data-slot="dialog-content"]')).replace(/\u00a0/g, ' ')
 // The picker is on the Schedule sheet since 2d (10 Oct 2026): the header is
 // read on the page of rows first, then the picker on its own sheet.
 await openSheet('Schedule')

@@ -2616,15 +2616,15 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
               back with nothing changed — the edit prompt is put away and the
               summary returns. */}
           {!reviewOpen && readyToGenerate && (
-            <Button onClick={editingKey ? handleLeaveEdit : () => setReviewOpen(true)} className="w-full h-11">
+            <Button onClick={editingKey ? handleLeaveEdit : () => setReviewOpen(true)} className="body-go glow-mint-box h-14 w-full rounded-full text-[1.0625rem] font-bold">
               Review and build my plan
             </Button>
           )}
 
           {reviewOpen && (
-            <Card data-testid="onboarding-review" className="bg-muted/50 border-dashed">
-              <CardContent className="pt-4 text-sm space-y-1.5">
-                <h2 className="pb-1 text-[1.125rem] font-bold tracking-[-.02em] text-foreground">Check this is right</h2>
+            <Card data-testid="onboarding-review" className="body-panel gap-0 border-0 py-4">
+              <CardContent className="space-y-0 px-[18px] text-[0.9375rem]">
+                <h2 className="pb-2 text-[1.75rem] font-bold leading-[1.12] tracking-[-.03em] text-foreground">Check this is right</h2>
                 {ONBOARDING_SLOTS
                   // Only what actually applies to this person: a "don't know
                   // my lifts" answer shouldn't leave three blank weight rows
@@ -2650,11 +2650,11 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
                     data-review-row={def.key}
                     data-tester-private={CARD_ONLY_SLOTS.includes(def.key) ? '' : undefined}
                     data-no-log={CARD_ONLY_SLOTS.includes(def.key) ? '' : undefined}
-                    className={`flex w-full items-center gap-1 text-left min-h-[44px] rounded px-1 -mx-1 hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60 ${justEdited === def.key ? 'bg-muted' : ''}`}
+                    className={`flex w-full items-center justify-between gap-4 border-t border-[color:var(--hairline)] py-2 text-left min-h-[48px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60 ${justEdited === def.key ? 'bg-[color:rgba(var(--glow-rgb),.10)]' : ''}`}
                     aria-label={`Change ${def.shortLabel}`}
                   >
-                    <span className="font-medium text-foreground">{def.shortLabel}:</span>{' '}
-                    <span className="text-muted-foreground">
+                    <span className="shrink-0 text-muted-foreground">{def.shortLabel}</span>{' '}
+                    <span className="min-w-0 text-right font-medium text-foreground">
                       {isDeclined(def.key, values, confirmed) ? 'Not given' : displaySlotValue(def, values)}
                       {/* A DEFAULT IS SAID TO BE ONE (15 Nov 2026, the coeliac nurse: "Snacks too" read as her answer). */}
                       {def.key === 'includeSnacks' && !confirmed.has('includeSnacks') ? ' (not asked, tap to change)' : ''}
@@ -2792,7 +2792,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
         )}
         {/* PINNED while the summary is read (22 Dec 2026): it opens at its top, so its button stays in reach. */}
         {reviewOpen && !isKeyboardOpen && (
-          <Button onClick={handleGenerate} disabled={!readyToGenerate} className="h-12 w-full text-base font-semibold" data-setup-generate>
+          <Button onClick={handleGenerate} disabled={!readyToGenerate} className="body-go glow-mint-box h-14 w-full rounded-full text-[1.1875rem] font-bold" data-setup-generate>
             Generate My Plan
           </Button>
         )}
@@ -2873,7 +2873,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
             // where there is no hover to confirm the press.
             className={`size-[52px] shrink-0 rounded-full transition-[background-color,transform] duration-200 active:scale-[.92] ${
               canSend
-                ? 'bg-primary text-primary-foreground hover:bg-primary'
+                ? 'body-go glow-mint-box'
                 : 'bg-[color:color-mix(in_oklab,var(--border)_50%,transparent)] text-muted-foreground hover:bg-[color:color-mix(in_oklab,var(--border)_50%,transparent)]'
             }`}
             disabled={!canSend}

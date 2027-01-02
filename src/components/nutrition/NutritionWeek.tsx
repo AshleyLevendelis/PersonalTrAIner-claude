@@ -9,7 +9,7 @@ import { dayLineFor, dayBandFor } from '@/lib/freestyle'
 import { gradeWeek, weekVerdictWords } from '@/lib/meal-day-grade'
 import { dayOfMonth, weekdayShort } from '@/lib/day-labels'
 import { ringShares } from '@/lib/nutrition-week'
-import { MacroBars, MealMacros, KcalSwatch, DayVerdict, BandMark, RING_COLOR, RING_LABEL } from '@/components/nutrition/NutritionRings'
+import { MacroRings, MealMacros, KcalSwatch, DayVerdict, BandMark, RING_COLOR, RING_LABEL } from '@/components/nutrition/NutritionRings'
 import { AddDayToGrocery, SLOT_LABEL, SLOT_ORDER, type UpcomingMealDay } from '@/components/MealPlan'
 
 // ---------------------------------------------------------------------------
@@ -59,7 +59,7 @@ export function PlannedDayCard({ date, totals, targets, upcoming, chosen = {} }:
       {showNumbers ? (<div className="mt-2">
         <p className="tabular-mono text-[3.25rem] font-bold leading-none tracking-[-.045em]" data-planned-row="calories"><span data-planned-value>{n(totals.calories)}</span></p>
         <p className="mb-4 mt-1 text-[0.9375rem]">calories planned{targets ? `, out of ${n(targets.calories)}` : ''}</p>
-        <MacroBars tall={116} data-testid="planned-rings" bars={(['protein', 'carbs', 'fat'] as const).map(k => ({
+        <MacroRings size={168} data-testid="planned-rings" rings={(['protein', 'carbs', 'fat'] as const).map(k => ({
           k, share: shares[k], value: n(totals[k]), of: targets ? `of ${n(targets[k])}g` : 'g',
         }))} />
       </div>) : (
@@ -150,9 +150,9 @@ export function NutritionWeekView({ days, today, targets: weekTargets, targetsFo
               aria-expanded={isOpen}
               className="flex min-h-[64px] w-full items-center gap-3 px-3.5 py-2.5 text-left"
             >
-              {showNumbers && <MacroBars
-                tall={44}
-                bars={(['calories', 'protein', 'carbs', 'fat'] as const).map(k => ({ k, share: ringShares(day.totals, targets)[k] }))}
+              {showNumbers && <MacroRings
+                size={46}
+                rings={(['calories', 'protein', 'carbs', 'fat'] as const).map(k => ({ k, share: ringShares(day.totals, targets)[k] }))}
                 label={`${day.dayName}: ${n(day.totals.calories)}${targets ? ` of ${n(targets.calories)}` : ''} kcal planned`}
               />}
               <span className="min-w-0 flex-1">

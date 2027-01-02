@@ -203,10 +203,10 @@ const both = await offers()
 await press(`$has('[data-testid="meal-refit-offer"] button', /^Leave them$/)`); await wait(900)
 const after = await offers()
 check('D8. one offer about the meals at a time, the resize first; the other comes once it is answered', both?.resize === true && both.more === false && after?.resize === false && after.more === true, { both, after })
-// RE-ANCHORED 2 Jan 2027 (the body look): the calories are the big number over "N eaten, out of M", the rest a bar each.
+// RE-ANCHORED 2 Jan 2027 (the body look): the calories are the big number over "N eaten, out of M", the rest a ring each, its words beside it: name, what is left, eaten, of the target.
 const sums = await ev(`(() => { const num = t => Number(String(t ?? '').replace(/[^\\d.]/g, '')); const t = id => $q('[data-testid="' + id + '"]')?.textContent; const adds = (eat, of, left, word) => of - eat === (/over/.test(word) ? -left : left)
   return [{ k: 'calories', ok: num(t('kcal-eaten')) > 0 && adds(num(t('kcal-eaten')), num(t('kcal-target')), num(t('kcal-left-number')), t('kcal-left')) },
-    ...$all('[data-nutrition-hero] [data-ring-key-row]').filter(r => r.dataset.ringKeyRow !== 'water').map(r => { const m = r.innerText.replace(/,/g, '').match(/(\\d+)\\s+\\w+\\s+of (\\d+)g\\s+(\\d+)g (left|over)/); return { k: r.dataset.ringKeyRow, ok: !!m && adds(+m[1], +m[2], +m[3], m[4]), line: r.innerText } })] })()`)
+    ...$all('[data-nutrition-hero] [data-ring-key-row]').filter(r => r.dataset.ringKeyRow !== 'water').map(r => { const m = r.innerText.replace(/,/g, '').match(/(\\d+)g (left|over)\\s+(\\d+)\\s+of (\\d+)g/); return { k: r.dataset.ringKeyRow, ok: !!m && adds(+m[3], +m[4], +m[1], m[2]), line: r.innerText } })] })()`)
 check('D3. what is left adds up from the two numbers beside it', sums?.length === 4 && sums.every(s => s.ok), sums)
 await scrollTo(0)
 const todays = await ev(`$all('[data-meal-row] [data-meal-status], [data-meal-row] [data-meal-tick]').length`)

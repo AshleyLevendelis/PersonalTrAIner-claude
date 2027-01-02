@@ -38,6 +38,8 @@ import { useBackCloses } from '@/lib/back-closes'
 import { lazyWithReload } from '@/lib/chunk-reload'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
+import { BodyStage } from '@/components/BodyStage'
+import { bodyFor } from '@/hooks/useBodyShapes'
 import { Badge } from '@/components/ui/badge'
 import { factText, factSourceLine, wontText, timingRuleEffect, APPLIES_AT_NEXT_REBUILD } from '@/lib/fact-display'
 import { Input } from '@/components/ui/input'
@@ -340,9 +342,9 @@ function ProfileGroup({ label, children }: { label: string; children: React.Reac
   return (
     // min-w-0: a row's summary is one line that truncates, and a long one (a running ease-off, 19 Oct 2026) must not
     // widen the whole group past the phone's edge.
-    <section className="min-w-0 space-y-2" data-profile-group={label}>
-      <h3 className="ds-label">{label}</h3>
-      <div className="rounded-2xl px-3.5" style={{ background: 'var(--surface-raised)' }}>{children}</div>
+    <section className="min-w-0 scroll-mt-4 space-y-2" data-profile-group={label}>
+      <h3 className="text-[1.1875rem] font-semibold tracking-[-.02em]">{label}</h3>
+      <div className="body-panel px-[18px]">{children}</div>
     </section>
   )
 }
@@ -353,16 +355,19 @@ function SheetRow({ label, value, onOpen, health = false }: { label: string; val
     <button
       type="button"
       onClick={onOpen}
-      className="flex min-h-[50px] w-full items-center gap-3 text-left [&:not(:first-child)]:border-t"
+      className="flex min-h-[54px] w-full items-center gap-3 text-left [&:not(:first-child)]:border-t"
       style={{ borderColor: 'color-mix(in srgb, var(--foreground) 7%, transparent)' }}
       data-profile-row={label}
       data-tester-private={health ? '' : undefined}
       data-no-log={health ? '' : undefined}
     >
-      <span className="shrink-0 text-[0.875rem]">{label}</span>
+      {/* LARGE TEXT (2 Jan 2027): a value left less than 7rem beside its label takes the line under it, never a word cut in two. */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 py-1.5">
+      <span className="text-[1rem]">{label}</span>
       {/* TWO LINES, NOT ONE (4 Dec 2026): "Injuries & health" is a longer label, and a running ease-off ("Easing off
           your knees until 22 Sep") must stay readable beside it, not be cut off (verify:profile-temporary 2c). */}
-      <span className="ml-auto line-clamp-2 min-w-0 break-words py-1.5 text-right text-[0.8125rem] leading-snug text-muted-foreground">{value}</span>
+      <span data-row-value className="line-clamp-3 min-w-0 flex-[1_1_7rem] break-words text-right text-[0.875rem] leading-snug text-muted-foreground">{value}</span>
+      </span>
       <ChevronRight className="size-4 shrink-0 text-[color:var(--text-dim)]" aria-hidden />
     </button>
   )
@@ -1309,6 +1314,9 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
   // Every part is dropped rather than guessed at when its field is unset, so
   // an activity-format profile (no equipment tier) shows two facts, not a
   // blank where the third should be.
+  const shownName = profile.display_name?.trim() || 'Your profile'
+  // What this week's plan trains, for the figure beside the name.
+  const weekLifts = (exercisePlan ?? []).flatMap(d => d.exercises.map(e => ({ name: e.name, sets: e.sets, tier: e.tier })))
   const identitySummary = [
     GOAL_OPTIONS.find(o => o.value === profile.fitness_goal)?.label,
     // THE DAYS SHE TRAINS, NOT THE LENGTH OF THE ARRAY. training_days is
@@ -1417,6 +1425,13 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
     else if (tourStage === TOUR_OPENS.phoneWatch) setSheet(healthPlatform ? 'watch' : 'phoneapp')
     else if (tourStage === TOUR_OPENS.profile) setSheet(null)
   }, [open, tourStage]) // eslint-disable-line react-hooks/exhaustive-deps
+  // THE TOUR'S PROFILE STOP names Goal and Injuries: its card covers the foot of the screen, so those rows come to the top
+  // (the name and figure above them take the first screen since 2 Jan 2027).
+  useEffect(() => {
+    if (!open || sheet || tourStage !== TOUR_OPENS.profile) return
+    const t = setTimeout(() => document.querySelector('[data-profile-group="Body & goals"]')?.scrollIntoView({ block: 'start' }), 60)
+    return () => clearTimeout(t)
+  }, [open, sheet, tourStage])
 
   // To one decimal everywhere Profile prints it, as Home does (2 Nov 2026; whole-app test §4).
   const nowKg = latestWeightKg != null && latestWeightKg > 0 ? Number(latestWeightKg.toFixed(1)) : profile.weight_kg ?? null
@@ -1773,7 +1788,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                   value={o.value}
                   className="h-11 rounded-full border px-3 text-[0.6875rem] data-[state=on]:border-primary data-[state=on]:text-primary-text"
                 >
-                  {o.icon} {o.label}
+                  {o.label}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
@@ -1832,7 +1847,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                     const current = healthConditionsOf(profile)
                     savePatch({ health_conditions: on ? current.filter(c => c !== o.value) : [...current, o.value] })
                   }}
-                >{o.icon} {o.label}</button>
+                >{o.label}</button>
               )
             })}
           </div>
@@ -2131,7 +2146,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                     value={o.value}
                     className="h-11 rounded-full border px-3 text-[0.6875rem] data-[state=on]:border-primary data-[state=on]:text-primary-text"
                   >
-                    {o.icon} {o.label}
+                    {o.label}
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
@@ -2495,7 +2510,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
         <div className="-mb-2 flex h-[52px] items-center">
           <button
             type="button"
-            className="hit-slop-44 text-[0.8125rem] text-muted-foreground"
+            className="hit-slop-44 text-[0.9375rem] text-muted-foreground"
             onClick={() => sheet ? setSheet(null) : onOpenChange(false)}
             data-profile-back
           >
@@ -2524,44 +2539,36 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
             data-no-log={HEALTH_SHEETS.has(sheet) ? '' : undefined}
             data-tester-no-picture={sheet === 'account' ? '' : undefined}
           >
-            <h2 className="text-[1.375rem] font-bold tracking-[-.02em]">{SHEET_TITLE[sheet]}</h2>
-            {sheetBody(sheet)}
+            <h2 className="text-[2rem] font-bold leading-tight tracking-[-.035em]">{SHEET_TITLE[sheet]}</h2>
+            {/* One glass panel; Appearance draws its own panels round its preview and its choices. */}
+            <div className={sheet === 'appearance' ? undefined : 'body-panel p-[18px]'}>{sheetBody(sheet)}</div>
           </div>
         ) : (
           <>
-            {/* WHO THIS IS (2d): the initial in a ringed circle, the name, and
-                the summary read straight off the profile — goal, days a week,
-                equipment, never stored. */}
-            <div className="flex items-center gap-4">
-              <span
-                aria-hidden
-                className="flex size-16 shrink-0 items-center justify-center rounded-full text-[1.5rem] font-bold"
-                style={{ background: 'color-mix(in srgb, var(--role-ai-accent) 40%, transparent)', boxShadow: 'inset 0 0 0 2px var(--primary), 0 0 calc(16px * var(--glow-strength, 1)) rgba(var(--glow-rgb), .45)' }}
-              >
-                {(profile.display_name?.trim()?.[0] ?? '·').toUpperCase()}
-              </span>
-              <div className="min-w-0">
-                <p className="break-words text-[1.5rem] font-bold leading-tight tracking-[-.02em] glow-text">
-                  {profile.display_name?.trim() || 'Your profile'}
+            {/* WHO THIS IS: the name and the summary read straight off the profile (goal, days a week, equipment, never stored),
+                the three numbers, and a body lit by what this week's plan trains (2 Jan 2027, the body look; it took the place
+                of an initial in a ring). A number the app does not have is a dash, never a guess. */}
+            <div className="flex items-center gap-3" data-profile-who>
+              <div className="@container min-w-0 flex-1">
+                {/* As large as its longest word allows beside the figure, so a long name is never cut mid-word. */}
+                <p className="break-words font-bold leading-[1.05] tracking-[-.035em]" style={{ fontSize: `clamp(1rem, calc(100cqw / ${(Math.max(...shownName.split(/\s+/).map(w => w.length)) * 0.62).toFixed(2)}), 2.25rem)` }} data-profile-name>
+                  {shownName}
                 </p>
-                <p className="mt-0.5 text-[0.8125rem] text-muted-foreground" data-profile-summary>{identitySummary}</p>
+                <p className="mt-1.5 text-[0.9375rem] leading-snug text-muted-foreground" data-profile-summary>{identitySummary.replace(/(\d) /g, '$1\u00a0').replace(/ · /g, '\u00a0· ')}</p>
+                <dl className="mt-4 space-y-1.5" data-profile-stats data-tester-private>
+                  {[
+                    { key: 'now', value: nowKg != null ? String(nowKg) : '—', label: 'kg now' },
+                    { key: 'goal', value: goalKg != null ? String(goalKg) : '—', label: 'kg goal' },
+                    { key: 'kcal', value: calorieTarget != null ? Math.round(calorieTarget).toLocaleString() : '—', label: 'kcal / day' },
+                  ].map(st => (
+                    <div key={st.key} className="flex items-baseline gap-2" data-profile-stat={st.key}>
+                      <dd className={`tabular-mono text-[1.5rem] font-bold leading-none tracking-[-.02em] ${st.key === 'goal' && goalKg != null ? 'text-primary-text' : ''}`}>{st.value}</dd>
+                      <dt className="text-[0.875rem] text-muted-foreground">{st.label}</dt>
+                    </div>
+                  ))}
+                </dl>
               </div>
-            </div>
-
-            {/* THE STAT STRIP (2d): weight now, the goal weight, the day's
-                calories. A number the app does not have is a dash, never a
-                guess. */}
-            <div className="grid grid-cols-3" style={{ borderTop: '1px solid var(--hairline)', borderBottom: '1px solid var(--hairline)' }} data-profile-stats data-tester-private>
-              {[
-                { key: 'now', value: nowKg != null ? String(nowKg) : '—', label: 'kg now' },
-                { key: 'goal', value: goalKg != null ? String(goalKg) : '—', label: 'kg goal' },
-                { key: 'kcal', value: calorieTarget != null ? Math.round(calorieTarget).toLocaleString() : '—', label: 'kcal / day' },
-              ].map((st, i) => (
-                <div key={st.key} className="px-3 py-3" style={i > 0 ? { borderLeft: '1px solid var(--hairline)' } : undefined} data-profile-stat={st.key}>
-                  <p className={`tabular-mono text-[1.125rem] font-bold ${st.key === 'goal' && goalKg != null ? 'text-primary-text glow-mint' : ''}`}>{st.value}</p>
-                  <p className="text-[0.6875rem] text-muted-foreground">{st.label}</p>
-                </div>
-              ))}
+              <BodyStage place="profile" sex={bodyFor(profile.gender)} exercises={weekLifts} />
             </div>
 
             <ProfileGroup label="Account">
@@ -2645,8 +2652,8 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
             Ashley, and both are far easier to build now than after someone
             asks for them in writing. */}
         <div className="space-y-2">
-          <h3 className="ds-label">Your data</h3>
-          <div className="space-y-3 text-sm">
+          <h3 className="text-[1.1875rem] font-semibold tracking-[-.02em]">Your data</h3>
+          <div className="body-panel space-y-3 p-[18px] text-sm">
             <div className="space-y-1.5">
               <p className="text-[0.6875rem] leading-snug text-muted-foreground">
                 Everything the app has stored about you, as one file.
