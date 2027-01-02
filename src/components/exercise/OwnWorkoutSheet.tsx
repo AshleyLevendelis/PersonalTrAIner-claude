@@ -346,7 +346,7 @@ function Shell({ children, onClose, dayLabel, live, name, startedAtIso, profileI
       style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <div className="mx-auto max-w-[520px] px-[22px] pt-4">
         <div className="flex items-center justify-between">
-          <span className="text-[0.6875rem] font-semibold uppercase tracking-[.2em] text-primary-text" data-testid="own-kicker">
+          <span className="text-[0.75rem] font-semibold text-primary-text" data-testid="own-kicker">
             {live ? dayLabel : `Logging · ${dayLabel}`}
           </span>
           <div className="flex items-center gap-3">

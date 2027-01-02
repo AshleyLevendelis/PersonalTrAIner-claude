@@ -123,25 +123,25 @@ export function OfflineStatusIndicator() {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-foreground truncate">{item.label}</span>
-                    {item.date && <span className="text-[0.625rem] text-foreground/75 shrink-0">{shortDate(item.date.slice(0, 10))}</span>}
+                    {item.date && <span className="text-[0.75rem] text-foreground/75 shrink-0">{shortDate(item.date.slice(0, 10))}</span>}
                   </div>
                   {/* Which queue it came from, because "500 ml" and "Chest Dips
                       · set 3" in one list need saying apart. */}
                   {/* Not `text-muted-foreground`: on this card's tint the theme's
                       muted lilac measured 4.5:1 exactly at 10px — legal, and
                       the very pairing the tester could not read. */}
-                  <p className="text-[0.625rem] text-foreground/75">{QUEUE_LABEL[item.queue]}</p>
+                  <p className="text-[0.75rem] text-foreground/75">{QUEUE_LABEL[item.queue]}</p>
                   {/* IN WORDS. This line printed the failure as the browser
                       threw it — "TypeError: Failed to fetch". */}
-                  <p className="text-[0.6875rem] text-[color:var(--role-warn-text)]" data-testid="didnt-save-reason">
+                  <p className="text-[0.75rem] text-[color:var(--role-warn-text)]" data-testid="didnt-save-reason">
                     {plainSyncError(item.errorMessage, { refused: item.refused })}
                   </p>
                   <div className="flex gap-3 pt-0.5">
-                    <Button variant="outline" size="sm" className="hit-slop-44 h-6 text-[0.625rem] px-2 gap-1" onClick={() => handleRetry(item)}>
+                    <Button variant="outline" size="sm" className="hit-slop-44 h-6 text-[0.75rem] px-2 gap-1" onClick={() => handleRetry(item)}>
                       <RotateCcw className="size-2.5" />
                       Retry
                     </Button>
-                    <Button variant="outline" size="sm" className="hit-slop-44 h-6 text-[0.625rem] px-2 gap-1 text-destructive hover:text-destructive" onClick={() => handleDiscard(item)}>
+                    <Button variant="outline" size="sm" className="hit-slop-44 h-6 text-[0.75rem] px-2 gap-1 text-destructive hover:text-destructive" onClick={() => handleDiscard(item)}>
                       <Trash2 className="size-2.5" />
                       Discard
                     </Button>

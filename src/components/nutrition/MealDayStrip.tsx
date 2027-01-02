@@ -52,7 +52,7 @@ export function MealDayStrip({
                 : { border: '1px solid transparent' }}
             data-meal-day-tone={isSelected ? (isToday ? 'today' : 'planned') : 'none'}
           >
-            <span className={`text-[0.75rem] ${isToday ? 'font-semibold text-primary-text' : isSelected ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
+            <span className={`whitespace-nowrap text-[min(0.75rem,3.1vw)] ${isToday ? 'font-semibold text-primary-text' : isSelected ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
               {isToday ? 'Today' : weekdayShort(date)}
             </span>
             <span className={`tabular-mono text-[0.9375rem] leading-none ${isSelected && isToday ? 'font-semibold text-primary-text glow-mint' : isToday ? 'text-primary-text' : isSelected ? 'font-semibold text-foreground' : 'text-foreground'}`}>

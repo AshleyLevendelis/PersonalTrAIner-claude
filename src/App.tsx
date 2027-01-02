@@ -4518,7 +4518,7 @@ function App() {
           <div className="mx-auto max-w-md rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 backdrop-blur">
             <p className="text-xs text-foreground break-words">{unsavedProfileWarning}</p>
             <button
-              className="mt-1 text-[0.6875rem] font-medium underline text-muted-foreground min-h-[32px]"
+              className="mt-1 text-[0.75rem] font-medium underline text-muted-foreground min-h-[32px]"
               onClick={() => setUnsavedProfileWarning(null)}
             >
               Dismiss

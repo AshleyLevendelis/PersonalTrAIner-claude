@@ -45,7 +45,7 @@ export function exerciseLoadBadge(
   }
   // Signed, always: "+15 kg" beside a pull-up is weight to add.
   if (ex.suggested_added_load_kg != null) return { value: `+${ex.suggested_added_load_kg}`, unit: 'kg', qualifier: 'added' }
-  if (unloadedLabel === 'Bodyweight') return { value: 'BW', unit: '', qualifier: 'bodyweight' }
+  if (unloadedLabel === 'Bodyweight') return { value: 'Bodyweight', unit: '', qualifier: '' }
   if (unloadedLabel) return { value: unloadedLabel, unit: '', qualifier: '' }
   return null
 }
@@ -53,6 +53,7 @@ export function exerciseLoadBadge(
 /** The load as one phrase, for a line of text ("47.5 kg", "14 kg per hand", "bodyweight"). */
 export function loadPhrase(badge: LoadBadge | null): string | null {
   if (!badge) return null
+  if (badge.value === 'Bodyweight') return 'bodyweight'
   if (badge.value === 'BW') return badge.qualifier === 'no assist' ? 'no assist' : 'bodyweight'
   return [badge.unit ? `${badge.value} ${badge.unit}` : badge.value, badge.qualifier].filter(Boolean).join(' ')
 }

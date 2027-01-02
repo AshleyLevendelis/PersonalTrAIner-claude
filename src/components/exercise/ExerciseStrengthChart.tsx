@@ -47,7 +47,7 @@ export function ExerciseStrengthChart({ series }: { series: TrendSeries }) {
           <circle key={i} cx={c.x} cy={c.y} r={i === coords.length - 1 ? 3.5 : 2.5} fill="var(--primary)" className="glow-dot" />
         ))}
       </svg>
-      <div className="flex justify-between mt-1 text-[0.625rem] text-muted-foreground">
+      <div className="flex justify-between mt-1 text-[0.75rem] text-muted-foreground">
         <span>{dayAndMonth(first.date)}</span>
         {points.length > 2 && <span>{dayAndMonth(mid.date)}</span>}
         <span>{dayAndMonth(last.date)}</span>

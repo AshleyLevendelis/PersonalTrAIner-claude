@@ -89,7 +89,7 @@ export function KitTicks({ profile, kit, startWithout = [] }: { profile: UserPro
   return (
     <div className="space-y-2 pt-3" data-testid="kit-ticks" style={{ borderTop: '1px solid var(--hairline)' }}>
       <h3 className="ds-label">What you have</h3>
-      <p className="text-[0.6875rem] leading-snug text-muted-foreground/70" data-testid="kit-ticks-caption">
+      <p className="text-[0.75rem] leading-snug text-muted-foreground/70" data-testid="kit-ticks-caption">
         {stated
           ? "From what you've told me. Change anything that's wrong."
           : 'Ticked from your equipment choice. Untick anything you don’t have, tick anything extra.'}
@@ -127,12 +127,12 @@ export function KitTicks({ profile, kit, startWithout = [] }: { profile: UserPro
               <>
                 {preview.summary.map(line => <p key={line} className="text-xs leading-snug">{line}</p>)}
                 {preview.changedDays.slice(0, 3).map(d => (
-                  <p key={`${d.weekNumber}|${d.dayName}`} className="text-[0.6875rem] leading-snug text-muted-foreground" data-testid="kit-preview-day">
+                  <p key={`${d.weekNumber}|${d.dayName}`} className="text-[0.75rem] leading-snug text-muted-foreground" data-testid="kit-preview-day">
                     {d.date ? shortDate(d.date) : d.dayName}: {d.before.filter(n => !d.after.includes(n)).join(', ') || 'warm-up'} → {d.after.filter(n => !d.before.includes(n)).join(', ') || 'left out'}
                   </p>
                 ))}
                 {preview.changedDays.length > 3 && (
-                  <p className="text-[0.6875rem] text-muted-foreground">…and {preview.changedDays.length - 3} more day{preview.changedDays.length - 3 === 1 ? '' : 's'}.</p>
+                  <p className="text-[0.75rem] text-muted-foreground">…and {preview.changedDays.length - 3} more day{preview.changedDays.length - 3 === 1 ? '' : 's'}.</p>
                 )}
               </>
             )}

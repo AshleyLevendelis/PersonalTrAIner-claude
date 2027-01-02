@@ -76,7 +76,7 @@ export function RoundTimerSheet({ todaysConfig, live, selected, todaysSessionNam
     <div className="flex min-h-[66px] items-center gap-2 py-2" style={{ borderBottom: '1px solid var(--hairline)' }} data-step-row={field}>
       <div className="min-w-0 flex-1">
         <p className="text-[0.9375rem] font-medium">{label}</p>
-        <p className="text-[0.71875rem] text-muted-foreground">{sub}</p>
+        <p className="text-[0.75rem] text-muted-foreground">{sub}</p>
       </div>
       <button
         type="button"
@@ -187,7 +187,7 @@ export function RoundTimerSheet({ todaysConfig, live, selected, todaysSessionNam
                 />
               ))}
             </div>
-            <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[0.6875rem] text-muted-foreground" data-round-legend>
+            <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[0.75rem] text-muted-foreground" data-round-legend>
               {prefs.countdownSeconds > 0 && (
                 <span className="flex items-center gap-1.5"><span className="size-2 rounded-[2px]" style={{ background: 'var(--chart-2)' }} />countdown</span>
               )}
@@ -226,7 +226,7 @@ export function RoundTimerSheet({ todaysConfig, live, selected, todaysSessionNam
             {canVibrate() && optionChip('buzz', <Vibrate className="size-[15px]" aria-hidden />, 'Buzz',
               prefs.buzzOn ? 'On' : 'Off', prefs.buzzOn, () => timers.setTimerPrefs({ buzzOn: !prefs.buzzOn }))}
           </div>
-          <p className="mt-3.5 text-[0.71875rem] leading-[1.45] text-muted-foreground">
+          <p className="mt-3.5 text-[0.75rem] leading-[1.45] text-muted-foreground">
             Rest between sets runs itself in the session dock — this is for conditioning.
           </p>
         </div>

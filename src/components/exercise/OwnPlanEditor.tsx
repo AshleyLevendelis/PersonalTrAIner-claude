@@ -62,7 +62,7 @@ export default function OwnPlanEditor({ profileId, plan: initial, isNew, equipme
       style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <div className="mx-auto max-w-[520px] px-[22px] pt-4">
         <div className="flex items-center justify-between">
-          <span className="text-[0.6875rem] font-semibold uppercase tracking-[.2em] text-primary-text">{isNew ? 'New workout' : 'Edit workout'}</span>
+          <span className="text-[0.75rem] font-semibold text-primary-text">{isNew ? 'New workout' : 'Edit workout'}</span>
           <button type="button" aria-label="Close" data-testid="own-plan-close" onClick={onClose} className="flex size-11 items-center justify-center rounded-full">
             <X className="size-5" aria-hidden />
           </button>

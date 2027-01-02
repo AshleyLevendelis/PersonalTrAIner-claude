@@ -56,7 +56,7 @@ const RouteMap = lazyWithReload(() => import('@/components/RouteMap').then(m => 
 // ---------------------------------------------------------------------------
 
 /** 9.5px uppercase micro-label — the same voice the set grid's captions use. */
-const MICRO = 'text-[0.625rem] uppercase tracking-[.12em] whitespace-nowrap'
+const MICRO = 'text-[0.75rem] whitespace-nowrap'
 const RAIL = { borderLeft: '2px solid color-mix(in srgb, var(--primary) 55%, transparent)' }
 
 /**
@@ -169,7 +169,7 @@ export function CardioReceipts({ receipts, hide, removed, setRemoved, testid }: 
           <button type="button" className="shrink-0 min-h-11 px-2 text-xs font-semibold text-primary-text" onClick={() => putBack(entry)} data-testid="cardio-removed-undo">Undo</button>
         </div>
       ))}
-      {error && <p className="text-[0.625rem] text-destructive px-1" role="alert">{error}</p>}
+      {error && <p className="text-[0.75rem] text-destructive px-1" role="alert">{error}</p>}
     </div>
   )
 }
@@ -275,7 +275,7 @@ export function CardioReadback({
       {justRun && sameLog(justRun.log, log) && <Suspense fallback={null}><LoggedRunFigures of={log} /></Suspense>}
       {/* THE ROUTE the watch recorded on foot (his ruling 28 Nov 2026, "Save the route"); nothing when there is none. */}
       {log.started_at && log.user_id && <Suspense fallback={null}><RouteMap profileId={log.user_id} activity={log.activity_name} startedAt={log.started_at} /></Suspense>}
-      {error && <p className="text-[0.625rem] text-destructive px-1 mt-0.5">{error}</p>}
+      {error && <p className="text-[0.75rem] text-destructive px-1 mt-0.5">{error}</p>}
     </div>
   )
 }
@@ -507,7 +507,7 @@ export function PlannedCardioRow({
         <p className="text-sm font-medium text-foreground leading-snug" data-testid="cardio-prescription">
           {prescriptionLine({ activity: name, duration: prescription.duration, targetRpe: prescription.targetRpe })}
         </p>
-        {protocol && <p className="text-[0.6875rem] leading-4 text-muted-foreground">{protocol}</p>}
+        {protocol && <p className="text-[0.75rem] leading-4 text-muted-foreground">{protocol}</p>}
         {/* HOW TO DO A FORMAT OF THE PLAN'S (22 Dec 2026): its reps, its seconds; nobody was told what an EMOM asked. */}
         {how && <p className="mt-0.5 text-[0.75rem] leading-[1.45] text-foreground" data-testid="cardio-how">{how}</p>}
       </div>}
@@ -536,7 +536,7 @@ export function PlannedCardioRow({
           subject={name}
         />
       )}
-      {error && <p className="text-[0.625rem] text-destructive px-1">{error}</p>}
+      {error && <p className="text-[0.75rem] text-destructive px-1">{error}</p>}
     </div>
   )
 }
@@ -713,7 +713,7 @@ export function UnplannedCardioEntry({
             >
               {Icon && <Icon className="size-4" />}
               <span className="text-xs leading-none truncate max-w-full px-1">{p.label}</span>
-              <span className={`text-[0.625rem] leading-none ${on ? 'text-primary-text/80' : 'text-muted-foreground'}`}>{p.detail ?? `${p.minutes} min`}</span>
+              <span className={`text-[0.75rem] leading-none ${on ? 'text-primary-text/80' : 'text-muted-foreground'}`}>{p.detail ?? `${p.minutes} min`}</span>
             </button>
           )
         })}
@@ -780,7 +780,7 @@ export function UnplannedCardioEntry({
           />
         </div>
       )}
-      {error && <p className="text-[0.625rem] text-destructive px-1">{error}</p>}
+      {error && <p className="text-[0.75rem] text-destructive px-1">{error}</p>}
       {easeOff && <EaseOffAsk question={easeOff} onDone={() => setEaseOff(null)} />}
     </div>
   )

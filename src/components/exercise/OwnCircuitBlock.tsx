@@ -62,7 +62,7 @@ export function OwnCircuitBlock({ profileId, view, live, weekNumber, onLeave, on
     <section className="rounded-2xl bg-card p-4" data-testid="own-circuit" aria-label="Circuit">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-[0.6875rem] font-semibold uppercase tracking-[.2em] text-primary-text">Circuit</p>
+          <p className="text-[0.75rem] font-semibold text-primary-text">Circuit</p>
           <p className="mt-1 text-[1.0625rem] font-semibold leading-snug" data-testid="own-circuit-shape">{view.shape}</p>
         </div>
         {onRemove && !score && !mine && (

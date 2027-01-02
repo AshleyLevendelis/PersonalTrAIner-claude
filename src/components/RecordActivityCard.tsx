@@ -38,7 +38,7 @@ import { asksStillGoing, readMovement, stillGoingEndsAt, takeSteps, writeMovemen
 // ---------------------------------------------------------------------------
 
 const cardStyle = { background: 'var(--surface-raised)', border: '1px solid rgba(var(--glow-rgb), .35)' }
-const kicker = 'text-[0.625rem] font-semibold uppercase tracking-[.12em] text-primary-text'
+const kicker = 'text-[0.75rem] font-semibold text-primary-text'
 
 interface Logged { view: CardioLogView; samples: HeartReading[]; start: Date; end: Date; name: string; zone: number | null }
 
@@ -153,7 +153,7 @@ export function RecordActivityCard({ profileId, date, body, zoneFallback, noHear
           <span>Logged{logged.zone ? ` · mostly zone ${logged.zone}` : felt ? ` · felt ${effortLabel(felt)}` : ''}. It’s on your week and the coach can see it.</span>
         </p>
         {phone && logged.view.avg_heart_rate == null && (
-          <p className="text-[0.71875rem] text-muted-foreground" data-record-heart-later>Heart rate fills in when your watch syncs.</p>
+          <p className="text-[0.75rem] text-muted-foreground" data-record-heart-later>Heart rate fills in when your watch syncs.</p>
         )}
         <div className="-my-2 flex justify-end">
           <button type="button" className="min-h-11 px-1 text-[0.8125rem] font-semibold text-primary-text" onClick={() => setLogged(null)} data-record-done>Done</button>
@@ -181,14 +181,14 @@ export function RecordActivityCard({ profileId, date, body, zoneFallback, noHear
         {phone && (
           <div className={`mt-3 grid gap-2 ${onFoot ? 'grid-cols-2' : 'grid-cols-1'}`} data-record-live>
             <div className="rounded-[12px] bg-muted/40 px-3 py-2">
-              <p className="text-[0.625rem] font-semibold uppercase tracking-[.12em] text-muted-foreground">Heart rate</p>
+              <p className="text-[0.75rem] font-semibold text-muted-foreground">Heart rate</p>
               <div className="mt-0.5 text-[1.125rem] font-semibold" data-record-live-heart>
                 {liveBpm != null ? <LiveHeart className="text-foreground" zoneScale={estimatedMax} /> : <span className="text-muted-foreground">–</span>}
               </div>
             </div>
             {onFoot && (
               <div className="rounded-[12px] bg-muted/40 px-3 py-2">
-                <p className="text-[0.625rem] font-semibold uppercase tracking-[.12em] text-muted-foreground">Steps</p>
+                <p className="text-[0.75rem] font-semibold text-muted-foreground">Steps</p>
                 <p className="mt-0.5 tabular-mono text-[1.125rem] font-semibold" data-record-live-steps={liveSteps ?? ''}>
                   {liveSteps != null ? liveSteps.toLocaleString('en-GB') : <span className="text-muted-foreground">–</span>}
                 </p>
@@ -283,8 +283,8 @@ export function RecordActivityCard({ profileId, date, body, zoneFallback, noHear
             />
           </div>
           <FiguresNotes figures={figures} onFoot={onFoot} />
-          {!phone && <p className="text-[0.71875rem] text-muted-foreground">Steps, heart rate and calories are read in the phone app.</p>}
-          {forgotten && <p className="text-[0.71875rem] text-[color:var(--role-warn-text)]" data-record-forgotten>That ran for over 6 hours. If you forgot to end it, throw it away.</p>}
+          {!phone && <p className="text-[0.75rem] text-muted-foreground">Steps, heart rate and calories are read in the phone app.</p>}
+          {forgotten && <p className="text-[0.75rem] text-[color:var(--role-warn-text)]" data-record-forgotten>That ran for over 6 hours. If you forgot to end it, throw it away.</p>}
           {zone ? (
             <div data-record-zone={zone}>
               <p className="mb-2 text-[0.9375rem] font-semibold">Mostly zone {zone} · {ZONES[zone - 1].word}</p>
@@ -296,7 +296,7 @@ export function RecordActivityCard({ profileId, date, body, zoneFallback, noHear
             <div>
               <p className="mb-2 text-[0.9375rem] font-semibold">How hard was it?</p>
               <EffortBox effort={null} onEffort={e => log(e)} subject={`the ${name.toLowerCase()}`} />
-              <p className="mt-1.5 text-[0.71875rem] text-text-tertiary">One tap logs it.</p>
+              <p className="mt-1.5 text-[0.75rem] text-text-tertiary">One tap logs it.</p>
             </div>
           )}
         </>

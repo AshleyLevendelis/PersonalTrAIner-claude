@@ -300,9 +300,9 @@ export function SlotNumericCard({
       <div key={d.key} className="space-y-1" data-body-field={d.key}>
         <label className="text-xs text-muted-foreground" htmlFor={`slot-${d.key}`}>{d.key === 'age' ? 'Date of birth' : d.shortLabel}</label>
         {control}
-        {hint && !bad && <p id="slot-age-hint" className="text-[0.6875rem] text-muted-foreground" data-testid="slot-age-hint">{hint}</p>}
-        {unitNote?.key === d.key && <p className="text-[0.6875rem] text-destructive" data-testid="unit-note">{unitNote.text}</p>}
-        {bad && <p className="text-[0.6875rem] text-destructive">{blank ? `${d.key === 'age' ? 'Your date of birth' : d.shortLabel} is needed to build your plan.` : limits}</p>}
+        {hint && !bad && <p id="slot-age-hint" className="text-[0.75rem] text-muted-foreground" data-testid="slot-age-hint">{hint}</p>}
+        {unitNote?.key === d.key && <p className="text-[0.75rem] text-destructive" data-testid="unit-note">{unitNote.text}</p>}
+        {bad && <p className="text-[0.75rem] text-destructive">{blank ? `${d.key === 'age' ? 'Your date of birth' : d.shortLabel} is needed to build your plan.` : limits}</p>}
       </div>
     )
   }
@@ -335,8 +335,8 @@ export function SlotNumericCard({
                   onChange={e => setLiftBoxes(prev => ({ ...prev, [d.key]: [liftBoxesOf(d.key)[0], digits(e.target.value).replace(/\..*$/, '')] }))}
                   className={`h-11 w-24 shrink-0 ${problem ? 'border-destructive' : ''}`} />
               </div>
-              {stored && !problem && <p className="text-[0.6875rem] text-muted-foreground" data-testid="lift-stored">Recorded as {stored}. Type a set to change it.</p>}
-              {problem && <p className="text-[0.6875rem] text-destructive" data-testid="lift-problem">{problem}</p>}
+              {stored && !problem && <p className="text-[0.75rem] text-muted-foreground" data-testid="lift-stored">Recorded as {stored}. Type a set to change it.</p>}
+              {problem && <p className="text-[0.75rem] text-destructive" data-testid="lift-problem">{problem}</p>}
             </div>
           )
         }
@@ -369,7 +369,7 @@ export function SlotNumericCard({
               className={`h-11 ${bad ? 'border-destructive' : ''}`}
             />
             {bad && (
-              <p className="text-[0.6875rem] text-destructive">
+              <p className="text-[0.75rem] text-destructive">
                 {rawOf(d.key).trim() === ''
                   ? `${d.shortLabel} is needed to build your plan.`
                   : `Give a number between ${d.min} and ${d.max}.`}
@@ -413,7 +413,7 @@ export function SlotNumericCard({
         Save
       </Button>
       {showErrors && allBlank && (
-        <p className="text-[0.6875rem] text-muted-foreground">
+        <p className="text-[0.75rem] text-muted-foreground">
           {declinable
             ? 'Fill in what you can, or tap Skip at the top.'
             : 'Fill these in to carry on.'}

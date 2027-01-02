@@ -607,11 +607,11 @@ export function AppTour({ profileId, armed, mealsPending = false, onRunningChang
           >
             <MessageCircle className="size-3" />
           </span>
-          <span className="flex-1 text-[0.625rem] uppercase tracking-[.16em] text-muted-foreground">
+          <span className="flex-1 text-[0.75rem] text-muted-foreground">
             Coach · {displayIndex} of {totalSteps}
           </span>
           {!step.last && (
-            <button type="button" onClick={skip} className="p-1 text-[0.6875rem] text-muted-foreground underline">
+            <button type="button" onClick={skip} className="p-1 text-[0.75rem] text-muted-foreground underline">
               Skip
             </button>
           )}

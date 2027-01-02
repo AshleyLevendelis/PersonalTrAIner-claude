@@ -180,7 +180,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
         <button key={w.id} type="button" data-testid="own-day-workout" data-finished={w.finishedAtIso ? 'true' : 'false'} onClick={() => reopen(w)}
           className="flex min-h-[60px] items-center gap-3 rounded-2xl bg-card px-4 py-3 text-left">
           <span className="min-w-0 flex-1">
-            <span className="block text-[0.65625rem] font-semibold uppercase tracking-[.18em] text-primary-text">
+            <span className="block text-[0.75rem] font-semibold text-primary-text">
               {w.scoreLine ? 'Your workout · done' : w.finishedAtIso || !isToday ? 'Your workout' : 'Your workout · in progress'}
             </span>
             <span className="mt-0.5 block truncate text-[1rem] font-semibold">{w.name || 'My workout'}</span>
@@ -195,7 +195,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
       {onThisDay.map(p => (
         <div key={p.id} className={`flex min-h-[60px] items-center gap-3 rounded-2xl bg-card px-4 py-3 ${waiting && !planIsWalking(p) ? 'opacity-50' : ''}`} data-testid="own-day-planned" data-name={p.name}>
           <span className="min-w-0 flex-1">
-            <span className="block text-[0.65625rem] font-semibold uppercase tracking-[.18em] text-[color:var(--role-ai-text)]">Planned · your workout</span>
+            <span className="block text-[0.75rem] font-semibold text-[color:var(--role-ai-text)]">Planned · your workout</span>
             <span className="mt-0.5 block truncate text-[1rem] font-semibold">{p.name}</span>
             {/* Waiting for a GP: greyed, with no Start. The message above it, or the chooser's line, says why, once. */}
             <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-planned-summary">{waiting && !planIsWalking(p) ? null : circuitCardLine(p) ?? planSummary(p)}</span>
@@ -399,7 +399,7 @@ export function OwnWorkoutNow({ profileId, today, weekNumber, planHasSession, eq
       {todo && (
         <div className="flex min-h-[68px] items-center gap-3 rounded-2xl bg-card px-4 py-3" style={{ border: '1px solid rgba(var(--glow-rgb), .45)' }} data-testid="own-today" data-name={todo.name}>
           <span className="min-w-0 flex-1">
-            <span className="block text-[0.65625rem] font-semibold uppercase tracking-[.18em] text-primary-text">Today · still to do</span>
+            <span className="block text-[0.75rem] font-semibold text-primary-text">Today · still to do</span>
             <span className="mt-0.5 block text-[1rem] font-semibold leading-tight">{todo.name}</span>
             <span className="block text-[0.8125rem] text-muted-foreground">{circuitCardLine(todo) ?? planSummary(todo)}</span>
           </span>
@@ -411,7 +411,7 @@ export function OwnWorkoutNow({ profileId, today, weekNumber, planHasSession, eq
       {done && (
         <button type="button" data-testid="own-today-done" onClick={() => setOpen(done)} className="flex min-h-[60px] items-center gap-3 rounded-2xl bg-card px-4 py-3 text-left">
           <span className="min-w-0 flex-1">
-            <span className="block text-[0.65625rem] font-semibold uppercase tracking-[.18em] text-primary-text">Your workout · done</span>
+            <span className="block text-[0.75rem] font-semibold text-primary-text">Your workout · done</span>
             <span className="mt-0.5 block text-[1rem] font-semibold leading-tight">{done.name}</span>
             <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-summary">{ownLine(done)}</span>
           </span>
@@ -424,7 +424,7 @@ export function OwnWorkoutNow({ profileId, today, weekNumber, planHasSession, eq
           className="flex min-h-[68px] items-center gap-3 rounded-2xl bg-card px-4 py-3 text-left"
           style={{ border: '1px solid rgba(var(--glow-rgb), .45)' }}>
           <span className="min-w-0 flex-1">
-            <span className="block text-[0.65625rem] font-semibold uppercase tracking-[.18em] text-primary-text">Your workout · in progress</span>
+            <span className="block text-[0.75rem] font-semibold text-primary-text">Your workout · in progress</span>
             <span className="mt-0.5 block truncate text-[1rem] font-semibold">{w.name || 'My workout'}</span>
             <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-summary">{circuitCardLine(w) ?? ownWorkoutSummary(w)}</span>
           </span>

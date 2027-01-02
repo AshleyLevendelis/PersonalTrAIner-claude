@@ -333,7 +333,7 @@ export function ExerciseRow({
       <div className="flex items-start gap-2.5">
         <div className="min-w-0 flex-1">
           {(eyebrow || state) && (
-            <p className="text-[0.65625rem] font-semibold uppercase tracking-[.12em] text-primary-text" data-testid="exercise-eyebrow">
+            <p className="text-[0.75rem] font-semibold text-primary-text" data-testid="exercise-eyebrow">
               {[eyebrow, state].filter(Boolean).join(' · ')}
             </p>
           )}
@@ -381,11 +381,11 @@ export function ExerciseRow({
           <TempoChip ex={ex} />
           {/* From 60, on her main strength lifts: up with intent, down under control (older-beginner.ts liftFastCue). */}
           {liftFastCue(profile, ex) && (
-            <span className="inline-flex items-center rounded border border-foreground/25 bg-foreground/5 px-1 py-0 text-[0.625rem] font-medium leading-4 text-foreground/90" data-testid="lift-fast-cue">{liftFastCue(profile, ex)}</span>
+            <span className="inline-flex items-center rounded border border-foreground/25 bg-foreground/5 px-1 py-0 text-[0.75rem] font-medium leading-4 text-foreground/90" data-testid="lift-fast-cue">{liftFastCue(profile, ex)}</span>
           )}
           {/* While pregnant, on face-down and push-up work (pregnancy-rules.ts domingCue, 22 Nov 2026). */}
           {domingCue(profile, ex) && (
-            <span className="inline-flex items-center rounded border border-foreground/25 bg-foreground/5 px-1 py-0 text-[0.625rem] font-medium leading-4 text-foreground/90" data-testid="doming-cue">{domingCue(profile, ex)}</span>
+            <span className="inline-flex items-center rounded border border-foreground/25 bg-foreground/5 px-1 py-0 text-[0.75rem] font-medium leading-4 text-foreground/90" data-testid="doming-cue">{domingCue(profile, ex)}</span>
           )}
           {ex.suggested_added_load_kg != null ? (
             <AddedLoadChip ex={ex} />
@@ -408,11 +408,11 @@ export function ExerciseRow({
             rule), one tap, today only. */}
         {/* ...AND THE HELP HELD ON AN ASSISTED ONE (22 Dec 2026): the chip changes, so the line says why. */}
         {progressionNote?.assistKg != null && (
-          <p className="text-[0.6875rem] italic leading-snug text-muted-foreground" data-testid="assistance-note">{progressionNote.note}</p>
+          <p className="text-[0.75rem] italic leading-snug text-muted-foreground" data-testid="assistance-note">{progressionNote.note}</p>
         )}
         {progressionNote && (progressionNote.bodyweight || ex.suggested_added_load_kg != null) && (
           <div className="flex flex-col gap-1" data-testid="bodyweight-next-step" data-kind={progressionNote.bodyweight?.kind ?? 'added'}>
-            <span className={`text-[0.625rem] italic ${progressionNote.didProgress ? 'text-primary-text' : 'text-muted-foreground/80'}`}>
+            <span className={`text-[0.75rem] italic ${progressionNote.didProgress ? 'text-primary-text' : 'text-muted-foreground/80'}`}>
               {addedOfferTaken ? `+${progressionNote.bodyweight?.offerKg ?? ''} kg for today: log the reps you get, and the next step is offered from there.` : progressionNote.note}
             </span>
             {progressionNote.bodyweight?.kind === 'add_load' && progressionNote.bodyweight.offerKg != null && onAcceptAddedOffer && !addedOfferTaken && (
@@ -465,10 +465,10 @@ export function ExerciseRow({
               className="inline-flex items-center gap-1 text-muted-foreground/60 hover:text-muted-foreground"
             >
               <Info className="size-2.5" />
-              <span className="text-[0.5625rem] italic">why this exercise</span>
+              <span className="text-[0.75rem] italic">why this exercise</span>
             </button>
             {explainedPick && (
-              <p className="mt-0.5 text-[0.625rem] text-muted-foreground/80 italic max-w-xs">{ex.selection_note}</p>
+              <p className="mt-0.5 text-[0.75rem] text-muted-foreground/80 italic max-w-xs">{ex.selection_note}</p>
             )}
           </div>
         )}

@@ -89,13 +89,13 @@ export function ShopDayCard({ profileId, exercisePlan, todayName, today, nowMs }
       style={{ background: 'var(--card)', borderRadius: 18, padding: 16, boxShadow: 'inset 3px 0 0 var(--primary)' }}
     >
       <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-1.5 font-semibold uppercase" style={{ fontSize: '0.65625rem', letterSpacing: '.16em', color: 'var(--primary-text)' }}>
+        <span className="flex items-center gap-1.5 font-semibold " style={{ fontSize: '0.75rem', color: 'var(--primary-text)' }}>
           <ShoppingBasket className="size-4" aria-hidden />
           Shopping
         </span>
         {state.weekAhead
-          ? <span className="text-[0.6875rem] text-muted-foreground" data-shop-day-scope>for the week ahead</span>
-          : state.outOfDate && <span className="text-[0.6875rem] font-semibold" style={{ color: 'var(--role-warn-text)' }} data-shop-day-scope>out of date</span>}
+          ? <span className="text-[0.75rem] text-muted-foreground" data-shop-day-scope>for the week ahead</span>
+          : state.outOfDate && <span className="text-[0.75rem] font-semibold" style={{ color: 'var(--role-warn-text)' }} data-shop-day-scope>out of date</span>}
       </div>
 
       <div className="mt-2 flex items-baseline gap-2.5">

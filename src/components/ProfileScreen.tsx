@@ -490,7 +490,7 @@ function EditableTextField({
       />
       {unit && <span className="text-xs text-muted-foreground">{unit}</span>}
       {outOfRange && range && (
-        <p role="status" data-testid="number-out-of-range" className="basis-full text-right text-[0.6875rem] text-muted-foreground">
+        <p role="status" data-testid="number-out-of-range" className="basis-full text-right text-[0.75rem] text-muted-foreground">
           That has to be {range}{unit ? ` ${unit}` : ''}, so it wasn't changed.
         </p>
       )}
@@ -624,7 +624,7 @@ function EditableTagList({
     <div className="space-y-1.5">
       <div className="flex flex-wrap gap-x-2.5 gap-y-2.5">
         {values.map(v => (
-          <Badge key={v} variant="secondary" className="text-[0.625rem] gap-1 pr-1">
+          <Badge key={v} variant="secondary" className="text-[0.75rem] gap-1 pr-1">
             {v}
             <button type="button" onClick={() => void remove(v)} disabled={saving} aria-label={`Remove ${v}`} className="hit-slop-44 disabled:opacity-50"><X className="size-2.5" /></button>
           </Badge>
@@ -697,11 +697,11 @@ const FACT_KIND_LABEL: Record<UserFactRow['kind'], string> = {
 
 function ProvenanceBadge({ source, createdAt }: { source: string; createdAt: string }) {
   // In words, never the stored label ("manual · Sep 16, 2026").
-  return <span className="text-[0.625rem] text-muted-foreground" data-testid="fact-source">{factSourceLine(source, createdAt)}</span>
+  return <span className="text-[0.75rem] text-muted-foreground" data-testid="fact-source">{factSourceLine(source, createdAt)}</span>
 }
 
 function EffectLine({ text }: { text: string }) {
-  return <p className="text-[0.6875rem] text-muted-foreground italic mt-0.5">{text}</p>
+  return <p className="text-[0.75rem] text-muted-foreground italic mt-0.5">{text}</p>
 }
 
 function factEffect(fact: UserFactRow): string {
@@ -1730,7 +1730,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                   {g.status === 'needs_baseline' && <EffectLine text="Waiting on a baseline before this can be tracked" />}
                   {g.trackable === 'directional' && <EffectLine text="Directional — biases your plan, never reported as a tracked percentage" />}
                   {g.trackable === 'measurable' && g.status === 'active' && (
-                    <div className="text-[0.6875rem] text-muted-foreground">
+                    <div className="text-[0.75rem] text-muted-foreground">
                       {progress.current != null
                         ? `Current: ${progress.current} · Target: ${g.target_value} · ${progress.percent}% there`
                         : `Baseline: ${g.baseline_value} · Target: ${g.target_value} · current not yet known`}
@@ -1762,7 +1762,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
         <div className="space-y-2">
           <h3 className="ds-label">Injuries</h3>
           <div className="space-y-2.5 text-sm">
-            <p className="text-[0.6875rem] leading-snug text-muted-foreground">Areas to work around. Picking one changes which exercises your plan gives you.</p>
+            <p className="text-[0.75rem] leading-snug text-muted-foreground">Areas to work around. Picking one changes which exercises your plan gives you.</p>
             {/* WHAT IS BEING EASED OFF RIGHT NOW (M25). A temporary change is
                 deliberately not one of the toggles below — it ends on its own
                 and must never become a lasting injury — so until 9 Oct 2026 it
@@ -1786,14 +1786,14 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                 <ToggleGroupItem
                   key={o.value}
                   value={o.value}
-                  className="h-11 rounded-full border px-3 text-[0.6875rem] data-[state=on]:border-primary data-[state=on]:text-primary-text"
+                  className="h-11 rounded-full border px-3 text-[0.75rem] data-[state=on]:border-primary data-[state=on]:text-primary-text"
                 >
                   {o.label}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
             {isPregnant(profile) && injuryCodes.includes('hips') && (
-              <p className="text-[0.6875rem] leading-snug text-muted-foreground" data-testid="profile-pelvic-pregnancy">{PELVIC_PREGNANCY_LINE}</p>
+              <p className="text-[0.75rem] leading-snug text-muted-foreground" data-testid="profile-pelvic-pregnancy">{PELVIC_PREGNANCY_LINE}</p>
             )}
             <OtherInjury
               pregnant={isPregnant(profile)}
@@ -1806,12 +1806,12 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                  would be the same silent discarding this fix is about. Said
                  plainly, with a way to clear each one. */
               <div className="space-y-1.5 pt-2" style={{ borderTop: '1px solid var(--hairline)' }}>
-                <p className="text-[0.6875rem] leading-snug text-muted-foreground">
+                <p className="text-[0.75rem] leading-snug text-muted-foreground">
                   These are saved but don't change your plan — the app can only work around the areas above. Tell your Personal TrAIner in Chat about anything else.
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {unrecognisedInjuries.map((v: string) => (
-                    <span key={v} className="inline-flex items-center gap-1 rounded-full border border-dashed px-2.5 py-1 text-[0.6875rem] text-muted-foreground">
+                    <span key={v} className="inline-flex items-center gap-1 rounded-full border border-dashed px-2.5 py-1 text-[0.75rem] text-muted-foreground">
                       {v}
                       <button
                         type="button"
@@ -1841,7 +1841,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                   type="button"
                   aria-pressed={on}
                   data-health={o.value}
-                  className="h-11 rounded-full border px-3 text-[0.6875rem]"
+                  className="h-11 rounded-full border px-3 text-[0.75rem]"
                   style={{ borderColor: on ? 'var(--primary)' : 'var(--border)', color: on ? 'var(--primary-text)' : 'var(--foreground)' }}
                   onClick={() => {
                     const current = healthConditionsOf(profile)
@@ -1853,7 +1853,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
           </div>
           {/* THE DUE DATE (his ruling 15 Nov 2026, "Ask due date"): optional; the app works out the weeks from it. */}
           {isPregnant(profile) && (
-            <label className="flex flex-col gap-1 pt-1 text-[0.6875rem] text-muted-foreground" data-testid="profile-due-date">
+            <label className="flex flex-col gap-1 pt-1 text-[0.75rem] text-muted-foreground" data-testid="profile-due-date">
               <span>Due date (optional): from 28 weeks the effort stays one notch lower and the weights hold.</span>
               <input
                 type="date"
@@ -1870,7 +1870,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
             </label>
           )}
           {hasHealthCondition(profile) && (
-            <p className="text-[0.6875rem] leading-snug text-muted-foreground" data-testid="profile-health-line">
+            <p className="text-[0.75rem] leading-snug text-muted-foreground" data-testid="profile-health-line">
               {healthConditionLine(healthConditionsOf(profile))}
             </p>
           )}
@@ -1897,13 +1897,13 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
             <div className="space-y-1">
               <span className="text-muted-foreground">Other training</span>
               {(profile.concurrent_activities ?? []).length === 0 ? (
-                <p className="text-[0.6875rem] leading-snug text-muted-foreground">None yet. Add one below, or tell your Personal TrAIner in chat ("I also do Muay Thai on Tuesday and Thursday evenings").</p>
+                <p className="text-[0.75rem] leading-snug text-muted-foreground">None yet. Add one below, or tell your Personal TrAIner in chat ("I also do Muay Thai on Tuesday and Thursday evenings").</p>
               ) : (
                 <div className="flex flex-wrap gap-x-2.5 gap-y-2.5">
                   {(profile.concurrent_activities ?? []).map(a => {
                     const key = `activity:${a.name}`
                     return (
-                      <Badge key={key} variant="secondary" className="text-[0.625rem] gap-1 pr-1">
+                      <Badge key={key} variant="secondary" className="text-[0.75rem] gap-1 pr-1">
                         {describeActivity(a)}
                         <button
                           type="button"
@@ -2086,7 +2086,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                 writing to one place rather than two. */}
             <div className="space-y-1.5">
               <span className="text-muted-foreground">Exercises to avoid</span>
-              <p className="text-[0.6875rem] leading-snug text-muted-foreground">Anything you'd rather never see in a session.</p>
+              <p className="text-[0.75rem] leading-snug text-muted-foreground">Anything you'd rather never see in a session.</p>
               <EditableTagList values={exerciseDislikeValues} onSave={saveDislikedExercises} placeholder="e.g. burpees" resetKey={exerciseAvoidReset} inputTestId="exercise-avoid-input" />
               {planBan && avoidBanTarget && (
                 <Suspense fallback={null}>
@@ -2132,7 +2132,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                 word about tags or the food database. */}
             <div ref={dietaryRef} className="space-y-1.5">
               <span className="text-muted-foreground">Dietary restrictions</span>
-              <p className="text-[0.6875rem] leading-snug text-muted-foreground">Diets and allergies the app enforces when building your meals.</p>
+              <p className="text-[0.75rem] leading-snug text-muted-foreground">Diets and allergies the app enforces when building your meals.</p>
               <ToggleGroup
                 type="multiple"
                 value={profile.dietary_preferences}
@@ -2144,7 +2144,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                   <ToggleGroupItem
                     key={o.value}
                     value={o.value}
-                    className="h-11 rounded-full border px-3 text-[0.6875rem] data-[state=on]:border-primary data-[state=on]:text-primary-text"
+                    className="h-11 rounded-full border px-3 text-[0.75rem] data-[state=on]:border-primary data-[state=on]:text-primary-text"
                   >
                     {o.label}
                   </ToggleGroupItem>
@@ -2156,7 +2156,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                   going silent when somebody turns Keto on here would leave the
                   app honest only to people who chose it on day one. */}
               {dietTargetCaveat(profile.dietary_preferences ?? []) && (
-                <p data-testid="diet-target-caveat" className="text-[0.6875rem] leading-snug text-muted-foreground">
+                <p data-testid="diet-target-caveat" className="text-[0.75rem] leading-snug text-muted-foreground">
                   {dietTargetCaveat(profile.dietary_preferences ?? [])}
                 </p>
               )}
@@ -2170,7 +2170,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                 as belonging only to the ToggleGroup, at the same space-y-3 gap
                 as every other unrelated field in this card, which risked
                 being misread as "the avoid-list doesn't have this limitation." */}
-            <p className="pt-2 text-[0.6875rem] leading-snug text-muted-foreground" style={{ borderTop: '1px solid var(--hairline)' }}>
+            <p className="pt-2 text-[0.75rem] leading-snug text-muted-foreground" style={{ borderTop: '1px solid var(--hairline)' }}>
               These filters check ingredients we recognise. We can't check brands,
               preparation, or cross-contamination. If you have a food allergy,
               always check ingredients yourself.
@@ -2183,12 +2183,12 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                 without splitting the two avoid lists, which sit together on purpose. */}
             <div className="space-y-1.5" data-testid="profile-food-likes">
               <span className="text-muted-foreground">Foods and meals I like</span>
-              <p className="text-[0.6875rem] leading-snug text-muted-foreground">New meals are made with these in mind, and they're favoured when each day's meals are picked. They never override what you avoid.</p>
+              <p className="text-[0.75rem] leading-snug text-muted-foreground">New meals are made with these in mind, and they're favoured when each day's meals are picked. They never override what you avoid.</p>
               <EditableTagList values={foodLikeValues} onSave={saveLikedFoods} placeholder="e.g. salmon, curry" foodSide="like" inputTestId="food-like-input" />
-              {likeRefusal && <p role="alert" data-testid="profile-like-refused" className="text-[0.6875rem] leading-snug text-[color:var(--role-warn-text)]">{likeRefusal}</p>}
+              {likeRefusal && <p role="alert" data-testid="profile-like-refused" className="text-[0.75rem] leading-snug text-[color:var(--role-warn-text)]">{likeRefusal}</p>}
               {heartedMeals.length > 0 && (
                 <div className="space-y-1 pt-1" data-testid="profile-hearted-meals">
-                  <p className="text-[0.6875rem] leading-snug text-muted-foreground">Meals you've hearted count too:</p>
+                  <p className="text-[0.75rem] leading-snug text-muted-foreground">Meals you've hearted count too:</p>
                   <ul className="flex flex-wrap gap-1.5">
                     {heartedMeals.map(name => (
                       <li key={name} className="flex items-center gap-1 rounded-full bg-[color:var(--surface-raised)] py-1 pl-2.5 pr-1 text-xs" data-hearted-meal={name} data-clashes={clashingHearts.has(name) ? 'yes' : 'no'}>
@@ -2206,7 +2206,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                     ))}
                   </ul>
                   {clashingHearts.size > 0 && (
-                    <p data-testid="profile-hearts-clash" className="text-[0.6875rem] leading-snug text-[color:var(--role-warn-text)]">
+                    <p data-testid="profile-hearts-clash" className="text-[0.75rem] leading-snug text-[color:var(--role-warn-text)]">
                       {[...clashingHearts].join(', ')} {clashingHearts.size === 1 ? 'clashes' : 'clash'} with what you avoid, so {clashingHearts.size === 1 ? "it isn't" : "they aren't"} served. {clashingHearts.size === 1 ? 'It comes' : 'They come'} back if that changes.
                     </p>
                   )}
@@ -2214,7 +2214,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
               )}
               {/* Outside the list, so a read that failed before anything was
                   shown still says so rather than looking like no hearts. */}
-              {heartError && <p className="text-[0.6875rem] text-[color:var(--role-warn-text)]">{heartError}</p>}
+              {heartError && <p className="text-[0.75rem] text-[color:var(--role-warn-text)]">{heartError}</p>}
             </div>
             {/* His own meals: under what he likes, because both are "what I already eat". */}
             <div ref={myMealsRef}><MyMealsSection source={myMeals ?? null} /></div>
@@ -2224,9 +2224,9 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
         <div className="space-y-3 text-sm">
             <div className="space-y-1.5">
               <span className="text-muted-foreground">Foods to avoid</span>
-              <p className="text-[0.6875rem] leading-snug text-muted-foreground">Anything else you'd rather not see. Matched by name.</p>
+              <p className="text-[0.75rem] leading-snug text-muted-foreground">Anything else you'd rather not see. Matched by name.</p>
               <EditableTagList values={hardFoodDislikeValues} onSave={saveDislikedFoods} placeholder="e.g. mushrooms" foodSide="avoid" inputTestId="food-avoid-input" />
-              {avoidTookLike && <p role="status" data-testid="profile-avoid-took-like" className="text-[0.6875rem] leading-snug text-muted-foreground">{avoidTookLike}</p>}
+              {avoidTookLike && <p role="status" data-testid="profile-avoid-took-like" className="text-[0.75rem] leading-snug text-muted-foreground">{avoidTookLike}</p>}
             </div>
             {/* Honesty-copy round — applies to BOTH fields above (the
                 canonical picker's tag-based checks AND the free-text
@@ -2237,7 +2237,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                 as belonging only to the ToggleGroup, at the same space-y-3 gap
                 as every other unrelated field in this card, which risked
                 being misread as "the avoid-list doesn't have this limitation." */}
-            <p className="pt-2 text-[0.6875rem] leading-snug text-muted-foreground" style={{ borderTop: '1px solid var(--hairline)' }}>
+            <p className="pt-2 text-[0.75rem] leading-snug text-muted-foreground" style={{ borderTop: '1px solid var(--hairline)' }}>
               These filters check ingredients we recognise. We can't check brands,
               preparation, or cross-contamination. If you have a food allergy,
               always check ingredients yourself.
@@ -2359,7 +2359,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                 </button>
               ))}
             </div>
-            <p className="mt-2 text-[0.71875rem] leading-[1.5] text-muted-foreground/80">
+            <p className="mt-2 text-[0.75rem] leading-[1.5] text-muted-foreground/80">
               Reduced-motion system settings always show replies instantly, regardless of this choice.
             </p>
           </div>
@@ -2655,13 +2655,13 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
           <h3 className="text-[1.1875rem] font-semibold tracking-[-.02em]">Your data</h3>
           <div className="body-panel space-y-3 p-[18px] text-sm">
             <div className="space-y-1.5">
-              <p className="text-[0.6875rem] leading-snug text-muted-foreground">
+              <p className="text-[0.75rem] leading-snug text-muted-foreground">
                 Everything the app has stored about you, as one file.
               </p>
               <Button size="sm" variant="outline" className="h-11 text-xs" onClick={handleDownloadData} disabled={dataBusy !== null}>
                 {dataBusy === 'export' ? 'Gathering…' : 'Download my data'}
               </Button>
-              {exportNote && <p className="text-[0.6875rem] leading-snug text-muted-foreground">{exportNote}</p>}
+              {exportNote && <p className="text-[0.75rem] leading-snug text-muted-foreground">{exportNote}</p>}
             </div>
 
             {/* START A NEW PLAN (4 Dec 2026, his "Build as recommended"): it was drawn as red as Delete everything, in a
@@ -2671,11 +2671,11 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
               <Button variant="outline" className="hit-slop-44 h-11 w-full" data-testid="profile-new-plan" onClick={() => { onOpenChange(false); onNewPlan() }}>
                 Start a new plan…
               </Button>
-              <p className="text-[0.6875rem] leading-snug text-muted-foreground">{NEW_PLAN_LINE}</p>
+              <p className="text-[0.75rem] leading-snug text-muted-foreground">{NEW_PLAN_LINE}</p>
             </div>
 
             <div className="space-y-1.5 pt-3" style={{ borderTop: '1px solid var(--hairline)' }}>
-              <p className="text-[0.6875rem] leading-snug text-muted-foreground">
+              <p className="text-[0.75rem] leading-snug text-muted-foreground">
                 Deleting removes your account and its sign-in (your email too), your plan, your meals, every weigh-in and logged set, and your whole chat history. It cannot be undone, and there is no copy.
               </p>
               {!deleteArmed ? (
@@ -2692,7 +2692,7 @@ export function ProfileScreen({ planUpdate, gpWalksAhead = false, open, onOpenCh
                    for the one action in this app that destroys everything and
                    cannot be undone. */
                 <div className="space-y-2">
-                  <label className="block text-[0.6875rem] leading-snug">
+                  <label className="block text-[0.75rem] leading-snug">
                     Type <span className="font-semibold">delete</span> to confirm.
                     <Input
                       value={deleteConfirm}
@@ -2744,14 +2744,14 @@ function OtherInjury({ pregnant, onTick, onSave }: { pregnant: boolean; onTick: 
   if (!open) {
     return (
       <button type="button" data-testid="injury-other-open" onClick={() => { setOpen(true); setMessage(null) }}
-        className="h-11 rounded-full border border-dashed px-3 text-[0.6875rem] text-muted-foreground">
+        className="h-11 rounded-full border border-dashed px-3 text-[0.75rem] text-muted-foreground">
         ＋ Other (describe)
       </button>
     )
   }
   return (
     <div className="space-y-2 rounded-lg border p-2.5" data-testid="injury-other">
-      <label htmlFor="injury-other-text" className="text-[0.6875rem] font-medium">What hurts, and where?</label>
+      <label htmlFor="injury-other-text" className="text-[0.75rem] font-medium">What hurts, and where?</label>
       <Input id="injury-other-text" data-testid="injury-other-text" value={text} onChange={e => { setText(e.target.value); setMessage(null) }}
         placeholder="e.g. my right big toe" className="h-11 text-sm" />
       <div className="flex flex-col gap-1.5">
@@ -2764,7 +2764,7 @@ function OtherInjury({ pregnant, onTick, onSave }: { pregnant: boolean; onTick: 
         ))}
       </div>
       {message && <p className="text-[0.75rem] leading-snug" role="status" data-testid="injury-other-message">{message}</p>}
-      <button type="button" className="h-11 text-[0.6875rem] text-muted-foreground underline" onClick={() => { setOpen(false); setText(''); setMessage(null) }}>Close</button>
+      <button type="button" className="h-11 text-[0.75rem] text-muted-foreground underline" onClick={() => { setOpen(false); setText(''); setMessage(null) }}>Close</button>
     </div>
   )
 }
@@ -2835,7 +2835,7 @@ function AddSportForm({ onSave }: { onSave: (activity: import('@/lib/types').Con
           ))}
         </div>
       </div>
-      {error && <p role="alert" className="text-[0.6875rem] text-[color:var(--role-warn-text)]" data-testid="add-sport-error">{error}</p>}
+      {error && <p role="alert" className="text-[0.75rem] text-[color:var(--role-warn-text)]" data-testid="add-sport-error">{error}</p>}
       <div className="flex gap-2">
         <Button type="button" variant="outline" className="min-h-11 flex-1" onClick={() => { setOpen(false); setError(null) }}>Cancel</Button>
         <Button type="button" className="min-h-11 flex-1" disabled={saving} data-testid="add-sport-save" onClick={() => void save()}>Save</Button>

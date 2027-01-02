@@ -94,7 +94,7 @@ export function LoadCeilingPrompt({
         {/* Shown only once something has been typed, so an empty field is not
             greeted with an error the moment the card appears. */}
         {value !== '' && !valid && (
-          <p className="mt-1 text-[0.6875rem] text-muted-foreground">
+          <p className="mt-1 text-[0.75rem] text-muted-foreground">
             Give a number between {LOAD_CEILING_MIN_KG} and {LOAD_CEILING_MAX_KG}kg.
           </p>
         )}

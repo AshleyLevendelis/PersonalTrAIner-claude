@@ -670,10 +670,9 @@ export function MealPlan({
       )}
       {/* AN UPCOMING DAY'S PLANNED TOTALS AND VERDICT ARE ITS RINGS CARD NOW (W1, 11 Nov 2026), with its add-to-list. */}
       {/* Not while meals are still being built: a half-built day read as "kcal under" (the coeliac nurse, 15 Nov). */}
-      {targets && !upcoming && !isGenerating && <TotalsHero totals={shown.totals} targets={targets} chosen={chosen} eaten={new Set((Object.keys(loggedBySlot) as MealSlotName[]).filter(sl => (loggedBySlot[sl] ?? []).length > 0))} />}
       {/* Not "too far to fix by changing portions" while the offer above says it can resize them (22 Dec 2026). */}
       {aroundLine && !(resizeOffered && shown.aroundEaten.kind === 'too_far') && (
-        <p className="flex items-start justify-between gap-3 text-[0.71875rem] text-muted-foreground" data-testid="around-eaten" data-kind={shown.aroundEaten.kind}>
+        <p className="flex items-start justify-between gap-3 text-[0.75rem] text-muted-foreground" data-testid="around-eaten" data-kind={shown.aroundEaten.kind}>
           <span>{aroundLine}</span>
           {shown.aroundEaten.kind === 'resized' && (
             <button type="button" className="hit-slop-44 shrink-0 font-semibold text-primary-text" data-testid="around-eaten-undo" onClick={() => setKept(true)}>Undo</button>
@@ -685,7 +684,7 @@ export function MealPlan({
       )}
 
       {heldLine && heldAround && (
-        <p className="flex items-start justify-between gap-3 text-[0.71875rem] text-muted-foreground" data-testid="held-around" data-kind={heldAround.kind}>
+        <p className="flex items-start justify-between gap-3 text-[0.75rem] text-muted-foreground" data-testid="held-around" data-kind={heldAround.kind}>
           <span>{heldLine}</span>
           {heldAround.kind === 'resized' && onKeepHeldSizes && (
             <button type="button" className="hit-slop-44 shrink-0 font-semibold text-primary-text" data-testid="held-around-undo" onClick={() => onKeepHeldSizes(date, true)}>Undo</button>
@@ -696,34 +695,8 @@ export function MealPlan({
         </p>
       )}
 
-      {/* FREESTYLE, A DAY AT A TIME (his 13 Nov 2026 strategy, slice 4a): one control for the day, and its line. */}
-      {freestyle && targets && (() => {
-        const eatenNow = new Set((Object.keys(loggedBySlot) as MealSlotName[]).filter(sl => (loggedBySlot[sl] ?? []).length > 0))
-        const on = isFreestyleDay(chosen, eatenNow)
-        const dayDate = date
-        const dayName = upcoming ? upcoming.dayName : 'Today'
-        // Not "return (" + JSX: test:app-tour counts those as the component's own render branches.
-        const control = (
-          <div className="flex flex-col gap-1">
-            <button type="button" disabled={freeBusy} data-testid={on ? 'freestyle-back' : 'freestyle-on'}
-              className="flex min-h-[44px] items-center self-start text-[0.8125rem] font-semibold text-primary-text"
-              onClick={async () => {
-                setFreeBusy(true)
-                try {
-                  if (on) setFreeLine((await freestyle.clear(dayDate)) ? FREESTYLE_WORDS.cleared(dayName) : FREESTYLE_WORDS.notSaved)
-                  else { const r = await freestyle.mark(dayDate); setFreeLine(r.ok ? FREESTYLE_WORDS.marked(dayName) : r.reason ?? FREESTYLE_WORDS.notSaved) }
-                } finally { setFreeBusy(false) }
-              }}>
-              {on ? FREESTYLE_WORDS.back : FREESTYLE_WORDS.offer}
-            </button>
-            {freeLine && <p className="text-[0.71875rem] text-muted-foreground" data-testid="freestyle-line">{freeLine}</p>}
-          </div>
-        )
-        return control
-      })()}
-
       {outLine && (
-        <p className="flex items-start justify-between gap-3 text-[0.71875rem] text-muted-foreground" data-testid="eating-out-line">
+        <p className="flex items-start justify-between gap-3 text-[0.75rem] text-muted-foreground" data-testid="eating-out-line">
           <span>{outLine.text}</span>
           {outLine.undo && clearOut && (
             <button type="button" disabled={outBusy} className="hit-slop-44 shrink-0 font-semibold text-primary-text" data-testid="eating-out-undo"
@@ -782,6 +755,35 @@ export function MealPlan({
         ))}
       </div>
 
+      {/* THE DAY'S PLANNED TOTAL AND FREESTYLE STAND UNDER THE MEALS THEY ADD UP (2 Jan 2027, his "fix all eight"): above them
+          they pushed the meals off the screen, and the total said again what the offer above had just said. */}
+      {targets && !upcoming && !isGenerating && <TotalsHero offered={resizeOffered} totals={shown.totals} targets={targets} chosen={chosen} eaten={new Set((Object.keys(loggedBySlot) as MealSlotName[]).filter(sl => (loggedBySlot[sl] ?? []).length > 0))} />}
+      {/* FREESTYLE, A DAY AT A TIME (his 13 Nov 2026 strategy, slice 4a): one control for the day, and its line. */}
+      {freestyle && targets && (() => {
+        const eatenNow = new Set((Object.keys(loggedBySlot) as MealSlotName[]).filter(sl => (loggedBySlot[sl] ?? []).length > 0))
+        const on = isFreestyleDay(chosen, eatenNow)
+        const dayDate = date
+        const dayName = upcoming ? upcoming.dayName : 'Today'
+        // Not "return (" + JSX: test:app-tour counts those as the component's own render branches.
+        const control = (
+          <div className="flex flex-col gap-1">
+            <button type="button" disabled={freeBusy} data-testid={on ? 'freestyle-back' : 'freestyle-on'}
+              className="flex min-h-[44px] items-center self-start text-[0.8125rem] font-semibold text-primary-text"
+              onClick={async () => {
+                setFreeBusy(true)
+                try {
+                  if (on) setFreeLine((await freestyle.clear(dayDate)) ? FREESTYLE_WORDS.cleared(dayName) : FREESTYLE_WORDS.notSaved)
+                  else { const r = await freestyle.mark(dayDate); setFreeLine(r.ok ? FREESTYLE_WORDS.marked(dayName) : r.reason ?? FREESTYLE_WORDS.notSaved) }
+                } finally { setFreeBusy(false) }
+              }}>
+              {on ? FREESTYLE_WORDS.back : FREESTYLE_WORDS.offer}
+            </button>
+            {freeLine && <p className="text-[0.75rem] text-muted-foreground" data-testid="freestyle-line">{freeLine}</p>}
+          </div>
+        )
+        return control
+      })()}
+
       {/* UNDER THE LIST: the allergy line (it qualifies every meal above, so
           it reads after them) and Regenerate all — kept because this is its
           ONLY call site, and dropping it to match the frame would delete the
@@ -799,7 +801,7 @@ export function MealPlan({
             onClick={() => setConfirmRegenerateAll(true)}
             disabled={isGenerating}
             data-testid="regenerate-all"
-            className="hit-slop-44 flex shrink-0 items-center gap-1.5 text-[0.6875rem] font-semibold text-muted-foreground disabled:opacity-50"
+            className="hit-slop-44 flex shrink-0 items-center gap-1.5 text-[0.75rem] font-semibold text-muted-foreground disabled:opacity-50"
           >
             {isGenerating ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />}
             Regenerate all
@@ -932,7 +934,7 @@ export function AddDayToGrocery({ upcoming }: { upcoming: UpcomingMealDay }) {
         Add {upcoming.dayName} to the shopping list
       </button>
       {state === 'failed' && (
-        <p className="text-[0.71875rem] text-[color:var(--role-warn-text)]">That didn't go onto the list. Try again in a moment.</p>
+        <p className="text-[0.75rem] text-[color:var(--role-warn-text)]">That didn't go onto the list. Try again in a moment.</p>
       )}
     </div>
   )
@@ -964,7 +966,7 @@ function EmptySlotRow({ slot, isGenerating, onRegenerate, line }: { slot: MealSl
 }
 
 /** One hero number (today's planned calories) + a 2px progress line + a quiet tabular-mono macro row — replaces the old dual progress-bar TotalsBar. */
-function TotalsHero({ totals, targets, chosen, eaten }: { totals: MacroTargets; targets: MacroTargets; chosen: Partial<Record<MealSlotName, PoolOption>>; eaten: ReadonlySet<MealSlotName> }) {
+function TotalsHero({ totals, targets, chosen, eaten, offered = false }: { offered?: boolean; totals: MacroTargets; targets: MacroTargets; chosen: Partial<Record<MealSlotName, PoolOption>>; eaten: ReadonlySet<MealSlotName> }) {
   const useShowNumbersFlag = useShowNumbers()
   // THE ENGINE'S VERDICT, NOT A SECOND OPINION. This component had its own
   // rule for "on the number" (calories within 30 kcal, protein and carbs
@@ -997,13 +999,14 @@ function TotalsHero({ totals, targets, chosen, eaten }: { totals: MacroTargets; 
           Meals planned <span className="tabular-mono font-semibold text-foreground" data-testid="day-kcal">{Math.round(totals.calories).toLocaleString('en-GB')}</span> kcal
         </span>
         <span className="flex items-center gap-1 text-[0.75rem] text-muted-foreground">
-          {band && <BandMark band={band} />}
-          <span data-testid="day-verdict" data-band={band ?? undefined}>{deltaLabel}</span>
+          {/* Said once: while the offer above names the gap, this row is the total alone. */}
+          {!offered && band && <BandMark band={band} />}
+          {!offered && <span data-testid="day-verdict" data-band={band ?? undefined}>{deltaLabel}</span>}
           <ChevronDown aria-hidden className={`size-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
         </span>
       </button>
       {open && (
-        <div className="flex items-baseline gap-4 pb-1 tabular-mono text-[0.6875rem]" data-planned-macros>
+        <div className="flex items-baseline gap-4 pb-1 tabular-mono text-[0.75rem]" data-planned-macros>
           <span className={proteinAchieved ? 'text-primary-text glow-mint' : 'text-muted-foreground'}>
             {Math.round(totals.protein)} / {targets.protein} P
           </span>
@@ -1557,7 +1560,7 @@ function MealSlotRow({
            tap, which the browser driver caught: someone who has just added an
            allergen tag is exactly the person who should not have to go looking
            for the sentence that says this morning's meal contained it. */
-        <p className="-mt-1 pb-2 pl-[38px] text-[0.71875rem] leading-snug text-muted-foreground">
+        <p className="-mt-1 pb-2 pl-[38px] text-[0.75rem] leading-snug text-muted-foreground">
           {eatenNote}
         </p>
       )}
@@ -1598,7 +1601,7 @@ function MealSlotRow({
                   {useShowNumbersFlag && (<div className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <span className="flex items-baseline gap-1" data-testid="meal-sheet-kcal">
                       <span className="tabular-mono text-[0.9375rem] font-bold">{Math.round(headerMacros?.calories ?? option.macros.calories)}</span>
-                      <span className="text-[0.6875rem] text-muted-foreground">kcal</span>
+                      <span className="text-[0.75rem] text-muted-foreground">kcal</span>
                     </span>
                     <MacroLine protein={headerMacros?.protein ?? option.macros.protein} carbs={headerMacros?.carbs ?? option.macros.carbs} fat={headerMacros?.fat ?? option.macros.fat} />
                   </div>)}
@@ -1645,7 +1648,7 @@ function MealSlotRow({
                 </div>
               </div>
               {favouriteError && (
-                <p role="status" className="-mt-2 text-[0.71875rem] text-[color:var(--role-warn-text)]" data-testid="meal-favourite-error">{favouriteError}</p>
+                <p role="status" className="-mt-2 text-[0.75rem] text-[color:var(--role-warn-text)]" data-testid="meal-favourite-error">{favouriteError}</p>
               )}
 
               {/* RECIPE / SWAP. The swap tab is there whenever the open row had a swap (other dishes, or "More
@@ -1670,7 +1673,7 @@ function MealSlotRow({
               )}
               {(swapNote || (swapUndo && option?.name === swapUndo.to && !isLogged)) && (
                 <div className="flex items-start gap-3">
-                  <p className="min-w-0 flex-1 text-[0.71875rem] text-muted-foreground" data-testid="swap-knock-on">{swapNote ? swapNote.join(' ') : `Swapped to ${swapUndo?.to}.`}</p>
+                  <p className="min-w-0 flex-1 text-[0.75rem] text-muted-foreground" data-testid="swap-knock-on">{swapNote ? swapNote.join(' ') : `Swapped to ${swapUndo?.to}.`}</p>
                   {swapUndo && option?.name === swapUndo.to && !isLogged && (
                     <button type="button" className="hit-slop-44 shrink-0 text-[0.75rem] font-semibold text-primary-text" disabled={undoBusy} onClick={() => void runSwapUndo()} data-testid="swap-undo">Undo</button>
                   )}
@@ -1683,7 +1686,7 @@ function MealSlotRow({
                       "leftovers" line under what he ate, with the explanation at the bottom. What he logged is the heading;
                       the plan's dish is one line at the top, and its recipe is not drawn. */}
                   {planMovedOn && (
-                    <p className="text-[0.71875rem] leading-snug text-muted-foreground" data-testid="meal-planned-instead">
+                    <p className="text-[0.75rem] leading-snug text-muted-foreground" data-testid="meal-planned-instead">
                       Planned: {option.name}. You logged something else, so its recipe isn't shown.
                     </p>
                   )}
@@ -1718,7 +1721,7 @@ function MealSlotRow({
                                   onClick={() => { setEditNote(null); setEditUndo(null); setEditingLine(prev => (prev === i ? null : i)) }}
                                 >
                                   {text}
-                                  <span className="shrink-0 text-[0.625rem] text-muted-foreground">Change</span>
+                                  <span className="shrink-0 text-[0.75rem] text-muted-foreground">Change</span>
                                 </button>
                               ) : (
                                 <div className="py-1">{text}</div>
@@ -1742,7 +1745,7 @@ function MealSlotRow({
                         })}
                       </div>
                       {editNote && (
-                        <p className="flex items-center justify-between gap-3 text-[0.71875rem] text-muted-foreground" data-testid="meal-edit-note">
+                        <p className="flex items-center justify-between gap-3 text-[0.75rem] text-muted-foreground" data-testid="meal-edit-note">
                           <span>{editNote}.</span>
                           {editUndo && <button type="button" className="hit-slop-44 shrink-0 font-semibold text-primary-text" disabled={undoBusy} onClick={() => void runEditUndo()} data-testid="meal-edit-undo">Undo</button>}
                         </p>
@@ -1785,7 +1788,7 @@ function MealSlotRow({
                     )
                   })()}
                   {addNote && (
-                    <p className="flex items-center justify-between gap-3 text-[0.71875rem] text-muted-foreground" data-testid="meal-add-note">
+                    <p className="flex items-center justify-between gap-3 text-[0.75rem] text-muted-foreground" data-testid="meal-add-note">
                       <span>{addNote}.</span>
                       {editUndo && <button type="button" className="hit-slop-44 shrink-0 font-semibold text-primary-text" disabled={undoBusy} onClick={() => void runEditUndo()} data-testid="meal-edit-undo">Undo</button>}
                     </p>
@@ -1797,11 +1800,11 @@ function MealSlotRow({
                       defect fixed the same morning, and the app would look broken to
                       exactly the person most likely to notice. */}
                   {!planMovedOn && option.leftoverFrom === 'dinner' && (
-                    <p className="text-[0.71875rem] text-muted-foreground" data-meal-leftover={option.name}>{COOK_ONCE.lunch}</p>
+                    <p className="text-[0.75rem] text-muted-foreground" data-meal-leftover={option.name}>{COOK_ONCE.lunch}</p>
                   )}
                   {/* The batch rows below say it line by line; this sentence stands only where they cannot be drawn. */}
                   {!planMovedOn && option.reusedTomorrow === true && !(option.keepForTomorrow && cookAndKeep(option.ingredients, option.keepForTomorrow)) && (
-                    <p className="text-[0.71875rem] text-muted-foreground" data-meal-cook-extra={option.name}>{COOK_ONCE.dinner}</p>
+                    <p className="text-[0.75rem] text-muted-foreground" data-meal-cook-extra={option.name}>{COOK_ONCE.dinner}</p>
                   )}
                   {/* COOK X, KEEP Y (runs 7-10, H37): the batch, line by line, so tomorrow's bigger lunch portion is a fact
                       tonight rather than a surprise tomorrow. Amounts in the kitchen's own steps, the card's own wording. */}
@@ -1812,7 +1815,7 @@ function MealSlotRow({
                     const said = rows.map(r => ({ r, words: cookKeepWords(r, name => isToTaste(lookupIngredient(name))) })).filter((x): x is { r: typeof x.r; words: string } => !!x.words)
                     if (said.length === 0) return null
                     return (
-                      <div className="space-y-0.5 text-[0.71875rem] text-muted-foreground" data-meal-cook-keep={option.name} data-meal-cook-extra={option.name}>
+                      <div className="space-y-0.5 text-[0.75rem] text-muted-foreground" data-meal-cook-keep={option.name} data-meal-cook-extra={option.name}>
                         <p>{COOK_ONCE.batchHeading}</p>
                         <ul className="space-y-0.5">
                           {said.map(({ r, words }) => (
@@ -1845,7 +1848,7 @@ function MealSlotRow({
                           <li key={i} className="flex gap-2.5 text-[0.78125rem] leading-[1.45] text-foreground" data-method-step={i + 1}>
                             <span
                               aria-hidden
-                              className="tabular-mono flex size-5 shrink-0 items-center justify-center rounded-full text-[0.6875rem] font-bold"
+                              className="tabular-mono flex size-5 shrink-0 items-center justify-center rounded-full text-[0.75rem] font-bold"
                               style={{ background: 'rgba(var(--glow-rgb), .14)', color: 'var(--primary-text)' }}
                             >
                               {i + 1}
@@ -1868,7 +1871,7 @@ function MealSlotRow({
                   {!planMovedOn && displayTags(option.tags).length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {displayTags(option.tags).map(t => (
-                        <span key={t} className="rounded-full bg-[color:var(--surface-raised)] px-2 py-0.5 text-[0.625rem] text-muted-foreground">{t}</span>
+                        <span key={t} className="rounded-full bg-[color:var(--surface-raised)] px-2 py-0.5 text-[0.75rem] text-muted-foreground">{t}</span>
                       ))}
                     </div>
                   )}
@@ -1943,11 +1946,11 @@ function MealSlotRow({
                             data-eating-out-size={size}
                           >
                             <span className="text-[0.8125rem] font-semibold">{outSaving === size ? 'Saving…' : EATING_OUT_WORDS.sizeLabel[size]}</span>
-                            <span className="text-[0.65625rem] leading-tight text-muted-foreground">{EATING_OUT_WORDS.sizeHint[size]}</span>
+                            <span className="text-[0.75rem] leading-tight text-muted-foreground">{EATING_OUT_WORDS.sizeHint[size]}</span>
                           </button>
                         ))}
                       </div>
-                      {outError && <p role="alert" className="text-[0.71875rem] text-[color:var(--role-warn-text)]" data-testid="eating-out-error">{outError}</p>}
+                      {outError && <p role="alert" className="text-[0.75rem] text-[color:var(--role-warn-text)]" data-testid="eating-out-error">{outError}</p>}
                     </div>
                   )}
                   {moveOpen && ((moveContext && onMealPickApplied) || dayMove) && (
@@ -1968,7 +1971,7 @@ function MealSlotRow({
                   )}
                   {moveNote && (
                     <div ref={moveNoteRef} className="flex items-center gap-2" data-testid="meal-move-note-row">
-                      <p className="min-w-0 flex-1 text-[0.71875rem] text-muted-foreground" data-testid="meal-move-note">{moveNote}</p>
+                      <p className="min-w-0 flex-1 text-[0.75rem] text-muted-foreground" data-testid="meal-move-note">{moveNote}</p>
                       {moveUndo && (
                         <button
                           type="button"
@@ -2035,13 +2038,13 @@ function MealSlotRow({
                               you cannot choose. */}
                           <p className="line-clamp-2 text-xs font-medium">{alt.name}</p>
                           {verdict.ok ? (
-                            <p className="tabular-mono text-[0.65625rem] text-muted-foreground">{Math.round(alt.macros.calories)} kcal · P {Math.round(alt.macros.protein)}g</p>
+                            <p className="tabular-mono text-[0.75rem] text-muted-foreground">{Math.round(alt.macros.calories)} kcal · P {Math.round(alt.macros.protein)}g</p>
                           ) : (
-                            <p className="text-[0.65625rem] text-[color:var(--role-warn)]">{verdict.message ?? "Clashes with what you've said you avoid"}</p>
+                            <p className="text-[0.75rem] text-[color:var(--role-warn)]">{verdict.message ?? "Clashes with what you've said you avoid"}</p>
                           )}
                         </div>
                         {verdict.ok && (
-                          <span className={`tabular-mono shrink-0 text-[0.65625rem] ${Math.abs(calDelta) < 20 ? 'text-muted-foreground' : calDelta > 0 ? 'text-[color:var(--role-warn)]' : 'text-primary-text'}`}>
+                          <span className={`tabular-mono shrink-0 text-[0.75rem] ${Math.abs(calDelta) < 20 ? 'text-muted-foreground' : calDelta > 0 ? 'text-[color:var(--role-warn)]' : 'text-primary-text'}`}>
                             {calDelta > 0 ? '+' : ''}{calDelta} kcal, {proteinDelta > 0 ? '+' : ''}{proteinDelta}g P
                           </span>
                         )}
@@ -2080,7 +2083,7 @@ function MealSlotRow({
                       {findingMore ? 'Finding more options…' : 'More options'}
                     </button>
                   )}
-                  {findMoreNote && <p className="px-1 text-[0.65625rem] text-muted-foreground">{findMoreNote}</p>}
+                  {findMoreNote && <p className="px-1 text-[0.75rem] text-muted-foreground">{findMoreNote}</p>}
                 </div>
                 {/* HIS OWN MEALS ARE ADDED ON PROFILE; this is the way there from where he is choosing a meal.
                     UNDER the list, not in it: the list holds dishes, and this is not one
@@ -2102,7 +2105,7 @@ function MealSlotRow({
                    is greyed out, and a reason that arrives after the action
                    has already been refused is not an explanation.
                    NOT for an eaten meal (item 9) — that gets eatenNote on the row. */
-                <p className="flex items-start gap-1.5 rounded-xl bg-[color:var(--role-warn-bg)] px-3 py-2 text-[0.71875rem] leading-snug text-[color:var(--role-warn-text)]">
+                <p className="flex items-start gap-1.5 rounded-xl bg-[color:var(--role-warn-bg)] px-3 py-2 text-[0.75rem] leading-snug text-[color:var(--role-warn-text)]">
                   <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
                   <span>
                     {restriction.message} {upcoming ? 'Swap it for that day.' : 'Swap it, or regenerate this meal.'}
@@ -2125,7 +2128,7 @@ function MealSlotRow({
                    calories that didn't add up and no row admitting why. Sits
                    above the button, like the restriction banner, because it
                    explains what that button is about to do. */
-                <p className="flex items-start gap-1.5 rounded-xl bg-[color:var(--role-warn-bg)] px-3 py-2 text-[0.71875rem] leading-snug text-[color:var(--role-warn-text)]">
+                <p className="flex items-start gap-1.5 rounded-xl bg-[color:var(--role-warn-bg)] px-3 py-2 text-[0.75rem] leading-snug text-[color:var(--role-warn-text)]">
                   <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
                   <span>
                     Logged {loggedEvents.length} times, so today&apos;s totals are counting {Math.round(loggedKcal)} kcal
@@ -2334,7 +2337,7 @@ function MealStatus({ variant }: { variant: 'upnext' | 'later' | 'eaten' }) {
   }
   return variant === 'upnext'
     ? <span aria-hidden data-meal-status="upnext" className="size-[26px] shrink-0 rounded-full" style={{ border: '2px solid var(--primary)', boxShadow: '0 0 calc(10px * var(--glow-strength, 1)) rgba(var(--glow-rgb), .45)' }} />
-    : <span aria-hidden data-meal-status="later" className="size-[26px] shrink-0 rounded-full" style={{ border: '1.5px solid color-mix(in srgb, var(--foreground) 18%, transparent)' }} />
+    : <span aria-hidden data-meal-status="later" className="size-[26px] shrink-0 rounded-full" style={{ border: '2px solid color-mix(in srgb, var(--foreground) 55%, transparent)' }} />
 }
 
 /**
@@ -2354,7 +2357,7 @@ function MacroLine({ protein, carbs, fat, className }: { protein: number; carbs:
     <span className={`flex items-baseline gap-3 ${className ?? ''}`} data-meal-macros>
       {parts.map(([letter, grams, color]) => (
         <span key={letter} className="flex items-baseline gap-1 whitespace-nowrap">
-          <span className="text-[0.65625rem] font-semibold tracking-[.04em]" style={{ color }}>{letter}</span>
+          <span className="text-[0.75rem] font-semibold tracking-[.04em]" style={{ color }}>{letter}</span>
           <span className="text-[0.75rem] font-medium tabular-nums tracking-[-.01em]" style={{ color: 'color-mix(in srgb, var(--foreground) 60%, var(--text-tertiary))' }}>{Math.round(grams)}g</span>
         </span>
       ))}

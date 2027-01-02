@@ -44,7 +44,7 @@ import type { WorkoutDay } from '@/lib/types'
 // ---------------------------------------------------------------------------
 
 /** 9.5px uppercase micro-label — the card's smallest voice, used for every section heading and the track's two ends. */
-const MICRO = 'text-[0.59375rem] uppercase tracking-[.12em] whitespace-nowrap'
+const MICRO = 'text-[0.75rem] whitespace-nowrap'
 
 /**
  * THE SEGMENTED WEEK TRACK, replacing "This week: 3 of 3 sessions done."
@@ -179,7 +179,7 @@ function ActivityLogEntry({ alsoLabel = false, claimed = [], receiptsAbove = fal
       {/* Dropped when the day already prescribes something: the plan DOES
           change on such a day, it just changed before you got here. */}
       {!alsoLabel && (
-        <p className="mx-0.5 text-[0.6875rem] leading-[1.4] text-muted-foreground">
+        <p className="mx-0.5 text-[0.75rem] leading-[1.4] text-muted-foreground">
           Logs it for today. Your plan doesn&apos;t change.
         </p>
       )}
@@ -236,7 +236,7 @@ function PlanActionRow({
       <Icon className="size-4 shrink-0 text-[color:var(--role-ai-text)]" />
       <span className="flex-1 min-w-0">
         <span className="block text-[0.8125rem] text-foreground leading-tight">{title}</span>
-        <span className="block text-[0.6875rem] text-muted-foreground leading-tight mt-0.5">{subtitle}</span>
+        <span className="block text-[0.75rem] text-muted-foreground leading-tight mt-0.5">{subtitle}</span>
       </span>
       <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
     </button>
@@ -322,7 +322,7 @@ function TomorrowPreview({
             "Walk · 0 exercises" was the same lie the empty card told, one row
             smaller. The caller says what the day is measured in — exercises,
             or minutes — and this does not reformat it. */}
-        <span className="text-[0.71875rem] text-muted-foreground leading-tight truncate">{tomorrow.detail}</span>
+        <span className="text-[0.75rem] text-muted-foreground leading-tight truncate">{tomorrow.detail}</span>
       </span>
       <ChevronRight className="size-4 text-muted-foreground shrink-0" />
     </button>
@@ -521,7 +521,7 @@ export function MovedDayCard({
           {onTrainAnyway && <TrainAnyway options={trainAnywayOptions} advice={trainAnywayAdvice} onPick={onTrainAnyway} />}
         </PlanActions>
         {failed && (
-          <p className="mt-2 text-[0.6875rem] leading-[1.4] text-[color:var(--role-warn-text)]">
+          <p className="mt-2 text-[0.75rem] leading-[1.4] text-[color:var(--role-warn-text)]">
             That didn&apos;t save — the session is still on {toDayName}. Try again in a moment.
           </p>
         )}

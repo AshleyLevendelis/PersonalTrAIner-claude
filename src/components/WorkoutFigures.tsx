@@ -32,7 +32,7 @@ function Stat({ value, unit, label, color, id }: { value: string; unit?: string;
         <span className="tabular-mono text-[1.375rem] font-bold leading-none tracking-[-.02em] text-foreground">{value}</span>
         {unit && <span className="truncate text-[0.75rem] font-medium text-text-tertiary">{unit}</span>}
       </span>
-      <span className="mt-1.5 block text-[0.625rem] font-semibold uppercase tracking-[.12em] text-muted-foreground">{label}</span>
+      <span className="mt-1.5 block text-[0.75rem] font-semibold text-muted-foreground">{label}</span>
     </div>
   )
 }
@@ -62,7 +62,7 @@ function HeartChart({ samples, start, end, avg, max }: { samples: readonly Heart
   return (
     <div data-heart-chart>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[0.625rem] font-semibold uppercase tracking-[.12em] text-muted-foreground">Heart rate</span>
+        <span className="text-[0.75rem] font-semibold text-muted-foreground">Heart rate</span>
         <span className="tabular-mono text-[0.75rem] text-text-tertiary" data-heart-chart-read aria-live="polite">
           {read && readAt ? `${read.bpm} bpm at ${hhmm(readAt)}` : range ? `${range.low}–${range.high} bpm` : ''}
         </span>
@@ -94,7 +94,7 @@ function HeartChart({ samples, start, end, avg, max }: { samples: readonly Heart
           </>
         )}
       </svg>
-      <div className="mt-1 flex justify-between text-[0.6875rem] tabular-mono text-text-tertiary"><span>{hhmm(start)}</span><span>{hhmm(end)}</span></div>
+      <div className="mt-1 flex justify-between text-[0.75rem] tabular-mono text-text-tertiary"><span>{hhmm(start)}</span><span>{hhmm(end)}</span></div>
     </div>
   )
 }
@@ -106,8 +106,8 @@ function Zones({ zones }: { zones: HeartZones }) {
   return (
     <div data-heart-zones={mostly ?? ''}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[0.625rem] font-semibold uppercase tracking-[.12em] text-muted-foreground">Time in heart rate zones</span>
-        <span className="text-[0.6875rem] text-text-tertiary" data-heart-zones-note>about</span>
+        <span className="text-[0.75rem] font-semibold text-muted-foreground">Time in heart rate zones</span>
+        <span className="text-[0.75rem] text-text-tertiary" data-heart-zones-note>about</span>
       </div>
       <div className="mt-2 space-y-1.5">
         {[4, 3, 2, 1, 0].map(i => (
@@ -116,15 +116,15 @@ function Zones({ zones }: { zones: HeartZones }) {
               <span className="tabular-mono text-[0.8125rem] font-bold text-foreground">Z{ZONES[i].zone}</span>
               <span className="text-[0.75rem] text-text-tertiary">{ZONES[i].word}</span>
             </span>
-            <span className="tabular-mono whitespace-nowrap text-[0.6875rem] text-text-tertiary" data-zone-range>{range(i)}</span>
+            <span className="tabular-mono whitespace-nowrap text-[0.75rem] text-text-tertiary" data-zone-range>{range(i)}</span>
             <span className="h-2.5 rounded-[4px] bg-[color:var(--surface-deep)]" aria-hidden>
               {zones.minutes[i] > 0 && <span className="block h-full rounded-[4px]" style={{ width: `${Math.max(4, (zones.minutes[i] / most) * 100)}%`, background: ZONE_FILL[i] }} data-zone-bar />}
             </span>
-            <span className="whitespace-nowrap text-right"><span className="tabular-mono text-[0.8125rem] font-bold text-foreground">{zones.minutes[i]}</span> <span className="text-[0.6875rem] text-text-tertiary">min</span></span>
+            <span className="whitespace-nowrap text-right"><span className="tabular-mono text-[0.8125rem] font-bold text-foreground">{zones.minutes[i]}</span> <span className="text-[0.75rem] text-text-tertiary">min</span></span>
           </div>
         ))}
       </div>
-      <p className="mt-2 text-[0.6875rem] leading-[1.4] text-text-tertiary">{zones.restingUsed != null
+      <p className="mt-2 text-[0.75rem] leading-[1.4] text-text-tertiary">{zones.restingUsed != null
         ? `Zones are worked out between your resting heart rate of ${zones.restingUsed} and a top of ${zones.maxUsed}, so read them as a guide.`
         : `Zones are tenths of an estimated top heart rate of ${zones.maxUsed}, so read them as a guide.`}</p>
     </div>
@@ -163,7 +163,7 @@ export function zonesFor(p: Pick<WorkoutFiguresProps, 'samples' | 'start' | 'end
 export function FiguresNotes({ figures, onFoot }: { figures: GatheredFigures; onFoot: boolean }) {
   const missing = figures.phoneRead ? [onFoot && figures.steps == null && 'steps', figures.avgHeartRate == null && 'heart rate', figures.kcal == null && 'calories'].filter(Boolean) as string[] : []
   const missingWords = missing.length <= 1 ? missing.join('') : `${missing.slice(0, -1).join(', ')} or ${missing[missing.length - 1]}`
-  const line = 'text-[0.71875rem] text-muted-foreground'
+  const line = 'text-[0.75rem] text-muted-foreground'
   return (
     <>
       {(figures.stepsFromWatch || figures.distanceFromWatch) && (

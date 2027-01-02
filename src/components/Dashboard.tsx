@@ -826,7 +826,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
       <section className="px-1" data-tour="tiles">
         <div className="flex items-baseline justify-between">
           <span className="ds-label">Today</span>
-          {showNumbers && <span className="text-[0.6875rem] text-muted-foreground">
+          {showNumbers && <span className="text-[0.75rem] text-muted-foreground">
             <span className="tabular-mono font-semibold text-foreground" data-testid="home-so-far">{soFar == null ? '—' : `${soFar}%`}</span> of targets
           </span>}
         </div>
@@ -847,10 +847,10 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
             onClick={() => setStepsOpen(o => !o)} ariaLabel={`Steps: ${stepsToday.toLocaleString()} of ${stepsTarget.toLocaleString()}. Tap to log today's steps.`} />
         </div>
         {stepsSourceLine(steps) && (
-          <span className="mt-1.5 block text-right text-[0.6875rem] text-muted-foreground" data-home-steps-source>{stepsSourceLine(steps)}{stepsOwed && ' · saves when you have signal'}</span>
+          <span className="mt-1.5 block text-right text-[0.75rem] text-muted-foreground" data-home-steps-source>{stepsSourceLine(steps)}{stepsOwed && ' · saves when you have signal'}</span>
         )}
         {stepsReadProblem && (
-          <span role="status" className="mt-1.5 block text-[0.6875rem] leading-[1.35] text-[color:var(--role-warn-text)]" data-home-steps-read-problem={stepsReadProblem}>
+          <span role="status" className="mt-1.5 block text-[0.75rem] leading-[1.35] text-[color:var(--role-warn-text)]" data-home-steps-read-problem={stepsReadProblem}>
             {stepsReadProblem === 'denied'
               ? `${phonePlatform() === 'ios' ? 'Apple Health' : 'Health Connect'} stopped sharing your steps with the app. Allow them again in Profile, Phone & watch, Steps.`
               : `Couldn’t read your steps from ${phonePlatform() === 'ios' ? 'Apple Health' : 'Health Connect'} just now. It tries again when you next open the app.`}
@@ -886,17 +886,17 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
               <Button size="sm" className="h-11" disabled={stepsInput.trim() === ''} onClick={() => void handleLogSteps()}>Log steps</Button>
             </span>
             {/* WHERE THE TARGET COMES FROM — shown while the input is open. */}
-            <span className="text-[0.6875rem] leading-[1.35] text-muted-foreground/80">
+            <span className="text-[0.75rem] leading-[1.35] text-muted-foreground/80">
               Target {stepsTarget.toLocaleString()}, from the activity level your calorie target uses — override it in your profile.
             </span>
             {isHealthStepsConnected() && (
-              <span className="text-[0.6875rem] leading-[1.35] text-muted-foreground/80" data-home-steps-health-note>
+              <span className="text-[0.75rem] leading-[1.35] text-muted-foreground/80" data-home-steps-health-note>
                 Your phone counts your steps too. Whichever number is higher is kept.
               </span>
             )}
           </div>
         )}
-        {stepsError && <span className="mt-1.5 block text-[0.6875rem] text-[color:var(--role-warn-text)]">{stepsError}</span>}
+        {stepsError && <span className="mt-1.5 block text-[0.75rem] text-[color:var(--role-warn-text)]">{stepsError}</span>}
         {stepsUndo && (
           <span className="mt-1.5 flex min-h-11 items-center justify-between gap-3 text-[0.75rem]" data-testid="steps-saved" role="status">
             <span>{`${stepsUndo.logged.toLocaleString()} steps saved for ${stepsDayIn(stepsUndo.date)}.`}</span>
@@ -918,12 +918,12 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
               <span className="flex min-w-0 flex-col">
                 {/* The unit comes with the number, from the phrasebook — a bodyweight best is reps, never "0 kg". */}
                 <span className={`tabular-mono glow-mint font-bold text-primary-text ${latestPrSaid.length > 10 ? 'text-[0.9375rem] leading-tight' : 'whitespace-nowrap text-[1.125rem] leading-none'}`}>{latestPrSaid}</span>
-                <span className="mt-1 line-clamp-2 text-[0.6875rem] leading-[1.3] text-muted-foreground">{shortLiftName(latestPr.exerciseName)} · new PR · {prDay(latestPr.date, data.today)}</span>
+                <span className="mt-1 line-clamp-2 text-[0.75rem] leading-[1.3] text-muted-foreground">{shortLiftName(latestPr.exerciseName)} · new PR · {prDay(latestPr.date, data.today)}</span>
               </span>
             ) : (
               <span className="flex min-w-0 flex-col">
                 <span className="text-[0.9375rem] font-bold leading-[1.1]">Latest PR</span>
-                <span className="mt-1 line-clamp-2 text-[0.6875rem] text-muted-foreground">none this week</span>
+                <span className="mt-1 line-clamp-2 text-[0.75rem] text-muted-foreground">none this week</span>
               </span>
             )}
           </button>
@@ -933,7 +933,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
             </span>
             <span className="flex min-w-0 flex-col">
               <span className="line-clamp-2 text-[0.9375rem] font-bold leading-[1.1]">{tileTitle}</span>
-              <span className="mt-1 line-clamp-2 text-[0.6875rem] leading-[1.3] text-muted-foreground">{tileSub}</span>
+              <span className="mt-1 line-clamp-2 text-[0.75rem] leading-[1.3] text-muted-foreground">{tileSub}</span>
             </span>
           </button>
         </div>
@@ -952,12 +952,12 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
           <span className="min-w-0 flex-1 py-2 text-[0.78125rem] leading-snug text-muted-foreground">
             <span className="font-semibold text-foreground">Progress</span> · {lastWeighIn ? `${lastWeighIn.kg.toFixed(1)} kg` : 'no weigh-in yet'} · {recentCount > 0 ? `${recentCount} PR${recentCount === 1 ? '' : 's'} this week` : 'no new PR this week'}
           </span>
-          <span className="shrink-0 text-[0.6875rem] text-muted-foreground">{progressOpen ? 'Hide' : 'Show'}</span>
+          <span className="shrink-0 text-[0.75rem] text-muted-foreground">{progressOpen ? 'Hide' : 'Show'}</span>
           <ChevronDown aria-hidden className={`size-4 shrink-0 transition-transform ${progressOpen ? 'rotate-180' : ''}`} style={{ color: 'var(--muted-foreground)' }} />
         </button>
         {progressOpen && (<div className="px-4 pb-2">
         {data.phase && (
-          <p className="pt-1 text-[0.71875rem] text-muted-foreground" data-home-phase>
+          <p className="pt-1 text-[0.75rem] text-muted-foreground" data-home-phase>
             {data.phase.phaseLabel ? `${data.phase.phaseLabel} · ` : ''}week {data.phase.weekNumber} of {data.phase.totalWeeks}
           </p>
         )}
@@ -982,7 +982,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
             <span className="flex items-baseline gap-2">
               <span className="tabular-mono text-base font-bold">
                 {lastWeighIn ? lastWeighIn.kg.toFixed(1) : '—'}
-                <span className="ml-1 text-[0.6875rem] font-medium text-muted-foreground">{lastWeighIn ? 'kg' : 'log one'}</span>
+                <span className="ml-1 text-[0.75rem] font-medium text-muted-foreground">{lastWeighIn ? 'kg' : 'log one'}</span>
               </span>
               {weightDeltaKg != null && (
                 <span className="glow-mint tabular-mono text-[0.75rem] font-semibold text-primary-text">
@@ -997,7 +997,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
             <p className="mt-2.5 text-xs text-muted-foreground">Log a weigh-in to see your trend here.</p>
           )}
           {data.weightGoalKg != null && data.weightSeries.length > 0 && (
-            <p className="mt-1 flex justify-between text-[0.65625rem] text-muted-foreground">
+            <p className="mt-1 flex justify-between text-[0.75rem] text-muted-foreground">
               <span>{data.weightSeries.length > 1 ? 'Last 14 weigh-ins' : 'One weigh-in so far'}</span>
               <span className="text-[color:var(--role-warn-text)]">goal {data.weightGoalKg} kg</span>
             </p>
@@ -1033,7 +1033,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
               <span className="tabular-mono text-[0.875rem] font-bold">
                 {vol.thisWeek} set{vol.thisWeek === 1 ? '' : 's'}
                 {volPct != null && (
-                  <span className={`ml-1.5 text-[0.6875rem] font-semibold ${volPct > 0 ? 'glow-mint text-primary-text' : 'text-muted-foreground'}`}>
+                  <span className={`ml-1.5 text-[0.75rem] font-semibold ${volPct > 0 ? 'glow-mint text-primary-text' : 'text-muted-foreground'}`}>
                     {volPct > 0 ? '+' : ''}{volPct}%
                   </span>
                 )}
@@ -1125,7 +1125,7 @@ export function RingCell({ k, share, color, glow, value, label, of, onClick, ari
           style={{ width: `${s * 100}%`, background: color, transition: 'width 400ms ease' }} />
       </span>
       <span className="mt-1.5 block w-full truncate text-[0.75rem] font-medium">{label}</span>
-      {of && <span className="block w-full truncate text-[0.6875rem] text-muted-foreground">of {of}</span>}
+      {of && <span className="block w-full truncate text-[0.75rem] text-muted-foreground">of {of}</span>}
     </button>
   )
 }
@@ -1275,18 +1275,18 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
             <div className="h-1 rounded-full" style={{ width: `${pctDone}%`, background: 'var(--primary)', boxShadow: '0 0 8px rgba(var(--glow-rgb), .8)' }} />
           </div>
           {/* Done says its count once, on the stats line below; the bar alone stays. */}
-          {!done && <p className="mt-1.5 text-[0.6875rem] tabular-nums text-muted-foreground" data-home-sets-label>{setsLogged} of {setsPlanned} sets</p>}
+          {!done && <p className="mt-1.5 text-[0.75rem] tabular-nums text-muted-foreground" data-home-sets-label>{setsLogged} of {setsPlanned} sets</p>}
         </div>
       )}
       {done && (
         <div className={`${nextUp ? 'mt-3.5 rounded-[12px] px-3 py-2' : 'mt-1'} flex items-center justify-between gap-3`} style={nextUp ? { background: 'var(--surface-sunken)' } : undefined} data-home-today-done={nextUp ? '' : undefined}>
-          <p className="min-w-0 tabular-nums text-[0.71875rem] text-muted-foreground" data-home-done-stats>
+          <p className="min-w-0 tabular-nums text-[0.75rem] text-muted-foreground" data-home-done-stats>
             {nextUp && <span className="font-semibold text-primary-text">✓ Today · {data.session.focus ?? 'Session'} · </span>}
             {nextUp && todayLift && <><span data-testid="home-session-glance">{todayLift}</span> · </>}
             {minutes != null ? `${minutes} min` : '—'} · {roundsShort ? <span data-testid="home-done-rounds">{roundsShort}</span> : `${setsLogged}/${setsPlanned} sets`} · <span className={prCount > 0 ? 'glow-mint text-primary-text' : ''} data-home-pr={prCount > 0 ? '' : undefined}>{prCount} PR{prCount === 1 ? '' : 's'}{topPr ? ` · ${topPr}` : ''}</span>
           </p>
           {onSummary && (
-            <button type="button" onClick={onSummary} className="hit-slop-44 shrink-0 text-[0.6875rem] font-semibold text-text-tertiary" data-home-summary>
+            <button type="button" onClick={onSummary} className="hit-slop-44 shrink-0 text-[0.75rem] font-semibold text-text-tertiary" data-home-summary>
               Summary ›
             </button>
           )}

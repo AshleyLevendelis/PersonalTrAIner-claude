@@ -185,6 +185,7 @@ const PLAN_NOT_SAVED_LINE = "It was built, but it couldn't be saved, so this scr
 export function TodayPanel({
   readiness = null,
   notices = null,
+  trainerOffering = false,
   gpCard = null,
   plan,
   mesocycle,
@@ -249,6 +250,8 @@ export function TodayPanel({
   onInjury?: (answer: Extract<ReasonAnswer, { type: 'injury' }>) => Promise<string | null>
   /** What the app has to say about the plan (an offer, a change that landed, a log that did not send), under the title. */
   notices?: React.ReactNode
+  /** The plan's own offer (SmartBlockOffer) is on screen, under the Trainer's name. */
+  trainerOffering?: boolean
   /** The GP message, before anything the week says about itself (the third review, 27 Dec 2026). */
   gpCard?: React.ReactNode
   /** The readiness check-in (readiness-controller.ts; his 15 Dec 2026 "When signs look off"): App's one controller. */
@@ -1747,15 +1750,15 @@ export function TodayPanel({
             {status === 'running' ? 'Today · in progress' : `Today · ${todayName}`}
           </span>
           {devOverrideDay && (
-            <span className="text-[0.625rem] font-mono px-1.5 py-0.5 rounded border border-[color:var(--role-warn-border)] bg-[color:var(--role-warn-bg)] text-[color:var(--role-warn-text)]">
+            <span className="text-[0.75rem] font-mono px-1.5 py-0.5 rounded border border-[color:var(--role-warn-border)] bg-[color:var(--role-warn-bg)] text-[color:var(--role-warn-text)]">
               DEV · {devOverrideDay}
             </span>
           )}
           {tourPracticeDay && (
-            <span className="text-[0.625rem] text-muted-foreground italic" data-testid="tour-practice-day">{tourPracticeDay}&apos;s session · practice</span>
+            <span className="text-[0.75rem] text-muted-foreground italic" data-testid="tour-practice-day">{tourPracticeDay}&apos;s session · practice</span>
           )}
           {borrowedDayName && (
-            <span className="text-[0.625rem] text-muted-foreground italic" data-testid="borrowed-from">{borrowedDayName}&apos;s session</span>
+            <span className="text-[0.75rem] text-muted-foreground italic" data-testid="borrowed-from">{borrowedDayName}&apos;s session</span>
           )}
         </div>
         {/* THE RIGHT OF THE KICKER (Exercise Week X1/X1b, his 12 Nov 2026 handoff): the day's length before it starts,
@@ -1767,7 +1770,7 @@ export function TodayPanel({
             <span data-testid="hero-sets"><span className="tabular-mono">{heroCount.logged} of {heroCount.planned}</span> sets</span>
           </span>
         ) : status === 'finished' ? (
-          <span className="shrink-0 whitespace-nowrap text-[0.6875rem] text-text-tertiary" data-testid="hero-status">Done</span>
+          <span className="shrink-0 whitespace-nowrap text-[0.75rem] text-text-tertiary" data-testid="hero-status">Done</span>
         ) : sessionEstimate.length ? (
           <span className="on-body flex shrink-0 items-center gap-1 whitespace-nowrap text-[0.8125rem]" data-testid="hero-length">
             <Clock className="size-3.5" aria-hidden /> {sessionEstimate.length}
@@ -2021,6 +2024,9 @@ export function TodayPanel({
     ? watchCardioOf(withTodayChange(plannedToday, readTodayChange(profileId ?? 'anon', today, plannedToday.activity))) : null
 
   /** The line on screen is the week's note — so the week row must not print it again, and its chevron opens the rest. */
+  // ONE TRAINER AT A TIME (2 Jan 2027, his "fix all eight"): before the session starts, an offer about the plan speaks and the
+  // line about the sets waits for its answer. Once he is lifting, the line about the sets is always there.
+  const offerSpeaks = trainerOffering && status === 'idle'
   const lineIsWeekNote = coachLine?.source === 'fallback' && todayNudge?.source === 'week-note'
   const weekPhase = weekPhaseLine(currentMesoWeekObj?.block_number, currentMesoWeekObj?.phase_label, { isDeload: currentMesoWeekObj?.is_deload, isCalibrationWeek: currentMesoWeekObj?.isCalibrationWeek })
 
@@ -2065,11 +2071,12 @@ export function TodayPanel({
         isCalibrationWeek={currentMesoWeekObj?.isCalibrationWeek}
         phaseFocus={currentMesoWeekObj?.phase_focus}
         coachNote={weekNoteToday ?? undefined}
+        blockNote={workout?.block_size_note ?? undefined}
         onOpenProgram={onOpenProgram}
         onOpenSessionHistory={onOpenSessionHistory}
         onOpenWhatHappened={profileId ? openWhatHappened : undefined}
         onRemoveAddedSession={removableHere ? () => { void removeHere() } : undefined}
-        coachNoteShownBelow={lineIsWeekNote}
+        coachNoteShownBelow={lineIsWeekNote && !offerSpeaks}
         expanded={weekNotesOpen}
         onToggleExpanded={setWeekNotesOpen}
         aboveNote={gpCard}
@@ -2385,7 +2392,7 @@ export function TodayPanel({
             )}
             {peekDidLogs.length > 0 && <PeekWhatYouDid logs={peekDidLogs} />}
             {peekDidLogs.length > 0 && (
-              <p className="px-1 text-[0.65625rem] uppercase tracking-[.2em] text-muted-foreground" data-testid="peek-planned-label">Planned</p>
+              <p className="px-1 text-[0.75rem] text-muted-foreground" data-testid="peek-planned-label">Planned</p>
             )}
             <div className={peekCell?.state === 'swapped' || peekCell?.state === 'missed' || peekDidLogs.length > 0 ? 'opacity-60' : undefined} data-testid="peek-plan">
               <PeekPanel
@@ -2592,7 +2599,7 @@ export function TodayPanel({
               note, calibration cue, week note) when the sets give nothing to
               say. A clamped week note's chevron opens the REST OF THAT
               SENTENCE (the week disclosure in the card), never the chat tab. */}
-          {coachLine && (
+          {coachLine && !offerSpeaks && (
             lineIsWeekNote
               ? <TrainerNudge line text={coachLine.text} tag="Training" clamp={!weekNotesOpen} onOpen={weekNotesOpen ? undefined : () => setWeekNotesOpen(true)} />
               : <TrainerNudge line text={coachLine.text} tag="Training" openChat askPrefill={`Tell me more about this: "${coachLine.text}"`} data-testid="exercise-coach-line" />
@@ -2667,12 +2674,6 @@ export function TodayPanel({
             const line = classDayLiftLine({ day: todayName, exercises: workout!.exercises }, (storedProfile ?? profile)?.concurrent_activities, currentMesoWeekObj?.is_deload === true)
             return line ? <p className="text-xs text-muted-foreground" data-testid="class-day-lift-note">{line}</p> : null
           })()}
-          {workout!.block_size_note && (
-            <div className="flex items-start gap-2">
-              <Clock className="size-3.5 text-muted-foreground mt-0.5 shrink-0" />
-              <p className="text-xs text-muted-foreground">{workout!.block_size_note}</p>
-            </div>
-          )}
           <WarmupSection
             // THE MINUTES COUNT WHAT IS DRAWN (L3): each lift's build-up rows as its row shows them.
             warmup={warmupAsDrawn(workout!.warmup, buildUpDrawn) ?? undefined}
@@ -2685,7 +2686,7 @@ export function TodayPanel({
               // ON THE WARM-UP ROW (30 Oct 2026): the question changes this warm-up, so it sits on it.
               <button
                 type="button"
-                className="hit-slop-44 flex h-[30px] items-center whitespace-nowrap rounded-full px-[11px] text-[0.71875rem] font-semibold"
+                className="hit-slop-44 flex h-[30px] items-center whitespace-nowrap rounded-full px-[11px] text-[0.75rem] font-semibold"
                 style={{ border: '1px solid color-mix(in srgb, var(--role-ai) 35%, transparent)', color: 'var(--role-ai-text)' }}
                 data-testid="tightness-open"
                 onClick={() => setTightOpen(true)}
@@ -2711,8 +2712,8 @@ export function TodayPanel({
           {/* EXERCISES (2a), and how many of them are done. The working-set
               count is in the card above — the SHARED capped one (her M39). */}
           <p className="flex items-baseline justify-between px-1 pt-2" data-testid="exercises-heading">
-            <span className="text-[0.625rem] font-semibold uppercase tracking-[.12em] text-text-tertiary">Exercises</span>
-            <span className="text-[0.6875rem] text-muted-foreground" data-testid="exercises-done">{exercisesDone} of {workout!.exercises.length} done</span>
+            <span className="text-[0.75rem] font-semibold text-text-tertiary">Exercises</span>
+            <span className="text-[0.75rem] text-muted-foreground" data-testid="exercises-done">{exercisesDone} of {workout!.exercises.length} done</span>
           </p>
           {watchRows && (
             <Suspense fallback={null}>

@@ -16,9 +16,11 @@ interface SmartBlockOfferProps {
   /** The plan the controller was built from: a changed plan asks again. */
   mesocycle?: MesocycleWeek[]
   className?: string
+  /** Told when its offer is on screen, so the Trainer does not speak twice. */
+  onOffering?: (on: boolean) => void
 }
 
-export function SmartBlockOffer({ smartBlocks, mesocycle, className }: SmartBlockOfferProps) {
+export function SmartBlockOffer({ smartBlocks, mesocycle, className, onOffering }: SmartBlockOfferProps) {
   const [trial, setTrial] = useState<SmartBlockTrial | null>(null)
   const [busy, setBusy] = useState<null | 'apply' | 'undo'>(null)
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null)
@@ -41,6 +43,9 @@ export function SmartBlockOffer({ smartBlocks, mesocycle, className }: SmartBloc
     void latest.current?.plan().then(t => { if (!cancelled) setTrial(t) })
     return () => { cancelled = true }
   }, [mesocycle, quietKey, announced])
+
+  const offering = !!smartBlocks && trial?.kind === 'offer'
+  useEffect(() => { onOffering?.(offering); return () => onOffering?.(false) }, [offering, onOffering])
 
   if (!smartBlocks) return null
   const applied = smartBlocks.lastApplied()
@@ -65,7 +70,7 @@ export function SmartBlockOffer({ smartBlocks, mesocycle, className }: SmartBloc
     <div className={className} data-testid="smart-block">
       {offer && (
         <div className="space-y-2 rounded-lg border border-border bg-card px-3 py-3 text-sm" data-testid="smart-block-offer" data-offer={offer.offer} role="region" aria-label="A suggestion for your plan">
-          <p className="text-[0.625rem] font-semibold uppercase tracking-[.12em] text-primary-text">Trainer</p>
+          <p className="text-[0.75rem] font-semibold text-primary-text">Trainer</p>
           <p className="text-foreground" data-testid="smart-block-saw">{offer.saw}</p>
           <p className="text-foreground" data-testid="smart-block-change">{offer.change}</p>
           <div className="flex gap-2 pt-1">

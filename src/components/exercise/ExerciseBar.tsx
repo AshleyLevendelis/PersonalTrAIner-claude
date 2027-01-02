@@ -28,7 +28,7 @@ export function LoadBadgeView({ badge, progressing = false, size = 'row', valueT
         </span>
       </span>
       {badge.qualifier && (
-        <span className="mt-1 text-[0.625rem] font-semibold uppercase leading-none tracking-[.12em] text-muted-foreground" data-load-qualifier>{badge.qualifier}</span>
+        <span className="mt-1 text-[0.75rem] font-semibold leading-none text-muted-foreground" data-load-qualifier>{badge.qualifier}</span>
       )}
     </span>
   )

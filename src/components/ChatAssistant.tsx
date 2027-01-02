@@ -12234,7 +12234,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           <div className="min-w-0 flex-1">
             {/* ONE NAME (his request 20 Nov 2026): "instead of trainer personal trainer change it to just Personal TrAIner".
                 The line under it ("Sees today's session, meals and logs") went the same day, at his word. */}
-            <h2 className="truncate text-[1.375rem] font-bold leading-tight tracking-[-.02em] text-foreground">Personal TrAIner</h2>
+            <h2 className="truncate text-[min(1.375rem,6.2vw)] font-bold leading-tight tracking-[-.02em] text-foreground">Personal TrAIner</h2>
             {headerStatus && <div className="mt-1 flex empty:hidden">{headerStatus}</div>}
           </div>
           <Button
@@ -12307,7 +12307,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
               if (row.kind === 'day') {
                 return (
                   <div key={row.key} className="flex justify-center" data-testid="chat-day">
-                    <span className="rounded-full bg-[color:var(--surface-raised)] px-3 py-1 text-[0.6875rem] font-medium text-muted-foreground">
+                    <span className="rounded-full bg-[color:var(--surface-raised)] px-3 py-1 text-[0.75rem] font-medium text-muted-foreground">
                       {row.label}
                     </span>
                   </div>
@@ -12362,7 +12362,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                       </span>
                       <span data-testid="chat-group-name" className="text-[0.8125rem] font-semibold" style={{ color: 'var(--role-ai-label)' }}>Personal TrAIner</span>
                       {stamp && (
-                        <time dateTime={stamp} data-testid="chat-group-time" className="text-[0.6875rem] leading-none text-muted-foreground">
+                        <time dateTime={stamp} data-testid="chat-group-time" className="text-[0.75rem] leading-none text-muted-foreground">
                           {timeLabel(stamp)}
                         </time>
                       )}
@@ -12592,7 +12592,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                                     aria-label={`Replying to ${quoted.role === 'assistant' ? 'Personal TrAIner' : 'your message'}: ${quoted.excerpt}. ${quotedAt === -1 ? '' : 'Show it.'}`}
                                     className="mb-1.5 block w-full min-w-0 whitespace-normal rounded-lg border-l-[3px] border-primary bg-[color:color-mix(in_oklab,var(--foreground)_6%,transparent)] px-2.5 py-1.5 text-left disabled:cursor-default"
                                   >
-                                    <span className="block text-[0.6875rem] font-semibold text-primary-text">{quoted.role === 'assistant' ? 'Personal TrAIner' : 'You'}</span>
+                                    <span className="block text-[0.75rem] font-semibold text-primary-text">{quoted.role === 'assistant' ? 'Personal TrAIner' : 'You'}</span>
                                     <span className="line-clamp-2 block text-[0.8125rem] leading-snug text-muted-foreground">{quoted.excerpt}</span>
                                   </button>
                                 )}
@@ -12762,7 +12762,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                     <time
                       dateTime={stamp}
                       data-testid="chat-group-time"
-                      className="mt-1 self-end text-[0.6875rem] leading-none text-muted-foreground"
+                      className="mt-1 self-end text-[0.75rem] leading-none text-muted-foreground"
                     >
                       {timeLabel(stamp)}
                     </time>
@@ -12946,7 +12946,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         )}
       </div>
       {speech.permissionError && (
-        <p className="mt-1.5 text-[0.6875rem] text-muted-foreground">{speech.permissionError}</p>
+        <p className="mt-1.5 text-[0.75rem] text-muted-foreground">{speech.permissionError}</p>
       )}
       {voiceDebugOn && (
         <div className="mt-2 rounded-xl bg-[color:var(--surface-deep)] p-2.5 space-y-1.5">
@@ -12957,17 +12957,17 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
             <div className="flex gap-2">
               <button
                 type="button"
-                className="text-[0.625rem] text-primary-text glow-mint"
+                className="text-[0.75rem] text-primary-text glow-mint"
                 onClick={async () => {
                   try { await navigator.clipboard.writeText(voiceDebugLines.join('\n')) } catch { /* clipboard unavailable — lines are still on screen to copy manually */ }
                 }}
               >
                 Copy
               </button>
-              <button type="button" className="text-[0.625rem] text-muted-foreground" onClick={() => setVoiceDebugLines([])}>Clear</button>
+              <button type="button" className="text-[0.75rem] text-muted-foreground" onClick={() => setVoiceDebugLines([])}>Clear</button>
             </div>
           </div>
-          <div className="max-h-40 overflow-y-auto font-mono text-[0.625rem] leading-[1.4] text-muted-foreground">
+          <div className="max-h-40 overflow-y-auto font-mono text-[0.75rem] leading-[1.4] text-muted-foreground">
             {voiceDebugLines.length === 0
               ? <p className="italic">No events yet — tap the mic and speak.</p>
               : voiceDebugLines.map((l, i) => <p key={i} className="break-all">{l}</p>)}

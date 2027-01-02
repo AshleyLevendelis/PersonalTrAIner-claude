@@ -64,7 +64,7 @@ export function MuscleMap({ entry }: { entry: Parameters<typeof readMuscleMap>[0
     return (
       <div className="rounded-xl px-4 py-6 text-center" style={{ background: 'var(--surface-deep)' }}>
         <p className="text-[0.8125rem] text-text-tertiary">{wordsOnly}</p>
-        <p className="mt-1 text-[0.6875rem] text-muted-foreground">
+        <p className="mt-1 text-[0.75rem] text-muted-foreground">
           Nothing to highlight — this one isn&apos;t about a single muscle.
         </p>
       </div>
@@ -91,14 +91,14 @@ export function MuscleMap({ entry }: { entry: Parameters<typeof readMuscleMap>[0
                 ))
               })}
             </svg>
-            <span className="mt-1.5 text-[0.625rem] uppercase tracking-[.14em] text-muted-foreground">
+            <span className="mt-1.5 text-[0.75rem] text-muted-foreground">
               {view === 'front' ? 'Front' : 'Back'}
             </span>
           </div>
         ))}
       </div>
       {failed && (
-        <p className="mt-1 px-4 text-center text-[0.6875rem] text-muted-foreground">
+        <p className="mt-1 px-4 text-center text-[0.75rem] text-muted-foreground">
           The drawing couldn&apos;t load. The muscles are listed below.
         </p>
       )}
@@ -106,7 +106,7 @@ export function MuscleMap({ entry }: { entry: Parameters<typeof readMuscleMap>[0
         {names.join(', ')}
       </p>
       {secondaryNames.length > 0 && (
-        <p className="px-4 text-center text-[0.6875rem] leading-[1.45] text-muted-foreground">
+        <p className="px-4 text-center text-[0.75rem] leading-[1.45] text-muted-foreground">
           Also: {secondaryNames.join(', ')}
         </p>
       )}

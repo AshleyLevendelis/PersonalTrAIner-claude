@@ -483,7 +483,7 @@ export function ProgramBrowse({
           <span className="text-base font-semibold tracking-[-.01em]">Week {browseWeek}</span>
           {deltaChip && (
             <span
-              className="tabular-mono inline-flex items-center text-[0.6875rem] font-semibold px-2 py-[3px] rounded-md"
+              className="tabular-mono inline-flex items-center text-[0.75rem] font-semibold px-2 py-[3px] rounded-md"
               style={deltaChip.warn
                 ? { background: 'color-mix(in srgb, var(--role-warn) 12%, transparent)', color: 'var(--role-warn)' }
                 : { background: 'color-mix(in srgb, var(--primary) 12%, transparent)', color: 'var(--primary-text)' }}
@@ -612,7 +612,7 @@ export function ProgramBrowse({
                   }}
                 />
                 <span
-                  className="tabular-mono shrink-0 w-8 text-[0.65625rem] font-semibold tracking-[.06em]"
+                  className="tabular-mono shrink-0 w-8 text-[0.75rem] font-semibold tracking-[.06em]"
                   style={{ color: isToday ? 'var(--primary-text)' : 'var(--muted-foreground)' }}
                 >
                   {DAY_ABBR[dayName]}
@@ -643,17 +643,17 @@ export function ProgramBrowse({
                         day. The badge is the same shape the week strip uses,
                         so the two screens describe one move the same way. */}
                     {movedTo && (
-                      <span className="text-[0.5625rem] font-bold uppercase tracking-[.12em] rounded px-[5px] py-[2px] border" style={{ color: 'var(--muted-foreground)', borderColor: 'color-mix(in srgb, var(--border) 80%, transparent)' }}>
+                      <span className="text-[0.75rem] font-bold rounded px-[5px] py-[2px] border" style={{ color: 'var(--muted-foreground)', borderColor: 'color-mix(in srgb, var(--border) 80%, transparent)' }}>
                         Moved
                       </span>
                     )}
                     {movedFrom && (
-                      <span className="text-[0.5625rem] font-bold uppercase tracking-[.12em] rounded px-[5px] py-[2px] border" style={{ color: 'var(--primary)', borderColor: 'color-mix(in srgb, var(--primary) 45%, transparent)' }}>
+                      <span className="text-[0.75rem] font-bold rounded px-[5px] py-[2px] border" style={{ color: 'var(--primary)', borderColor: 'color-mix(in srgb, var(--primary) 45%, transparent)' }}>
                         {movedFrom.dayName}&rsquo;s
                       </span>
                     )}
                     {isToday && (
-                      <span className="text-[0.5625rem] font-bold uppercase tracking-[.12em] rounded px-[5px] py-[2px] bg-primary text-primary-foreground">
+                      <span className="text-[0.75rem] font-bold rounded px-[5px] py-[2px] bg-primary text-primary-foreground">
                         Today
                       </span>
                     )}
@@ -663,9 +663,9 @@ export function ProgramBrowse({
                       {main && (
                         // DETAIL, NOT A SECOND HEADLINE: said to be the main lift, and in the quiet colour throughout.
                         <span className="text-[0.75rem] leading-snug" style={{ color: 'var(--muted-foreground)' }} data-program-main>
-                          <span className="text-[0.5625rem] font-semibold uppercase tracking-[.12em]">Main lift</span>{' '}
+                          <span className="text-[0.75rem] font-semibold">Main lift</span>{' '}
                           {main.name}{' '}
-                          <span className="tabular-mono text-[0.6875rem]">
+                          <span className="tabular-mono text-[0.75rem]">
                             {main.summary}
                           </span>
                         </span>
@@ -684,19 +684,19 @@ export function ProgramBrowse({
                             }}
                           />
                         </div>
-                        <span className="tabular-mono text-[0.65625rem] shrink-0" style={{ color: 'var(--muted-foreground)' }}>
+                        <span className="tabular-mono text-[0.75rem] shrink-0" style={{ color: 'var(--muted-foreground)' }}>
                           <span data-testid="program-day-length">{length ? `${length.workingSets} sets · ${formatDayLength(length)}` : ''}</span>
                         </span>
                       </div>
                     </div>
                   )}
                   {restNote && (
-                    <span className="text-[0.71875rem]" style={{ color: 'var(--muted-foreground)' }}>
+                    <span className="text-[0.75rem]" style={{ color: 'var(--muted-foreground)' }}>
                       {restNote}
                     </span>
                   )}
                   {swappedFor && (
-                    <span className="text-[0.71875rem] text-[color:var(--role-ai-text)]" data-testid="program-swapped">
+                    <span className="text-[0.75rem] text-[color:var(--role-ai-text)]" data-testid="program-swapped">
                       {swappedWords(cell!).lead}{swappedFor}{swappedWords(cell!).tail}
                     </span>
                   )}
@@ -717,7 +717,7 @@ export function ProgramBrowse({
                   className="flex flex-col gap-3"
                   data-program-day-body
                 >
-                  <p className="flex items-baseline justify-between pt-1 text-[0.625rem] font-semibold uppercase tracking-[.12em] text-text-tertiary" data-testid="program-exercises-heading">
+                  <p className="flex items-baseline justify-between pt-1 text-[0.75rem] font-semibold text-text-tertiary" data-testid="program-exercises-heading">
                     <span>Exercises</span>
                     <span className="tabular-mono font-normal normal-case tracking-normal">{drawn!.exercises.length}</span>
                   </p>

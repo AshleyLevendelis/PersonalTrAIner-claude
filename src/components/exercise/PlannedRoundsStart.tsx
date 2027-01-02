@@ -45,7 +45,7 @@ export function PlannedRoundEffort({ planned, config, summary, onLogged }: { pla
     <div className="space-y-1.5" data-testid="planned-rounds-effort">
       <p className="text-sm font-medium text-foreground px-0.5">{PLANNED_ROUNDS_WORDS.howHard}</p>
       <EffortBox effort={null} onEffort={log} subject={planned.activity} />
-      {error && <p className="text-[0.625rem] text-destructive px-1">{error}</p>}
+      {error && <p className="text-[0.75rem] text-destructive px-1">{error}</p>}
       <div className="pt-2"><RunSummary run={timers.timedRun} activity={planned.activity} minutes={(summary ?? roundLogSummary(config)).durationMinutes} rounds /></div>
     </div>
   )
@@ -182,7 +182,7 @@ export function PlannedTimedEffort({ planned, onLogged }: { planned: Planned; on
           Keep going
         </Button>
       )}
-      {error && <p className="text-[0.625rem] text-destructive px-1">{error}</p>}
+      {error && <p className="text-[0.75rem] text-destructive px-1">{error}</p>}
       <div className="pt-2"><RunSummary run={timers.timedRun} activity={planned.activity} minutes={minutes} rounds={false} /></div>
     </div>
   )

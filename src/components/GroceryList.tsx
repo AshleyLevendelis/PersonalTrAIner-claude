@@ -422,7 +422,7 @@ export function GroceryList({ profileId, mealPools, targets, targetsFor, softLik
               >
                 {left}
               </p>
-              <p className="mt-1.5 text-[0.65625rem] uppercase tracking-[.16em] text-muted-foreground">Items left</p>
+              <p className="mt-1.5 text-[0.75rem] text-muted-foreground">Items left</p>
               <div className="mt-1 flex items-center gap-2">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -564,7 +564,7 @@ export function GroceryList({ profileId, mealPools, targets, targetsFor, softLik
                   aria-expanded={trolleyOpen}
                   className="min-h-11 min-w-0 flex-1 text-left"
                 >
-                  <span className="block text-[0.6875rem] text-muted-foreground">In the trolley</span>
+                  <span className="block text-[0.75rem] text-muted-foreground">In the trolley</span>
                   <span className="block truncate text-[0.84375rem] font-medium" data-testid="grocery-trolley-summary">
                     {trolley.length} item{trolley.length === 1 ? '' : 's'} · {trolley.map(i => i.display_name).join(', ')}
                   </span>
@@ -574,7 +574,7 @@ export function GroceryList({ profileId, mealPools, targets, targetsFor, softLik
                   data-testid="grocery-clear"
                   onClick={handleClearChecked}
                   aria-label="Clear the trolley — remove ticked items from the list"
-                  className="hit-slop-44 shrink-0 px-1 text-[0.6875rem] font-semibold text-primary-text"
+                  className="hit-slop-44 shrink-0 px-1 text-[0.75rem] font-semibold text-primary-text"
                 >
                   Clear
                 </button>
@@ -596,7 +596,7 @@ export function GroceryList({ profileId, mealPools, targets, targetsFor, softLik
                       <button
                         type="button"
                         onClick={() => toggleChecked(item)}
-                        className="hit-slop-44 shrink-0 text-[0.6875rem] font-semibold text-primary-text"
+                        className="hit-slop-44 shrink-0 text-[0.75rem] font-semibold text-primary-text"
                         aria-label={`Put ${item.display_name} back on the list`}
                       >
                         Put back
@@ -612,7 +612,7 @@ export function GroceryList({ profileId, mealPools, targets, targetsFor, softLik
             // WHERE THE LIST CAME FROM, and what it cannot promise. The number
             // of days is the one the list was BUILT with, not the one the pill
             // is set to for the next rebuild.
-            <p className="text-[0.6875rem] leading-[1.45] text-muted-foreground" data-testid="grocery-note">
+            <p className="text-[0.75rem] leading-[1.45] text-muted-foreground" data-testid="grocery-note">
               {/* THE ROWS' OWN DATES FIRST. A day added from the strip makes
                   "your next N days" false, so a list whose rows carry dates
                   names them; the memo is for lists built before they did. */}
@@ -711,7 +711,7 @@ function TrolleyRing({ checked, total }: { checked: number; total: number }) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="tabular-mono text-[1.0625rem] font-bold leading-none" data-testid="grocery-ring-count">{checked}/{total}</span>
-        <span className="mt-1 text-[0.5625rem] uppercase tracking-[.14em] text-muted-foreground">In trolley</span>
+        <span className="mt-1 text-[0.75rem] text-muted-foreground">In trolley</span>
       </div>
     </div>
   )
@@ -785,7 +785,7 @@ function GroceryRow(props: {
         >
           <span className="min-w-0 flex-1">
             <span className={`block truncate text-[0.9375rem] ${leaving ? 'line-through' : ''}`}>{name}</span>
-            {purpose && <span className="block truncate text-[0.6875rem] text-muted-foreground" data-testid="grocery-purpose">{purpose}</span>}
+            {purpose && <span className="block truncate text-[0.75rem] text-muted-foreground" data-testid="grocery-purpose">{purpose}</span>}
           </span>
           <span className={`shrink-0 tabular-mono text-[0.8125rem] text-text-tertiary ${leaving ? 'line-through' : ''}`} data-testid="grocery-qty">
             {formatShoppingQuantity(item).primary}
@@ -834,7 +834,7 @@ function GroceryRow(props: {
               {name}
             </button>
           )}
-          {purpose && <span className="block truncate text-[0.6875rem] text-muted-foreground" data-testid="grocery-purpose">{purpose}</span>}
+          {purpose && <span className="block truncate text-[0.75rem] text-muted-foreground" data-testid="grocery-purpose">{purpose}</span>}
         </div>
         <button
           type="button"
@@ -875,7 +875,7 @@ function GroceryRow(props: {
                 }}
                 className={`-my-0.5 h-11 w-16 bg-transparent text-center tabular-mono text-[0.9375rem] font-bold text-num-hero outline-none ${props.editError ? 'rounded-md ring-1 ring-destructive' : ''}`}
               />
-              <span className="text-[0.6875rem] text-muted-foreground">{item.unit}</span>
+              <span className="text-[0.75rem] text-muted-foreground">{item.unit}</span>
             </span>
           ) : (
             <button
@@ -899,14 +899,14 @@ function GroceryRow(props: {
             <Plus className="size-4" aria-hidden />
           </button>
         </div>
-        <span className="tabular-mono text-[0.6875rem] text-muted-foreground" data-testid="grocery-exact">{exactLabel(item)}</span>
+        <span className="tabular-mono text-[0.75rem] text-muted-foreground" data-testid="grocery-exact">{exactLabel(item)}</span>
       </div>
       {props.editError && (
-        <p className="pl-9 text-[0.6875rem] leading-[1.4] text-[color:var(--role-warn-text)]" data-testid="grocery-edit-error">{props.editError}</p>
+        <p className="pl-9 text-[0.75rem] leading-[1.4] text-[color:var(--role-warn-text)]" data-testid="grocery-edit-error">{props.editError}</p>
       )}
 
       {lines.length > 0 && (
-        <ul className="flex flex-col gap-[3px] pl-9 text-[0.71875rem] text-text-tertiary" data-testid="grocery-meals">
+        <ul className="flex flex-col gap-[3px] pl-9 text-[0.75rem] text-text-tertiary" data-testid="grocery-meals">
           {shown.map((l, i) => <li key={i}>{l}</li>)}
           {lines.length > 3 && !props.allRefs && (
             <li>

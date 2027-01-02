@@ -67,7 +67,7 @@ export function MealsElsewhereSection({ answer, mealsPerDay, includeSnacks, skip
       <p className="text-xs font-medium" data-testid="meals-elsewhere-summary">
         {clauses.length === 0 ? ELSEWHERE_WORDS.profileNone : clauses.map((c, i) => <span key={c} className="block" data-meals-elsewhere-clause={i}>{c}</span>)}
       </p>
-      <p className="text-[0.6875rem] leading-snug text-muted-foreground">{ELSEWHERE_WORDS.profileHelp}</p>
+      <p className="text-[0.75rem] leading-snug text-muted-foreground">{ELSEWHERE_WORDS.profileHelp}</p>
       {slots.map(slot => {
         const days = shown[slot] ?? []
         const workingWeek = WORKING_WEEK.every(d => days.includes(d)) && days.length === WORKING_WEEK.length
@@ -98,7 +98,7 @@ export function MealsElsewhereSection({ answer, mealsPerDay, includeSnacks, skip
                     aria-label={`${SLOT_LABEL[slot]}, ${weekdayName(d)}`}
                     data-meals-elsewhere-day={`${slot}-${d}`}
                     onClick={() => void save(toggleMealElsewhere(shown, slot, d))}
-                    className={`min-h-[44px] rounded-xl border text-[0.6875rem] font-medium ${on ? 'border-primary bg-[color:var(--surface-raised)] text-primary-text' : 'border-border text-muted-foreground'}`}
+                    className={`min-h-[44px] rounded-xl border text-[0.75rem] font-medium ${on ? 'border-primary bg-[color:var(--surface-raised)] text-primary-text' : 'border-border text-muted-foreground'}`}
                   >
                     {weekdayShort(d)}
                   </button>
@@ -113,7 +113,7 @@ export function MealsElsewhereSection({ answer, mealsPerDay, includeSnacks, skip
           role={note.tone === 'bad' ? 'alert' : 'status'}
           data-testid="meals-elsewhere-note"
           data-tone={note.tone}
-          className={`text-[0.6875rem] leading-snug ${note.tone === 'bad' ? 'text-[color:var(--role-warn-text)]' : 'text-muted-foreground'}`}
+          className={`text-[0.75rem] leading-snug ${note.tone === 'bad' ? 'text-[color:var(--role-warn-text)]' : 'text-muted-foreground'}`}
         >
           {note.text}
         </p>

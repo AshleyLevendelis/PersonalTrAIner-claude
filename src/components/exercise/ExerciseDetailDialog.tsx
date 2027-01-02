@@ -275,7 +275,7 @@ export function ExerciseDetailPanel({
                         />
                       </div>
                       {entry.demo_image_credit && (
-                        <figcaption className="text-[0.6875rem] leading-[1.4] text-muted-foreground">
+                        <figcaption className="text-[0.75rem] leading-[1.4] text-muted-foreground">
                           Illustration by {entry.demo_image_credit}.
                         </figcaption>
                       )}
@@ -303,7 +303,7 @@ export function ExerciseDetailPanel({
                             allowFullScreen
                           />
                         </div>
-                        <p className="text-[0.6875rem] leading-[1.4] text-muted-foreground">
+                        <p className="text-[0.75rem] leading-[1.4] text-muted-foreground">
                           {entry.demo_video_credit ? `Video by ${entry.demo_video_credit}. ` : ''}
                           Needs a connection — the cues and the muscle map work without one.
                         </p>
@@ -333,7 +333,7 @@ export function ExerciseDetailPanel({
                   <ol className="mt-2 space-y-2">
                     {entry.form_cues.map((cue, i) => (
                       <li key={cue} className="flex gap-2.5 text-[0.84375rem] leading-[1.5]">
-                        <span className="tabular-mono shrink-0 text-[0.6875rem] text-muted-foreground pt-[3px]">{i + 1}</span>
+                        <span className="tabular-mono shrink-0 text-[0.75rem] text-muted-foreground pt-[3px]">{i + 1}</span>
                         <span>{cue}</span>
                       </li>
                     ))}
@@ -376,7 +376,7 @@ export function ExerciseDetailPanel({
                     have. The muscle map does not change this and neither does a
                     borrowed video: seeing which muscles work and watching
                     someone else do it are both short of being coached. */}
-                <p className="text-[0.71875rem] leading-[1.5] text-muted-foreground" style={{ borderTop: '1px solid var(--hairline)', paddingTop: '12px' }}>
+                <p className="text-[0.75rem] leading-[1.5] text-muted-foreground" style={{ borderTop: '1px solid var(--hairline)', paddingTop: '12px' }}>
                   These are reminders, not coaching. If a movement is new to you, start light and
                   get eyes on it. Anything that hurts is a reason to stop, not to push.
                 </p>

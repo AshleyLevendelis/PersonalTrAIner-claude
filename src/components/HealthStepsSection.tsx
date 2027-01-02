@@ -332,7 +332,7 @@ export function HealthReportSection() {
       {copied && <p role="status" className="text-[0.75rem] text-primary-text" data-watch-report-copied>Copied. Paste it into your message.</p>}
       {note && <p role="alert" className="text-[0.75rem] text-[color:var(--role-warn-text)]" data-watch-report-note>{note}</p>}
       {report && (
-        <pre className="whitespace-pre-wrap break-words rounded-[12px] bg-muted/40 p-3 text-[0.71875rem] leading-[1.5] text-foreground select-text" data-watch-report tabIndex={0}>{report}</pre>
+        <pre className="whitespace-pre-wrap break-words rounded-[12px] bg-muted/40 p-3 text-[0.75rem] leading-[1.5] text-foreground select-text" data-watch-report tabIndex={0}>{report}</pre>
       )}
     </div>
   )

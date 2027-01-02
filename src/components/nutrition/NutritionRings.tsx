@@ -105,7 +105,7 @@ export function MacroRings({ rings, size, label, ...rest }: {
     <div className="flex w-full flex-wrap items-center gap-x-5 gap-y-4" data-testid={rest['data-testid']}>
       {circle}
       {/* Beside the circle; under it where large text leaves no room. */}
-      <div className="flex min-w-[7.5rem] flex-1 flex-col gap-3">
+      <div className="flex min-w-[7.5rem] flex-1 flex-col gap-2">
         {rings.map(r => (
           <div key={r.k} className="relative flex items-start gap-2.5" data-ring-key-row={r.k}>
             <span aria-hidden className="mt-[.3rem] block size-3 shrink-0 rounded-full" style={{ background: RING_COLOR[r.k] }} />

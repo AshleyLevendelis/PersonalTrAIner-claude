@@ -17,7 +17,7 @@ function Choice({ on, onClick, children, testid }: { on: boolean; onClick: () =>
       type="button"
       aria-pressed={on}
       data-testid={testid}
-      className="h-11 rounded-full border px-3 text-[0.6875rem]"
+      className="h-11 rounded-full border px-3 text-[0.75rem]"
       style={{ borderColor: on ? 'var(--primary)' : 'var(--hairline)', color: on ? 'var(--primary)' : 'var(--foreground)' }}
       onClick={onClick}
     >{children}</button>

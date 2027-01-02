@@ -74,7 +74,7 @@ export function WarmupSection({
         <Flame className="size-4 shrink-0 text-text-tertiary" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block text-[0.875rem] font-medium text-foreground">Warm-up</span>
-          <span className="block truncate text-[0.71875rem] text-muted-foreground" data-testid="warmup-badge">{warmupBadgeText(planMoves, totalMinutes, extra.length, extraMinutes)}</span>
+          <span className="block truncate text-[0.75rem] text-muted-foreground" data-testid="warmup-badge">{warmupBadgeText(planMoves, totalMinutes, extra.length, extraMinutes)}</span>
         </span>
       </CollapsibleTrigger>
       {trailing && <div className="shrink-0">{trailing}</div>}
@@ -85,22 +85,22 @@ export function WarmupSection({
             front of today's warm-up; it was drawn third, after General and Mobility (user test #24). */}
         {extra.length > 0 && (
           <div className="space-y-1" data-testid="warmup-tightness">
-            <p className="text-[0.625rem] uppercase tracking-wider text-primary-text font-medium">For what feels tight</p>
+            <p className="text-[0.75rem] text-primary-text font-medium">For what feels tight</p>
             {extra.map((item, i) => (
               <div key={`tight-${i}`} className="text-xs">
                 <span className="font-medium">{item.name}</span>
                 <span className="text-muted-foreground"> — {item.prescription}</span>
               </div>
             ))}
-            {extraNote && <p className="text-[0.6875rem] text-muted-foreground">{extraNote}</p>}
+            {extraNote && <p className="text-[0.75rem] text-muted-foreground">{extraNote}</p>}
           </div>
         )}
         {extra.length === 0 && extraNote && (
-          <p className="text-[0.6875rem] text-muted-foreground" data-testid="warmup-tightness-note">{extraNote}</p>
+          <p className="text-[0.75rem] text-muted-foreground" data-testid="warmup-tightness-note">{extraNote}</p>
         )}
         {general.length > 0 && (
           <div className="space-y-1">
-            <p className="text-[0.625rem] uppercase tracking-wider text-muted-foreground font-medium">General</p>
+            <p className="text-[0.75rem] text-muted-foreground font-medium">General</p>
             {general.map((item, i) => (
               <div key={i} className="text-xs">
                 <span className="font-medium">{item.name}</span>
@@ -111,7 +111,7 @@ export function WarmupSection({
         )}
         {mobility.length > 0 && (
           <div className="space-y-1">
-            <p className="text-[0.625rem] uppercase tracking-wider text-muted-foreground font-medium">Mobility</p>
+            <p className="text-[0.75rem] text-muted-foreground font-medium">Mobility</p>
             {mobility.map((item, i) => (
               <div key={i} className="text-xs">
                 <span className="font-medium">{item.name}</span>
@@ -121,10 +121,10 @@ export function WarmupSection({
           </div>
         )}
         {extraCaveat && (
-          <p className="text-[0.6875rem] text-muted-foreground" data-testid="warmup-tightness-caveat">{extraCaveat}</p>
+          <p className="text-[0.75rem] text-muted-foreground" data-testid="warmup-tightness-caveat">{extraCaveat}</p>
         )}
         {coachNote && (
-          <p className="text-[0.6875rem] text-muted-foreground/80 italic">{coachNote}</p>
+          <p className="text-[0.75rem] text-muted-foreground/80 italic">{coachNote}</p>
         )}
       </CollapsibleContent>
     </Collapsible>

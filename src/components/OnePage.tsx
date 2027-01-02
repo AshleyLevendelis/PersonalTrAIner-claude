@@ -103,7 +103,7 @@ export function SectionLabel({ children, right, rightMono = true, ...rest }: { c
   return (
     <div className="flex items-baseline justify-between gap-3 pb-1.5" data-testid={rest['data-testid']}>
       <p className="ds-label">{children}</p>
-      {right != null && <span className={cn('min-w-0 truncate text-[0.6875rem] text-muted-foreground', rightMono && 'tabular-mono')}>{right}</span>}
+      {right != null && <span className={cn('min-w-0 truncate text-[0.75rem] text-muted-foreground', rightMono && 'tabular-mono')}>{right}</span>}
     </div>
   )
 }
@@ -142,7 +142,7 @@ export function PageRow({ icon, iconTone = 'plain', title, sub, right, onClick, 
       )}
       <span className="min-w-0 flex-1 text-left">
         <span className="block truncate text-[0.90625rem]">{title}</span>
-        {sub && <span className="block truncate text-[0.71875rem] text-muted-foreground">{sub}</span>}
+        {sub && <span className="block truncate text-[0.75rem] text-muted-foreground">{sub}</span>}
       </span>
       {right != null && <span className="shrink-0">{right}</span>}
       {onClick && <ChevronRight aria-hidden className="size-4 shrink-0" style={{ color: 'var(--text-dim)' }} />}

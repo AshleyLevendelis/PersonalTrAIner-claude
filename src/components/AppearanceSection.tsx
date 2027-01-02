@@ -59,33 +59,33 @@ function HomePreview({ theme, accent, glow }: { theme: ThemeName; accent: typeof
       aria-hidden="true"
     >
       <div className="flex items-center justify-between">
-        <span className="text-[0.6875rem] font-medium" style={{ color: t.muted }}>Wednesday</span>
-        <span className="inline-flex items-center gap-1 rounded-full px-2 py-[3px] text-[0.625rem]" style={{ background: t.surface }}>
+        <span className="text-[0.75rem] font-medium" style={{ color: t.muted }}>Wednesday</span>
+        <span className="inline-flex items-center gap-1 rounded-full px-2 py-[3px] text-[0.75rem]" style={{ background: t.surface }}>
           <span className="inline-block size-[5px] rounded-full" style={{ background: a }} />
           <span style={{ color: t.text }}>9 of 12 weeks</span>
         </span>
       </div>
       <div className="mt-2 flex gap-[3px]">
         {['✓', '✓', '◐', '○', '–', '○', '·'].map((g, i) => (
-          <span key={i} className="flex h-[18px] flex-1 items-center justify-center rounded-[5px] text-[0.5625rem]"
+          <span key={i} className="flex h-[18px] flex-1 items-center justify-center rounded-[5px] text-[0.75rem]"
             style={{ background: i < 3 ? t.surface : 'transparent', border: `1px solid ${i === 2 ? a : 'transparent'}`, color: t.muted }}>{g}</span>
         ))}
       </div>
       <p className="mt-2.5 text-[0.9375rem] font-semibold" style={{ color: t.text }}>Full Body Power</p>
-      <p className="text-[0.6875rem]" style={{ color: t.muted }}>6 exercises · ~52 min</p>
+      <p className="text-[0.75rem]" style={{ color: t.muted }}>6 exercises · ~52 min</p>
       <div className="mt-2 flex h-[30px] items-center justify-center rounded-[9px] text-[0.75rem] font-semibold"
         style={{ background: a, color: resolveInkOnAccent(theme, accent), boxShadow: halo }}>
         Start session
       </div>
       <div className="mt-2.5 flex items-baseline gap-1.5">
         <span className="text-[1.25rem] font-semibold tabular-nums" style={{ color: t.text }}>86.0</span>
-        <span className="text-[0.625rem]" style={{ color: t.muted }}>kg · −1.2 since week 1</span>
+        <span className="text-[0.75rem]" style={{ color: t.muted }}>kg · −1.2 since week 1</span>
       </div>
       <div className="mt-2 grid grid-cols-3 gap-1.5">
         {[['1,840', 'kcal'], ['1.4', 'litres'], ['5,720', 'steps']].map(([n, l], i) => (
           <div key={l} className="rounded-[9px] px-2 py-1.5" style={{ background: t.surface }}>
             <p className="text-[0.75rem] font-semibold tabular-nums" style={{ color: t.text }}>{n}</p>
-            <p className="text-[0.5625rem]" style={{ color: t.muted }}>{l}</p>
+            <p className="text-[0.75rem]" style={{ color: t.muted }}>{l}</p>
             <div className="mt-1 h-[2px] rounded-full" style={{ background: t.hairline }}>
               {/* Water is --chart-3 everywhere and never moves with the accent:
                   status must not depend on a cosmetic choice. */}
@@ -182,7 +182,7 @@ export function AppearanceSection({ appearance }: { appearance: AppearanceContro
                     <span className="block h-[14px] flex-1 rounded-md" style={{ background: p.card ?? p.surface, border: `1px solid ${p.hairline}` }} />
                     <span className="size-[14px] shrink-0 rounded-[4px]" style={{ background: cardAccent }} />
                   </span>
-                  <span className="mt-1.5 block text-[0.5625rem] leading-tight" style={{ color: p.muted }}>{p.subtitle}</span>
+                  <span className="mt-1.5 block text-[0.75rem] leading-tight" style={{ color: p.muted }}>{p.subtitle}</span>
                 </button>
               )
             })}
@@ -231,7 +231,7 @@ export function AppearanceSection({ appearance }: { appearance: AppearanceContro
         {/* CONTRAST GUARD — warn, never block. It is their app; the app's job
             is to say what it can see, not to overrule taste. */}
         {lowContrast && (
-          <p className="flex items-start gap-2 rounded-md p-2 text-[0.71875rem] leading-[1.5]"
+          <p className="flex items-start gap-2 rounded-md p-2 text-[0.75rem] leading-[1.5]"
              style={{ background: 'rgba(var(--role-warn-rgb, 245 158 11) / .10)', color: 'var(--role-warn-text)' }}>
             <AlertTriangle className="mt-[1px] size-3.5 shrink-0" />
             <span>
@@ -279,7 +279,7 @@ export function AppearanceSection({ appearance }: { appearance: AppearanceContro
         </div>
 
         <div className="flex items-center justify-between gap-3 border-t pt-3" style={{ borderColor: 'var(--hairline)' }}>
-          <p className="text-[0.71875rem] leading-[1.5] text-muted-foreground">
+          <p className="text-[0.75rem] leading-[1.5] text-muted-foreground">
             {t.label} · {accent === 'theme' ? 'theme accent' : `${ACCENT_PREVIEWS[accent].label.toLowerCase()} accent`} · glow {effectiveGlow}
           </p>
           <button

@@ -106,7 +106,7 @@ export function WaterSheet({ open, onOpenChange, profileId, date, logs, onLogsCh
   }
 
   const last = history[history.length - 1]
-  const label = (t: string) => <p className="mb-2 mt-4 text-[0.625rem] font-semibold uppercase tracking-[.12em] text-text-tertiary">{t}</p>
+  const label = (t: string) => <p className="mb-2 mt-4 text-[0.75rem] font-semibold text-text-tertiary">{t}</p>
   const water = 'var(--chart-3)'
   return (
     <Dialog open={open} onOpenChange={o => { if (!o) setHistory([]); onOpenChange(o) }}>
@@ -145,7 +145,7 @@ export function WaterSheet({ open, onOpenChange, profileId, date, logs, onLogsCh
             Add
           </button>
         </div>
-        <p className="mt-1 min-h-[1rem] text-[0.6875rem] text-text-tertiary" data-testid="water-typed-line">
+        <p className="mt-1 min-h-[1rem] text-[0.75rem] text-text-tertiary" data-testid="water-typed-line">
           {typed ? (typed.ok ? typed.line : typed.reason) : unit === 'floz' ? 'UK fluid ounces, 28 ml each' : unit === 'cups' || unit === 'glasses' ? `A ${unit === 'cups' ? 'cup' : 'glass'} is 250 ml` : ''}
         </p>
 
@@ -165,7 +165,7 @@ export function WaterSheet({ open, onOpenChange, profileId, date, logs, onLogsCh
               <Droplet className="size-4 shrink-0" style={{ color: water }} aria-hidden />
               <span className="min-w-0 flex-1">
                 <span className="block text-[0.875rem] font-semibold">{l.amount_ml} ml</span>
-                <span className="block text-[0.71875rem] text-text-tertiary">{timeOf(l.created_at)}{l.source === 'chat' ? ' · from the chat' : ''}</span>
+                <span className="block text-[0.75rem] text-text-tertiary">{timeOf(l.created_at)}{l.source === 'chat' ? ' · from the chat' : ''}</span>
               </span>
               <button type="button" onClick={() => remove(l)} aria-label={`Remove ${l.amount_ml} ml at ${timeOf(l.created_at)}`} data-water-remove
                 className="flex size-11 shrink-0 items-center justify-center rounded-full" style={{ background: 'var(--surface-raised)' }}>

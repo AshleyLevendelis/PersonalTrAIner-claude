@@ -286,8 +286,8 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
         </p>
       )}
       {undoLine && <p className="text-[0.75rem]" data-testid="weigh-in-undone" role="status">{undoLine}</p>}
-      {readFailed && <p className="text-[0.6875rem] text-[color:var(--role-warn-text)]" data-testid="weigh-in-read-failed">{history.length > 0 ? 'Couldn\u2019t load your weigh-ins just now — the ones below are from earlier.' : 'Couldn\u2019t load your weigh-ins just now.'}</p>}
-      <p className="text-[0.6875rem] text-muted-foreground/85" data-testid="weigh-in-average">{averageLine}</p>
+      {readFailed && <p className="text-[0.75rem] text-[color:var(--role-warn-text)]" data-testid="weigh-in-read-failed">{history.length > 0 ? 'Couldn\u2019t load your weigh-ins just now — the ones below are from earlier.' : 'Couldn\u2019t load your weigh-ins just now.'}</p>}
+      <p className="text-[0.75rem] text-muted-foreground/85" data-testid="weigh-in-average">{averageLine}</p>
       {history.length > 0 && (
         <div className="space-y-1">
           {history.map(h => (

@@ -59,7 +59,7 @@ export function ExtrasRows({ profileId, date, slot, slots, events }: {
           <div key={e.clientId} className="flex min-h-[52px] items-center gap-3 pl-[38px] pr-1" style={{ borderTop: '1px solid var(--hairline)' }} data-extra-row={e.clientId}>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[0.875rem] font-semibold">+ {name}</span>
-              <span className="block truncate text-[0.71875rem] text-text-tertiary">Extra{said ? ` · ${said}` : ''}</span>
+              <span className="block truncate text-[0.75rem] text-text-tertiary">Extra{said ? ` · ${said}` : ''}</span>
             </span>
             <span className="tabular-mono flex items-center gap-1.5 text-[0.8125rem]"><span className="size-2 rounded-[3px]" style={{ background: RING_COLOR.calories }} aria-hidden />{Math.round(e.macros.kcal)} kcal</span>
             <button type="button" onClick={() => setEditing(e)} aria-label={`Change or remove ${name}`} data-extra-edit

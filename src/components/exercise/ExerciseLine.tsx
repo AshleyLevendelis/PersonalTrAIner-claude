@@ -87,7 +87,7 @@ export function ExerciseLine({
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggleExpanded() } }}
         className="hit-slop-44 mt-[3px] flex min-w-0 cursor-pointer items-center gap-2 text-left"
       >
-        {supersetLabel && <span className="shrink-0 font-mono text-[0.625rem] font-semibold text-primary-text glow-mint">{supersetLabel}</span>}
+        {supersetLabel && <span className="shrink-0 font-mono text-[0.75rem] font-semibold text-primary-text glow-mint">{supersetLabel}</span>}
         <span className={`text-[1.0625rem] font-bold tracking-[-.01em] ${allSetsLogged ? 'line-through text-muted-foreground' : ''}`}>{ex.name}</span>
       </div>
     )
@@ -115,10 +115,10 @@ export function ExerciseLine({
           <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
             <span className="min-w-[120px] flex-1">
               {eyebrow && (
-                <span className={`block text-[0.65625rem] font-semibold uppercase tracking-[.12em] ${mainLift ? 'text-primary-text' : 'text-muted-foreground'}`} data-testid="exercise-eyebrow">{eyebrow}</span>
+                <span className={`block text-[0.75rem] font-semibold ${mainLift ? 'text-primary-text' : 'text-muted-foreground'}`} data-testid="exercise-eyebrow">{eyebrow}</span>
               )}
               <span className="flex items-center gap-2">
-                {supersetLabel && <span className="shrink-0 font-mono text-[0.625rem] font-semibold text-primary-text glow-mint">{supersetLabel}</span>}
+                {supersetLabel && <span className="shrink-0 font-mono text-[0.75rem] font-semibold text-primary-text glow-mint">{supersetLabel}</span>}
                 {/* TWO LINES, NOT ONE HARD CUT — "you can't see the exercises until
                     you click into it" (Ashley, from a phone): a name is the row. */}
                 <span

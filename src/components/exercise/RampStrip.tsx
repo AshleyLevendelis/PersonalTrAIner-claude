@@ -27,7 +27,7 @@ export function RampStrip({ ramp }: { ramp: RampDisplay }) {
     return (
       <div className="flex items-center gap-1 mt-0.5 rounded border border-muted-foreground/30 bg-muted/30 px-1.5 py-1">
         <Thermometer className="size-2.5 text-muted-foreground shrink-0" />
-        <span className="text-[0.625rem] text-muted-foreground">Build up in 3-4 lighter sets before set 1</span>
+        <span className="text-[0.75rem] text-muted-foreground">Build up in 3-4 lighter sets before set 1</span>
       </div>
     )
   }
@@ -49,12 +49,12 @@ export function RampStrip({ ramp }: { ramp: RampDisplay }) {
           ramp up or start ramp up from the start"). */}
       <span className="ds-label-compact text-[color:var(--ramp-label)]">Ramp up first:</span>
       {ramp.sets.map((s, i) => (
-        <span key={s.setNumber} className="text-[0.625rem] text-[color:var(--ramp-label)]">
+        <span key={s.setNumber} className="text-[0.75rem] text-[color:var(--ramp-label)]">
           {i > 0 && <span className="text-[color:var(--ramp)]">·</span>} {label(s)}
         </span>
       ))}
       {ramp.kind === 'bodyweight' && (
-        <span className="text-[0.5625rem] italic text-muted-foreground/60">→ bodyweight</span>
+        <span className="text-[0.75rem] italic text-muted-foreground/60">→ bodyweight</span>
       )}
       {/* NO LONGER CONDITIONAL. This line used to render only on the tickable
           surface, so removing the ticks would have taken the sentence that
@@ -62,7 +62,7 @@ export function RampStrip({ ramp }: { ramp: RampDisplay }) {
           silently undoing Ashley's 10 Sep ruling that the order is said on
           screen and not in a tooltip. */}
       {ramp.kind === 'kg' && (
-        <span className="text-[0.5625rem] italic text-[color:var(--ramp-label)]/70">→ then set 1</span>
+        <span className="text-[0.75rem] italic text-[color:var(--ramp-label)]/70">→ then set 1</span>
       )}
     </div>
   )

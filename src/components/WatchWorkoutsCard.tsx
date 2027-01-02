@@ -26,7 +26,7 @@ import {
 // ---------------------------------------------------------------------------
 
 const cardStyle = { background: 'var(--surface-raised)', border: '1px solid rgba(var(--glow-rgb), .35)' }
-const kickerCls = 'text-[0.625rem] font-semibold uppercase tracking-[.12em]'
+const kickerCls = 'text-[0.75rem] font-semibold'
 
 export interface PlannedToday { activity: string; minutes: number; rpe: number | null; done: boolean }
 
@@ -203,7 +203,7 @@ export function WatchWorkoutsCard({ profileId, today, body, planned, noHeartBand
         <p className="mb-2 text-[0.9375rem] font-semibold">How hard did it feel?</p>
         <EffortBox effort={null} onEffort={e => void log(e)} subject={`the ${name.toLowerCase()}`} />
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[0.71875rem] text-text-tertiary">{busy ? <span data-watch-busy>Reading your phone…</span> : `One tap logs it${plan ? (asPlan ? ` as today’s ${planName}` : ' as extra work') : ''}.`}</p>
+          <p className="text-[0.75rem] text-text-tertiary">{busy ? <span data-watch-busy>Reading your phone…</span> : `One tap logs it${plan ? (asPlan ? ` as today’s ${planName}` : ' as extra work') : ''}.`}</p>
           <button type="button" className="min-h-11 shrink-0 px-1 text-xs font-semibold text-muted-foreground" onClick={dismiss} data-watch-dismiss>Not mine</button>
         </div>
         {error && <p className="text-[0.75rem] text-destructive" role="alert" data-watch-error>{error}</p>}

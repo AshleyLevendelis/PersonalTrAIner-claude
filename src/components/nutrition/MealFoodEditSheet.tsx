@@ -245,7 +245,7 @@ export function MealFoodEditSheet({
       {/* The line only while she is choosing what to do to it — once a verb
           is picked the card's own first row names it, and saying it twice is
           two chances to disagree. */}
-      {verb === null && <p className="text-[0.71875rem] text-muted-foreground">{line}</p>}
+      {verb === null && <p className="text-[0.75rem] text-muted-foreground">{line}</p>}
 
       {verb === null && (
         <div className="mt-2 flex flex-wrap gap-2">
@@ -270,7 +270,7 @@ export function MealFoodEditSheet({
         <div className="mt-2 flex flex-col gap-2">
           {suggestions.length > 0 && (
             <>
-              <span className="text-[0.59375rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Put in instead</span>
+              <span className="text-[0.75rem] font-semibold text-muted-foreground">Put in instead</span>
               {suggestions.map(alt => (
                 <button
                   key={alt.label}
@@ -280,7 +280,7 @@ export function MealFoodEditSheet({
                   onClick={() => setWithFood(alt.label)}
                 >
                   <span className="text-[0.84375rem] font-medium">{alt.label}</span>
-                  <span className="shrink-0 text-[0.625rem] opacity-70">{alt.note}</span>
+                  <span className="shrink-0 text-[0.75rem] opacity-70">{alt.note}</span>
                 </button>
               ))}
             </>
@@ -328,10 +328,10 @@ export function MealFoodEditSheet({
         <div className="mt-3 space-y-2">
           {card.rows.map((row, i) => (
             <div key={i} className="flex flex-col gap-0.5">
-              <span className="text-[0.625rem] text-muted-foreground">{row.field}</span>
+              <span className="text-[0.75rem] text-muted-foreground">{row.field}</span>
               <span className="text-[0.84375rem] line-through text-muted-foreground/70">{row.before}</span>
               <span className="text-[0.90625rem] font-semibold">{row.after}</span>
-              {row.note && <span className="text-[0.625rem] text-muted-foreground/80">{row.note}</span>}
+              {row.note && <span className="text-[0.75rem] text-muted-foreground/80">{row.note}</span>}
             </div>
           ))}
           {card.implications?.map((imp, i) => (
@@ -342,7 +342,7 @@ export function MealFoodEditSheet({
           ))}
           {verb === 'remove' && suggestions.length > 0 && (
             <div className="flex flex-col gap-1.5 pt-0.5">
-              <span className="text-[0.59375rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Or put in instead</span>
+              <span className="text-[0.75rem] font-semibold text-muted-foreground">Or put in instead</span>
               {suggestions.map(alt => (
                 <button
                   key={alt.label}
@@ -352,7 +352,7 @@ export function MealFoodEditSheet({
                   onClick={() => { setWithFood(alt.label); setVerb('replace') }}
                 >
                   <span className="text-[0.84375rem] font-medium">{alt.label}</span>
-                  <span className="shrink-0 text-[0.625rem] text-muted-foreground">{alt.note}</span>
+                  <span className="shrink-0 text-[0.75rem] text-muted-foreground">{alt.note}</span>
                 </button>
               ))}
             </div>

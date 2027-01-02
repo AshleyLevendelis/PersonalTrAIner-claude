@@ -48,7 +48,7 @@ export function PeekWhatYouDid({ logs }: { logs: ExerciseSetLog[] }) {
   if (rows.length === 0) return null
   return (
     <div className="rounded-xl bg-card px-4 py-3" data-testid="peek-what-you-did">
-      <p className="text-[0.65625rem] uppercase tracking-[.2em] text-primary-text">What you did</p>
+      <p className="text-[0.75rem] text-primary-text">What you did</p>
       <ul className="mt-2 space-y-1.5">
         {rows.map(r => (
           <li key={r.name} className="text-sm" data-testid="peek-did-row">
@@ -140,7 +140,7 @@ export function PeekPanel({
        * as a deliberate hierarchy — today first, this second. */}
       <div className="flex items-start justify-between gap-2.5 px-4 pt-3.5 pb-3 border-b">
         <div className="min-w-0">
-          <span className="text-[0.65625rem] uppercase tracking-[.2em] text-muted-foreground">
+          <span className="text-[0.75rem] text-muted-foreground">
             {dayLabel ?? workout.day}
             {movedFromDayName && <span className="normal-case tracking-normal"> · moved from {movedFromDayName}</span>}
           </span>
@@ -191,7 +191,7 @@ export function PlannedActivityPeek({ dayName, focus, planned, onExit, optional 
     <div className="rounded-xl bg-card" data-testid="peek-planned-activity">
       <div className="flex items-start justify-between gap-2.5 px-4 pt-3.5 pb-3 border-b">
         <div className="min-w-0">
-          <span className="text-[0.65625rem] uppercase tracking-[.2em] text-muted-foreground">{dayName}</span>
+          <span className="text-[0.75rem] text-muted-foreground">{dayName}</span>
           <p className="mt-1.5 text-[1.875rem] font-bold leading-[1.05] tracking-[-.03em]">{optional ? 'Rest day' : focus || row.name}</p>
           <p className="mt-1.5 text-[0.75rem] text-muted-foreground" data-testid="hero-meta">{row.meta}</p>
         </div>

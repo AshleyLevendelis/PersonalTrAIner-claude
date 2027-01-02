@@ -106,7 +106,7 @@ export function AddCardioSession({
           Cancel
         </button>
       </div>
-      {error && <p className="text-[0.6875rem] leading-[1.4] text-[color:var(--role-warn-text)]">{error}</p>}
+      {error && <p className="text-[0.75rem] leading-[1.4] text-[color:var(--role-warn-text)]">{error}</p>}
     </div>
   )
 }

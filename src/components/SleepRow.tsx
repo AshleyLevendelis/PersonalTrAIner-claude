@@ -37,7 +37,7 @@ function WeekBars({ p }: { p: SleepPicture }) {
           </>
         )}
       </svg>
-      <div className="mt-1 flex text-[0.625rem] text-text-tertiary" aria-hidden>
+      <div className="mt-1 flex text-[0.75rem] text-text-tertiary" aria-hidden>
         {p.week.map((n, i) => <span key={n.date} className={`text-center ${i === 6 ? 'font-semibold text-foreground' : ''}`} style={{ width: slot }}>{DAY[new Date(`${n.date}T12:00:00`).getDay()]}</span>)}
       </div>
     </div>
@@ -63,7 +63,7 @@ export function SleepRow({ profileId, today }: { profileId: string; today: strin
   return (
     <div className="flex items-end justify-between gap-4 border-t border-[color:var(--hairline)] px-4 py-3.5" data-home-sleep={p.short ? 'short' : 'ok'}>
       <div className="min-w-0">
-        <span className="flex items-center gap-1.5 text-[0.625rem] font-semibold uppercase tracking-[.12em] text-[color:var(--role-ai-text)]">
+        <span className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-[color:var(--role-ai-text)]">
           <Moon className="size-3.5" aria-hidden /> Sleep
         </span>
         {p.lastNight != null ? (

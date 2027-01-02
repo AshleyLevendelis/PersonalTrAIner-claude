@@ -100,7 +100,7 @@ export function calibrationCueText(hasLoad: boolean, atStatedLimit = false): str
  */
 export function CalibrationCue({ hasLoad, atStatedLimit = false, text }: { hasLoad: boolean; atStatedLimit?: boolean; /** The calibration ramp's cue (calibration-ramp.ts rampCueFor), in place of the testing week's. */ text?: string | null }) {
   return (
-    <p className="flex items-start gap-1 text-[0.625rem] text-muted-foreground mt-0.5" data-testid="calibration-cue">
+    <p className="flex items-start gap-1 text-[0.75rem] text-muted-foreground mt-0.5" data-testid="calibration-cue">
       <CornerDownRight className="size-2.5 mt-0.5 shrink-0" />
       <span>{text ?? calibrationCueText(hasLoad, atStatedLimit)}</span>
     </p>

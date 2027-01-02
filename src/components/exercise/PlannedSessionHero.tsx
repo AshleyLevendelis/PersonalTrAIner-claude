@@ -38,7 +38,7 @@ function Stat({ value, unit, label, color, testid }: { value: string; unit?: str
         <span className="tabular-mono text-[1.375rem] font-bold leading-none tracking-[-.02em] text-foreground">{value}</span>
         {unit && <span className="truncate text-[0.75rem] font-medium text-text-tertiary">{unit}</span>}
       </span>
-      <span className="mt-1.5 block text-[0.625rem] font-semibold uppercase tracking-[.12em] text-muted-foreground">{label}</span>
+      <span className="mt-1.5 block text-[0.75rem] font-semibold text-muted-foreground">{label}</span>
     </div>
   )
 }
@@ -153,7 +153,7 @@ export function PlannedSessionHero({ dayName, focus, planned: asPlanned, optiona
       {optional && <OptionalBanner />}
       <div>
         <div className="flex items-center justify-between gap-3">
-          <span className="whitespace-nowrap text-[0.625rem] font-semibold uppercase tracking-[.12em] text-primary-text" data-testid="planned-hero-kicker">{kicker ?? `Today · ${dayName}`}</span>
+          <span className="whitespace-nowrap text-[0.75rem] font-semibold text-primary-text" data-testid="planned-hero-kicker">{kicker ?? `Today · ${dayName}`}</span>
           <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[0.75rem] text-text-tertiary" data-testid="planned-hero-status">
             {done ? (short ? `Done · ${short}` : 'Done') : <><Clock className="size-3.5" aria-hidden /> {`${minutes} min`}</>}
           </span>

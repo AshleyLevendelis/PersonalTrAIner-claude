@@ -184,7 +184,7 @@ export function TempoChip({ ex }: { ex: Pick<Exercise, 'name' | 'tempo' | 'reps'
   const described = describeExerciseTempo(ex)
   if (!described) return null
   return (
-    <span className={`inline-flex items-center gap-0.5 rounded border px-1 py-0 text-[0.625rem] leading-4 ${CONFIDENT_CHIP_CLASS}`}>
+    <span className={`inline-flex items-center gap-0.5 rounded border px-1 py-0 text-[0.75rem] leading-4 ${CONFIDENT_CHIP_CLASS}`}>
       <Timer className="size-2.5" />{described}
     </span>
   )
@@ -233,7 +233,7 @@ export function LoadChip({
     if (!ex.intensity) return null
     return (
       <div className="flex flex-col gap-0.5 mt-0.5" data-testid="effort-only">
-        <span className="inline-flex items-center gap-0.5 text-[0.625rem] text-muted-foreground">{ex.intensity}</span>
+        <span className="inline-flex items-center gap-0.5 text-[0.75rem] text-muted-foreground">{ex.intensity}</span>
       </div>
     )
   }
@@ -247,7 +247,7 @@ export function LoadChip({
   const ceiling = shownCeilingLabel(source, ex)
 
   const effort = ex.intensity && !(calibration && source === 'estimate') && (
-    <span className={`inline-flex items-center gap-0.5 text-muted-foreground ${weightAbove ? 'text-[0.75rem]' : 'text-[0.625rem]'}`}>
+    <span className={`inline-flex items-center gap-0.5 text-muted-foreground ${weightAbove ? 'text-[0.75rem]' : 'text-[0.75rem]'}`}>
       {ex.intensity}
     </span>
   )
@@ -280,7 +280,7 @@ export function LoadChip({
             {ex.per_set_load.map(s => (
               <span
                 key={s.set_number}
-                className={`inline-flex items-center rounded border px-1 py-0 text-[0.625rem] leading-4 ${loadChipClass(source)}`}
+                className={`inline-flex items-center rounded border px-1 py-0 text-[0.75rem] leading-4 ${loadChipClass(source)}`}
                 title={s.display}
               >
                 S{s.set_number}: {s.load_kg}kg
@@ -295,12 +295,12 @@ export function LoadChip({
             {(() => {
               const qualifier = ex.per_set_load[0].display.replace(/^~?[\d.]+kg\s*/, '').replace(/[()]/g, '').trim()
               return qualifier
-                ? <span className="text-[0.625rem] text-muted-foreground/70">{qualifier}</span>
+                ? <span className="text-[0.75rem] text-muted-foreground/70">{qualifier}</span>
                 : null
             })()}
           </>
         ) : ex.suggested_load && (!weightAbove || (calibration && (source === 'estimate' || source === 'first_time'))) && (
-          <span className={`inline-flex items-center gap-0.5 rounded border px-1 py-0 text-[0.625rem] leading-4 ${loadChipClass(source)}`} data-testid={calibration ? 'probe-chip' : undefined}>
+          <span className={`inline-flex items-center gap-0.5 rounded border px-1 py-0 text-[0.75rem] leading-4 ${loadChipClass(source)}`} data-testid={calibration ? 'probe-chip' : undefined}>
             <Dumbbell className="size-2.5" />{calibration && (source === 'estimate' || source === 'first_time') ? `Set 1 · start at ${ex.suggested_load}` : ex.suggested_load}
           </span>
         )}
@@ -313,7 +313,7 @@ export function LoadChip({
             prescription for the last third of a plan. This is the same fact at
             a glance; the full sentence is still one tap away, unchanged. */}
         {ceiling && (
-          <span className="inline-flex items-center rounded border border-dashed border-muted-foreground/40 px-1 py-0 text-[0.5625rem] leading-4 text-muted-foreground/70">
+          <span className="inline-flex items-center rounded border border-dashed border-muted-foreground/40 px-1 py-0 text-[0.75rem] leading-4 text-muted-foreground/70">
             {ceiling}
           </span>
         )}
@@ -329,7 +329,7 @@ export function LoadChip({
         )}
       </div>
       {explained && explainer && (
-        <p className="text-[0.625rem] text-muted-foreground/80 italic max-w-xs">{explainer}</p>
+        <p className="text-[0.75rem] text-muted-foreground/80 italic max-w-xs">{explainer}</p>
       )}
       {progressionNote && (
         <span className={`text-[0.75rem] leading-snug ${progressionNote.didProgress ? 'text-primary-text' : 'text-muted-foreground'}`} data-testid="load-note">

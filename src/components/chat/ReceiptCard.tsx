@@ -160,7 +160,7 @@ export function ReceiptCard({
                 <span className="font-medium">{row.label}</span>
                 <span className="text-muted-foreground">{row.detail}</span>
               </div>
-              {row.note && <p className="text-[0.625rem] text-muted-foreground/80 pl-2">{row.note}</p>}
+              {row.note && <p className="text-[0.75rem] text-muted-foreground/80 pl-2">{row.note}</p>}
             </div>
           ))}
         </div>
@@ -168,9 +168,9 @@ export function ReceiptCard({
 
       {status === 'partial' && receipt && receipt.failed.length > 0 && (
         <div className="space-y-1 rounded-sm bg-[color:var(--role-warn-bg)] p-2">
-          <p className="text-[0.6875rem] text-[color:var(--role-warn-text)]">Didn't land:</p>
+          <p className="text-[0.75rem] text-[color:var(--role-warn-text)]">Didn't land:</p>
           {receipt.failed.map((f, i) => (
-            <div key={i} className="flex items-center justify-between gap-2 text-[0.6875rem]">
+            <div key={i} className="flex items-center justify-between gap-2 text-[0.75rem]">
               {/* AN INTERNAL TOOL NAME IS NEVER SHOWN (29 Sep 2026). Receipts
                   from the executor name the failed step by its tool
                   (propose_meal_refit, propose_exercise_swap...), which read
@@ -179,7 +179,7 @@ export function ReceiptCard({
                   tool-shaped name is dropped and the sentence stands alone. */}
               <span>{/^propose_/.test(f.op) ? f.error : `${f.op} — ${f.error}`}</span>
               {onRetryFailed && (
-                <Button size="sm" variant="ghost" className="h-5 px-1.5 text-[0.625rem]" disabled={busy != null} onClick={() => handleRetry(f.op)}>
+                <Button size="sm" variant="ghost" className="h-5 px-1.5 text-[0.75rem]" disabled={busy != null} onClick={() => handleRetry(f.op)}>
                   {busy === f.op ? '…' : 'Retry'}
                 </Button>
               )}
@@ -192,7 +192,7 @@ export function ReceiptCard({
         <p className="text-xs text-destructive">Nothing was applied — {(receipt?.failed[0]?.error ?? 'the write failed').replace(/[.!?]+$/, '')}.</p>
       )}
 
-      {summary && <p className="pl-7 text-[0.625rem] text-muted-foreground">{summary}</p>}
+      {summary && <p className="pl-7 text-[0.75rem] text-muted-foreground">{summary}</p>}
     </div>
   )
 }

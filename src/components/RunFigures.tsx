@@ -41,7 +41,7 @@ export default function RunFigures({ run, activity, minutes, rounds, logged }: {
   const him = runnerNow(profileId)
   const scale = useZoneBasis(profileId, date, !zonesBarred(him?.health_conditions), him)
 
-  const note = 'text-[0.71875rem] text-muted-foreground'
+  const note = 'text-[0.75rem] text-muted-foreground'
   if (waited === 'slow' && !read) return <p className={note} data-run-slow>Your phone hasn’t answered yet. Heart rate and calories fill in on their own when it does.</p>
   if (!read && waited === 'answered') return null
   if (!read || scale === undefined) return <p className={note} data-run-reading>Reading your phone…</p>

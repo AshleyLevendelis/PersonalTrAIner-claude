@@ -54,7 +54,7 @@ export function RouteMap({ profileId, activity, startedAt }: { profileId: string
       </svg>
       {/* OpenStreetMap's credit, in the map's corner where map credits sit, a full-size tap. */}
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer"
-        className="absolute bottom-0 right-0 inline-flex min-h-11 items-end px-2 pb-1 text-[0.625rem] text-muted-foreground underline-offset-2 hover:underline"
+        className="absolute bottom-0 right-0 inline-flex min-h-11 items-end px-2 pb-1 text-[0.75rem] text-muted-foreground underline-offset-2 hover:underline"
         data-testid="route-credit"><span className="rounded px-1 bg-[color:color-mix(in_srgb,var(--background)_70%,transparent)]">© OpenStreetMap contributors</span></a>
       </div>
       <div className="flex items-center justify-between gap-2">
@@ -64,7 +64,7 @@ export function RouteMap({ profileId, activity, startedAt }: { profileId: string
           {deleting ? 'Deleting…' : 'Delete route'}
         </button>
       </div>
-      {error && <p className="text-[0.625rem] text-destructive" role="alert">{error}</p>}
+      {error && <p className="text-[0.75rem] text-destructive" role="alert">{error}</p>}
     </div>
   )
 }

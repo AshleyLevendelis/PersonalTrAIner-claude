@@ -179,7 +179,7 @@ export function SlotChipsCard({
           heading, and the GP line the moment one is ticked. */}
       {def.key === 'injuries' && shape === 'pills' && options.some(o => isHealthCondition(o.value)) && (
         <div data-health-taps className="space-y-2 pt-1">
-          <p className="text-[0.71875rem] font-medium text-muted-foreground">What a doctor has said to watch</p>
+          <p className="text-[0.75rem] font-medium text-muted-foreground">What a doctor has said to watch</p>
           <div className="flex flex-wrap gap-2">
             {options.filter(o => isHealthCondition(o.value)).map(opt => (
               <OptionPill
@@ -192,14 +192,14 @@ export function SlotChipsCard({
             ))}
           </div>
           {selectedMulti.some(isHealthCondition) && (
-            <p data-testid="health-condition-line" className="text-[0.6875rem] leading-snug text-muted-foreground">
+            <p data-testid="health-condition-line" className="text-[0.75rem] leading-snug text-muted-foreground">
               {healthConditionLine(selectedMulti.filter(isHealthCondition))}
             </p>
           )}
         </div>
       )}
       {def.key === 'dietaryPreferences' && (
-        <p className="text-[0.6875rem] leading-snug text-muted-foreground/70">
+        <p className="text-[0.75rem] leading-snug text-muted-foreground/70">
           These filters check ingredients we recognise. We can't check brands,
           preparation, or cross-contamination. If you have a food allergy,
           always check ingredients yourself.
@@ -215,7 +215,7 @@ export function SlotChipsCard({
           screen and Profile cannot drift apart, and so the gate can read
           one copy. */}
       {def.key === 'dietaryPreferences' && dietTargetCaveat(selectedMulti) && (
-        <p data-testid="diet-target-caveat" className="text-[0.6875rem] leading-snug text-muted-foreground/70">
+        <p data-testid="diet-target-caveat" className="text-[0.75rem] leading-snug text-muted-foreground/70">
           {dietTargetCaveat(selectedMulti)}
         </p>
       )}
@@ -267,7 +267,7 @@ export function SlotChipsCard({
       {/* THE PICKS, READ BACK IN WORDS, under pills or a day strip, where a
           filled chip is the only other sign of what was chosen. */}
       {def.control === 'multi' && shape !== 'rows' && selectedMulti.length > 0 && (
-        <p className="truncate text-[0.71875rem] text-muted-foreground" data-slot-picks>
+        <p className="truncate text-[0.75rem] text-muted-foreground" data-slot-picks>
           {options.filter(o => selectedMulti.includes(String(o.value))).map(o => o.label).join(' · ')}
         </p>
       )}

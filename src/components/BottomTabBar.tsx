@@ -178,7 +178,7 @@ function SideTabButton({
       data-tour={TOUR_KEY[tab]}
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 ${
+      className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 ${
         active ? 'text-primary-text glow-mint' : 'text-muted-foreground'
       }`}
     >
@@ -188,12 +188,14 @@ function SideTabButton({
           same shade, so colour alone never said which tab this is. */}
       <span
         data-tab-pill={active ? '' : undefined}
-        className="flex h-7 w-14 items-center justify-center rounded-full"
+        className="flex h-7 w-14 max-w-full items-center justify-center rounded-full"
         style={active ? { background: 'color-mix(in oklab, var(--primary) 26%, transparent)' } : undefined}
       >
         <Icon className={`size-5 ${active ? 'glow-icon' : ''}`} />
       </span>
-      <span className={`text-[0.625rem] ${active ? 'font-bold' : 'font-medium'}`}>{label}</span>
+      {/* FIVE NAMES SHARE ONE BAR: they grow with the phone's text only as far as its width allows (2 Jan 2027: at the largest
+          setting "Tools" ran off the screen). */}
+      <span className={`whitespace-nowrap text-[min(0.75rem,3.3vw)] leading-tight ${active ? 'font-bold' : 'font-medium'}`}>{label}</span>
     </button>
   )
 }

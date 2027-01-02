@@ -108,7 +108,7 @@ export function ExerciseWeekView({ days, todayName, onOpenDay, renderDay }: {
                     : row.status ?? row.line}
                 </span>
               </span>
-              <span className="flex shrink-0 items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
+              <span className="flex shrink-0 items-center gap-1.5 text-[0.75rem] text-muted-foreground">
                 <Swatch color={row.kind === 'recovery' ? 'var(--ramp-track-done)' : 'var(--working-track-done)'} />
                 <span className="tabular-mono text-[0.875rem] font-bold text-foreground" data-week-day-minutes>{row.minutes}</span> min
               </span>

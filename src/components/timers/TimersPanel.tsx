@@ -51,7 +51,7 @@ export function StopwatchPanel() {
   return (
     <div className="flex flex-col items-center gap-4 py-2">
       <div className="tabular-mono text-[2.75rem] font-bold leading-none tracking-[-.03em]">{formatMs(timers.elapsedMs, true)}</div>
-      <p className="max-w-[34ch] text-center text-[0.6875rem] leading-[1.45] text-muted-foreground">{TIMER_SCOPE_NOTE}</p>
+      <p className="max-w-[34ch] text-center text-[0.75rem] leading-[1.45] text-muted-foreground">{TIMER_SCOPE_NOTE}</p>
       <div className="flex gap-2">
         {timers.running ? (
           <>

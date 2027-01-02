@@ -29,7 +29,7 @@ export function WeeksOnPlanSheet({ open, onOpenChange, weeks }: { open: boolean;
                   className="h-6 flex-1 rounded" style={{ background: on ? 'var(--primary)' : 'var(--hairline)' }} />
               ))}
             </div>
-            <div className="mt-1 flex justify-between text-[0.6875rem] text-muted-foreground"><span>{list.length === WEEKS_LOOKED_BACK ? '12 weeks ago' : 'First week'}</span><span>Last week</span></div>
+            <div className="mt-1 flex justify-between text-[0.75rem] text-muted-foreground"><span>{list.length === WEEKS_LOOKED_BACK ? '12 weeks ago' : 'First week'}</span><span>Last week</span></div>
           </div>
         )}
         <p className="text-[0.75rem] text-muted-foreground">This week is still running, so it is not counted yet.</p>

@@ -1178,13 +1178,13 @@ export function SetGrid({
           {/* "WARM-UP 2 of 2 done · not counted" (Exercise Week X1b): the build-up, in his word for it. */}
           <span className="whitespace-nowrap text-[0.9375rem] font-semibold">Warm-up</span>
           <span className="min-w-0 flex-1 truncate text-right text-[0.8125rem] text-muted-foreground" data-testid="ramp-summary">{rampSummary}</span>
-          <span className="whitespace-nowrap text-[0.625rem] text-muted-foreground">not counted</span>
+          <span className="whitespace-nowrap text-[0.75rem] text-muted-foreground">not counted</span>
           <ChevronDown aria-hidden className={`size-[13px] shrink-0 text-muted-foreground transition-transform duration-150 ${rampOpen ? 'rotate-180' : ''}`} />
         </button>
       )}
       {logAllWarmupsButton}
       {showColumnLabels && (
-        <div className={`${GRID} px-0.5 ${onCard ? 'text-[0.75rem] font-medium' : 'text-[0.625rem]'} text-muted-foreground`} data-testid="set-columns">
+        <div className={`${GRID} px-0.5 ${onCard ? 'text-[0.75rem] font-medium' : 'text-[0.75rem]'} text-muted-foreground`} data-testid="set-columns">
           <span className={onCard ? '@max-[16.5rem]/sets:invisible' : undefined}>{onCard ? 'Set' : ''}</span>
           {/* Where the box is too narrow for its "kg", the heading over it says it: same width, same rule. */}
           <span className={onCard ? '@container text-base' : undefined}>
@@ -1219,6 +1219,8 @@ export function SetGrid({
         const edited = !!kept && (isBW !== !!(kept.is_bodyweight && !Number(kept.added_load_kg ?? 0)) || Number(input.reps) !== Number(kept.reps_completed)
           || (!isBW && Number(input.weight) !== (Number(kept.added_load_kg ?? 0) || Number(kept.weight_kg))))
         const isPRSet = topPrRow === k
+        /** A lift done with the body alone, nothing typed: said in words, never as "0 kg" against its own BW switch. */
+        const noWeight = onCard && isBodyweightCapable && !isBW && input.weight === '' && Number(defaultWeightFor(ref)) === 0 && defaultWeightFor(ref) !== ''
         const ghost = drivingGhostFor(ref)
         // The caption sits above the FIRST row of each block rather than
         // wrapping them, so both blocks stay inside one grid and the weight
@@ -1275,7 +1277,7 @@ export function SetGrid({
           <React.Fragment key={k}>
           {startsDrops && (
             <div className="flex items-baseline gap-2 pl-5 pr-1 pt-1" data-testid="drop-caption">
-              <span className="text-[0.625rem] uppercase tracking-[.12em] whitespace-nowrap text-primary-text">
+              <span className="text-[0.75rem] whitespace-nowrap text-primary-text">
                 Drop · no rest
               </span>
             </div>
@@ -1285,10 +1287,10 @@ export function SetGrid({
               className={`flex items-baseline justify-between gap-2 ${onToggleRamp ? 'px-0.5' : 'pl-2.5 pr-1'} ${rowIndex === 0 ? '' : 'pt-3'}`}
               data-testid={warm ? 'warmup-caption' : 'working-caption'}
             >
-              <span className={`${onCard ? 'text-[0.8125rem]' : 'text-[0.625rem] uppercase tracking-[.12em]'} font-semibold whitespace-nowrap ${warm ? 'text-[color:var(--ramp-label)]' : 'text-primary-text glow-mint'}`}>
+              <span className={`${onCard ? 'text-[0.8125rem]' : 'text-[0.75rem]'} font-semibold whitespace-nowrap ${warm ? 'text-[color:var(--ramp-label)]' : 'text-primary-text glow-mint'}`}>
                 {groupHead.left}
               </span>
-              <span className={`${onCard ? 'text-[0.75rem]' : 'text-[0.625rem]'} text-muted-foreground whitespace-nowrap`} data-testid={onToggleRamp && !warm ? 'logged-count' : undefined}>{groupHead.right}</span>
+              <span className={`${onCard ? 'text-[0.75rem]' : 'text-[0.75rem]'} text-muted-foreground whitespace-nowrap`} data-testid={onToggleRamp && !warm ? 'logged-count' : undefined}>{groupHead.right}</span>
             </div>
           )}
           {/* THE REST BEFORE SET 1, WHEN THE WARM-UPS HAVE FOLDED AWAY (24 Nov 2026): ticking the last warm-up closes the
@@ -1348,7 +1350,7 @@ export function SetGrid({
                   })}
                 </div>
                 {chosen && (
-                  <span className="text-[0.6875rem] text-muted-foreground" data-testid="probe-feel-result">
+                  <span className="text-[0.75rem] text-muted-foreground" data-testid="probe-feel-result">
                     {chosen === 'easy' && noHeavierToday
                       ? `No heavier today: set ${setNumber} at ${base} kg, add a couple of reps.`
                       : chosen === 'easy' && probeNextKg(base, 'easy', catalogEntry, profile, probeDone, noHeavierToday) === base
@@ -1395,7 +1397,7 @@ export function SetGrid({
             {/* THE KIND IS IN THE LABEL, NOT ONLY IN THE DATA: R1 on screen,
                 "Warm-up 1" out loud (setLabel/setLabelLong). Violet says what
                 the row COUNTS AS; mint marks the set to do next. */}
-            <span className={`font-mono ${onCard ? 'text-[1rem] @max-[16.5rem]/sets:text-[0.8125rem] font-bold' : 'text-[0.6875rem] font-medium'} ${warm ? 'text-[color:var(--ramp-label)]' : (isActive || (isSaved && (railed || onCard)) ? 'text-primary-text' : 'text-muted-foreground')}`}>
+            <span className={`font-mono ${onCard ? 'text-[1rem] @max-[16.5rem]/sets:text-[0.8125rem] font-bold' : 'text-[0.75rem] font-medium'} ${warm ? 'text-[color:var(--ramp-label)]' : (isActive || (isSaved && (railed || onCard)) ? 'text-primary-text' : 'text-muted-foreground')}`}>
               {setLabel(ref)}
             </span>
             {/* h-11 is 44px, Ashley's 9 Sep ruling. `max` is a hint the browser
@@ -1419,24 +1421,24 @@ export function SetGrid({
                 // THE BOX'S SPOKEN NAME (QA walker Q4, 12 Dec 2026): a box with no label is announced as its placeholder
                 // ("enter", "after set 1"); the lift, the set and the unit are what a screen reader needs.
                 aria-label={`${exerciseName} ${setLabelLong(ref).toLowerCase()} weight in kg`}
-                placeholder={isBW ? 'BW' : weightPlaceholderFor(ref)}
+                placeholder={isBW ? 'BW' : noWeight ? 'No weight' : weightPlaceholderFor(ref)}
                 // A WORDED PROMPT ("after set 1", "enter") in the small plain face: in the big number face it was cut
                 // off ("after s") at 390px (15 Nov 2026).
                 value={isBW ? '' : input.weight}
                 onChange={e => updateInput(ref, 'weight', e.target.value)}
                 onFocus={e => { e.currentTarget.select(); scrollRowIntoView(e) }}
-                className={`border-0 shadow-none ${onCard ? 'set-box' : 'h-11 rounded-[8px] bg-[color:var(--surface-raised)]'} ${!isBW && !/^[\d.]+$/.test(weightPlaceholderFor(ref)) ? 'placeholder:font-sans placeholder:text-xs placeholder:font-normal' : ''} ${onCard ? `pl-2 text-center font-mono text-[1.25rem] font-bold ${isBodyweightCapable ? 'pr-[calc(38px+0.95rem)] @max-[7.1em]:pr-[42px]' : 'pr-[1.7rem] @max-[5.8em]:pr-2'}` : `text-sm ${plateButton ? 'pr-10' : ''}`} ${isSaved || onCard ? 'text-foreground' : 'text-[color:var(--role-ai-text)]'} ${isBW ? 'text-muted-foreground' : ''} ${rowErrors[k] ? 'ring-1 ring-destructive' : rowWarnings[k] ? 'ring-1 ring-amber-500' : ''}`}
+                className={`border-0 shadow-none ${onCard ? 'set-box' : 'h-11 rounded-[8px] bg-[color:var(--surface-raised)]'} ${!isBW && (noWeight || !/^[\d.]+$/.test(weightPlaceholderFor(ref))) ? 'placeholder:font-sans placeholder:text-xs placeholder:font-normal' : ''} ${onCard ? `pl-2 text-center font-mono text-[1.25rem] font-bold ${noWeight ? 'pr-[40px]' : isBodyweightCapable ? 'pr-[calc(38px+0.95rem)] @max-[7.1em]:pr-[42px]' : 'pr-[1.7rem] @max-[5.8em]:pr-2'}` : `text-sm ${plateButton ? 'pr-10' : ''}`} ${isSaved || onCard ? 'text-foreground' : 'text-[color:var(--role-ai-text)]'} ${isBW ? 'text-muted-foreground' : ''} ${rowErrors[k] ? 'ring-1 ring-destructive' : rowWarnings[k] ? 'ring-1 ring-amber-500' : ''}`}
                 disabled={isBW}
               />
               {/* THE UNIT IN THE BOX (X1b): a number never reaches a screen without its unit. */}
-              {onCard && !isBW && (
-                <span aria-hidden className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-[0.6875rem] text-muted-foreground ${isBodyweightCapable ? 'right-[38px] @max-[7.1em]:hidden' : 'right-2.5 @max-[5.8em]:hidden'}`} data-unit="kg">kg</span>
+              {onCard && !isBW && !noWeight && (
+                <span aria-hidden className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-[0.75rem] text-muted-foreground ${isBodyweightCapable ? 'right-[38px] @max-[7.1em]:hidden' : 'right-2.5 @max-[5.8em]:hidden'}`} data-unit="kg">kg</span>
               )}
               {onCard && isBodyweightCapable && (
                 <Button
                   variant={isBW ? 'default' : 'outline'}
                   size="sm"
-                  className="absolute right-[5px] top-1/2 h-8 w-[32px] -translate-y-1/2 px-0 text-[0.625rem] font-bold"
+                  className="absolute right-[5px] top-1/2 h-8 w-[32px] -translate-y-1/2 px-0 text-[0.75rem] font-bold"
                   onClick={() => toggleBodyweight(ref)}
                   aria-label="Toggle bodyweight"
                   aria-pressed={isBW}
@@ -1466,7 +1468,7 @@ export function SetGrid({
               <Button
                 variant={isBW ? 'default' : 'outline'}
                 size="sm"
-                className="h-7 w-7 text-[0.625rem] font-bold px-0"
+                className="h-7 w-7 text-[0.75rem] font-bold px-0"
                 onClick={() => toggleBodyweight(ref)}
                 aria-label="Toggle bodyweight"
                   aria-pressed={isBW}
@@ -1494,12 +1496,12 @@ export function SetGrid({
               className={`border-0 shadow-none ${onCard ? `set-box text-center font-mono text-[1.25rem] font-bold ${logColumnLabel === 'Reps' ? 'pl-1.5 pr-[2.1rem] @max-[16.5rem]/sets:px-1' : 'px-1'}` : 'h-11 rounded-[8px] bg-[color:var(--surface-raised)] text-sm'} ${isSaved || onCard ? 'text-foreground' : 'text-[color:var(--role-ai-text)]'} ${rowErrors[k] ? 'ring-1 ring-destructive' : ''}`}
             />
             {onCard && logColumnLabel === 'Reps' && (
-              <span aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[0.6875rem] text-muted-foreground @max-[16.5rem]/sets:hidden" data-unit="reps">reps</span>
+              <span aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[0.75rem] text-muted-foreground @max-[16.5rem]/sets:hidden" data-unit="reps">reps</span>
             )}
             </div>
             <div className="flex items-center justify-end gap-1">
               {!onCard && isPRSet && (
-                <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[0.625rem] font-medium bg-primary/15 text-primary-text glow-mint whitespace-nowrap ${animatingPr ? 'animate-pulse scale-110' : ''} transition-transform`}>
+                <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[0.75rem] font-medium bg-primary/15 text-primary-text glow-mint whitespace-nowrap ${animatingPr ? 'animate-pulse scale-110' : ''} transition-transform`}>
                   <Trophy className="size-2.5" />
                   PR
                 </span>
@@ -1599,12 +1601,12 @@ export function SetGrid({
             return (
               <>
               <div className={`flex items-center justify-between gap-2 -mt-0.5 ${drop ? 'pl-5 pr-1' : 'px-1'}`} data-testid="set-receipt">
-                <p className={`min-w-0 text-[0.625rem] ${state === 'failed' ? 'text-destructive' : state === 'waiting' ? 'text-[color:var(--role-warn-text)]' : 'text-primary-text'}`}>
+                <p className={`min-w-0 text-[0.75rem] ${state === 'failed' ? 'text-destructive' : state === 'waiting' ? 'text-[color:var(--role-warn-text)]' : 'text-primary-text'}`}>
                   {setLabelLong(ref)}: {reading}{state === 'failed' ? ` · ${SET_DID_NOT_SAVE}` : state === 'waiting' ? ` · ${SET_WAITING_TO_SEND}` : ' ✓'}
                 </p>
                 {/* THE BEST SITS ON ITS OWN SET'S LINE (22 Dec 2026): over the tick, half of it was mint on mint. */}
                 {onCard && isPRSet && (
-                  <span data-testid="set-pr" className={`mr-auto inline-flex shrink-0 items-center gap-0.5 rounded-full border border-primary/50 px-1.5 py-0.5 text-[0.625rem] font-bold text-primary-text ${animatingPr ? 'animate-pulse' : ''}`}>
+                  <span data-testid="set-pr" className={`mr-auto inline-flex shrink-0 items-center gap-0.5 rounded-full border border-primary/50 px-1.5 py-0.5 text-[0.75rem] font-bold text-primary-text ${animatingPr ? 'animate-pulse' : ''}`}>
                     <Trophy className="size-2.5" aria-hidden />
                     PR
                   </span>
@@ -1614,7 +1616,7 @@ export function SetGrid({
                     type="button"
                     data-testid="set-retry"
                     onClick={() => retrySet({ userId: profileId, date: today, exerciseId, setNumber: ref.setNumber, isWarmup: isWarm(ref), dropIndex: ref.dropIndex ?? 0 })}
-                    className="hit-slop-44 flex shrink-0 items-center gap-1 text-[0.625rem] font-medium text-foreground"
+                    className="hit-slop-44 flex shrink-0 items-center gap-1 text-[0.75rem] font-medium text-foreground"
                     aria-label={`Try saving ${setLabelLong(ref).toLowerCase()} again`}
                   >
                     <RotateCcw className="size-2.5" />
@@ -1624,7 +1626,7 @@ export function SetGrid({
                 <button
                   type="button"
                   onClick={() => handleDeleteSet(ref)}
-                  className={`hit-slop-44 flex shrink-0 items-center gap-1 text-[0.625rem] ${armed ? 'font-medium text-destructive' : 'text-muted-foreground'}`}
+                  className={`hit-slop-44 flex shrink-0 items-center gap-1 text-[0.75rem] ${armed ? 'font-medium text-destructive' : 'text-muted-foreground'}`}
                   aria-label={armed ? `Confirm delete ${setLabelLong(ref).toLowerCase()}` : `Delete ${setLabelLong(ref).toLowerCase()}`}
                 >
                   <Trash2 className="size-2.5" />
@@ -1632,7 +1634,7 @@ export function SetGrid({
                 </button>
               </div>
               {firstLog && (
-                <p className="px-1 text-[0.625rem] text-muted-foreground" data-testid="first-log-note">{FIRST_LOG_NOTE}</p>
+                <p className="px-1 text-[0.75rem] text-muted-foreground" data-testid="first-log-note">{FIRST_LOG_NOTE}</p>
               )}
               </>
             )
@@ -1655,7 +1657,7 @@ export function SetGrid({
                 type="button"
                 data-testid="add-drop"
                 onClick={() => handleAddDrop(setNumber)}
-                className="hit-slop-44 flex items-center gap-1 text-[0.6875rem] text-primary-text pl-[34px] -mt-0.5"
+                className="hit-slop-44 flex items-center gap-1 text-[0.75rem] text-primary-text pl-[34px] -mt-0.5"
                 aria-label={target != null
                   ? `Add a drop after set ${setNumber}, starting at ${target}kg`
                   : `Add a drop after set ${setNumber}`}
@@ -1666,14 +1668,14 @@ export function SetGrid({
             )
           })()}
           {rowErrors[k] && (
-            <p className="text-[0.625rem] text-destructive px-1 -mt-0.5">{rowErrors[k]}</p>
+            <p className="text-[0.75rem] text-destructive px-1 -mt-0.5">{rowErrors[k]}</p>
           )}
           {/* Amber, not red: nothing has been refused here and nothing has
               gone wrong — the app has noticed something and is asking. Same
               tone the plate calculator uses for "you may not own these
               plates." */}
           {rowWarnings[k] && (
-            <p className="text-[0.625rem] text-amber-600 dark:text-amber-400 px-1 -mt-0.5" data-testid="weight-warning">
+            <p className="text-[0.75rem] text-amber-600 dark:text-amber-400 px-1 -mt-0.5" data-testid="weight-warning">
               {rowWarnings[k]}
             </p>
           )}
@@ -1736,7 +1738,7 @@ export function SetGrid({
               allowance: bodyweightLift.allowance,
               currentAddedKg: bodyweightLift.addedKg ?? null,
             })
-            return line ? <p className="text-[0.625rem] text-primary-text px-1 -mt-0.5 text-right" data-testid="bodyweight-set-nudge">{line}</p> : null
+            return line ? <p className="text-[0.75rem] text-primary-text px-1 -mt-0.5 text-right" data-testid="bodyweight-set-nudge">{line}</p> : null
           })()}
           {!isSaved && !warm && !drop && !isBW && (() => {
             const blank = workingBlankFor(ref)
@@ -1744,7 +1746,7 @@ export function SetGrid({
             const nudge = blank.source === 'carried' ? nudgeFor(ref) : null
             if (nudge) {
               return (
-                <p className="text-[0.625rem] text-primary-text px-1 -mt-0.5 text-right" data-testid="set-nudge" data-direction={nudge.direction}>
+                <p className="text-[0.75rem] text-primary-text px-1 -mt-0.5 text-right" data-testid="set-nudge" data-direction={nudge.direction}>
                   {setNudgeLine(nudge)}
                 </p>
               )
@@ -1752,13 +1754,13 @@ export function SetGrid({
             // Not for a bodyweight carry: "0 · weight from set 1" says nothing.
             if (blank.source !== 'carried' || blank.fromSet == null || String(plan) === blank.text || !(Number(blank.text) > 0)) return null
             return (
-              <p className="text-[0.625rem] text-muted-foreground/80 px-1 -mt-0.5 text-right" data-testid="carried-weight">
+              <p className="text-[0.75rem] text-muted-foreground/80 px-1 -mt-0.5 text-right" data-testid="carried-weight">
                 {sameAsSet(blank.fromSet)}
               </p>
             )
           })()}
           {ghost && !isSaved && (
-            <p className="text-[0.625rem] text-muted-foreground/80 px-1 -mt-0.5 text-right" data-testid="last-time">
+            <p className="text-[0.75rem] text-muted-foreground/80 px-1 -mt-0.5 text-right" data-testid="last-time">
               {lastTime(loggedSetReading(ghost))}
             </p>
           )}

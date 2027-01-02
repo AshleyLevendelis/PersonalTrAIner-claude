@@ -12,6 +12,7 @@
 // aria-label from dayLabel(d) — the one sentence the Exercise strip and the
 // coach also use — so nothing the old glyphs said is lost to a screen reader.
 // ---------------------------------------------------------------------------
+import { Check, X } from 'lucide-react'
 import { openExerciseOnDate } from '@/lib/app-route'
 import { dayCountsTowardWeek, type TrainingWeekDay } from '@/hooks/useTrainingWeek'
 import { dayLabel, SHORT_DAY, weekBoundaryIndex, weekBoundaryNote } from '@/lib/week-glyphs'
@@ -42,11 +43,12 @@ export function weekCircleLook(d: Pick<TrainingWeekDay, 'state' | 'swapLogged'>,
   }
 }
 
-/** What each look puts in its cell: a dot or a dash, in its colour. Today-due draws its own mint dot. */
+/** What each look puts in its cell, told apart WITHOUT its colour (2 Jan 2027; done, missed and to come were one dot in three
+ * colours): a tick, a cross, a dot or a dash, as Exercise's strip has them. Today-due draws its own mint dot. */
 const CELL_MARK: Record<WeekCircleLook, { glyph: string; color: string }> = {
-  done: { glyph: '●', color: 'var(--primary-text)' },
+  done: { glyph: '✓', color: 'var(--primary-text)' },
   partial: { glyph: '●', color: 'color-mix(in srgb, var(--primary-text) 55%, transparent)' },
-  missed: { glyph: '●', color: 'var(--role-warn-text)' },
+  missed: { glyph: '✕', color: 'var(--role-warn-text)' },
   today: { glyph: '', color: 'var(--primary)' },
   due: { glyph: '●', color: 'var(--muted-foreground)' },
   rest: { glyph: '–', color: 'var(--muted-foreground)' },
@@ -85,7 +87,7 @@ export function HomeWeekStrip({ days, todayName, done, planned }: { days: Traini
               data-look={look}
               data-today={isToday ? '' : undefined}
               data-week-boundary={i === boundary ? 'start' : undefined}
-              className="hit-slop-44 relative flex h-[26px] items-center justify-center rounded-[8px] border text-[0.6875rem] leading-none"
+              className="hit-slop-44 relative flex h-[26px] items-center justify-center rounded-[8px] border text-[0.75rem] leading-none"
               style={isToday
                 ? { borderColor: 'rgba(var(--glow-rgb), .45)', background: 'rgba(var(--glow-rgb), .10)', color: mark.color }
                 : { borderColor: 'transparent', color: mark.color }}
@@ -93,12 +95,14 @@ export function HomeWeekStrip({ days, todayName, done, planned }: { days: Traini
               {i === boundary && <span aria-hidden className="absolute -left-[3px] top-1 bottom-1 w-px bg-[color:var(--hairline)]" data-testid="home-week-boundary-mark" />}
               {look === 'today'
                 ? <span aria-hidden className="glow-mint-box size-1.5 rounded-full" style={{ background: 'var(--primary)' }} />
-                : <span aria-hidden className={look === 'done' ? 'glow-mint' : undefined}>{mark.glyph}</span>}
+                : look === 'done' ? <Check className="size-3.5 glow-mint" strokeWidth={3} aria-hidden data-mark="done" />
+                : look === 'missed' ? <X className="size-3.5" strokeWidth={3} aria-hidden data-mark="missed" />
+                : <span aria-hidden>{mark.glyph}</span>}
             </button>
           )
         })}
       </div>
-      <div aria-hidden className="mt-1 grid grid-cols-7 gap-1 text-center text-[0.625rem] text-muted-foreground">
+      <div aria-hidden className="mt-1 grid grid-cols-7 gap-1 text-center text-[0.75rem] text-muted-foreground">
         {days.map(d => (
           <span key={d.date} className={d.dayName === todayName ? 'font-semibold text-primary-text' : undefined}>
             {(SHORT_DAY[d.dayName] ?? d.dayName).slice(0, 1)}
@@ -124,5 +128,5 @@ export function sessionOrdinal(days: TrainingWeekDay[], todayDate: string): { n:
 /** The week boundary in words, under the strip, only on a strip that holds one. */
 export function HomeWeekBoundaryNote({ days, todayDate }: { days: TrainingWeekDay[]; todayDate?: string }) {
   const note = todayDate ? weekBoundaryNote(days, todayDate) : null
-  return note ? <p className="mt-1 text-center text-[0.625rem] text-muted-foreground" data-testid="home-week-boundary-note">{note}</p> : null
+  return note ? <p className="mt-1 text-center text-[0.75rem] text-muted-foreground" data-testid="home-week-boundary-note">{note}</p> : null
 }

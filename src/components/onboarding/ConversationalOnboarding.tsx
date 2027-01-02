@@ -2443,7 +2443,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
           </div>
           <div className="flex-1 min-w-0 flex flex-col">
             <span className="text-[0.875rem] font-semibold text-foreground">Your Personal TrAIner</span>
-            <span className="text-[0.6875rem] text-muted-foreground" data-onboarding-step>
+            <span className="text-[0.75rem] text-muted-foreground" data-onboarding-step>
               {setupStepLine(sectionLabel, sectionKey ?? null, stepNow, requiredCount)}
             </span>
           </div>
@@ -2661,7 +2661,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
                     </span>
                   </button>
                 ))}
-                <p className="text-[0.6875rem] text-muted-foreground/70 pt-1">Tap anything above to change it.</p>
+                <p className="text-[0.75rem] text-muted-foreground/70 pt-1">Tap anything above to change it.</p>
                 {/* WHAT THE COACH NOTED (7 Nov 2026, Ashley: "anything that you say off piece
                     is logged and taken into account"). The notes from the conversation,
                     shown before they are kept, each removable; said plainly that a note is
@@ -2685,7 +2685,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
                         </li>
                       ))}
                     </ul>
-                    <p className="text-[0.6875rem] text-muted-foreground/70 pt-1">Your coach keeps these in mind when you talk. They don&apos;t change your plan by themselves; the answers above do.</p>
+                    <p className="text-[0.75rem] text-muted-foreground/70 pt-1">Your coach keeps these in mind when you talk. They don&apos;t change your plan by themselves; the answers above do.</p>
                   </div>
                 )}
                 {/* ASK ONCE, HERE, because here is the only place both rules
@@ -2705,7 +2705,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
                 {liftWarnings.map(w => (
                   <p
                     key={w.lift}
-                    className="mt-1 flex items-start gap-1.5 rounded-md p-2 text-[0.71875rem] leading-[1.45]"
+                    className="mt-1 flex items-start gap-1.5 rounded-md p-2 text-[0.75rem] leading-[1.45]"
                     style={{ background: 'rgba(var(--role-warn-rgb, 245 158 11) / .10)', color: 'var(--role-warn-text)' }}
                   >
                     <AlertTriangle className="mt-[1px] size-3.5 shrink-0" aria-hidden />

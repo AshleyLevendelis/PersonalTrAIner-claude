@@ -288,6 +288,7 @@ export function NutritionDisplay({
   const [noticeSlot, setNoticeSlot] = useState<HTMLElement | null>(null)
   /** W3: the week on one screen, opened and closed by the header's "Week" pill. */
   const [weekOpen, setWeekOpen] = useState(false)
+  const [refitOpen, setRefitOpen] = useState(false)
   const showNumbers = useShowNumbers()
   // The fat-loss offer's own state: busy while it saves, the read-back with its Undo, or why nothing changed.
   const [fatLossBusy, setFatLossBusy] = useState(false)
@@ -519,6 +520,20 @@ export function NutritionDisplay({
     },
   ]
 
+  const waterKey = (
+    <button
+      type="button"
+      onClick={() => setWaterOpen(o => !o)}
+      aria-expanded={waterOpen}
+      aria-label={`Log water. ${litres(todayWaterMl)} of ${litres(waterTarget)} litres so far.`}
+      className="body-key hit-slop-44 flex h-9 shrink-0 items-center rounded-full px-3.5 text-[0.8125rem] font-semibold"
+      style={{ color: 'color-mix(in srgb, var(--chart-3) 40%, var(--foreground))' }}
+      data-water-add
+    >
+      + Water
+    </button>
+  )
+
   return (
     <div className="space-y-[18px]" data-page-light>
       {/* HEADER (3a, and the Nutrition Week handoff of 11 Nov 2026): the day (or, in the week view, the week's dates)
@@ -585,22 +600,37 @@ export function NutritionDisplay({
           same quick-add. The tour spotlights it. */}
       <div data-tour="rings" className="flex flex-col gap-[18px]">
         <div data-nutrition-hero>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-[0.875rem] font-medium text-text-tertiary" data-testid="meals-count">
-              {mealsPlanned > 0 ? `${mealsLogged} of ${mealsPlanned} meal${mealsPlanned === 1 ? '' : 's'} eaten` : 'Today'}
-            </span>
-            <button
-              type="button"
-              onClick={() => setWaterOpen(o => !o)}
-              aria-expanded={waterOpen}
-              aria-label={`Log water. ${litres(todayWaterMl)} of ${litres(waterTarget)} litres so far.`}
-              className="body-key hit-slop-44 flex h-9 shrink-0 items-center rounded-full px-3.5 text-[0.8125rem] font-semibold"
-              style={{ color: 'color-mix(in srgb, var(--chart-3) 40%, var(--foreground))' }}
-              data-water-add
-            >
-              + Water
-            </button>
-          </div>
+          {/* THE WATER SHEET (batch 1, 4 Dec 2026): any amount and unit, today's list with a remove on each, an Undo
+              for the last few, and the daily target. Behind "More" since 5 Dec 2026. */}
+          {waterSheetOpen && profileId && date && (
+            <Suspense fallback={null}>
+              <WaterSheet open onOpenChange={o => { setWaterSheetOpen(o); if (!o) setWaterOpen(false) }} profileId={profileId} date={date} logs={waterLogs} onLogsChange={setWaterLogs}
+                targetMl={waterTarget} onSaveTarget={saveWaterTarget} />
+            </Suspense>
+          )}
+          {showNumbers ? (
+            <div>
+              {/* THE PHRASEBOOK DECIDES left or over (and the rounding), so this and every other "left" in the app say it
+                  one way. OVER IS SAID AS OVER (M33). */}
+              <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                <div className="min-w-0">
+                <p className="tabular-mono text-[5rem] font-bold leading-none tracking-[-.05em]" data-testid="kcal-left-number">{kcalLeft ? kcalLeft.amount : Math.round(eaten.kcal).toLocaleString('en-GB')}</p>
+                  <p className="mt-1.5 text-[1rem] font-medium">
+                    <span data-testid="kcal-left">{kcalLeft ? `calories ${kcalLeft.word}` : 'calories eaten'}</span>{kcalLeft ? ' today' : ''}
+                    {macros && <span className="block text-[0.875rem] font-normal text-muted-foreground"><span data-testid="kcal-eaten">{Math.round(eaten.kcal).toLocaleString('en-GB')}</span> eaten, out of <span data-testid="kcal-target">{Math.round(macros.calories).toLocaleString('en-GB')}</span>{mealsPlanned > 0 && <> · <span className="whitespace-nowrap" data-testid="meals-count">{`${mealsLogged} of ${mealsPlanned} meal${mealsPlanned === 1 ? '' : 's'}`}</span></>}</span>}
+                  </p>
+                </div>
+                {waterKey}
+              </div>
+            </div>
+          ) : (
+            // THE STARTER TIER (slice 4b): meals, never numbers.
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[1rem] font-semibold" data-testid="starter-day-line">{starterDayLine(mealsLogged, mealsPlanned)}</p>
+              {waterKey}
+            </div>
+          )}
+
           {/* THE ONE-TAP ROW (5 Dec 2026, his "one-tap add like it was before"): chips in his unit, Undo for six seconds,
               and "More" for the sheet. */}
           {waterOpen && profileId && date && !waterSheetOpen && (
@@ -625,33 +655,10 @@ export function NutritionDisplay({
               {waterQuickError && <span role="alert" className="text-[0.8125rem] text-destructive">{waterQuickError}</span>}
             </div>
           )}
-          {/* THE WATER SHEET (batch 1, 4 Dec 2026): any amount and unit, today's list with a remove on each, an Undo
-              for the last few, and the daily target. Behind "More" since 5 Dec 2026. */}
-          {waterSheetOpen && profileId && date && (
-            <Suspense fallback={null}>
-              <WaterSheet open onOpenChange={o => { setWaterSheetOpen(o); if (!o) setWaterOpen(false) }} profileId={profileId} date={date} logs={waterLogs} onLogsChange={setWaterLogs}
-                targetMl={waterTarget} onSaveTarget={saveWaterTarget} />
-            </Suspense>
-          )}
-          {showNumbers ? (
-            <div className="mt-1">
-              {/* THE PHRASEBOOK DECIDES left or over (and the rounding), so this and every other "left" in the app say it
-                  one way. OVER IS SAID AS OVER (M33). */}
-              <p className="tabular-mono text-[5rem] font-bold leading-none tracking-[-.05em]" data-testid="kcal-left-number">{kcalLeft ? kcalLeft.amount : Math.round(eaten.kcal).toLocaleString('en-GB')}</p>
-              <p className="mt-1.5 text-[1rem] font-medium">
-                <span data-testid="kcal-left">{kcalLeft ? `calories ${kcalLeft.word}` : 'calories eaten'}</span>{kcalLeft ? ' today' : ''}
-                {macros && <span className="block text-[0.875rem] font-normal text-muted-foreground"><span data-testid="kcal-eaten">{Math.round(eaten.kcal).toLocaleString('en-GB')}</span> eaten, out of <span data-testid="kcal-target">{Math.round(macros.calories).toLocaleString('en-GB')}</span></span>}
-              </p>
-            </div>
-          ) : (
-            // THE STARTER TIER (slice 4b): meals, never numbers.
-            <p className="mt-3 text-[1rem] font-semibold" data-testid="starter-day-line">{starterDayLine(mealsLogged, mealsPlanned)}</p>
-          )}
-
-          <div className="mt-5" data-ring-key>
-            <MacroRings size={showNumbers ? 204 : 120} data-testid="today-rings" rings={todayRings} />
+          <div className="mt-4" data-ring-key>
+            <MacroRings size={showNumbers ? 176 : 120} data-testid="today-rings" rings={todayRings} />
           </div>
-          {!macros && <p className="mt-2 text-[0.71875rem] text-text-tertiary">Add your weight on Profile for your targets.</p>}
+          {!macros && <p className="mt-2 text-[0.75rem] text-text-tertiary">Add your weight on Profile for your targets.</p>}
         </div>
 
         {/* THE ONE BUTTON (the body look): off-plan food and drink, on the first screen under the numbers it changes. It was
@@ -734,28 +741,30 @@ export function NutritionDisplay({
           The lead comes from the phrasebook, so it is one voice with the rest. */}
       {mealRefit && (
         <div data-testid="meal-refit-offer">
-          <TrainerNudge
+          <TrainerNudge slim
             text={showNumbers ? mealsDrifted(mealRefit.before.totals.calories, macros?.calories ?? 0) : MEALS_DRIFTED_PLAIN}
             actions={[
               { label: mealRefitBusy ? 'Resizing…' : 'Resize them', onClick: () => onMealRefitConfirm?.(), disabled: mealRefitBusy },
               { label: 'Leave them', onClick: () => onMealRefitDecline?.(), disabled: mealRefitBusy, secondary: true },
+              // EVERY MEAL IT WOULD CHANGE, ONE TAP AWAY (his "One line, numbers on tap", as the chat's offers have it).
+              { label: refitOpen ? 'Hide details' : 'Details', onClick: () => setRefitOpen(o => !o), secondary: true },
             ]}
           />
-          <ul className="mt-2 space-y-1 px-1" data-testid="meal-refit-rows">
+          {refitOpen && <ul className="mt-1 space-y-1 px-1" data-testid="meal-refit-rows">
             {/* A meal already eaten stays the size it was eaten, so it is not listed as changing (22 Dec 2026). */}
             {mealRefit.resized.filter(r => !loggedSlots.includes(r.slot)).map(r => (
-              <li key={r.slot} className="flex items-baseline justify-between gap-3 text-[0.6875rem] text-muted-foreground">
+              <li key={r.slot} className="flex items-baseline justify-between gap-3 text-[0.75rem] text-muted-foreground">
                 <span className="truncate">{SLOT_LABEL[r.slot]} · {r.name}</span>
                 {showNumbers && <span className="shrink-0 tabular-nums">{Math.round(r.before.calories).toLocaleString('en-GB')} → {Math.round(r.after.calories).toLocaleString('en-GB')} kcal</span>}
               </li>
             ))}
-          </ul>
+          </ul>}
           {/* THE HONEST HALF, and never suppressed. A resize has rails, so
               some days cannot be made to fit by portions alone; saying so is
               the difference between this and a card claiming a success it did
               not achieve. */}
           {mealRefit.couldNotFix && (
-            <p className="mt-1.5 px-1 text-[0.6875rem] leading-[1.35] text-muted-foreground/80" data-testid="meal-refit-residue">
+            <p className="mt-1.5 px-1 text-[0.75rem] leading-[1.35] text-muted-foreground/80" data-testid="meal-refit-residue">
               {mealRefit.couldNotFix}
             </p>
           )}

@@ -235,7 +235,7 @@ export function ProposalCard({
               and got whatever width the old half left: "Eating out, normal (about 600-800 kcal…)" one or two letters a
               line down the screen. With a 9rem basis it sits beside a short old half and drops below a long one. */}
           <span data-offer-to className="min-w-0 flex-[1_1_9rem] break-words font-semibold text-foreground">{preview.to}</span>
-          {preview.note && <span className="shrink-0 font-mono text-[0.71875rem] text-[color:var(--text-tertiary)]">{' ('}{preview.note}{')'}</span>}
+          {preview.note && <span className="shrink-0 font-mono text-[0.75rem] text-[color:var(--text-tertiary)]">{' ('}{preview.note}{')'}</span>}
         </p>
       )}
 
@@ -312,7 +312,7 @@ export function ProposalCard({
           prompt, so it comes back as its own offer. */}
       {showAlternatives && (
         <div data-testid="offer-alternatives" className="flex flex-wrap items-center gap-x-1.5">
-          <span className="mr-0.5 text-[0.71875rem] text-muted-foreground">{diff.alternativesLead ?? 'Or swap in'}</span>
+          <span className="mr-0.5 text-[0.75rem] text-muted-foreground">{diff.alternativesLead ?? 'Or swap in'}</span>
           {(diff.alternatives ?? []).map(alt => (
             <button
               key={alt.label}
@@ -324,7 +324,7 @@ export function ProposalCard({
               <span className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-[0.75rem] font-medium text-foreground" style={{ background: 'var(--surface-raised)' }}>
                 <ArrowLeftRight aria-hidden className="size-[11px] text-[color:var(--role-ai-label)]" strokeWidth={2.2} />
                 {alt.label}
-                {alt.note && <span className="ml-0.5 text-[0.6875rem] text-muted-foreground">{alt.note}</span>}
+                {alt.note && <span className="ml-0.5 text-[0.75rem] text-muted-foreground">{alt.note}</span>}
               </span>
             </button>
           ))}

@@ -36,7 +36,7 @@ export function ProgramCalendar({ rows, todayDate, liveCells, loggedDays, browse
       <div className="grid grid-cols-[34px_repeat(7,minmax(0,1fr))] gap-x-1 pb-1.5" aria-hidden>
         <span />
         {HEAD.map((d, i) => (
-          <span key={i} className="text-center text-[0.625rem] font-semibold uppercase tracking-[.1em] text-muted-foreground">{d}</span>
+          <span key={i} className="text-center text-[0.75rem] font-semibold text-muted-foreground">{d}</span>
         ))}
       </div>
       {rows.map(row => {
@@ -56,7 +56,7 @@ export function ProgramCalendar({ rows, todayDate, liveCells, loggedDays, browse
                   ? <span className="text-[0.75rem] font-semibold text-foreground" data-calendar-month>{row.monthLabel}</span>
                   : <span />}
                 {blockStarts && phase && (
-                  <span className="truncate text-[0.625rem] font-semibold uppercase tracking-[.1em]" style={{ color: 'var(--primary-text)' }} data-calendar-block>
+                  <span className="truncate text-[0.75rem] font-semibold" style={{ color: 'var(--primary-text)' }} data-calendar-block>
                     {shortPhaseLabel(phase)}
                   </span>
                 )}
@@ -68,12 +68,12 @@ export function ProgramCalendar({ rows, todayDate, liveCells, loggedDays, browse
               style={holdsToday ? { background: 'color-mix(in srgb, var(--primary) 6%, transparent)', borderRadius: 10 } : undefined}
             >
               <span
-                className={`self-center text-center text-[0.6875rem] font-semibold tabular-nums ${weeks.includes(browseWeek) ? '' : 'text-muted-foreground'}`}
+                className={`self-center text-center text-[0.75rem] font-semibold tabular-nums ${weeks.includes(browseWeek) ? '' : 'text-muted-foreground'}`}
                 style={weeks.includes(browseWeek) ? { color: 'var(--primary-text)' } : undefined}
               >
                 <span className="flex flex-col items-center leading-tight" data-calendar-row-label={rowLabel.kind} aria-label={rowLabel.spoken || undefined}>
                   <span>{rowLabel.text}</span>
-                  {rowLabel.sub && <span className="text-[0.5rem] font-medium uppercase tracking-[.04em]">{rowLabel.sub}</span>}
+                  {rowLabel.sub && <span className="text-[0.75rem] font-medium">{rowLabel.sub}</span>}
                 </span>
               </span>
               {row.cells.map(cell => {
@@ -122,12 +122,12 @@ export function ProgramCalendar({ rows, todayDate, liveCells, loggedDays, browse
                       opacity: outside ? 0.35 : 1,
                     }}
                   >
-                    <span className={`text-[0.6875rem] tabular-nums leading-none ${isToday ? 'font-bold' : 'font-medium'} ${trains ? 'text-foreground' : 'text-muted-foreground'}`}>
+                    <span className={`text-[0.75rem] tabular-nums leading-none ${isToday ? 'font-bold' : 'font-medium'} ${trains ? 'text-foreground' : 'text-muted-foreground'}`}>
                       {cell.dayOfMonth}{month && <span data-calendar-cell-month> {month}</span>}
                     </span>
                     {optional && <span aria-hidden data-calendar-optional className="mt-[7px] size-[5px] rounded-full" style={{ background: 'var(--role-ai-text)' }} />}
                     {label && (
-                      <span className={`mt-1 w-full truncate text-center text-[0.59375rem] leading-tight ${trains ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
+                      <span className={`mt-1 w-full truncate text-center text-[0.75rem] leading-tight ${trains ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
                         {label}
                       </span>
                     )}
@@ -141,7 +141,7 @@ export function ProgramCalendar({ rows, todayDate, liveCells, loggedDays, browse
           </div>
         )
       })}
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5 text-[0.6875rem] text-muted-foreground" data-testid="program-calendar-key">
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5 text-[0.75rem] text-muted-foreground" data-testid="program-calendar-key">
         <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-[3px]" style={{ background: 'color-mix(in srgb, var(--primary) 34%, transparent)' }} />Session</span>
         <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-[3px]" style={{ background: 'color-mix(in srgb, var(--role-warn) 34%, transparent)' }} />Deload week</span>
         <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-[3px]" style={{ background: 'color-mix(in srgb, var(--border) 70%, transparent)' }} />Rest</span>

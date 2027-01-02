@@ -134,7 +134,7 @@ export function FoodLogSheet({ open, onOpenChange, profileId, date, slots, minut
       ))}
     </div>
   )
-  const label = (t: string) => <p className="mb-2 mt-4 text-[0.625rem] font-semibold uppercase tracking-[.12em] text-text-tertiary">{t}</p>
+  const label = (t: string) => <p className="mb-2 mt-4 text-[0.75rem] font-semibold text-text-tertiary">{t}</p>
   const errorLine = error && <p role="alert" className="mt-3 text-[0.8125rem] text-[color:var(--role-warn-text)]" data-testid="food-log-error">{error}</p>
   const primary = 'mt-4 flex h-12 w-full items-center justify-center rounded-2xl bg-primary text-[0.9375rem] font-bold text-primary-foreground disabled:opacity-50'
 
@@ -171,7 +171,7 @@ export function FoodLogSheet({ open, onOpenChange, profileId, date, slots, minut
                 className="flex min-h-[52px] w-full items-center gap-3 text-left" style={{ borderTop: '1px solid var(--hairline)' }}>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[0.875rem] font-semibold">{cap(name)}</span>
-                  <span className="block truncate text-[0.71875rem] text-text-tertiary">{amountLabel(name, d.amount, d.unit)}</span>
+                  <span className="block truncate text-[0.75rem] text-text-tertiary">{amountLabel(name, d.amount, d.unit)}</span>
                 </span>
                 {c && <span className="tabular-mono flex items-center gap-1.5 text-[0.8125rem]"><span className="size-2 rounded-[3px]" style={{ background: RING_COLOR.calories }} />{c.macros.kcal} kcal</span>}
                 <ChevronRight className="size-4 text-text-tertiary" aria-hidden />
@@ -192,7 +192,7 @@ export function FoodLogSheet({ open, onOpenChange, profileId, date, slots, minut
                 <Clock className="size-4 shrink-0 text-text-tertiary" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[0.875rem] font-semibold">{name}</span>
-                  <span className="block truncate text-[0.71875rem] text-text-tertiary">{sub}</span>
+                  <span className="block truncate text-[0.75rem] text-text-tertiary">{sub}</span>
                 </span>
                 {kcal != null && <span className="tabular-mono text-[0.8125rem]">{kcal} kcal</span>}
               </button>
@@ -238,12 +238,12 @@ export function FoodLogSheet({ open, onOpenChange, profileId, date, slots, minut
             {([['kcal', String(c.macros.kcal), 'calories'], ['protein', `${c.macros.protein}g`, 'protein'], ['carbs', `${c.macros.carbs}g`, 'carbs'], ['fat', `${c.macros.fat}g`, 'fat']] as const).map(([l, v, k]) => (
               <div key={l} className="flex flex-col items-center">
                 <span className="tabular-mono text-[1rem] font-bold">{v}</span>
-                <span className="flex items-center gap-1 text-[0.6875rem] text-text-tertiary"><span className="size-2 rounded-[3px]" style={{ background: RING_COLOR[k] }} />{l}</span>
+                <span className="flex items-center gap-1 text-[0.75rem] text-text-tertiary"><span className="size-2 rounded-[3px]" style={{ background: RING_COLOR[k] }} />{l}</span>
               </div>
             ))}
           </div>
         )}
-        <p className="mt-2 text-[0.71875rem] text-text-tertiary">Counted as extra. Your planned meals stay as they are.</p>
+        <p className="mt-2 text-[0.75rem] text-text-tertiary">Counted as extra. Your planned meals stay as they are.</p>
         {errorLine}
         <button type="button" disabled={!c || busy} className={primary} data-testid="food-log-confirm"
           onClick={() => c && write(extraName(food, amount, unit), c.macros, { kind: 'food', food, amount, unit })}>
@@ -260,7 +260,7 @@ export function FoodLogSheet({ open, onOpenChange, profileId, date, slots, minut
       <label className="flex flex-col">
         <input inputMode="decimal" value={own[k]} onChange={e => setOwn(o => ({ ...o, [k]: e.target.value }))} aria-label={l} data-own-field={k}
           className="tabular-mono h-12 w-full min-w-0 rounded-2xl text-center text-[1rem] font-bold" style={{ background: 'var(--surface-base)', border: '1px solid var(--hairline)' }} />
-        <span className="mt-1 text-center text-[0.6875rem] text-text-tertiary">{l}</span>
+        <span className="mt-1 text-center text-[0.75rem] text-text-tertiary">{l}</span>
       </label>
     )
     body = (
@@ -273,7 +273,7 @@ export function FoodLogSheet({ open, onOpenChange, profileId, date, slots, minut
             <MessageCircle className="size-5 shrink-0 text-primary-text" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-[0.875rem] font-semibold">Ask the coach to estimate it</span>
-              <span className="block text-[0.71875rem] text-text-tertiary">It shows its estimate and what it assumed before anything is logged</span>
+              <span className="block text-[0.75rem] text-text-tertiary">It shows its estimate and what it assumed before anything is logged</span>
             </span>
             <ChevronRight className="size-4 shrink-0 text-text-tertiary" aria-hidden />
           </button>
@@ -283,7 +283,7 @@ export function FoodLogSheet({ open, onOpenChange, profileId, date, slots, minut
           <input value={own.name} onChange={e => setOwn(o => ({ ...o, name: e.target.value }))} placeholder="What it is" aria-label="What it is" data-own-field="name"
             className="h-12 w-full rounded-2xl px-3 text-[0.9375rem]" style={{ background: 'var(--surface-base)', border: '1px solid var(--hairline)' }} />
           <div className="grid grid-cols-4 gap-2">{field('kcal', 'kcal')}{field('protein', 'protein g')}{field('carbs', 'carbs g')}{field('fat', 'fat g')}</div>
-          <p className="text-[0.71875rem] text-text-tertiary">Only calories are needed. Kept in Recent on this phone for next time.</p>
+          <p className="text-[0.75rem] text-text-tertiary">Only calories are needed. Kept in Recent on this phone for next time.</p>
         </div>
         {label('Add to')}
         {slotChips}

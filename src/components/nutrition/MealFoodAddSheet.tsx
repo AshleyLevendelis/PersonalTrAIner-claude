@@ -174,7 +174,7 @@ export function MealFoodAddSheet({ ctx, knockOn, onPick, onDone, onCancel }: {
 
   return (
     <div className="mt-2 space-y-2 rounded-xl bg-[color:var(--surface-raised)] p-2.5" data-testid="meal-food-add-sheet">
-      <p className="text-[0.71875rem] text-muted-foreground">Add a food to this meal</p>
+      <p className="text-[0.75rem] text-muted-foreground">Add a food to this meal</p>
       <input
         type="text"
         value={query}
@@ -203,7 +203,7 @@ export function MealFoodAddSheet({ ctx, knockOn, onPick, onDone, onCancel }: {
         </div>
       )}
       {!food && query.trim().length >= 2 && matches.length === 0 && (
-        <p className="text-[0.71875rem] text-muted-foreground" data-testid="meal-food-add-nomatch">
+        <p className="text-[0.75rem] text-muted-foreground" data-testid="meal-food-add-nomatch">
           Nothing like that in the food list. Ask me in chat and I'll work it out from what you tell me.
         </p>
       )}
@@ -236,7 +236,7 @@ export function MealFoodAddSheet({ ctx, knockOn, onPick, onDone, onCancel }: {
           </div>
 
           {proposal && !proposal.ok && (
-            <p className="text-[0.71875rem] text-[color:var(--role-warn)]" data-testid="meal-food-add-refusal">{proposal.reason}</p>
+            <p className="text-[0.75rem] text-[color:var(--role-warn)]" data-testid="meal-food-add-refusal">{proposal.reason}</p>
           )}
 
           {/* WHAT IT COSTS, BEFORE THE TAP — the same contract the removal has
@@ -245,22 +245,22 @@ export function MealFoodAddSheet({ ctx, knockOn, onPick, onDone, onCancel }: {
           {proposal?.ok && (
             <div className="space-y-1" data-testid="meal-food-add-preview">
               {proposal.diff.rows.map(r => (
-                <p key={r.field} className="text-[0.71875rem]">
+                <p key={r.field} className="text-[0.75rem]">
                   <span className="font-medium">{r.field}</span>
                   <span className="text-muted-foreground"> · {r.before} → {r.after}{r.note ? ` (${r.note})` : ''}</span>
                 </p>
               ))}
               {(card ?? proposal.diff).implications?.map((imp, i) => (
-                <p key={i} className={`text-[0.65625rem] ${imp.severity === 'warn' ? 'text-[color:var(--role-warn)]' : 'text-muted-foreground'}`}>{imp.text}</p>
+                <p key={i} className={`text-[0.75rem] ${imp.severity === 'warn' ? 'text-[color:var(--role-warn)]' : 'text-muted-foreground'}`}>{imp.text}</p>
               ))}
               {!trialReady && (
-                <p className="flex items-center gap-1.5 text-[0.65625rem] text-muted-foreground" data-testid="meal-food-add-checking" role="status">
+                <p className="flex items-center gap-1.5 text-[0.75rem] text-muted-foreground" data-testid="meal-food-add-checking" role="status">
                   <Loader2 className="size-3 animate-spin" aria-hidden /> Checking what this does to your other meals…
                 </p>
               )}
             </div>
           )}
-          {error && <p className="text-[0.71875rem] text-[color:var(--role-warn)]" data-testid="meal-food-add-error">{error}</p>}
+          {error && <p className="text-[0.75rem] text-[color:var(--role-warn)]" data-testid="meal-food-add-error">{error}</p>}
           <div className="flex items-center gap-2">
             <button
               type="button"

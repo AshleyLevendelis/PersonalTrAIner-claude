@@ -176,6 +176,7 @@ export function ExerciseTab({
 
   const [swapTarget, setSwapTarget] = useState<SwapTarget | null>(null)
   // A weekly workout's day given back to the plan (H6, 3b): the notice loads only when there is one to say.
+  const [trainerOffering, setTrainerOffering] = useState(false)
   const [swapNotice, setSwapNotice] = useState(() => hasDesignerSwapNotice(profileId))
   useEffect(() => {
     setSwapNotice(hasDesignerSwapNotice(profileId))
@@ -526,7 +527,7 @@ export function ExerciseTab({
           {/* SMARTER BLOCKS (his 15 Dec 2026 "Offer, one tap"): what the app saw and the one change, never applied unasked. */}
           {smartBlocks && !(profile && onEasyWalks(profile)) && (
             <Suspense fallback={null}>
-              <SmartBlockOffer smartBlocks={smartBlocks} mesocycle={mesocycle} />
+              <SmartBlockOffer smartBlocks={smartBlocks} mesocycle={mesocycle} onOffering={setTrainerOffering} />
             </Suspense>
           )}
           {reforecastLine && onReforecastUndo && !(profile && onEasyWalks(profile)) && (
@@ -541,6 +542,7 @@ export function ExerciseTab({
           )}
           </>
         )}
+        trainerOffering={trainerOffering}
         readiness={readiness}
         plan={plan}
         mesocycle={mesocycle}

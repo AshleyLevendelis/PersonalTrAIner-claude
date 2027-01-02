@@ -156,7 +156,7 @@ export function TrainerNudge({ text, actions, openChat, onOpen, compact, clamp, 
   if (slim) {
     const go = openChat ? ask : onOpen
     const line = (
-      <span className="line-clamp-2 transition-opacity duration-[250ms]" style={{ opacity: fading ? 0 : 1 }} data-nudge-text>{text}</span>
+      <span className={cn("transition-opacity duration-[250ms]", !actions?.length && "line-clamp-2")} style={{ opacity: fading ? 0 : 1 }} data-nudge-text>{text}</span>
     )
     return (
       <div
@@ -237,7 +237,7 @@ export function TrainerNudge({ text, actions, openChat, onOpen, compact, clamp, 
             type="button"
             onClick={ask}
             aria-label="Ask the Personal TrAIner about this"
-            className="hit-slop-44 flex shrink-0 items-center gap-0.5 bg-transparent p-0 text-[0.71875rem] font-semibold"
+            className="hit-slop-44 flex shrink-0 items-center gap-0.5 bg-transparent p-0 text-[0.75rem] font-semibold"
             style={{ color: 'var(--role-ai-text)' }}
             data-nudge-ask
           >

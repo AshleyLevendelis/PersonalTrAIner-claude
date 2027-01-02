@@ -141,13 +141,13 @@ export function RemindersSection({ profileId, onSummary }: { profileId: string; 
     <div className="space-y-2" data-testid="reminders-section">
       <h3 className="ds-label">Coach reminders</h3>
       {live === null && readFailed ? (
-        <p className="text-[0.6875rem] leading-snug text-muted-foreground/70" data-testid="reminders-read-failed">
+        <p className="text-[0.75rem] leading-snug text-muted-foreground/70" data-testid="reminders-read-failed">
           Couldn't load your reminder settings just now. Check your connection and open this again.
         </p>
       ) : live === null ? (
-        <p className="text-[0.6875rem] leading-snug text-muted-foreground/70">Loading…</p>
+        <p className="text-[0.75rem] leading-snug text-muted-foreground/70">Loading…</p>
       ) : !live ? (
-        <p className="text-[0.6875rem] leading-snug text-muted-foreground/70" data-testid="reminders-not-live">
+        <p className="text-[0.75rem] leading-snug text-muted-foreground/70" data-testid="reminders-not-live">
           Not live yet. Once it is, the coach can message your phone when the app is shut, and you'll choose which messages here.
         </p>
       ) : (
@@ -173,7 +173,7 @@ export function RemindersSection({ profileId, onSummary }: { profileId: string; 
             </div>
           </div>
 
-          <p className="text-[0.6875rem] leading-snug text-muted-foreground/70" data-testid="reminders-limits">
+          <p className="text-[0.75rem] leading-snug text-muted-foreground/70" data-testid="reminders-limits">
             {limitsSaid(frequency)}
           </p>
 
@@ -199,7 +199,7 @@ export function RemindersSection({ profileId, onSummary }: { profileId: string; 
                   }}
                 >
                   <span className="block text-sm font-medium">{name}</span>
-                  <span className="block text-[0.6875rem] text-muted-foreground">{detail}</span>
+                  <span className="block text-[0.75rem] text-muted-foreground">{detail}</span>
                 </button>
               )
             })}
@@ -217,12 +217,12 @@ export function RemindersSection({ profileId, onSummary }: { profileId: string; 
               />
             </div>
             {(phoneNote ?? stateNote) && (
-              <p className="text-[0.6875rem] leading-snug text-muted-foreground" data-testid="reminders-phone-note">{phoneNote ?? stateNote}</p>
+              <p className="text-[0.75rem] leading-snug text-muted-foreground" data-testid="reminders-phone-note">{phoneNote ?? stateNote}</p>
             )}
           </div>
 
           <div className="space-y-0.5 pt-2" style={{ borderTop: '1px solid var(--hairline)' }}>
-            <p className="text-[0.6875rem] leading-snug text-muted-foreground/70 pb-1">Which messages — for every phone you've turned on.</p>
+            <p className="text-[0.75rem] leading-snug text-muted-foreground/70 pb-1">Which messages — for every phone you've turned on.</p>
             <div className="flex min-h-11 items-center justify-between gap-3">
               <label htmlFor="reminder-coach_reply" className="text-sm leading-snug">{COACH_REPLY_LABEL}</label>
               <Switch id="reminder-coach_reply" label={COACH_REPLY_LABEL} checked={replyOn} onChange={next => change({ coach_reply: next })} />
@@ -233,7 +233,7 @@ export function RemindersSection({ profileId, onSummary }: { profileId: string; 
                 <Switch id={`reminder-${row.id}`} label={row.label} checked={rowOn(switches, row)} onChange={next => change(Object.fromEntries(row.keys.map(k => [k, next])))} />
               </div>
             ))}
-            {saveNote && <p className="text-[0.6875rem] leading-snug text-destructive">{saveNote}</p>}
+            {saveNote && <p className="text-[0.75rem] leading-snug text-destructive">{saveNote}</p>}
           </div>
         </div>
       )}

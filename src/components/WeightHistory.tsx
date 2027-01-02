@@ -100,7 +100,7 @@ function WeekRow({ week, current, open, onToggle }: { week: WeightWeek; current:
       <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left">
         <span className="text-[0.8125rem]">
           {current ? 'This week' : weekLabel(week.start, week.end)}
-          <span className="ml-1.5 text-[0.6875rem] text-muted-foreground">{week.days.length} weigh-in{week.days.length === 1 ? '' : 's'}</span>
+          <span className="ml-1.5 text-[0.75rem] text-muted-foreground">{week.days.length} weigh-in{week.days.length === 1 ? '' : 's'}</span>
         </span>
         <span className="flex items-baseline gap-2">
           <span className="tabular-mono text-[0.8125rem] font-semibold" data-testid="weight-week-avg">{week.avgKg.toFixed(1)} kg</span>

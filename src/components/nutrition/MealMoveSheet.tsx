@@ -306,14 +306,14 @@ export function MealMoveSheet({ ctx, dayMove, onPick, onDone, onCancel, onSwapIn
   return (
     <div className="mt-2 space-y-2 rounded-xl bg-[color:var(--surface-raised)] p-2.5" data-testid="meal-move-sheet">
       {nothingElse ? (
-        <p className="text-[0.71875rem] text-muted-foreground">
+        <p className="text-[0.75rem] text-muted-foreground">
           There's nowhere else to put it — this is your only meal today.
         </p>
       ) : (
         <>
           {destinations.length > 0 && (
             <>
-              <p className="text-[0.71875rem] text-muted-foreground">Move it to…</p>
+              <p className="text-[0.75rem] text-muted-foreground">Move it to…</p>
               <div className="flex flex-wrap gap-2">
                 {destinations.map(s => (
                   <button
@@ -333,7 +333,7 @@ export function MealMoveSheet({ ctx, dayMove, onPick, onDone, onCancel, onSwapIn
           )}
           {otherDays.length > 0 && dayMove && (
             <>
-              <p className="text-[0.71875rem] text-muted-foreground">
+              <p className="text-[0.75rem] text-muted-foreground">
                 {destinations.length > 0 ? 'Or swap it with' : 'Swap it with'} another day…
               </p>
               <div className="flex flex-wrap gap-2" data-testid="meal-move-days">
@@ -358,7 +358,7 @@ export function MealMoveSheet({ ctx, dayMove, onPick, onDone, onCancel, onSwapIn
               </div>
               {toDate && dayMove.controller.slots.length > 1 && (
                 <>
-                  <p className="text-[0.71875rem] text-muted-foreground">
+                  <p className="text-[0.75rem] text-muted-foreground">
                     …with {toDate === dayMove.controller.today ? "today's" : `${weekdayLong(toDate)}'s`}
                   </p>
                   <div className="flex flex-wrap gap-2" data-testid="meal-move-day-meals">
@@ -386,7 +386,7 @@ export function MealMoveSheet({ ctx, dayMove, onPick, onDone, onCancel, onSwapIn
           )}
           {rbMeals.length > 0 && (
             <>
-              <p className="text-[0.71875rem] text-muted-foreground">Or move some of its calories to…</p>
+              <p className="text-[0.75rem] text-muted-foreground">Or move some of its calories to…</p>
               <div className="flex flex-wrap gap-2" data-testid="meal-rebalance-meals">
                 {rbMeals.map(m => (
                   <button
@@ -406,7 +406,7 @@ export function MealMoveSheet({ ctx, dayMove, onPick, onDone, onCancel, onSwapIn
               {/* HOW MUCH, ASKED FIRST (her ruling): the builder's own question and amounts, the coach's buttons. */}
               {rbTo && rbAsk && !rbAsk.ok && rbAsk.ask && (
                 <>
-                  <p className="text-[0.71875rem] text-muted-foreground" data-testid="meal-rebalance-ask">{rbAsk.reason}</p>
+                  <p className="text-[0.75rem] text-muted-foreground" data-testid="meal-rebalance-ask">{rbAsk.reason}</p>
                   <div ref={askRef} className="flex flex-wrap gap-2" data-testid="meal-rebalance-amounts">
                     {rbAsk.ask.amounts.map(k => (
                       <button
@@ -432,14 +432,14 @@ export function MealMoveSheet({ ctx, dayMove, onPick, onDone, onCancel, onSwapIn
 
       <div ref={resultRef} className="space-y-2">
       {preview?.kind === 'loading' && (
-        <p className="flex items-center gap-1.5 text-[0.71875rem] text-muted-foreground" data-testid="meal-move-loading">
+        <p className="flex items-center gap-1.5 text-[0.75rem] text-muted-foreground" data-testid="meal-move-loading">
           <Loader2 className="size-3.5 animate-spin" /> Checking how the week fits…
         </p>
       )}
 
       {preview?.kind === 'refused' && (
         // With nothing to swap to, the closing question has no answer on this screen, so it is not asked here.
-        <p className="text-[0.71875rem] text-[color:var(--role-warn)]" data-testid="meal-move-refusal">{onSwapInstead ? preview.reason : preview.reason.replace(/ Swap it for something else instead\?$/, '')}</p>
+        <p className="text-[0.75rem] text-[color:var(--role-warn)]" data-testid="meal-move-refusal">{onSwapInstead ? preview.reason : preview.reason.replace(/ Swap it for something else instead\?$/, '')}</p>
       )}
       {/* A QUESTION GETS ITS ANSWER AS A TAP (QA round 3, 8 Nov 2026): "…can't become dinner. Swap it for something
           else instead?" was drawn with nothing to tap, a dead end. The swap list is one tap away. */}
@@ -456,7 +456,7 @@ export function MealMoveSheet({ ctx, dayMove, onPick, onDone, onCancel, onSwapIn
       {preview?.kind === 'ready' && (
         <div className="space-y-1.5" data-testid="meal-move-preview">
           {preview.diff.rows.map(r => (
-            <p key={r.field} className="text-[0.71875rem]">
+            <p key={r.field} className="text-[0.75rem]">
               <span className="font-medium">{r.field}</span>
               <span className="text-muted-foreground"> · {r.before} → {r.after}{r.note ? ` (${r.note})` : ''}</span>
             </p>
@@ -464,12 +464,12 @@ export function MealMoveSheet({ ctx, dayMove, onPick, onDone, onCancel, onSwapIn
           {preview.diff.implications?.map((imp, i) => (
             <p
               key={i}
-              className={`text-[0.65625rem] ${imp.severity === 'warn' ? 'text-[color:var(--role-warn)]' : 'text-muted-foreground'}`}
+              className={`text-[0.75rem] ${imp.severity === 'warn' ? 'text-[color:var(--role-warn)]' : 'text-muted-foreground'}`}
             >
               {imp.text}
             </p>
           ))}
-          {error && <p className="text-[0.71875rem] text-[color:var(--role-warn)]" data-testid="meal-move-error">{error}</p>}
+          {error && <p className="text-[0.75rem] text-[color:var(--role-warn)]" data-testid="meal-move-error">{error}</p>}
           <div className="flex items-center gap-2 pt-0.5">
             <button
               type="button"

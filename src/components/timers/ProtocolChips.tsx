@@ -167,13 +167,13 @@ export function PresetCards({ choices, live, selected, todaysSessionName }: {
               {choice.label}
             </span>
             <span className="block">
-              <span className="tabular-mono block text-[0.6875rem] text-text-tertiary">{chipNumbers(shown, choice.label)}</span>
-              <span className="block truncate text-[0.625rem] text-muted-foreground">{sub}</span>
+              <span className="tabular-mono block text-[0.75rem] text-text-tertiary">{chipNumbers(shown, choice.label)}</span>
+              <span className="block truncate text-[0.75rem] text-muted-foreground">{sub}</span>
             </span>
             {isQueued && (
               <span
                 data-protocol-queued-badge
-                className="absolute right-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[0.5625rem] font-semibold"
+                className="absolute right-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[0.75rem] font-semibold"
                 style={{ background: 'var(--phase-rest)', color: 'var(--phase-rest-ink)' }}
               >
                 from round {landsOn}

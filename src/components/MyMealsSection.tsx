@@ -58,7 +58,7 @@ export function MyMealsSection({ source }: { source: MyMealsSource | null }) {
   return (
     <div className="space-y-1.5 pt-2" data-testid="profile-my-meals">
       <span className="text-muted-foreground">My meals</span>
-      <p className="text-[0.6875rem] leading-snug text-muted-foreground">
+      <p className="text-[0.75rem] leading-snug text-muted-foreground">
         Meals you already eat. They come first when each week's meals are chosen, sized to your targets.
       </p>
       {controller.meals.length > 0 && (
@@ -67,7 +67,7 @@ export function MyMealsSection({ source }: { source: MyMealsSource | null }) {
             <li key={`${m.slot}:${m.name}`} className="flex min-h-[44px] items-center justify-between gap-2 rounded-xl bg-[color:var(--surface-raised)] px-3 py-1.5" data-my-meal={m.name}>
               <span className="min-w-0">
                 <span className="block truncate text-sm">{m.name}</span>
-                <span className="block text-[0.6875rem] text-muted-foreground">{SLOT_LABEL[m.slot]} · {m.calories} kcal · {m.protein}g protein</span>
+                <span className="block text-[0.75rem] text-muted-foreground">{SLOT_LABEL[m.slot]} · {m.calories} kcal · {m.protein}g protein</span>
               </span>
               <button
                 type="button"
@@ -81,7 +81,7 @@ export function MyMealsSection({ source }: { source: MyMealsSource | null }) {
           ))}
         </ul>
       )}
-      {note && <p role="status" data-testid="my-meals-note" className="text-[0.6875rem] leading-snug text-muted-foreground">{note}</p>}
+      {note && <p role="status" data-testid="my-meals-note" className="text-[0.75rem] leading-snug text-muted-foreground">{note}</p>}
 
       {!open ? (
         <button

@@ -255,7 +255,7 @@ export function ReadOnlyDayList({
                 same reason the ramp ladder is: it is worth one tap, and the
                 collapsed row is already dense. */}
             {ex.rest && (
-              <p className="text-[0.625rem] text-muted-foreground">
+              <p className="text-[0.75rem] text-muted-foreground">
                 Rest <span className="tabular-mono">{ex.rest === 'alternate' ? 'alternate — no rest between' : ex.rest}</span>
               </p>
             )}
@@ -271,10 +271,10 @@ export function ReadOnlyDayList({
                   className="inline-flex items-center gap-1 text-muted-foreground/60 hover:text-muted-foreground"
                 >
                   <Info className="size-2.5" />
-                  <span className="text-[0.5625rem] italic">why this exercise</span>
+                  <span className="text-[0.75rem] italic">why this exercise</span>
                 </button>
                 {explainedPickKey === key && (
-                  <p className="mt-0.5 text-[0.625rem] text-muted-foreground/80 italic max-w-xs">{ex.selection_note}</p>
+                  <p className="mt-0.5 text-[0.75rem] text-muted-foreground/80 italic max-w-xs">{ex.selection_note}</p>
                 )}
               </div>
             )}

@@ -136,7 +136,7 @@ export function SessionSummaryDialog({
                 <p className="tabular-mono text-lg font-bold" data-testid="summary-sets">{data.summary.setsCompleted}<span className="text-xs font-normal text-muted-foreground">/{data.summary.setsPrescribed}</span></p>
                 <p className="ds-label-compact mt-0.5" data-testid="summary-sets-label">Planned sets</p>
                 {data.summary.extraSets > 0 && (
-                  <p className="mt-0.5 text-[0.6875rem] text-muted-foreground" data-testid="summary-sets-extra">{extraSetsNote(data.summary.extraSets)}</p>
+                  <p className="mt-0.5 text-[0.75rem] text-muted-foreground" data-testid="summary-sets-extra">{extraSetsNote(data.summary.extraSets)}</p>
                 )}
               </div>
             </div>

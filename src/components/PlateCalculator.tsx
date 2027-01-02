@@ -135,7 +135,7 @@ export function PlateCalculator({ open, onOpenChange, initialWeight = 0, initial
                 onChange={e => setBarWeight(e.target.value)}
                 className="h-11"
               />
-              {barAssumed && <p className="text-[0.6875rem] text-muted-foreground" data-testid="plate-bar-assumed">Counting a {initialBarKg} kg bar.</p>}
+              {barAssumed && <p className="text-[0.75rem] text-muted-foreground" data-testid="plate-bar-assumed">Counting a {initialBarKg} kg bar.</p>}
             </div>
           </div>
 

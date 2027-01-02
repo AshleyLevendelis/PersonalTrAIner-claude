@@ -159,7 +159,7 @@ export function NutritionWeekView({ days, today, targets: weekTargets, targetsFo
                 <span className="flex items-baseline justify-between gap-2">
                   <span className={`text-[0.9375rem] font-semibold ${isToday ? 'text-primary-text' : ''}`} data-week-day-label>{label}</span>
                   {!isOpen && showNumbers && (
-                    <span className="flex shrink-0 items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
+                    <span className="flex shrink-0 items-center gap-1.5 text-[0.75rem] text-muted-foreground">
                       {/* A closed row marks a day only when it is past green: a mint dot beside the mint kcal swatch says nothing ("less is more", 30 Oct). */}
                       {band && <span data-week-day-band={band} className="contents">{band !== 'green' && <BandMark band={band} />}</span>}
                       <KcalSwatch />

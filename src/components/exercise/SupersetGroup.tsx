@@ -70,7 +70,7 @@ export function SupersetShell({
             only when a member ramps — see supersetAlternation for why an
             unconditional "alternate" is wrong advice on a pair that has a
             build-up in it. */}
-        <p className="text-[0.625rem] text-muted-foreground italic" data-testid="superset-alternation">
+        <p className="text-[0.75rem] text-muted-foreground italic" data-testid="superset-alternation">
           {supersetAlternation(ramped)}
         </p>
       </div>

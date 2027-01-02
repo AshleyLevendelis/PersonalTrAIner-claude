@@ -2,7 +2,7 @@ import type * as React from 'react'
 import { shortDate as shortDateLabel } from '@/lib/day-labels'
 import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
 import { useRef } from 'react'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, MoreHorizontal, History, CalendarDays, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, MoreHorizontal, History, CalendarDays, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import type { TrainingWeekDay } from '@/hooks/useTrainingWeek'
@@ -70,6 +70,9 @@ const DAY3: Record<string, string> = {
   Monday: 'Mon', Tuesday: 'Tue', Wednesday: 'Wed', Thursday: 'Thu', Friday: 'Fri', Saturday: 'Sat', Sunday: 'Sun',
 }
 
+/** The first whole sentence of a note. */
+export const firstSentence = (note: string): string => /^.*?[.!?](?=\s|$)/s.exec(note.trim())?.[0] ?? note.trim()
+
 export function WeekContextRow({
   days,
   todayName,
@@ -86,6 +89,7 @@ export function WeekContextRow({
   isCalibrationWeek,
   phaseFocus,
   coachNote,
+  blockNote,
   onOpenProgram,
   onOpenSessionHistory,
   onOpenWhatHappened,
@@ -123,6 +127,8 @@ export function WeekContextRow({
   isCalibrationWeek?: boolean
   phaseFocus?: string
   coachNote?: string
+  /** Why this block holds the exercises it does (block_size_note): with the week's notes since 2 Jan 2027, not above the list. */
+  blockNote?: string
   onOpenProgram?: () => void
   onOpenSessionHistory?: () => void
   /** Opens the "What happened?" sheet for the day on screen — the five day-level verbs, on the screen too (10 Sep 2026). */
@@ -204,11 +210,11 @@ export function WeekContextRow({
         <div className="flex min-w-min grow basis-[min-content] flex-col gap-1">
           <div className="flex w-0 min-w-full items-center gap-1">
             {weekOpen && weekSummary ? (
-              <span className="block truncate text-[0.625rem] font-semibold uppercase tracking-[.12em] text-muted-foreground" data-testid="week-view-range">{weekSummary.range}</span>
+              <span className="block truncate text-[0.75rem] font-semibold text-muted-foreground" data-testid="week-view-range">{weekSummary.range}</span>
             ) : (
               <button
                 type="button"
-                className="hit-slop-44 min-w-0 text-[0.625rem] font-semibold uppercase tracking-[.12em] text-muted-foreground"
+                className="hit-slop-44 min-w-0 text-[0.75rem] font-semibold text-muted-foreground"
                 onClick={onOpenProgram}
                 data-testid="week-context-header"
                 aria-label={`${headerParts.join(' · ')} — open the whole program`}
@@ -217,7 +223,7 @@ export function WeekContextRow({
                 <span className="block truncate">{eyebrowParts.join(' · ')}</span>
               </button>
             )}
-            {!weekOpen && (phaseFocus || coachNote) && (
+            {!weekOpen && (phaseFocus || coachNote || blockNote) && (
               <button
                 type="button"
                 className="hit-slop-44 text-primary-text"
@@ -328,11 +334,11 @@ export function WeekContextRow({
                 >
                   {i === boundary && <span aria-hidden className="absolute -left-[3px] top-1 bottom-1 w-px bg-border" data-testid="week-boundary-mark" />}
                   {/* A REST DAY'S NAME READS LIKE ANY OTHER (2 Nov 2026): the dash under it already says rest. verify:strip-readable. */}
-                  <span aria-hidden className={`text-[0.5625rem] font-semibold uppercase tracking-[.08em] ${isToday ? 'text-primary-text' : 'text-muted-foreground'}`}>
+                  <span aria-hidden className={`whitespace-nowrap text-[min(0.75rem,3.1vw)] font-semibold ${isToday ? 'text-primary-text' : 'text-muted-foreground'}`}>
                     {isToday ? 'Today' : (DAY3[d.dayName] ?? d.dayName)}
                   </span>
                   <span aria-hidden className={`tabular-mono text-[1rem] font-semibold leading-none ${isSelected ? 'text-foreground' : 'text-text-tertiary'}`}>{dateNum}</span>
-                  <span aria-hidden className="flex h-3 items-center justify-center text-[0.6875rem] leading-none text-muted-foreground">
+                  <span aria-hidden className="flex h-3 items-center justify-center text-[0.75rem] leading-none text-muted-foreground">
                     {isSelected && (rest || dot === 'away') ? (
                       // A SELECTED REST DAY IS STILL A REST DAY: the dash, as on Home. Her ruling 1 Nov 2026, "Dash
                       // on both", over a mint dot on whatever day is selected, so a dot only ever means a session.
@@ -340,9 +346,11 @@ export function WeekContextRow({
                       <span data-selected-dot={rest ? 'rest' : 'away'}>–</span>
                     ) : dot === 'done' ? (
                       <Check className="size-3 text-primary-text" strokeWidth={3} data-selected-dot={isSelected ? 'plain' : undefined} />
+                    ) : dot === 'missed' ? (
+                      // A CROSS, not a dot in another colour (2 Jan 2027); selected, it stays missed (run 7, M52).
+                      <X className="size-3" strokeWidth={3} style={{ color: 'var(--role-warn-text)' }} data-selected-dot={isSelected ? 'missed' : undefined} data-mark="missed" />
                     ) : isSelected ? (
-                      // A SELECTED MISSED DAY STAYS MISSED (run 7, M52).
-                      <span className="size-1.5 rounded-full" data-selected-dot={dot === 'missed' ? 'missed' : 'plain'} style={dot === 'missed' ? DOT_STYLE.missed! : { background: 'var(--primary)' }} />
+                      <span className="size-1.5 rounded-full" data-selected-dot="plain" style={{ background: 'var(--primary)' }} />
                     ) : DOT_STYLE[dot] ? (
                       <span className="size-1.5 rounded-full" style={DOT_STYLE[dot]!} />
                     ) : (
@@ -359,11 +367,13 @@ export function WeekContextRow({
               <button type="button" onClick={() => onPage(-7)} className="flex size-11 items-center justify-center rounded-full text-muted-foreground" aria-label="Show the 7 days before" data-testid="strip-prev">
                 <ChevronLeft className="size-4" aria-hidden />
               </button>
-              <span className="min-w-0 truncate text-center text-[0.6875rem] text-muted-foreground" data-testid="strip-range">
+              <span className="min-w-0 text-center text-[0.75rem] leading-[1.45] text-muted-foreground" data-testid="strip-range">
                 {shortDate(first)} – {shortDate(last)}
                 {onBackToToday && (
                   <button type="button" onClick={onBackToToday} className="hit-slop-44 ml-2 font-semibold text-primary-text" data-testid="strip-today">Today</button>
                 )}
+                {/* Where the week changes, under the dates it is about: one row, not two (2 Jan 2027). */}
+                {boundaryNote && <span className="block" data-testid="week-boundary-note">{boundaryNote}</span>}
               </span>
               <button type="button" onClick={() => onPage(7)} className="flex size-11 items-center justify-center rounded-full text-muted-foreground" aria-label="Show the next 7 days" data-testid="strip-next">
                 <ChevronRight className="size-4" aria-hidden />
@@ -371,7 +381,7 @@ export function WeekContextRow({
             </div>
           )}
 
-          {boundaryNote && <p className="mt-1.5 text-center text-[0.6875rem] text-muted-foreground" data-testid="week-boundary-note">{boundaryNote}</p>}
+          {boundaryNote && !(onPage && first && last && shortDate(first) && shortDate(last)) && <p className="mt-1.5 text-center text-[0.75rem] text-muted-foreground" data-testid="week-boundary-note">{boundaryNote}</p>}
 
           {aboveNote && <div className="mt-3 empty:hidden">{aboveNote}</div>}
           {/* THE NOTES ARE ON SCREEN, NOT ONLY BEHIND THE CHEVRON (Ashley, 3 Sep 2026: "the notes section doesn't
@@ -381,19 +391,21 @@ export function WeekContextRow({
             <button
               type="button"
               onClick={() => onToggleExpanded(true)}
-              className="mt-2.5 w-full text-left text-xs leading-[1.5] line-clamp-1"
+              className="hit-slop-44 mt-3 w-full text-left text-[0.8125rem] leading-[1.45]"
               style={{ color: 'var(--role-ai-text)' }}
               aria-label="Show the Personal TrAIner's notes on this week"
               data-testid="week-note-line"
             >
-              {coachNote}
+              {/* ITS FIRST SENTENCE, WHOLE, AND THE WAY TO THE REST: it was one line cut off mid-word. */}
+              {firstSentence(coachNote)}{(firstSentence(coachNote) !== coachNote.trim() || phaseFocus || blockNote) && <span className="ml-1.5 font-semibold text-primary-text">More</span>}
             </button>
           )}
           {/* Expanded, the note is STILL only in one place. */}
-          {expanded && (phaseFocus || (coachNote && !coachNoteShownBelow)) && (
+          {expanded && (phaseFocus || blockNote || (coachNote && !coachNoteShownBelow)) && (
             <div className="mt-2.5 space-y-1.5" data-testid="week-notes">
               {phaseFocus && <p className="text-xs leading-[1.5] text-text-tertiary">{phaseFocus}</p>}
               {coachNote && !coachNoteShownBelow && <p className="text-xs leading-[1.5]" style={{ color: 'var(--role-ai-text)' }}>{coachNote}</p>}
+              {blockNote && <p className="text-xs leading-[1.5] text-text-tertiary" data-testid="block-size-note">{blockNote}</p>}
             </div>
           )}
 

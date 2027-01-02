@@ -127,7 +127,7 @@ export class AppErrorBoundary extends Component<Props, State> {
         {/* Collapsed, not hidden. Nobody reads a stack trace by choice, but
             when Ashley sends a screenshot this is the difference between
             "it broke" and a line number. */}
-        <details style={{ marginTop: '1.25rem', fontSize: '0.6875rem', opacity: 0.6, maxWidth: '22rem' }}>
+        <details style={{ marginTop: '1.25rem', fontSize: '0.75rem', opacity: 0.6, maxWidth: '22rem' }}>
           <summary style={{ cursor: 'pointer' }}>Technical details</summary>
           <pre
             style={{
@@ -135,7 +135,7 @@ export class AppErrorBoundary extends Component<Props, State> {
               textAlign: 'left',
               whiteSpace: 'pre-wrap',
               wordBreak: 'break-word',
-              fontSize: '0.625rem',
+              fontSize: '0.75rem',
               lineHeight: 1.4,
             }}
           >
