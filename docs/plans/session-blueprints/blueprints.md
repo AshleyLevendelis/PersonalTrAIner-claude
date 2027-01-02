@@ -657,7 +657,7 @@ The lead's spec is one page of rules a coach wrote six plans by. Following it le
 
 ## (v) More to choose from at home and for a sore joint (2 Jan 2027; CSCS, docs/plans/exercises-850.md, batch 1)
 
-59 exercises the old generator never sees. The sheets name one only where it is the better choice for that person; nobody in a gym with nothing sore has a different lift. The rest are found by search, added, swapped in and logged.
+58 exercises the old generator never sees. The sheets name one only where it is the better choice for that person; nobody in a gym with nothing sore has a different lift. The rest are found by search, added, swapped in and logged.
 
 **Dumbbells and a bench with no bar are the home kit.** The engine's word for that kit is its dumbbell one, so a bench owner was pressed off the floor and rowed bent over. The home lists are used as soon as a bench is ticked.
 
@@ -679,4 +679,4 @@ The lead's spec is one page of rules a coach wrote six plans by. Following it le
 
 **Suspension straps are a tick of their own** (no equipment choice at home assumes them) and have their own ladders, a step a block, made harder by where the feet stand: `Suspension Row` then `Suspension Single-Arm Row`; `Suspension Chest Press`; `Suspension Assisted Squat`, `Suspension Assisted Reverse Lunge`, `Suspension Assisted Single-Leg Squat`, `Suspension Split Squat`; `Suspension Hamstring Curl`; `Suspension Triceps Extension`; and `Suspension Biceps Curl`. Only where nothing with a weight does the job.
 
-**Warm-up drills for a sore joint** come from the catalogue's own marks, and there are more of them: two for the neck, which had none, two for the ankle, and small ones for the shoulder, hip and knee.
+**Warm-up drills for a sore joint** come from the catalogue's own marks, and there are more of them: three for the ankle, and small ones for the shoulder, hip and knee. None for the neck: his ruling of 29 Aug 2026 stands.

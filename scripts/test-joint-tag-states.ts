@@ -84,9 +84,7 @@ console.log('\n[5] Injuries not yet reviewed are untouched (neck — the rest re
     const j = getFlaggedJoints([inj])
     const viaNew = EXERCISE_DATABASE.filter(e => isContraindicatedFor(e, j)).length
     const viaOld = EXERCISE_DATABASE.filter(e => e.loads_joints.some(x => j.has(x))).length
-    // (2 Jan 2027: the neck's two first drills, Chin Tuck and Seated Shoulder Blade Squeeze, load it and are not kept from it.)
-    const drills = EXERCISE_DATABASE.filter(e => isIndicatedFor(e, j)).map(e => e.name).sort()
-    check(`${inj}: exclusions are the old ones less its own two drills (${viaNew})`, viaNew === viaOld - 2 && drills.join() === 'Chin Tuck,Seated Shoulder Blade Squeeze', { viaNew, viaOld, drills })
+    check(`${inj}: exclusion count unchanged (${viaNew})`, viaNew === viaOld, { viaNew, viaOld })
   }
 }
 

@@ -75,9 +75,8 @@ const A: Record<string, Answer> = {
   'Band External Rotation': { for: 'shoulder', p: 'ok' },
   'Cable External Rotation': { for: 'shoulder', p: 'ok' },
   'Wall Push-Up Plus': { no: 'wrist', for: 'shoulder', p: 'ok' },
-  'Seated Shoulder Blade Squeeze': { for: 'neck shoulder', p: 'ok' },
+  'Seated Shoulder Blade Squeeze': { for: 'shoulder', p: 'ok' },
   'Prone W Raise': { no: 'lower_back_axial neck', for: 'shoulder', p: 'out' },
-  'Chin Tuck': { for: 'neck', p: 'ok' },
   'Fire Hydrant': { no: 'wrist', for: 'hip', p: 'ok' },
   'Kneeling Hip Extension': { no: 'wrist', for: 'hip', p: 'ok' },
   'Standing Hip Hike': { no: 'ankle', for: 'hip', p: 'late' },
@@ -111,7 +110,7 @@ function main() {
   check(`one row an answer, one answer a row (${mine.length})`, [...mine.filter(e => !A[e.name]).map(e => `no answer: ${e.name}`), ...Object.keys(A).filter(n => !mine.some(e => e.name === n)).map(n => `no row: ${n}`)])
   check('fifty or more of them, and the detector can count', mine.length === SHEET_ROWS.length && mine.length >= 50, mine.length)
   check('a name and an id of its own', mine.filter(e => EXERCISE_DATABASE.filter(x => x.id === e.id || x.name.toLowerCase() === e.name.toLowerCase()).length !== 1 || NEAR_COPIES.some(([n]) => n.toLowerCase() === e.name.toLowerCase())).map(e => e.name))
-  check('four cues in the app\'s own plain words, a line on why, muscles the map knows, a time', mine.filter(e => e.form_cues.length !== 4 || e.form_cues.some(c => c.length > 90 || /[—–]/.test(c)) || !e.coach_note_swap || /[—–]/.test(e.coach_note_swap) || !(e.avg_duration_seconds > 0) || (muscleGroupsOf(e).length === 0 && !/Chin Tuck|Jacks/.test(e.name))).map(e => e.name))
+  check('four cues in the app\'s own plain words, a line on why, muscles the map knows, a time', mine.filter(e => e.form_cues.length !== 4 || e.form_cues.some(c => c.length > 90 || /[—–]/.test(c)) || !e.coach_note_swap || /[—–]/.test(e.coach_note_swap) || !(e.avg_duration_seconds > 0) || (muscleGroupsOf(e).length === 0 && !/Jacks/.test(e.name))).map(e => e.name))
   check('a row that gives way to an easier one names one that exists', mine.filter(e => e.capability_requirement && !getExerciseEntry(e.capability_requirement.regression)).map(e => e.name))
   check('the chair-supported row keeps the id of the near-copy it replaced, so its history is one', getExerciseId('Chair-Supported Row') === 'tripod-dumbbell-row' && !NEAR_COPIES.some(([n]) => n === 'Tripod Dumbbell Row'))
 
@@ -171,7 +170,8 @@ function main() {
   const expecting = kits.flatMap(k => ['2027-07-20', '2027-02-20', undefined].map(d => ({ d, p: person({ ...k, gender: 'female', health_conditions: ['pregnancy'] as never, ...(d ? { due_date: d } : {}) } as never) })))
   check(`nor is anyone pregnant, and with no date it is read as late (${expecting.length} plans)`, expecting.flatMap(({ d, p }) => rows(p).filter(r => A[r.name]?.p === 'out' || (d !== '2027-07-20' && A[r.name]?.p === 'late')).map(r => `${d} ${r.name}`)))
   const drills = (p: UserProfile) => blocks(p).flatMap(w => w.days.flatMap(d => d.warmup.items)).join(' | ')
-  check('a sore neck has a drill in its warm-up', /Chin Tuck|Shoulder Blade Squeeze/.test(drills(person({ injuries: ['neck'] as never }))))
+  check('a sore ankle has the new drills in its warm-ups, and a sore shoulder its own', /Band Ankle|Tibialis/.test(drills(person({ injuries: ['ankles'] as never }))) && /External Rotation|Push-Up Plus|Blade Squeeze/.test(drills(person({ injuries: ['shoulders'] as never }))))
+  check('NOTHING IS GIVEN FOR A NECK (his ruling, 29 Aug 2026: a desk neck and a trapped nerve sound the same)', mine.filter(e => e.indicated_joints?.includes('neck') || /neck/i.test(`${e.name} ${e.coach_note_swap}`)).map(e => e.name))
 
   console.log('\n6. Suspension straps')
   const strapped = (over: Partial<UserProfile> = {}) => person({ equipment_access: 'bodyweight', kit_statements: [{ mode: 'has', items: ['suspension_straps'] }], ...over } as never, [0, 1, 3, 4])

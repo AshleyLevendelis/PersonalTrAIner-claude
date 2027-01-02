@@ -224,7 +224,7 @@ export const SHEET_ROWS: CatalogueRow[] = [
   {
     ...drill, name: 'Band External Rotation', angle_vector: 'rotational', primary_muscles: ['rotator cuff'], secondary_muscles: ['rear deltoid'], equipment: BAND,
     form_cues: ['Band in both hands, palms up, elbows at your sides', 'Turn the forearms apart', 'Shoulders stay down', 'Come back slowly'],
-    coach_note_swap: 'Wakes up the back of the shoulder before any pressing, with a light band.', loads_joints: ['shoulder'], indicated_joints: ['shoulder'], primer_pattern_affinity: [...PRESS_AND_PULL],
+    coach_note_swap: 'Wakes up the back of the shoulder before any pressing, with a light band.', loads_joints: ['shoulder'], indicated_joints: ['shoulder'], avg_duration_seconds: 18, primer_pattern_affinity: [...PRESS_AND_PULL],
   },
   {
     ...drill, name: 'Cable External Rotation', angle_vector: 'rotational', primary_muscles: ['rotator cuff'], secondary_muscles: ['rear deltoid'], equipment: ['cable machine'], unilateral: true,
@@ -234,22 +234,17 @@ export const SHEET_ROWS: CatalogueRow[] = [
   {
     ...drill, name: 'Wall Push-Up Plus', angle_vector: 'diagonal', primary_muscles: ['serratus anterior'], secondary_muscles: ['chest'], equipment: BODY, contraindicated_joints: ['wrist'],
     form_cues: ['Hands on a wall at shoulder height, arms straight', 'Push the wall away until your upper back rounds a little', 'Let the shoulder blades slide together again', 'Elbows stay straight'],
-    coach_note_swap: 'Teaches the shoulder blade to move with the arm, standing up, with hardly any load.', loads_joints: ['shoulder', 'wrist'], indicated_joints: ['shoulder'], substitution_group: 'scapular_control', primer_pattern_affinity: ['horizontal_push', 'vertical_push'],
+    coach_note_swap: 'Teaches the shoulder blade to move with the arm, standing up, with hardly any load.', loads_joints: ['shoulder', 'wrist'], indicated_joints: ['shoulder'], substitution_group: 'scapular_control', avg_duration_seconds: 18, primer_pattern_affinity: ['horizontal_push', 'vertical_push'],
   },
   {
     ...drill, name: 'Seated Shoulder Blade Squeeze', angle_vector: 'horizontal', primary_muscles: ['rhomboids', 'mid traps'], secondary_muscles: ['lower trapezius'], equipment: BODY,
     form_cues: ['Sit tall, arms relaxed', 'Draw the shoulder blades back and a little down', 'Hold for three seconds', 'Let go fully between each one'],
-    coach_note_swap: 'Takes work off a stiff neck by giving it back to the upper back.', loads_joints: ['neck', 'shoulder'], indicated_joints: ['neck', 'shoulder'], substitution_group: 'scapular_control', primer_pattern_affinity: [...PRESS_AND_PULL],
+    coach_note_swap: 'Gets the muscles between the shoulder blades working before a press or a row, sitting down.', loads_joints: ['shoulder'], indicated_joints: ['shoulder'], substitution_group: 'scapular_control', primer_pattern_affinity: [...PRESS_AND_PULL],
   },
   {
     ...drill, name: 'Prone W Raise', angle_vector: 'diagonal', primary_muscles: ['lower trapezius', 'rotator cuff'], secondary_muscles: ['rear deltoid', 'rhomboids'], equipment: BODY, contraindicated_joints: ['lower_back_axial', 'neck'],
     form_cues: ['Face down, forehead on a folded towel', 'Elbows bent, arms in a W', 'Lift the hands and elbows, shoulder blades down and back', 'Hold for two seconds, lower'],
     coach_note_swap: 'Upper-back work lying down, with the weight of your arms and no more.', loads_joints: ['shoulder', 'neck', 'lower_back_axial'], indicated_joints: ['shoulder'], substitution_group: 'scapular_control', primer_pattern_affinity: [...PRESS_AND_PULL],
-  },
-  {
-    ...drill, name: 'Chin Tuck', angle_vector: 'horizontal', primary_muscles: ['neck'], equipment: BODY,
-    form_cues: ['Sit or stand tall, eyes level', 'Slide the chin straight back, as if making a double chin', 'Hold for three seconds', 'Gentle: it should never pinch'],
-    coach_note_swap: 'Gentle movement for a stiff neck before the session, with no weight on it.', loads_joints: ['neck'], indicated_joints: ['neck'], primer_pattern_affinity: [...PRESS_AND_PULL],
   },
   {
     ...drill, name: 'Fire Hydrant', angle_vector: 'lateral', primary_muscles: ['glute medius', 'glute minimus'], secondary_muscles: ['glute max', 'core'], equipment: BODY, contraindicated_joints: ['wrist'], unilateral: true,
