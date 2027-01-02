@@ -9,6 +9,7 @@
 //      week's is not.
 //   C. Undo: the weeks go back (saved and drawn), the line says so, and a new day reading the same log does not move
 //      them again.
+//   E. His first session of the lift, far under the plan: the same line brings next week down to it, and Undo puts it back.
 //   D. A fresh run: Finish, then a plan change (a "Whole block" removal on Thursday), then Undo says there is nothing to
 //      put back, and the weeks stay as they are.
 // Every check runs every time with a null-safe subject. PORT 9611.
@@ -26,8 +27,8 @@ const savedKg = (week, name, day) => ev(`(() => { const r = (window.__fakeDb?.me
 const programKg = day => ev(`(() => { const t = document.body.innerText; const i = t.indexOf('\\n' + ${JSON.stringify(day)} + '\\n'); if (i < 0) return null; const m = t.slice(i, i + 200).match(/MAIN LIFT [^\\n]*· ~([\\d.]+)kg/); return m ? Number(m[1]) : null })()`)
 const programWeek = () => ev(`(() => { const m = document.body.innerText.match(/\\nWeek (\\d+)\\n/); return m ? Number(m[1]) : null })()`)
 
-const boot = async () => {
-  await go('&session-day=1&reforecast-log=1&clear-storage=1')
+const boot = async (log = '1') => {
+  await go(`&session-day=1&reforecast-log=${log}&clear-storage=1`)
   const up = await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)
   await wait(2000)
   if (await ev(`!!(${byText('/^Not now$/')})`)) { await clickAt(byText('/^Not now$/')); await wait(500) }
@@ -120,5 +121,18 @@ const refused = await until(lineText, v => v !== said2, 30)
 check('D6. Undo says there is nothing to put back', refused === 'Your plan has changed since, so there is nothing to put back.', refused)
 check('D7. ...and the weeks stay as they are (the new weight kept, the removal kept)', (await savedKg(WEEK + 1, NAME, DAY)) === toKg && !(((await ev(`(window.__fakeDb?.mesocycle_weeks ?? []).find(x => x.week_number === ${WEEK + 1})?.days?.find(x => x.day === 'Thursday')?.exercises?.map(e => e.name) ?? []`)) ?? []).includes(removed)), { saved: await savedKg(WEEK + 1, NAME, DAY), toKg })
 await shoot('reforecast-line-plan-changed')
+
+// ---- E. A lift he is still finding comes down ------------------------------------------------------------------------
+check('E1. a fresh run is up, the lift logged at about two thirds of the plan', await boot('light'))
+const light = await ev('window.__reforecastLift')
+check('E2. harness: his first session of it, well under the printed weight', !!light && light.liftedKg < light.printedKg * 0.75 && light.nextWeekKg > light.liftedKg * 1.2, light)
+const wasNext = await savedKg(WEEK + 1, NAME, DAY)
+check('E3. Finish is tapped', await finishToday())
+const down = await until(lineText, v => v != null, 40), dm = down?.match(/^Your next weeks now follow what you lifted: (.+) ([\d.]+) → ([\d.]+) kg\.$/)
+check('E4. one line says the lift comes down, from the printed weight to near what he lifted', !!dm && dm[1] === NAME && Number(dm[2]) === wasNext && Number(dm[3]) < wasNext * 0.85 && Number(dm[3]) >= light?.liftedKg, { down, wasNext, light })
+check('E5. ...and next week is saved at it', (await savedKg(WEEK + 1, NAME, DAY)) === Number(dm?.[3]), await savedKg(WEEK + 1, NAME, DAY))
+await shoot('reforecast-line-down')
+await clickAt(`document.querySelector('[data-testid="reforecast-undo"]')`)
+check('E6. Undo puts the printed weight back', (await until(() => savedKg(WEEK + 1, NAME, DAY), v => v === wasNext, 20)) === wasNext, await savedKg(WEEK + 1, NAME, DAY))
 
 await finish('verify:reforecast-line PASSED')

@@ -162,4 +162,24 @@ for (const [w, h] of [[390, 844], [360, 740]]) {
   check(`${w}: ...the first set's tick is under his finger, in the width of the screen`, await onTop(tick(L, 0)) && await ev('document.documentElement.scrollWidth <= innerWidth'))
   await shoot(`weights-truth-failed-${w}`)
 }
+console.log('\n6. A better price that lands after he has begun the lift waits for next time')
+{
+  await size(390, 844)
+  const said6 = () => ev(`${card(SQUAT)}?.innerText.replace(/\\s+/g, ' ') ?? ''`)
+  const startOf = async () => { await openCard(SQUAT); await until(async () => /Start at [\d.]+ ?kg|You started this/i.test(await said6()), v => v === true, 60); await wait(1500); return said6() }
+  // INPUT only: last week's front squats, there on the second look (logged on another phone). The app prices the squat from them.
+  const late = `&past-logs=${encodeURIComponent(J([{ name: 'Front Squat', ago: 7, sets: [[140, 8], [140, 8], [140, 8], [140, 8]] }]))}`
+  const open = async q => { await go(`&tour=off&strength-week&session-day${q}`, '#/tab/home'); await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 80); await ev(`location.hash = '#/tab/exercise'`); return startOf() }
+  const begin = kgIn(await open('&clear-storage'), /start at ([\d.]+)\s?kg/i)
+  const free = await open(late), raised = kgIn(free, /start at ([\d.]+)\s?kg/i)
+  check(`control: not begun, the late log raises today's start (${begin} to ${raised})`, begin > 0 && raised > begin, free.slice(0, 300))
+  await open('&clear-storage')
+  await clickAt(tick(SQUAT, 0))
+  const logged = await until(() => saved(SQUAT), r => (r?.length ?? 0) > 0, 20)
+  await wait(1200)
+  const kept = await open(late)
+  check(`begun at ${begin}: the same log lands and the card still says ${begin}, and why`, logged?.length === 1 && logged[0].kg === begin && kept.includes(`You started this at ${begin}kg today, so it stays there.`) && Number(await box(SQUAT, 0)) === begin, { said: kept.slice(0, 400), box: await box(SQUAT, 0) })
+  await ev(`[...(${card(SQUAT)}?.querySelectorAll('*') ?? [])].find(n => n.children.length === 0 && /You started this/.test(n.textContent))?.scrollIntoView({ block: 'center' })`); await wait(400)
+  await shoot('weights-truth-begun')
+}
 await finish('One weight, on every screen that names it.')
