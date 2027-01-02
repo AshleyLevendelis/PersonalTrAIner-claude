@@ -166,7 +166,7 @@ await shoot('leftovers-dinner')
 const dayDishes = await ev(`(() => {
   const out = []
   for (const label of ['BREAKFAST', 'LUNCH', 'DINNER']) {
-    const head = [...document.querySelectorAll('*')].find(x => x.children.length === 0 && new RegExp('^' + label).test((x.textContent||'').trim()))
+    const head = [...document.querySelectorAll('*')].find(x => x.children.length === 0 && new RegExp('^' + label, 'i').test((x.textContent||'').trim()))
     if (!head) continue
     let card = head.parentElement
     const name = card ? (card.innerText||'').split('\\n').map(t => t.trim()).find(t => t && !/^(BREAKFAST|LUNCH|DINNER)/i.test(t)) : null

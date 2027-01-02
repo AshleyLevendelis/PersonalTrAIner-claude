@@ -192,7 +192,7 @@ check('...and the coach named the session ITS plan holds for today',
   !!chatPlanFocus && chatLate.includes(chatPlanFocus), { chatPlanFocus, chat: chatLate.slice(0, 300) })
 check('...with the button to start it, by name', !!homePlanFocus && homeLate.includes(`Start ${homePlanFocus}`), homeLate.slice(-240))
 check('...and it no longer says it is checking', !/Checking your plan…/.test(homeLate))
-check('the week header knows which week it is', /WEEK 2 OF 16/.test(homeLate), homeLate.slice(0, 80))
+check('the week header knows which week it is', /Week 2 of 16/i.test(homeLate), homeLate.slice(0, 80))
 await shoot('rest-day-race-home-settled')
 
 const err = await ev('window.__err ?? null')

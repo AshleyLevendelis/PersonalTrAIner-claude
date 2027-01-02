@@ -78,8 +78,8 @@ check('...never as it is stored', !/\d{4}-\d{2}-\d{2}/.test(desc ?? ''), desc)
 
 // [3] Nutrition's Log food: three slices of pizza. Typed as he types (a real keystroke).
 await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); location.hash = '#/tab/nutrition'; 1`)
-await until(() => ev(`!!document.querySelector('[aria-label="Log food or a drink"]')`), Boolean)
-await clickAt(`document.querySelector('[aria-label="Log food or a drink"]')`)
+await until(() => ev(`!!document.querySelector('[data-log-something-else]')`), Boolean)
+await clickAt(`document.querySelector('[data-log-something-else]')`)
 await until(() => ev(`!!document.querySelector('[role=dialog] input')`), Boolean)
 const typeInto = async (sel, text) => { await ev(`(() => { const i = ${sel}; i.focus(); i.select && i.select(); return 1 })()`); await send('Input.insertText', { text }) }
 await typeInto(`document.querySelector('[role=dialog] input')`, 'pizza')
