@@ -38,23 +38,11 @@ async function main() {
   const nw = await import('../src/lib/nutrition-week')
   const route = await import('../src/lib/app-route')
 
-  console.log('\n1. The ring sizes are the design\'s')
-  const today = nw.TODAY_RINGS.map(r => [r.key, r.radius, r.stroke, !!r.glow])
-  check('N1: water 94/6, calories 80/13 glowing, protein 63, carbs 50, fat 37 at 9, outside in, 196px',
-    JSON.stringify(today) === JSON.stringify([['water', 94, 6, false], ['calories', 80, 13, true], ['protein', 63, 9, false], ['carbs', 50, 9, false], ['fat', 37, 9, false]]) && nw.TODAY_RING_SIZE === 196, today)
-  const w1 = nw.plannedRings(150).map(r => [r.key, r.radius, r.stroke])
-  check('W1 at 150px: 66, 49.5, 35.2, 21 at 12.8 and 9.8, as drawn', JSON.stringify(w1) === JSON.stringify([['calories', 66, 12.8], ['protein', 49.5, 9.8], ['carbs', 35.2, 9.8], ['fat', 21, 9.8]]), w1)
-  // THE DESIGN'S TWO SIZES ARE NOT ONE EXACT PROPORTION: its outer stroke is 12.8 at 150 (0.0853) and 3.7 at 44
-  // (0.0841). One proportion gives 3.8 at 44, a tenth of a pixel thicker, so this size is held to the design within
-  // 0.1px rather than a second set of numbers that could drift from the first.
-  const w3 = nw.plannedRings(44)
-  const want: [string, number, number][] = [['calories', 19.4, 3.7], ['protein', 14.5, 2.9], ['carbs', 10.3, 2.9], ['fat', 6.2, 2.9]]
-  check('W3 at 44px: 19.4, 14.5, 10.3, 6.2 at 3.7 and 2.9, as drawn (within 0.1px)',
-    w3.length === 4 && w3.every((r, i) => r.key === want[i][0] && Math.abs(r.radius - want[i][1]) <= 0.1001 && Math.abs(r.stroke - want[i][2]) <= 0.1001), w3)
-  check('a planned circle has no water ring at any size: water is logged, never planned',
-    [44, 150, 196].every(s => !nw.plannedRings(s).some(r => r.key === 'water')))
-  check('...and every planned ring fits inside its circle (outer edge within the box)',
-    [44, 150].every(s => nw.plannedRings(s).every(r => r.radius + r.stroke / 2 <= s / 2)))
+  console.log('\n1. The bars (the body look, his pick 1 Jan 2027, in place of the nested rings)')
+  const barsSrc = strip(readFileSync('src/components/nutrition/NutritionRings.tsx', 'utf8'))
+  const barsFn = barsSrc.slice(barsSrc.indexOf('export function MacroBars'), barsSrc.indexOf('export function MealMacros'))
+  check('a bar is filled by its share and no further than full; no target reads "none"', /Math\.max\(0, Math\.min\(1, b\.share \?\? 0\)\)/.test(barsFn) && /height: `\$\{\(fill \* 100\)\.toFixed\(1\)\}%`/.test(barsFn) && /b\.share == null \? 'none'/.test(barsFn))
+  check('its colour is the one the meals\' split bars use', /'--bar': RING_COLOR\[b\.k\]/.test(barsFn))
 
   console.log('\n2. How full each ring is')
   const T = { calories: 3040, protein: 160, carbs: 411, fat: 84 }
@@ -100,13 +88,13 @@ async function main() {
   console.log('\n6. The wiring')
   const nutrition = week
   const card = nutrition.slice(nutrition.indexOf('data-nutrition-hero'), nutrition.indexOf('data-ring-key>') + 1200)
-  check('today\'s card draws the five rings, water included, from eaten over target',
-    /<NestedRings\s+size=\{TODAY_RING_SIZE\}\s+rings=\{TODAY_RINGS\}/.test(card) && /ringShares\(\{ calories: eaten\.kcal, protein: eaten\.protein, carbs: eaten\.carbs, fat: eaten\.fat \}, macros, \{ ml: todayWaterMl, targetMl: waterTarget \}\)/.test(card), card.slice(0, 300))
-  check('...one named row per ring, five, water last', (card.match(/<RingRow k="(\w+)"/g) ?? []).join(',') === '<RingRow k="calories",<RingRow k="protein",<RingRow k="carbs",<RingRow k="fat",<RingRow k="water"', card.match(/<RingRow k="(\w+)"/g))
+  check('today\'s card draws its bars from eaten over target, water included',
+    /<MacroBars tall=\{showNumbers \? 148 : 84\} data-testid="today-rings" bars=\{todayBars\}/.test(card) && /ringShares\(\{ calories: eaten\.kcal, protein: eaten\.protein, carbs: eaten\.carbs, fat: eaten\.fat \}, macros, \{ ml: todayWaterMl, targetMl: waterTarget \}\)/.test(nutrition), card.slice(0, 300))
+  check('...protein, carbs, fat, then water; water alone with the numbers off', /\.\.\.\(showNumbers \? \(\['protein', 'carbs', 'fat'\] as const\)\.map\(macroBar\) : \[\]\),\s*\{\s*k: 'water'/.test(nutrition))
   check('"+ Water" opens the same quick-add (his 17 Oct "water from Nutrition")', /onClick=\{\(\) => setWaterOpen\(o => !o\)\}[\s\S]{0,800}\+ Water/.test(nutrition) && /<WaterSheet open/.test(nutrition)) // RE-ANCHORED 4 Dec 2026 (batch 1): the water sheet
   const planned = read('src/components/nutrition/NutritionWeek.tsx')
   const plannedCard = planned.slice(planned.indexOf('export function PlannedDayCard'), planned.indexOf('export interface WeekViewDay'))
-  check('W1: the planned card\'s rings are planned over target, with no water', /rings=\{plannedRings\(150\)\}/.test(plannedCard) && /ringShares\(totals, targets\)/.test(plannedCard) && !/water/i.test(plannedCard.replace(/water is logged, never planned/gi, '')))
+  check('W1: the planned card\'s bars are planned over target, with no water', /<MacroBars tall=\{116\}[^>]*bars=\{\(\['protein', 'carbs', 'fat'\]/.test(plannedCard) && /ringShares\(totals, targets\)/.test(plannedCard) && !/water/i.test(plannedCard.replace(/water is logged, never planned/gi, '')))
   check('W1: the verdict is the engine\'s dayVerdictLabel, never a second opinion', (/dayVerdictLabel\(totals, targets\)/.test(plannedCard) || /dayLineFor\(chosen, totals, targets\)/.test(plannedCard)) && /\{verdict\}/.test(plannedCard))
   check('W1: the add-to-list is in the card', /<AddDayToGrocery\b/.test(plannedCard))
   const meals = read('src/components/MealPlan.tsx')
@@ -124,7 +112,7 @@ async function main() {
     check('a day\'s verdict: green in mint, a miss in the text colour with its band\'s mark (the triangle for red), never amber', /green \? 'var\(--primary-text\)' : 'var\(--foreground\)'/.test(dv) && /<AlertTriangle/.test(dv) && /<BandMark band=\{band\} \/>/.test(dv) && !/role-warn|chart-4/.test(dv))
     check('...and both verdicts on the week screen are drawn by it, with no colour of their own', (planned.match(/<DayVerdict label=\{verdict\} band=/g) ?? []).length === 2 && !/verdictColor|role-warn-text\)' \}\} data-testid="(planned|week-day)-verdict/.test(planned))
   }
-  check('W3: small rings are planned over target, 44px, no water', /size=\{44\}\s+rings=\{plannedRings\(44\)\}/.test(weekView) && /ringShares\(day\.totals, targets\)/.test(weekView))
+  check('W3: small bars are planned over target, 44px, no water', /<MacroBars\s+tall=\{44\}\s+bars=\{\(\['calories', 'protein', 'carbs', 'fat'\]/.test(weekView) && /ringShares\(day\.totals, targets\)/.test(weekView))
   check('W3: today\'s row is the day the today list shows (its chosen meals and their total)', /d\.date === mealStrip\.today \? \{ \.\.\.d, chosen, totals: mealTotals \} : d/.test(nutrition))
   const hook = read('src/hooks/useMealDays.ts')
   check('W3: the days come off the week the strip serves', /week: weekDays/.test(hook) && /week\.map\(\(\{ date, day \}\) => \(\{ date, dayName: weekdayLong\(date\), chosen: day\.chosen, totals: sumChosenMacros\(day\.chosen\) \}\)\)/.test(hook))

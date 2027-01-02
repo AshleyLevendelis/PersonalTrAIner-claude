@@ -1,6 +1,7 @@
 import { useId, useMemo } from 'react'
 import { useBodyShapes, type BodySex } from '@/hooks/useBodyShapes'
 import { BODY_CROP } from '@/lib/body-crop'
+import type { BodyView } from '@/lib/body-paths'
 import { sessionFigure } from '@/lib/session-muscles'
 
 // ---------------------------------------------------------------------------
@@ -12,17 +13,21 @@ import { sessionFigure } from '@/lib/session-muscles'
 // so a theme, light ones included, draws its own figure; the lit muscles' glow follows the Glow setting.
 // ---------------------------------------------------------------------------
 
-export function BodyStage({ exercises, sex, place }: {
+export function BodyStage({ exercises, sex, place, side }: {
   /** The session it stands behind; none, and the body is drawn unlit. */
   exercises: Parameters<typeof sessionFigure>[0]
   sex: BodySex
-  /** Home: the whole top of the page. Session: beside the session's name. */
-  place: 'home' | 'session'
+  /** Home: the whole top of the page. Session: beside the session's name. Small: a whole body in a panel (Tools). Reply: the
+   *  lift a coach's answer is about, in its bubble. */
+  place: 'home' | 'session' | 'small' | 'reply'
+  /** Draw this side; else the one that shows more of the work. */
+  side?: BodyView
 }) {
   // Worked out again only when the lifts or their sets change: these screens re-render every second while training.
   const key = (exercises ?? []).map(e => `${e.name}:${e.sets}:${e.tier ?? ''}`).join('|')
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const figure = useMemo(() => sessionFigure(exercises), [key])
+  const worked = useMemo(() => sessionFigure(exercises), [key])
+  const figure = side ? { ...worked, view: side } : worked
   const id = useId().replace(/:/g, '')
   const { shapes } = useBodyShapes(sex)
   const [x, y, w, h] = BODY_CROP[sex][figure.view]

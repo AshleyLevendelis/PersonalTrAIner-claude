@@ -118,5 +118,34 @@ check('...and the lifts named here exist', notBars.slice(0, 8).every(n => !!getE
 check('a bar lift in the other unit (Romanian deadlifts with dumbbells) sends none', !('bar' in note([wRow('Romanian Deadlifts', '~30kg per hand')]).exercises[0]))
 check('the phone\'s panel asks the same rule', /barKg=\{[^}]*drawnBarKg\(catalogEntry\)/.test(readFileSync('src/components/exercise/SetGrid.tsx', 'utf8')))
 
+// ---------------------------------------------------------------------------
+console.log('\n7. Nutrition, the chat and Tools (2 Jan 2027)')
+// ---------------------------------------------------------------------------
+const { liftForReply } = await import('../src/lib/reply-lift')
+const WHY = 'Romanian deadlifts load the hamstrings at their longest, so the day after you will feel them most. It eases in a day or two.'
+const turn = (asked: string, reply: string, extra: object = {}) => liftForReply([{ role: 'user', content: asked }, { role: 'assistant', content: reply, ...extra }], 1)
+check('an answer about one lift carries it', turn('why are my hamstrings so sore?', WHY) === 'Romanian Deadlifts', turn('why are my hamstrings so sore?', WHY))
+check('a longer name is not also the shorter one inside it', turn('what does it work?', WHY) === 'Romanian Deadlifts')
+check('two lifts, no picture', turn('what should I do today?', `${WHY} Then bench press for your chest.`) === null)
+check('no lift, a short line or a message he did not ask for, no picture',
+  turn('hi', 'Your week is going well and there is nothing in it that I would change right now.') === null
+  && turn('ok?', 'Romanian deadlifts it is.') === null && turn('why?', WHY, { reminder: {} }) === null
+  && liftForReply([{ role: 'assistant', content: WHY }], 0) === null)
+for (const [asked, reply] of [
+  ['my knee hurts when I squat', 'Romanian deadlifts ask much less of the knee, so they are a kinder choice today than anything that bends it deeply.'],
+  ['my lower back is sore', WHY], ['I felt dizzy after that set', WHY], ['why does it pull there?', `${WHY} If it gets sharper, see a physio.`],
+]) check(`pain, a symptom or being sent to somebody never lights a muscle: "${asked}"`, turn(asked, reply) === null, turn(asked, reply))
+const chatSrc = readFileSync('src/components/ChatAssistant.tsx', 'utf8')
+check('the chat draws it in the bubble, and only from that rule', (chatSrc.match(/place="reply"/g) ?? []).length === 1 && /\{replyLift\(i\) && <BodyStage place="reply"/.test(chatSrc))
+const toolsSrc = readFileSync('src/components/ToolsTab.tsx', 'utf8')
+check('Tools shows both sides of the last seven days, and says so, or that there is nothing', /h\.date > addDays\(todayDate, -7\) && h\.date <= todayDate/.test(toolsSrc) && /side="back"/.test(toolsSrc) && /side="front"/.test(toolsSrc) && /'Trained in the last 7 days' : 'Nothing lifted in 7 days'/.test(toolsSrc))
+check('a timer tile shows what its Start would run, never a made-up length', /COUNTDOWN_OPENS_AT_MIN \* 60_000/.test(toolsSrc) && /COUNTDOWN_OPENS_AT_MIN/.test(readFileSync('src/components/timers/TimersPanel.tsx', 'utf8')))
+const barsSrc = readFileSync('src/components/nutrition/NutritionRings.tsx', 'utf8')
+check('a bar\'s number is never cut by the edge of its fill: at the top, or inside', /const inside = tall \* \(1 - fill\) < NUMBER_FOOT_PX/.test(barsSrc) && /data-inside=\{inside \|\| undefined\} style=\{inside \?/.test(barsSrc))
+check('a page\'s light is on the app\'s ground, never a stack of the page\'s own (a sheet opened in one is trapped under the tab bar)',
+  ['ToolsTab.tsx', 'NutritionDisplay.tsx'].every(f => { const t = readFileSync(`src/components/${f}`, 'utf8'); return /data-page-light/.test(t) && !/\bisolate\b/.test(t) }) && /data-app-shell>/.test(readFileSync('src/App.tsx', 'utf8')))
+const shouted = ['NutritionDisplay.tsx', 'nutrition/NutritionWeek.tsx', 'nutrition/MealDayStrip.tsx', 'MealPlan.tsx', 'ToolsTab.tsx', 'PlateCard.tsx', 'ChatAssistant.tsx'].filter(f => /\buppercase\b/.test(readFileSync(`src/components/${f}`, 'utf8')))
+check('no label is in capitals on these screens', shouted.length === 0, shouted)
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

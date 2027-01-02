@@ -87,7 +87,7 @@ const READ = `(() => {
   // RE-ANCHORED 10 Oct 2026 (design handoff 2b): the number is the big figure
   // and the word beside it says left or over ("kcal over"); read as one.
   const num = document.querySelector('[data-testid="kcal-left-number"]')?.textContent?.trim().replace(/,/g, '') ?? null
-  const word = document.querySelector('[data-testid="kcal-left"]')?.textContent?.trim().replace(/^kcal\\s*/, '') ?? null
+  const word = document.querySelector('[data-testid="kcal-left"]')?.textContent?.trim().replace(/^calories\\s*/, '') ?? null
   const left = num != null && word != null ? num + ' ' + word : null
   return { header, rows, sum: rows.reduce((s, r) => s + r.kcal, 0), line: line ? { kind: line.getAttribute('data-kind'), text: line.querySelector('span')?.textContent?.trim() } : null, left }
 })()`

@@ -39,7 +39,7 @@ export function LoadedBar({ kg, barKg, className }: { kg: number; barKg: number;
         const [color, tall] = PLATE[p] ?? PLATE[1.25]
         const w = p >= 5 ? wide : wide * .78, h = (H - 4) * tall
         x -= w + 2
-        return [x, W - x - w].map(at => <rect key={`${i}-${at}`} x={at} y={MID - h / 2} width={w} height={h} rx={Math.min(4, w * .35)} fill={color} stroke="#fff" strokeOpacity=".28" strokeWidth="1" />)
+        return [x, W - x - w].map(at => <rect data-plate={plates[i]} key={`${i}-${at}`} x={at} y={MID - h / 2} width={w} height={h} rx={Math.min(4, w * .35)} fill={color} stroke="#fff" strokeOpacity=".28" strokeWidth="1" />)
       })}
     </svg>
   )

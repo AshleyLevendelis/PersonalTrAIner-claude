@@ -35,6 +35,7 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
       const said = String(JSON.parse((init && init.body) || '{}').message || '')
       const reply = body => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
       if (/swap/i.test(said)) return reply({ reply: '', proposal: { kind: 'propose_exercise_swap', rawArgs: { day: '', old_item: window.__swapOld, new_item: 'leg press', scope: 'today', reason: 'Rack is busy.' } } })
+      if (/hamstring|knee hurts/i.test(said)) return reply({ reply: 'Romanian deadlifts load the hamstrings at their longest, so the day after you will feel them most. It eases in a day or two.' })
       return reply({ reply: 'Good question. Keep the first set easy and build from there.' })
     }
     return realFetch(url, init)
@@ -74,7 +75,7 @@ for (const [n, q, name] of [['1', '&day=mid&ate=1', 'mid-session'], ['2', '&day=
   check(`${n}b. no pills under the header ("Session done", "kcal left", the set count)`, head?.strip === false && head?.pills === 0 && !/kcal left|kcal over|Session done|of \d+ sets/.test(head?.text ?? ''), head)
   check(`${n}c. the header says "Personal TrAIner" once, with no "Trainer" and no "Sees today's..." line`,
     head?.title === 'Personal TrAIner' && head?.live === false && !/\bTrainer\b/.test((head?.text ?? '').replace('Personal TrAIner', '')), head)
-  check(`${n}d. ...and the avatar is still 36px`, head?.avatar === 36, head?.avatar)
+  check(`${n}d. ...as words alone: no avatar beside it (the body look, 2 Jan 2027)`, head?.avatar === 0, head?.avatar)
   await keep(name)
 }
 
@@ -210,6 +211,20 @@ await until(() => ev(`document.querySelectorAll('[data-testid="chat-bubble"][dat
 await wait(800)
 const none = await ev(LISTEN)
 check('7a. where the phone cannot speak, no coach bubble draws a Listen button', !!none && none.coach >= 2 && none.withListen === 0, none)
+console.log('\n9. An answer about one lift shows its muscles (the body look, 2 Jan 2027); pain never does')
+const figures = () => ev(`[...document.querySelectorAll('[data-testid="chat-bubble"][data-role="assistant"] [data-place="reply"]')].map(f => { const b = f.closest('[data-testid="chat-bubble"]').getBoundingClientRect(), r = f.getBoundingClientRect(); return { lit: f.querySelectorAll('svg *').length, inside: r.right <= b.right + 1 && r.bottom <= b.bottom + 1, hidden: !!f.closest('[aria-hidden="true"]') } })`)
+const bubbles = () => ev(`document.querySelectorAll('[data-testid="chat-bubble"][data-role="assistant"]').length`)
+check('9a. nothing the coach says unasked carries one', (await figures()).length === 0)
+let had = await bubbles()
+await say('Why are my hamstrings so sore today?')
+await until(bubbles, v => v > had, 40); await wait(1800)
+const lit = await figures()
+check('9b. the answer on sore hamstrings carries the figure, whole in its bubble, and no screen reader meets it', lit.length === 1 && lit[0].lit > 20 && lit[0].inside && lit[0].hidden, lit)
+await keep('lift-answer')
+had = await bubbles()
+await say('My knee hurts after those')
+await until(bubbles, v => v > had, 40); await wait(1500)
+check('9c. the same words after "my knee hurts" carry none', (await bubbles()) > had && (await figures()).length === 1, await figures())
 check('8. no uncaught error on the page', (await ev('window.__err ?? null')) === null, await ev('window.__err ?? null'))
 
 await finish('verify:chat-2b PASSED')

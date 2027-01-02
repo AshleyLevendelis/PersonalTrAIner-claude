@@ -64,16 +64,17 @@ await escape()
 await wait(400)
 const plate = async () => ev(`(() => {
   const kg = Number(document.querySelector('[data-plate-kg]')?.textContent ?? NaN)
-  const chips = [...document.querySelectorAll('[data-plate-chip]')].map(n => Number(n.getAttribute('data-plate-chip')))
-  const bare = /Bar only/.test(document.querySelector('[data-plate-chips]')?.innerText ?? '')
-  return { kg, chips, bare }
+  // RE-ANCHORED 2 Jan 2027 (the body look): the plates are drawn on the bar, and named under it.
+  const words = document.querySelector('[data-plate-chips]')?.innerText ?? ''
+  const bare = !/^Each side:/.test(words)
+  return { kg, chips: bare ? [] : words.replace('Each side:', '').split(',').map(Number), bare, words, drawn: document.querySelectorAll('[data-plate-open="plates"] [data-plate]').length }
 })()`)
 const greedy = kg => { let side = Math.floor(((kg - 20) / 2) / 1.25 + 1e-9) * 1.25; const out = []; for (const p of [25, 20, 15, 10, 5, 2.5, 1.25]) while (side >= p - 1e-9) { side -= p; out.push(p) } return out }
 const p0 = await plate()
 check('3a. the card shows a weight', Number.isFinite(p0.kg) && p0.kg >= 20 && p0.kg <= 300, p0)
-check('3b. ...and each side of a 20 kg bar, heaviest first', JSON.stringify(p0.chips) === JSON.stringify(greedy(p0.kg)), { p0, want: greedy(p0.kg) })
+check('3b. ...and each side of a 20 kg bar, heaviest first', JSON.stringify(p0.chips) === JSON.stringify(greedy(p0.kg)) && p0.drawn === 2 * p0.chips.length, { p0, want: greedy(p0.kg) })
 const lift = await text('[data-plate-lift]')
-check('3c. the subtitle says the step', /± 2\.5 kg$/.test(lift ?? ''), lift)
+check('3c. the card names the lift, and each key the step', !!lift && (await ev(`[...document.querySelectorAll('[data-plate-step]')].map(b => b.getAttribute('aria-label')).join()`)) === '2.5 kg lighter,2.5 kg heavier', lift)
 await tapExpr(q('[data-plate-step="up"]'))
 const p1 = await plate()
 check('3d. + adds 2.5 kg', Math.abs(p1.kg - Math.min(300, p0.kg + 2.5)) < 1e-9, { before: p0.kg, after: p1.kg })
@@ -83,7 +84,7 @@ for (let i = 0; i < 130; i++) { if (await ev(`!!document.querySelector('[data-pl
 await wait(200)
 const pMin = await plate()
 check('3f. − stops at the empty bar', pMin.kg === 20 && (await ev(`!!document.querySelector('[data-plate-step="down"]')?.disabled`)), pMin)
-check('3g. ...which reads "Bar only"', pMin.bare && pMin.chips.length === 0, pMin)
+check('3g. ...which says so, with no plate drawn', /bar/i.test(pMin.words) && pMin.drawn === 0 && pMin.bare && pMin.chips.length === 0, pMin)
 for (let i = 0; i < 4; i++) await ev(`document.querySelector('[data-plate-step="up"]')?.click()`)
 await wait(200)
 const p30 = await plate()
@@ -94,9 +95,6 @@ const target = await ev(`document.querySelector('[role="dialog"] input[type="num
 check('3i. the row opens the full calculator on the weight shown', target === '30', target)
 await escape()
 await wait(400)
-const chipInk = await ev(`[...document.querySelectorAll('[data-plate-chip]')].map(n => getComputedStyle(n).color)`)
-check('3j. plate ink is dark (white fails 4.5:1 on red and blue)', chipInk.length > 0 && chipInk.every(c => c === 'rgb(21, 18, 43)'), chipInk)
-
 console.log('\n4. A running round takes the timers card\'s place\n')
 await tapExpr(q('[data-timer-choice="round"]'))
 await until(`!!${q('[data-round-sheet-start]')}`, 4000)

@@ -2,7 +2,7 @@ import { prescribedStop } from '@/lib/gp-hold-now'
 import { programSummary } from '@/lib/one-page'
 import { useEffect, useMemo, useState, Suspense, type ReactNode } from 'react'
 import { lazyWithReload } from '@/lib/chunk-reload'
-import { History, BookOpen, Timer, ChevronRight, TimerReset, ArrowLeft, Flag, Hourglass, ShoppingCart, TrendingUp, Play } from 'lucide-react'
+import { ArrowLeft, TrendingUp, Play } from 'lucide-react'
 // SPLIT OUT OF THE APP CHUNK. Neither of these is on screen when the tab
 // loads: the round setup unfolds only under the Custom chip and the stopwatch
 // opens from a row. Eagerly imported they pushed the app chunk 1 kB past its
@@ -15,8 +15,11 @@ const CountdownPanel = lazyWithReload(() => import('@/components/timers/TimersPa
 import { PlateCalculator } from '@/components/PlateCalculator'
 import { onOpenRequest, takeOpenRequest } from '@/lib/open-request'
 import { PlateCard } from '@/components/PlateCard'
+import { BodyStage } from '@/components/BodyStage'
+import { bodyFor } from '@/hooks/useBodyShapes'
+import { addDays } from '@/lib/session-move'
 import { nextBarbellLift, weekEyebrow, programProgress, lastRoundLine, PLATE_CARD_DEFAULT_KG } from '@/lib/tools-card'
-import { startLabel } from '@/lib/round-setup'
+import { clock, COUNTDOWN_OPENS_AT_MIN, startLabel, workingSeconds } from '@/lib/round-setup'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getSessionHistory, countSessions } from '@/lib/exercise-history'
 import { getRecordsBeaten, refreshPRCacheFromDB } from '@/lib/pr-engine'
@@ -104,11 +107,11 @@ import { CircuitOffer } from '@/components/exercise/CircuitOffer'
 // per mode, for the reason above.
 // THE COUNTDOWN, 20 Nov 2026 (his request: "a normal timer that you can set for a set amount of time"): a fourth
 // mode, so a fourth tile, and the tiles sit two by two.
-const TIMER_CHOICES: { mode: 'round' | 'stopwatch' | 'lap' | 'countdown'; label: string; sub: string; icon: typeof Timer }[] = [
-  { mode: 'round', label: 'Round', sub: 'Tabata, EMOM, intervals', icon: TimerReset },
-  { mode: 'countdown', label: 'Timer', sub: 'Counts down', icon: Hourglass },
-  { mode: 'stopwatch', label: 'Stopwatch', sub: 'Counts up', icon: Timer },
-  { mode: 'lap', label: 'Lap', sub: 'Records each lap', icon: Flag },
+const TIMER_CHOICES: { mode: 'round' | 'stopwatch' | 'lap' | 'countdown'; label: string; sub: string }[] = [
+  { mode: 'round', label: 'Round timer', sub: 'Tabata, EMOM, intervals' },
+  { mode: 'countdown', label: 'Countdown', sub: 'Counts down' },
+  { mode: 'stopwatch', label: 'Stopwatch', sub: 'Counts up' },
+  { mode: 'lap', label: 'Lap timer', sub: 'Records each lap' },
 ]
 
 export interface ToolsTabProps {
@@ -160,6 +163,8 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
   const todaysConditioning = (todayCell?.movedTo ? null : todayCell?.session)?.recommendedCardio
 
   const [historyCount, setHistoryCount] = useState<{ sessions: number; prs: number } | null>(null)
+  /** The lifts logged in the last seven days, for the figure beside the history row. */
+  const [history, setHistory] = useState<{ date: string; lifts?: string[] }[]>([])
   const [groceryCount, setGroceryCount] = useState<{ total: number; checked: number } | null>(null)
   const [plateOpen, setPlateOpen] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -201,6 +206,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
         // LIFTING SESSIONS, as it has always counted: the history now also
         // lists a day of cardio with no lifting (H7), and that must not turn
         // "5 sessions" into 7 without anyone deciding it should.
+        setHistory(rows)
         setHistoryCount({ sessions: countSessions(rows), prs: getRecordsBeaten(profileId).length })
       })
       .catch(() => { if (!cancelled) setHistoryCount(null) })
@@ -416,6 +422,15 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
     if (prefs.openFullScreenOnStart) timers.setRoundFullScreen(true)
   }
 
+  // WHAT EACH TIMER IS SET TO: the rounds its Start would run, the stopwatch's own reading. Worked out here, never stored.
+  const timerValue = (mode: 'round' | 'stopwatch' | 'lap' | 'countdown') => {
+    if (mode === 'round') return idleConfig.stations?.length || idleConfig.style && idleConfig.style !== 'intervals' ? clock(workingSeconds(idleConfig)) : `${idleConfig.rounds} × ${clock(idleConfig.workSeconds)}`
+    if (mode === 'countdown') return clock(Math.ceil((timers.mode === 'countdown' && timers.countdownMs ? timers.countdownRemainingMs ?? timers.countdownMs : COUNTDOWN_OPENS_AT_MIN * 60_000) / 1000))
+    return clock(Math.floor((timers.mode === mode ? timers.elapsedMs : 0) / 1000))
+  }
+
+  const weekLifts = history.filter(h => h.date > addDays(todayDate, -7) && h.date <= todayDate).flatMap(h => h.lifts ?? []).map(name => ({ name, sets: 1 }))
+
   const eyebrow = weekEyebrow(mesocycle, liveWeek)
   const progress = programProgress(mesocycle, liveWeek)
   const bar = (fraction: number) => (
@@ -452,13 +467,12 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
   // THE PLAN AND SHOP GROUPS — 2a. Every row still goes somewhere, and every
   // subtitle is still read from its store (test:tools-grid §2). The timers and
   // the plate calculator are the two cards above them now.
-  const rows: { group: 'Plan' | 'Shop'; label: string; sub: string; icon: typeof Timer; trail: ReactNode; testid: string; onClick: () => void }[] = [
-    { group: 'Plan', label: 'Your program', sub: programSub, icon: BookOpen, trail: programTrail, testid: 'program-row', onClick: () => { window.location.hash = programHash() } },
+  const rows: { group: 'Plan' | 'Shop'; label: string; sub: string; trail: ReactNode; testid: string; onClick: () => void }[] = [
+    { group: 'Plan', label: 'Your program', sub: programSub, trail: programTrail, testid: 'program-row', onClick: () => { window.location.hash = programHash() } },
     {
       group: 'Plan',
       label: 'Session history',
       sub: historyCount ? `${historyCount.sessions} session${historyCount.sessions === 1 ? '' : 's'} logged` : 'Everything you have logged',
-      icon: History,
       trail: historyTrail,
       testid: 'history-row',
       onClick: () => setHistoryOpen(true),
@@ -470,21 +484,31 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
       group: 'Shop',
       label: 'Shopping list',
       sub: groceryCount ? `${groceryCount.total} item${groceryCount.total === 1 ? '' : 's'} · ${groceryCount.checked} checked` : 'This week’s shopping',
-      icon: ShoppingCart,
       trail: groceryTrail,
       testid: 'grocery-row',
       onClick: () => { window.location.hash = groceryHash() },
     },
   ]
 
-  const heroStyle = {
-    background: 'radial-gradient(120% 90% at 100% 0%, rgba(var(--glow-rgb), .20), transparent 55%), var(--card)',
-    border: '1px solid rgba(var(--glow-rgb), .30)',
-    boxShadow: '0 10px 30px rgba(0,0,0,.35)',
-  }
+  const toolsRow = (row: typeof rows[number], line: boolean) => (
+    <button
+      key={row.label}
+      type="button"
+      data-testid={row.testid}
+      onClick={row.onClick}
+      className="flex min-h-[72px] w-full flex-wrap items-center gap-x-3 gap-y-1.5 py-3 text-left"
+      style={line ? { borderTop: '1px solid var(--hairline)' } : undefined}
+    >
+      <span className="min-w-0 flex-1 basis-[7rem]">
+        <span className="block text-[1.0625rem] font-semibold">{row.label}</span>
+        <span className="mt-0.5 block text-[0.8125rem] leading-[1.3] text-muted-foreground">{row.sub}</span>
+      </span>
+      {row.trail}
+    </button>
+  )
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-3.5" data-page-light>
       {/* SAY THE WRITE HAPPENED. A cardio log is local-first and queued, so
           the round leaves the screen the instant it saves and there would
           otherwise be nothing at all to show for it — which is
@@ -514,7 +538,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
 
       <div className="flex flex-col gap-1">
         {eyebrow && (
-          <span data-tools-eyebrow className="whitespace-nowrap text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{eyebrow}</span>
+          <span data-tools-eyebrow className="whitespace-nowrap text-[0.8125rem] font-semibold text-muted-foreground">{eyebrow}</span>
         )}
         <p className="text-[1.75rem] font-bold leading-[1.1] tracking-[-0.03em]">Tools</p>
       </div>
@@ -525,41 +549,42 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
           place becomes the running round, because hiding a clock that is
           counting would be a worse bug than the one her ruling fixed. The
           tour stop points at this wrapper, which is drawn in both states. */}
+      <div data-tour="plates" className={roundLive ? 'order-2' : undefined}>
+        <PlateCard
+          liftName={nextLift?.name ?? null}
+          startKg={nextLift?.kg ?? PLATE_CARD_DEFAULT_KG}
+          onOpen={kg => { setPlateStartKg(kg); setPlateOpen(true) }}
+        />
+      </div>
+
       <div data-tour="toolstimer">
         {!roundLive && (
-          <div data-timers-card className="rounded-[24px] p-5" style={heroStyle}>
-            <div className="flex items-center justify-between gap-3">
-              <span className="whitespace-nowrap text-[0.625rem] font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--primary-text)' }}>Timers</span>
-              {/* The rest timer is explained, not faked: it is not one of these. */}
-              <span data-set-rest-note className="min-w-0 truncate text-[0.6875rem] text-text-tertiary">Set rest runs in your session</span>
-            </div>
-            <div className="mt-3.5 grid grid-cols-2 gap-2">
+          <div data-timers-card>
+            <div className="grid grid-cols-2 gap-3">
               {TIMER_CHOICES.map(choice => (
                 <button
                   key={choice.mode}
                   type="button"
                   data-timer-choice={choice.mode}
                   onClick={() => openTimer(choice.mode)}
-                  className="flex min-h-[88px] flex-col items-start justify-start gap-3 rounded-2xl px-2.5 py-3 text-left"
-                  style={{
-                    background: 'color-mix(in srgb, var(--background) 55%, transparent)',
-                    border: choice.mode === 'round' ? '1px solid rgba(var(--glow-rgb), .35)' : '1px solid var(--hairline)',
-                  }}
+                  className="body-panel flex min-h-[6rem] min-w-0 flex-col justify-between gap-2 px-[18px] py-3.5 text-left"
                 >
-                  <choice.icon className="size-5 shrink-0" style={{ color: choice.mode === 'round' ? 'var(--primary-text)' : 'var(--role-ai-label)' }} aria-hidden />
-                  <span className="flex flex-col gap-0.5">
-                    <span className="text-sm font-semibold">{choice.label}</span>
-                    <span className="text-[0.65625rem] leading-[1.3] text-muted-foreground">{choice.sub}</span>
+                  <span className="text-[1rem] font-semibold">{choice.label}</span>
+                  <span>
+                    <span data-timer-value className="tabular-mono block text-[1.75rem] font-bold leading-none tracking-[-.03em]">{timerValue(choice.mode)}</span>
+                    <span className="mt-1.5 block text-[0.75rem] leading-[1.3] text-muted-foreground">{choice.sub}</span>
                   </span>
                 </button>
               ))}
             </div>
+            {/* The rest timer is explained, not faked: it is not one of these. */}
+            <p data-set-rest-note className="mt-2 px-1 text-[0.75rem] text-text-tertiary">Set rest runs in your session</p>
             {lastRound && lastLine && (
-              <div data-last-round className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-2 pt-3" style={{ borderTop: '1px solid var(--hairline)' }}>
+              <div data-last-round className="body-panel mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 px-[18px] py-3.5">
                 {/* LARGE TEXT (22 Dec 2026): Start goes under the words when they have no room beside it, as the plate card's
                     stepper does. They had been a column of single words. The width asked for is in text sizes. */}
                 <div className="min-w-0 flex-[1_1_6.5rem]">
-                  <div className="text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">Last round</div>
+                  <div className="text-[0.8125rem] text-muted-foreground">Last round</div>
                   <div className="mt-[3px] text-sm font-medium">
                     <span data-last-round-name>{lastLine.name}</span>
                     <span className="tabular-mono text-xs text-text-tertiary"> · {lastLine.total}</span>
@@ -595,46 +620,23 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
 
       {/* Recording a cardio workout moved to Exercise on 27 Nov 2026 (his words: "it's under tools and it's different
           to logging workouts"): Exercise, Start, pick the cardio, Start. OwnWorkoutDay. */}
-      <div data-tour="plates">
-        <PlateCard
-          liftName={nextLift?.name ?? null}
-          startKg={nextLift?.kg ?? PLATE_CARD_DEFAULT_KG}
-          onOpen={kg => { setPlateStartKg(kg); setPlateOpen(true) }}
-        />
-      </div>
 
-      {/* THE TOUR'S TOOLS-ROWS STOP points at these (tidy-up, 4 Dec 2026). */}
-      <div className="flex flex-col gap-5" data-tour="toolsrows">
-      {(['Plan', 'Shop'] as const).map(group => (
-        <div key={group}>
-          <p className="px-1 text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-text-tertiary">{group}</p>
-          <div className="mt-2 overflow-hidden rounded-[20px]" style={{ background: 'var(--surface-raised)', border: '1px solid var(--hairline)' }}>
-            {rows.filter(r => r.group === group).map((row, i) => (
-              <button
-                key={row.label}
-                type="button"
-                data-testid={row.testid}
-                onClick={row.onClick}
-                className="flex min-h-[64px] w-full items-center gap-3 px-3.5 text-left"
-                style={i > 0 ? { borderTop: '1px solid var(--hairline)' } : undefined}
-              >
-                <span
-                  className="flex size-9 shrink-0 items-center justify-center rounded-xl"
-                  style={{ background: 'color-mix(in srgb, var(--chart-2) 14%, transparent)', color: 'var(--role-ai-label)' }}
-                >
-                  <row.icon className="size-[17px]" aria-hidden />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[0.9375rem] font-medium">{row.label}</span>
-                  <span className="mt-0.5 block text-[0.71875rem] leading-[1.3] text-muted-foreground">{row.sub}</span>
-                </span>
-                {row.trail}
-                <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-              </button>
-            ))}
+      {/* THE TOUR'S TOOLS-ROWS STOP points at these (tidy-up, 4 Dec 2026). THE BODY IS THE LAST SEVEN DAYS: what the lifts
+          he logged were aimed at, both sides, beside where they are listed. */}
+      <div className={`flex flex-col gap-3 ${roundLive ? 'order-3' : ''}`} data-tour="toolsrows">
+        <div className="body-panel flex flex-wrap items-center gap-x-3 px-[18px] py-3" data-tools-plan>
+          <figure className="mx-auto flex shrink-0 flex-col items-center py-1" data-week-body>
+            <span className="flex gap-1">
+              <BodyStage place="small" side="back" sex={bodyFor(cardProfile?.gender)} exercises={weekLifts} />
+              <BodyStage place="small" side="front" sex={bodyFor(cardProfile?.gender)} exercises={weekLifts} />
+            </span>
+            <figcaption className="mt-1 text-[0.75rem] text-muted-foreground">{weekLifts.length ? 'Trained in the last 7 days' : 'Nothing lifted in 7 days'}</figcaption>
+          </figure>
+          <div className="min-w-0 flex-1 basis-[9.5rem]">
+            {rows.filter(r => r.group === 'Plan').map((row, i) => toolsRow(row, i > 0))}
           </div>
         </div>
-      ))}
+        <div className="body-panel px-[18px]">{rows.filter(r => r.group === 'Shop').map(row => toolsRow(row, false))}</div>
       </div>
 
       {/* THE TIMERS SHEET — the timer a tile opened, configured here.

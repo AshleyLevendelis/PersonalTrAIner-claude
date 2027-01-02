@@ -4,9 +4,10 @@ import { pregnancyFishLines } from '@/lib/pregnancy-food'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import type { HeldAround } from '@/lib/meal-generation'
 import { Button } from '@/components/ui/button'
-import { ShoppingCart, SlidersHorizontal, ChevronRight, ChevronDown, ChevronUp, Plus } from 'lucide-react'
+import { ShoppingCart, SlidersHorizontal, ChevronRight, ChevronDown, ChevronUp } from 'lucide-react'
 import { groceryHash, openGroceryForDays, takeWaterRequest } from '@/lib/app-route'
 import { MealPlan, SLOT_ORDER, SLOT_LABEL, type UpcomingMealDay } from '@/components/MealPlan'
+import { PRIMARY_CTA_STYLE } from '@/components/OnePage'
 import { MealDayStrip } from '@/components/nutrition/MealDayStrip'
 import { MacroSplitCard } from '@/components/MacroSplitCard'
 import { TrainerNudge } from '@/components/TrainerNudge'
@@ -20,8 +21,8 @@ import { useWaterUnit } from '@/lib/water-unit-store'
 import { getLogsForDate as getWaterLogsForDate, setWaterTargetMl, logWater, deleteLog as deleteWaterLog, subscribeWaterStore, waterTargetInRange, WATER_TARGET_RANGE_LINE, WATER_TARGET_TYPE_LINE, type WaterLogRow } from '@/lib/water-store'
 import { lazyWithReload } from '@/lib/chunk-reload'
 import { getFoodLogLine, setFoodLogLine, subscribeFoodLogLine } from '@/lib/food-log-line'
-import { TODAY_RINGS, TODAY_RING_SIZE, ringShares, leftOrOverLabel, litres, weekRangeLabel, type RingKey } from '@/lib/nutrition-week'
-import { NestedRings, RING_COLOR, RING_LABEL } from '@/components/nutrition/NutritionRings'
+import { ringShares, leftOrOverLabel, litres, weekRangeLabel } from '@/lib/nutrition-week'
+import { MacroBars, RING_COLOR } from '@/components/nutrition/NutritionRings'
 import { NutritionWeekView, PlannedDayCard, type WeekViewDay } from '@/components/nutrition/NutritionWeek'
 import type { MacroTargets, UserProfile } from '@/lib/types'
 import type { MealSlotName } from '@/lib/meal-store'
@@ -490,11 +491,36 @@ export function NutritionDisplay({
   const mealsPlanned = plannedSlots.length
   const mealsLogged = plannedSlots.filter(slot => loggedSlots.includes(slot)).length
 
-  // The middle of the circle: the day's calories left, or over, in the phrasebook's words.
+  // The big number: the day's calories left, or over, in the phrasebook's words.
   const kcalLeft = macros ? leftOrOverLabel(macros.calories, eaten.kcal) : null
 
+  // ONE BAR EACH, its number, its target and what is left (or over), worked out from the numbers SHOWN, so they add up:
+  // "23 of 160g" and "138g left" did not (22 Dec 2026).
+  const shares = ringShares({ calories: eaten.kcal, protein: eaten.protein, carbs: eaten.carbs, fat: eaten.fat }, macros, { ml: todayWaterMl, targetMl: waterTarget })
+  const macroBar = (k: 'protein' | 'carbs' | 'fat') => {
+    const target = macros?.[k]
+    const has = target != null && target > 0
+    const left = has ? leftOrOverLabel(target, eaten[k], 'g') : null
+    return { k, share: shares[k], value: Math.round(eaten[k]).toLocaleString('en-GB'), of: has ? `of ${Math.round(target).toLocaleString('en-GB')}g` : 'g', left: left?.text, over: left?.word === 'over' }
+  }
+  const todayBars: Parameters<typeof MacroBars>[0]['bars'] = [
+    ...(showNumbers ? (['protein', 'carbs', 'fat'] as const).map(macroBar) : []),
+    {
+      k: 'water', share: shares.water, value: litres(todayWaterMl), of: waterTarget > 0 ? `of ${litres(waterTarget)}L` : 'L',
+      left: waterTarget > 0 ? leftOrOverLitres(waterTarget, todayWaterMl) : null,
+      extra: waterJustCompleted ? (
+        <svg aria-hidden width="48" height="16" viewBox="0 0 48 16" className="pointer-events-none absolute -top-2 right-2 overflow-visible">
+          {SPARKLES.map(sp => (
+            <path key={sp.delayMs} className="ds-sparkle" d={starPath(sp.x, sp.y, sp.size)} fill={RING_COLOR.water}
+              style={{ animationDelay: `${sp.delayMs}ms`, filter: `drop-shadow(0 0 3px ${RING_COLOR.water})` }} />
+          ))}
+        </svg>
+      ) : null,
+    },
+  ]
+
   return (
-    <div className="space-y-[18px]">
+    <div className="space-y-[18px]" data-page-light>
       {/* HEADER (3a, and the Nutrition Week handoff of 11 Nov 2026): the day (or, in the week view, the week's dates)
           over "Nutrition", and a "Week" pill on the right that opens the week on one screen and closes it again. */}
       <div className="flex items-end justify-between gap-3">
@@ -554,31 +580,22 @@ export function NutritionDisplay({
           so with another day open they step aside rather than sit above a
           list they do not describe. */}
       {!upcomingDay && (<>
-      {/* THE RINGS CARD (option 3d, his ruling 11 Nov 2026: "I want one circle with all the rings inside it like I used
-          to have before, including water"). It REVERSES his 17 Oct "rings live on Home only" for Nutrition; Home keeps
-          its own. One circle of five rings (water, calories, protein, carbs, fat), the calories left in the middle, a
-          named row for each under it. "+ Water" opens the same quick-add the water cell did. The tour spotlights it. */}
+      {/* THE DAY'S NUMBERS (the body look, his pick 1 Jan 2027; it replaces his 11 Nov circle of five rings): the calories
+          left as the big number on the page itself, then protein, carbs, fat and water as tall bars. "+ Water" opens the
+          same quick-add. The tour spotlights it. */}
       <div data-tour="rings" className="flex flex-col gap-[18px]">
-        <div
-          data-nutrition-hero
-          className="rounded-[24px] p-5"
-          style={{
-            background: 'radial-gradient(120% 90% at 100% 0%, rgba(var(--glow-rgb), .20), rgba(var(--glow-rgb), 0) 55%), var(--surface-deep)',
-            border: '1px solid rgba(var(--glow-rgb), .30)',
-            boxShadow: '0 10px 30px rgba(0, 0, 0, .35)',
-          }}
-        >
+        <div data-nutrition-hero>
           <div className="flex items-center justify-between gap-3">
-            <span className="whitespace-nowrap text-[0.625rem] font-semibold uppercase tracking-[.12em] text-primary-text" data-testid="meals-count">
-              Today{mealsPlanned > 0 ? ` · ${mealsLogged} of ${mealsPlanned} meal${mealsPlanned === 1 ? '' : 's'}` : ''}
+            <span className="text-[0.875rem] font-medium text-text-tertiary" data-testid="meals-count">
+              {mealsPlanned > 0 ? `${mealsLogged} of ${mealsPlanned} meal${mealsPlanned === 1 ? '' : 's'} eaten` : 'Today'}
             </span>
             <button
               type="button"
               onClick={() => setWaterOpen(o => !o)}
               aria-expanded={waterOpen}
               aria-label={`Log water. ${litres(todayWaterMl)} of ${litres(waterTarget)} litres so far.`}
-              className="hit-slop-44 flex h-8 shrink-0 items-center rounded-full px-3 text-[0.75rem] font-semibold"
-              style={{ border: '1px solid color-mix(in srgb, var(--chart-3) 60%, transparent)', color: 'color-mix(in srgb, var(--chart-3) 60%, var(--foreground))' }}
+              className="body-key hit-slop-44 flex h-9 shrink-0 items-center rounded-full px-3.5 text-[0.8125rem] font-semibold"
+              style={{ color: 'color-mix(in srgb, var(--chart-3) 60%, var(--foreground))' }}
               data-water-add
             >
               + Water
@@ -616,47 +633,52 @@ export function NutritionDisplay({
                 targetMl={waterTarget} onSaveTarget={saveWaterTarget} />
             </Suspense>
           )}
-          {showNumbers ? (<div className="mt-4 flex justify-center">
-            <NestedRings
-              size={TODAY_RING_SIZE}
-              rings={TODAY_RINGS}
-              shares={ringShares({ calories: eaten.kcal, protein: eaten.protein, carbs: eaten.carbs, fat: eaten.fat }, macros, { ml: todayWaterMl, targetMl: waterTarget })}
-              label={macros
-                ? `Today so far: ${kcalLeft!.amount} kcal ${kcalLeft!.word}, protein ${Math.round(eaten.protein)} of ${Math.round(macros.protein)} g, carbs ${Math.round(eaten.carbs)} of ${Math.round(macros.carbs)} g, fat ${Math.round(eaten.fat)} of ${Math.round(macros.fat)} g, water ${litres(todayWaterMl)} of ${litres(waterTarget)} litres.`
-                : `Today so far: ${Math.round(eaten.kcal)} kcal eaten, water ${litres(todayWaterMl)} litres.`}
-              data-testid="today-rings"
-            >
-              {macros ? (
-                <>
-                  {/* THE PHRASEBOOK DECIDES left or over (and the rounding), so this and every other "left" in the app
-                      say it one way. OVER IS SAID AS OVER (M33). */}
-                  <span className="tabular-mono text-[1rem] font-bold leading-none text-primary-text glow-mint" data-testid="kcal-left-number">{kcalLeft!.amount}</span>
-                  <span className="mt-1 text-[0.59375rem] text-text-tertiary" data-testid="kcal-left">kcal {kcalLeft!.word}</span>
-                </>
-              ) : (
-                <>
-                  <span className="tabular-mono text-[1rem] font-bold leading-none text-primary-text">{Math.round(eaten.kcal).toLocaleString('en-GB')}</span>
-                  <span className="mt-1 text-[0.59375rem] text-text-tertiary">kcal eaten</span>
-                </>
-              )}
-            </NestedRings>
-          </div>) : (
+          {showNumbers ? (
+            <div className="mt-1">
+              {/* THE PHRASEBOOK DECIDES left or over (and the rounding), so this and every other "left" in the app say it
+                  one way. OVER IS SAID AS OVER (M33). */}
+              <p className="tabular-mono text-[5rem] font-bold leading-none tracking-[-.05em]" data-testid="kcal-left-number">{kcalLeft ? kcalLeft.amount : Math.round(eaten.kcal).toLocaleString('en-GB')}</p>
+              <p className="mt-1.5 text-[1rem] font-medium">
+                <span data-testid="kcal-left">{kcalLeft ? `calories ${kcalLeft.word}` : 'calories eaten'}</span>{kcalLeft ? ' today' : ''}
+                {macros && <span className="block text-[0.875rem] font-normal text-muted-foreground"><span data-testid="kcal-eaten">{Math.round(eaten.kcal).toLocaleString('en-GB')}</span> eaten, out of <span data-testid="kcal-target">{Math.round(macros.calories).toLocaleString('en-GB')}</span></span>}
+              </p>
+            </div>
+          ) : (
             // THE STARTER TIER (slice 4b): meals, never numbers.
-            <p className="mt-4 text-[1rem] font-semibold" data-testid="starter-day-line">{starterDayLine(mealsLogged, mealsPlanned)}</p>
+            <p className="mt-3 text-[1rem] font-semibold" data-testid="starter-day-line">{starterDayLine(mealsLogged, mealsPlanned)}</p>
           )}
 
-          {/* ONE NAMED ROW PER RING, under the circle: swatch, name, eaten / target, and what is left (or over). */}
-          <div className="mt-4 flex flex-col" data-ring-key>
-            {showNumbers && (<>
-            <RingRow k="calories" eaten={eaten.kcal} target={macros?.calories} unit="" testids={{ eaten: 'kcal-eaten', target: 'kcal-target' }} />
-            <RingRow k="protein" eaten={eaten.protein} target={macros?.protein} unit="g" />
-            <RingRow k="carbs" eaten={eaten.carbs} target={macros?.carbs} unit="g" />
-            <RingRow k="fat" eaten={eaten.fat} target={macros?.fat} unit="g" />
-            </>)}
-            <RingRow k="water" eaten={todayWaterMl} target={waterTarget > 0 ? waterTarget : null} unit="L" litresOf celebrate={waterJustCompleted} />
+          <div className="mt-5" data-ring-key>
+            <MacroBars tall={showNumbers ? 148 : 84} data-testid="today-rings" bars={todayBars} />
           </div>
           {!macros && <p className="mt-2 text-[0.71875rem] text-text-tertiary">Add your weight on Profile for your targets.</p>}
         </div>
+
+        {/* THE ONE BUTTON (the body look): off-plan food and drink, on the first screen under the numbers it changes. It was
+            the round + on "Today's meals". */}
+        <button
+          type="button"
+          onClick={() => { setFoodLogLine(null); setFoodOpen(true) }}
+          className="glow-mint-box flex min-h-[54px] w-full items-center justify-center rounded-[27px] px-4 text-[1.0625rem] font-bold"
+          style={PRIMARY_CTA_STYLE}
+          data-log-something-else
+        >
+          Log food or a drink
+        </button>
+        {/* LOG FOOD OR A DRINK (batch 1, 4 Dec 2026). The read-back line, under the button he tapped, says what went where, with an Undo. */}
+        {foodDone && (
+          <p className="flex min-h-[48px] items-center gap-2 rounded-2xl px-3 text-[0.8125rem]" role="status" data-testid="food-log-line"
+            style={{ background: 'rgba(var(--glow-rgb), .10)', border: '1px solid rgba(var(--glow-rgb), .35)' }}>
+            <span className="min-w-0 flex-1">{foodUndoFailed ? "Couldn't undo that: we couldn't reach the server. Try again in a moment." : foodDone.line}</span>
+            <button type="button" className="hit-slop-44 shrink-0 font-semibold text-primary-text underline disabled:opacity-50" data-testid="food-log-undo" disabled={foodUndoBusy}
+              onClick={async () => {
+                // One tap at a time (batch 1 review: a double tap logged the entry twice); the Undo itself also runs once.
+                if (foodUndoBusy) return
+                setFoodUndoBusy(true)
+                try { const ok = await foodDone.undo(); setFoodUndoFailed(!ok); if (ok) setFoodLogLine(null) } finally { setFoodUndoBusy(false) }
+              }}>Undo</button>
+          </p>
+        )}
 
         {entryError && (
           <InsightBanner tone="warning" className="items-start justify-between">
@@ -782,7 +804,7 @@ export function NutritionDisplay({
           else" was: off-plan food goes through the coach, which costs it and asks before a food it cannot count
           (her M51 rule). The screen has no free-text food log of its own. An upcoming day has nothing to log. */}
       <div className="-mb-1 flex min-h-[40px] flex-wrap items-center justify-between gap-x-2 gap-y-1 pb-1 px-1" data-meals-header>
-        <span className="whitespace-nowrap text-[0.625rem] font-semibold uppercase tracking-[.12em] text-text-tertiary">
+        <span className="whitespace-nowrap text-[0.8125rem] font-semibold text-text-tertiary">
           {upcomingDay ? `${upcomingDay.dayName}'s meals` : "Today's meals"}
         </span>
         <span className="flex items-center gap-2">
@@ -796,35 +818,9 @@ export function NutritionDisplay({
           >
             <ShoppingCart className="size-3.5" aria-hidden /> Shopping list
           </button>
-          {!upcomingDay && (
-            <button
-              type="button"
-              onClick={() => { setFoodLogLine(null); setFoodOpen(true) }}
-              className="hit-slop-44 flex size-9 items-center justify-center rounded-full"
-              style={{ background: 'rgba(var(--glow-rgb), .12)', border: '1px solid rgba(var(--glow-rgb), .30)', color: 'var(--primary-text)' }}
-              aria-label="Log food or a drink"
-              data-log-something-else
-            >
-              <Plus className="size-[18px]" aria-hidden />
-            </button>
-          )}
         </span>
       </div>
 
-      {/* LOG FOOD OR A DRINK (batch 1, 4 Dec 2026). The read-back line says what went where, with an Undo. */}
-      {foodDone && !upcomingDay && (
-        <p className="-mt-2 flex min-h-[48px] items-center gap-2 rounded-2xl px-3 text-[0.8125rem]" role="status" data-testid="food-log-line"
-          style={{ background: 'rgba(var(--glow-rgb), .10)', border: '1px solid rgba(var(--glow-rgb), .35)' }}>
-          <span className="min-w-0 flex-1">{foodUndoFailed ? "Couldn't undo that: we couldn't reach the server. Try again in a moment." : foodDone.line}</span>
-          <button type="button" className="hit-slop-44 shrink-0 font-semibold text-primary-text underline disabled:opacity-50" data-testid="food-log-undo" disabled={foodUndoBusy}
-            onClick={async () => {
-              // One tap at a time (batch 1 review: a double tap logged the entry twice); the Undo itself also runs once.
-              if (foodUndoBusy) return
-              setFoodUndoBusy(true)
-              try { const ok = await foodDone.undo(); setFoodUndoFailed(!ok); if (ok) setFoodLogLine(null) } finally { setFoodUndoBusy(false) }
-            }}>Undo</button>
-        </p>
-      )}
       {foodOpen && profileId && date && (
         <Suspense fallback={null}>
           <FoodLogSheet open onOpenChange={setFoodOpen} profileId={profileId} date={date}
@@ -1050,46 +1046,6 @@ export function NutritionDisplay({
 // ---------------------------------------------------------------------------
 // The one-page Nutrition blocks (design 5c·6, 17 Oct 2026).
 // ---------------------------------------------------------------------------
-
-/**
- * ONE ROW OF THE RINGS CARD (3d, 11 Nov 2026): 40px with a hairline above — a 10px swatch, the ring's name, eaten /
- * target in mono (eaten bold), and what is left or over on the right. Kcal has no unit (the name says it), the macros
- * grams, water litres. No target: a dash, and nothing left to say.
- */
-function RingRow({ k, eaten, target, unit, litresOf, celebrate, testids }: {
-  k: RingKey
-  eaten: number
-  target: number | null | undefined
-  unit: '' | 'g' | 'L'
-  /** The values are millilitres, shown as litres. */
-  litresOf?: boolean
-  celebrate?: boolean
-  testids?: { eaten: string; target: string }
-}) {
-  const show = (v: number) => (litresOf ? litres(v) : Math.round(v).toLocaleString('en-GB'))
-  const hasTarget = target != null && target > 0
-  // Worked out from the numbers SHOWN, so the line adds up: "23 / 160g" and "138g left" did not (22 Dec 2026).
-  const left = hasTarget ? (litresOf ? leftOrOverLitres(target, eaten) : leftOrOverLabel(target, eaten, unit).text) : null
-  return (
-    <div className="relative flex min-h-[40px] items-center gap-2.5" style={{ borderTop: '1px solid var(--hairline)' }} data-ring-key-row={k}>
-      <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: RING_COLOR[k] }} />
-      <span className="w-[4.25rem] shrink-0 text-[0.875rem] font-semibold">{RING_LABEL[k]}</span>
-      <span className="tabular-mono flex-1 text-right text-[0.875rem]">
-        <span className="font-bold" data-testid={testids?.eaten}>{show(eaten)}</span>
-        <span className="text-muted-foreground"> / <span data-testid={testids?.target}>{hasTarget ? show(target) : '—'}</span>{hasTarget ? unit : ''}</span>
-      </span>
-      <span className="w-[4.75rem] shrink-0 text-right text-[0.75rem] text-text-tertiary" data-ring-left={k}>{left ?? ''}</span>
-      {celebrate && (
-        <svg aria-hidden width="48" height="16" viewBox="0 0 48 16" className="pointer-events-none absolute -top-1 right-0 overflow-visible">
-          {SPARKLES.map(sp => (
-            <path key={sp.delayMs} className="ds-sparkle" d={starPath(sp.x, sp.y, sp.size)} fill={RING_COLOR[k]}
-              style={{ animationDelay: `${sp.delayMs}ms`, filter: `drop-shadow(0 0 3px ${RING_COLOR[k]})` }} />
-          ))}
-        </svg>
-      )}
-    </div>
-  )
-}
 
 /** Water's "1.25L left" (or "0.25L over"): the phrasebook's left-or-over, in litres rather than whole numbers. */
 function leftOrOverLitres(targetMl: number, ml: number): string {

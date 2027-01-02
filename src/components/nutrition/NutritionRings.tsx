@@ -1,16 +1,16 @@
 import { useShowNumbers } from '@/lib/show-numbers'
 import type * as React from 'react'
 import { AlertTriangle } from 'lucide-react'
-import { macroEnergySplit, type RingGeometry, type RingKey } from '@/lib/nutrition-week'
+import { macroEnergySplit, type RingKey } from '@/lib/nutrition-week'
 import type { DayBand } from '@/lib/meal-day-grade'
 
 // ---------------------------------------------------------------------------
-// THE NUTRITION WEEK'S DRAWN PARTS (his handoff of 11 Nov 2026): one circle of nested rings, and a meal's split bar
+// THE NUTRITION WEEK'S DRAWN PARTS (his handoff of 11 Nov 2026): the day's tall bars (since 1 Jan 2027, in place of the nested rings), and a meal's split bar
 // with its legend line. Tokens only, so all nine themes keep working; the sizes and shares come from
 // nutrition-week.ts, which a gate can ask.
 // ---------------------------------------------------------------------------
 
-/** Each ring's colour, the same on the circle, its legend row and a meal's split bar. */
+/** Each one's colour, the same on the day's bar and a meal's split bar. */
 export const RING_COLOR: Record<RingKey, string> = {
   water: 'var(--chart-3)',
   calories: 'var(--primary)',
@@ -62,50 +62,46 @@ export function DayVerdict({ label, band, ...rest }: { label: string; band?: Day
 /** The name of each ring as a row says it. */
 export const RING_LABEL: Record<RingKey, string> = { water: 'Water', calories: 'Kcal', protein: 'Protein', carbs: 'Carbs', fat: 'Fat' }
 
+/** Where a bar's number ends when it stands at the top: a fill that comes this high has the number moved inside it. */
+const NUMBER_FOOT_PX = 46
+
 /**
- * ONE CIRCLE, RINGS NESTED, outermost first: a faint track for each, the fill from 12 o'clock with round caps,
- * eaten (or planned) over target, capped at 100%. A ring with no target is a bare track, marked `data-share="none"`.
+ * THE DAY IN BARS (the body look, his pick 1 Jan 2027: it replaces the circle of five rings of 11 Nov). One bar each,
+ * filling from the foot with what is eaten (or planned) over its target, full at the target. Its number stands at the
+ * top in the page's ink until the fill would reach it, then just inside the fill in the ground's colour: never across the
+ * edge, where it was cut in two. A bar with no target is empty, `data-share="none"`.
  */
-export function NestedRings({ size, rings, shares, label, children, ...rest }: {
-  size: number
-  rings: RingGeometry[]
-  shares: Partial<Record<RingKey, number | null>>
-  /** What the circle shows, for a screen reader. */
-  label: string
-  children?: React.ReactNode
+export function MacroBars({ bars, tall, label, ...rest }: {
+  bars: { k: RingKey; share: number | null | undefined; value?: string; of?: string; left?: string | null; over?: boolean; extra?: React.ReactNode }[]
+  /** Pixels: 148 for today, less for a day ahead, 44 for a week row (bare bars, no words). */
+  tall: number
+  /** What the bars show, for a screen reader where they carry no words of their own. */
+  label?: string
   'data-testid'?: string
 }) {
-  const c = size / 2
+  const words = bars.some(b => b.value != null)
   return (
-    <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={label} data-testid={rest['data-testid']}>
-      <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} aria-hidden className="block">
-        {rings.map(r => (
-          <circle key={`t-${r.key}`} cx={c} cy={c} r={r.radius} fill="none" strokeWidth={r.stroke}
-            stroke="color-mix(in srgb, var(--foreground) 9%, transparent)" />
-        ))}
-        {rings.map(r => {
-          const share = shares[r.key]
-          const fill = share ?? 0
-          const circ = 2 * Math.PI * r.radius
-          return (
-            <circle
-              key={`f-${r.key}`}
-              cx={c} cy={c} r={r.radius} fill="none" strokeWidth={r.stroke} strokeLinecap="round"
-              stroke={RING_COLOR[r.key]}
-              strokeDasharray={`${(circ * fill).toFixed(1)} ${circ.toFixed(1)}`}
-              transform={`rotate(-90 ${c} ${c})`}
-              opacity={fill > 0 ? 1 : 0}
-              data-ring={r.key}
-              data-share={share == null ? 'none' : fill.toFixed(3)}
-              style={{
-                transition: 'stroke-dasharray 400ms ease',
-                filter: r.glow ? 'drop-shadow(0 0 calc(5px * var(--glow-strength, 1)) rgba(var(--glow-rgb), .7))' : undefined,
-              }}
-            />
-          )
-        })}
-      </svg>
-      {children && <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>}
+    <div className={`flex ${words ? 'w-full flex-wrap gap-2.5' : 'shrink-0 gap-1'}`} data-testid={rest['data-testid']} {...(label ? { role: 'img', 'aria-label': label } : {})}>
+      {bars.map(b => {
+        const fill = Math.max(0, Math.min(1, b.share ?? 0))
+        const inside = tall * (1 - fill) < NUMBER_FOOT_PX
+        return (
+          <div key={b.k} className={words ? 'relative min-w-[4.25rem] flex-1 text-center' : ''} data-ring-key-row={words ? b.k : undefined}>
+            <div className="macro-bar" style={{ height: tall, width: words ? '100%' : 7, borderRadius: words ? 24 : 4, '--bar': RING_COLOR[b.k] } as React.CSSProperties}>
+              <span aria-hidden className="macro-bar-fill" data-ring={b.k} data-share={b.share == null ? 'none' : fill.toFixed(3)} style={{ height: `${(fill * 100).toFixed(1)}%` }} />
+              {b.value != null && <span className="macro-bar-number" data-bar-value data-inside={inside || undefined} style={inside ? { top: `calc(${((1 - fill) * 100).toFixed(1)}% + .6rem)` } : undefined}>{b.value}</span>}
+            </div>
+            {words && (
+              <>
+                <span className="mt-2 block text-[0.875rem] font-semibold leading-tight">{RING_LABEL[b.k]}</span>
+                {b.of && <span className="tabular-mono mt-0.5 block text-[0.78125rem] leading-tight text-muted-foreground">{b.of}</span>}
+                {b.left && <span className={`tabular-mono mt-0.5 block text-[0.75rem] leading-tight ${b.over ? 'font-semibold text-foreground' : 'text-text-tertiary'}`} data-ring-left={b.k}>{b.left}</span>}
+              </>
+            )}
+            {b.extra}
+          </div>
+        )
+      })}
     </div>
   )
 }

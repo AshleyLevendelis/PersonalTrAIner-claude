@@ -156,8 +156,8 @@ console.log('\n4. "Today\'s meals": the grocery pill and the +')
   check('the row carries the grocery list pill (the Nutrition door to the list)', /onClick=\{\(\) => \{ window\.location\.hash = groceryHash\(\) \}\}[\s\S]{0,400}data-grocery-pill/.test(row))
   // RE-ANCHORED 4 Dec 2026 (batch 1, his "Build as shown"): the + opens "Log food or a drink" on the screen; the coach
   // is reached from its "It's not listed" (verify:self-logging). Her M51 rule is the coach's log_meal, unchanged.
-  check('...and the round + that opens "Log food or a drink"', /onClick=\{\(\) => \{ setFoodLogLine\(null\); setFoodOpen\(true\) \}\}[\s\S]{0,400}aria-label="Log food or a drink"/.test(row))
-  check('...which is today\'s only: an upcoming day has nothing to log', /\{!upcomingDay && \(\s*<button[\s\S]{0,400}setFoodOpen\(true\)/.test(row))
+  check('...and one wide button that opens "Log food or a drink"', /onClick=\{\(\) => \{ setFoodLogLine\(null\); setFoodOpen\(true\) \}\}[\s\S]{0,400}data-log-something-else\s*>\s*Log food or a drink/.test(nut))
+  check('...which is today\'s only: an upcoming day has nothing to log', /\{!upcomingDay && \(\s*<button[\s\S]{0,400}setFoodOpen\(true\)/.test(nut) || nut.indexOf('data-log-something-else') > nut.indexOf('{!upcomingDay && (<>') && nut.indexOf('data-log-something-else') < nut.indexOf('</>)}'))
   check('it moved there: the meal list has no second "Log something else"', !/setChatPrefill|Log something else|data-log-something-else/.test(meals))
 }
 
@@ -169,12 +169,13 @@ console.log('\n5. The top card keeps her rulings')
 // here ("no rings") would now pass vacuously (the circle is drawn by a component in its own file), so it is turned
 // round: the rings ARE here, and the two rulings that stand — water logged from Nutrition, left or over through the
 // phrasebook — are held on the new card.
-check('the rings are on Nutrition now (11 Nov 2026, 3d): one circle, five rings', /<NestedRings\s+size=\{TODAY_RING_SIZE\}\s+rings=\{TODAY_RINGS\}/.test(nut))
-check('the rows are calories, protein, carbs, fat, water, in that order (the rings outside in, water last)',
-  /<RingRow k="calories"[\s\S]{0,300}<RingRow k="protein"[\s\S]{0,300}<RingRow k="carbs"[\s\S]{0,300}<RingRow k="fat"[\s\S]{0,300}<RingRow k="water"/.test(nut))
+// RE-ANCHORED 2 Jan 2027 (the body look, his pick of 1 Jan): the circle of five rings is now the big number and tall bars.
+check('the day is on Nutrition: its bars, from its own component', /<MacroBars [^>]*data-testid="today-rings"/.test(nut))
+check('the calories lead, then protein, carbs, fat and water last',
+  /\['protein', 'carbs', 'fat'\] as const\)\.map\(macroBar\) : \[\]\),\s*\{\s*k: 'water'/.test(nut) && nut.indexOf('kcal-left-number') > 0 && nut.indexOf('kcal-left-number') < nut.indexOf('data-testid="today-rings"'))
 // RE-ANCHORED 4 Dec 2026 (batch 1): the quick-add is the water sheet's, opened from here.
 check('water is still logged here (her 17 Oct ruling): "+ Water" opens the water sheet', /onClick=\{\(\) => setWaterOpen\(o => !o\)\}[\s\S]{0,800}\+ Water/.test(nut) && /<WaterSheet open/.test(nut) && /data-water-quick-add/.test(read('src/components/nutrition/WaterSheet.tsx')))
-check('the calories left (or over) come from the phrasebook', /leftOrOverLabel\(macros\.calories, eaten\.kcal\)/.test(nut) && /data-testid="kcal-left">kcal \{kcalLeft!\.word\}/.test(nut))
+check('the calories left (or over) come from the phrasebook', /leftOrOverLabel\(macros\.calories, eaten\.kcal\)/.test(nut) && /data-testid="kcal-left">\{kcalLeft \? `calories \$\{kcalLeft\.word\}`/.test(nut))
 
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.log(`${failures} FAILED`); process.exit(1) }

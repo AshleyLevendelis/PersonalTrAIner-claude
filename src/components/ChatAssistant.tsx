@@ -165,6 +165,9 @@ import { firmFoodExclusions, foodDislikesToAsk, DISLIKE_ASK, mergeFoodsToAvoid }
 import { isRedFlagTurn, readRedFlag, writeRedFlag, redFlagStateAt, unpromptedAfterRedFlag, RED_FLAG_WORDS } from '@/lib/red-flag'
 import { PAUSE_WORDS } from '@/lib/plan-pause'
 import { exercisesThatFit } from '@/lib/exercise-shortlist'
+import { liftForReply } from '@/lib/reply-lift'
+import { BodyStage } from '@/components/BodyStage'
+import { bodyFor } from '@/hooks/useBodyShapes'
 import { swapExerciseInMesocycle, type SwapScope } from '@/lib/mesocycle-edit'
 import { swapNameFallback } from '@/lib/swap-name-fallback'
 import { recordEaseOffOrPutBack, type PlanAdaptationRow } from '@/lib/plan-adaptations-store'
@@ -12144,6 +12147,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   }
 
   /** The video buttons for the coach message at `index`: only under a reply to his how-to or video ask (exercise-video.ts). */
+  /** The one lift this answer is about, whose muscles stand beside it (reply-lift.ts). */
+  const replyLift = (index: number) => liftForReply(messages, index)
   const videoForReply = (index: number) => videosForMessage(messages, index, todayPlan ? todayPlan.exercises.map(e => e.name) : [])
 
   const markdownComponents = {
@@ -12215,28 +12220,20 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // under a thumb that was on its way to it. Only while the keyboard is
       // shut: with it open this edge follows the keyboard, and easing that
       // would leave the composer trailing behind the keys.
-      className={`fixed inset-x-0 top-0 z-30 mx-auto flex max-w-6xl flex-col bg-background ${composerKeyboardOpen ? '' : 'transition-[bottom] duration-200 ease-out motion-reduce:transition-none'}`}
-      style={{ bottom: chatScreenBottom }}
+      className={`fixed inset-x-0 top-0 z-30 mx-auto flex max-w-6xl flex-col isolate bg-background ${composerKeyboardOpen ? '' : 'transition-[bottom] duration-200 ease-out motion-reduce:transition-none'}`}
+      style={{ bottom: chatScreenBottom, backgroundImage: 'radial-gradient(120% 60% at 20% 0%, var(--body-light) 0%, transparent 78%)' }}
     >
-      <header data-testid="chat-header" className="shrink-0 border-b border-[color:var(--hairline)]" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-        {/* DESIGN 2b (31 Oct 2026): a 36px avatar, the 26 Sep names kept as
+      <header data-testid="chat-header" className="shrink-0" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+        {/* DESIGN 2b (31 Oct 2026), its avatar gone with the body look (2 Jan 2027: the name alone, large). The 26 Sep names kept as
             they were ("Personal TrAIner" kept; the name "Trainer" since 1 Nov 2026, her
             "Both say Trainer", so the header and each message's label name one person), and a live line saying what the coach is sent. True by
             construction: buildContext sends today's session (the exercise
             summary's today), the day's meals and the logs, every turn. */}
         <div className="flex min-h-16 items-center gap-3 py-2.5 pl-4 pr-1.5">
-          <span
-            aria-hidden
-            data-testid="chat-header-avatar"
-            className="flex size-9 shrink-0 items-center justify-center rounded-full text-primary-foreground"
-            style={{ background: COACH_GRADIENT, boxShadow: '0 0 18px rgba(var(--glow-rgb),.45)' }}
-          >
-            <MessageCircle className="size-[18px]" strokeWidth={2.4} />
-          </span>
           <div className="min-w-0 flex-1">
             {/* ONE NAME (his request 20 Nov 2026): "instead of trainer personal trainer change it to just Personal TrAIner".
                 The line under it ("Sees today's session, meals and logs") went the same day, at his word. */}
-            <h2 className="truncate text-[1.0625rem] font-bold leading-tight tracking-[-.01em] text-foreground">Personal TrAIner</h2>
+            <h2 className="truncate text-[1.375rem] font-bold leading-tight tracking-[-.02em] text-foreground">Personal TrAIner</h2>
             {headerStatus && <div className="mt-1 flex empty:hidden">{headerStatus}</div>}
           </div>
           <Button
@@ -12362,7 +12359,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                       >
                         <MessageCircle className="size-[11px]" strokeWidth={2.4} />
                       </span>
-                      <span data-testid="chat-group-name" className="text-[0.625rem] font-semibold uppercase tracking-[.12em]" style={{ color: 'var(--role-ai-label)' }}>Personal TrAIner</span>
+                      <span data-testid="chat-group-name" className="text-[0.8125rem] font-semibold" style={{ color: 'var(--role-ai-label)' }}>Personal TrAIner</span>
                       {stamp && (
                         <time dateTime={stamp} data-testid="chat-group-time" className="text-[0.6875rem] leading-none text-muted-foreground">
                           {timeLabel(stamp)}
@@ -12554,7 +12551,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                                   flashedKey === msgKey ? 'ring-2 ring-primary ring-offset-2 ring-offset-background' : ''
                                 } ${
                                   msg.role === 'user'
-                                    ? 'whitespace-pre-wrap border border-border bg-card leading-[1.45] text-card-foreground'
+                                    ? 'chat-mine whitespace-pre-wrap border border-border bg-card leading-[1.45] text-card-foreground'
                                     : 'border border-[color:color-mix(in_oklab,var(--primary)_40%,var(--card))] bg-[color:color-mix(in_oklab,var(--primary)_14%,var(--card))] leading-[1.5] text-card-foreground'
                                 }`}
                                 // A SOFT TINT, NOT THE BRIGHT MINT (Ashley, 16 Oct 2026, "the chat
@@ -12598,6 +12595,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                                     <span className="line-clamp-2 block text-[0.8125rem] leading-snug text-muted-foreground">{quoted.excerpt}</span>
                                   </button>
                                 )}
+                                {replyLift(i) && <BodyStage place="reply" sex={bodyFor(profile.gender)} exercises={[{ name: replyLift(i)!, sets: 1 }]} />}
                                 {leadContent}
                                 {inside}
                                 {/* THE HOLD MENU: Reply and Copy, anchored to the bubble. */}
@@ -12829,7 +12827,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       <div
         ref={composerBoxRef}
         data-testid="chat-composer"
-        className="shrink-0 border-t border-[color:var(--hairline)] bg-[color:var(--surface-deep)] px-2.5 py-2"
+        className="shrink-0 px-3 py-2"
       >
       {/* DESIGN 2b (31 Oct 2026): a 52px pill, and since 6 Nov 2026 ONE button in
           it (her WhatsApp ruling): the mic while the box is empty, send once
@@ -12875,7 +12873,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           if (prepared) setPhoto(prepared)
         }}
       />
-      <div data-testid="chat-composer-pill" className="flex min-h-[52px] items-end gap-1.5 rounded-[26px] border border-[color:var(--hairline)] bg-[color:var(--surface-raised)] py-[3px] pl-1 pr-[3px]">
+      <div data-testid="chat-composer-pill" className="flex min-h-[52px] items-end gap-1.5 body-bar rounded-[26px] py-[3px] pl-1 pr-[3px]">
         <button
           type="button"
           data-testid="chat-photo-button"
@@ -12952,7 +12950,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       {voiceDebugOn && (
         <div className="mt-2 rounded-xl bg-[color:var(--surface-deep)] p-2.5 space-y-1.5">
           <div className="flex items-center justify-between">
-            <span className="text-[0.625rem] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="text-[0.8125rem] font-semibold text-muted-foreground">
               Voice debug trace — hold mic to turn off
             </span>
             <div className="flex gap-2">

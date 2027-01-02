@@ -164,8 +164,8 @@ console.log('\n5. The tab is wired to them, and to its live sources\n')
   // THE PLATE CARD.
   check('the plate card starts on the next barbell lift (today as the card draws it), or the default with no name',
     /nextBarbellLift\(\s*todayAsCard \? week\.days\.map\(d => \(d\.date === todayDate \? \{ \.\.\.d, session: todayAsCard \} : d\)\) : week\.days,\s*todayDate/.test(tools) && /liftName=\{nextLift\?\.name \?\? null\}/.test(tools) && /startKg=\{nextLift\?\.kg \?\? PLATE_CARD_DEFAULT_KG\}/.test(tools))
-  check('...its chips are eachSidePlates of the weight shown, and the stepper is stepPlateKg',
-    /const plates = eachSidePlates\(kg\)/.test(card) && /stepPlateKg\(k, -1\)/.test(card) && /stepPlateKg\(k, 1\)/.test(card))
+  check('...its bar and its words are the weight shown, and the stepper is stepPlateKg',
+    /<LoadedBar kg=\{kg\} barKg=\{PLATE_CARD_BAR_KG\}/.test(card) && /data-plate-chips>\{eachSideWords\(kg, PLATE_CARD_BAR_KG\) \?\? /.test(card) && /stepPlateKg\(k, -1\)/.test(card) && /stepPlateKg\(k, 1\)/.test(card))
   check('...and tapping it opens the full calculator on that weight',
     /onClick=\{\(\) => onOpen\(kg\)\}/.test(card) && /<PlateCalculator open=\{plateOpen\} onOpenChange=\{setPlateOpen\} initialWeight=\{plateStartKg \?\? nextLift\?\.kg \?\? PLATE_CARD_DEFAULT_KG\}/.test(tools))
   check('no second copy of the plate list in the card or its lib',

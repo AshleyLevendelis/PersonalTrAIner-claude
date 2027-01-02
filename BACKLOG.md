@@ -2,6 +2,12 @@
 
 Newest first. One line each.
 
+- [ ] **THE PHONE IN THE BODY LOOK, PART 2: NUTRITION, THE CHAT AND TOOLS (2 JAN 2027, his "now do nutrition, chat and tools").** `docs/plans/phone-body-look.md`, part 2. Goes live after part 1, on its own full run.
+  - **Chosen by him** (1 Jan): bars in place of the 11 Nov circle of five rings. Nothing else he ruled on moved: + Water, the split bars, the round "I ate this" ticks, a miss never amber, outlined offers.
+  - **Decided here**: the log button sits on the first screen; a bar's number moves inside the fill before the fill can cut through it; a muscle is shown in the chat only beside an answer about one lift, and
+    never near pain, a symptom or a referral (a wrong "no" costs a picture, a wrong "yes" lights up a sore knee). Tools' figure counts seven days, by what each lift is aimed at, and says when there is nothing.
+  - **Found by the checks**: the meal sheet was trapped under the tab bar ("I ate this" could not be tapped). Fixed at the cause, with a check that no page holds its own stack again.
+  - **CSCS**: nothing prescribed changes.
 - [ ] **THE PHONE IN THE BODY LOOK, PART 1: HOME AND EXERCISE (1 JAN 2027, his "Build the body look").** `docs/plans/phone-body-look.md`. Nutrition, the chat and Tools are still to do; NOT merged.
   - **Chosen by him** from a fourth drawing. Built: today's muscles on a figure (his or hers), the session's name unboxed, the big weight and reps with the loaded bar, a violet draining rest, a floating tab
     bar, glass on every card, one lettering.

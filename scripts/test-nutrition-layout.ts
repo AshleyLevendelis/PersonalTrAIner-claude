@@ -187,7 +187,7 @@ console.log('\n2. The shortfall line only speaks when there is something to say'
 }
 
 // ---------------------------------------------------------------------------
-console.log('\n3. The rings card: one circle, a named row per ring')
+console.log('\n3. The numbers of the day: the calories left, and a bar each')
 // ---------------------------------------------------------------------------
 // RE-ANCHORED 10 Oct 2026 (design handoff 2b): the legend became the RING
 // KEY — four rows in a 2x2 grid, named in full, in the order the rings sit —
@@ -203,18 +203,17 @@ console.log('\n3. The rings card: one circle, a named row per ring')
 // circle of five rings (water, calories, protein, carbs, fat), the calories left in the middle, and one named row per
 // ring under it, in that order. The property this section always held — every macro and water named in full with
 // its own number on the card, the left figure through the phrasebook — holds on the new card.
-check('a column of named rows holds it, one per ring: calories, protein, carbs, fat, water',
-  /flex flex-col" data-ring-key>/.test(nutrition) && (nutrition.match(/<RingRow k="(\w+)"/g) ?? []).join(',') === '<RingRow k="calories",<RingRow k="protein",<RingRow k="carbs",<RingRow k="fat",<RingRow k="water"')
+// RE-ANCHORED 2 Jan 2027 (the body look, his pick of 1 Jan): the circle of five rings is now the big number and tall bars.
+check('a bar each holds it: protein, carbs, fat, water',
+  /data-ring-key>/.test(nutrition) && /\['protein', 'carbs', 'fat'\] as const\)\.map\(macroBar\) : \[\]\),\s*\{\s*k: 'water'/.test(nutrition))
 const ringLabels = readFileSync(join(ROOT, 'src/components/nutrition/NutritionRings.tsx'), 'utf8')
 for (const label of ["calories: 'Kcal'", "protein: 'Protein'", "carbs: 'Carbs'", "fat: 'Fat'", "water: 'Water'"]) {
   check(`each row is named in full: ${label}`, ringLabels.includes(label))
 }
-check('the circle is the five rings, water outermost, drawn from eaten over target',
-  /<NestedRings\s+size=\{TODAY_RING_SIZE\}\s+rings=\{TODAY_RINGS\}/.test(nutrition) && /ringShares\(\{ calories: eaten\.kcal/.test(nutrition))
-check('what is EATEN of the target is on the Kcal row, and what is LEFT is in the middle of the circle',
-  /k="calories" eaten=\{eaten\.kcal\} target=\{macros\?\.calories\}[^>]*testids=\{\{ eaten: 'kcal-eaten', target: 'kcal-target' \}\}/.test(nutrition)
-  && nutrition.indexOf('data-testid="kcal-left-number"') > -1 && nutrition.indexOf('data-testid="kcal-left-number"') < nutrition.indexOf('data-ring-key>'))
-check('the middle says left or over, from the phrasebook', /leftOrOverLabel\(macros\.calories, eaten\.kcal\)/.test(nutrition) && /data-testid="kcal-left">kcal \{kcalLeft!\.word\}/.test(nutrition)
+check('the bars are drawn from eaten over target', /bars=\{todayBars\}/.test(nutrition) && /ringShares\(\{ calories: eaten\.kcal/.test(nutrition))
+check('what is LEFT is the big number, what is EATEN of the target is under it, and both stand before the bars',
+  (order => order.every((n, i) => n > -1 && (i === 0 || n > order[i - 1])))(['data-testid="kcal-left-number"', 'data-testid="kcal-eaten"', 'data-testid="kcal-target"', 'data-ring-key>'].map(t => nutrition.indexOf(t))))
+check('the big number says left or over, from the phrasebook', /leftOrOverLabel\(macros\.calories, eaten\.kcal\)/.test(nutrition) && /data-testid="kcal-left">\{kcalLeft \? `calories \$\{kcalLeft\.word\}`/.test(nutrition)
   && /kcalLeftOrOver\(Math\.round\(target\) - Math\.round\(value\)\)/.test(readFileSync(join(ROOT, 'src/lib/nutrition-week.ts'), 'utf8')))
 
 // ---------------------------------------------------------------------------

@@ -4491,7 +4491,7 @@ function App() {
     {/* Lets the chat composer sit above the rest-timer dock instead of
         underneath it — the dock measures itself into here. */}
     <BottomDockHeightProvider>
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background" data-app-shell>
       {/* The plan exists in memory but not in the database. Says so once, in
           plain terms, and stays dismissible — the user can carry on, but
           they are never left believing it was saved. */}

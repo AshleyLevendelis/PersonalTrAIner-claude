@@ -27,3 +27,12 @@ and never a streak, the week list only when asked. The figure fades before the w
 ## Held by
 `test:body-look` (the figure over generated plans, the bar's sum, the themes), `verify:body-look` (the whole app booted).
 The women's figure is from react-native-body-highlighter (MIT, licence in the file), as the man's is.
+
+## Part 2, built 2 Jan 2027: Nutrition, the chat and Tools (his "now do nutrition, chat and tools")
+- **Nutrition**: the calories left as the big number on the page, then a tall bar each for protein, carbs, fat and water; the planned day and the week rows use the same bars. Meals in one glass panel.
+  One wide "Log food or a drink" button, on the first screen; the drawing had it under the meals, where it would be a scroll away.
+- **Chat**: no avatar or line in the header, glass bubbles for his, a glass message box. An answer to HIS message that names exactly one lift carries that lift's muscles (`src/lib/reply-lift.ts`). Never on a
+  message he did not ask for, an offer, or a turn about pain, a symptom or seeing somebody.
+- **Tools**: the plate calculator first, large, with the loaded bar; four timer tiles showing what each is set to; a small figure, both sides, of the last seven days beside Your program and Session history.
+- Labels in sentence case on all three, and wherever the app's shared label style is used.
+- **The page light is on the app's ground, not a layer of the page**: a layer trapped the meal sheet under the tab bar, and "I ate this" could not be tapped. `verify:nutrition-3a` 21 caught it.

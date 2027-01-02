@@ -1593,17 +1593,15 @@ html body[data-scroll-locked] {
     line-height: 1;
   }
   /* Section micro-labels — Nightshift type scale. */
+  /* No capitals (the body look, 2 Jan 2027): one lettering, worded as written. */
   .ds-label {
-    font-size: 0.6875rem;
-    text-transform: uppercase;
-    letter-spacing: 0.14em;
+    font-size: 0.8125rem;
+    font-weight: 500;
     color: var(--muted-foreground);
   }
   /* Compact variant for the Exercise (today) screen's denser rows. */
   .ds-label-compact {
-    font-size: 0.59375rem;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
+    font-size: 0.75rem;
     color: var(--muted-foreground);
   }
   /* Macro-tile number — one step down from .ds-num-hero, per 3a's grid. */
@@ -2004,6 +2002,8 @@ html body[data-scroll-locked] {
 @layer components { .body-panel { background: var(--panel); box-shadow: var(--panel-edge); border-radius: 26px; } }
 /* The floating tab bar: the same glass, quieter, so what is on the page leads. */
 .body-bar { background: color-mix(in srgb, var(--chart-2) 9%, var(--card)); box-shadow: var(--key-edge); }
+/* Your own words in the chat: the panels' glass, as plain as they are (his 28 Sep ruling), the same in every theme. */
+.chat-mine { background-image: var(--panel); }
 .body-key { background: var(--key); box-shadow: var(--key-edge); }
 .body-stage { position: absolute; z-index: -1; pointer-events: none; overflow: hidden; }
 .body-figure { position: absolute; display: block; width: auto; max-width: none; }
@@ -2039,6 +2039,28 @@ html body[data-scroll-locked] {
   height: 36rem; top: -13.5rem;
   -webkit-mask-image: linear-gradient(180deg, transparent 39%, #000 49%, #000 60%, transparent 76%); mask-image: linear-gradient(180deg, transparent 39%, #000 49%, #000 60%, transparent 76%);
 }
+/* A screen with no figure stands in the same light: the app's own ground, lit, while that screen is the one shown. On the
+ * ground and not a layer of the page: a layer needs the page to hold its own stack, and a sheet opened from inside such a
+ * page is trapped under the tab bar ("I ate this" could not be tapped, 2 Jan 2027). */
+[data-app-shell]:has([role="tabpanel"][data-state="active"] [data-page-light]) {
+  background-image: radial-gradient(120% 34rem at 22% 0, var(--body-light) 0%, transparent 78%);
+  background-repeat: no-repeat;
+}
+/* THE DAY IN BARS (NutritionRings.tsx MacroBars): each in its own colour, its number on it, in the ground's colour once it
+ * stands inside the fill. */
+.macro-bar { position: relative; overflow: hidden; background: color-mix(in srgb, var(--chart-2) 9%, var(--background)); box-shadow: inset 0 0 0 1px var(--hairline); }
+[data-canvas="light"] .macro-bar { background: color-mix(in srgb, var(--chart-2) 10%, var(--card)); }
+.macro-bar-fill { position: absolute; inset: auto 0 0; overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--bar) 72%, var(--foreground)), var(--bar)); transition: height 400ms ease; }
+.macro-bar-number { position: absolute; inset-inline: 0; top: .75rem; text-align: center; font-size: 1.5rem; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.macro-bar-number[data-inside] { color: var(--background); }
+@media (prefers-reduced-motion: reduce) { .macro-bar-fill { transition: none; } }
+/* Tools: the whole body, small, each side. Nothing lit is the quiet drawing, never the bright rest-day one. */
+.body-stage[data-place="small"] { position: relative; z-index: 0; flex: none; width: 4.25rem; height: 8.75rem; overflow: visible; }
+.body-stage[data-place="small"] .body-figure { inset: 0; margin-inline: auto; height: 100%; }
+/* The chat: the lift an answer is about, its words running beside it. */
+.body-stage[data-place="reply"] { position: relative; z-index: 0; float: right; width: 6.5rem; height: 8.5rem; margin: -.25rem -.35rem .25rem .6rem; border-radius: 14px; }
+.body-stage[data-place="reply"] .body-figure { height: 16.5rem; left: 50%; top: 0; transform: translateX(-50%); -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent 52%); mask-image: linear-gradient(180deg, #000 40%, transparent 52%); }
+.body-stage[data-place="reply"][data-region="lower"] .body-figure { height: 17rem; top: -6.5rem; -webkit-mask-image: linear-gradient(180deg, transparent 38%, #000 46%, #000 78%, transparent 88%); mask-image: linear-gradient(180deg, transparent 38%, #000 46%, #000 78%, transparent 88%); }
 /* The lift he is on: a quiet ground, so the weight panel on it is what stands out. */
 .body-open { background: color-mix(in srgb, var(--chart-2) 7%, var(--background)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chart-2) 26%, transparent); }
 /* The rest: the watch's violet, a bar that drains (docs/plans/phone-body-look.md). */

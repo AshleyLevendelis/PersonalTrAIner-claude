@@ -18,27 +18,28 @@ console.log('\nA. The top card (3a; one circle of rings since 11 Nov 2026, his N
 await load('', { tab: 'nutrition' })
 await until(`!!document.querySelector('[data-meal-row]')`, 30000)
 await wait(600)
-// TURNED ROUND 12 Nov 2026: his 3d ("one circle with all the rings inside it ... including water") reverses the 17 Oct
+// RE-ANCHORED 2 Jan 2027 (the body look): the calories left are the big number, then a bar each; it replaced his 3d
+// circle. 12 Nov 2026: his 3d ("one circle with all the rings inside it ... including water") reverses the 17 Oct
 // "rings on Home only" for Nutrition. One circle, five rings, outside in; each row says what is left.
-check('1. one circle of five rings on the card: water, calories, protein, carbs, fat', (await ev(`[...document.querySelectorAll('[data-nutrition-hero] [data-ring]')].map(c => c.dataset.ring).join()`)) === 'water,calories,protein,carbs,fat')
+check('1. a bar each on the page: protein, carbs, fat, water', (await ev(`[...document.querySelectorAll('[data-nutrition-hero] [data-ring]')].map(c => c.dataset.ring).join()`)) === 'protein,carbs,fat,water')
 const rows = await ev(`[...document.querySelectorAll('[data-ring-key] [data-ring-key-row]')].map(r => r.dataset.ringKeyRow)`)
-check('2. a named row per ring under it: calories, protein, carbs, fat, water', (rows ?? []).join(',') === 'calories,protein,carbs,fat,water', rows)
+check('2. each is named: protein, carbs, fat, water', (rows ?? []).join(',') === 'protein,carbs,fat,water', rows)
 // RE-ANCHORED 12 Nov 2026: the bars became the rings; each row now says what is left (or over) of its target.
 const lefts = await ev(`[...document.querySelectorAll('[data-ring-key] [data-ring-key-row]')].map(r => r.querySelector('[data-ring-left]')?.textContent.trim() ?? '')`)
-check('3. every row says what is left (or over), with its unit', (lefts ?? []).length === 5 && lefts.every(t => /^[\d.,]+(g|L)? (left|over)$/.test(t)), lefts)
+check('3. every bar says what is left (or over), with its unit', (lefts ?? []).length === 4 && lefts.every(t => /^[\d.,]+(g|L)? (left|over)$/.test(t)), lefts)
 const hero = await ev(`(() => { const h = ${q('[data-nutrition-hero]')}; if (!h) return null; return { text: h.innerText.replace(/\\s+/g, ' '), eaten: ${q('[data-testid="kcal-eaten"]')}?.innerText, left: ${q('[data-testid="kcal-left"]')}?.innerText, leftN: ${q('[data-testid="kcal-left-number"]')}?.innerText, target: ${q('[data-testid="kcal-target"]')}?.innerText } })()`)
 const n = s => Number(String(s ?? '').replace(/,/g, ''))
 check('4. the calories say what is eaten of the target, and what is left from the phrasebook (left/over)',
-  !!hero && /^kcal (left|over)$/.test(hero.left ?? '') && Math.abs(n(hero.target) - n(hero.eaten) - (hero.left === 'kcal over' ? -n(hero.leftN) : n(hero.leftN))) <= 1, hero)
+  !!hero && /^calories (left|over)$/.test(hero.left ?? '') && Math.abs(n(hero.target) - n(hero.eaten) - (hero.left === 'calories over' ? -n(hero.leftN) : n(hero.leftN))) <= 1, hero)
 const count = await ev(`${q('[data-testid="meals-count"]')}?.innerText ?? ''`)
 const logged = await ev(`document.querySelectorAll('[data-meal-row][data-variant="eaten"]').length`)
 const total = await ev(`document.querySelectorAll('[data-meal-row] [data-meal-name]').length`)
-check('5. "Today · N of M meals" counts the rows below it', new RegExp(`^today · ${logged} of ${total} meals?$`, 'i').test(count.trim()), { count, logged, total })
+check('5. "N of M meals eaten" counts the rows below it', new RegExp(`^${logged} of ${total} meals? eaten$`, 'i').test(count.trim()), { count, logged, total })
 await shoot('nutrition-3a-closed')
 
 console.log('\nB. The "Today\'s meals" row')
-const header = await ev(`(() => { const h = ${q('[data-meals-header]')}; const list = ${q('[data-testid="meal-list"]')}; if (!h || !list) return null; return { text: h.innerText.replace(/\\s+/g, ' '), above: h.getBoundingClientRect().bottom <= list.getBoundingClientRect().top + 1, pill: !!h.querySelector('[data-grocery-pill]'), plus: !!h.querySelector('[data-log-something-else]') } })()`)
-check('6. "Today\'s meals" sits above the list with the Shopping list pill and the round +', !!header && /today's meals/i.test(header.text) && /shopping list/i.test(header.text) && header.above && header.pill && header.plus, header)
+const header = await ev(`(() => { const h = ${q('[data-meals-header]')}; const list = ${q('[data-testid="meal-list"]')}; if (!h || !list) return null; return { text: h.innerText.replace(/\\s+/g, ' '), above: h.getBoundingClientRect().bottom <= list.getBoundingClientRect().top + 1, pill: !!h.querySelector('[data-grocery-pill]'), plus: (b => !!b && b.height >= 44 && b.bottom < h.getBoundingClientRect().top)(document.querySelector('[data-log-something-else]')?.getBoundingClientRect()) } })()`)
+check('6. "Today\'s meals" sits above the list with the Shopping list pill, and the log button over it', !!header && /today's meals/i.test(header.text) && /shopping list/i.test(header.text) && header.above && header.pill && header.plus, header)
 await tapExpr(q('[data-grocery-pill]'))
 check('7. the pill opens the grocery list', await ev(`/grocery/.test(location.hash)`), await ev('location.hash'))
 await load('', { tab: 'nutrition' })
@@ -46,7 +47,7 @@ await until(`!!document.querySelector('[data-log-something-else]')`, 30000)
 await tapExpr(q('[data-log-something-else]'))
 // RE-ANCHORED 4 Dec 2026 (batch 1, his "Build as shown"): the + opens "Log food or a drink" on this screen; the coach is
 // one tap further, under "It's not listed" (verify:self-logging drives every path of it).
-check('8. the + opens "Log food or a drink" on the screen',
+check('8. the button opens "Log food or a drink" on the screen',
   !!(await until(`!!document.querySelector('[data-testid="food-log-sheet"]')`)) && !(await ev(`/chat/.test(location.hash)`)),
   await ev('location.hash'))
 
