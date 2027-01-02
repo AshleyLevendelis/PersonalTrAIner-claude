@@ -1320,7 +1320,7 @@ export function TodayPanel({
       const kg = progressedLoads[ex.name] ?? ex.suggested_load_kg
       return kg != null && logs.some(l => l.exercise_name === ex.name) ? [[ex.name, kg]] : []
     }))
-    import('@/lib/card-hold').then(m => m.keepBegun(profileId, today, shown), () => {})
+    void import('@/lib/card-hold').then(m => m.keepBegun(profileId, today, shown), () => {})
   }, [logs, workout, profileId, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const breakStartDate = layoff.band !== 'none' ? addDays(today, -layoff.daysAway) : null
   const restartOffered = restartStillOffered(layoff.band, breakStartDate, planCreatedAt ? getLocalDateString(new Date(planCreatedAt)) : null)

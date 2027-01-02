@@ -6,9 +6,11 @@
 //   --save FILE        keep the records
 //   --compare FILE     an earlier --save: the same table beside it, and every card that is now heavier than it was
 //   --trace 7 "Lift"   one person's lift, session by session
+//   --lived DIR        each person's weeks 3, 7 and 11 as they lived them (the first draw, honest), to read: p01-A.txt and p01-B.txt are the two kinds
+//                      of plan in an order drawn per person, and nothing in them says which; DIR/key.json does. --weeks 3,7,11 for others
 // ---------------------------------------------------------------------------
 import { execFile } from 'node:child_process'
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,7 +21,7 @@ const opt = (n: string) => { const i = args.indexOf(`--${n}`); return i < 0 ? nu
 const root = fileURLToPath(new URL('..', import.meta.url)), people = resolve(opt('people') ?? join(root, 'scripts/sim-lived/people.json'))
 const seeds = (opt('seeds') ?? 's1').split(','), SOURCES = ['blueprint', 'scored'], HABITS = ['honest', 'ticker']
 type Rec = { week: number; date: string; day: string; lift: string; deload: boolean; calib: boolean; reps: string; sets: number; intensity: string; planKg: number | null; cardKg: number | null; rightKg: number | null; aheadKg: number | null; done: [number | string, number, number | null][]; ramp: string | null; note: string | null }
-type Run = { seed: string; source: string; habit: string; idx: number; name: string; records: Rec[]; forecastMoves: { after: string; name: string; weekNumber: number; fromKg: number; toKg: number }[]; anchors: { week: number; lift: string; liftedKg: number; next: number | null }[]; fails: string[] }
+type Run = { seed: string; source: string; habit: string; idx: number; name: string; records: Rec[]; forecastMoves: { after: string; name: string; weekNumber: number; fromKg: number; toKg: number }[]; anchors: { week: number; lift: string; liftedKg: number; next: number | null }[]; fails: string[]; lived?: string[] }
 const OFF = 0.10
 
 async function live(): Promise<Run[]> {
@@ -30,12 +32,35 @@ async function live(): Promise<Run[]> {
     const jobs = seeds.flatMap(PLAN_SEED => SOURCES.flatMap(PLAN_SOURCE => HABITS.flatMap(HABIT => JSON.parse(readFileSync(people, 'utf8')).map((_: unknown, i: number) => ({ PLAN_SEED, PLAN_SOURCE, HABIT, PERSON: String(i) })))))
     await Promise.all([0, 1, 2, 3].map(async () => {
       for (let job = jobs.shift(); job; job = jobs.shift()) {
-        const env = { ...process.env, TZ: 'UTC', NODE_ENV: 'production', OUT: out, PEOPLE: people, ...job }
+        const env = { ...process.env, TZ: 'UTC', NODE_ENV: 'production', OUT: out, PEOPLE: people, LIVED: opt('lived') && job.PLAN_SEED === seeds[0] && job.HABIT === 'honest' ? opt('weeks') ?? '3,7,11' : '', ...job }
         await new Promise<void>((ok, no) => execFile('node', [join(out, 'live.mjs')], { env }, (e, _o, err) => (e ? no(new Error(`${JSON.stringify(job)}\n${err}`)) : ok())))
       }
     }))
     return readdirSync(out).filter(f => f.endsWith('.json')).sort().map(f => ({ ...JSON.parse(readFileSync(join(out, f), 'utf8')), idx: Number(f.split('.').at(-2)) }))
   } finally { rmSync(out, { recursive: true, force: true }) }
+}
+
+/** The same person under both kinds of plan, side by side and unlabelled. */
+function writeLived(runs: Run[], dir: string): void {
+  mkdirSync(dir, { recursive: true })
+  const key: Record<string, string> = {}
+  for (const [i, p] of (JSON.parse(readFileSync(people, 'utf8')) as Record<string, any>[]).entries()) {
+    const no = `p${String(i + 1).padStart(2, '0')}`, mine = runs.filter(r => r.idx === i && r.lived), flip = [...`${seeds[0]}|${p.key ?? p.display_name}`].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619), 2166136261 | 0) >>> 7 & 1
+    const days = (p.training_days as { day: string; available: boolean }[]).filter(d => d.available).map(d => d.day)
+    const list = (x: unknown[] | undefined) => (x?.length ? x.map(y => (typeof y === 'string' ? y.replace(/_/g, ' ') : `${(y as { name: string }).name}${(y as { days?: string[] }).days ? ` (${(y as { days: string[] }).days.join(', ')})` : ''}`)).join(', ') : 'none')
+    for (const [k, letter] of ['A', 'B'].entries()) {
+      const source = SOURCES[k ^ flip], run = mine.find(r => r.source === source)
+      if (!run) continue
+      key[`${no}-${letter}`] = source
+      writeFileSync(join(dir, `${no}-${letter}.txt`), [
+        `PERSON ${i + 1}, PLAN ${letter}`,
+        `${p.age}, ${p.gender}, ${p.height_cm} cm, ${p.weight_kg} kg. ${p.training_experience}. Goal: ${String(p.fitness_goal).replace(/_/g, ' ')}. Kit: ${String(p.equipment_access).replace(/_/g, ' ')}. ${p.session_duration_preference} minutes on ${days.join(', ')}. Recovery: ${p.recovery_capacity ?? 'moderate'}.`,
+        `Injuries: ${list(p.injuries)}. Health: ${list(p.health_conditions)}. Other sport: ${list(p.concurrent_activities)}.`,
+        'Each line: sets x reps | reps left in the tank, rest | the weight the card showed | what was logged, set by set. He says honestly how hard a lift felt and moves the weight as he is told.', '', ...run.lived!].join('\n') + '\n')
+    }
+  }
+  writeFileSync(join(dir, 'key.json'), JSON.stringify(key, null, 2) + '\n')
+  console.log(`\n${Object.keys(key).length} plans to read in ${dir} (key.json says which is which)`)
 }
 
 const pct = (r: Rec) => r.cardKg! / r.rightKg! - 1
@@ -83,6 +108,7 @@ async function main() {
   const now = await live()
   const save = opt('save'), compare = opt('compare'), trace = args.indexOf('--trace')
   if (save) writeFileSync(save, JSON.stringify(now))
+  if (opt('lived')) writeLived(now, resolve(opt('lived')!))
   if (trace >= 0) {
     for (const r of now.filter(r => r.idx === Number(args[trace + 1]) - 1)) for (const lift of args.slice(trace + 2).filter(a => !a.startsWith('--'))) {
       console.log(`\n== ${r.name} | ${r.seed} ${r.source} ${r.habit} | ${lift}`)

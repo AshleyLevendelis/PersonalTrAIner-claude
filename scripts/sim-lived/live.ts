@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // THE PLAN AS A PERSON LIVES IT (sim:lived; docs/plans/sim-lived.md). One process is one made-up person, one plan source and one habit:
 // 11 weeks through the app's own card, next-set rules, testing week, block build-up and weeks-ahead forecast, against a strength the app
-// never sees (sim-users/truth.ts). Env: PERSON (index), PLAN_SOURCE, HABIT, PEOPLE (json file), OUT (folder), PLAN_SEED.
+// never sees (sim-users/truth.ts). Env: PERSON (index), PLAN_SOURCE, HABIT, PEOPLE (json file), OUT (folder), PLAN_SEED, LIVED (weeks to write out to read).
 //   honest: says how each probe and each lift felt, and stops a set with a rep left. ticker: never answers and never changes a weight; he
 //   ticks every set (the app logs the top of the range), and types what he got only where he could not reach the bottom.
 // ---------------------------------------------------------------------------
@@ -12,7 +12,7 @@ import { Lifter, WEEKLY_GAIN } from '../sim-users/truth'
 import { generateMesocycle, generateExercisePlan, setRandomSource, resetRandomSource } from '../../src/lib/exercise-plan'
 import { seededRngFromKey } from '../../src/lib/seeded-random'
 import { getExerciseEntry, getExerciseId } from '../../src/lib/exercise-db'
-import { isExternallyLoaded, probeNextKg, plateStepKg, loadingMode, roundToPlate, getEquipmentFloorKg } from '../../src/lib/load-prescription'
+import { isExternallyLoaded, loadUnitWords, probeNextKg, plateStepKg, loadingMode, roundToPlate, getEquipmentFloorKg } from '../../src/lib/load-prescription'
 import { todaysCardWeights, liveRowExercise, isBodyweightRepLift } from '../../src/lib/todays-card-weights'
 import { rampTodayOf } from '../../src/lib/ramp-today'
 import { layoffStatus, easesWeights } from '../../src/lib/layoff'
@@ -25,6 +25,8 @@ import { forecastFrom } from '../../src/lib/reforecast'
 import { getExerciseHistory } from '../../src/lib/exercise-history'
 import { lateInPregnancy } from '../../src/lib/health-conditions'
 import { setDevClockOverride } from '../../src/lib/dev-clock'
+import { dayLengthParts } from '../../src/lib/session-duration'
+import { stepsTargetFor } from '../../src/lib/steps-target'
 
 const SEED = process.env.PLAN_SEED || 's1', SOURCE = process.env.PLAN_SOURCE!, IDX = Number(process.env.PERSON), OUT = process.env.OUT!, TICKER = process.env.HABIT === 'ticker'
 const START = '2026-09-07', CREATED = `${START}T08:00:00.000Z`, LAST = 11
@@ -49,6 +51,17 @@ const isCardioMove = (e: any) => getExerciseEntry(e.name)?.mechanics_tier === 'c
 const rirOf = (label: any) => { const n = (String(label ?? '').match(/RPE\s*([\d.]+)(?:\s*[-–]\s*([\d.]+))?/i) ?? []).slice(1).filter(Boolean).map(Number); return n.length ? 10 - n.reduce((a, b) => a + b, 0) / n.length : 2 }
 const r1 = (n: number) => Math.round(n * 10) / 10
 
+// THE WEEK AS HE LIVED IT, TO READ (sim:lived --lived): one wording for both plan sources, so the text never says which made it. No session titles, no
+// coach's words; effort is always "reps left", a rest always seconds, and the two kinds of warm-up are one line.
+const LIVED = (process.env.LIVED ?? '').split(',').filter(Boolean).map(Number)
+const leftOf = (label: any) => { const m = /RPE\s*([\d.]+)(?:\s*[-–]\s*([\d.]+))?(?:, last set (\d+))?/i.exec(String(label ?? '')); if (!m) return ''
+  const hi = 10 - Number(m[1]), lo = 10 - Number(m[2] ?? m[1]); return `${lo === hi ? lo : `${lo}-${hi}`} left${m[3] ? ` (last set ${10 - Number(m[3])})` : ''}` }
+const restOf = (rest: any) => { const t = String(rest ?? ''), m = /(\d+)/.exec(t); return !m ? 'straight on to its pair' : `rest ${Number(m[1]) * (/min/.test(t) ? 60 : 1)} s` }
+const cardioOf = (c: any, optional: boolean) => { const n = c.rounds ?? c.format; return `${optional ? 'optional, ' : ''}${String(c.activity).split(/ — | · /)[0].toLowerCase()}, ${c.duration} min${n?.workSeconds ? `, ${n.rounds} rounds of ${n.workSeconds} s with ${n.restSeconds} s easy` : ''}${c.targetRpe != null ? `, effort ${c.targetRpe} of 10` : ''}` }
+const cardioLines = (d: any) => [d.plannedActivity && cardioOf(d.plannedActivity, false), d.recommendedCardio && cardioOf(d.recommendedCardio, !!d.recommendedCardio.is_filler || d.recommendedCardio.timing === 'rest_day' || (!d.exercises.length && !d.is_scheduled)), d.mobilityFiller && cardioOf(d.mobilityFiller, true)].filter(Boolean).map(x => `  Cardio: ${x}`)
+const weightOf = (e: any) => e.suggested_added_load_kg > 0 ? `bodyweight +${e.suggested_added_load_kg} kg` : e.suggested_assistance_kg > 0 ? `${e.suggested_assistance_kg} kg of help` : e.suggested_load_kg != null ? `${e.suggested_load_kg} kg${loadUnitWords(e.name)}` : getExerciseEntry(e.name)?.equipment.some((q: string) => /band/i.test(q)) ? 'band' : 'bodyweight'
+const didOf = (logs: any[]) => logs.map(l => `${l.is_bodyweight ? (l.added_load_kg ? `+${l.added_load_kg} x ` : '') : `${l.weight_kg} x `}${l.reps_completed}${l.unit === 'seconds' ? ' s' : ''}`).join(', ')
+
 async function main() {
   installMemoryStorage()
   const db = new FakeDb(); setSupabaseClient(db.client() as any)
@@ -66,6 +79,7 @@ async function main() {
   const rows = db.table('exercise_set_logs') as any[]
   const records: any[] = [], takenOffers: Record<string, number> = {}, fails: string[] = [], forecastMoves: any[] = [], anchors: any[] = []
   let minute = 0, totalSets = 0
+  const lived: string[] = []
 
   const sweep = async (today: string, through: string) => {
     const r = await forecastFrom({ profileId: pid, profile, mesocycle: plan, planCreatedAt: CREATED, today, throughDate: through, now: new Date(),
@@ -77,7 +91,10 @@ async function main() {
     week = w
     for (let k = 0; k < 7; k++) {
       const date = addDays(START, (w - 1) * 7 + k), dn = DAYS[k]
-      if (!plan.find(x => x.week_number === w).days.find((d: any) => d.day === dn)?.exercises.length) continue
+      const readable = LIVED.includes(w), onPlan = plan.find(x => x.week_number === w).days.find((d: any) => d.day === dn)
+      if (readable && k === 0) lived.push(`WEEK ${w}${plan.find(x => x.week_number === w).is_deload ? ' (lighter week)' : ''}`)
+      if (!onPlan?.exercises.length) { if (readable && onPlan && cardioLines(onPlan).length) lived.push(`${dn}: no lifting`, ...cardioLines(onPlan)); continue }
+      const drawn: { rowEx: any; logs: any[] }[] = []
       at(date)
       await sweep(date, addDays(date, -1))
       const wk = plan.find(x => x.week_number === w), day = wk.days.find((d: any) => d.day === dn)
@@ -99,7 +116,7 @@ async function main() {
         const offer = note?.bodyweight?.kind === 'add_load' ? note.bodyweight.offerKg : undefined
         if (!TICKER && offer != null && entry && lifter.capacity(entry, null, offer) >= (repRange(ex.reps)?.[0] ?? 5)) takenOffers[ex.name] = offer
         const { rowEx } = liveRowExercise(ex, { progressedLoads: loads, progressedAddedLoads: { ...card.added, ...(takenOffers[ex.name] != null ? { [ex.name]: takenOffers[ex.name] } : {}) }, layoff, profile, notes: card.notes, ramp })
-        if (!entry || isCardioMove(rowEx)) continue
+        if (!entry || isCardioMove(rowEx)) { drawn.push({ rowEx, logs: [] }); continue }
         const nums = (String(rowEx.reps).match(/\d+/g) ?? []).map(Number)
         const lo = nums[0] ?? 8, hi = nums.length > 1 ? nums[1] : lo
         const timed = entry.prescription_type === 'time' || entry.prescription_type === 'distance' || /\d\s*(s|sec|secs|min|m)\b/.test(String(rowEx.reps))
@@ -148,6 +165,7 @@ async function main() {
             weight_kg: kg ?? 0, reps_completed: reps, rpe: null, is_bodyweight: kg == null, is_warmup: false, drop_index: 0, added_load_kg: added, unit: timed && !/m\b/.test(String(rowEx.reps)) ? 'seconds' : 'reps',
             completed_at: `${date}T18:${String(minute++ % 60).padStart(2, '0')}:00Z` })
         }
+        drawn.push({ rowEx, logs })
         const final = logs[logs.length - 1]
         if (!TICKER && final && askEffort && !timed && !isWarmupMove(rowEx) && !(rowEx.suggested_load_kg == null && entry.equipment.some((q: string) => /band/i.test(q)))) {
           const left = last - final.reps_completed
@@ -162,6 +180,12 @@ async function main() {
           planKg: ex.suggested_load_kg ?? null, cardKg: rowEx.suggested_load_kg ?? null, added, assist, rightKg: right == null ? null : r1(right), e1rmKg: t.e1rmKg != null ? r1(t.e1rmKg) : null,
           done: logs.map(l => [l.is_bodyweight ? (l.added_load_kg ? `bw+${l.added_load_kg}` : 'bw') : l.weight_kg, l.reps_completed, l.rpe]), ramp: rowEx.calibration_ramp ?? null, note: note?.note ?? null, held: !!note?.held, aheadKg: null, picked: picked[ex.name] ?? null })
       }
+      if (readable) {
+        const warm = [...(day.warmup?.general?.length ? ['a few easy minutes'] : []), ...(day.warmup?.mobility ?? []).map((i: any) => i.name)].concat(drawn.filter(x => isWarmupMove(x.rowEx)).map(x => x.rowEx.name))
+        lived.push(`${dn}: about ${dayLengthParts(day).workMinutes} min`, `  Warm-up: ${warm.join(', ').toLowerCase()}`)
+        drawn.filter(x => !isWarmupMove(x.rowEx)).forEach(({ rowEx: e, logs }, i) => lived.push(`  ${i + 1}. ${e.name}${e.superset_label ? ` [pair ${e.superset_label[0]}]` : ''} | ${e.sets} x ${e.reps} | ${[leftOf(e.intensity), restOf(e.rest)].filter(Boolean).join(', ')} | card: ${weightOf(e)} | did: ${didOf(logs) || 'as written'}`))
+        lived.push(...cardioLines(day))
+      }
       // FINISH: the testing week / block build-up re-anchor, then the weeks-ahead forecast with today counted.
       const r = planCalibrationAnchors(plan, profile, w, dn, daySets.filter(s => !isWarmupMove({ name: s.exercise_name })), { liftEased: ramp.liftEased, adaptationsKnown: true })
       if (r.changedWeeks.length) { plan = r.next; for (const a of r.applied) anchors.push({ week: w, lift: a.exerciseName, liftedKg: a.liftedKg, next: (a as any).nextWeek?.kg ?? null }) }
@@ -170,7 +194,8 @@ async function main() {
       const after = plan.find(x => x.week_number > w && x.block_number === wk.block_number && !x.is_deload)?.days.find((d: any) => d.day === dn)
       for (const r of records) if (r.date === date) r.aheadKg = after?.exercises.find((e: any) => e.name === r.lift)?.suggested_load_kg ?? null
     }
+    if (LIVED.includes(w)) lived.push(`Steps: ${stepsTargetFor(profile).toLocaleString('en-GB')} a day`, '')
   }
-  writeFileSync(`${OUT}/${SEED}.${SOURCE}.${process.env.HABIT}.${IDX}.json`, JSON.stringify({ name, level: profile.training_experience, seed: SEED, source: SOURCE, habit: process.env.HABIT, totalSets, records, forecastMoves, anchors, fails }))
+  writeFileSync(`${OUT}/${SEED}.${SOURCE}.${process.env.HABIT}.${IDX}.json`, JSON.stringify({ name, level: profile.training_experience, seed: SEED, source: SOURCE, habit: process.env.HABIT, totalSets, records, forecastMoves, anchors, fails, ...(lived.length ? { lived } : {}) }))
 }
 main().then(() => process.exit(0), e => { process.stderr.write(`${IDX} ${SOURCE}: ${e?.stack ?? e}\n`); process.exit(1) })

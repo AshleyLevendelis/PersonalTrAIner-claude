@@ -62,7 +62,12 @@ Three draws of the twelve people, loading weeks 2-11 (too heavy / too light by o
 
 ## Left as it is
 
-- **The weeks ahead can stand far over the card.** After a first pulldown at 47.5 kg the week view still says 72.5: a log lighter than the plan, done in
-  full, lowers nothing (22 Dec 2026). Changing that is a rule, not a fault.
+- **The weeks ahead can stand far over the card, from his third session of a lift on.** (On the first two they come down: 2 Jan 2027, `reforecast.ts`.)
 - A ticker climbs one step a session and stays about a fifth under what he could lift.
-- A price that cannot be worked out in a second and a half leaves the printed number, held to the lift's first week, which is the heavier of the two.
+- (A price that could not be worked out in a second and a half left the printed number, the heavier of the two. Since 2 Jan 2027 it opens light.)
+
+## The plan to read (2 Jan 2027)
+
+`npm run sim:lived -- --people FILE --lived DIR` writes weeks 3, 7 and 11 (`--weeks` for others) of each person as they lived them: every lift's sets, reps, reps left, rest, the
+weight the card showed and what was logged, with the cardio and the steps. `p01-A.txt` and `p01-B.txt` are the same person on the two kinds of plan, in an order drawn per person;
+session titles and the coach's words are left out so the text does not say which is which, and `key.json` does. It is the first draw, the honest habit.
