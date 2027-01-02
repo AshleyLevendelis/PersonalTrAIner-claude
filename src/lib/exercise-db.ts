@@ -342,12 +342,11 @@ export interface ExerciseEntry {
 const PRICE_FRACTION_KB_DEADLIFT = 0.28
 
 /** A row as it is written: what most moves share is left out of it, and filled in below. */
-type CatalogueRow = Omit<ExerciseEntry, 'prescription_type' | 'joint_stress'> & Partial<Pick<ExerciseEntry, 'prescription_type' | 'joint_stress'>>
+type CatalogueRow = Omit<ExerciseEntry, 'id' | 'prescription_type' | 'joint_stress'> & Partial<Pick<ExerciseEntry, 'id' | 'prescription_type' | 'joint_stress'>>
 const ROWS: CatalogueRow[] = [
   // HORIZONTAL PUSH
   {
     name: 'Barbell Bench Press',
-    id: 'barbell-bench-press',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier1_compound',
     angle_vector: 'horizontal',
@@ -376,7 +375,6 @@ const ROWS: CatalogueRow[] = [
     // fixed, not the load. Tier 2: the smith version is the machine
     // regression of the free lift, like every other machine press here.
     name: 'Smith Machine Bench Press',
-    id: 'smith-machine-bench-press',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -392,7 +390,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Dumbbell Bench Press',
-    id: 'dumbbell-bench-press',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -428,7 +425,6 @@ const ROWS: CatalogueRow[] = [
   // ---------------------------------------------------------------------
   {
     name: 'Barbell Floor Press',
-    id: 'barbell-floor-press',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -444,7 +440,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Dumbbell Floor Press',
-    id: 'dumbbell-floor-press',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -460,7 +455,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Neutral-Grip Dumbbell Press',
-    id: 'neutral-grip-dumbbell-press',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -476,7 +470,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Landmine Press',
-    id: 'landmine-press',
     movement_pattern: 'vertical_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'diagonal',
@@ -494,7 +487,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Chest-Supported Row',
-    id: 'chest-supported-row',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -511,7 +503,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Neutral-Grip Seated Cable Row',
-    id: 'neutral-grip-seated-cable-row',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -528,7 +519,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Incline Dumbbell Press',
-    id: 'incline-dumbbell-press',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'diagonal',
@@ -543,7 +533,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Incline Machine Press',
-    id: 'incline-machine-press',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'diagonal',
@@ -558,7 +547,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Cable Flyes',
-    id: 'cable-flyes',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -574,7 +562,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Pec Deck Machine',
-    id: 'pec-deck-machine',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -594,7 +581,6 @@ const ROWS: CatalogueRow[] = [
   // off-machine escape.
   {
     name: 'Dumbbell Flyes',
-    id: 'dumbbell-flyes',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -610,7 +596,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Push-Ups',
-    id: 'push-ups',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -625,7 +610,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Incline Push-Ups',
-    id: 'incline-push-ups',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'diagonal',
@@ -640,7 +624,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Deficit Push-Ups',
-    id: 'deficit-push-ups',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -657,7 +640,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Archer Push-Ups',
-    id: 'archer-push-ups',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -675,7 +657,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Chest Dips',
-    id: 'chest-dips',
     movement_pattern: 'horizontal_push',
     contraindicated_joints: ['elbow', 'shoulder'],
     mechanics_tier: 'tier2_compound',
@@ -705,7 +686,6 @@ const ROWS: CatalogueRow[] = [
   // pattern default instead.
   {
     name: 'Chest Press Machine',
-    id: 'chest-press-machine',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -725,7 +705,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Cable Crossover',
-    id: 'cable-crossover',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -748,7 +727,6 @@ const ROWS: CatalogueRow[] = [
   // HORIZONTAL PULL
   {
     name: 'Barbell Rows',
-    id: 'barbell-rows',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier1_compound',
     angle_vector: 'horizontal',
@@ -770,7 +748,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Cable Rows',
-    id: 'cable-rows',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -790,7 +767,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Seated Cable Row',
-    id: 'seated-cable-row',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -806,7 +782,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Dumbbell Rows',
-    id: 'dumbbell-rows',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -826,7 +801,6 @@ const ROWS: CatalogueRow[] = [
   // shoulder flag had no triceps isolation. Each entry below fills one measured gap.
   {
     name: 'Bent-Over Dumbbell Row',
-    id: 'bent-over-dumbbell-row',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -845,7 +819,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'T-Bar Rows',
-    id: 't-bar-rows',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'diagonal',
@@ -870,7 +843,6 @@ const ROWS: CatalogueRow[] = [
     // torso, same static grip hold. Equipment pair mirrors it too: a
     // landmine attachment or a barbell wedged in a corner, either works.
     name: 'Landmine Row',
-    id: 'landmine-row',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'diagonal',
@@ -889,7 +861,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Inverted Row',
-    id: 'inverted-row',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -905,7 +876,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Towel Row',
-    id: 'towel-row',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -921,7 +891,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Backpack Row',
-    id: 'backpack-row',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -949,7 +918,6 @@ const ROWS: CatalogueRow[] = [
   // genuine peer, not an easier on-ramp.
   {
     name: 'Table Row',
-    id: 'table-row',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -965,7 +933,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Face Pulls',
-    id: 'face-pulls',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'diagonal',
@@ -983,7 +950,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Reverse Pec Deck',
-    id: 'reverse-pec-deck',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -999,7 +965,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Rear Delt Flyes',
-    id: 'rear-delt-flyes',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'lateral',
@@ -1022,7 +987,6 @@ const ROWS: CatalogueRow[] = [
   // station is occupied.
   {
     name: 'Seated Machine Row',
-    id: 'seated-machine-row',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -1053,7 +1017,6 @@ const ROWS: CatalogueRow[] = [
   // standing-stability demand that earns 'functional'/'combat' there.
   {
     name: 'T-Bar Row Machine',
-    id: 't-bar-row-machine',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -1072,7 +1035,6 @@ const ROWS: CatalogueRow[] = [
   // VERTICAL PULL
   {
     name: 'Lat Pulldown',
-    id: 'lat-pulldown',
     movement_pattern: 'vertical_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -1095,7 +1057,6 @@ const ROWS: CatalogueRow[] = [
   // carries for horizontal pulling.
   {
     name: 'Single-Arm Lat Pulldown',
-    id: 'single-arm-lat-pulldown',
     movement_pattern: 'vertical_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -1120,7 +1081,6 @@ const ROWS: CatalogueRow[] = [
   // strength.
   {
     name: 'Kneeling Band Lat Pulldown',
-    id: 'kneeling-band-lat-pulldown',
     movement_pattern: 'vertical_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -1136,7 +1096,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Pull-Ups',
-    id: 'pull-ups',
     movement_pattern: 'vertical_pull',
     contraindicated_joints: ['elbow', 'shoulder'],
     mechanics_tier: 'tier1_compound',
@@ -1163,7 +1122,6 @@ const ROWS: CatalogueRow[] = [
   // Pull-Ups itself.
   {
     name: 'Chin-Ups',
-    id: 'chin-ups',
     movement_pattern: 'vertical_pull',
     contraindicated_joints: ['elbow', 'shoulder'],
     mechanics_tier: 'tier1_compound',
@@ -1183,7 +1141,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Pull-Ups (Assisted)',
-    id: 'pull-ups-assisted',
     movement_pattern: 'vertical_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -1200,7 +1157,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Close-Grip Lat Pulldown',
-    id: 'close-grip-lat-pulldown',
     movement_pattern: 'vertical_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -1216,7 +1172,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Straight-Arm Pulldown',
-    id: 'straight-arm-pulldown',
     movement_pattern: 'vertical_pull',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'diagonal',
@@ -1237,7 +1192,6 @@ const ROWS: CatalogueRow[] = [
     // 'low' on purpose: the loaded stretch at the bottom is a deep overhead
     // shoulder position the standing pulldown never reaches.
     name: 'Dumbbell Pullover',
-    id: 'dumbbell-pullover',
     movement_pattern: 'vertical_pull',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -1256,7 +1210,6 @@ const ROWS: CatalogueRow[] = [
   // VERTICAL PUSH
   {
     name: 'Overhead Press',
-    id: 'overhead-press',
     movement_pattern: 'vertical_push',
     mechanics_tier: 'tier1_compound',
     angle_vector: 'vertical',
@@ -1273,7 +1226,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Dumbbell Shoulder Press',
-    id: 'dumbbell-shoulder-press',
     movement_pattern: 'vertical_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -1298,7 +1250,6 @@ const ROWS: CatalogueRow[] = [
     // categorize() to the overhead standard, not bench (see Landmine Press's
     // note in load-prescription.ts).
     name: 'Smith Machine Shoulder Press',
-    id: 'smith-machine-shoulder-press',
     movement_pattern: 'vertical_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -1315,7 +1266,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Arnold Press',
-    id: 'arnold-press',
     movement_pattern: 'vertical_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'rotational',
@@ -1335,7 +1285,6 @@ const ROWS: CatalogueRow[] = [
   // using equipment already in that tier.
   {
     name: 'Band Shoulder Press',
-    id: 'band-shoulder-press',
     movement_pattern: 'vertical_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -1351,7 +1300,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Lateral Raises',
-    id: 'lateral-raises',
     movement_pattern: 'isolation_shoulder',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'lateral',
@@ -1367,7 +1315,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Cable Lateral Raises',
-    id: 'cable-lateral-raises',
     movement_pattern: 'isolation_shoulder',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'lateral',
@@ -1384,7 +1331,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Shrugs',
-    id: 'shrugs',
     movement_pattern: 'isolation_trap',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -1408,7 +1354,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Dumbbell Shrugs',
-    id: 'dumbbell-shrugs',
     movement_pattern: 'isolation_trap',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -1426,7 +1371,6 @@ const ROWS: CatalogueRow[] = [
     // MACHINE FLOOR: joint tags mirror Dumbbell Shrugs — neutral machine
     // handles, so the wrist relaxation holds and neck stays the whole story.
     name: 'Machine Shrug',
-    id: 'machine-shrug',
     movement_pattern: 'isolation_trap',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -1451,7 +1395,6 @@ const ROWS: CatalogueRow[] = [
   // last time it was missed.
   {
     name: 'Shoulder Press Machine',
-    id: 'shoulder-press-machine',
     movement_pattern: 'vertical_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -1507,7 +1450,6 @@ const ROWS: CatalogueRow[] = [
   // same unit, well inside the ceiling test:ceiling-units now guards.
   {
     name: 'Front Raises',
-    id: 'front-raises',
     movement_pattern: 'isolation_shoulder',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -1528,7 +1470,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Band Lateral Raise',
-    id: 'band-lateral-raise',
     movement_pattern: 'isolation_shoulder',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'lateral',
@@ -1549,7 +1490,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Machine Lateral Raise',
-    id: 'machine-lateral-raise',
     movement_pattern: 'isolation_shoulder',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'lateral',
@@ -1570,7 +1510,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Band Shrug',
-    id: 'band-shrug',
     movement_pattern: 'isolation_trap',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -1591,7 +1530,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Cable Shrug',
-    id: 'cable-shrug',
     movement_pattern: 'isolation_trap',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -1614,7 +1552,6 @@ const ROWS: CatalogueRow[] = [
   // HIP HINGE
   {
     name: 'Deadlifts',
-    id: 'deadlifts',
     movement_pattern: 'hip_hinge',
     contraindicated_joints: ['hip', 'knee', 'lower_back_axial', 'wrist'],
     mechanics_tier: 'tier1_compound',
@@ -1637,7 +1574,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Trap Bar Deadlift',
-    id: 'trap-bar-deadlift',
     movement_pattern: 'hip_hinge',
     contraindicated_joints: ['hip', 'knee', 'lower_back_axial'],
     mechanics_tier: 'tier1_compound',
@@ -1659,7 +1595,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Romanian Deadlifts',
-    id: 'romanian-deadlifts',
     movement_pattern: 'hip_hinge',
     contraindicated_joints: ['hip', 'lower_back_axial', 'wrist'],
     mechanics_tier: 'tier2_compound',
@@ -1691,7 +1626,6 @@ const ROWS: CatalogueRow[] = [
     // instead of hinge_accessory's 0.55 — a pull-through at 55% of a
     // deadlift is not a weight anyone does the movement with.
     name: 'Cable Pull-Through',
-    id: 'cable-pull-through',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'diagonal',
@@ -1708,7 +1642,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Good Mornings',
-    id: 'good-mornings',
     movement_pattern: 'hip_hinge',
     contraindicated_joints: ['hip', 'lower_back_axial'],
     mechanics_tier: 'tier2_compound',
@@ -1734,7 +1667,6 @@ const ROWS: CatalogueRow[] = [
   // lower back or hip is injured, same as its free-weight sibling.
   {
     name: 'Back Extension Machine',
-    id: 'back-extension-machine',
     movement_pattern: 'hip_hinge',
     contraindicated_joints: ['hip', 'lower_back_axial'],
     mechanics_tier: 'tier2_compound',
@@ -1761,7 +1693,6 @@ const ROWS: CatalogueRow[] = [
   // back is off-limits to Good Mornings or a barbell hip hinge.
   {
     name: 'Reverse Hyper Machine',
-    id: 'reverse-hyper-machine',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -1780,7 +1711,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Kettlebell Swing (Heavy)',
-    id: 'kettlebell-swing-heavy',
     movement_pattern: 'hip_hinge',
     contraindicated_joints: ['hip', 'lower_back_axial'],
     mechanics_tier: 'tier2_compound',
@@ -1797,7 +1727,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Glute Bridge',
-    id: 'glute-bridge',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -1813,7 +1742,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Single-Leg RDL (Bodyweight)',
-    id: 'single-leg-rdl-bodyweight',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier2_compound',
     // Was 'vertical' (matching Glute Bridge) — corrected to 'horizontal' to
@@ -1840,7 +1768,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Bodyweight Good Morning',
-    id: 'bodyweight-good-morning',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -1864,7 +1791,6 @@ const ROWS: CatalogueRow[] = [
   // reasoning that put Band Pull-Aparts in the shoulder-indicated set.
   {
     name: 'Sliding Leg Curl',
-    id: 'sliding-leg-curl',
     movement_pattern: 'isolation_hamstring',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -1889,7 +1815,6 @@ const ROWS: CatalogueRow[] = [
   // progression, not a duplicate.
   {
     name: 'Single-Leg Sliding Leg Curl',
-    id: 'single-leg-sliding-leg-curl',
     movement_pattern: 'isolation_hamstring',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -1913,7 +1838,6 @@ const ROWS: CatalogueRow[] = [
   // equipment.
   {
     name: 'Seated Band Leg Curl',
-    id: 'seated-band-leg-curl',
     movement_pattern: 'isolation_hamstring',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -1932,7 +1856,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Lying Leg Curl',
-    id: 'lying-leg-curl',
     movement_pattern: 'isolation_hamstring',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -1950,7 +1873,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Nordic Hamstring Curl',
-    id: 'nordic-hamstring-curl',
     movement_pattern: 'isolation_hamstring',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -1981,7 +1903,6 @@ const ROWS: CatalogueRow[] = [
   // ~27.5kg for both legs, so this lands near ~14kg for one.
   {
     name: 'Iso-Lateral Kneeling Leg Curl',
-    id: 'iso-lateral-kneeling-leg-curl',
     movement_pattern: 'isolation_hamstring',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -2000,7 +1921,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Seated Leg Curl',
-    id: 'seated-leg-curl',
     movement_pattern: 'isolation_hamstring',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -2020,7 +1940,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Dumbbell Leg Curl',
-    id: 'dumbbell-leg-curl',
     movement_pattern: 'isolation_hamstring',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -2058,7 +1977,6 @@ const ROWS: CatalogueRow[] = [
   // them on the first session.
   {
     name: 'Hip Thrust',
-    id: 'hip-thrust',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -2081,7 +1999,6 @@ const ROWS: CatalogueRow[] = [
   // The dumbbell pack (3 Nov 2026): see the note above Bent-Over Dumbbell Row.
   {
     name: 'Dumbbell Hip Thrust',
-    id: 'dumbbell-hip-thrust',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -2101,7 +2018,6 @@ const ROWS: CatalogueRow[] = [
     // MACHINE FLOOR: joint tags mirror Hip Thrust exactly — same movement,
     // the pad and lever replace the barbell-and-bench setup.
     name: 'Machine Hip Thrust',
-    id: 'machine-hip-thrust',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -2122,7 +2038,6 @@ const ROWS: CatalogueRow[] = [
     // participates, safe to keep) rather than a hinge's spine tags: the
     // torso rests on the machine's chest pad, nothing is on the back.
     name: 'Glute Kickback Machine',
-    id: 'glute-kickback-machine',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'diagonal',
@@ -2148,7 +2063,6 @@ const ROWS: CatalogueRow[] = [
     // loads_joints, which keeps this machine away from an injured hip while
     // the primers remain available for it.
     name: 'Hip Abduction Machine',
-    id: 'hip-abduction-machine',
     movement_pattern: 'isolation_hip',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'lateral',
@@ -2168,7 +2082,6 @@ const ROWS: CatalogueRow[] = [
     // excluded when injured; loaded adduction is exactly what aggravates a
     // groin strain).
     name: 'Hip Adduction Machine',
-    id: 'hip-adduction-machine',
     movement_pattern: 'isolation_hip',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'lateral',
@@ -2192,7 +2105,6 @@ const ROWS: CatalogueRow[] = [
   // spine.
   {
     name: 'Multi-Hip Machine',
-    id: 'multi-hip-machine',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'diagonal',
@@ -2212,7 +2124,6 @@ const ROWS: CatalogueRow[] = [
   // KNEE DOMINANT
   {
     name: 'Barbell Squats',
-    id: 'barbell-squats',
     movement_pattern: 'knee_dominant',
     contraindicated_joints: ['hip', 'knee', 'lower_back_axial', 'wrist'],
     mechanics_tier: 'tier1_compound',
@@ -2236,7 +2147,6 @@ const ROWS: CatalogueRow[] = [
     // 'moderate' (matching Hack Squat, the other guided squat) because the
     // rails remove the balance and bar-path demands, not the load.
     name: 'Smith Machine Squat',
-    id: 'smith-machine-squat',
     movement_pattern: 'knee_dominant',
     contraindicated_joints: ['hip', 'knee', 'lower_back_axial', 'wrist'],
     mechanics_tier: 'tier2_compound',
@@ -2254,7 +2164,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Leg Press',
-    id: 'leg-press',
     movement_pattern: 'knee_dominant',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'diagonal',
@@ -2275,7 +2184,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Goblet Squats',
-    id: 'goblet-squats',
     movement_pattern: 'knee_dominant',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -2293,7 +2201,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Hack Squat',
-    id: 'hack-squat',
     movement_pattern: 'knee_dominant',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'diagonal',
@@ -2323,7 +2230,6 @@ const ROWS: CatalogueRow[] = [
     // this machine exists. Priced as leg_press in categorize() (name rule
     // there), not as a barbell squat.
     name: 'Belt Squat',
-    id: 'belt-squat',
     movement_pattern: 'knee_dominant',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -2342,7 +2248,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Leg Extensions',
-    id: 'leg-extensions',
     movement_pattern: 'isolation_quad',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -2365,7 +2270,6 @@ const ROWS: CatalogueRow[] = [
   // not offered as a general "no equipment" substitute.
   {
     name: 'Sissy Squat',
-    id: 'sissy-squat',
     movement_pattern: 'isolation_quad',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -2401,7 +2305,6 @@ const ROWS: CatalogueRow[] = [
   // ---------------------------------------------------------------------
   {
     name: 'Wall Sit',
-    id: 'wall-sit',
     movement_pattern: 'knee_dominant',
     mechanics_tier: 'tier3_isolation',
     prescription_type: 'time',
@@ -2421,7 +2324,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Spanish Squat',
-    id: 'spanish-squat',
     movement_pattern: 'knee_dominant',
     mechanics_tier: 'tier2_compound',
     prescription_type: 'time',
@@ -2441,7 +2343,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Banded Terminal Knee Extension',
-    id: 'banded-terminal-knee-extension',
     movement_pattern: 'isolation_quad',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -2473,7 +2374,6 @@ const ROWS: CatalogueRow[] = [
   //    that at every tier simultaneously.
   {
     name: 'Chair Leg Extension',
-    id: 'chair-leg-extension',
     movement_pattern: 'isolation_quad',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -2491,7 +2391,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Seated Short-Arc Quad Set',
-    id: 'seated-short-arc-quad-set',
     movement_pattern: 'isolation_quad',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -2513,7 +2412,6 @@ const ROWS: CatalogueRow[] = [
   // SINGLE LEG
   {
     name: 'Walking Lunges',
-    id: 'walking-lunges',
     movement_pattern: 'single_leg',
     contraindicated_joints: ['ankle', 'hip', 'knee'],
     mechanics_tier: 'tier2_compound',
@@ -2533,7 +2431,6 @@ const ROWS: CatalogueRow[] = [
   // The dumbbell pack (3 Nov 2026): see the note above Bent-Over Dumbbell Row.
   {
     name: 'Dumbbell Reverse Lunge',
-    id: 'dumbbell-reverse-lunge',
     movement_pattern: 'single_leg',
     contraindicated_joints: ['ankle', 'hip', 'knee'],
     mechanics_tier: 'tier2_compound',
@@ -2552,7 +2449,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Bulgarian Split Squats',
-    id: 'bulgarian-split-squats',
     movement_pattern: 'single_leg',
     contraindicated_joints: ['ankle', 'hip', 'knee'],
     mechanics_tier: 'tier2_compound',
@@ -2571,7 +2467,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Step-Ups',
-    id: 'step-ups',
     movement_pattern: 'single_leg',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -2589,7 +2484,6 @@ const ROWS: CatalogueRow[] = [
 
   {
     name: 'Air Squat',
-    id: 'air-squat',
     movement_pattern: 'knee_dominant',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -2611,7 +2505,6 @@ const ROWS: CatalogueRow[] = [
   // not a regression.
   {
     name: 'Box Squat (Bodyweight)',
-    id: 'box-squat-bodyweight',
     movement_pattern: 'knee_dominant',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -2627,7 +2520,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Split Squat (Bodyweight)',
-    id: 'split-squat-bodyweight',
     movement_pattern: 'single_leg',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -2644,7 +2536,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Step-Ups (Bodyweight)',
-    id: 'step-ups-bodyweight',
     movement_pattern: 'single_leg',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -2661,7 +2552,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Low Box Step-Up',
-    id: 'low-box-step-up',
     movement_pattern: 'single_leg',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -2692,7 +2582,6 @@ const ROWS: CatalogueRow[] = [
   // genuine second one.
   {
     name: 'Step-Down (Eccentric)',
-    id: 'step-down-eccentric',
     movement_pattern: 'single_leg',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -2715,7 +2604,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Pistol Squat Progression',
-    id: 'pistol-squat-progression',
     movement_pattern: 'single_leg',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -2736,7 +2624,6 @@ const ROWS: CatalogueRow[] = [
   // CARRY / LOADED CARRY
   {
     name: "Farmer's Walk",
-    id: 'farmer-s-walk',
     movement_pattern: 'carry',
     mechanics_tier: 'tier2_compound',
     prescription_type: 'distance_load',
@@ -2755,7 +2642,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Suitcase Carry',
-    id: 'suitcase-carry',
     movement_pattern: 'carry',
     mechanics_tier: 'tier2_compound',
     prescription_type: 'distance_load',
@@ -2775,7 +2661,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Overhead Carry',
-    id: 'overhead-carry',
     movement_pattern: 'carry',
     mechanics_tier: 'tier2_compound',
     prescription_type: 'distance_load',
@@ -2796,7 +2681,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Trap Bar Carry',
-    id: 'trap-bar-carry',
     movement_pattern: 'carry',
     mechanics_tier: 'tier2_compound',
     prescription_type: 'distance_load',
@@ -2813,7 +2697,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Loaded Backpack Walk',
-    id: 'loaded-backpack-walk',
     movement_pattern: 'carry',
     mechanics_tier: 'tier2_compound',
     prescription_type: 'distance_load',
@@ -2831,7 +2714,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Farmer Squat Hold (Isometric Carry)',
-    id: 'farmer-squat-hold-isometric-carry',
     movement_pattern: 'carry',
     mechanics_tier: 'tier2_compound',
     prescription_type: 'time',
@@ -2850,7 +2732,6 @@ const ROWS: CatalogueRow[] = [
   // CALF
   {
     name: 'Calf Raises',
-    id: 'calf-raises',
     movement_pattern: 'isolation_calf',
     contraindicated_joints: ['ankle'],
     mechanics_tier: 'tier3_isolation',
@@ -2876,7 +2757,6 @@ const ROWS: CatalogueRow[] = [
   // an actual dedicated standing calf machine had no entry naming it.
   {
     name: 'Standing Calf Raise Machine',
-    id: 'standing-calf-raise-machine',
     movement_pattern: 'isolation_calf',
     // 21 Nov 2026 (his "yes fix all four", CSCS): the load rests on the shoulders/spine or swings the lower back
     // under load, so a bad back is kept off it (belt squat, leg press, seated calf raise and pull-through instead).
@@ -2895,7 +2775,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Seated Calf Raises',
-    id: 'seated-calf-raises',
     movement_pattern: 'isolation_calf',
     contraindicated_joints: ['ankle'],
     mechanics_tier: 'tier3_isolation',
@@ -2916,7 +2795,6 @@ const ROWS: CatalogueRow[] = [
   // loaded, off-machine escape.
   {
     name: 'Single-Leg Dumbbell Calf Raise',
-    id: 'single-leg-dumbbell-calf-raise',
     movement_pattern: 'isolation_calf',
     contraindicated_joints: ['ankle'],
     mechanics_tier: 'tier3_isolation',
@@ -2935,7 +2813,6 @@ const ROWS: CatalogueRow[] = [
 
   {
     name: 'Calf Raises (Bodyweight)',
-    id: 'calf-raises-bodyweight',
     movement_pattern: 'isolation_calf',
     contraindicated_joints: ['ankle'],
     mechanics_tier: 'tier3_isolation',
@@ -2956,7 +2833,6 @@ const ROWS: CatalogueRow[] = [
   // adds real intensity without needing any load.
   {
     name: 'Single-Leg Calf Raise (Bodyweight)',
-    id: 'single-leg-calf-raise-bodyweight',
     movement_pattern: 'isolation_calf',
     contraindicated_joints: ['ankle'],
     mechanics_tier: 'tier3_isolation',
@@ -2976,7 +2852,6 @@ const ROWS: CatalogueRow[] = [
   // BICEPS
   {
     name: 'Barbell Curls',
-    id: 'barbell-curls',
     movement_pattern: 'isolation_bicep',
     contraindicated_joints: ['elbow', 'wrist'],
     mechanics_tier: 'tier3_isolation',
@@ -2993,7 +2868,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Dumbbell Curls',
-    id: 'dumbbell-curls',
     movement_pattern: 'isolation_bicep',
     contraindicated_joints: ['elbow'],
     mechanics_tier: 'tier3_isolation',
@@ -3010,7 +2884,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Hammer Curls',
-    id: 'hammer-curls',
     movement_pattern: 'isolation_bicep',
     contraindicated_joints: ['elbow'],
     mechanics_tier: 'tier3_isolation',
@@ -3031,7 +2904,6 @@ const ROWS: CatalogueRow[] = [
   // pair at all despite owning bands.
   {
     name: 'Band Curl',
-    id: 'band-curl',
     movement_pattern: 'isolation_bicep',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -3047,7 +2919,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Cable Curls',
-    id: 'cable-curls',
     movement_pattern: 'isolation_bicep',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'diagonal',
@@ -3069,7 +2940,6 @@ const ROWS: CatalogueRow[] = [
   // neutral-grip shift.
   {
     name: 'Cable Rope Hammer Curl',
-    id: 'cable-rope-hammer-curl',
     movement_pattern: 'isolation_bicep',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'diagonal',
@@ -3085,7 +2955,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Incline Dumbbell Curls',
-    id: 'incline-dumbbell-curls',
     movement_pattern: 'isolation_bicep',
     contraindicated_joints: ['elbow'],
     mechanics_tier: 'tier3_isolation',
@@ -3135,7 +3004,6 @@ const ROWS: CatalogueRow[] = [
     // half-supinated grip is the wrist relief the straight bar lacks, so
     // unlike Barbell Curls the wrist drops from both lists.
     name: 'Preacher Curl (EZ bar)',
-    id: 'preacher-curl-ez-bar',
     movement_pattern: 'isolation_bicep',
     contraindicated_joints: ['elbow'],
     mechanics_tier: 'tier3_isolation',
@@ -3154,7 +3022,6 @@ const ROWS: CatalogueRow[] = [
     // Same joint reasoning as the EZ-bar version above; the stack's neutral
     // handles spare the wrist the same way.
     name: 'Machine Preacher Curl',
-    id: 'machine-preacher-curl',
     movement_pattern: 'isolation_bicep',
     contraindicated_joints: ['elbow'],
     mechanics_tier: 'tier3_isolation',
@@ -3173,7 +3040,6 @@ const ROWS: CatalogueRow[] = [
   // TRICEPS
   {
     name: 'Tricep Dips',
-    id: 'tricep-dips',
     movement_pattern: 'isolation_tricep',
     contraindicated_joints: ['elbow', 'shoulder'],
     mechanics_tier: 'tier2_compound',
@@ -3201,7 +3067,6 @@ const ROWS: CatalogueRow[] = [
     // capability_requirement: the counterweight IS the sub-novice path, so
     // gating it would defeat the machine.
     name: 'Assisted Dip Machine',
-    id: 'assisted-dip-machine',
     movement_pattern: 'isolation_tricep',
     contraindicated_joints: ['elbow', 'shoulder'],
     mechanics_tier: 'tier2_compound',
@@ -3218,7 +3083,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Tricep Pushdowns',
-    id: 'tricep-pushdowns',
     movement_pattern: 'isolation_tricep',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -3244,7 +3108,6 @@ const ROWS: CatalogueRow[] = [
   // freely substitute for each other.
   {
     name: 'Rope Tricep Pushdown',
-    id: 'rope-tricep-pushdown',
     movement_pattern: 'isolation_tricep',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -3260,7 +3123,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Straight-Bar Tricep Pushdown',
-    id: 'straight-bar-tricep-pushdown',
     movement_pattern: 'isolation_tricep',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -3280,7 +3142,6 @@ const ROWS: CatalogueRow[] = [
   // had zero or near-zero options regardless of injury or experience.
   {
     name: 'Band Tricep Pushdown',
-    id: 'band-tricep-pushdown',
     movement_pattern: 'isolation_tricep',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -3301,7 +3162,6 @@ const ROWS: CatalogueRow[] = [
   // low-flexion position throughout.
   {
     name: 'Band Tricep Kickback',
-    id: 'band-tricep-kickback',
     movement_pattern: 'isolation_tricep',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -3321,7 +3181,6 @@ const ROWS: CatalogueRow[] = [
   // shoulder flag had no triceps isolation. Each entry below fills one measured gap.
   {
     name: 'Dumbbell Tricep Kickback',
-    id: 'dumbbell-tricep-kickback',
     movement_pattern: 'isolation_tricep',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -3344,7 +3203,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Lying Dumbbell Tricep Extension',
-    id: 'lying-dumbbell-tricep-extension',
     movement_pattern: 'isolation_tricep',
     // Skull Crushers' three, wrist included: nothing new is decided about any joint here.
     contraindicated_joints: ['elbow', 'shoulder', 'wrist'],
@@ -3363,7 +3221,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Overhead Tricep Extension',
-    id: 'overhead-tricep-extension',
     movement_pattern: 'isolation_tricep',
     contraindicated_joints: ['elbow', 'shoulder'],
     mechanics_tier: 'tier3_isolation',
@@ -3382,7 +3239,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Skull Crushers',
-    id: 'skull-crushers',
     movement_pattern: 'isolation_tricep',
     contraindicated_joints: ['elbow', 'shoulder', 'wrist'],
     mechanics_tier: 'tier3_isolation',
@@ -3404,7 +3260,6 @@ const ROWS: CatalogueRow[] = [
   // CARDIO
   {
     name: 'Treadmill Intervals',
-    id: 'treadmill-intervals',
     movement_pattern: 'cardio',
     contraindicated_joints: ['ankle', 'knee'],
     mechanics_tier: 'cardio',
@@ -3432,7 +3287,6 @@ const ROWS: CatalogueRow[] = [
   // variants below.
   {
     name: 'Cycling Intervals',
-    id: 'cycling-intervals',
     movement_pattern: 'cardio',
     mechanics_tier: 'cardio',
     prescription_type: 'intervals',
@@ -3450,7 +3304,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Jump Rope',
-    id: 'jump-rope',
     movement_pattern: 'cardio',
     contraindicated_joints: ['ankle', 'knee', 'wrist', 'lower_back_axial'],
     mechanics_tier: 'cardio',
@@ -3469,7 +3322,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Burpees',
-    id: 'burpees',
     movement_pattern: 'cardio',
     contraindicated_joints: ['ankle', 'knee', 'shoulder', 'wrist', 'lower_back_axial'],
     mechanics_tier: 'cardio',
@@ -3487,7 +3339,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Rowing Machine',
-    id: 'rowing-machine',
     movement_pattern: 'cardio',
     mechanics_tier: 'cardio',
     prescription_type: 'intervals',
@@ -3504,7 +3355,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Elliptical',
-    id: 'elliptical',
     movement_pattern: 'cardio',
     mechanics_tier: 'cardio',
     // Zero-impact, steady-state machine cardio — no rounds, no work:rest
@@ -3527,7 +3377,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Battle Ropes',
-    id: 'battle-ropes',
     movement_pattern: 'cardio',
     mechanics_tier: 'cardio',
     prescription_type: 'intervals',
@@ -3544,7 +3393,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Mountain Climbers',
-    id: 'mountain-climbers',
     movement_pattern: 'cardio',
     contraindicated_joints: ['ankle', 'wrist'],
     mechanics_tier: 'cardio',
@@ -3564,7 +3412,6 @@ const ROWS: CatalogueRow[] = [
   // CORE
   {
     name: 'Plank',
-    id: 'plank',
     movement_pattern: 'core',
     mechanics_tier: 'tier3_isolation',
     prescription_type: 'time',
@@ -3581,7 +3428,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Dead Bug',
-    id: 'dead-bug',
     movement_pattern: 'core',
     mechanics_tier: 'tier3_isolation',
     prescription_type: 'time',
@@ -3618,7 +3464,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Pallof Press',
-    id: 'pallof-press',
     movement_pattern: 'core',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'anti_rotation',
@@ -3642,7 +3487,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Hanging Leg Raises',
-    id: 'hanging-leg-raises',
     movement_pattern: 'core',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -3660,7 +3504,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Ab Wheel Rollout',
-    id: 'ab-wheel-rollout',
     movement_pattern: 'core',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'anti_extension',
@@ -3678,7 +3521,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Cable Woodchops',
-    id: 'cable-woodchops',
     movement_pattern: 'core',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'rotational',
@@ -3699,7 +3541,6 @@ const ROWS: CatalogueRow[] = [
   // as a blanket substitute.
   {
     name: 'Russian Twist',
-    id: 'russian-twist',
     movement_pattern: 'core',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'rotational',
@@ -3725,7 +3566,6 @@ const ROWS: CatalogueRow[] = [
   // Woodchops' more forgiving 'low'/empty tags.
   {
     name: 'Rotary Torso Machine',
-    id: 'rotary-torso-machine',
     movement_pattern: 'core',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'rotational',
@@ -3798,7 +3638,6 @@ const ROWS: CatalogueRow[] = [
   // -------------------------------------------------------------------------
   {
     name: 'Ankle Alphabet',
-    id: 'ankle-alphabet',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     // TIMED since 18 Nov 2026: a "rep" of an alphabet was never countable ("2 x 5" read as five alphabets a side, or
@@ -3820,7 +3659,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Banded Ankle Dorsiflexion',
-    id: 'banded-ankle-dorsiflexion',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'vertical',
@@ -3841,7 +3679,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Single-Leg Balance Hold',
-    id: 'single-leg-balance-hold',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     prescription_type: 'time',
@@ -3862,7 +3699,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Wrist Circles',
-    id: 'wrist-circles',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'rotational',
@@ -3880,7 +3716,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Banded Wrist Extension',
-    id: 'banded-wrist-extension',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'vertical',
@@ -3899,7 +3734,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Banded Wrist Flexion',
-    id: 'banded-wrist-flexion',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'vertical',
@@ -3918,7 +3752,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Isometric Grip Squeeze',
-    id: 'isometric-grip-squeeze',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     prescription_type: 'time',
@@ -3938,7 +3771,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Eccentric Wrist Extension',
-    id: 'eccentric-wrist-extension',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'vertical',
@@ -3959,7 +3791,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Forearm Pronation-Supination',
-    id: 'forearm-pronation-supination',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'rotational',
@@ -4005,7 +3836,6 @@ const ROWS: CatalogueRow[] = [
     // too; a hip is not only injured in a commercial gym.
     // -----------------------------------------------------------------------
     name: 'Clamshell',
-    id: 'clamshell',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'lateral',
@@ -4029,7 +3859,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Side-Lying Hip Abduction',
-    id: 'side-lying-hip-abduction',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'lateral',
@@ -4052,7 +3881,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Standing Band Hip Abduction',
-    id: 'standing-band-hip-abduction',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'lateral',
@@ -4091,7 +3919,6 @@ const ROWS: CatalogueRow[] = [
     // joint silently reshapes what stays eligible for the other. That is why
     // both rotations get measured after the fact rather than reasoned about.
     name: 'Bird Dog',
-    id: 'bird-dog',
     movement_pattern: 'core',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'anti_extension',
@@ -4110,7 +3937,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Side Plank',
-    id: 'side-plank',
     movement_pattern: 'core',
     mechanics_tier: 'tier3_isolation',
     prescription_type: 'time',
@@ -4137,7 +3963,6 @@ const ROWS: CatalogueRow[] = [
   // ACTIVATION / PRIMING
   {
     name: 'Box Jumps',
-    id: 'box-jumps',
     movement_pattern: 'activation',
     contraindicated_joints: ['ankle', 'knee', 'lower_back_axial'],
     mechanics_tier: 'primer',
@@ -4158,7 +3983,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Bodyweight Squat Marches',
-    id: 'bodyweight-squat-marches',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'vertical',
@@ -4183,7 +4007,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Band Pull-Aparts',
-    id: 'band-pull-aparts',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'horizontal',
@@ -4207,7 +4030,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Medicine Ball Slams',
-    id: 'medicine-ball-slams',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'vertical',
@@ -4229,7 +4051,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Broad Jumps',
-    id: 'broad-jumps',
     movement_pattern: 'activation',
     contraindicated_joints: ['ankle', 'knee', 'lower_back_axial'],
     mechanics_tier: 'primer',
@@ -4251,7 +4072,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Kettlebell Swings',
-    id: 'kettlebell-swings',
     movement_pattern: 'activation',
     contraindicated_joints: ['hip', 'lower_back_axial'],
     mechanics_tier: 'primer',
@@ -4274,7 +4094,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Plyo Push-Ups',
-    id: 'plyo-push-ups',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'horizontal',
@@ -4302,7 +4121,6 @@ const ROWS: CatalogueRow[] = [
   // resistance band, or plyo box, none of which that tier allows.
   {
     name: 'Scapular Push-Ups',
-    id: 'scapular-push-ups',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'horizontal',
@@ -4321,7 +4139,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Wall Slides',
-    id: 'wall-slides',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'vertical',
@@ -4340,7 +4157,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Prone Y-T Raises',
-    id: 'prone-y-t-raises',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'diagonal',
@@ -4362,7 +4178,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Arm Circles',
-    id: 'arm-circles',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'rotational',
@@ -4386,7 +4201,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Band Dislocates',
-    id: 'band-dislocates',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'vertical',
@@ -4409,7 +4223,6 @@ const ROWS: CatalogueRow[] = [
     // neither exercise-name lookups nor substitution_group dedup conflate a
     // primer with a real working-set accessory.
     name: 'Band Face Pulls',
-    id: 'band-face-pulls',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'diagonal',
@@ -4439,7 +4252,6 @@ const ROWS: CatalogueRow[] = [
   // entries rather than a re-tag.
   {
     name: 'Leg Swings',
-    id: 'leg-swings',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'diagonal',
@@ -4460,7 +4272,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Lateral Step Touches',
-    id: 'lateral-step-touches',
     movement_pattern: 'activation',
     mechanics_tier: 'primer',
     angle_vector: 'lateral',
@@ -4502,7 +4313,6 @@ const ROWS: CatalogueRow[] = [
   // at both, fewer than at bodyweight (4), which is backwards.
   {
     name: 'Band Lat Pulldown',
-    id: 'band-lat-pulldown',
     movement_pattern: 'vertical_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -4518,7 +4328,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Single-Arm Band Pulldown',
-    id: 'single-arm-band-pulldown',
     movement_pattern: 'vertical_pull',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -4535,7 +4344,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Pull-Up Negatives',
-    id: 'pull-up-negatives',
     movement_pattern: 'vertical_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -4555,7 +4363,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Scapular Pull-Ups',
-    id: 'scapular-pull-ups',
     movement_pattern: 'vertical_pull',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -4574,7 +4381,6 @@ const ROWS: CatalogueRow[] = [
   // one of them because the catalogue's conditioning is machines and ropes.
   {
     name: 'High Knees',
-    id: 'high-knees',
     movement_pattern: 'cardio',
     mechanics_tier: 'cardio',
     prescription_type: 'intervals',
@@ -4592,7 +4398,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Jumping Jacks',
-    id: 'jumping-jacks',
     movement_pattern: 'cardio',
     mechanics_tier: 'cardio',
     prescription_type: 'intervals',
@@ -4610,7 +4415,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Shadow Boxing',
-    id: 'shadow-boxing',
     movement_pattern: 'cardio',
     mechanics_tier: 'cardio',
     prescription_type: 'intervals',
@@ -4627,7 +4431,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Bear Crawl',
-    id: 'bear-crawl',
     movement_pattern: 'cardio',
     mechanics_tier: 'cardio',
     prescription_type: 'intervals',
@@ -4645,7 +4448,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Skater Bounds',
-    id: 'skater-bounds',
     movement_pattern: 'cardio',
     mechanics_tier: 'cardio',
     prescription_type: 'intervals',
@@ -4667,7 +4469,6 @@ const ROWS: CatalogueRow[] = [
   // hamstring curl in the catalogue needs a machine, a band or a slider.
   {
     name: 'Prone Hamstring Curl (Bodyweight)',
-    id: 'prone-hamstring-curl-bodyweight',
     movement_pattern: 'isolation_hamstring',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'none',
@@ -4684,7 +4485,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Single-Leg Glute Bridge',
-    id: 'single-leg-glute-bridge',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -4701,7 +4501,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Bodyweight Hip Hinge to Wall',
-    id: 'bodyweight-hip-hinge-to-wall',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -4719,7 +4518,6 @@ const ROWS: CatalogueRow[] = [
   // BODYWEIGHT QUAD AND CALF — 5 entries each had <=2 at bodyweight.
   {
     name: 'Reverse Nordic Curl',
-    id: 'reverse-nordic-curl',
     movement_pattern: 'isolation_quad',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'none',
@@ -4740,7 +4538,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Wall Sit March',
-    id: 'wall-sit-march',
     movement_pattern: 'isolation_quad',
     mechanics_tier: 'tier3_isolation',
     prescription_type: 'time',
@@ -4757,7 +4554,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Single-Leg Calf Raise Hold',
-    id: 'single-leg-calf-raise-hold',
     movement_pattern: 'isolation_calf',
     mechanics_tier: 'tier3_isolation',
     prescription_type: 'time',
@@ -4775,7 +4571,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Bent-Knee Calf Raise (Bodyweight)',
-    id: 'bent-knee-calf-raise-bodyweight',
     movement_pattern: 'isolation_calf',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -4793,7 +4588,6 @@ const ROWS: CatalogueRow[] = [
   // Press had only 3 alternatives at bodyweight.
   {
     name: 'Knee Push-Ups',
-    id: 'knee-push-ups',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -4813,7 +4607,6 @@ const ROWS: CatalogueRow[] = [
   // and is not bent back under load, which is what the wrist flag keeps out. Given only where the plan holds no other push.
   {
     name: 'Wall Push-Ups',
-    id: 'wall-push-ups',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'diagonal',
@@ -4829,7 +4622,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Wall Push-Ups (Fists)',
-    id: 'wall-push-ups-fists',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'diagonal',
@@ -4846,7 +4638,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Incline Push-Ups (Fists)',
-    id: 'incline-push-ups-fists',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'diagonal',
@@ -4863,7 +4654,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Push-Ups (Fists)',
-    id: 'push-ups-fists',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -4884,7 +4674,6 @@ const ROWS: CatalogueRow[] = [
   // holds no other push (exercise-plan.ts stageFirstBlockFilter); light and steady, never a maximal effort.
   {
     name: 'Cushion Chest Squeeze',
-    id: 'cushion-chest-squeeze',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier3_isolation',
     prescription_type: 'time',
@@ -4902,7 +4691,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Wide Push-Ups',
-    id: 'wide-push-ups',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -4922,7 +4710,6 @@ const ROWS: CatalogueRow[] = [
   // pressing day. With the hands up on a worktop most of the weight stays on the feet, and the angle trains the same lift.
   {
     name: 'Pike Push-Ups (Hands Raised)',
-    id: 'pike-push-ups-hands-raised',
     movement_pattern: 'vertical_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -4938,7 +4725,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Pike Push-Ups',
-    id: 'pike-push-ups',
     movement_pattern: 'vertical_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -4955,7 +4741,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Chair Dips',
-    id: 'chair-dips',
     movement_pattern: 'isolation_tricep',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -4974,7 +4759,6 @@ const ROWS: CatalogueRow[] = [
   // BODYWEIGHT LEGS — knee_dominant had 3 entries at <=2.
   {
     name: 'Tempo Air Squat',
-    id: 'tempo-air-squat',
     movement_pattern: 'knee_dominant',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -4990,7 +4774,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Cossack Squat (Bodyweight)',
-    id: 'cossack-squat-bodyweight',
     movement_pattern: 'single_leg',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'lateral',
@@ -5014,7 +4797,6 @@ const ROWS: CatalogueRow[] = [
   // across home_gym and minimalist both.
   {
     name: 'Backpack Lateral Raise',
-    id: 'backpack-lateral-raise',
     movement_pattern: 'isolation_shoulder',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'lateral',
@@ -5030,7 +4812,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Backpack Shrug',
-    id: 'backpack-shrug',
     movement_pattern: 'isolation_trap',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -5046,7 +4827,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Backpack Curl',
-    id: 'backpack-curl',
     movement_pattern: 'isolation_bicep',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -5062,7 +4842,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Backpack Overhead Press',
-    id: 'backpack-overhead-press',
     movement_pattern: 'vertical_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -5079,7 +4858,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Backpack Front Raise',
-    id: 'backpack-front-raise',
     movement_pattern: 'isolation_shoulder',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -5103,7 +4881,6 @@ const ROWS: CatalogueRow[] = [
   // ---------------------------------------------------------------------------
   {
     name: 'Seated Dip Machine',
-    id: 'seated-dip-machine',
     movement_pattern: 'isolation_tricep',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -5119,7 +4896,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Machine Tricep Extension',
-    id: 'machine-tricep-extension',
     movement_pattern: 'isolation_tricep',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -5136,7 +4912,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Cable Rear Delt Fly',
-    id: 'cable-rear-delt-fly',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -5153,7 +4928,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Single-Arm Cable Row',
-    id: 'single-arm-cable-row',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -5170,7 +4944,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Iso-Lateral High Row',
-    id: 'iso-lateral-high-row',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'diagonal',
@@ -5187,7 +4960,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Iso-Lateral Pulldown',
-    id: 'iso-lateral-pulldown',
     movement_pattern: 'vertical_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -5203,7 +4975,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Cable Y-Raise',
-    id: 'cable-y-raise',
     movement_pattern: 'isolation_shoulder',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'diagonal',
@@ -5223,7 +4994,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Bayesian Cable Curl',
-    id: 'bayesian-cable-curl',
     movement_pattern: 'isolation_bicep',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'diagonal',
@@ -5241,7 +5011,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Leg Press Calf Raise',
-    id: 'leg-press-calf-raise',
     movement_pattern: 'isolation_calf',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -5258,7 +5027,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Smith Machine Split Squat',
-    id: 'smith-machine-split-squat',
     movement_pattern: 'single_leg',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -5282,7 +5050,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Single-Leg Leg Press',
-    id: 'single-leg-leg-press',
     movement_pattern: 'single_leg',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'diagonal',
@@ -5300,7 +5067,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Single-Leg Leg Extension',
-    id: 'single-leg-leg-extension',
     movement_pattern: 'isolation_quad',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -5317,7 +5083,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Cable Glute Kickback',
-    id: 'cable-glute-kickback',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'diagonal',
@@ -5335,7 +5100,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Cable Crunch',
-    id: 'cable-crunch',
     movement_pattern: 'core',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'anti_extension',
@@ -5353,7 +5117,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Half-Kneeling Single-Arm Dumbbell Press',
-    id: 'half-kneeling-single-arm-dumbbell-press',
     movement_pattern: 'vertical_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -5379,7 +5142,6 @@ const ROWS: CatalogueRow[] = [
   // ---------------------------------------------------------------------------
   {
     name: 'Sumo Deadlift',
-    id: 'sumo-deadlift',
     movement_pattern: 'hip_hinge',
     contraindicated_joints: ['hip', 'knee', 'lower_back_axial', 'wrist'],
     mechanics_tier: 'tier1_compound',
@@ -5397,7 +5159,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Barbell Glute Bridge',
-    id: 'barbell-glute-bridge',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -5414,7 +5175,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Push Press',
-    id: 'push-press',
     movement_pattern: 'vertical_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -5433,7 +5193,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Barbell Reverse Lunge',
-    id: 'barbell-reverse-lunge',
     movement_pattern: 'single_leg',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -5453,7 +5212,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Landmine Rotation',
-    id: 'landmine-rotation',
     movement_pattern: 'core',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'rotational',
@@ -5471,7 +5229,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Single-Arm Dumbbell Bench Press',
-    id: 'single-arm-dumbbell-bench-press',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -5488,7 +5245,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Dumbbell Lateral Lunge',
-    id: 'dumbbell-lateral-lunge',
     movement_pattern: 'single_leg',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'lateral',
@@ -5507,7 +5263,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Single-Leg Dumbbell RDL',
-    id: 'single-leg-dumbbell-rdl',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'diagonal',
@@ -5526,7 +5281,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Dumbbell Woodchop',
-    id: 'dumbbell-woodchop',
     movement_pattern: 'core',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'rotational',
@@ -5550,7 +5304,6 @@ const ROWS: CatalogueRow[] = [
   // ---------------------------------------------------------------------------
   {
     name: 'Front Squat',
-    id: 'front-squat',
     movement_pattern: 'knee_dominant',
     contraindicated_joints: ['hip', 'knee', 'lower_back_axial', 'wrist'],
     mechanics_tier: 'tier1_compound',
@@ -5570,7 +5323,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Incline Barbell Bench Press',
-    id: 'incline-barbell-bench-press',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'diagonal',
@@ -5588,7 +5340,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Close-Grip Bench Press',
-    id: 'close-grip-bench-press',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -5606,7 +5357,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Dumbbell Squeeze Press',
-    id: 'dumbbell-squeeze-press',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -5623,7 +5373,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Renegade Row',
-    id: 'renegade-row',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'anti_rotation',
@@ -5644,7 +5393,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Dumbbell Front Squat',
-    id: 'dumbbell-front-squat',
     movement_pattern: 'knee_dominant',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -5663,7 +5411,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Suitcase Deadlift',
-    id: 'suitcase-deadlift',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'anti_rotation',
@@ -5690,7 +5437,6 @@ const ROWS: CatalogueRow[] = [
   // the weight on each, the machine pack's named limit).
   {
     name: 'Smith Machine Romanian Deadlift',
-    id: 'smith-machine-romanian-deadlift',
     movement_pattern: 'hip_hinge',
     contraindicated_joints: ['hip', 'lower_back_axial', 'wrist'],
     mechanics_tier: 'tier2_compound',
@@ -5708,7 +5454,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Smith Machine Bent-Over Row',
-    id: 'smith-machine-bent-over-row',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -5726,7 +5471,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Smith Machine Shrug',
-    id: 'smith-machine-shrug',
     movement_pattern: 'isolation_trap',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -5742,7 +5486,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Smith Machine Hip Thrust',
-    id: 'smith-machine-hip-thrust',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -5759,7 +5502,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Smith Machine Calf Raise',
-    id: 'smith-machine-calf-raise',
     movement_pattern: 'isolation_calf',
     // 21 Nov 2026 (his "yes fix all four", CSCS): the load rests on the shoulders/spine or swings the lower back
     // under load, so a bad back is kept off it (belt squat, leg press, seated calf raise and pull-through instead).
@@ -5778,7 +5520,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Machine Pullover',
-    id: 'machine-pullover',
     movement_pattern: 'vertical_pull',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'horizontal',
@@ -5795,7 +5536,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Ab Crunch Machine',
-    id: 'ab-crunch-machine',
     movement_pattern: 'core',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'anti_extension',
@@ -5813,7 +5553,6 @@ const ROWS: CatalogueRow[] = [
   },
   {
     name: 'Cable Front Raise',
-    id: 'cable-front-raise',
     movement_pattern: 'isolation_shoulder',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'vertical',
@@ -5838,7 +5577,6 @@ const ROWS: CatalogueRow[] = [
   // deadlift, so it carries a fraction of that, measured to land at or under the heavy swing (the plan names it).
   {
     name: 'Kettlebell Deadlift',
-    id: 'kettlebell-deadlift',
     movement_pattern: 'hip_hinge',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -5858,7 +5596,6 @@ const ROWS: CatalogueRow[] = [
   // in the overhead category exactly as that is. Copies the dumbbell shoulder press's exclusions.
   {
     name: 'Single-Arm Kettlebell Press',
-    id: 'single-arm-kettlebell-press',
     movement_pattern: 'vertical_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -5878,7 +5615,6 @@ const ROWS: CatalogueRow[] = [
   // that row's lower-back exclusion; priced per hand in the row category.
   {
     name: 'Single-Arm Kettlebell Row',
-    id: 'single-arm-kettlebell-row',
     movement_pattern: 'horizontal_pull',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -5899,7 +5635,6 @@ const ROWS: CatalogueRow[] = [
   // reverse lunge's exclusions (the stricter of its two models: a step back is balanced on one ankle).
   {
     name: 'Reverse Lunge (Bodyweight)',
-    id: 'reverse-lunge-bodyweight',
     movement_pattern: 'single_leg',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'vertical',
@@ -5918,7 +5653,6 @@ const ROWS: CatalogueRow[] = [
   // Sideways single-leg work for someone with no kit; the Cossack squat is its harder, intermediate cousin.
   {
     name: 'Lateral Lunge (Bodyweight)',
-    id: 'lateral-lunge-bodyweight',
     movement_pattern: 'single_leg',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'lateral',
@@ -5938,7 +5672,6 @@ const ROWS: CatalogueRow[] = [
   // it adds the elbow to the push-up's exclusions, exactly as the close-grip bench press does.
   {
     name: 'Close-Grip Push-Ups',
-    id: 'close-grip-push-ups',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -5957,7 +5690,6 @@ const ROWS: CatalogueRow[] = [
   // Feet raised: more of the body's weight on the hands, the progression after the push-up for someone with no kit.
   {
     name: 'Decline Push-Ups',
-    id: 'decline-push-ups',
     movement_pattern: 'horizontal_push',
     mechanics_tier: 'tier2_compound',
     angle_vector: 'horizontal',
@@ -5977,7 +5709,6 @@ const ROWS: CatalogueRow[] = [
   // back, so a bad back is excluded (the plank has no exclusion; this is stricter on purpose).
   {
     name: 'Hollow Body Hold',
-    id: 'hollow-body-hold',
     movement_pattern: 'core',
     mechanics_tier: 'tier3_isolation',
     prescription_type: 'time',
@@ -5997,7 +5728,6 @@ const ROWS: CatalogueRow[] = [
   // shoulders, so it copies the push-up's exclusions.
   {
     name: 'Plank Shoulder Taps',
-    id: 'plank-shoulder-taps',
     movement_pattern: 'core',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'anti_rotation',
@@ -6017,7 +5747,6 @@ const ROWS: CatalogueRow[] = [
   // as its regression.
   {
     name: 'Copenhagen Plank',
-    id: 'copenhagen-plank',
     movement_pattern: 'core',
     mechanics_tier: 'tier3_isolation',
     prescription_type: 'time',
@@ -6040,7 +5769,6 @@ const ROWS: CatalogueRow[] = [
   // the cable crunch's lower-back exclusion.
   {
     name: 'Reverse Crunch',
-    id: 'reverse-crunch',
     movement_pattern: 'core',
     mechanics_tier: 'tier3_isolation',
     angle_vector: 'anti_extension',
@@ -6058,8 +5786,9 @@ const ROWS: CatalogueRow[] = [
   },
 
 ]
-/** Counted in reps and easy on the joints, unless its row says otherwise. */
-export const EXERCISE_DATABASE: ExerciseEntry[] = ROWS.map(e => ({ prescription_type: 'reps', joint_stress: 'low', ...e }))
+/** Counted in reps and easy on the joints, unless its row says otherwise. ITS ID IS HIS HISTORY'S KEY: left out, it is the name's own slug, so a move that is
+ *  ever RENAMED must write the old id out on its row (test:exercise-library holds every id ever used). */
+export const EXERCISE_DATABASE: ExerciseEntry[] = ROWS.map(e => ({ id: slugifyExerciseName(e.name), prescription_type: 'reps', joint_stress: 'low', ...e }))
 
 /**
  * Candidates for swapping OUT `exerciseName`. `pool` must be a constraint-

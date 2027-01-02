@@ -7,6 +7,7 @@
 // lifter's base waits for intermediate with a regression that exists, and it reaches a plan. A lighter variant whose
 // category would price it at its parent's full weight is NOT added (the plan names them) until a pricing rule exists.
 // ---------------------------------------------------------------------------
+import { readFileSync } from 'fs'
 import { getConstrainedPool, generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
 import { EXERCISE_DATABASE, getExerciseEntry, getMovementFamily, meetsCapabilityRequirement } from '../src/lib/exercise-db'
 import { categorize, prescribeLoad, isPerSideLoad } from '../src/lib/load-prescription'
@@ -142,6 +143,12 @@ console.log('\n4. They reach a pool, and a plan')
   console.log(`     prescribed somewhere in ${plans} seeded plans: ${[...seen].sort().join(', ')}`)
   check(`at least 12 of the ${BATCH.length} entries are prescribed by some plan in the seeded grid (14 measured 3 Nov 2026)`, plans === 27 && seen.size >= 12, { seen: seen.size, plans })
 }
+
+// AN ID IS THE KEY OF HIS HISTORY (1 Jan 2027: a row no longer writes one that is its name's own slug). Every id ever shipped is still the same move.
+const shipped = JSON.parse(readFileSync(new URL('./fixtures/exercise-ids.json', import.meta.url), 'utf8')) as Record<string, string>
+const moved = Object.entries(shipped).filter(([id]) => !EXERCISE_DATABASE.some(e => e.id === id))
+check(`every id ever shipped (${Object.keys(shipped).length}) still belongs to a move: a renamed one writes its old id out`, Object.keys(shipped).length >= 272 && moved.length === 0, moved)
+check('...and a new move is added to the list (scripts/fixtures/exercise-ids.json)', EXERCISE_DATABASE.every(e => e.id in shipped), EXERCISE_DATABASE.filter(e => !(e.id in shipped)).map(e => e.id))
 
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.log(`${failures} exercise-library check(s) failed`); process.exit(1) }

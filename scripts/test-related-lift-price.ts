@@ -113,7 +113,7 @@ const failing = { recommendation: async () => null, lastSessionSets: async (_p: 
   return ngLog(7) as never
 } }
 const timedOut = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01', currentWeek: { week_number: 3, is_deload: false }, profile: male, layoff: NO_LAYOFF } as never, failing as never)
-check('6f3. the lift\'s own read timing out leaves the printed number (a failed read is not "never logged")', timedOut.loads['Barbell Bench Press'] == null, timedOut)
+check('6f3. the lift\'s own read timing out: never "first time", and it opens light, its first week in the plan', timedOut.loads['Barbell Bench Press'] < 52.5 && !timedOut.notes['Barbell Bench Press']?.firstTime && /couldn't be read/.test(timedOut.notes['Barbell Bench Press']?.note ?? ''), timedOut)
 const preg = { ...(male as object), gender: 'female', health_conditions: ['pregnancy'], due_date: '2027-01-10' }
 const late = await card({ profile: preg })
 // RE-ANCHORED 4 Dec 2026 (F8): a lift never logged now opens at the testing week's price when no related price stands,
@@ -159,8 +159,8 @@ const hung = await Promise.race([
 ])
 clearInterval(keepAlive)
 const took = performance.now() - t0
-check(`6n. a related read that never answers keeps the printed number within the ${RELATED_PRICE_BUDGET_MS} ms budget (took ${Math.round(took)} ms)`,
-  !('hungForever' in hung) && hung.loads['Barbell Bench Press'] == null && took < RELATED_PRICE_BUDGET_MS + 500 && RELATED_PRICE_BUDGET_MS <= 2000, { took, hung })
+check(`6n. a related read that never answers opens the lift light, under the printed 52.5, within the ${RELATED_PRICE_BUDGET_MS} ms budget (took ${Math.round(took)} ms)`,
+  !('hungForever' in hung) && hung.loads['Barbell Bench Press'] < 52.5 && hung.notes['Barbell Bench Press']?.findWeight === true && took < RELATED_PRICE_BUDGET_MS + 500 && RELATED_PRICE_BUDGET_MS <= 2000, { took, hung })
 // A READ THAT RESOLVES WITH AN ERROR (the lead's review of 41853ba): with throwOnFail it throws, so it can never read
 // as "never logged"; without it, the old answer.
 const { lastSessionRowsOrThrow } = await import('../src/lib/set-log-store')

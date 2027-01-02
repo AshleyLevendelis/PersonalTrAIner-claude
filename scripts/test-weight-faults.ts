@@ -2,6 +2,7 @@
 // case it was seen in and asked of the app's own functions: the card, the testing week's answer and the weeks-ahead forecast.
 import { getDoubleProgressionRecommendation, resumeAfterDeloadFor, type DoubleProgressionRecommendation } from '../src/lib/progression-engine'
 import { beforeDeloadOf, todaysCardWeights, type CardWeightsReads } from '../src/lib/todays-card-weights'
+import { keepBegun } from '../src/lib/card-hold'
 import { planCalibrationAnchors } from '../src/lib/calibration-anchor'
 import { planReforecast } from '../src/lib/reforecast'
 import { groupSetsBySession } from '../src/lib/exercise-history'
@@ -31,9 +32,9 @@ const readsOf = (log: readonly ExerciseSetLog[]): CardWeightsReads => ({
   lastSessionSets: async (_u, id, before) => lastOf(log, id, before), sessionReader: (_u, id) => async b => lastOf(log, id, b), trainingRows: async () => [...log],
   recommendation: (u, name, date, high, ctx = {}) => getDoubleProgressionRecommendation(u, name, date, high, { ...ctx, readSets: async b => lastOf(log, getExerciseId(name), b) }),
 })
-const card = async (weeks: MesocycleWeek[], week: number, log: ExerciseSetLog[], p = man(), day = 'Monday') => {
+const card = async (weeks: MesocycleWeek[], week: number, log: ExerciseSetLog[], p = man(), day = 'Monday', reads = readsOf(log)) => {
   const today = dateOf(week, day), w = weeks[week - 1], past = log.map(r => r.date).filter(d => d < today).sort()
-  return todaysCardWeights({ profileId: 'p', today, liveWeek: week, workout: w.days.find(d => d.day === day)!, liveWeekPlan: w.days, mesocycle: weeks, planCreatedAt: START, currentWeek: w, profile: p, layoff: layoffStatus(past[past.length - 1] ?? null, today) }, readsOf(log))
+  return todaysCardWeights({ profileId: 'p', today, liveWeek: week, workout: w.days.find(d => d.day === day)!, liveWeekPlan: w.days, mesocycle: weeks, planCreatedAt: START, currentWeek: w, profile: p, layoff: layoffStatus(past[past.length - 1] ?? null, today) }, reads)
 }
 const ask = (name: string, sets: Given[], [low, high]: [number, number], more: object = {}) => getDoubleProgressionRecommendation('p', name, '2026-11-09', high, { repRangeLow: low, prescribedSets: sets.length, experience: 'intermediate', flaggedJoints: [], healthKnown: true, readSets: async b => (b > '2026-11-02' ? logOf(name, '2026-11-02', sets) : []), ...more }) as Promise<DoubleProgressionRecommendation>
 const forecast = (weeks: MesocycleWeek[], week: number, log: ExerciseSetLog[], over: { p?: UserProfile; day?: string; skip?: (n: string) => boolean; redFlagDates?: string[]; trainingRows?: ExerciseSetLog[] } = {}) => planReforecast({ redFlagDates: over.redFlagDates, trainingRows: over.trainingRows,
@@ -247,6 +248,51 @@ async function main() {
     check('week 7 still to come: its lighter week waits for it', kgOn(soon, 8, PULL) === guess(8) && kgOn(soon, 9, PULL)! < 65, all(soon))
     const end = await forecast(weeksOf(() => ({}), guess, 7), 7, did(7, 47.5, 10, 8)), light = kgOn(end.next, 8, PULL)!
     check('his first session in the last loading week: the lighter week after it is a share of 47.5', light <= 35 && light >= 30, light)
+  }
+
+  console.log('\n8. A first price that does not come opens light, and no number goes up under his finger')
+  {
+    const kept = new Map<string, string>()
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } })
+    const PULL = 'Lat Pulldown', CLOSE = 'Close-Grip Lat Pulldown', SQUAT = 'Barbell Squats'
+    const weeks = plan(w => ({ Monday: w < 9 ? [row(PULL, 47.5, '8-10', { sets: 3 }), row(SQUAT, 60, '8-10')] : [row(CLOSE, w === 12 ? 52.5 : 72.5, '8-10', { sets: 3 }), row(SQUAT, 60, '8-10')] }))
+    const log = [6, 7, 8].flatMap(w => [...logOf(PULL, dateOf(w), [[65, 10], [65, 10], [65, 10, 8]]), ...logOf(SQUAT, dateOf(w), [[60, 10], [60, 10], [60, 10], [60, 10, 8]])])
+    const stranger = prescribeLoad(getExerciseEntry(CLOSE)!, man(), { targetRpeLabel: 'RPE 8', isFirstBlock: true, isCalibrationWeek: true, sets: 3, repRangeLabel: '8-10' }).starting_weight_kg!
+    const readsWith = (id: string, answer: () => Promise<ExerciseSetLog[]>): CardWeightsReads => { const r = readsOf(log); return { ...r, lastSessionSets: (u, i, b, o) => (i === getExerciseId(id) ? answer() : r.lastSessionSets(u, i, b, o)) } }
+    const stuck = readsWith(PULL, () => new Promise(() => {})), lost = readsWith(CLOSE, () => Promise.reject(new Error('no signal')))
+    const alive = setInterval(() => {}, 500)
+    const good = await card(weeks, 9, log), slow = await card(weeks, 9, log, man(), 'Monday', stuck)
+    check('harness: priced in time it opens above a stranger\'s start and under the printed 72.5', good.loads[CLOSE]! > stranger && good.loads[CLOSE]! < 72.5, { good: good.loads[CLOSE], stranger })
+    check('a price that never comes: a stranger\'s start, not the printed 72.5', slow.loads[CLOSE] === stranger, { slow: slow.loads[CLOSE], stranger })
+    check('...as a first session he finds his weight in', slow.notes[CLOSE]?.findWeight === true && slow.notes[CLOSE]?.firstTime === true && /^First time on this lift/.test(slow.notes[CLOSE]!.note), slow.notes[CLOSE])
+    check('...and the lifts he knows are as they were', slow.loads[SQUAT] === good.loads[SQUAT], [slow.loads, good.loads])
+    const unread = await card(weeks, 9, log, man(), 'Monday', lost)
+    check('its own log not read, in the first week that asks for it: light too, and never called his first time', unread.loads[CLOSE] === stranger && !unread.notes[CLOSE]?.firstTime && /couldn't be read/.test(unread.notes[CLOSE]?.note ?? ''), unread.notes[CLOSE])
+    check('...a week later he may have done it: the plan\'s number stands', (await card(weeks, 10, [...log, ...logOf(SQUAT, dateOf(9), [[60, 10]])], man(), 'Monday', lost)).loads[CLOSE] === undefined)
+    const told = structuredClone(weeks); told[8].days[0].exercises[0].load_source = 'known_weight'
+    check('a weight he gave us at setup stands, slow or not', (await card(told, 9, log, man(), 'Monday', lost)).loads[CLOSE] === undefined)
+    const late = plan(w => ({ Monday: w < 8 ? [row(SQUAT, 60, '8-10')] : [row(CLOSE, w === 8 ? 52.5 : 72.5, '8-10', { sets: 2 }), row(SQUAT, 60, '8-10')] }))
+    const light = (await card(late, 8, log.filter(r => r.date < dateOf(8)), man(), 'Monday', lost)).loads[CLOSE]!
+    check('in a deload, a deload\'s share of it', light < stranger * 0.8 && light > 0, { light, stranger })
+    const from30 = plan(w => ({ Monday: [w < 9 ? row(PULL, 47.5, '8-10', { sets: 3 }) : row(CLOSE, w === 9 ? 30 : 72.5, '8-10', { sets: 3 }), row(SQUAT, 60, '8-10')] })), ten = [...log, ...logOf(SQUAT, dateOf(9), [[60, 10]])]
+    check('never over what its first week asked, nor over the printed number', (await card(from30, 10, ten, man(), 'Monday', stuck)).loads[CLOSE] === 30 && (await card(from30, 9, log, man(), 'Monday', stuck)).loads[CLOSE]! <= 30, (await card(from30, 10, ten, man(), 'Monday', stuck)).loads)
+    const away = await card(from30, 9, log.filter(x => x.date < dateOf(5)).concat(logOf(SQUAT, dateOf(5), [[60, 10]])), man(), 'Monday', lost)
+    check('...and back from four weeks away, under the printed number eased for it', away.loads[CLOSE]! < 30, away.loads)
+    const short = [...log, ...logOf(CLOSE, dateOf(9), [[60, 10]])], r0 = readsOf(short)
+    const half = await card(weeks, 10, short, man(), 'Monday', { ...r0, lastSessionSets: (u, i, b, o) => (i === getExerciseId(CLOSE) ? new Promise<void>(ok => setTimeout(ok, 1600)).then(() => r0.lastSessionSets(u, i, b, o)) : r0.lastSessionSets(u, i, b, o)), recommendation: async () => null })
+    check('a lift he has done is never opened as a stranger, however slow', half.loads[CLOSE] !== stranger && !half.notes[CLOSE]?.findWeight, half.notes[CLOSE])
+    clearInterval(alive)
+    const day = dateOf(9)
+    keepBegun('p', day, { [CLOSE]: stranger })
+    const begun = await card(weeks, 9, log)
+    check('he has begun it light and the better price lands: the number stays, and says why', begun.loads[CLOSE] === stranger && begun.notes[CLOSE]?.note === `You started this at ${stranger}kg today, so it stays there.` && begun.notes[CLOSE]?.findWeight === true, begun.notes[CLOSE])
+    check('...the lifts he has not begun are free', begun.loads[SQUAT] === good.loads[SQUAT])
+    keepBegun('p', day, { [CLOSE]: 72.5 })
+    check('...and it is the number he began at, whatever the screen says later', (await card(weeks, 9, log)).loads[CLOSE] === stranger)
+    check('another day is another day', (await card(weeks, 10, [...log, ...logOf(SQUAT, day, [[60, 10]])])).notes[CLOSE]?.note !== begun.notes[CLOSE]?.note)
+    keepBegun('p', day, { [SQUAT]: 100 }); keepBegun('p', day, { [CLOSE]: 90, [SQUAT]: 100 })
+    const down = await card(weeks, 9, log)
+    check('his sets taken off again, it is let go; and a lower number always lands', down.loads[CLOSE] === good.loads[CLOSE] && down.loads[SQUAT] === good.loads[SQUAT], down.loads)
   }
 
   console.log(`\n${ran} checks ran, ${failed} failed`)

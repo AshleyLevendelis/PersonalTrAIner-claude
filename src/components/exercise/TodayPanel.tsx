@@ -1313,6 +1313,15 @@ export function TodayPanel({
     }
     return out
   }, [workout, progressedLoads, addedForRows, layoff, profile, progressionNotes, reportedBuildUp, rampToday])
+  // The number each lift stood at when he began it: a better price that lands after that waits for next time (keepBegun).
+  useEffect(() => {
+    if (!profileId || !workout || logs.length === 0) return
+    const shown = Object.fromEntries(workout.exercises.flatMap(ex => {
+      const kg = progressedLoads[ex.name] ?? ex.suggested_load_kg
+      return kg != null && logs.some(l => l.exercise_name === ex.name) ? [[ex.name, kg]] : []
+    }))
+    import('@/lib/card-hold').then(m => m.keepBegun(profileId, today, shown), () => {})
+  }, [logs, workout, profileId, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const breakStartDate = layoff.band !== 'none' ? addDays(today, -layoff.daysAway) : null
   const restartOffered = restartStillOffered(layoff.band, breakStartDate, planCreatedAt ? getLocalDateString(new Date(planCreatedAt)) : null)
   // "Not now" on the restart offer is remembered against THIS break (the date the last

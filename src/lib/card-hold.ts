@@ -4,9 +4,11 @@
 // no set ticked stays at the weight its first loading week asked, said in a later block's own reps and effort. Read by todays-card-weights.ts only,
 // so the card, its build-up, the coach, the watch and the program's today row all show the one number. Pure; loaded on demand.
 // ---------------------------------------------------------------------------
-import type { Exercise, MesocycleWeek } from './types'
+import type { CardWeights } from './todays-card-weights'
+import type { Exercise, MesocycleWeek, UserProfile } from './types'
 import { getExerciseEntry } from './exercise-db'
-import { DELOAD_LOAD_FRACTION, impliedMaxKg, loadingMode, roundDownToPlate, weightForMaxKg } from './load-prescription'
+import { easeWeightKg, type LayoffStatus } from './layoff'
+import { DELOAD_LOAD_FRACTION, impliedMaxKg, loadingMode, prescribeLoad, roundDownToPlate, roundToPlate, weightForMaxKg } from './load-prescription'
 
 const HOLDS = ', so the weight holds. Tick a set and it starts to move.'
 export const NO_SETS_LINE = `No sets logged for this exercise yet${HOLDS}`
@@ -52,4 +54,35 @@ export function heldUntilDone(ex: Exercise, mesocycle: readonly MesocycleWeek[] 
     out.kg = Math.min(ex.suggested_load_kg, kg)
   }
   return out
+}
+
+/**
+ * A FIRST PRICE THAT DID NOT COME OPENS ON THE LIGHT SIDE (1 Jan 2027, the lead's ruling): not worked out in time, or the log not read for a lift no earlier
+ * week of the plan asked for, the printed number stood, and it is the heavier of the two. What a stranger starts at is the number: the testing week's
+ * price, a deload's share of it in a deload. Set 1 finds the rest. Null: not such a lift.
+ */
+export function opensLight(ex: Exercise, at: { profile: UserProfile | null | undefined; mesocycle: readonly MesocycleWeek[] | null | undefined; currentWeek: MesocycleWeek | undefined; liveWeek: number; layoff: LayoffStatus; read: boolean }): { kg: number; note: { note: string; didProgress: false; findWeight: true; firstTime?: true } } | null {
+  const { profile, mesocycle, currentWeek: week, liveWeek, layoff, read } = at, entry = getExerciseEntry(ex.name)
+  if (!profile || !entry || ex.suggested_load_kg == null || ex.load_source === 'known_weight' || week?.isCalibrationWeek) return null
+  if (!read && mesocycle?.some(w => w.week_number < liveWeek && !w.isCalibrationWeek && w.days.some(d => d.exercises.some(e => e.name === ex.name)))) return null
+  const price = prescribeLoad(entry, profile, { targetRpeLabel: ex.intensity || '', isFirstBlock: true, isCalibrationWeek: true, sets: ex.sets, repRangeLabel: ex.reps }).starting_weight_kg
+  if (!price) return null
+  const mode = loadingMode(entry), kg = Math.min(easeWeightKg(ex.suggested_load_kg, layoff, entry), roundToPlate(week?.is_deload ? price * DELOAD_LOAD_FRACTION : price, mode), heldUntilDone(ex, mesocycle, week)?.kg ?? Infinity)
+  const shown = `${kg}${mode === 'dumbbell' ? ' kg a hand' : 'kg'}`
+  return { kg, note: { didProgress: false, findWeight: true, ...(read ? { firstTime: true } : {}),
+    note: read ? `First time on this lift: start at ${shown} and find your weight. Go up if set 1 is easy; your best good set becomes your weight.` : `Your log couldn't be read just now, so this starts light: ${shown}. Go up if set 1 is easy.` } }
+}
+
+/** The number each lift stood at when he began it today, kept on this phone for this date (TodayPanel writes it at the lift's first tick). */
+const begunKey = (profileId: string, date: string) => `fitplan_begun_${profileId}_${date}`
+const readBegun = (profileId: string, date: string): Record<string, number> => { try { return JSON.parse(localStorage.getItem(begunKey(profileId, date)) ?? '{}') ?? {} } catch { return {} } }
+/** Keep them: `shown` is every begun lift's number now; one already kept stays, one with no set left today is let go. */
+export function keepBegun(profileId: string, date: string, shown: Record<string, number>): void {
+  const was = readBegun(profileId, date), now = Object.fromEntries(Object.entries(shown).map(([n, kg]) => [n, was[n] ?? kg]))
+  try { if (JSON.stringify(was) !== JSON.stringify(now)) localStorage.setItem(begunKey(profileId, date), JSON.stringify(now)) } catch { /* storage blocked: this visit only */ }
+}
+/** NEVER UP UNDER HIS FINGER (1 Jan 2027): a better price that lands once he has begun a lift waits for next time, for every reader of today's card. */
+export function notUnderHisFinger(profileId: string, date: string, c: Pick<CardWeights, 'loads' | 'notes'>): Pick<CardWeights, 'loads' | 'notes'> {
+  const over = Object.entries(readBegun(profileId, date)).filter(([n, kg]) => c.loads[n] > kg)
+  return over.length === 0 ? c : { loads: { ...c.loads, ...Object.fromEntries(over) }, notes: { ...c.notes, ...Object.fromEntries(over.map(([n, kg]) => [n, { note: `You started this at ${kg}kg today, so it stays there.`, didProgress: false, findWeight: c.notes[n]?.findWeight }])) } }
 }

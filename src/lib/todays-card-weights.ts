@@ -349,6 +349,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     if (!thenWeek?.is_deload || !thenSlot) return null
     return reads.recommendation(profileId, ex.name, today, parseRepsHigh(ex.reps), { ...ctxFor(ex), prescribedSets: Math.min(ex.sets, thenSlot.sets) })
   }
+  const slow = new Set<string>()
   const results = await Promise.all(
     // A pull-up's suggested_load_kg is null, so this filter meant the
     // progression engine was NEVER asked about the four lifts that take
@@ -383,12 +384,12 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         if (rec || ex.suggested_load_kg == null) return [ex.name, rec, 'load'] as const
         // NEVER LOGGED: priced from the same lift on the other free-weight implement, if he has logged that
         // (related-lift-price.ts, 30 Nov 2026). Only an estimate is raised: a number he told us at setup stands.
-        // ...and with no related lift, a first exposure (F8). Both under the one budget: a read that never answers
-        // keeps the printed number, which is the safe side.
+        // ...and with no related lift, a first exposure (F8). Both under the one budget: a price that never comes opens light (SLOW, below).
         // WHAT THE RELATED LIFT'S DAY PRESCRIBED (the lead's review of 8893e70, item 1): its ticks are read as done as prescribed.
         const prescribedRepsOn = (name: string, date: string) => planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)?.days.flatMap(d => d.exercises).find(e => e.name === name)?.reps ?? null
         const deloadOn = (date: string) => { const w = planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)?.week; return !!mesocycle?.find(x => x.week_number === w)?.is_deload }
         const priced = await relatedCardWeight(reads, { profileId, ex, today, profile, layoff, currentWeek, prescribedRepsOn, deloadOn }, () => firstExposure(ex))
+        if (priced === SLOW) { slow.add(ex.name); return [ex.name, null, 'first'] as const }
         if (priced && 'fromName' in priced) return [ex.name, priced, 'related'] as const
         return [ex.name, priced, 'first'] as const
       })
@@ -580,7 +581,10 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       const name = ex.name, belt = ex.suggested_added_load_kg != null, priced = results.some(([n, rec]) => n === name && rec != null)
       if (ex.weight_set_by_user || priced || (!belt && ex.suggested_load_kg == null) || getExerciseEntry(name)?.mechanics_tier === 'primer') return
       const last = await given.lastSessionSets(profileId, ex.id ?? getExerciseId(name), today, { throwOnFail: true }).catch(() => null)
-      const part = last && await holdPart()
+      // A first price that did not come in time, or a log not read, opens on the light side (card-hold.ts opensLight).
+      const loaded = await holdPart(), light = !belt && (!last || (slow.has(name) && !last.length)) && loaded?.opensLight(ex, { profile, mesocycle, currentWeek, liveWeek, layoff, read: !!last })
+      if (light) { nextLoads[name] = light.kg; nextNotes[name] = light.note; return }
+      const part = last && loaded
       if (!part) return
       const date = last[0]?.date, done = date ? planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined).week : undefined
       const hold = part.heldUntilDone(ex, mesocycle, currentWeek, done ?? 0), kg = belt ? hold?.addedKg : hold?.kg
@@ -606,7 +610,8 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     if (gap == null || [...ids, ...variationIds].some(id => failedIds.has(id))) { delete rampEased[name]; return }
     if (!gapFromCard.has(name)) rampEased[name] = rampEased[name] || easesWeights(liftLayoff(layoff, gap.slot, today))
   }))
-  return { loads: nextLoads, added: nextAdded, notes: nextNotes, rampEased }
+  const shown = { loads: nextLoads, notes: nextNotes }
+  return { ...((await holdPart())?.notUnderHisFinger(profileId, today, shown) ?? shown), added: nextAdded, rampEased }
 }
 
 /**
@@ -1086,18 +1091,19 @@ function openingRepsOf(ex: Exercise, mesocycle: MesocycleWeek[] | null | undefin
 
 /**
  * A NEVER-LOGGED LIFT'S CARD WEIGHT FROM A RELATED LIFT: the rules live with the pricing (related-lift-price.ts
- * relatedCardWeight), loaded on demand so they stay off the first paint. A chunk that cannot load (no signal) leaves the
- * printed number, which is the safe side; nothing else is caught.
+ * relatedCardWeight), loaded on demand so they stay off the first paint. A chunk that cannot load (no signal) is SLOW too: no
+ * price came. Nothing else is caught.
  */
-async function relatedCardWeight<F>(reads: CardWeightsReads, args: RelatedCardArgs, orElse?: () => Promise<F | null>): Promise<RelatedCardWeight | F | null> {
+const SLOW = 'slow'
+async function relatedCardWeight<F>(reads: CardWeightsReads, args: RelatedCardArgs, orElse?: () => Promise<F | null>): Promise<RelatedCardWeight | F | typeof SLOW | null> {
   // A BUDGET, NOT A WAIT (30 Nov 2026, found by verify:moved-edit): every coach offer and today's card wait on this
-  // function, and a slow read here held a coach offer back by seconds. Past the budget the printed number stands,
-  // which is the safe side, and nothing else on the card waits longer than it did before.
+  // function, and a slow read here held a coach offer back by seconds. Past the budget the lift opens light (the caller),
+  // and nothing else on the card waits longer than it did before.
   let timer: ReturnType<typeof setTimeout> | undefined
-  const budget = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), RELATED_PRICE_BUDGET_MS) })
+  const budget = new Promise<typeof SLOW>(resolve => { timer = setTimeout(() => resolve(SLOW), RELATED_PRICE_BUDGET_MS) })
   const work = (async () => {
     let mod: typeof import('./related-lift-price')
-    try { mod = await import('./related-lift-price') } catch { return null }
+    try { mod = await import('./related-lift-price') } catch { return SLOW }
     const r = await mod.relatedCardWeight(reads, args)
     // His related log is held back today (a deload, a break): the printed number stands, never a first-session card.
     if (r && 'held' in r) return null
@@ -1105,7 +1111,7 @@ async function relatedCardWeight<F>(reads: CardWeightsReads, args: RelatedCardAr
   })()
   try { return await Promise.race([work, budget]) } finally { clearTimeout(timer) }
 }
-/** How long today's card waits for a related price before keeping the printed number. */
+/** How long today's card waits for a related or a first price before it opens the lift light. */
 export const RELATED_PRICE_BUDGET_MS = 1500
 
 /**
