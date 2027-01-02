@@ -366,7 +366,7 @@ function SheetRow({ label, value, onOpen, health = false }: { label: string; val
       <span className="text-[1rem]">{label}</span>
       {/* TWO LINES, NOT ONE (4 Dec 2026): "Injuries & health" is a longer label, and a running ease-off ("Easing off
           your knees until 22 Sep") must stay readable beside it, not be cut off (verify:profile-temporary 2c). */}
-      <span className="line-clamp-3 min-w-0 flex-[1_1_7rem] break-words text-right text-[0.875rem] leading-snug text-muted-foreground">{value}</span>
+      <span data-row-value className="line-clamp-3 min-w-0 flex-[1_1_7rem] break-words text-right text-[0.875rem] leading-snug text-muted-foreground">{value}</span>
       </span>
       <ChevronRight className="size-4 shrink-0 text-[color:var(--text-dim)]" aria-hidden />
     </button>
