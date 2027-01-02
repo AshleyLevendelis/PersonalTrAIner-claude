@@ -197,7 +197,7 @@ export function cappedAtPrescribedTop(reps: string, prescribedReps: string | nul
 
 /**
  * IN A WIDE RANGE THE BOX AIMS WHERE HE IS (2 Jan 2027, with the sheets' steady 8-12): the weight has just gone up and 12 is four reps past what he will do, so the box says 10, two over the bottom; he did 10 there last time, so
- * it says 11 (and 10 again where the weight holds after a hard or short day). A tick still logs the number in the box, and the top of the range still earns the step. In a range three wide or less that is the top anyway. Null (the top) with nothing to read.
+ * it says 11 (and 10 again where the weight holds after a hard or short day). A tick still logs the number in the box, and the top of the range still earns the step. Null (the top) with nothing to read.
  */
 function firstSetReps(input: { hold?: boolean; blank: BlankWeight; typedKg?: number | null; lastTimeReps?: number | null; lastTimeKg?: number | null; prescribedReps: string | null | undefined }): string | null {
   const m = /^(\d+)\s*-\s*(\d+)$/.exec((input.prescribedReps ?? '').trim()), today = input.typedKg ?? Number(input.blank.text), then = Number(input.lastTimeKg), reps = Number(input.lastTimeReps)

@@ -130,7 +130,7 @@ check(`B7. the next set's tick has a line round it that stands off the page at 3
 
 // Nothing logged yet, so the trainer's line at the top is about the main lift: the case where it said the card's sentence again.
 await open('session-day=1&seen-loaded=1'); await size(390, 844); await tab('exercise')
-const saysIt = () => ev(`document.body.innerText.split('Last session done as planned').length - 1`)
+const saysIt = () => ev(`document.body.innerText.split('on every set moves the weight up').length - 1`)
 const closedSays = await until(saysIt, n => n === 1, 20); await openLift('Barbell Squats'); await wait(600)
 check('B8. the trainer\'s line does not say an open lift\'s sentence over again', closedSays === 1 && (await saysIt()) === 1 && (await ev(`!!${lift('Barbell Squats')}?.querySelector('[data-testid="load-note"]')`)), { closedSays, open: await saysIt() })
 

@@ -241,7 +241,7 @@ const fresh = async n => {
  if(!n) return false; let p=n; for(let i=0;i<6&&p.parentElement;i++){p=p.parentElement; if(p.tagName==='BUTTON'||p.getAttribute('role')==='button'){p.click();return true}} return false})()`)
   await wait(1500)
 }
-const said = () => ev(`(() => { const sec = ${SECTION}; return sec?.querySelector('[data-testid="probe-feel-result"]')?.textContent?.trim() ?? null })()`)
+const lineNow = () => ev(`(() => { const sec = ${SECTION}; return sec?.querySelector('[data-testid="probe-feel-result"]')?.textContent?.trim() ?? null })()`)
 await fresh(1)
 const feel = (f) => ev(`(() => { const sec = ${SECTION}; const b = sec && sec.querySelector('[data-testid="probe-feel"] button[data-feel="${f}"]'); if (!b) return null; b.click(); return Number(b.getAttribute('data-next-kg')) })()`)
 // (At the bottom of the range: Hard with reps over it is a weight that fits, 18.)
@@ -259,7 +259,7 @@ await fresh(2)
 await ev(`(() => { const sec = ${SECTION}; const r = sec && sec.querySelector('input[id$="-s1"][id^="setgrid-reps-"]'); if (!r) return false; (${setValue})(r, '12'); return true })()`); await wait(300)
 await tapSave(1); await wait(1200)
 const keptKg = parseFloat((await box(1))?.value || '0'), nextKg = await feel('hard'); await wait(500)
-const fits = await said()
+const fits = await lineNow()
 check('18. set 1 Hard with reps over the bottom of the range: set 2 is the same weight, and the line says a rep fewer is fine', keptKg > 0 && nextKg === keptKg && /same [\d.]+ kg\. A rep or two fewer is fine/.test(fits ?? ''), { keptKg, nextKg, fits })
 
 console.log(failures === 0 ? '\nCalibration week reads as a search on the screen.\n' : `\n${failures} check(s) FAILED.\n`)

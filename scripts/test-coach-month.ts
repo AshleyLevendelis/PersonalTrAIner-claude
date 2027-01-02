@@ -142,7 +142,7 @@ async function main() {
   }))
   check('no-shape-twice-running: not the message before it, nor the last one of its kind', alike.length === 0, alike)
   const said = (r: Run, id: string) => r.messages.filter(m => m.message.finding === id)
-  check('...and the heads-ups and the notes after really do come in different shapes', [early, evening].every(r => { const h = said(r, 'before_session').map(skeleton); return h.length >= 2 && new Set(h).size >= h.length - 1 }) && new Set([early, evening].flatMap(r => said(r, 'all_top')).map(skeleton)).size >= 3)
+  check('...and the heads-ups and the notes after really do come in different shapes', [early, evening].every(r => { const h = said(r, 'before_session').map(skeleton); return h.length >= 2 && new Set(h).size >= h.length - 1 }) && (tops => tops.length >= 2 && new Set(tops).size === tops.length)([early, evening].flatMap(r => said(r, 'all_top')).map(skeleton)))
   const lighter = runs.map(r => r.messages.filter(m => /(?<!before your )lighter week|next week is lighter|next week it drops|easy week/i.test(m.message.text)))
   check('the-lighter-week-is-said-once: by the note after a session or the heads-up before one, never both', lighter[0].length === 1 && lighter[1].length === 1 && new Set([lighter[0][0].message.kind, lighter[1][0].message.kind]).size === 2, lighter.map(brief))
   const block = runs.map(r => r.messages.filter(m => /\bnew block\b|The new one/.test(m.message.text)))
