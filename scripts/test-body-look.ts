@@ -125,6 +125,8 @@ const { liftForReply } = await import('../src/lib/reply-lift')
 const WHY = 'Romanian deadlifts load the hamstrings at their longest, so the day after you will feel them most. It eases in a day or two.'
 const turn = (asked: string, reply: string, extra: object = {}) => liftForReply([{ role: 'user', content: asked }, { role: 'assistant', content: reply, ...extra }], 1)
 check('an answer about one lift carries it', turn('why are my hamstrings so sore?', WHY) === 'Romanian Deadlifts', turn('why are my hamstrings so sore?', WHY))
+check('...and keeps it when the answer itself says "sore"', turn('Why are my hamstrings so sore today?', `That is normal. ${WHY} Next time will be less sore.`) === 'Romanian Deadlifts')
+check('...never when the answer talks of pain', turn('why that one?', `${WHY} Leave it if the pain comes back.`) === null)
 check('a longer name is not also the shorter one inside it', turn('what does it work?', WHY) === 'Romanian Deadlifts')
 check('two lifts, no picture', turn('what should I do today?', `${WHY} Then bench press for your chest.`) === null)
 check('no lift, a short line or a message he did not ask for, no picture',

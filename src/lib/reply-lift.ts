@@ -23,7 +23,8 @@ const LEAST_WORDS = 12
 /** How far back a sore place still hangs over the talk: "About a week, on the left side" is its answer, not a new subject. */
 const TURNS_BACK = 8
 
-const aboutABodyGoneWrong = (text: string) => FEELS_WRONG.test(text) || (mentionsPain(text) && !(JUST_SORE.test(text) && !A_JOINT.test(text)))
+const inPain = (text: string) => mentionsPain(text) && !(JUST_SORE.test(text) && !A_JOINT.test(text))
+const aboutABodyGoneWrong = (text: string) => FEELS_WRONG.test(text) || inPain(text)
 
 export function liftForReply(messages: readonly { role: string; content: string; reminder?: unknown }[], index: number): string | null {
   const msg = messages[index]
@@ -32,7 +33,7 @@ export function liftForReply(messages: readonly { role: string; content: string;
   if (msg.content.trim().split(/\s+/).length < LEAST_WORDS) return null
   const before = messages.slice(Math.max(0, index - TURNS_BACK), index)
   if (isRedFlagTurn(asked.content, msg.content) || [...before, msg].some(m => m.role === 'assistant' && SENT_TO_SOMEBODY.test(m.content))) return null
-  if (before.some(m => m.role === 'user' && aboutABodyGoneWrong(m.content)) || mentionsPain(msg.content)) return null
+  if (before.some(m => m.role === 'user' && aboutABodyGoneWrong(m.content)) || inPain(msg.content)) return null
   const named = exercisesNamedIn(msg.content)
   if (named.length !== 1 || A_LIFT.test(withoutExerciseNames(msg.content))) return null
   // A swing or a skip lights nothing on the figure: no picture, never an unlit one.
